@@ -31,6 +31,10 @@ def vector(name, values):
 def main():
     letter = ranges(lambda c: unicodedata.category(chr(c)).startswith("L"))
     digit = ranges(lambda c: unicodedata.category(chr(c)).startswith("N"))
+    mark = ranges(lambda c: unicodedata.category(chr(c)).startswith("M"))
+    punct = ranges(lambda c: unicodedata.category(chr(c)).startswith("P"))
+    symbol = ranges(lambda c: unicodedata.category(chr(c)).startswith("S"))
+    control = ranges(lambda c: unicodedata.category(chr(c)).startswith("C"))
     space = ranges(lambda c: chr(c).isspace())
     path = Path("lisp/nl-llm-unicode-data.el")
     path.write_text(
@@ -39,6 +43,10 @@ def main():
         + unicodedata.unidata_version + ".\n\n"
         + "\n\n".join((vector("nl-llm-unicode-letter-ranges", letter),
                        vector("nl-llm-unicode-digit-ranges", digit),
+                       vector("nl-llm-unicode-mark-ranges", mark),
+                       vector("nl-llm-unicode-punct-ranges", punct),
+                       vector("nl-llm-unicode-symbol-ranges", symbol),
+                       vector("nl-llm-unicode-control-ranges", control),
                        vector("nl-llm-unicode-space-ranges", space)))
         + "\n\n(defun nl-llm-unicode--in-ranges-p (c ranges)\n"
         + '  "Return non-nil when character C falls in flat RANGE pairs."\n'
@@ -51,6 +59,14 @@ def main():
         + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-letter-ranges))\n\n"
         + "(defun nl-llm-unicode-digit-p (c)\n  \"Return non-nil for a Unicode number C.\"\n"
         + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-digit-ranges))\n\n"
+        + "(defun nl-llm-unicode-mark-p (c)\n  \"Return non-nil for a Unicode mark C.\"\n"
+        + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-mark-ranges))\n\n"
+        + "(defun nl-llm-unicode-punct-p (c)\n  \"Return non-nil for Unicode punctuation C.\"\n"
+        + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-punct-ranges))\n\n"
+        + "(defun nl-llm-unicode-symbol-p (c)\n  \"Return non-nil for a Unicode symbol C.\"\n"
+        + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-symbol-ranges))\n\n"
+        + "(defun nl-llm-unicode-control-p (c)\n  \"Return non-nil for a Unicode control/other C.\"\n"
+        + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-control-ranges))\n\n"
         + "(defun nl-llm-unicode-space-p (c)\n  \"Return non-nil for Unicode whitespace C.\"\n"
         + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-space-ranges))\n\n"
         + "(provide 'nl-llm-unicode-data)\n;;; nl-llm-unicode-data.el ends here\n",

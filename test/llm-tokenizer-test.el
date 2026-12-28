@@ -67,7 +67,6 @@
   (with-temp-buffer
     (insert-file-contents path)
     (goto-char (point-min))
-    (forward-line 3)
     (read (current-buffer))))
 
 (let* ((model (or (getenv "LLM_TOKENIZER_GGUF")
@@ -88,6 +87,25 @@
           (setq shown (1+ shown))))))
   (princ (format "seed=86059539583824 cases=%d differences=%d\n"
                  (length cases) bad))
+  (let* ((wpm-model (or (getenv "LLM_TOKENIZER_WPM_GGUF")
+                        "/tmp/llama-ref/src/models/ggml-vocab-bert-bge.gguf"))
+         (wpm-v (nl-llm-vocab-from-gguf-metadata
+                 (llm-tok--gguf-metadata wpm-model)))
+         (wpm-cases (llm-tok--fixture
+                     (or (getenv "LLM_TOKENIZER_WPM_FIXTURE")
+                         "test/fixtures/llm-tokenizer-bert.eld")))
+         (wpm-bad 0))
+    (dolist (case wpm-cases)
+      (let* ((text (apply #'string (nth 1 case)))
+             (expected (vconcat (nth 2 case)))
+             (actual (nl-llm-vocab-encode wpm-v text nil t)))
+        (unless (equal expected actual)
+          (setq wpm-bad (1+ wpm-bad))
+          (when (< wpm-bad 5)
+            (princ (format "FAIL %s text=%S expected=%S actual=%S\n"
+                           (car case) text expected actual))))))
+    (setq bad (+ bad wpm-bad))
+    (princ (format "WPM cases=%d differences=%d\n" (length wpm-cases) wpm-bad)))
   (let* ((first (aref (nl-llm-vocab-byte-ids v) #xc3))
          (second (aref (nl-llm-vocab-byte-ids v) #xa9))
          (stream (nl-llm-vocab-stream v))

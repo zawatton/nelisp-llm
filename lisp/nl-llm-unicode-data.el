@@ -140,6 +140,260 @@
   #x1ecb1 #x1ecb4 #x1ed01 #x1ed2d #x1ed2f #x1ed3d #x1f100 #x1f10c #x1fbf0 #x1fbf9
   ])
 
+(defconst nl-llm-unicode-mark-ranges [
+  #x300 #x36f #x483 #x489 #x591 #x5bd #x5bf #x5bf #x5c1 #x5c2 #x5c4 #x5c5
+  #x5c7 #x5c7 #x610 #x61a #x64b #x65f #x670 #x670 #x6d6 #x6dc #x6df #x6e4
+  #x6e7 #x6e8 #x6ea #x6ed #x711 #x711 #x730 #x74a #x7a6 #x7b0 #x7eb #x7f3
+  #x7fd #x7fd #x816 #x819 #x81b #x823 #x825 #x827 #x829 #x82d #x859 #x85b
+  #x898 #x89f #x8ca #x8e1 #x8e3 #x903 #x93a #x93c #x93e #x94f #x951 #x957
+  #x962 #x963 #x981 #x983 #x9bc #x9bc #x9be #x9c4 #x9c7 #x9c8 #x9cb #x9cd
+  #x9d7 #x9d7 #x9e2 #x9e3 #x9fe #x9fe #xa01 #xa03 #xa3c #xa3c #xa3e #xa42
+  #xa47 #xa48 #xa4b #xa4d #xa51 #xa51 #xa70 #xa71 #xa75 #xa75 #xa81 #xa83
+  #xabc #xabc #xabe #xac5 #xac7 #xac9 #xacb #xacd #xae2 #xae3 #xafa #xaff
+  #xb01 #xb03 #xb3c #xb3c #xb3e #xb44 #xb47 #xb48 #xb4b #xb4d #xb55 #xb57
+  #xb62 #xb63 #xb82 #xb82 #xbbe #xbc2 #xbc6 #xbc8 #xbca #xbcd #xbd7 #xbd7
+  #xc00 #xc04 #xc3c #xc3c #xc3e #xc44 #xc46 #xc48 #xc4a #xc4d #xc55 #xc56
+  #xc62 #xc63 #xc81 #xc83 #xcbc #xcbc #xcbe #xcc4 #xcc6 #xcc8 #xcca #xccd
+  #xcd5 #xcd6 #xce2 #xce3 #xcf3 #xcf3 #xd00 #xd03 #xd3b #xd3c #xd3e #xd44
+  #xd46 #xd48 #xd4a #xd4d #xd57 #xd57 #xd62 #xd63 #xd81 #xd83 #xdca #xdca
+  #xdcf #xdd4 #xdd6 #xdd6 #xdd8 #xddf #xdf2 #xdf3 #xe31 #xe31 #xe34 #xe3a
+  #xe47 #xe4e #xeb1 #xeb1 #xeb4 #xebc #xec8 #xece #xf18 #xf19 #xf35 #xf35
+  #xf37 #xf37 #xf39 #xf39 #xf3e #xf3f #xf71 #xf84 #xf86 #xf87 #xf8d #xf97
+  #xf99 #xfbc #xfc6 #xfc6 #x102b #x103e #x1056 #x1059 #x105e #x1060 #x1062 #x1064
+  #x1067 #x106d #x1071 #x1074 #x1082 #x108d #x108f #x108f #x109a #x109d #x135d #x135f
+  #x1712 #x1715 #x1732 #x1734 #x1752 #x1753 #x1772 #x1773 #x17b4 #x17d3 #x17dd #x17dd
+  #x180b #x180d #x180f #x180f #x1885 #x1886 #x18a9 #x18a9 #x1920 #x192b #x1930 #x193b
+  #x1a17 #x1a1b #x1a55 #x1a5e #x1a60 #x1a7c #x1a7f #x1a7f #x1ab0 #x1ace #x1b00 #x1b04
+  #x1b34 #x1b44 #x1b6b #x1b73 #x1b80 #x1b82 #x1ba1 #x1bad #x1be6 #x1bf3 #x1c24 #x1c37
+  #x1cd0 #x1cd2 #x1cd4 #x1ce8 #x1ced #x1ced #x1cf4 #x1cf4 #x1cf7 #x1cf9 #x1dc0 #x1dff
+  #x20d0 #x20f0 #x2cef #x2cf1 #x2d7f #x2d7f #x2de0 #x2dff #x302a #x302f #x3099 #x309a
+  #xa66f #xa672 #xa674 #xa67d #xa69e #xa69f #xa6f0 #xa6f1 #xa802 #xa802 #xa806 #xa806
+  #xa80b #xa80b #xa823 #xa827 #xa82c #xa82c #xa880 #xa881 #xa8b4 #xa8c5 #xa8e0 #xa8f1
+  #xa8ff #xa8ff #xa926 #xa92d #xa947 #xa953 #xa980 #xa983 #xa9b3 #xa9c0 #xa9e5 #xa9e5
+  #xaa29 #xaa36 #xaa43 #xaa43 #xaa4c #xaa4d #xaa7b #xaa7d #xaab0 #xaab0 #xaab2 #xaab4
+  #xaab7 #xaab8 #xaabe #xaabf #xaac1 #xaac1 #xaaeb #xaaef #xaaf5 #xaaf6 #xabe3 #xabea
+  #xabec #xabed #xfb1e #xfb1e #xfe00 #xfe0f #xfe20 #xfe2f #x101fd #x101fd #x102e0 #x102e0
+  #x10376 #x1037a #x10a01 #x10a03 #x10a05 #x10a06 #x10a0c #x10a0f #x10a38 #x10a3a #x10a3f #x10a3f
+  #x10ae5 #x10ae6 #x10d24 #x10d27 #x10eab #x10eac #x10efd #x10eff #x10f46 #x10f50 #x10f82 #x10f85
+  #x11000 #x11002 #x11038 #x11046 #x11070 #x11070 #x11073 #x11074 #x1107f #x11082 #x110b0 #x110ba
+  #x110c2 #x110c2 #x11100 #x11102 #x11127 #x11134 #x11145 #x11146 #x11173 #x11173 #x11180 #x11182
+  #x111b3 #x111c0 #x111c9 #x111cc #x111ce #x111cf #x1122c #x11237 #x1123e #x1123e #x11241 #x11241
+  #x112df #x112ea #x11300 #x11303 #x1133b #x1133c #x1133e #x11344 #x11347 #x11348 #x1134b #x1134d
+  #x11357 #x11357 #x11362 #x11363 #x11366 #x1136c #x11370 #x11374 #x11435 #x11446 #x1145e #x1145e
+  #x114b0 #x114c3 #x115af #x115b5 #x115b8 #x115c0 #x115dc #x115dd #x11630 #x11640 #x116ab #x116b7
+  #x1171d #x1172b #x1182c #x1183a #x11930 #x11935 #x11937 #x11938 #x1193b #x1193e #x11940 #x11940
+  #x11942 #x11943 #x119d1 #x119d7 #x119da #x119e0 #x119e4 #x119e4 #x11a01 #x11a0a #x11a33 #x11a39
+  #x11a3b #x11a3e #x11a47 #x11a47 #x11a51 #x11a5b #x11a8a #x11a99 #x11c2f #x11c36 #x11c38 #x11c3f
+  #x11c92 #x11ca7 #x11ca9 #x11cb6 #x11d31 #x11d36 #x11d3a #x11d3a #x11d3c #x11d3d #x11d3f #x11d45
+  #x11d47 #x11d47 #x11d8a #x11d8e #x11d90 #x11d91 #x11d93 #x11d97 #x11ef3 #x11ef6 #x11f00 #x11f01
+  #x11f03 #x11f03 #x11f34 #x11f3a #x11f3e #x11f42 #x13440 #x13440 #x13447 #x13455 #x16af0 #x16af4
+  #x16b30 #x16b36 #x16f4f #x16f4f #x16f51 #x16f87 #x16f8f #x16f92 #x16fe4 #x16fe4 #x16ff0 #x16ff1
+  #x1bc9d #x1bc9e #x1cf00 #x1cf2d #x1cf30 #x1cf46 #x1d165 #x1d169 #x1d16d #x1d172 #x1d17b #x1d182
+  #x1d185 #x1d18b #x1d1aa #x1d1ad #x1d242 #x1d244 #x1da00 #x1da36 #x1da3b #x1da6c #x1da75 #x1da75
+  #x1da84 #x1da84 #x1da9b #x1da9f #x1daa1 #x1daaf #x1e000 #x1e006 #x1e008 #x1e018 #x1e01b #x1e021
+  #x1e023 #x1e024 #x1e026 #x1e02a #x1e08f #x1e08f #x1e130 #x1e136 #x1e2ae #x1e2ae #x1e2ec #x1e2ef
+  #x1e4ec #x1e4ef #x1e8d0 #x1e8d6 #x1e944 #x1e94a #xe0100 #xe01ef
+  ])
+
+(defconst nl-llm-unicode-punct-ranges [
+  #x21 #x23 #x25 #x2a #x2c #x2f #x3a #x3b #x3f #x40 #x5b #x5d
+  #x5f #x5f #x7b #x7b #x7d #x7d #xa1 #xa1 #xa7 #xa7 #xab #xab
+  #xb6 #xb7 #xbb #xbb #xbf #xbf #x37e #x37e #x387 #x387 #x55a #x55f
+  #x589 #x58a #x5be #x5be #x5c0 #x5c0 #x5c3 #x5c3 #x5c6 #x5c6 #x5f3 #x5f4
+  #x609 #x60a #x60c #x60d #x61b #x61b #x61d #x61f #x66a #x66d #x6d4 #x6d4
+  #x700 #x70d #x7f7 #x7f9 #x830 #x83e #x85e #x85e #x964 #x965 #x970 #x970
+  #x9fd #x9fd #xa76 #xa76 #xaf0 #xaf0 #xc77 #xc77 #xc84 #xc84 #xdf4 #xdf4
+  #xe4f #xe4f #xe5a #xe5b #xf04 #xf12 #xf14 #xf14 #xf3a #xf3d #xf85 #xf85
+  #xfd0 #xfd4 #xfd9 #xfda #x104a #x104f #x10fb #x10fb #x1360 #x1368 #x1400 #x1400
+  #x166e #x166e #x169b #x169c #x16eb #x16ed #x1735 #x1736 #x17d4 #x17d6 #x17d8 #x17da
+  #x1800 #x180a #x1944 #x1945 #x1a1e #x1a1f #x1aa0 #x1aa6 #x1aa8 #x1aad #x1b5a #x1b60
+  #x1b7d #x1b7e #x1bfc #x1bff #x1c3b #x1c3f #x1c7e #x1c7f #x1cc0 #x1cc7 #x1cd3 #x1cd3
+  #x2010 #x2027 #x2030 #x2043 #x2045 #x2051 #x2053 #x205e #x207d #x207e #x208d #x208e
+  #x2308 #x230b #x2329 #x232a #x2768 #x2775 #x27c5 #x27c6 #x27e6 #x27ef #x2983 #x2998
+  #x29d8 #x29db #x29fc #x29fd #x2cf9 #x2cfc #x2cfe #x2cff #x2d70 #x2d70 #x2e00 #x2e2e
+  #x2e30 #x2e4f #x2e52 #x2e5d #x3001 #x3003 #x3008 #x3011 #x3014 #x301f #x3030 #x3030
+  #x303d #x303d #x30a0 #x30a0 #x30fb #x30fb #xa4fe #xa4ff #xa60d #xa60f #xa673 #xa673
+  #xa67e #xa67e #xa6f2 #xa6f7 #xa874 #xa877 #xa8ce #xa8cf #xa8f8 #xa8fa #xa8fc #xa8fc
+  #xa92e #xa92f #xa95f #xa95f #xa9c1 #xa9cd #xa9de #xa9df #xaa5c #xaa5f #xaade #xaadf
+  #xaaf0 #xaaf1 #xabeb #xabeb #xfd3e #xfd3f #xfe10 #xfe19 #xfe30 #xfe52 #xfe54 #xfe61
+  #xfe63 #xfe63 #xfe68 #xfe68 #xfe6a #xfe6b #xff01 #xff03 #xff05 #xff0a #xff0c #xff0f
+  #xff1a #xff1b #xff1f #xff20 #xff3b #xff3d #xff3f #xff3f #xff5b #xff5b #xff5d #xff5d
+  #xff5f #xff65 #x10100 #x10102 #x1039f #x1039f #x103d0 #x103d0 #x1056f #x1056f #x10857 #x10857
+  #x1091f #x1091f #x1093f #x1093f #x10a50 #x10a58 #x10a7f #x10a7f #x10af0 #x10af6 #x10b39 #x10b3f
+  #x10b99 #x10b9c #x10ead #x10ead #x10f55 #x10f59 #x10f86 #x10f89 #x11047 #x1104d #x110bb #x110bc
+  #x110be #x110c1 #x11140 #x11143 #x11174 #x11175 #x111c5 #x111c8 #x111cd #x111cd #x111db #x111db
+  #x111dd #x111df #x11238 #x1123d #x112a9 #x112a9 #x1144b #x1144f #x1145a #x1145b #x1145d #x1145d
+  #x114c6 #x114c6 #x115c1 #x115d7 #x11641 #x11643 #x11660 #x1166c #x116b9 #x116b9 #x1173c #x1173e
+  #x1183b #x1183b #x11944 #x11946 #x119e2 #x119e2 #x11a3f #x11a46 #x11a9a #x11a9c #x11a9e #x11aa2
+  #x11b00 #x11b09 #x11c41 #x11c45 #x11c70 #x11c71 #x11ef7 #x11ef8 #x11f43 #x11f4f #x11fff #x11fff
+  #x12470 #x12474 #x12ff1 #x12ff2 #x16a6e #x16a6f #x16af5 #x16af5 #x16b37 #x16b3b #x16b44 #x16b44
+  #x16e97 #x16e9a #x16fe2 #x16fe2 #x1bc9f #x1bc9f #x1da87 #x1da8b #x1e95e #x1e95f
+  ])
+
+(defconst nl-llm-unicode-symbol-ranges [
+  #x24 #x24 #x2b #x2b #x3c #x3e #x5e #x5e #x60 #x60 #x7c #x7c
+  #x7e #x7e #xa2 #xa6 #xa8 #xa9 #xac #xac #xae #xb1 #xb4 #xb4
+  #xb8 #xb8 #xd7 #xd7 #xf7 #xf7 #x2c2 #x2c5 #x2d2 #x2df #x2e5 #x2eb
+  #x2ed #x2ed #x2ef #x2ff #x375 #x375 #x384 #x385 #x3f6 #x3f6 #x482 #x482
+  #x58d #x58f #x606 #x608 #x60b #x60b #x60e #x60f #x6de #x6de #x6e9 #x6e9
+  #x6fd #x6fe #x7f6 #x7f6 #x7fe #x7ff #x888 #x888 #x9f2 #x9f3 #x9fa #x9fb
+  #xaf1 #xaf1 #xb70 #xb70 #xbf3 #xbfa #xc7f #xc7f #xd4f #xd4f #xd79 #xd79
+  #xe3f #xe3f #xf01 #xf03 #xf13 #xf13 #xf15 #xf17 #xf1a #xf1f #xf34 #xf34
+  #xf36 #xf36 #xf38 #xf38 #xfbe #xfc5 #xfc7 #xfcc #xfce #xfcf #xfd5 #xfd8
+  #x109e #x109f #x1390 #x1399 #x166d #x166d #x17db #x17db #x1940 #x1940 #x19de #x19ff
+  #x1b61 #x1b6a #x1b74 #x1b7c #x1fbd #x1fbd #x1fbf #x1fc1 #x1fcd #x1fcf #x1fdd #x1fdf
+  #x1fed #x1fef #x1ffd #x1ffe #x2044 #x2044 #x2052 #x2052 #x207a #x207c #x208a #x208c
+  #x20a0 #x20c0 #x2100 #x2101 #x2103 #x2106 #x2108 #x2109 #x2114 #x2114 #x2116 #x2118
+  #x211e #x2123 #x2125 #x2125 #x2127 #x2127 #x2129 #x2129 #x212e #x212e #x213a #x213b
+  #x2140 #x2144 #x214a #x214d #x214f #x214f #x218a #x218b #x2190 #x2307 #x230c #x2328
+  #x232b #x2426 #x2440 #x244a #x249c #x24e9 #x2500 #x2767 #x2794 #x27c4 #x27c7 #x27e5
+  #x27f0 #x2982 #x2999 #x29d7 #x29dc #x29fb #x29fe #x2b73 #x2b76 #x2b95 #x2b97 #x2bff
+  #x2ce5 #x2cea #x2e50 #x2e51 #x2e80 #x2e99 #x2e9b #x2ef3 #x2f00 #x2fd5 #x2ff0 #x2ffb
+  #x3004 #x3004 #x3012 #x3013 #x3020 #x3020 #x3036 #x3037 #x303e #x303f #x309b #x309c
+  #x3190 #x3191 #x3196 #x319f #x31c0 #x31e3 #x3200 #x321e #x322a #x3247 #x3250 #x3250
+  #x3260 #x327f #x328a #x32b0 #x32c0 #x33ff #x4dc0 #x4dff #xa490 #xa4c6 #xa700 #xa716
+  #xa720 #xa721 #xa789 #xa78a #xa828 #xa82b #xa836 #xa839 #xaa77 #xaa79 #xab5b #xab5b
+  #xab6a #xab6b #xfb29 #xfb29 #xfbb2 #xfbc2 #xfd40 #xfd4f #xfdcf #xfdcf #xfdfc #xfdff
+  #xfe62 #xfe62 #xfe64 #xfe66 #xfe69 #xfe69 #xff04 #xff04 #xff0b #xff0b #xff1c #xff1e
+  #xff3e #xff3e #xff40 #xff40 #xff5c #xff5c #xff5e #xff5e #xffe0 #xffe6 #xffe8 #xffee
+  #xfffc #xfffd #x10137 #x1013f #x10179 #x10189 #x1018c #x1018e #x10190 #x1019c #x101a0 #x101a0
+  #x101d0 #x101fc #x10877 #x10878 #x10ac8 #x10ac8 #x1173f #x1173f #x11fd5 #x11ff1 #x16b3c #x16b3f
+  #x16b45 #x16b45 #x1bc9c #x1bc9c #x1cf50 #x1cfc3 #x1d000 #x1d0f5 #x1d100 #x1d126 #x1d129 #x1d164
+  #x1d16a #x1d16c #x1d183 #x1d184 #x1d18c #x1d1a9 #x1d1ae #x1d1ea #x1d200 #x1d241 #x1d245 #x1d245
+  #x1d300 #x1d356 #x1d6c1 #x1d6c1 #x1d6db #x1d6db #x1d6fb #x1d6fb #x1d715 #x1d715 #x1d735 #x1d735
+  #x1d74f #x1d74f #x1d76f #x1d76f #x1d789 #x1d789 #x1d7a9 #x1d7a9 #x1d7c3 #x1d7c3 #x1d800 #x1d9ff
+  #x1da37 #x1da3a #x1da6d #x1da74 #x1da76 #x1da83 #x1da85 #x1da86 #x1e14f #x1e14f #x1e2ff #x1e2ff
+  #x1ecac #x1ecac #x1ecb0 #x1ecb0 #x1ed2e #x1ed2e #x1eef0 #x1eef1 #x1f000 #x1f02b #x1f030 #x1f093
+  #x1f0a0 #x1f0ae #x1f0b1 #x1f0bf #x1f0c1 #x1f0cf #x1f0d1 #x1f0f5 #x1f10d #x1f1ad #x1f1e6 #x1f202
+  #x1f210 #x1f23b #x1f240 #x1f248 #x1f250 #x1f251 #x1f260 #x1f265 #x1f300 #x1f6d7 #x1f6dc #x1f6ec
+  #x1f6f0 #x1f6fc #x1f700 #x1f776 #x1f77b #x1f7d9 #x1f7e0 #x1f7eb #x1f7f0 #x1f7f0 #x1f800 #x1f80b
+  #x1f810 #x1f847 #x1f850 #x1f859 #x1f860 #x1f887 #x1f890 #x1f8ad #x1f8b0 #x1f8b1 #x1f900 #x1fa53
+  #x1fa60 #x1fa6d #x1fa70 #x1fa7c #x1fa80 #x1fa88 #x1fa90 #x1fabd #x1fabf #x1fac5 #x1face #x1fadb
+  #x1fae0 #x1fae8 #x1faf0 #x1faf8 #x1fb00 #x1fb92 #x1fb94 #x1fbca
+  ])
+
+(defconst nl-llm-unicode-control-ranges [
+  #x0 #x1f #x7f #x9f #xad #xad #x378 #x379 #x380 #x383 #x38b #x38b
+  #x38d #x38d #x3a2 #x3a2 #x530 #x530 #x557 #x558 #x58b #x58c #x590 #x590
+  #x5c8 #x5cf #x5eb #x5ee #x5f5 #x605 #x61c #x61c #x6dd #x6dd #x70e #x70f
+  #x74b #x74c #x7b2 #x7bf #x7fb #x7fc #x82e #x82f #x83f #x83f #x85c #x85d
+  #x85f #x85f #x86b #x86f #x88f #x897 #x8e2 #x8e2 #x984 #x984 #x98d #x98e
+  #x991 #x992 #x9a9 #x9a9 #x9b1 #x9b1 #x9b3 #x9b5 #x9ba #x9bb #x9c5 #x9c6
+  #x9c9 #x9ca #x9cf #x9d6 #x9d8 #x9db #x9de #x9de #x9e4 #x9e5 #x9ff #xa00
+  #xa04 #xa04 #xa0b #xa0e #xa11 #xa12 #xa29 #xa29 #xa31 #xa31 #xa34 #xa34
+  #xa37 #xa37 #xa3a #xa3b #xa3d #xa3d #xa43 #xa46 #xa49 #xa4a #xa4e #xa50
+  #xa52 #xa58 #xa5d #xa5d #xa5f #xa65 #xa77 #xa80 #xa84 #xa84 #xa8e #xa8e
+  #xa92 #xa92 #xaa9 #xaa9 #xab1 #xab1 #xab4 #xab4 #xaba #xabb #xac6 #xac6
+  #xaca #xaca #xace #xacf #xad1 #xadf #xae4 #xae5 #xaf2 #xaf8 #xb00 #xb00
+  #xb04 #xb04 #xb0d #xb0e #xb11 #xb12 #xb29 #xb29 #xb31 #xb31 #xb34 #xb34
+  #xb3a #xb3b #xb45 #xb46 #xb49 #xb4a #xb4e #xb54 #xb58 #xb5b #xb5e #xb5e
+  #xb64 #xb65 #xb78 #xb81 #xb84 #xb84 #xb8b #xb8d #xb91 #xb91 #xb96 #xb98
+  #xb9b #xb9b #xb9d #xb9d #xba0 #xba2 #xba5 #xba7 #xbab #xbad #xbba #xbbd
+  #xbc3 #xbc5 #xbc9 #xbc9 #xbce #xbcf #xbd1 #xbd6 #xbd8 #xbe5 #xbfb #xbff
+  #xc0d #xc0d #xc11 #xc11 #xc29 #xc29 #xc3a #xc3b #xc45 #xc45 #xc49 #xc49
+  #xc4e #xc54 #xc57 #xc57 #xc5b #xc5c #xc5e #xc5f #xc64 #xc65 #xc70 #xc76
+  #xc8d #xc8d #xc91 #xc91 #xca9 #xca9 #xcb4 #xcb4 #xcba #xcbb #xcc5 #xcc5
+  #xcc9 #xcc9 #xcce #xcd4 #xcd7 #xcdc #xcdf #xcdf #xce4 #xce5 #xcf0 #xcf0
+  #xcf4 #xcff #xd0d #xd0d #xd11 #xd11 #xd45 #xd45 #xd49 #xd49 #xd50 #xd53
+  #xd64 #xd65 #xd80 #xd80 #xd84 #xd84 #xd97 #xd99 #xdb2 #xdb2 #xdbc #xdbc
+  #xdbe #xdbf #xdc7 #xdc9 #xdcb #xdce #xdd5 #xdd5 #xdd7 #xdd7 #xde0 #xde5
+  #xdf0 #xdf1 #xdf5 #xe00 #xe3b #xe3e #xe5c #xe80 #xe83 #xe83 #xe85 #xe85
+  #xe8b #xe8b #xea4 #xea4 #xea6 #xea6 #xebe #xebf #xec5 #xec5 #xec7 #xec7
+  #xecf #xecf #xeda #xedb #xee0 #xeff #xf48 #xf48 #xf6d #xf70 #xf98 #xf98
+  #xfbd #xfbd #xfcd #xfcd #xfdb #xfff #x10c6 #x10c6 #x10c8 #x10cc #x10ce #x10cf
+  #x1249 #x1249 #x124e #x124f #x1257 #x1257 #x1259 #x1259 #x125e #x125f #x1289 #x1289
+  #x128e #x128f #x12b1 #x12b1 #x12b6 #x12b7 #x12bf #x12bf #x12c1 #x12c1 #x12c6 #x12c7
+  #x12d7 #x12d7 #x1311 #x1311 #x1316 #x1317 #x135b #x135c #x137d #x137f #x139a #x139f
+  #x13f6 #x13f7 #x13fe #x13ff #x169d #x169f #x16f9 #x16ff #x1716 #x171e #x1737 #x173f
+  #x1754 #x175f #x176d #x176d #x1771 #x1771 #x1774 #x177f #x17de #x17df #x17ea #x17ef
+  #x17fa #x17ff #x180e #x180e #x181a #x181f #x1879 #x187f #x18ab #x18af #x18f6 #x18ff
+  #x191f #x191f #x192c #x192f #x193c #x193f #x1941 #x1943 #x196e #x196f #x1975 #x197f
+  #x19ac #x19af #x19ca #x19cf #x19db #x19dd #x1a1c #x1a1d #x1a5f #x1a5f #x1a7d #x1a7e
+  #x1a8a #x1a8f #x1a9a #x1a9f #x1aae #x1aaf #x1acf #x1aff #x1b4d #x1b4f #x1b7f #x1b7f
+  #x1bf4 #x1bfb #x1c38 #x1c3a #x1c4a #x1c4c #x1c89 #x1c8f #x1cbb #x1cbc #x1cc8 #x1ccf
+  #x1cfb #x1cff #x1f16 #x1f17 #x1f1e #x1f1f #x1f46 #x1f47 #x1f4e #x1f4f #x1f58 #x1f58
+  #x1f5a #x1f5a #x1f5c #x1f5c #x1f5e #x1f5e #x1f7e #x1f7f #x1fb5 #x1fb5 #x1fc5 #x1fc5
+  #x1fd4 #x1fd5 #x1fdc #x1fdc #x1ff0 #x1ff1 #x1ff5 #x1ff5 #x1fff #x1fff #x200b #x200f
+  #x202a #x202e #x2060 #x206f #x2072 #x2073 #x208f #x208f #x209d #x209f #x20c1 #x20cf
+  #x20f1 #x20ff #x218c #x218f #x2427 #x243f #x244b #x245f #x2b74 #x2b75 #x2b96 #x2b96
+  #x2cf4 #x2cf8 #x2d26 #x2d26 #x2d28 #x2d2c #x2d2e #x2d2f #x2d68 #x2d6e #x2d71 #x2d7e
+  #x2d97 #x2d9f #x2da7 #x2da7 #x2daf #x2daf #x2db7 #x2db7 #x2dbf #x2dbf #x2dc7 #x2dc7
+  #x2dcf #x2dcf #x2dd7 #x2dd7 #x2ddf #x2ddf #x2e5e #x2e7f #x2e9a #x2e9a #x2ef4 #x2eff
+  #x2fd6 #x2fef #x2ffc #x2fff #x3040 #x3040 #x3097 #x3098 #x3100 #x3104 #x3130 #x3130
+  #x318f #x318f #x31e4 #x31ef #x321f #x321f #xa48d #xa48f #xa4c7 #xa4cf #xa62c #xa63f
+  #xa6f8 #xa6ff #xa7cb #xa7cf #xa7d2 #xa7d2 #xa7d4 #xa7d4 #xa7da #xa7f1 #xa82d #xa82f
+  #xa83a #xa83f #xa878 #xa87f #xa8c6 #xa8cd #xa8da #xa8df #xa954 #xa95e #xa97d #xa97f
+  #xa9ce #xa9ce #xa9da #xa9dd #xa9ff #xa9ff #xaa37 #xaa3f #xaa4e #xaa4f #xaa5a #xaa5b
+  #xaac3 #xaada #xaaf7 #xab00 #xab07 #xab08 #xab0f #xab10 #xab17 #xab1f #xab27 #xab27
+  #xab2f #xab2f #xab6c #xab6f #xabee #xabef #xabfa #xabff #xd7a4 #xd7af #xd7c7 #xd7ca
+  #xd7fc #xf8ff #xfa6e #xfa6f #xfada #xfaff #xfb07 #xfb12 #xfb18 #xfb1c #xfb37 #xfb37
+  #xfb3d #xfb3d #xfb3f #xfb3f #xfb42 #xfb42 #xfb45 #xfb45 #xfbc3 #xfbd2 #xfd90 #xfd91
+  #xfdc8 #xfdce #xfdd0 #xfdef #xfe1a #xfe1f #xfe53 #xfe53 #xfe67 #xfe67 #xfe6c #xfe6f
+  #xfe75 #xfe75 #xfefd #xff00 #xffbf #xffc1 #xffc8 #xffc9 #xffd0 #xffd1 #xffd8 #xffd9
+  #xffdd #xffdf #xffe7 #xffe7 #xffef #xfffb #xfffe #xffff #x1000c #x1000c #x10027 #x10027
+  #x1003b #x1003b #x1003e #x1003e #x1004e #x1004f #x1005e #x1007f #x100fb #x100ff #x10103 #x10106
+  #x10134 #x10136 #x1018f #x1018f #x1019d #x1019f #x101a1 #x101cf #x101fe #x1027f #x1029d #x1029f
+  #x102d1 #x102df #x102fc #x102ff #x10324 #x1032c #x1034b #x1034f #x1037b #x1037f #x1039e #x1039e
+  #x103c4 #x103c7 #x103d6 #x103ff #x1049e #x1049f #x104aa #x104af #x104d4 #x104d7 #x104fc #x104ff
+  #x10528 #x1052f #x10564 #x1056e #x1057b #x1057b #x1058b #x1058b #x10593 #x10593 #x10596 #x10596
+  #x105a2 #x105a2 #x105b2 #x105b2 #x105ba #x105ba #x105bd #x105ff #x10737 #x1073f #x10756 #x1075f
+  #x10768 #x1077f #x10786 #x10786 #x107b1 #x107b1 #x107bb #x107ff #x10806 #x10807 #x10809 #x10809
+  #x10836 #x10836 #x10839 #x1083b #x1083d #x1083e #x10856 #x10856 #x1089f #x108a6 #x108b0 #x108df
+  #x108f3 #x108f3 #x108f6 #x108fa #x1091c #x1091e #x1093a #x1093e #x10940 #x1097f #x109b8 #x109bb
+  #x109d0 #x109d1 #x10a04 #x10a04 #x10a07 #x10a0b #x10a14 #x10a14 #x10a18 #x10a18 #x10a36 #x10a37
+  #x10a3b #x10a3e #x10a49 #x10a4f #x10a59 #x10a5f #x10aa0 #x10abf #x10ae7 #x10aea #x10af7 #x10aff
+  #x10b36 #x10b38 #x10b56 #x10b57 #x10b73 #x10b77 #x10b92 #x10b98 #x10b9d #x10ba8 #x10bb0 #x10bff
+  #x10c49 #x10c7f #x10cb3 #x10cbf #x10cf3 #x10cf9 #x10d28 #x10d2f #x10d3a #x10e5f #x10e7f #x10e7f
+  #x10eaa #x10eaa #x10eae #x10eaf #x10eb2 #x10efc #x10f28 #x10f2f #x10f5a #x10f6f #x10f8a #x10faf
+  #x10fcc #x10fdf #x10ff7 #x10fff #x1104e #x11051 #x11076 #x1107e #x110bd #x110bd #x110c3 #x110cf
+  #x110e9 #x110ef #x110fa #x110ff #x11135 #x11135 #x11148 #x1114f #x11177 #x1117f #x111e0 #x111e0
+  #x111f5 #x111ff #x11212 #x11212 #x11242 #x1127f #x11287 #x11287 #x11289 #x11289 #x1128e #x1128e
+  #x1129e #x1129e #x112aa #x112af #x112eb #x112ef #x112fa #x112ff #x11304 #x11304 #x1130d #x1130e
+  #x11311 #x11312 #x11329 #x11329 #x11331 #x11331 #x11334 #x11334 #x1133a #x1133a #x11345 #x11346
+  #x11349 #x1134a #x1134e #x1134f #x11351 #x11356 #x11358 #x1135c #x11364 #x11365 #x1136d #x1136f
+  #x11375 #x113ff #x1145c #x1145c #x11462 #x1147f #x114c8 #x114cf #x114da #x1157f #x115b6 #x115b7
+  #x115de #x115ff #x11645 #x1164f #x1165a #x1165f #x1166d #x1167f #x116ba #x116bf #x116ca #x116ff
+  #x1171b #x1171c #x1172c #x1172f #x11747 #x117ff #x1183c #x1189f #x118f3 #x118fe #x11907 #x11908
+  #x1190a #x1190b #x11914 #x11914 #x11917 #x11917 #x11936 #x11936 #x11939 #x1193a #x11947 #x1194f
+  #x1195a #x1199f #x119a8 #x119a9 #x119d8 #x119d9 #x119e5 #x119ff #x11a48 #x11a4f #x11aa3 #x11aaf
+  #x11af9 #x11aff #x11b0a #x11bff #x11c09 #x11c09 #x11c37 #x11c37 #x11c46 #x11c4f #x11c6d #x11c6f
+  #x11c90 #x11c91 #x11ca8 #x11ca8 #x11cb7 #x11cff #x11d07 #x11d07 #x11d0a #x11d0a #x11d37 #x11d39
+  #x11d3b #x11d3b #x11d3e #x11d3e #x11d48 #x11d4f #x11d5a #x11d5f #x11d66 #x11d66 #x11d69 #x11d69
+  #x11d8f #x11d8f #x11d92 #x11d92 #x11d99 #x11d9f #x11daa #x11edf #x11ef9 #x11eff #x11f11 #x11f11
+  #x11f3b #x11f3d #x11f5a #x11faf #x11fb1 #x11fbf #x11ff2 #x11ffe #x1239a #x123ff #x1246f #x1246f
+  #x12475 #x1247f #x12544 #x12f8f #x12ff3 #x12fff #x13430 #x1343f #x13456 #x143ff #x14647 #x167ff
+  #x16a39 #x16a3f #x16a5f #x16a5f #x16a6a #x16a6d #x16abf #x16abf #x16aca #x16acf #x16aee #x16aef
+  #x16af6 #x16aff #x16b46 #x16b4f #x16b5a #x16b5a #x16b62 #x16b62 #x16b78 #x16b7c #x16b90 #x16e3f
+  #x16e9b #x16eff #x16f4b #x16f4e #x16f88 #x16f8e #x16fa0 #x16fdf #x16fe5 #x16fef #x16ff2 #x16fff
+  #x187f8 #x187ff #x18cd6 #x18cff #x18d09 #x1afef #x1aff4 #x1aff4 #x1affc #x1affc #x1afff #x1afff
+  #x1b123 #x1b131 #x1b133 #x1b14f #x1b153 #x1b154 #x1b156 #x1b163 #x1b168 #x1b16f #x1b2fc #x1bbff
+  #x1bc6b #x1bc6f #x1bc7d #x1bc7f #x1bc89 #x1bc8f #x1bc9a #x1bc9b #x1bca0 #x1ceff #x1cf2e #x1cf2f
+  #x1cf47 #x1cf4f #x1cfc4 #x1cfff #x1d0f6 #x1d0ff #x1d127 #x1d128 #x1d173 #x1d17a #x1d1eb #x1d1ff
+  #x1d246 #x1d2bf #x1d2d4 #x1d2df #x1d2f4 #x1d2ff #x1d357 #x1d35f #x1d379 #x1d3ff #x1d455 #x1d455
+  #x1d49d #x1d49d #x1d4a0 #x1d4a1 #x1d4a3 #x1d4a4 #x1d4a7 #x1d4a8 #x1d4ad #x1d4ad #x1d4ba #x1d4ba
+  #x1d4bc #x1d4bc #x1d4c4 #x1d4c4 #x1d506 #x1d506 #x1d50b #x1d50c #x1d515 #x1d515 #x1d51d #x1d51d
+  #x1d53a #x1d53a #x1d53f #x1d53f #x1d545 #x1d545 #x1d547 #x1d549 #x1d551 #x1d551 #x1d6a6 #x1d6a7
+  #x1d7cc #x1d7cd #x1da8c #x1da9a #x1daa0 #x1daa0 #x1dab0 #x1deff #x1df1f #x1df24 #x1df2b #x1dfff
+  #x1e007 #x1e007 #x1e019 #x1e01a #x1e022 #x1e022 #x1e025 #x1e025 #x1e02b #x1e02f #x1e06e #x1e08e
+  #x1e090 #x1e0ff #x1e12d #x1e12f #x1e13e #x1e13f #x1e14a #x1e14d #x1e150 #x1e28f #x1e2af #x1e2bf
+  #x1e2fa #x1e2fe #x1e300 #x1e4cf #x1e4fa #x1e7df #x1e7e7 #x1e7e7 #x1e7ec #x1e7ec #x1e7ef #x1e7ef
+  #x1e7ff #x1e7ff #x1e8c5 #x1e8c6 #x1e8d7 #x1e8ff #x1e94c #x1e94f #x1e95a #x1e95d #x1e960 #x1ec70
+  #x1ecb5 #x1ed00 #x1ed3e #x1edff #x1ee04 #x1ee04 #x1ee20 #x1ee20 #x1ee23 #x1ee23 #x1ee25 #x1ee26
+  #x1ee28 #x1ee28 #x1ee33 #x1ee33 #x1ee38 #x1ee38 #x1ee3a #x1ee3a #x1ee3c #x1ee41 #x1ee43 #x1ee46
+  #x1ee48 #x1ee48 #x1ee4a #x1ee4a #x1ee4c #x1ee4c #x1ee50 #x1ee50 #x1ee53 #x1ee53 #x1ee55 #x1ee56
+  #x1ee58 #x1ee58 #x1ee5a #x1ee5a #x1ee5c #x1ee5c #x1ee5e #x1ee5e #x1ee60 #x1ee60 #x1ee63 #x1ee63
+  #x1ee65 #x1ee66 #x1ee6b #x1ee6b #x1ee73 #x1ee73 #x1ee78 #x1ee78 #x1ee7d #x1ee7d #x1ee7f #x1ee7f
+  #x1ee8a #x1ee8a #x1ee9c #x1eea0 #x1eea4 #x1eea4 #x1eeaa #x1eeaa #x1eebc #x1eeef #x1eef2 #x1efff
+  #x1f02c #x1f02f #x1f094 #x1f09f #x1f0af #x1f0b0 #x1f0c0 #x1f0c0 #x1f0d0 #x1f0d0 #x1f0f6 #x1f0ff
+  #x1f1ae #x1f1e5 #x1f203 #x1f20f #x1f23c #x1f23f #x1f249 #x1f24f #x1f252 #x1f25f #x1f266 #x1f2ff
+  #x1f6d8 #x1f6db #x1f6ed #x1f6ef #x1f6fd #x1f6ff #x1f777 #x1f77a #x1f7da #x1f7df #x1f7ec #x1f7ef
+  #x1f7f1 #x1f7ff #x1f80c #x1f80f #x1f848 #x1f84f #x1f85a #x1f85f #x1f888 #x1f88f #x1f8ae #x1f8af
+  #x1f8b2 #x1f8ff #x1fa54 #x1fa5f #x1fa6e #x1fa6f #x1fa7d #x1fa7f #x1fa89 #x1fa8f #x1fabe #x1fabe
+  #x1fac6 #x1facd #x1fadc #x1fadf #x1fae9 #x1faef #x1faf9 #x1faff #x1fb93 #x1fb93 #x1fbcb #x1fbef
+  #x1fbfa #x1ffff #x2a6e0 #x2a6ff #x2b73a #x2b73f #x2b81e #x2b81f #x2cea2 #x2ceaf #x2ebe1 #x2f7ff
+  #x2fa1e #x2ffff #x3134b #x3134f #x323b0 #xe00ff #xe01f0 #x10ffff
+  ])
+
 (defconst nl-llm-unicode-space-ranges [
   #x9 #xd #x1c #x20 #x85 #x85 #xa0 #xa0 #x1680 #x1680 #x2000 #x200a
   #x2028 #x2029 #x202f #x202f #x205f #x205f #x3000 #x3000
@@ -162,6 +416,22 @@
 (defun nl-llm-unicode-digit-p (c)
   "Return non-nil for a Unicode number C."
   (nl-llm-unicode--in-ranges-p c nl-llm-unicode-digit-ranges))
+
+(defun nl-llm-unicode-mark-p (c)
+  "Return non-nil for a Unicode mark C."
+  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-mark-ranges))
+
+(defun nl-llm-unicode-punct-p (c)
+  "Return non-nil for Unicode punctuation C."
+  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-punct-ranges))
+
+(defun nl-llm-unicode-symbol-p (c)
+  "Return non-nil for a Unicode symbol C."
+  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-symbol-ranges))
+
+(defun nl-llm-unicode-control-p (c)
+  "Return non-nil for a Unicode control/other C."
+  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-control-ranges))
 
 (defun nl-llm-unicode-space-p (c)
   "Return non-nil for Unicode whitespace C."

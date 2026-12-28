@@ -7,10 +7,11 @@
 
 (require 'cl-lib)
 (require 'nl-llm-unicode-data)
+(require 'ucs-normalize)
 
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
   model pre pieces scores attrs ids merges byte-ids eog special special-ids
-  add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
+  trie add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
   byte-symbols symbol-bytes)
 
 (defun nl-llm-vocab--get (getter name &optional default)
@@ -23,11 +24,31 @@
   (let ((value (nl-llm-vocab--get getter name nil)))
     (and value (if (numberp value) (/= value 0) value))))
 
+(defun nl-llm-vocab--bool-default (getter name default)
+  "Read NAME from GETTER, using DEFAULT only when the key is absent."
+  (let ((value (funcall getter (concat "tokenizer.ggml." name))))
+    (if (null value) default (if (numberp value) (/= value 0) value))))
+
 (defun nl-llm-vocab--bytes (s)
   "Return the UTF-8 bytes of S as an unibyte string."
   (if (multibyte-string-p s)
       (encode-coding-string s 'utf-8 t)
     s))
+
+(defun nl-llm-vocab--build-trie (pieces)
+  "Build a longest-prefix token trie from PIECES."
+  (let ((root (make-hash-table :test 'eql)) (n (length pieces)))
+    (dotimes (id n)
+      (let* ((text (aref pieces id)) (node root))
+        (when (stringp text)
+          (dotimes (i (length text))
+            (let* ((c (aref text i)) (child (gethash c node)))
+              (unless child
+                (setq child (make-hash-table :test 'eql))
+                (puthash c child node))
+              (setq node child)))
+          (puthash :id id node))))
+    root))
 
 (defun nl-llm-vocab-from-gguf-metadata (getter)
   "Build a vocabulary from GGUF metadata via GETTER (KEY -> value)."
@@ -84,17 +105,28 @@
                    "mask_token_id" "fim_pre_token_id" "fim_suf_token_id"
                    "fim_mid_token_id" "fim_pad_token_id" "fim_rep_token_id" "fim_sep_token_id"))
         (let ((id (funcall get-id k nil))) (when id (puthash k id special-ids))))
+      (when (equal model "bert")
+        (dolist (entry '(("bos_token_id" . 101) ("unk_token_id" . 100)
+                         ("sep_token_id" . 102) ("pad_token_id" . 0)
+                         ("mask_token_id" . 103)))
+          (unless (gethash (car entry) special-ids)
+            (puthash (car entry) (cdr entry) special-ids)))
+        (unless (nl-llm-vocab--get getter "add_sep" nil)
+          (puthash "add_sep" t special-ids)))
       (nl-llm-vocab--make
        :model model :pre pre :pieces pieces :scores scores :attrs attrs
        :ids ids :merges merges :byte-ids byte-ids :eog eog :special special
        :special-ids special-ids
+       :trie (and (equal model "bert") (nl-llm-vocab--build-trie pieces))
        :byte-encode byte-encode :byte-symbols byte-symbols :symbol-bytes symbol-bytes
        :add-bos (nl-llm-vocab--bool getter "add_bos")
        :add-eos (nl-llm-vocab--bool getter "add_eos")
-       :add-sep (nl-llm-vocab--bool getter "add_sep")
+       :add-sep (or (nl-llm-vocab--bool getter "add_sep") (equal model "bert"))
        :nfc (nl-llm-vocab--bool getter "normalizer.nfc")
-       :lowercase (nl-llm-vocab--bool getter "normalizer.lowercase")
-       :strip-accents (nl-llm-vocab--bool getter "normalizer.strip_accents"))))))
+       :lowercase (nl-llm-vocab--bool-default getter "normalizer.lowercase"
+                                                (equal model "bert"))
+       :strip-accents (nl-llm-vocab--bool-default getter "normalizer.strip_accents"
+                                                     (equal model "bert")))))))
 
 (defun nl-llm-vocab-piece (v id)
   "Return token ID from V as an unibyte string."
@@ -282,9 +314,76 @@
         (setq i (aref next i))))
     (nreverse out)))
 
+(defun nl-llm-vocab--han-p (c)
+  "Return non-nil for the Han ranges used by llama.cpp WPM."
+  (or (and (<= #x4e00 c) (<= c #x9fff))
+      (and (<= #x3400 c) (<= c #x4dbf))
+      (and (<= #x20000 c) (<= c #x2a6df))
+      (and (<= #x2a700 c) (<= c #x2b73f))
+      (and (<= #x2b740 c) (<= c #x2b81f))
+      (and (<= #x2b920 c) (<= c #x2ceaf))
+      (and (<= #xf900 c) (<= c #xfaff))
+      (and (<= #x2f800 c) (<= c #x2fa1f))))
+
+(defun nl-llm-vocab--wpm-word-chunks (v text)
+  "Normalize TEXT and return the Basic WordPiece Model words."
+  (let ((i 0) (n (length text)) (lower (nl-llm-vocab-lowercase v))
+        (strip (nl-llm-vocab-strip-accents v)) (word "") out)
+    (while (< i n)
+      (let* ((original (aref text i))
+             (chars (string-to-list
+                     (if strip (ucs-normalize-NFD-string (char-to-string original))
+                       (char-to-string original)))))
+        (dolist (c chars)
+          (let ((space (nl-llm-unicode-space-p c))
+                (skip (or (= c 0) (= c #xfffd) (nl-llm-unicode-control-p c)
+                          (and strip (nl-llm-unicode-mark-p c))))
+                (split (or (nl-llm-unicode-punct-p c)
+                           (and (< c #x7f) (nl-llm-unicode-symbol-p c))
+                           (nl-llm-vocab--han-p c))))
+            (cond
+             (space
+              (when (> (length word) 0) (push word out) (setq word "")))
+             (skip nil)
+             (split
+              (when (> (length word) 0) (push word out) (setq word ""))
+              (push (char-to-string (if lower (downcase c) c)) out))
+             (t (setq word (concat word (char-to-string (if lower (downcase c) c))))))))
+        (setq i (1+ i))))
+    (when (> (length word) 0) (push word out))
+    (nreverse out)))
+
+(defun nl-llm-vocab--wpm-word (v word)
+  "WordPiece-encode WORD with V, returning nil if it is unsegmentable."
+  (let* ((text (concat "▁" word)) (trie (nl-llm-vocab-trie v))
+         (i 0) (n (length text)) out failed)
+    (while (and (< i n) (not failed))
+      (let ((node trie) (j i) (best nil) (best-end nil))
+        (while (and (< j n) (setq node (gethash (aref text j) node)))
+          (setq j (1+ j))
+          (let ((id (gethash :id node)))
+            (when id (setq best id best-end j))))
+        (if best
+            (progn (push best out) (setq i best-end))
+          (setq failed t))))
+    (unless failed (nreverse out))))
+
+(defun nl-llm-vocab--wpm (v text)
+  "Encode TEXT with the b13726 WordPiece path."
+  (let ((unknown (gethash "unk_token_id" (nl-llm-vocab-special-ids v))) out)
+    (dolist (word (nl-llm-vocab--wpm-word-chunks v text))
+      (let ((parts (nl-llm-vocab--wpm-word v word)))
+        (if parts
+            (setq out (nconc out parts))
+          (unless unknown (error "WPM vocabulary has no unknown token"))
+          (setq out (nconc out (list unknown))))))
+    out))
+
 (defun nl-llm-vocab--encode-gap (v text)
   "Encode ordinary, nonspecial TEXT for V."
-  (let (out)
+  (if (equal (nl-llm-vocab-model v) "bert")
+      (nl-llm-vocab--wpm v text)
+    (let (out)
     (dolist (chunk (if (equal (nl-llm-vocab-pre v) "gpt-2")
                        (nl-llm-vocab--gpt2-chunks text)
                      (nl-llm-vocab--word-chunks text)))
@@ -292,7 +391,7 @@
                      (let ((id (nl-llm-vocab--id v chunk))) (if id (list id) (nl-llm-vocab--bpe v chunk)))
                    (nl-llm-vocab--bpe v chunk))))
         (setq out (nconc out ids))))
-    out))
+    out)))
 
 ;;;###autoload
 (defun nl-llm-vocab-encode (v string &optional add-special parse-special)
