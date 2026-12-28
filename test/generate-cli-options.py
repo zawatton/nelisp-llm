@@ -14,21 +14,46 @@ DEFAULT_REF = Path("/tmp/llama-ref/build/bin/llama-cli")
 FLAG = re.compile(r"(?<!\S)(--?[A-Za-z0-9][A-Za-z0-9-]*)")
 
 
-def reference_help(program):
-    result = subprocess.run([str(program), "--help"], check=False,
+def reference_output(program, argument):
+    result = subprocess.run([str(program), argument], check=False,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8")
     if result.returncode:
-        raise SystemExit(f"reference --help exited {result.returncode}")
+        raise SystemExit(f"reference {argument} exited {result.returncode}")
     return result.stdout
+
+
+def completion_names(completion_text):
+    for line in completion_text.splitlines():
+        if line.lstrip().startswith('opts="'):
+            value = line.split('"', 1)[1].rsplit('"', 1)[0]
+            return value.split()
+    raise SystemExit("reference bash completion contained no option list")
 
 
 def options_from_help(help_text):
     options = []
+    current = None
     for line in help_text.splitlines():
-        names = FLAG.findall(line[:40])
+        overflow = len(line) >= 40 and not line[:40].endswith(" ")
+        field = line if overflow else line[:40]
+        names = FLAG.findall(field)
         if names:
-            options.append((names, line[40:].rstrip()))
+            if current:
+                options.append(current)
+            description = "" if overflow else line[40:].rstrip()
+            syntax = field.strip()
+            current = (names, syntax, description)
+        elif current and len(line) >= 40 and line[:40].isspace():
+            continuation = line[40:].rstrip()
+            if continuation:
+                current = (current[0], current[1],
+                           current[2] + "\n" + continuation)
+        elif current and (not line.strip() or line.startswith("-----")):
+            options.append(current)
+            current = None
+    if current:
+        options.append(current)
     if not options:
         raise SystemExit("reference help contained no option rows")
     return options
@@ -45,14 +70,26 @@ def main():
     parser.add_argument("--help-fixture", type=Path,
                         default=ROOT / "test/fixtures/llama-cli-help.txt")
     args = parser.parse_args()
-    help_text = reference_help(args.ref)
+    help_text = reference_output(args.ref, "--help")
+    version_text = reference_output(args.ref, "--version")
+    completion_text = reference_output(args.ref, "--completion-bash")
     options = options_from_help(help_text)
+    all_names = list(dict.fromkeys(name for names, _, _ in options for name in names))
     args.help_fixture.parent.mkdir(parents=True, exist_ok=True)
     args.help_fixture.write_text(help_text, encoding="utf-8")
+    (args.help_fixture.parent / "llama-cli-version.txt").write_text(
+        version_text, encoding="utf-8")
+    (args.help_fixture.parent / "llama-cli-completion.bash").write_text(
+        completion_text, encoding="utf-8")
     rows = []
-    for names, description in options:
+    for names, syntax, description in options:
         names_lisp = " ".join(lisp_string(name) for name in names)
-        rows.append(f"   (:names ({names_lisp}) :description {lisp_string(description)})")
+        env_match = re.search(r"\(env: ([A-Z][A-Z0-9_]*)\)", description)
+        environment = lisp_string(env_match.group(1)) if env_match else "nil"
+        rows.append(
+            f"   (:names ({names_lisp}) :syntax {lisp_string(syntax)} "
+            f":program \"llama-cli\" :environment {environment} "
+            f":description {lisp_string(description)})")
     generated = "\n".join([
         ";;; nl-llm-args.el --- llama.cpp command-line argument metadata  -*- lexical-binding: t; -*-",
         ";; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.",
@@ -63,18 +100,35 @@ def main():
         f"(defconst nl-llm-args--reference-help {lisp_string(help_text)}",
         '  "Exact `llama-cli --help` text from the pinned reference build.")',
         "",
+        f"(defconst nl-llm-args--reference-version {lisp_string(version_text)}",
+        '  "Exact `llama-cli --version` text from the pinned reference build.")',
+        "",
+        f"(defconst nl-llm-args--reference-completion {lisp_string(completion_text)}",
+        '  "Exact `llama-cli --completion-bash` output from the reference.")',
+        "",
         "(defconst nl-llm-args-option-table",
         "  '(",
         *rows,
         "  )",
         '  "Option rows generated from the pinned reference program output.")',
         "",
+        "(defconst nl-llm-args--option-names",
+        "  '(" + " ".join(lisp_string(name) for name in all_names) + ")",
+        '  "All option spellings extracted from reference bash completion.")',
+        "",
         "(defun nl-llm-args-option-names ()",
         '  "Return all option spellings advertised by the reference CLI."',
-        "  (let (names)",
+        "  (let ((seen (make-hash-table :test 'equal)) names)",
         "    (dolist (row nl-llm-args-option-table (nreverse names))",
         "      (dolist (name (plist-get row :names))",
-        "        (push name names)))))",
+        "        (unless (gethash name seen)",
+        "          (puthash name t seen)",
+        "          (push name names))))))",
+        "",
+        "(defun nl-llm-args-reference-option-names ()",
+        '  "Return option spellings from the reference completion output."',
+        "  nl-llm-args--option-names)",
+        "",
         "",
         "(defun nl-llm-args-missing-options (advertised parsed)",
         '  "Return names in ADVERTISED absent from PARSED, preserving order."',
@@ -88,6 +142,14 @@ def main():
         '  "Return the pinned reference CLI help text without starting a process."',
         "  nl-llm-args--reference-help)",
         "",
+        "(defun nl-llm-args-version ()",
+        '  "Return the pinned reference CLI version text without starting a process."',
+        "  nl-llm-args--reference-version)",
+        "",
+        "(defun nl-llm-args-bash-completion ()",
+        '  "Return the pinned reference bash completion script."',
+        "  nl-llm-args--reference-completion)",
+        "",
         "(defun nl-llm-args-parse (arguments)",
         '  "Parse the initial help-only CLI case from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
@@ -98,6 +160,10 @@ def main():
         "      (let ((arg (pop remaining)))",
         '        (cond ((member arg \'("-h" "--help" "--usage"))',
         "               (setq result (plist-put result :help t)))",
+        '              ((equal arg "--version")',
+        "               (setq result (plist-put result :version t)))",
+        '              ((equal arg "--completion-bash")',
+        "               (setq result (plist-put result :completion-bash t)))",
         '              ((string-prefix-p "-" arg)',
         '               (user-error "Unknown option: %s" arg))',
         "              (t (setq result (plist-put result :positionals",
@@ -110,7 +176,7 @@ def main():
         "",
     ])
     (ROOT / "lisp/nl-llm-args.el").write_text(generated, encoding="utf-8")
-    print(f"options={len(options)} unique_names={len(set(n for row, _ in options for n in row))}")
+    print(f"options={len(options)} unique_names={len(set(n for row, _, _ in options for n in row))}")
 
 
 if __name__ == "__main__":

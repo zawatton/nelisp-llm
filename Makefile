@@ -31,8 +31,11 @@ lisp-elc: $(LLM_ELC)
 
 # Reference-generated common option names and exact help output.
 test-cli:
+	python3 test/generate-cli-options.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-args.el
 	$(EMACS) -Q --batch -L lisp -l test/cli-args-test.el
+	python3 test/random-cli-help.py
+	python3 test/cli-edge-cases.py
 
 test-cli-nelisp:
 	$(NELISP) --load test/cli-args-test.el

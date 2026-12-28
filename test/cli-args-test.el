@@ -21,8 +21,10 @@
 (defun nl-llm-cli-test--advertised-names (help)
   (let (names)
     (dolist (line (split-string help "\n" t) (nreverse names))
-      (let ((field (substring line 0 (min 40 (length line))))
-            (start 0))
+      (let* ((overflow (and (>= (length line) 40)
+                            (not (eq (aref line 39) ?\s))))
+             (field (if overflow line (substring line 0 (min 40 (length line)))))
+             (start 0))
         (while (string-match "\\(?:^\\|[ \t,]\\)\\(-\\{1,2\\}[A-Za-z0-9][A-Za-z0-9-]*\\)" field start)
           (push (match-string 1 field) names)
           (setq start (match-end 0)))))))
@@ -33,11 +35,16 @@
                                         default-directory)))))
        (fixture (expand-file-name "test/fixtures/llama-cli-help.txt" root))
        (help (nl-llm-cli-test--read fixture))
+       (version (nl-llm-cli-test--read
+                 (expand-file-name "test/fixtures/llama-cli-version.txt" root)))
+       (completion (nl-llm-cli-test--read
+                    (expand-file-name "test/fixtures/llama-cli-completion.bash" root)))
        (advertised (nl-llm-cli-test--advertised-names help))
        (parsed (nl-llm-args-option-names)))
   (nl-llm-cli-test--check "reference help bytes" (equal help (nl-llm-args-help)))
   (nl-llm-cli-test--check "all advertised option names"
-                          (null (nl-llm-args-missing-options advertised parsed)))
+                          (and (null (nl-llm-args-missing-options advertised parsed))
+                               (null (nl-llm-args-missing-options parsed advertised))))
   (nl-llm-cli-test--check "missing-option negative control"
                           (let* ((without (cdr parsed))
                                  (missing (nl-llm-args-missing-options parsed without)))
@@ -47,6 +54,14 @@
                           (and (equal (nl-llm-args-parse '("-h")) '(:help t))
                                (equal (nl-llm-args-parse '("--help")) '(:help t))
                                (equal (nl-llm-args-parse '("--usage")) '(:help t))))
+  (nl-llm-cli-test--check "version output and parse"
+                          (and (equal version (nl-llm-args-version))
+                               (equal (nl-llm-args-parse '("--version"))
+                                      '(:version t))))
+  (nl-llm-cli-test--check "bash completion output and parse"
+                          (and (equal completion (nl-llm-args-bash-completion))
+                               (equal (nl-llm-args-parse '("--completion-bash"))
+                                      '(:completion-bash t))))
   (nl-llm-cli-test--check "positional arguments survive"
                           (equal (nl-llm-args-parse '("prompt text"))
                                  '(:positionals ("prompt text"))))
@@ -57,4 +72,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=6 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=8 failures=%d\n" nl-llm-cli-test--failures))
