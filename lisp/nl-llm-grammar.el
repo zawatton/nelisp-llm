@@ -16,7 +16,7 @@
 
 (cl-defstruct (nl-llm-grammar--state
                (:constructor nl-llm-grammar--make-state))
-  grammar stacks pending)
+  grammar stacks pending first-bytes)
 
 (defun nl-llm-grammar--peek (parser &optional offset)
   "Return current character in PARSER, shifted by OFFSET."
@@ -213,10 +213,15 @@
                (nl-llm-grammar--parser-position parser))))
     (nl-llm-grammar--space parser nil)
     (let ((op (nl-llm-grammar--peek parser)))
+      (when (and (consp atom) (eq (car atom) :sequence)
+                 (or (memq op '(?* ?+ ??)) (= (or op 0) ?{)))
+        (setq atom (list :alternatives (list (cadr atom)))))
       (cond
        ((memq op '(?* ?+ ??))
         (nl-llm-grammar--take parser)
-        (list :repeat atom (if (= op ?+) 1 0) nil))
+        (list :repeat atom
+              (if (= op ?+) 1 0)
+              (and (= op ??) 1)))
        ((= (or op 0) ?{)
         (nl-llm-grammar--take parser)
         (let ((minimum (nl-llm-grammar--parse-count parser)) maximum)
@@ -562,6 +567,70 @@ ROOT selects the start rule and defaults to `root'."
                              base)))
           (nl-llm-grammar--advance grammar next-stack))))))
 
+
+(defun nl-llm-grammar--class-lead-p (ranges byte)
+  "Return non-nil when a positive class RANGES can start with BYTE."
+  (let (low high)
+    (cond
+     ((< byte #x80) (setq low byte high byte))
+     ((and (>= byte #xc2) (<= byte #xdf))
+      (setq low (ash (logand byte #x1f) 6)
+            high (+ low #x3f)))
+     ((and (>= byte #xe0) (<= byte #xef))
+      (setq low (ash (logand byte #x0f) 12)
+            high (+ low #xfff))
+      (when (= byte #xe0) (setq low #x800))
+      (when (= byte #xed) (setq high #xd7ff)))
+     ((and (>= byte #xf0) (<= byte #xf4))
+      (setq low (ash (logand byte #x07) 18)
+            high (+ low #x3ffff))
+      (when (= byte #xf0) (setq low #x10000))
+      (when (= byte #xf4) (setq high #x10ffff))))
+    (and low
+         (let ((found nil))
+           (while (and ranges (not found))
+             (when (and (<= (caar ranges) high) (<= low (cdar ranges)))
+               (setq found t))
+             (setq ranges (cdr ranges)))
+           found))))
+
+(defun nl-llm-grammar--first-byte-map (grammar stacks)
+  "Return byte bitmap for terminals at the heads of STACKS."
+  (let ((map (make-bool-vector 256 nil)))
+    (dolist (stack stacks)
+      (when stack
+        (let* ((position (car (last stack)))
+               (symbol (aref
+                        (aref (aref (nl-llm-grammar--grammar-rules grammar)
+                                    (aref position 0))
+                              (aref position 1))
+                        (aref position 2))))
+          (pcase (car symbol)
+            (:char
+             (let ((encoded (encode-coding-string
+                             (char-to-string (cadr symbol)) 'utf-8 t)))
+               (when (> (length encoded) 0) (aset map (aref encoded 0) t))))
+            (:any
+             (dotimes (byte 128) (aset map byte t))
+             (let ((byte #xc2))
+               (while (<= byte #xf4)
+                 (when (or (<= byte #xdf) (>= byte #xe0))
+                   (aset map byte t))
+                 (setq byte (1+ byte)))))
+            (:class
+             (let ((negative (nth 2 symbol)) (byte 0))
+               (while (<= byte #xf4)
+                 (when (and (or (< byte #x80)
+                                (and (>= byte #xc2) (<= byte #xdf))
+                                (and (>= byte #xe0) (<= byte #xef))
+                                (and (>= byte #xf0) (<= byte #xf4)))
+                            (or negative
+                                (nl-llm-grammar--class-lead-p
+                                 (cadr symbol) byte)))
+                   (aset map byte t))
+                 (setq byte (1+ byte)))))))))
+    map))
+
 (defun nl-llm-grammar-start (grammar)
   "Create an initial matching state for GRAMMAR."
   (unless (nl-llm-grammar--grammar-p grammar) (error "Not a parsed grammar"))
@@ -573,7 +642,9 @@ ROOT selects the start rule and defaults to `root'."
              (stack (if (> (length alternative) 0)
                         (list (nl-llm-grammar--position root alt-index 0)) nil)))
         (setq stacks (append stacks (nl-llm-grammar--advance grammar stack)))))
-    (nl-llm-grammar--make-state :grammar grammar :stacks stacks :pending "")))
+    (nl-llm-grammar--make-state
+     :grammar grammar :stacks stacks :pending ""
+     :first-bytes (nl-llm-grammar--first-byte-map grammar stacks))))
 
 (defun nl-llm-grammar--utf8-decode (bytes)
   "Return (CHARS . PENDING) for unibyte UTF-8 BYTES.
@@ -589,7 +660,19 @@ Signal an error for malformed UTF-8."
                          ((and (>= first #xf0) (<= first #xf4)) 3)
                          (t (error "Malformed UTF-8 lead byte")))))
         (if (> (+ index need) (1- length))
-            (setq pending (substring bytes index))
+            (let ((present (- length index 1)) (offset 1))
+              (while (<= offset present)
+                (let ((byte (aref bytes (+ index offset))))
+                  (unless (and (>= byte #x80) (<= byte #xbf))
+                    (error "Malformed UTF-8 continuation byte"))
+                  (when (and (= offset 1)
+                             (or (and (= first #xe0) (< byte #xa0))
+                                 (and (= first #xed) (> byte #x9f))
+                                 (and (= first #xf0) (< byte #x90))
+                                 (and (= first #xf4) (> byte #x8f))))
+                    (error "Invalid UTF-8 prefix")))
+                (setq offset (1+ offset)))
+              (setq pending (substring bytes index)))
           (let ((value (logand first (cond ((= need 0) #x7f)
                                            ((= need 1) #x1f)
                                            ((= need 2) #x0f)
@@ -640,7 +723,9 @@ Signal an error for malformed UTF-8."
                              pending)))
                      stacks)))
       (error "Incomplete UTF-8 cannot complete grammar character"))
-    (nl-llm-grammar--make-state :grammar grammar :stacks stacks :pending pending)))
+    (nl-llm-grammar--make-state
+     :grammar grammar :stacks stacks :pending pending
+     :first-bytes (nl-llm-grammar--first-byte-map grammar stacks))))
 
 (defun nl-llm-grammar-allowed (state pieces)
   "Return a bool-vector showing which PIECES can follow STATE."
@@ -648,10 +733,15 @@ Signal an error for malformed UTF-8."
     (error "PIECES must be a vector"))
   (let ((allowed (make-bool-vector (length pieces) nil)) (index 0))
     (while (< index (length pieces))
-      (condition-case nil
-          (progn (nl-llm-grammar-accept state (aref pieces index))
-                 (aset allowed index t))
-        (error nil))
+      (let ((piece (aref pieces index)))
+        (when (or (> (length (nl-llm-grammar--state-pending state)) 0)
+                  (= (length piece) 0)
+                  (aref (nl-llm-grammar--state-first-bytes state)
+                        (aref piece 0)))
+          (condition-case nil
+              (progn (nl-llm-grammar-accept state piece)
+                     (aset allowed index t))
+            (error nil))))
       (setq index (1+ index)))
     allowed))
 

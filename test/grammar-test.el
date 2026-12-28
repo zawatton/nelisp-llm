@@ -75,5 +75,72 @@
     (error (setq failed t)))
   (nl-llm-grammar-test--check "left recursion is rejected" failed))
 
-(princ "grammar literal and core tests passed\n")
+(let* ((grammar (nl-llm-grammar-parse
+                 "root ::= \"a\"? \"b\"{2,3} .\n"))
+       (empty (nl-llm-grammar-start grammar))
+       (after-bb (nl-llm-grammar-accept empty
+                                         (string-make-unibyte "bb"))))
+  (nl-llm-grammar-test--check "optional and bounded repetitions"
+                              (nl-llm-grammar-done-p
+                               (nl-llm-grammar-accept
+                                after-bb (string-make-unibyte "x"))))
+  (nl-llm-grammar-test--check "optional branch permits omission"
+                              (nl-llm-grammar-done-p
+                               (nl-llm-grammar-accept
+                                (nl-llm-grammar-accept
+                                 (nl-llm-grammar-accept empty
+                                                       (string-make-unibyte "a"))
+                                 (string-make-unibyte "bb"))
+                                (string-make-unibyte "y")))))
+
+(let ((grammar (nl-llm-grammar-parse
+                "root ::= [^1-3]\n"))
+      (empty (nl-llm-grammar-parse "root ::= \"\"\n")))
+  (nl-llm-grammar-test--check "inverted class accepts outside range"
+                              (nl-llm-grammar-done-p
+                               (nl-llm-grammar-accept
+                                (nl-llm-grammar-start grammar)
+                                (string-make-unibyte "4"))))
+  (nl-llm-grammar-test--check "empty literal rule is nullable"
+                              (nl-llm-grammar-done-p (nl-llm-grammar-start empty))))
+
+
+(load-file "test/fixtures/grammar-reference-fixture.el")
+(let ((count 0) (random-count 0))
+  (dolist (row nl-llm-grammar-reference-fixture)
+    (let* ((case-id (nth 0 row))
+           (grammar-text (nth 2 row))
+           (candidate (nth 3 row))
+           (expected-parse (= (nth 4 row) 1))
+           (expected-accept (= (nth 5 row) 1))
+           (expected-done (= (nth 6 row) 1))
+           (grammar nil) (actual-parse nil) (actual-accept nil) (actual-done nil))
+      (condition-case nil
+          (progn
+            (setq grammar (nl-llm-grammar-parse grammar-text)
+                  actual-parse t)
+            (let* ((state (nl-llm-grammar-start grammar))
+                   (after (condition-case nil
+                              (nl-llm-grammar-accept
+                               state (encode-coding-string candidate 'utf-8 t))
+                            (error nil))))
+              (when after
+                (setq actual-accept t
+                      actual-done (and (nl-llm-grammar-done-p after) t)))))
+        (error nil))
+      (unless (and (eq actual-parse expected-parse)
+                   (eq actual-accept expected-accept)
+                   (eq actual-done expected-done))
+        (error "Reference mismatch %s: got %S/%S/%S expected %S/%S/%S"
+               case-id actual-parse actual-accept actual-done
+               expected-parse expected-accept expected-done))
+      (setq count (1+ count))
+      (when (string-prefix-p "R" case-id)
+        (setq random-count (1+ random-count)))))
+  (unless (= count (length nl-llm-grammar-reference-fixture))
+    (error "Reference fixture row count mismatch"))
+  (princ (format "reference fixture passed: %d cases; random seed 73191: %d cases\n"
+                 count random-count)))
+
+(princ "grammar parser and matcher tests passed\n")
 ;;; grammar-test.el ends here
