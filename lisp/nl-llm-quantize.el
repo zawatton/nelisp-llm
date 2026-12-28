@@ -77,6 +77,10 @@
   [0 1 2 3 4 6 8 12 0 -1 -2 -3 -4 -6 -8 -12]
   "Doubled E2M1 values used by MXFP4 and NVFP4 blocks.")
 
+(defconst nl-llm-ggml--iq4-nl-values
+  [-127 -104 -83 -65 -49 -35 -22 -10 1 13 25 38 53 69 89 113]
+  "The nonlinear IQ4_NL lookup table from llama.cpp b13726.")
+
 (defun nl-llm-ggml--e8m0-half (value)
   "Decode MXFP4 E8M0 VALUE to its scale as a Lisp float."
   (expt 2.0 (- value 128)))
@@ -113,7 +117,8 @@ Decodes implemented scalar and block GGML types to a float vector."
                       ((member name '("f16" "bf16")) 2)
                       ((string= name "f8_e4m3") 1)
                       ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
-                                      "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4")) nil)
+                                      "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
+                                      "tq1_0" "tq2_0" "ptq1_0" "iq4_nl")) nil)
                       (t (error "Decoder not implemented for GGML type %s" name))))
          (required (if width (* n width)
                      (* (/ n block) block-bytes))))
@@ -127,6 +132,11 @@ Decodes implemented scalar and block GGML types to a float vector."
           (while (< base n)
             (let* ((d (cond ((string= name "mxfp4")
                             (nl-llm-ggml--e8m0-half (aref string offset)))
+                           ((member name '("tq1_0" "tq2_0" "ptq1_0"))
+                            (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--read-u16le string
+                                                     (+ offset block-bytes -2))
+                             5 10 15))
                            ((string= name "nvfp4") 0.0)
                            (t (nl-llm-ggml--ieee-to-float
                                (nl-llm-ggml--read-u16le string offset) 5 10 15))))
@@ -140,8 +150,49 @@ Decodes implemented scalar and block GGML types to a float vector."
                                          ((string= name "q5_1") 8)
                                          ((string= name "mxfp4") 1)
                                          ((string= name "nvfp4") 4)
+                                         ((member name '("tq1_0" "tq2_0" "ptq1_0")) 0)
+                                         ((string= name "iq4_nl") 2)
                                          (t 2)))))
               (cond
+               ((member name '("tq1_0" "ptq1_0"))
+                (let* ((qs-count (if (string= name "tq1_0") 48 24))
+                       (qh-offset (+ offset qs-count))
+                       (qh-count (if (string= name "tq1_0") 4 2))
+                       (chunks (if (string= name "tq1_0") '(32 16) '(16 8)))
+                       (powers [1 3 9 27 81])
+                       (dst 0) (start 0))
+                  (dolist (chunk chunks)
+                    (dotimes (plane 5)
+                      (dotimes (j chunk)
+                        (let* ((q (logand (* (aref string (+ qoff start j))
+                                             (aref powers plane)) 255))
+                               (trit (1- (ash (* q 3) -8))))
+                          (aset result (+ base dst) (* trit d))
+                          (setq dst (1+ dst)))))
+                    (setq start (+ start chunk)))
+                  (dotimes (plane 4)
+                    (dotimes (j qh-count)
+                      (let* ((q (logand (* (aref string (+ qh-offset j))
+                                           (aref powers plane)) 255))
+                             (trit (1- (ash (* q 3) -8))))
+                        (aset result (+ base dst) (* trit d))
+                        (setq dst (1+ dst)))))))
+               ((string= name "tq2_0")
+                (let ((dst 0))
+                  (dotimes (chunk 2)
+                    (dotimes (plane 4)
+                      (dotimes (j 32)
+                        (let* ((byte (aref string (+ qoff (* chunk 32) j)))
+                               (q (logand (ash byte (- (* plane 2))) 3)))
+                          (aset result (+ base dst) (* (1- q) d))
+                          (setq dst (1+ dst))))))))
+               ((string= name "iq4_nl")
+                (dotimes (j 16)
+                  (let ((byte (aref string (+ qoff j))))
+                    (aset result (+ base j)
+                          (* (aref nl-llm-ggml--iq4-nl-values (logand byte 15)) d))
+                    (aset result (+ base j 16)
+                          (* (aref nl-llm-ggml--iq4-nl-values (ash byte -4)) d)))))
                ((string= name "mxfp4")
                 (dotimes (j 16)
                   (let ((byte (aref string (+ qoff j))))
@@ -250,7 +301,8 @@ Decodes implemented scalar and block GGML types to a float vector."
             (setq i (1+ i))))
         (encode-coding-string result 'binary)))
      ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
-                     "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"))
+                     "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
+                     "tq1_0" "tq2_0" "ptq1_0" "iq4_nl"))
       (nl-llm-ggml--vector-to-f32-string
        (nl-llm-ggml-decode type string n)))
      (t (error "Decoder not implemented for GGML type %s" name)))))

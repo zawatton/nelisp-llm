@@ -16,6 +16,9 @@ TYPES = [
     ("q2_0", 42, 64, 18), ("q4_0", 2, 32, 18), ("q4_1", 3, 32, 20),
     ("q5_0", 6, 32, 22), ("q5_1", 7, 32, 24), ("q8_0", 8, 32, 34),
     ("mxfp4", 39, 32, 17), ("nvfp4", 40, 64, 36), ("f8_e4m3", 43, 1, 1),
+    ("tq1_0", 34, 256, 54), ("tq2_0", 35, 256, 66),
+    ("ptq1_0", 143, 128, 28),
+    ("iq4_nl", 20, 32, 18),
 ]
 rng = random.Random(SEED)
 samples = {name: [] for name, *_ in TYPES}
@@ -33,6 +36,8 @@ for case in range(1000):
             data[0] ^= 1
     elif name == "nvfp4":
         pass
+    elif name in ("tq1_0", "tq2_0", "ptq1_0"):
+        data[-2:] = b"\x00\x3c"
     else:
         data[0:2] = b"\x00\x3c"
         if name in ("q4_1", "q5_1"):

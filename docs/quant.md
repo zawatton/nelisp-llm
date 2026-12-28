@@ -16,6 +16,8 @@ that adapter.
 - Q5_0, Q5_1, and Q8_0 block decoding.
 - Q1_0 and Q2_0 block decoding.
 - MXFP4, NVFP4, and F8_E4M3 decoding.
+- TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
+- IQ4_NL lookup-table decoding.
 - Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
   Emacs and NeLisp by `test/quant-random-reference.py`.
 - 120 hand-selected edge comparisons generated from the GGML layouts and
@@ -27,8 +29,8 @@ that adapter.
 ## Open items
 
 - Decoding remains unimplemented for Q3_K, Q4_K, Q5_K, Q6_K, IQ2_XXS,
-  IQ2_XS, IQ3_XXS, IQ1_S, IQ4_NL, IQ3_S, IQ2_S, IQ4_XS, IQ1_M, TQ1_0,
-  TQ2_0, PTQ1_0, F64, and the integer storage types.
+  IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ4_XS, IQ1_M, F64, and
+  the integer storage types.
 - Q8_1 and Q8_K have no `to_float` callback in the b13726 `ggml_type_traits`
   table; the reference library exposes no decode function for these types.
 - Encoding, importance-matrix quantization, row int8 conversion, quantize
@@ -44,7 +46,7 @@ may be needed for weight-table metadata once the row converter is implemented.
 
 ## Hand-selected b13726 edge cases
 
-These 120 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
+These 160 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
 
 | # | Type | Header-derived edge pattern | Result |
 |---:|---|---|---|
@@ -168,3 +170,43 @@ These 120 cases are compared byte-for-byte with the reference `to_float` output 
 | 118 | `f8_e4m3` | NaN encoding 0xff | exact reference match |
 | 119 | `f8_e4m3` | +1 | exact reference match |
 | 120 | `f8_e4m3` | -1 | exact reference match |
+| 121 | `tq1_0` | zero | exact reference match |
+| 122 | `tq1_0` | all-ones | exact reference match |
+| 123 | `tq1_0` | alternating-55 | exact reference match |
+| 124 | `tq1_0` | alternating-aa | exact reference match |
+| 125 | `tq1_0` | low-nibble | exact reference match |
+| 126 | `tq1_0` | high-nibble | exact reference match |
+| 127 | `tq1_0` | ascending | exact reference match |
+| 128 | `tq1_0` | descending | exact reference match |
+| 129 | `tq1_0` | first-bit | exact reference match |
+| 130 | `tq1_0` | last-bit | exact reference match |
+| 131 | `tq2_0` | zero | exact reference match |
+| 132 | `tq2_0` | all-ones | exact reference match |
+| 133 | `tq2_0` | alternating-55 | exact reference match |
+| 134 | `tq2_0` | alternating-aa | exact reference match |
+| 135 | `tq2_0` | low-nibble | exact reference match |
+| 136 | `tq2_0` | high-nibble | exact reference match |
+| 137 | `tq2_0` | ascending | exact reference match |
+| 138 | `tq2_0` | descending | exact reference match |
+| 139 | `tq2_0` | first-bit | exact reference match |
+| 140 | `tq2_0` | last-bit | exact reference match |
+| 141 | `ptq1_0` | zero | exact reference match |
+| 142 | `ptq1_0` | all-ones | exact reference match |
+| 143 | `ptq1_0` | alternating-55 | exact reference match |
+| 144 | `ptq1_0` | alternating-aa | exact reference match |
+| 145 | `ptq1_0` | low-nibble | exact reference match |
+| 146 | `ptq1_0` | high-nibble | exact reference match |
+| 147 | `ptq1_0` | ascending | exact reference match |
+| 148 | `ptq1_0` | descending | exact reference match |
+| 149 | `ptq1_0` | first-bit | exact reference match |
+| 150 | `ptq1_0` | last-bit | exact reference match |
+| 151 | `iq4_nl` | zero | exact reference match |
+| 152 | `iq4_nl` | all-ones | exact reference match |
+| 153 | `iq4_nl` | alternating-55 | exact reference match |
+| 154 | `iq4_nl` | alternating-aa | exact reference match |
+| 155 | `iq4_nl` | low-nibble | exact reference match |
+| 156 | `iq4_nl` | high-nibble | exact reference match |
+| 157 | `iq4_nl` | ascending | exact reference match |
+| 158 | `iq4_nl` | descending | exact reference match |
+| 159 | `iq4_nl` | first-bit | exact reference match |
+| 160 | `iq4_nl` | last-bit | exact reference match |

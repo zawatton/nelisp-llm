@@ -23,6 +23,9 @@ TYPE_INFO = {
     "q2_0": (42, 64, 18), "q4_0": (2, 32, 18), "q4_1": (3, 32, 20),
     "q5_0": (6, 32, 22), "q5_1": (7, 32, 24), "q8_0": (8, 32, 34),
     "mxfp4": (39, 32, 17), "nvfp4": (40, 64, 36), "f8_e4m3": (43, 1, 1),
+    "tq1_0": (34, 256, 54), "tq2_0": (35, 256, 66),
+    "ptq1_0": (143, 128, 28),
+    "iq4_nl": (20, 32, 18),
 }
 F8_VALUES = [0x00, 0x01, 0x02, 0x7E, 0x80, 0xFE, 0x7F, 0xFF, 0x38, 0xB8]
 HALF_LABELS = ["positive zero", "negative zero", "minimum subnormal",
@@ -69,6 +72,11 @@ for name, (type_id, block, size) in TYPE_INFO.items():
             data = struct.pack("<H", bits)
         elif name == "f8_e4m3":
             data = bytes([F8_VALUES[index]])
+        elif name in ("tq1_0", "tq2_0", "ptq1_0"):
+            data = bytearray(size)
+            data[:-2] = payload(pattern, size - 2)
+            struct.pack_into("<H", data, size - 2, HALF_SCALE[index])
+            data = bytes(data)
         else:
             data = bytearray(size)
             if name == "mxfp4":
@@ -86,7 +94,7 @@ for name, (type_id, block, size) in TYPE_INFO.items():
                                                   0xFBFF, 0x0400][index])
             qoff = {"q1_0": 2, "q2_0": 2, "q4_0": 2, "q4_1": 4,
                     "q5_0": 6, "q5_1": 8, "q8_0": 2,
-                    "mxfp4": 1, "nvfp4": 4}[name]
+                    "mxfp4": 1, "nvfp4": 4, "iq4_nl": 2}.get(name, 0)
             data[qoff:] = payload(pattern, size - qoff)
             data = bytes(data)
         label = (HALF_LABELS if name == "f16" else
