@@ -22,9 +22,15 @@ for name, type_id, words in (
     ("bf16", 30, bytes.fromhex("803f00c001007f7f")),
     ("q4_0", 2, bytes.fromhex("003c") + bytes(range(16))),
     ("q4_1", 3, bytes.fromhex("003800bc") + bytes((i | (i << 4) for i in range(16)))),
+    ("q5_0", 6, bytes.fromhex("003cffffffff") + bytes(range(16))),
+    ("q5_1", 7, bytes.fromhex("003800bcaaaaaaaa") + bytes((i | (i << 4) for i in range(16)))),
+    ("q8_0", 8, bytes.fromhex("003c") + bytes((i & 255 for i in range(-16, 16)))),
+    ("q1_0", 41, bytes.fromhex("003c") + bytes.fromhex("55" * 16)),
+    ("q2_0", 42, bytes.fromhex("003c") + bytes(range(16))),
 ):
     (outdir / f"{name}.input").write_bytes(words)
-    count = 32 if name.startswith("q4_") else 4
+    count = {"q1_0": 128, "q2_0": 64}.get(
+        name, 32 if name.startswith(("q4_", "q5_", "q8_")) else 4)
     expected = subprocess.run([str(helper), str(type_id), str(count)], input=words,
                               stdout=subprocess.PIPE, check=True).stdout
     (outdir / f"{name}.f32").write_bytes(expected)
