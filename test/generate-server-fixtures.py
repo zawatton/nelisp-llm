@@ -11,12 +11,13 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="http://127.0.0.1:8080")
-    parser.add_argument("--output", default="test/fixtures/server-health.json")
+    parser.add_argument("--output", default="test/fixtures/server-basic.json")
     args = parser.parse_args()
     records = []
     cases = (("/health", {}), ("/v1/health", {}),
              ("/health", {"Authorization": "Bearer incorrect"}),
              ("/props", {}), ("/v1/models", {}),
+             ("/props", {"Authorization": "Bearer fixture-key"}),
              ("/models", {"Authorization": "Bearer fixture-key"}),
              ("/v1/models", {"Authorization": "Bearer fixture-key"}))
     for path, headers in cases:

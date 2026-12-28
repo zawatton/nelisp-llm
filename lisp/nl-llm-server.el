@@ -21,7 +21,7 @@
 (defvar nl-llm-server-slots (make-hash-table :test #'equal))
 (defvar nl-llm-server-queue nil)
 
-(defun nl-llm-server-test-backend (&optional created)
+(defun nl-llm-server-test-backend (&optional created props)
   "Return a deterministic backend suitable for protocol tests."
   (let ((created (or created (floor (float-time)))))
     (list :model-info (lambda () (list :id "test-model" :created created
@@ -35,7 +35,8 @@
                     (dolist (id '(111 107)) (funcall callback id (string id) nil))
                     (list :stop-reason "stop" :prompt-n 0 :predicted-n 2
                           :prompt-ms 0.0 :predicted-ms 0.0))
-          :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0)))))
+          :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
+          :props (and props (lambda () props)))))
 
 (defun nl-llm-server--json (object)
   "Encode OBJECT as JSON."
@@ -96,7 +97,10 @@
      ((not (nl-llm-server--auth-p headers))
       (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
      ((and (equal method "OPTIONS")) (list 204 nil "application/json"))
-     ((equal path "/props") (list 200 (plist-get nl-llm-server-backend :model-info) nil))
+     ((equal path "/props")
+      (let ((props (plist-get nl-llm-server-backend :props)))
+        (list 200 (if props (funcall props)
+                    (funcall (plist-get nl-llm-server-backend :model-info))) nil)))
      ((or (equal path "/models") (equal path "/v1/models"))
       (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
              (id (plist-get info :id))

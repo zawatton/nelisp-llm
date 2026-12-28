@@ -24,11 +24,11 @@ chat completion (non-streaming), responses, messages token counting,
 tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
 and metrics routes. Request data is passed to the backend as a plist.
 
-The endpoint payloads beyond health and model listing remain contract
+The endpoint payloads beyond health, props, and model listing remain contract
 scaffolding. `/health` and `/v1/health` match reference status and JSON with
-an API key configured (health is public in b13726). `/models` and
-`/v1/models` match a reference fixture for the generated test model, including
-all model metadata fields. Completion endpoints do not yet implement stop
+an API key configured (health is public in b13726). `/props`, `/models`, and
+`/v1/models` match reference fixtures for the generated test model, including
+all captured metadata fields. Completion endpoints do not yet implement stop
 sequences, `n`, logprobs, usage accounting from a real backend, tool
 execution, streaming, or resumable streams. `slots` is a placeholder. There
 is no queue, client-disconnect cancellation, timeout policy, unix socket, or
@@ -44,9 +44,9 @@ by `test/generate-tiny-server-model.py` with b13726's `GGUFWriter`; llama-server
 loads it and serves requests. Its zero weights are suitable for protocol and
 HTTP tests, not language-quality or production-generation comparisons.
 
-`test/generate-server-fixtures.py` captured health, auth errors, `/models`,
-and `/v1/models` status and JSON from the reference server into
-`test/fixtures/server-health.json`. The test backend takes the captured
+`test/generate-server-fixtures.py` captured health, auth errors, `/props`,
+`/models`, and `/v1/models` status and JSON from the reference server into
+`test/fixtures/server-basic.json`. The test backend takes the captured
 creation timestamp as a fixed clock input, so the complete model response is
 compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference

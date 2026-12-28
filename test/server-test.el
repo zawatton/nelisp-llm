@@ -83,7 +83,7 @@
     (should (equal (plist-get (aref (plist-get (cadr route) :choices) 0) :finish_reason) "stop"))))
 
 (ert-deftest nl-llm-server-reference-health-fixture ()
-  (let* ((fixture-path (expand-file-name "fixtures/server-health.json"
+  (let* ((fixture-path (expand-file-name "fixtures/server-basic.json"
                                          nl-llm-server-test--directory))
          (fixtures (json-parse-string (with-temp-buffer
                                         (insert-file-contents fixture-path)
@@ -94,7 +94,9 @@
       (let* ((expected (plist-get fixture :body))
              (created (and (member (plist-get fixture :path) '("/models" "/v1/models"))
                            (plist-get (car (plist-get expected :data)) :created)))
-             (nl-llm-server-backend (nl-llm-server-test-backend created))
+             (props (and (equal (plist-get fixture :path) "/props")
+                         (= (plist-get fixture :status) 200) expected))
+             (nl-llm-server-backend (nl-llm-server-test-backend created props))
              (fixture-headers (plist-get fixture :headers))
              (headers (cl-loop for tail on fixture-headers by #'cddr
                                collect (cons (substring (symbol-name (car tail)) 1)
