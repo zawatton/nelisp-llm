@@ -12,6 +12,116 @@
 
 (defconst nl-llm-jinja--missing (make-symbol "nl-llm-jinja-missing"))
 
+(defun nl-llm-jinja--expression (expression)
+  "Compile the supported scalar expression subset in EXPRESSION."
+  (let* ((parts (split-string expression "[[:space:]]*|[[:space:]]*"))
+         (base (string-trim (car parts)))
+         (literal
+          (cond ((equal base "true") (cons t t))
+                ((equal base "false") (cons t :false))
+                ((equal base "none") (cons t nil))
+                ((string-match-p "\\`-?[0-9]+\\(?:\\.[0-9]+\\)?\\'" base)
+                 (cons t (string-to-number base)))
+                ((and (> (length base) 1)
+                      (memq (aref base 0) '(39 34))
+                      (eq (aref base 0) (aref base (1- (length base)))))
+                 (cons t (substring base 1 -1)))))
+         (path (unless literal (nl-llm-jinja--parse-path base)))
+         (node (if literal (list 'literal (cdr literal)) (cons 'var path))))
+    (if (cdr parts)
+        (list 'filters node (mapcar #'string-trim (cdr parts)))
+      node)))
+
+(defun nl-llm-jinja--lex (template)
+  "Tokenize TEMPLATE into text, expression, and statement nodes."
+  (let ((position 0)
+        (length (length template))
+        (tokens nil))
+    (while (< position length)
+      (let* ((expression-open (string-match "{{" template position))
+             (statement-open (string-match "{%" template position))
+             (open (cond ((null expression-open) statement-open)
+                         ((null statement-open) expression-open)
+                         ((< expression-open statement-open) expression-open)
+                         (t statement-open))))
+        (if (null open)
+            (progn
+              (push (cons 'text (substring template position)) tokens)
+              (setq position length))
+          (when (> open position)
+            (push (cons 'text (substring template position open)) tokens))
+          (let* ((statement (eq (aref template (1+ open)) ?%))
+                 (delimiter (if statement "%}" "}}"))
+                 (content-start (+ open 2))
+                 (close (string-match (regexp-quote delimiter)
+                                      template content-start)))
+            (unless close
+              (error "Unclosed Jinja %s at byte %d"
+                     (if statement "statement" "expression") open))
+            (let ((content (string-trim
+                            (substring template content-start close))))
+              (push (if statement (cons 'stmt content)
+                      (nl-llm-jinja--expression content)) tokens))
+            (setq position (+ close 2))))))
+    (nreverse tokens)))
+
+(defun nl-llm-jinja--tag-name (tag)
+  "Return the statement name at the beginning of TAG."
+  (car (split-string tag "[[:space:]]+" t)))
+
+(defun nl-llm-jinja--parse-sequence (tokens index stop-tags)
+  "Parse TOKENS from INDEX until one of STOP-TAGS."
+  (let ((nodes nil)
+        (length (length tokens))
+        (done nil))
+    (while (and (< index length) (not done))
+      (let* ((token (nth index tokens))
+             (tag (and (eq (car-safe token) 'stmt) (nl-llm-jinja--tag-name (cdr token)))))
+        (if (and tag (member tag stop-tags))
+            (setq done tag)
+          (cond
+           ((not tag)
+            (push token nodes)
+            (setq index (1+ index)))
+           ((equal tag "if")
+            (let* ((expression (string-trim (substring (cdr token) 2)))
+                   (then-result (nl-llm-jinja--parse-sequence
+                                 tokens (1+ index) '("else" "endif")))
+                   (else-body nil)
+                   (next-index (nth 1 then-result))
+                   (end-tag (nth 2 then-result)))
+              (when (equal (nth 2 then-result) "else")
+                (let ((else-result
+                       (nl-llm-jinja--parse-sequence
+                        tokens (1+ next-index) '("endif"))))
+                  (setq else-body (car else-result)
+                        next-index (nth 1 else-result)
+                        end-tag (nth 2 else-result))))
+              (unless (equal end-tag "endif")
+                (error "Jinja if block has no endif"))
+              (push (list 'if (nl-llm-jinja--expression expression)
+                          (car then-result) else-body)
+                    nodes)
+              (setq index (1+ next-index))))
+           ((equal tag "for")
+            (let* ((header (cdr token))
+                   (matched (string-match
+                             "\\`for[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
+                             header)))
+              (unless matched (error "Invalid Jinja for statement: %s" header))
+              (let* ((name (match-string 1 header))
+                     (expression (match-string 2 header))
+                     (body-result (nl-llm-jinja--parse-sequence
+                                   tokens (1+ index) '("endfor"))))
+                (unless (equal (nth 2 body-result) "endfor")
+                  (error "Jinja for block has no endfor"))
+                (push (list 'for name (nl-llm-jinja--expression expression)
+                            (car body-result))
+                      nodes)
+                (setq index (1+ (nth 1 body-result))))))
+           (t (error "Unsupported Jinja statement: %s" (cdr token)))))))
+    (list (nreverse nodes) index done)))
+
 (defun nl-llm-jinja-compile (template)
   "Compile TEMPLATE to a reusable vector of literal and expression nodes."
   (unless (stringp template)
@@ -20,32 +130,11 @@
          (template (if (string-suffix-p "\n" template)
                        (substring template 0 -1)
                      template))
-         (start 0)
-        (nodes nil)
-        (length (length template)))
-    (while (< start length)
-      (let ((open (string-match "{{" template start)))
-        (if (null open)
-            (progn
-              (push (cons 'text (substring template start)) nodes)
-              (setq start length))
-          (when (> open start)
-            (push (cons 'text (substring template start open)) nodes))
-          (let ((close (string-match "}}" template (+ open 2))))
-            (unless close
-              (error "Jinja expression at byte %d is not closed" open))
-            (let* ((expression
-                    (string-trim (substring template (+ open 2) close)))
-                   (parts (split-string expression "[[:space:]]*|[[:space:]]*"))
-                   (path (nl-llm-jinja--parse-path (car parts))))
-              (if (cdr parts)
-                  (push (list 'filters path (mapcar #'string-trim (cdr parts)))
-                        nodes)
-                (push (cons 'var path) nodes)))
-            (setq start (+ close 2))))))
-    (when (= start 0)
-      (push (cons 'text "") nodes))
-    (vconcat (nreverse nodes))))
+         (tokens (nl-llm-jinja--lex template))
+         (parsed (nl-llm-jinja--parse-sequence tokens 0 nil)))
+    (when (nth 2 parsed)
+      (error "Unexpected Jinja end tag: %s" (nth 2 parsed)))
+    (vconcat (car parsed))))
 
 (defun nl-llm-jinja--parse-path (expression)
   "Parse an identifier, dotted members, and simple bracket access."
@@ -138,6 +227,71 @@
            (t (error "Jinja length filter requires a sequence or mapping"))))
     (_ (error "Unknown Jinja filter: %s" name))))
 
+(defun nl-llm-jinja--eval (expression vars)
+  "Evaluate compiled EXPRESSION in VARS."
+  (pcase (car-safe expression)
+    ('var (nl-llm-jinja--resolve-path (cdr expression) vars))
+    ('literal (cadr expression))
+    ('filters
+     (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
+       (dolist (filter (nth 2 expression))
+         (setq value (nl-llm-jinja--filter value filter)))
+       value))
+    (_ nl-llm-jinja--missing)))
+
+(defun nl-llm-jinja--truthy-p (value)
+  "Return Jinja truthiness for VALUE."
+  (not (or (null value) (eq value :false) (eq value nl-llm-jinja--missing)
+           (and (numberp value) (= value 0))
+           (and (stringp value) (string-empty-p value))
+           (and (or (listp value) (vectorp value))
+                (= (length value) 0)))))
+
+(defun nl-llm-jinja--bind (vars name value)
+  "Return a context like VARS with NAME bound to VALUE."
+  (cond
+   ((hash-table-p vars)
+    (let ((copy (copy-hash-table vars)))
+      (puthash name value copy)
+      copy))
+   ((and (listp vars) (keywordp (car-safe vars)))
+    (let ((copy (copy-sequence vars)))
+      (plist-put copy (intern (concat ":" name)) value)))
+   (t (cons (cons name value) vars))))
+
+(defun nl-llm-jinja--hash-keys (table)
+  "Return the keys of hash TABLE in iteration order."
+  (let (keys)
+    (maphash (lambda (key _value) (push key keys)) table)
+    (nreverse keys)))
+
+(defun nl-llm-jinja--render-nodes (nodes vars)
+  "Render compiled NODES in VARS."
+  (mapconcat
+   (lambda (node)
+     (pcase (car node)
+       ('text (cdr node))
+       ((or 'var 'literal 'filters)
+        (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
+       ('if
+        (nl-llm-jinja--render-nodes
+         (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 1 node) vars))
+             (nth 2 node) (nth 3 node)) vars))
+       ('for
+        (let* ((items (nl-llm-jinja--eval (nth 2 node) vars))
+               (sequence (cond ((stringp items) (string-to-list items))
+                               ((hash-table-p items) (nl-llm-jinja--hash-keys items))
+                               ((listp items) items)
+                               ((vectorp items) (append items nil))
+                               (t nil))))
+          (mapconcat
+           (lambda (item)
+             (nl-llm-jinja--render-nodes
+              (nth 3 node) (nl-llm-jinja--bind vars (nth 1 node) item)))
+           sequence "")))
+       (_ (error "Invalid compiled Jinja node"))))
+   nodes ""))
+
 (defun nl-llm-jinja--string (value)
   "Return Jinja's display string for VALUE in the supported scalar subset."
   (cond ((eq value nl-llm-jinja--missing) "")
@@ -151,21 +305,10 @@
 (defun nl-llm-jinja-render (compiled vars)
   "Render COMPILED with VARS and return the resulting string."
   (unless (and (vectorp compiled)
-               (or (null compiled) (consp (aref compiled 0))))
+               (or (= (length compiled) 0)
+                   (consp (aref compiled 0))))
     (error "Invalid compiled Jinja template"))
-  (mapconcat
-   (lambda (node)
-     (pcase (car node)
-       ('text (cdr node))
-       ('var (nl-llm-jinja--string (nl-llm-jinja--resolve-path (cdr node) vars)))
-       ('filters
-        (nl-llm-jinja--string
-         (let ((value (nl-llm-jinja--resolve-path (nth 1 node) vars)))
-           (dolist (filter (nth 2 node))
-             (setq value (nl-llm-jinja--filter value filter)))
-           value)))
-       (_ (error "Invalid compiled Jinja node"))))
-   compiled ""))
+  (nl-llm-jinja--render-nodes compiled vars))
 
 (provide 'nl-llm-jinja)
 

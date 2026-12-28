@@ -30,3 +30,11 @@ mkdir -p test/fixtures
   --json test/chat-length.json \
   --output test/fixtures/chat-length.expected test/chat-length.jinja \
   >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-if.json \
+  --output test/fixtures/chat-if.expected test/chat-if.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-for.json \
+  --output test/fixtures/chat-for.expected test/chat-for.jinja \
+  >/dev/null 2>&1
