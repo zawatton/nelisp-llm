@@ -1,7 +1,7 @@
 # nelisp-llm -- experiment repo for small LMs on the nelisp-photon substrate.
 EMACS ?= emacs
 PHOTON ?= ../nelisp-photon/lisp
-NELISP ?= ../nelisp/target/nelisp
+NELISP ?= $(shell command -v nelisp 2>/dev/null || test ! -x /workspace/nelisp/target/nelisp || echo /workspace/nelisp/target/nelisp)
 
 
 # Byte-compilation.  Nothing here was ever compiled, so every one of these
@@ -12,6 +12,13 @@ NELISP ?= ../nelisp/target/nelisp
 # older than its .el is still preferred by `load' and only warns.
 GPULISP ?= ../nelisp-gpu/lisp
 LLM_ELC := $(patsubst %.el,%.elc,$(wildcard lisp/*.el))
+
+.PHONY: test-sampler test-sampler-nelisp
+test-sampler: lisp/nl-llm-sampler.elc
+	$(EMACS) -Q --batch -L lisp -l test/sampler-test.el
+
+test-sampler-nelisp:
+	$(NELISP) --load test/sampler-test.el
 
 lisp/%.elc: lisp/%.el
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -L $(GPULISP) \
