@@ -22,3 +22,11 @@ mkdir -p test/fixtures
   --json test/chat-index.json \
   --output test/fixtures/chat-index.expected test/chat-index.jinja \
   >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-upper.json \
+  --output test/fixtures/chat-upper.expected test/chat-upper.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-length.json \
+  --output test/fixtures/chat-length.expected test/chat-length.jinja \
+  >/dev/null 2>&1

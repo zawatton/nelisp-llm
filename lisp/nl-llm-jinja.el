@@ -34,9 +34,14 @@
           (let ((close (string-match "}}" template (+ open 2))))
             (unless close
               (error "Jinja expression at byte %d is not closed" open))
-            (let ((expression
-                   (string-trim (substring template (+ open 2) close))))
-              (push (cons 'var (nl-llm-jinja--parse-path expression)) nodes))
+            (let* ((expression
+                    (string-trim (substring template (+ open 2) close)))
+                   (parts (split-string expression "[[:space:]]*|[[:space:]]*"))
+                   (path (nl-llm-jinja--parse-path (car parts))))
+              (if (cdr parts)
+                  (push (list 'filters path (mapcar #'string-trim (cdr parts)))
+                        nodes)
+                (push (cons 'var path) nodes)))
             (setq start (+ close 2))))))
     (when (= start 0)
       (push (cons 'text "") nodes))
@@ -117,6 +122,22 @@
       (setq value (nl-llm-jinja--member value key)))
     value))
 
+(defun nl-llm-jinja--filter (value name)
+  "Apply supported no-argument filter NAME to VALUE."
+  (pcase name
+    ((or "upper" "lower" "trim" "strip")
+     (let ((string (nl-llm-jinja--string value)))
+       (pcase name
+         ("upper" (upcase string))
+         ("lower" (downcase string))
+         (_ (string-trim string)))))
+    ((or "length" "count")
+     (cond ((stringp value) (length value))
+           ((or (vectorp value) (listp value)) (length value))
+           ((hash-table-p value) (hash-table-count value))
+           (t (error "Jinja length filter requires a sequence or mapping"))))
+    (_ (error "Unknown Jinja filter: %s" name))))
+
 (defun nl-llm-jinja--string (value)
   "Return Jinja's display string for VALUE in the supported scalar subset."
   (cond ((eq value nl-llm-jinja--missing) "")
@@ -137,6 +158,12 @@
      (pcase (car node)
        ('text (cdr node))
        ('var (nl-llm-jinja--string (nl-llm-jinja--resolve-path (cdr node) vars)))
+       ('filters
+        (nl-llm-jinja--string
+         (let ((value (nl-llm-jinja--resolve-path (nth 1 node) vars)))
+           (dolist (filter (nth 2 node))
+             (setq value (nl-llm-jinja--filter value filter)))
+           value)))
        (_ (error "Invalid compiled Jinja node"))))
    compiled ""))
 

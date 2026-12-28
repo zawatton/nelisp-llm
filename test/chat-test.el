@@ -38,7 +38,7 @@
              (directory-file-name
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
-  (dolist (case '("name" "missing" "path" "index"))
+  (dolist (case '("name" "missing" "path" "index" "upper" "length"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
@@ -49,7 +49,9 @@
                        ((equal case "path")
                         '(("user" . (("name" . "Ada")))))
                        ((equal case "index")
-                        '(("items" . ["first" "second"])))))
+                        '(("items" . ["first" "second"])))
+                       ((equal case "upper") '(("value" . "hello")))
+                       ((equal case "length") '(("values" . [1 2 3])))))
            (expected (with-temp-buffer
                        (insert-file-contents expected-file)
                        (buffer-string))))
