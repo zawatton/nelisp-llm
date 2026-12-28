@@ -1,7 +1,7 @@
 # nelisp-llm -- experiment repo for small LMs on the nelisp-photon substrate.
 EMACS ?= emacs
 PHOTON ?= ../nelisp-photon/lisp
-NELISP ?= ../nelisp/target/nelisp
+NELISP ?= $(if $(wildcard ../nelisp/target/nelisp),../nelisp/target/nelisp,/workspace/nelisp/target/nelisp)
 
 
 # Byte-compilation.  Nothing here was ever compiled, so every one of these
@@ -42,6 +42,7 @@ test: lisp-elc
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/weights-lora-test.el
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/weights-backward-test.el
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/weights-block-backward-test.el
+
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/weights-train-test.el
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/distill-test.el
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/teacher-cache-test.el
@@ -652,3 +653,11 @@ test-block-backward:
 # is 5.4 minutes at seq 1 -- see the design doc for the measurement.
 test-train:
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/weights-train-test.el
+
+test-gguf:
+	$(EMACS) -Q --batch -L lisp -l test/gguf-test.el
+
+test-gguf-nelisp:
+	$(NELISP) -L lisp --load test/gguf-test.el
+
+.PHONY: test-gguf test-gguf-nelisp

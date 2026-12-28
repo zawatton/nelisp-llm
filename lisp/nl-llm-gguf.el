@@ -1,0 +1,183 @@
+;;; nl-llm-gguf.el --- read GGUF model containers -*- lexical-binding: t; -*-
+
+;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'subr-x)
+
+(cl-defstruct (nl-llm-gguf (:constructor nl-llm-gguf--make))
+  file size version alignment metadata tensor-index data-at)
+
+(defun nl-llm-gguf--read (file pos count)
+  "Read COUNT literal bytes from FILE at POS, or signal on truncation."
+  (when (or (< pos 0) (< count 0) (> (+ pos count) (file-attribute-size (file-attributes file))))
+    (error "nl-llm-gguf: truncated file at byte %d" pos))
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (let ((coding-system-for-read 'binary))
+      (insert-file-contents-literally file nil pos (+ pos count)))
+    (let ((s (buffer-substring-no-properties (point-min) (point-max))))
+      (unless (= (length s) count) (error "nl-llm-gguf: truncated file at byte %d" pos))
+      s)))
+
+(defun nl-llm-gguf--uint (file pos n)
+  "Read an unsigned little-endian N-byte integer from FILE at POS."
+  (let ((s (nl-llm-gguf--read file pos n)) (v 0))
+    (let ((i 0)) (while (< i n) (setq v (+ v (ash (aref s i) (* 8 i))) i (1+ i))) v)))
+
+(defun nl-llm-gguf--str (file pos)
+  "Read a GGUF string at POS; return (STRING . NEXT-POS)."
+  (let* ((n (nl-llm-gguf--uint file pos 8)) (at (+ pos 8)))
+    (when (> n (* 1024 1024 1024)) (error "nl-llm-gguf: excessive string length"))
+    (cons (decode-coding-string (nl-llm-gguf--read file at n) 'utf-8 t) (+ at n))))
+
+(defun nl-llm-gguf--scalar (file pos type)
+  "Decode a scalar metadata value TYPE at POS; return (VALUE . NEXT-POS)."
+  (if (= type 8)
+      (nl-llm-gguf--str file pos)
+    (let* ((bytes (aref [1 1 2 2 4 4 4 1 8 0 8 8 8] type))
+           (u (nl-llm-gguf--uint file pos bytes))
+           (value
+            (pcase type
+              (0 u) (1 (if (> u 127) (- u 256) u))
+              (2 u) (3 (if (> u 32767) (- u 65536) u))
+              (4 u) (5 (if (> u 2147483647) (- u 4294967296) u))
+              (6 (let* ((e (logand (ash u -23) 255))
+                        (m (logand u #x7fffff))
+                        (mag (if (= e 0) (* (/ m 8388608.0) (expt 2.0 -126))
+                               (* (+ 1.0 (/ m 8388608.0)) (expt 2.0 (- e 127))))))
+                   (if (zerop (logand u #x80000000)) mag (- mag))))
+              (7 (/= u 0))
+              (10 u) (11 (if (> u 9223372036854775807)
+                             (- u 18446744073709551616) u))
+              (12 (let* ((e (logand (ash u -52) 2047))
+                         (m (logand u #xfffffffffffff))
+                         (mag (if (= e 0) (* (/ m 4503599627370496.0) (expt 2.0 -1022))
+                                (* (+ 1.0 (/ m 4503599627370496.0)) (expt 2.0 (- e 1023))))))
+                    (if (zerop (logand u #x8000000000000000)) mag (- mag))))
+              (_ (error "nl-llm-gguf: invalid metadata type %d" type)))))
+      (cons value (+ pos bytes)))))
+
+(defun nl-llm-gguf--value (file pos type)
+  "Read metadata value TYPE at POS; return (VALUE . NEXT-POS)."
+  (if (/= type 9)
+      (nl-llm-gguf--scalar file pos type)
+    (let* ((elem (nl-llm-gguf--uint file pos 4))
+           (n (nl-llm-gguf--uint file (+ pos 4) 8))
+           (at (+ pos 12)))
+      (when (or (> elem 12) (= elem 9) (> n 1073741824))
+        (error "nl-llm-gguf: invalid array type or length"))
+      (let ((desc (list :gguf-array elem n at)))
+        (cons desc (if (= elem 8)
+                       (let ((p at)) (dotimes (_ n) (setq p (cdr (nl-llm-gguf--str file p)))) p)
+                     (+ at (* n (aref [1 1 2 2 4 4 4 1 8 0 8 8 8] elem)))))))))
+
+(defconst nl-llm-gguf--tensor-types
+  '((0 1 4) (1 1 2) (2 32 18) (3 32 20) (6 32 22) (7 32 24)
+    (8 32 34) (9 32 40) (10 256 84) (11 256 110) (12 256 144)
+    (13 256 176) (14 256 210) (15 256 292) (16 256 66) (17 256 74)
+    (18 256 98) (19 256 50) (20 32 18) (21 256 110) (22 256 82)
+    (23 256 136) (24 1 1) (25 1 2) (26 1 4) (27 1 8) (28 1 8)
+    (29 256 56) (30 1 2) (34 256 54) (35 256 66) (39 32 17)
+    (40 64 36) (41 128 18) (42 32 10) (43 1 1) (143 128 28))
+  "b13726 GGML tensor type IDs mapped to (ID BLOCK-ELEMENTS BLOCK-BYTES).")
+
+(defun nl-llm-gguf--tensor-bytes (type dims name)
+  "Return tensor byte size for TYPE and DIMS, validating NAME's shape."
+  (let ((spec (assq type nl-llm-gguf--tensor-types)) (elements 1))
+    (unless spec (error "nl-llm-gguf: invalid tensor type %d for %s" type name))
+    (dolist (dim dims)
+      (when (or (= dim 0) (> dim 9223372036854775807))
+        (error "nl-llm-gguf: invalid tensor dimension for %s" name))
+      (setq elements (* elements dim))
+      (when (> elements 9223372036854775807)
+        (error "nl-llm-gguf: tensor shape overflow for %s" name)))
+    (unless (and dims (= (% (car dims) (nth 1 spec)) 0))
+      (error "nl-llm-gguf: tensor row is not block aligned for %s" name))
+    (* (/ elements (nth 1 spec)) (nth 2 spec))))
+
+(defun nl-llm-gguf-open (file)
+  "Open GGUF FILE, parsing its metadata and tensor index without payload reads."
+  (let* ((size (file-attribute-size (file-attributes file)))
+         (magic (nl-llm-gguf--read file 0 4)))
+    (unless (equal magic "GGUF") (error "nl-llm-gguf: wrong magic in %s" file))
+    (let* ((version (nl-llm-gguf--uint file 4 4)) (p 8) (nt (nl-llm-gguf--uint file p 8))
+           (_ (setq p (+ p 8))) (nk (nl-llm-gguf--uint file p 8))
+           (meta (make-hash-table :test 'equal)) (tensors (make-hash-table :test 'equal))
+           (tensor-names nil))
+      (unless (memq version '(2 3)) (error "nl-llm-gguf: unsupported version %d" version))
+      (when (or (> nt 1000000) (> nk 1000000)) (error "nl-llm-gguf: unreasonable header count"))
+      (setq p (+ p 8))
+      (dotimes (_ nk)
+        (let* ((kv (nl-llm-gguf--str file p)) (key (car kv)) (q (cdr kv))
+               (type (nl-llm-gguf--uint file q 4)) (v (nl-llm-gguf--value file (+ q 4) type)))
+          (when (or (string-empty-p key) (gethash key meta)) (error "nl-llm-gguf: empty or duplicate metadata key"))
+          (puthash key (car v) meta) (setq p (cdr v))))
+      (let* ((align (or (gethash "general.alignment" meta) 32)))
+        (unless (and (integerp align) (> align 0) (= 0 (logand align (1- align))))
+          (error "nl-llm-gguf: alignment is not a power of two"))
+        (dotimes (_ nt)
+          (let* ((name-pair (nl-llm-gguf--str file p)) (name (car name-pair)) (q (cdr name-pair))
+                 (nd (nl-llm-gguf--uint file q 4)) (dims nil))
+            (when (or (string-empty-p name) (gethash name tensors) (< nd 1) (> nd 4))
+              (error "nl-llm-gguf: invalid tensor name or rank"))
+            (setq q (+ q 4))
+            (dotimes (_ nd) (push (nl-llm-gguf--uint file q 8) dims) (setq q (+ q 8)))
+            (let* ((type (nl-llm-gguf--uint file q 4))
+                   (off (nl-llm-gguf--uint file (+ q 4) 8))
+                   (shape (nreverse dims))
+                   (nbytes (nl-llm-gguf--tensor-bytes type shape name)))
+              (puthash name (list :type type :dims (vconcat shape) :offset off
+                                  :bytes nbytes :file file) tensors)
+              (push name tensor-names)
+              (setq p (+ q 12)))))
+        (let* ((data-at (* align (/ (+ p align -1) align))))
+          (when (> p size) (error "nl-llm-gguf: tensor header outside file"))
+          (when (and (> nt 0) (> data-at size)) (error "nl-llm-gguf: tensor data section outside file"))
+          (let ((expected 0))
+            (dolist (name (nreverse tensor-names))
+              (let ((tensor (gethash name tensors)))
+                (unless (= (plist-get tensor :offset) expected)
+                         (error "nl-llm-gguf: tensor %s has offset %d, expected %d"
+                                name (plist-get tensor :offset) expected))
+                       (setq expected (+ expected
+                                         (* align (/ (+ (plist-get tensor :bytes) align -1) align))))))
+            (when (and (> nt 0) (> (+ data-at expected) size))
+              (error "nl-llm-gguf: tensor data section outside file")))
+          (nl-llm-gguf--make :file file :size size :version version :alignment align
+                             :metadata meta :tensor-index tensors :data-at data-at))))))
+
+(defun nl-llm-gguf-keys (gguf)
+  "Return metadata keys in GGUF."
+  (let (keys) (maphash (lambda (k _) (push k keys)) (nl-llm-gguf-metadata gguf)) (nreverse keys)))
+
+(defun nl-llm-gguf-get (gguf key)
+  "Return metadata KEY from GGUF, decoding arrays when requested."
+  (let ((v (gethash key (nl-llm-gguf-metadata gguf))))
+    (if (and (listp v) (eq (car v) :gguf-array))
+        (let* ((type (nth 1 v)) (n (nth 2 v)) (p (nth 3 v)) (out (make-vector n nil)))
+          (dotimes (i n) (let ((x (nl-llm-gguf--scalar (nl-llm-gguf-file gguf) p type)))
+                          (aset out i (car x)) (setq p (cdr x))))
+          (puthash key out (nl-llm-gguf-metadata gguf)) out)
+      v)))
+
+(defun nl-llm-gguf-tensor (gguf name)
+  "Return tensor descriptor for NAME in GGUF."
+  (gethash name (nl-llm-gguf-tensors gguf)))
+
+(defun nl-llm-gguf-tensors (gguf)
+  "Return the tensor index for GGUF."
+  (nl-llm-gguf-tensor-index gguf))
+
+(defun nl-llm-gguf-tensor-string (gguf name &optional start bytes)
+  "Read BYTES from tensor NAME beginning at START, as unibyte data."
+  (let* ((tensor (or (nl-llm-gguf-tensor gguf name)
+                     (error "nl-llm-gguf: unknown tensor %s" name)))
+         (at (+ (nl-llm-gguf-data-at gguf) (plist-get tensor :offset) (or start 0))))
+    (nl-llm-gguf--read (nl-llm-gguf-file gguf) at
+                       (or bytes (- (plist-get tensor :bytes) (or start 0))))))
+
+(provide 'nl-llm-gguf)
+;;; nl-llm-gguf.el ends here
