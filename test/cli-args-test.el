@@ -1,0 +1,60 @@
+;;; cli-args-test.el --- reference CLI argument parity checks  -*- lexical-binding: t; -*-
+;; Run: make test-cli or make test-cli-nelisp.
+
+(require 'cl-lib)
+(load (expand-file-name "../lisp/nl-llm-args.el"
+                        (file-name-directory (or load-file-name buffer-file-name
+                                                 default-directory))) nil t)
+
+(defvar nl-llm-cli-test--failures 0)
+
+(defun nl-llm-cli-test--check (name value)
+  (princ (format "%-36s %s\n" name (if value "PASS" "FAIL")))
+  (unless value (setq nl-llm-cli-test--failures
+                      (1+ nl-llm-cli-test--failures))))
+
+(defun nl-llm-cli-test--read (path)
+  (with-temp-buffer
+    (let ((coding-system-for-read 'utf-8-unix)) (insert-file-contents path))
+    (buffer-string)))
+
+(defun nl-llm-cli-test--advertised-names (help)
+  (let (names)
+    (dolist (line (split-string help "\n" t) (nreverse names))
+      (let ((field (substring line 0 (min 40 (length line))))
+            (start 0))
+        (while (string-match "\\(?:^\\|[ \t,]\\)\\(-\\{1,2\\}[A-Za-z0-9][A-Za-z0-9-]*\\)" field start)
+          (push (match-string 1 field) names)
+          (setq start (match-end 0)))))))
+
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
+       (fixture (expand-file-name "test/fixtures/llama-cli-help.txt" root))
+       (help (nl-llm-cli-test--read fixture))
+       (advertised (nl-llm-cli-test--advertised-names help))
+       (parsed (nl-llm-args-option-names)))
+  (nl-llm-cli-test--check "reference help bytes" (equal help (nl-llm-args-help)))
+  (nl-llm-cli-test--check "all advertised option names"
+                          (null (nl-llm-args-missing-options advertised parsed)))
+  (nl-llm-cli-test--check "missing-option negative control"
+                          (let* ((without (cdr parsed))
+                                 (missing (nl-llm-args-missing-options parsed without)))
+                            (and (= (length missing) 1)
+                                 (equal (car missing) (car parsed)))))
+  (nl-llm-cli-test--check "-h, --help, --usage aliases"
+                          (and (equal (nl-llm-args-parse '("-h")) '(:help t))
+                               (equal (nl-llm-args-parse '("--help")) '(:help t))
+                               (equal (nl-llm-args-parse '("--usage")) '(:help t))))
+  (nl-llm-cli-test--check "positional arguments survive"
+                          (equal (nl-llm-args-parse '("prompt text"))
+                                 '(:positionals ("prompt text"))))
+  (nl-llm-cli-test--check "unknown option rejected"
+                          (condition-case nil
+                              (progn (nl-llm-args-parse '("--not-a-real-option")) nil)
+                            (user-error t))))
+
+(when (> nl-llm-cli-test--failures 0)
+  (kill-emacs 1))
+(princ (format "checks=6 failures=%d\n" nl-llm-cli-test--failures))
