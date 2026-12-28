@@ -15,58 +15,59 @@ that adapter.
 - Q4_0 and Q4_1 block decoding, including binary16 scales and offset.
 - Q5_0, Q5_1, and Q8_0 block decoding.
 - Q1_0 and Q2_0 block decoding.
+- MXFP4, NVFP4, and F8_E4M3 decoding.
 - Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
   Emacs and NeLisp by `test/quant-random-reference.py`.
-- Hand-selected edge comparisons are generated and run by
-  `test/quant-edge-reference.py`.
+- 120 hand-selected edge comparisons generated from the GGML layouts and
+  compared byte-for-byte by `test/quant-edge-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large
   finite values, and BF16 normal, negative, subnormal, and large finite values.
 - `make test-quant` and `make test-quant-nelisp`.
 
 ## Open items
 
-- Quantized, FP8, and double decoding, including all block layouts and edge
-  encodings.
+- Decoding remains unimplemented for Q3_K, Q4_K, Q5_K, Q6_K, IQ2_XXS,
+  IQ2_XS, IQ3_XXS, IQ1_S, IQ4_NL, IQ3_S, IQ2_S, IQ4_XS, IQ1_M, TQ1_0,
+  TQ2_0, PTQ1_0, F64, and the integer storage types.
+- Q8_1 and Q8_K have no `to_float` callback in the b13726 `ggml_type_traits`
+  table; the reference library exposes no decode function for these types.
 - Encoding, importance-matrix quantization, row int8 conversion, quantize
   tensor mixes, command-line overrides, and imatrix parsing/merge/statistics.
-- The 1,000-case randomized reference run and the 60-case hand-case table.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
-No speed result is claimed yet. The current fixture files total under 1 KB.
+No speed result is claimed yet. The current fixture files total under 3 KB.
 
 ## Hooks wanted
 
-The requested Make targets require a small addition to the existing Makefile.
 No existing Lisp source file has been changed. Additional integration hooks
 may be needed for weight-table metadata once the row converter is implemented.
 
-
 ## Hand-selected b13726 edge cases
 
-These 90 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
+These 120 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
 
 | # | Type | Header-derived edge pattern | Result |
 |---:|---|---|---|
-| 1 | `f16` | zero | exact reference match |
-| 2 | `f16` | all-ones | exact reference match |
-| 3 | `f16` | alternating-55 | exact reference match |
-| 4 | `f16` | alternating-aa | exact reference match |
-| 5 | `f16` | low-nibble | exact reference match |
-| 6 | `f16` | high-nibble | exact reference match |
-| 7 | `f16` | ascending | exact reference match |
-| 8 | `f16` | descending | exact reference match |
-| 9 | `f16` | first-bit | exact reference match |
-| 10 | `f16` | last-bit | exact reference match |
-| 11 | `bf16` | zero | exact reference match |
-| 12 | `bf16` | all-ones | exact reference match |
-| 13 | `bf16` | alternating-55 | exact reference match |
-| 14 | `bf16` | alternating-aa | exact reference match |
-| 15 | `bf16` | low-nibble | exact reference match |
-| 16 | `bf16` | high-nibble | exact reference match |
-| 17 | `bf16` | ascending | exact reference match |
-| 18 | `bf16` | descending | exact reference match |
-| 19 | `bf16` | first-bit | exact reference match |
-| 20 | `bf16` | last-bit | exact reference match |
+| 1 | `f16` | positive zero | exact reference match |
+| 2 | `f16` | negative zero | exact reference match |
+| 3 | `f16` | minimum subnormal | exact reference match |
+| 4 | `f16` | maximum subnormal | exact reference match |
+| 5 | `f16` | minimum normal | exact reference match |
+| 6 | `f16` | +1 | exact reference match |
+| 7 | `f16` | -1 | exact reference match |
+| 8 | `f16` | maximum finite | exact reference match |
+| 9 | `f16` | +infinity | exact reference match |
+| 10 | `f16` | -infinity | exact reference match |
+| 11 | `bf16` | positive zero | exact reference match |
+| 12 | `bf16` | negative zero | exact reference match |
+| 13 | `bf16` | minimum subnormal | exact reference match |
+| 14 | `bf16` | maximum subnormal | exact reference match |
+| 15 | `bf16` | minimum normal | exact reference match |
+| 16 | `bf16` | +1 | exact reference match |
+| 17 | `bf16` | -2 | exact reference match |
+| 18 | `bf16` | maximum finite | exact reference match |
+| 19 | `bf16` | +infinity | exact reference match |
+| 20 | `bf16` | -infinity | exact reference match |
 | 21 | `q1_0` | zero | exact reference match |
 | 22 | `q1_0` | all-ones | exact reference match |
 | 23 | `q1_0` | alternating-55 | exact reference match |
@@ -137,3 +138,33 @@ These 90 cases are compared byte-for-byte with the reference `to_float` output b
 | 88 | `q8_0` | descending | exact reference match |
 | 89 | `q8_0` | first-bit | exact reference match |
 | 90 | `q8_0` | last-bit | exact reference match |
+| 91 | `mxfp4` | zero | exact reference match |
+| 92 | `mxfp4` | all-ones | exact reference match |
+| 93 | `mxfp4` | alternating-55 | exact reference match |
+| 94 | `mxfp4` | alternating-aa | exact reference match |
+| 95 | `mxfp4` | low-nibble | exact reference match |
+| 96 | `mxfp4` | high-nibble | exact reference match |
+| 97 | `mxfp4` | ascending | exact reference match |
+| 98 | `mxfp4` | descending | exact reference match |
+| 99 | `mxfp4` | first-bit | exact reference match |
+| 100 | `mxfp4` | last-bit | exact reference match |
+| 101 | `nvfp4` | zero | exact reference match |
+| 102 | `nvfp4` | all-ones | exact reference match |
+| 103 | `nvfp4` | alternating-55 | exact reference match |
+| 104 | `nvfp4` | alternating-aa | exact reference match |
+| 105 | `nvfp4` | low-nibble | exact reference match |
+| 106 | `nvfp4` | high-nibble | exact reference match |
+| 107 | `nvfp4` | ascending | exact reference match |
+| 108 | `nvfp4` | descending | exact reference match |
+| 109 | `nvfp4` | first-bit | exact reference match |
+| 110 | `nvfp4` | last-bit | exact reference match |
+| 111 | `f8_e4m3` | positive zero | exact reference match |
+| 112 | `f8_e4m3` | minimum subnormal | exact reference match |
+| 113 | `f8_e4m3` | subnormal mantissa 2 | exact reference match |
+| 114 | `f8_e4m3` | maximum finite | exact reference match |
+| 115 | `f8_e4m3` | negative zero | exact reference match |
+| 116 | `f8_e4m3` | negative maximum finite | exact reference match |
+| 117 | `f8_e4m3` | NaN encoding 0x7f | exact reference match |
+| 118 | `f8_e4m3` | NaN encoding 0xff | exact reference match |
+| 119 | `f8_e4m3` | +1 | exact reference match |
+| 120 | `f8_e4m3` | -1 | exact reference match |

@@ -20,6 +20,15 @@
   (should (equal (nl-llm-ggml-type "q4_K") '(:name "q4_K" :block 256 :bytes 144)))
   (should (equal (nl-llm-ggml-type 30) '(:name "bf16" :block 1 :bytes 2))))
 
+(ert-deftest nl-llm-ggml-type-descriptors-reference-table ()
+  (let ((lines (split-string (nl-llm-quant-test--fixture "types" "tsv") "\n" t)))
+    (dolist (line lines)
+      (let* ((fields (split-string line "\t"))
+             (actual (nl-llm-ggml-type (string-to-number (nth 0 fields)))))
+        (should (equal (plist-get actual :name) (nth 1 fields)))
+        (should (= (plist-get actual :block) (string-to-number (nth 2 fields))))
+        (should (= (plist-get actual :bytes) (string-to-number (nth 3 fields))))))))
+
 (ert-deftest nl-llm-ggml-decode-f16-reference ()
   (let ((input (nl-llm-quant-test--fixture "f16" "input"))
         (expected (nl-llm-quant-test--fixture "f16" "f32")))
@@ -64,6 +73,21 @@
   (let ((input (nl-llm-quant-test--fixture "q2_0" "input"))
         (expected (nl-llm-quant-test--fixture "q2_0" "f32")))
     (should (equal (nl-llm-ggml-decode-to-f32-string 'q2_0 input 64) expected))))
+
+(ert-deftest nl-llm-ggml-decode-mxfp4-reference ()
+  (let ((input (nl-llm-quant-test--fixture "mxfp4" "input"))
+        (expected (nl-llm-quant-test--fixture "mxfp4" "f32")))
+    (should (equal (nl-llm-ggml-decode-to-f32-string 'mxfp4 input 32) expected))))
+
+(ert-deftest nl-llm-ggml-decode-nvfp4-reference ()
+  (let ((input (nl-llm-quant-test--fixture "nvfp4" "input"))
+        (expected (nl-llm-quant-test--fixture "nvfp4" "f32")))
+    (should (equal (nl-llm-ggml-decode-to-f32-string 'nvfp4 input 64) expected))))
+
+(ert-deftest nl-llm-ggml-decode-f8-e4m3-reference ()
+  (let ((input (nl-llm-quant-test--fixture "f8_e4m3" "input"))
+        (expected (nl-llm-quant-test--fixture "f8_e4m3" "f32")))
+    (should (equal (nl-llm-ggml-decode-to-f32-string 'f8_e4m3 input 7) expected))))
 
 (ert-deftest nl-llm-ggml-decode-f32-identity ()
   (let ((bytes (unibyte-string 0 0 128 63 0 0 0 192)))

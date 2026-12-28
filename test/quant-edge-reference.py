@@ -22,7 +22,18 @@ TYPE_INFO = {
     "f16": (1, 1, 2), "bf16": (30, 1, 2), "q1_0": (41, 128, 18),
     "q2_0": (42, 64, 18), "q4_0": (2, 32, 18), "q4_1": (3, 32, 20),
     "q5_0": (6, 32, 22), "q5_1": (7, 32, 24), "q8_0": (8, 32, 34),
+    "mxfp4": (39, 32, 17), "nvfp4": (40, 64, 36), "f8_e4m3": (43, 1, 1),
 }
+F8_VALUES = [0x00, 0x01, 0x02, 0x7E, 0x80, 0xFE, 0x7F, 0xFF, 0x38, 0xB8]
+HALF_LABELS = ["positive zero", "negative zero", "minimum subnormal",
+               "maximum subnormal", "minimum normal", "+1", "-1",
+               "maximum finite", "+infinity", "-infinity"]
+BFLOAT_LABELS = ["positive zero", "negative zero", "minimum subnormal",
+                 "maximum subnormal", "minimum normal", "+1", "-2",
+                 "maximum finite", "+infinity", "-infinity"]
+F8_LABELS = ["positive zero", "minimum subnormal", "subnormal mantissa 2",
+             "maximum finite", "negative zero", "negative maximum finite",
+             "NaN encoding 0x7f", "NaN encoding 0xff", "+1", "-1"]
 
 
 def payload(pattern, length):
@@ -56,18 +67,32 @@ for name, (type_id, block, size) in TYPE_INFO.items():
                 bits = [0x0000, 0x8000, 0x0001, 0x007F, 0x0080,
                         0x3F80, 0xC000, 0x7F7F, 0x7F80, 0xFF80][index]
             data = struct.pack("<H", bits)
+        elif name == "f8_e4m3":
+            data = bytes([F8_VALUES[index]])
         else:
             data = bytearray(size)
-            struct.pack_into("<H", data, 0, HALF_SCALE[index])
+            if name == "mxfp4":
+                data[0] = [0, 1, 2, 127, 128, 254, 255, 64, 192, 127][index]
+            elif name == "nvfp4":
+                data[:4] = bytes(([0x00, 0x01, 0x7F, 0x38][index % 4],
+                                  [0x3F, 0x40, 0x47, 0x7E][index % 4],
+                                  [0xFF, 0x08, 0x38, 0x00][index % 4],
+                                  [0x7F, 0x3F, 0x01, 0xFF][index % 4]))
+            else:
+                struct.pack_into("<H", data, 0, HALF_SCALE[index])
             if name in ("q4_1", "q5_1"):
                 struct.pack_into("<H", data, 2, [0, 0x8000, 1, 0xBC00, 0x3800,
                                                   0x4000, 0xB800, 0x3C00,
                                                   0xFBFF, 0x0400][index])
             qoff = {"q1_0": 2, "q2_0": 2, "q4_0": 2, "q4_1": 4,
-                    "q5_0": 6, "q5_1": 8, "q8_0": 2}[name]
+                    "q5_0": 6, "q5_1": 8, "q8_0": 2,
+                    "mxfp4": 1, "nvfp4": 4}[name]
             data[qoff:] = payload(pattern, size - qoff)
             data = bytes(data)
-        cases.append((name, pattern, data))
+        label = (HALF_LABELS if name == "f16" else
+                 BFLOAT_LABELS if name == "bf16" else
+                 F8_LABELS if name == "f8_e4m3" else PATTERNS)[index]
+        cases.append((name, label, data))
 
 with tempfile.TemporaryDirectory(prefix="nl-quant-edge-") as tmp:
     tmpdir = Path(tmp)
@@ -95,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-edge-") as tmp:
             f"(base64-decode-string \"{base64.b64encode(data).decode()}\") {block}) "
             f"(base64-decode-string \"{base64.b64encode(ref).decode()}\")) "
             f"(error \"edge {name}/{pattern}\"))")
-    forms.append('(princ "QUANT EDGE PASS cases=90\\n")')
+    forms.append(f'(princ "QUANT EDGE PASS cases={len(expected)}\\n")')
     script = tmpdir / "quant-edge.el"
     script.write_text("\n".join(forms) + "\n")
     runtimes = [
@@ -108,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-edge-") as tmp:
 
 if "--write-doc" in os.sys.argv:
     table = ["", "## Hand-selected b13726 edge cases", "",
-             "These 90 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.",
+             f"These {len(cases)} cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.",
              "", "| # | Type | Header-derived edge pattern | Result |", "|---:|---|---|---|"]
     for number, (name, pattern, _data) in enumerate(cases, 1):
         table.append(f"| {number} | `{name}` | {pattern} | exact reference match |")

@@ -31,10 +31,9 @@
                   (* fraction (expt 2.0 (- 1 bias fraction-bits))))
                  ((= exponent exponent-mask)
                   (if (= fraction 0)
-                      (string-to-number (if negative "-1.0e+INF" "1.0e+INF"))
-                    ;; Emacs and NeLisp both accept IEEE infinity.  NaN payloads
-                    ;; are not representable in Lisp numeric equality.
-                    (string-to-number "0.0e+NaN")))
+                      (if negative -1.0e+INF 1.0e+INF)
+                    ;; Lisp preserves the NaN value, though not its payload.
+                    0.0e+NaN))
                  (t (* (+ (ash 1 fraction-bits) fraction)
                        (expt 2.0 (- exponent bias fraction-bits)))))))
     (if negative (- value) value)))
@@ -74,17 +73,47 @@
                                (nl-llm-ggml--float-to-f32-bits (aref values i))))
     (encode-coding-string result 'binary)))
 
+(defconst nl-llm-ggml--fp4-values
+  [0 1 2 3 4 6 8 12 0 -1 -2 -3 -4 -6 -8 -12]
+  "Doubled E2M1 values used by MXFP4 and NVFP4 blocks.")
+
+(defun nl-llm-ggml--e8m0-half (value)
+  "Decode MXFP4 E8M0 VALUE to its scale as a Lisp float."
+  (expt 2.0 (- value 128)))
+
+(defun nl-llm-ggml--ue4m3 (value)
+  "Decode the b13726 unsigned E4M3 scale VALUE."
+  (if (or (= value 0) (= value 127)) 0.0
+    (let ((exponent (logand (ash value -3) 15))
+          (mantissa (logand value 7)))
+      (* 0.5 (if (= exponent 0)
+                 (* mantissa (expt 2.0 -9))
+               (* (+ 1.0 (/ mantissa 8.0)) (expt 2.0 (- exponent 7))))))))
+
+(defun nl-llm-ggml--f8-e4m3-bits (value)
+  "Expand one b13726 F8_E4M3 byte VALUE to binary32 bits."
+  (let ((magnitude (logand value 127)))
+    (if (= magnitude 127) #x7fc00000
+      (let ((exponent (logand (ash magnitude -3) 15))
+            (mantissa (logand magnitude 7)))
+        (logior (if (= exponent 0)
+                    (nl-llm-ggml--float-to-f32-bits
+                     (* mantissa (expt 2.0 -9)))
+                  (logior (ash (+ exponent 120) 23) (ash mantissa 20)))
+                (if (/= 0 (logand value 128)) #x80000000 0))))))
+
 (defun nl-llm-ggml-decode (type string n)
   "Decode N scalar values of TYPE from little-endian STRING.
-Implemented scalar types are f32, f16, and bf16."
+Decodes implemented scalar and block GGML types to a float vector."
   (let* ((name (nl-llm-ggml--type-name type))
          (descriptor (nl-llm-ggml-type type))
          (block (plist-get descriptor :block))
          (block-bytes (plist-get descriptor :bytes))
          (width (cond ((member name '("f32")) 4)
                       ((member name '("f16" "bf16")) 2)
+                      ((string= name "f8_e4m3") 1)
                       ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
-                                      "q5_0" "q5_1" "q8_0")) nil)
+                                      "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4")) nil)
                       (t (error "Decoder not implemented for GGML type %s" name))))
          (required (if width (* n width)
                      (* (/ n block) block-bytes))))
@@ -96,8 +125,11 @@ Implemented scalar types are f32, f16, and bf16."
       (when (null width)
         (let ((base 0))
           (while (< base n)
-            (let* ((d (nl-llm-ggml--ieee-to-float
-                       (nl-llm-ggml--read-u16le string offset) 5 10 15))
+            (let* ((d (cond ((string= name "mxfp4")
+                            (nl-llm-ggml--e8m0-half (aref string offset)))
+                           ((string= name "nvfp4") 0.0)
+                           (t (nl-llm-ggml--ieee-to-float
+                               (nl-llm-ggml--read-u16le string offset) 5 10 15))))
                    (m (if (member name '("q4_1" "q5_1"))
                           (nl-llm-ggml--ieee-to-float
                            (nl-llm-ggml--read-u16le string (+ offset 2)) 5 10 15)
@@ -106,8 +138,26 @@ Implemented scalar types are f32, f16, and bf16."
                                          ((string= name "q4_1") 4)
                                          ((string= name "q5_0") 6)
                                          ((string= name "q5_1") 8)
+                                         ((string= name "mxfp4") 1)
+                                         ((string= name "nvfp4") 4)
                                          (t 2)))))
               (cond
+               ((string= name "mxfp4")
+                (dotimes (j 16)
+                  (let ((byte (aref string (+ qoff j))))
+                    (aset result (+ base j)
+                          (* (aref nl-llm-ggml--fp4-values (logand byte 15)) d))
+                    (aset result (+ base j 16)
+                          (* (aref nl-llm-ggml--fp4-values (ash byte -4)) d)))))
+               ((string= name "nvfp4")
+                (dotimes (sub 4)
+                  (let ((scale (nl-llm-ggml--ue4m3 (aref string (+ offset sub)))))
+                    (dotimes (j 8)
+                      (let ((byte (aref string (+ qoff (* sub 8) j))))
+                        (aset result (+ base (* sub 16) j)
+                              (* (aref nl-llm-ggml--fp4-values (logand byte 15)) scale))
+                        (aset result (+ base (* sub 16) j 8)
+                              (* (aref nl-llm-ggml--fp4-values (ash byte -4)) scale)))))))
                ((member name '("q1_0" "q2_0"))
                 (dotimes (j block)
                   (let* ((bits-per (if (string= name "q1_0") 1 2))
@@ -161,6 +211,9 @@ Implemented scalar types are f32, f16, and bf16."
                     ((string= name "f16")
                      (nl-llm-ggml--ieee-to-float
                       (nl-llm-ggml--read-u16le string offset) 5 10 15))
+                    ((string= name "f8_e4m3")
+                     (nl-llm-ggml--ieee-to-float
+                      (nl-llm-ggml--f8-e4m3-bits (aref string offset)) 8 23 127))
                     (t (nl-llm-ggml--ieee-to-float
                         (ash (nl-llm-ggml--read-u16le string offset) 16)
                         8 23 127))))
@@ -175,6 +228,13 @@ Implemented scalar types are f32, f16, and bf16."
       (unless (= (length string) (* n 4))
         (error "Invalid f32 byte count"))
       (encode-coding-string (copy-sequence string) 'binary))
+     ((string= name "f8_e4m3")
+      (unless (= (length string) n) (error "Invalid F8_E4M3 byte count"))
+      (let ((result (make-string (* n 4) 0)))
+        (dotimes (i n)
+          (nl-llm-ggml--write-u32le result (* i 4)
+                                   (nl-llm-ggml--f8-e4m3-bits (aref string i))))
+        (encode-coding-string result 'binary)))
      ((member name '("f16" "bf16"))
       (unless (= (length string) (* n 2))
         (error "Invalid 16-bit float byte count"))
@@ -190,7 +250,7 @@ Implemented scalar types are f32, f16, and bf16."
             (setq i (1+ i))))
         (encode-coding-string result 'binary)))
      ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
-                     "q5_0" "q5_1" "q8_0"))
+                     "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"))
       (nl-llm-ggml--vector-to-f32-string
        (nl-llm-ggml-decode type string n)))
      (t (error "Decoder not implemented for GGML type %s" name)))))

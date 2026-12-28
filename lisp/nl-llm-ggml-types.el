@@ -9,7 +9,7 @@
 (defconst nl-llm-ggml--type-table
   '((f32 1 4) (f16 1 2) (q1_0 128 18) (q2_0 64 18)
     (q4_0 32 18) (q4_1 32 20) (q5_0 32 22) (q5_1 32 24)
-    (q8_0 32 34) (q8_1 32 40) (q2_K 256 84) (q3_K 256 110)
+    (q8_0 32 34) (q8_1 32 36) (q2_K 256 84) (q3_K 256 110)
     (q4_K 256 144) (q5_K 256 176) (q6_K 256 210)
     (iq2_xxs 256 66) (iq2_xs 256 74) (iq3_xxs 256 98)
     (iq1_s 256 50) (iq4_nl 32 18) (iq3_s 256 110) (iq2_s 256 82)
@@ -33,7 +33,13 @@ Values follow llama.cpp b13726's `ggml_type_traits` table.")
 (defun nl-llm-ggml-type (type)
   "Return a plist describing GGML TYPE, a symbol, string, or enum number.
 The plist contains :name, :block, and :bytes."
-  (let* ((name (cond ((symbolp type) type)
+  (let* ((name (cond ((symbolp type)
+                     (or (and (assq type nl-llm-ggml--type-table) type)
+                         (caar (cl-member (downcase (symbol-name type))
+                                          nl-llm-ggml--type-table
+                                          :key (lambda (entry)
+                                                 (downcase (symbol-name (car entry))))
+                                          :test #'string=))))
                      ((stringp type)
                       (caar (cl-member (downcase type) nl-llm-ggml--type-table
                                        :key (lambda (entry)
