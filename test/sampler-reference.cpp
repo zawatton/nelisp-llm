@@ -21,6 +21,15 @@ int main(int argc, char ** argv) {
     bool support = false;
     if (mode == "greedy") {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else if (mode.rfind("dyn:", 0) == 0) {
+        std::stringstream spec(mode.substr(4));
+        std::string part;
+        std::vector<std::string> fields;
+        while (std::getline(spec, part, ':')) fields.push_back(part);
+        if (fields.size() != 4) return 2;
+        llama_sampler_chain_add(chain, llama_sampler_init_temp_ext(
+            std::stof(fields[0]), std::stof(fields[1]), std::stof(fields[2])));
+        llama_sampler_chain_add(chain, llama_sampler_init_dist((uint32_t) std::stoul(fields[3])));
     } else if (mode.rfind("dist:", 0) == 0) {
         const uint32_t seed = (uint32_t) std::stoul(mode.substr(5));
         llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
@@ -49,6 +58,15 @@ int main(int argc, char ** argv) {
     } else if (mode.rfind("support-temp:", 0) == 0) {
         const float temp = std::stof(mode.substr(13));
         llama_sampler_chain_add(chain, llama_sampler_init_temp(temp));
+        support = true;
+    } else if (mode.rfind("support-dyn:", 0) == 0) {
+        std::stringstream spec(mode.substr(12));
+        std::string part;
+        std::vector<std::string> fields;
+        while (std::getline(spec, part, ':')) fields.push_back(part);
+        if (fields.size() != 3) return 2;
+        llama_sampler_chain_add(chain, llama_sampler_init_temp_ext(
+            std::stof(fields[0]), std::stof(fields[1]), std::stof(fields[2])));
         support = true;
     } else {
         llama_sampler_free(chain);

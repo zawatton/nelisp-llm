@@ -4,6 +4,7 @@
 
 (defvar sampler-test-failures 0)
 (defvar sampler-test-dist-count 0)
+(defvar sampler-test-dyn-count 0)
 (defun sampler-test-check (name ok &optional extra)
   (unless ok (setq sampler-test-failures (1+ sampler-test-failures)))
   (princ (format "%-42s %s  %s\n" name (if ok "PASS" "FAIL") (or extra ""))))
@@ -44,6 +45,7 @@
              (support-p (string-prefix-p "support-" mode))
              (samplers (cond (top-k "top-k; greedy")
                              ((string-prefix-p "dist:" mode) "dist")
+                             ((string-prefix-p "dyn:" mode) "temp-ext; dist")
                              ((string-prefix-p "support-top-p:" mode) "top-p")
                              ((string-prefix-p "support-min-p:" mode) "min-p")
                              ((string-prefix-p "support-typical:" mode) "typical")
@@ -57,10 +59,16 @@
                         (string-match ":[0-9]+$" mode)
                         (string-to-number (substring (match-string 0 mode) 1))))
              (temperature (and (string-prefix-p "support-temp:" mode) p0))
+             (dyn-fields (and (string-prefix-p "dyn:" mode) (split-string mode ":")))
              (params (append `(:samplers ,samplers)
                              (when top-k (list :top-k top-k))
                              (when (string-prefix-p "dist:" mode)
                                (list :seed (string-to-number (substring mode 5))))
+                             (when dyn-fields
+                               (list :temperature (string-to-number (nth 1 dyn-fields))
+                                     :dynamic-temperature-range (string-to-number (nth 2 dyn-fields))
+                                     :dynamic-temperature-exponent (string-to-number (nth 3 dyn-fields))
+                                     :seed (string-to-number (nth 4 dyn-fields))))
                              (when p0 (list (cond ((string-prefix-p "support-min-p:" mode) :min-p)
                                                   ((string-prefix-p "support-typical:" mode) :typical-p)
                                                   (t :top-p)) p0))
@@ -78,15 +86,19 @@
                          (string-to-number (nth 2 columns)))))
         (let ((ok (if support-p (equal (sort actual #'<) (sort expected #'<))
                     (= actual expected))))
-          (if (string-prefix-p "dist:" mode)
+          (if (or (string-prefix-p "dist:" mode) dyn-fields)
               (progn
-                (setq sampler-test-dist-count (1+ sampler-test-dist-count))
-                (unless ok (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) nil)))
+                (if dyn-fields
+                    (setq sampler-test-dyn-count (1+ sampler-test-dyn-count))
+                  (setq sampler-test-dist-count (1+ sampler-test-dist-count)))
+                (unless ok (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) nil
+                                               (format "got %S expected %S" actual expected))))
             (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) ok
                                 (unless ok (format "got %S expected %S params %S" actual expected params)))))))))
 
 (princ (format "b13726 dist cases: %d; seeds: 0..%d\n"
                sampler-test-dist-count (1- sampler-test-dist-count)))
+(princ (format "b13726 dynamic-temperature cases: %d\n" sampler-test-dyn-count))
 
 (when (> sampler-test-failures 0) (error "%d sampler checks failed" sampler-test-failures))
 (princ "sampler checks complete\n")

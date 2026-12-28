@@ -3,13 +3,15 @@
 `nl-llm-sampler.el` is a standalone sampler API shared by Emacs 31.1 and
 NeLisp. The implementation accepts vector logits and little-endian f32 bytes.
 `nl-llm-sampler-make` takes a plist whose keys are llama.cpp parameter names
-written as keywords. `:samplers` and `:sampling-seq` accept semicolon or
-whitespace separated sampler names. `:grammar-mask` is a function receiving a
+written as keywords. `:samplers` accepts semicolon, comma, or whitespace
+separated names and aliases. `:sampling-seq` accepts the compact b13726 sampler
+characters. `:grammar-mask` is a function receiving a
 candidate token id and returning non-nil when that id is allowed.
 
 Implemented paths: greedy selection, distribution sampling, top-k, top-p,
-min-p, typical, temperature, repeat/frequency/presence penalties, logit bias, ignore-eos,
-history accept/reset/clone, and candidate probabilities. Distribution sampling
+min-p, typical, temperature and dynamic temperature,
+repeat/frequency/presence penalties, logit bias, ignore-eos, history
+accept/reset/clone, and candidate probabilities. Distribution sampling
 uses a local MT19937 and libstdc++'s two-draw canonical double conversion. Top-k uses a bounded
 heap, O(V log K), rather than sorting all V candidates. The other filters and
 probability calculation currently process the candidate list in linear time
@@ -17,13 +19,14 @@ except where sorting is needed for top-p.
 
 ## Compatibility gap
 
-The source-only sampler does not yet implement typical, dynamic temperature,
-XTC, top-n-sigma, adaptive-p, mirostat 1/2, DRY, infill, reasoning budget, or
+The source-only sampler does not yet implement XTC, top-n-sigma, adaptive-p,
+mirostat 1/2, DRY, infill, reasoning budget, or
 the other options in b13726 `src/llama-sampler.cpp` and `common/sampling.cpp`.
 Sampler order is honored for implemented operations; unimplemented names are
 ignored. A b13726 C++ probe generates synthetic-logit fixtures. Greedy, top-k,
-top-p support, min-p support, typical support, zero-temperature support, and
-1,000 seeded dist cases (seeds 0 through 999) pass on both Lisp runtimes. `llm-cloud-start.sh`
+top-p support, min-p support, typical support, temperature, dynamic temperature,
+and 1,000 seeded dist cases (seeds 0 through 999) pass on both Lisp runtimes.
+Two hundred dynamic-temperature seeded cases also pass. `llm-cloud-start.sh`
 reported reference target `test-grammar` unavailable. The full 60-case option
 table remains to be added.
 
@@ -31,7 +34,8 @@ table remains to be added.
 
 `make test-sampler` and `make test-sampler-nelisp` generate reference fixtures,
 then pass API checks, 150,000 candidate top-k smoke checks, greedy/top-k and
-filter support differential cases, and 1,000 seeded dist comparisons. Timings
+filter support differential cases, 1,000 seeded dist comparisons, and 200
+dynamic-temperature seeded comparisons. Timings
 have not been recorded yet.
 
 ## Hooks wanted

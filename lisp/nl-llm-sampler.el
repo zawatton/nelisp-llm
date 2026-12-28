@@ -17,10 +17,30 @@
     :sampling-seq nil :dynamic-temperature-range 0.0
     :dynamic-temperature-exponent 1.0))
 
-(defun nl-llm-sampler--parse-seq (sequence)
-  "Parse llama.cpp SEQUENCE spelling into sampler names."
-  (when (stringp sequence)
-    (split-string sequence "[;[:space:]]+" t)))
+(defun nl-llm-sampler--parse-seq (sequence &optional chars)
+  "Parse llama.cpp SEQUENCE names or compact sampler CHARS."
+  (let ((aliases '( ("d" . "dry") ("k" . "top-k") ("y" . "typical")
+                    ("p" . "top-p") ("s" . "top-n-sigma") ("m" . "min-p")
+                    ("t" . "temp-ext") ("x" . "xtc") ("i" . "infill")
+                    ("e" . "penalties") ("a" . "adaptive-p")
+                    ("top_k" . "top-k") ("topk" . "top-k")
+                    ("top_p" . "top-p") ("topp" . "top-p") ("nucleus" . "top-p")
+                    ("top_n_sigma" . "top-n-sigma") ("topnsigma" . "top-n-sigma")
+                    ("typ_p" . "typical") ("typp" . "typical") ("typ" . "typical")
+                    ("min_p" . "min-p") ("minp" . "min-p")
+                    ("temperature" . "temp-ext") ("temp" . "temp-ext")
+                    ("adaptive_p" . "adaptive-p") ("adaptivep" . "adaptive-p"))))
+    (cond
+     ((stringp sequence)
+      (if chars
+          (mapcar (lambda (c) (or (cdr (assoc (char-to-string c) aliases)) "unknown"))
+                  (string-to-list sequence))
+        (mapcar (lambda (name)
+                  (let ((lower (downcase name)))
+                    (or (cdr (assoc lower aliases)) lower)))
+                (split-string sequence "[;,[:space:]]+" t))))
+     ((listp sequence) sequence)
+     (t nil))))
 
 ;;;###autoload
 (defun nl-llm-sampler-make (plist)
@@ -29,8 +49,9 @@
          (tail plist))
     (while tail
       (setq p (plist-put p (pop tail) (pop tail))))
-    (let ((seq (or (plist-get p :sampling-seq) (plist-get p :samplers))))
-      (setq p (plist-put p :samplers (nl-llm-sampler--parse-seq seq))))
+    (let ((char-seq (plist-get p :sampling-seq))
+          (seq (or (plist-get p :sampling-seq) (plist-get p :samplers))))
+      (setq p (plist-put p :samplers (nl-llm-sampler--parse-seq seq (and char-seq t)))))
     (nl-llm-sampler--create :params p :history nil
                             :rng (nl-llm-sampler--mt-seed (plist-get p :seed)))))
 
@@ -62,29 +83,64 @@
 (defun nl-llm-sampler--better (a b)
   (or (> (car a) (car b)) (and (= (car a) (car b)) (< (cdr a) (cdr b)))))
 
+(defun nl-llm-sampler--score-greater (a b)
+  "The score-only comparator used by libstdc++ partial_sort."
+  (> (car a) (car b)))
+
+(defun nl-llm-sampler--heap-push (heap len top value)
+  (let ((hole len))
+    (while (and (> hole top)
+                (nl-llm-sampler--score-greater (aref heap (/ (1- hole) 2)) value))
+      (let ((parent (/ (1- hole) 2)))
+        (aset heap hole (aref heap parent))
+        (setq hole parent)))
+    (aset heap hole value)))
+
+(defun nl-llm-sampler--heap-adjust (heap hole len value)
+  (let ((top hole) (second 0))
+    (while (< hole (/ (1- len) 2))
+      (setq second (* 2 (1+ hole)))
+      (when (nl-llm-sampler--score-greater (aref heap second) (aref heap (1- second)))
+        (setq second (1- second)))
+      (aset heap hole (aref heap second))
+      (setq hole second))
+    (when (and (= (% len 2) 0) (= second (/ (- len 2) 2)))
+      (setq second (* 2 (1+ hole)))
+      (aset heap hole (aref heap (1- second)))
+      (setq hole (1- second)))
+    (nl-llm-sampler--heap-push heap hole top value)))
+
+(defun nl-llm-sampler--std-partial-sort (pairs count)
+  "Emulate libstdc++ partial_sort of PAIRS to COUNT using score-only ties."
+  (let* ((n (length pairs)) (k (min (max count 0) n))
+         (values (vconcat pairs)) (i 0))
+    (if (= k 0) nil
+      ;; make_heap(first, middle, greater)
+      (let ((parent (/ (- k 2) 2)))
+        (while (>= parent 0)
+          (nl-llm-sampler--heap-adjust values parent k (aref values parent))
+          (setq parent (1- parent))))
+      ;; heap_select(first, middle, last, greater)
+      (setq i k)
+      (while (< i n)
+        (when (nl-llm-sampler--score-greater (aref values i) (aref values 0))
+          (let ((value (aref values i)))
+            (aset values i (aref values 0))
+            (nl-llm-sampler--heap-adjust values 0 k value)))
+        (setq i (1+ i)))
+      ;; sort_heap(first, middle, greater)
+      (let ((len k))
+        (while (> len 1)
+          (let ((root (aref values 0)) (value (aref values (1- len))))
+            (aset values (1- len) root)
+            (nl-llm-sampler--heap-adjust values 0 (1- len) value))
+          (setq len (1- len))))
+      (cl-subseq values 0 k))))
+
 (defun nl-llm-sampler--top-k (pairs k)
   "Return top K PAIRS in descending score order using a bounded heap."
-  (if (or (<= k 0) (>= k (length pairs)))
-      (sort pairs #'nl-llm-sampler--better)
-    (let ((heap (make-vector k nil)) (size 0))
-      (dolist (x pairs)
-        (if (< size k)
-            (let ((i size)) (aset heap i x) (setq size (1+ size))
-              (while (> i 0)
-                (let ((parent (/ (1- i) 2)))
-                  (if (nl-llm-sampler--better (aref heap parent) (aref heap i))
-                      (let ((z (aref heap parent))) (aset heap parent (aref heap i)) (aset heap i z) (setq i parent))
-                    (setq i 0)))))
-          (when (nl-llm-sampler--better x (aref heap 0))
-            (aset heap 0 x)
-            (let ((i 0) (done nil))
-              (while (not done)
-                (let* ((l (+ (* 2 i) 1)) (r (1+ l)) (w i))
-                  (when (and (< l k) (nl-llm-sampler--better (aref heap w) (aref heap l))) (setq w l))
-                  (when (and (< r k) (nl-llm-sampler--better (aref heap w) (aref heap r))) (setq w r))
-                  (if (= w i) (setq done t)
-                    (let ((z (aref heap i))) (aset heap i (aref heap w)) (aset heap w z) (setq i w)))))))))
-      (sort (append heap nil) #'nl-llm-sampler--better))))
+  (if (<= k 0) pairs
+    (append (nl-llm-sampler--std-partial-sort pairs k) nil)))
 
 (defun nl-llm-sampler--probabilities (pairs)
   (if (null pairs) nil
@@ -132,7 +188,8 @@
 
 (defun nl-llm-sampler--filter-p (pairs cutoff min-keep)
   (let ((cum 0.0) (out nil) (done nil))
-    (dolist (x (nl-llm-sampler--probabilities (nl-llm-sampler--top-k pairs 0)))
+    (dolist (x (nl-llm-sampler--probabilities
+                (append (nl-llm-sampler--std-partial-sort pairs (length pairs)) nil)))
       (unless done
         (push x out) (setq cum (+ cum (car x)))
         (when (and (>= cum cutoff) (>= (length out) min-keep)) (setq done t))))
@@ -141,7 +198,8 @@
 (defun nl-llm-sampler--typical (pairs cutoff min-keep)
   "Apply llama.cpp typical sampling to PAIRS and return retained pairs."
   (if (or (>= cutoff 1.0) (null pairs)) pairs
-    (let* ((probabilities (nl-llm-sampler--probabilities pairs))
+    (let* ((pairs (append (nl-llm-sampler--std-partial-sort pairs (length pairs)) nil))
+           (probabilities (nl-llm-sampler--probabilities pairs))
            (entropy 0.0) (ranked nil) (index 0) (cumulative 0.0) (result nil) (done nil))
       (dolist (x probabilities)
         (when (> (car x) 0.0)
@@ -187,7 +245,7 @@
        ((string= name "top-p") (when (< (plist-get p :top-p) 1.0) (setq pairs (nl-llm-sampler--filter-p pairs (plist-get p :top-p) (plist-get p :min-keep)))))
        ((string= name "min-p") (when (> (plist-get p :min-p) 0)
                                   (when pairs
-                                    (let* ((ordered (nl-llm-sampler--top-k pairs 0))
+                                    (let* ((ordered (append (nl-llm-sampler--std-partial-sort pairs (length pairs)) nil))
                                            (mx (caar ordered))
                                            (cut (+ mx (log (plist-get p :min-p))))
                                            (keep (plist-get p :min-keep)) (index 0))
@@ -197,8 +255,19 @@
                                                      collect x and do (setq index (1+ index))))))))
        ((string= name "typical") (when (< (plist-get p :typical-p) 1.0)
                                     (setq pairs (nl-llm-sampler--typical pairs (plist-get p :typical-p) (plist-get p :min-keep)))))
-       ((string= name "temp")
-        (let ((temp (plist-get p :temperature)))
+       ((or (string= name "temp") (string= name "temp-ext"))
+        (let* ((temp (plist-get p :temperature))
+               (delta (plist-get p :dynamic-temperature-range))
+               (exponent (plist-get p :dynamic-temperature-exponent)))
+          (when (and (> delta 0.0) (> (length pairs) 1))
+            (setq pairs (append (nl-llm-sampler--std-partial-sort pairs (length pairs)) nil))
+            (let* ((ps (nl-llm-sampler--probabilities pairs)) (entropy 0.0))
+              (dolist (x ps)
+                (when (> (car x) 0.0)
+                  (setq entropy (- entropy (* (car x) (log (car x)))))))
+              (setq temp (+ (max 0.0 (- temp delta))
+                            (* (- (+ temp delta) (max 0.0 (- temp delta)))
+                               (expt (/ entropy (log (float (length pairs)))) exponent))))))
           (cond ((<= temp 0)
                  (let ((best (car (nl-llm-sampler--top-k pairs 1))))
                    (setq pairs (mapcar (lambda (x) (cons (if (= (cdr x) (cdr best)) 0.0 -1.0e30) (cdr x))) pairs))))
