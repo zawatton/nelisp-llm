@@ -660,10 +660,24 @@ test/fixtures/gguf-metadata.json: test/gguf-reference.py
 test/fixtures/gguf-metadata.gguf: test/fixtures/gguf-metadata.json
 	@test -f $@
 
-test-gguf: lisp/nl-llm-gguf.elc test/fixtures/gguf-metadata.gguf
+test/fixtures/gguf-tensors.gguf: test/fixtures/gguf-metadata.json
+	@test -f $@
+
+test-gguf: lisp/nl-llm-gguf.elc test/fixtures/gguf-metadata.gguf test/fixtures/gguf-tensors.gguf
 	$(EMACS) -Q --batch -L lisp -l test/gguf-test.el
 
-test-gguf-nelisp: test/fixtures/gguf-metadata.gguf
+test-gguf-nelisp: test/fixtures/gguf-metadata.gguf test/fixtures/gguf-tensors.gguf
 	$(NELISP) -L lisp --load test/gguf-test.el
 
-.PHONY: test-gguf test-gguf-nelisp
+test-gguf-edge: test/fixtures/gguf-metadata.gguf lisp/nl-llm-gguf.elc
+	python3 test/gguf-edge-cases.py /tmp/gguf-edge
+	GGUF_CASE_DIR=/tmp/gguf-edge GGUF_RUNTIME_NAME=emacs $(EMACS) -Q --batch -L lisp -l test/gguf-edge-test.el
+	GGUF_CASE_DIR=/tmp/gguf-edge GGUF_RUNTIME_NAME=nelisp $(NELISP) -L lisp --load test/gguf-edge-test.el
+	python3 test/gguf-edge-compare.py /tmp/gguf-edge
+
+test-gguf-random: lisp/nl-llm-gguf.elc
+	python3 test/gguf-random-generate.py /tmp/gguf-random
+	GGUF_RANDOM_DIR=/tmp/gguf-random $(EMACS) -Q --batch -L lisp -l test/gguf-random-test.el
+	GGUF_RANDOM_DIR=/tmp/gguf-random $(NELISP) -L lisp --load test/gguf-random-test.el
+
+.PHONY: test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random

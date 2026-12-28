@@ -2,7 +2,6 @@
 """Generate a tiny GGUF and expected values through the b13726 reference."""
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -25,9 +24,11 @@ def plain(value):
 def main():
     root = Path(__file__).resolve().parent
     fixture = root / "fixtures" / "gguf-metadata.gguf"
+    tensor_fixture = root / "fixtures" / "gguf-tensors.gguf"
     expected_path = root / "fixtures" / "gguf-metadata.json"
     fixture.parent.mkdir(parents=True, exist_ok=True)
     fixture.unlink(missing_ok=True)
+    tensor_fixture.unlink(missing_ok=True)
 
     values = [
         ("u8", 250, GGUFValueType.UINT8),
@@ -76,10 +77,27 @@ def main():
             for key, _, _ in values + arrays
         },
     }
+
+    import numpy as np
+    tensor_writer = GGUFWriter(str(tensor_fixture), "llama")
+    tensor_writer.add_tensor("test.f32", np.array([[1.25, -2.5], [3.0, 4.75]], dtype=np.float32))
+    tensor_writer.add_tensor("test.f16", np.array([0.5, -1.0, 2.0, 8.0], dtype=np.float16))
+    tensor_writer.write_header_to_file()
+    tensor_writer.write_kv_data_to_file()
+    tensor_writer.write_tensors_to_file()
+    tensor_writer.close()
+    tensor_reader = GGUFReader(str(tensor_fixture))
+    expected["tensors"] = [
+        {"name": tensor.name, "dims": tensor.shape.tolist(),
+         "type": int(tensor.tensor_type), "offset": int(tensor.field.parts[-1][0]),
+         "bytes": tensor.data.tobytes().hex()}
+        for tensor in tensor_reader.tensors
+    ]
     expected_path.write_text(json.dumps(expected, ensure_ascii=False), encoding="utf-8")
-    if fixture.stat().st_size >= 300 * 1024:
+    if fixture.stat().st_size >= 300 * 1024 or tensor_fixture.stat().st_size >= 300 * 1024:
         raise SystemExit("generated GGUF fixture exceeds 300 KB")
-    print(f"reference generated {fixture.stat().st_size}-byte fixture and expected values")
+    print(f"reference generated {fixture.stat().st_size}-byte metadata fixture and "
+          f"{tensor_fixture.stat().st_size}-byte tensor fixture")
 
 
 if __name__ == "__main__":
