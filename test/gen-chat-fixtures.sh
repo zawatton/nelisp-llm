@@ -50,3 +50,9 @@ mkdir -p test/fixtures
   --json test/chat-tojson.json \
   --output test/fixtures/chat-tojson.expected test/chat-tojson.jinja \
   >/dev/null 2>&1
+for case in arithmetic compare concat boolean; do
+  "$REF/build/bin/test-chat-template" --no-common \
+    --json "test/chat-$case.json" \
+    --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \
+    >/dev/null 2>&1
+done
