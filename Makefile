@@ -33,6 +33,7 @@ test-chat:
 	sh test/gen-chat-fixtures.sh
 	$(EMACS) -Q --batch -L lisp -l test/chat-test.el
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-jinja.el
+	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-chat.el
 
 test-chat-nelisp:
 	sh test/gen-chat-fixtures.sh

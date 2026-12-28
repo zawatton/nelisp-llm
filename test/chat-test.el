@@ -5,6 +5,7 @@
 (load (expand-file-name "../lisp/nl-llm-jinja.el"
                         (file-name-directory (or load-file-name buffer-file-name
                                                  default-directory))) nil t)
+(require 'nl-llm-chat)
 
 (defvar nl-llm-chat-test-failures 0)
 
@@ -62,6 +63,33 @@
        (format "%s variable follows llama.cpp b13726" case)
        (equal (nl-llm-jinja-render (nl-llm-jinja-compile template) vars)
               expected)))))
+
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
+       (expected (with-temp-buffer
+                   (insert-file-contents
+                    (expand-file-name "test/fixtures/chat-api.expected" root))
+                   (buffer-string))))
+  (nl-llm-chat-test-check
+   "chat API renders OpenAI plist messages against reference"
+   (equal
+    (nl-llm-chat-apply
+     '((:role "user" :content "Hi")
+       (("role" . "assistant") ("content" . "Hello")))
+     '(:template "{% for message in messages %}{{ message.role }}:{{ message.content }}
+{% endfor %}{% if add_generation_prompt %}assistant:{% endif %}"
+       :add-generation-prompt t))
+    expected)))
+
+(let ((rendered
+       (nl-llm-chat-apply nil
+                          '(:template "{{ bos_token }}{{ label }}{{ eos_token }}"
+                            :bos "[B]" :eos "[E]"
+                            :kwargs (:label "ok")))))
+  (nl-llm-chat-test-check "chat API exposes kwargs and token overrides"
+                          (equal rendered "[B]ok[E]")))
 
 (when (> nl-llm-chat-test-failures 0)
   (kill-emacs 1))

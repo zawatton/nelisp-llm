@@ -20,7 +20,7 @@ program's output bytes rather than the terminal display.
 | Variable expressions | Implemented and tested against b13726 | Calls, operators, filters |
 | Statements and control flow | Partial | Nested `if`/`else` and simple `for` loops work; `elif`, loop `else`, loop metadata, assignments, blocks, macros, and namespaces remain open |
 | Filters, tests, functions, errors | Partial | `upper`, `lower`, `trim`, and `length` work; filter arguments, other built-ins, exception text, `raise_exception`, and `strftime_now` remain open |
-| Chat API and built-in templates | Open | Message normalization, tools, prefill, kwargs, built-in names |
+| Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, `:tools`, `:kwargs`, `:bos`, `:eos`, and `:add-generation-prompt`; built-in names, tool-call normalization, and continuation/prefill policy remain open |
 | Whitespace and JSON | Open | Trim markers, whitespace options, `tojson` byte parity |
 | Runtime parity and performance | Open | NeLisp compatibility, randomized/reference cases, 50-message timing |
 
