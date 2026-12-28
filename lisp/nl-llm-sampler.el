@@ -6,7 +6,7 @@
 (require 'cl-lib)
 
 (cl-defstruct (nl-llm-sampler (:constructor nl-llm-sampler--create))
-  params history rng)
+  params history rng xtc-rng adaptive-rng mirostat-rng)
 
 (defconst nl-llm-sampler--defaults
   '(:seed #xffffffff :top-k 40 :top-p 0.95 :min-p 0.05 :typical-p 1.0
@@ -15,7 +15,8 @@
     :ignore-eos nil :eos-id nil :logit-bias nil :grammar-mask nil
     :samplers "top-k; tfs-z; typical; top-p; min-p; temp; dist"
     :sampling-seq nil :dynamic-temperature-range 0.0
-    :dynamic-temperature-exponent 1.0))
+    :dynamic-temperature-exponent 1.0 :top-n-sigma -1.0
+    :xtc-probability 0.0 :xtc-threshold 0.1))
 
 (defun nl-llm-sampler--parse-seq (sequence &optional chars)
   "Parse llama.cpp SEQUENCE names or compact sampler CHARS."
@@ -52,8 +53,14 @@
     (let ((char-seq (plist-get p :sampling-seq))
           (seq (or (plist-get p :sampling-seq) (plist-get p :samplers))))
       (setq p (plist-put p :samplers (nl-llm-sampler--parse-seq seq (and char-seq t)))))
-    (nl-llm-sampler--create :params p :history nil
-                            :rng (nl-llm-sampler--mt-seed (plist-get p :seed)))))
+    (let ((seed (plist-get p :seed)))
+      (when (= seed #xffffffff)
+        (setq seed (logand (truncate (* 1000000 (float-time))) #xffffffff)))
+      (nl-llm-sampler--create :params p :history nil
+                              :rng (nl-llm-sampler--mt-seed seed)
+                              :xtc-rng (nl-llm-sampler--mt-seed seed)
+                              :adaptive-rng (nl-llm-sampler--mt-seed seed)
+                              :mirostat-rng (nl-llm-sampler--mt-seed seed)))))
 
 (defun nl-llm-sampler--logits (logits)
   "Decode LOGITS as vector or little-endian float32 unibyte string."
@@ -161,9 +168,9 @@
     (aset state 624 624)
     state))
 
-(defun nl-llm-sampler--mt-next (sampler)
-  "Advance SAMPLER's MT19937 and return one unsigned 32-bit result."
-  (let* ((state (nl-llm-sampler-rng sampler)) (index (aref state 624)))
+(defun nl-llm-sampler--mt-next-state (state)
+  "Advance MT19937 STATE and return one unsigned 32-bit result."
+  (let ((index (aref state 624)))
     (when (>= index 624)
       (dotimes (i 624)
         (let* ((y (logior (logand (aref state i) #x80000000)
@@ -180,11 +187,19 @@
       (aset state 624 (1+ index))
       y)))
 
+(defun nl-llm-sampler--mt-next (sampler)
+  "Advance SAMPLER's distribution generator and return one uint32."
+  (nl-llm-sampler--mt-next-state (nl-llm-sampler-rng sampler)))
+
 (defun nl-llm-sampler--uniform (sampler)
   "Advance SAMPLER's mt19937 and return libstdc++ canonical double."
   (let ((first (nl-llm-sampler--mt-next sampler))
         (second (nl-llm-sampler--mt-next sampler)))
     (/ (+ first (* second 4294967296.0)) 18446744073709551616.0)))
+
+(defun nl-llm-sampler--uniform-float (state)
+  "Return the libstdc++ uniform_real_distribution<float> value from STATE."
+  (/ (float (nl-llm-sampler--mt-next-state state)) 4294967296.0))
 
 (defun nl-llm-sampler--filter-p (pairs cutoff min-keep)
   (let ((cum 0.0) (out nil) (done nil))
@@ -253,6 +268,28 @@
                                             (cl-loop for x in ordered
                                                      when (or (< index keep) (>= (car x) cut))
                                                      collect x and do (setq index (1+ index))))))))
+       ((string= name "top-n-sigma")
+        (let ((n-sigma (plist-get p :top-n-sigma)))
+          (when (and (> n-sigma 0.0) (> (length pairs) 1))
+            (let* ((finite (cl-remove-if (lambda (x) (<= (car x) -1.0e29)) pairs))
+                   (count (length finite)))
+              (when (> count 0)
+                (let* ((mean (/ (apply #'+ (mapcar #'car finite)) count))
+                       (variance (/ (apply #'+ (mapcar (lambda (x) (expt (- (car x) mean) 2)) finite)) count))
+                       (cut (- (apply #'max (mapcar #'car finite)) (* n-sigma (sqrt variance)))))
+                  (setq pairs (cl-remove-if (lambda (x) (or (<= (car x) -1.0e29) (< (car x) cut))) pairs))))))))
+       ((string= name "xtc")
+        (let ((chance-p (plist-get p :xtc-probability))
+              (threshold (plist-get p :xtc-threshold))
+              (min-keep (plist-get p :min-keep)))
+          (when (and (> chance-p 0.0) (<= threshold 0.5) (> (length pairs) 1)
+                     (<= (nl-llm-sampler--uniform-float (nl-llm-sampler-xtc-rng sampler)) chance-p))
+            (setq pairs (append (nl-llm-sampler--std-partial-sort pairs (length pairs)) nil))
+            (let ((position 0) (index 0) (probabilities (nl-llm-sampler--probabilities pairs)))
+              (while (and probabilities (>= (caar probabilities) threshold))
+                (setq position index probabilities (cdr probabilities) index (1+ index)))
+              (when (and (> position 0) (>= (- (length pairs) position) min-keep))
+                (setq pairs (nthcdr position pairs)))))))
        ((string= name "typical") (when (< (plist-get p :typical-p) 1.0)
                                     (setq pairs (nl-llm-sampler--typical pairs (plist-get p :typical-p) (plist-get p :min-keep)))))
        ((or (string= name "temp") (string= name "temp-ext"))
@@ -307,6 +344,12 @@
   "Clear SAMPLER history and reseed its generator."
   (setf (nl-llm-sampler-history sampler) nil
         (nl-llm-sampler-rng sampler)
+        (nl-llm-sampler--mt-seed (plist-get (nl-llm-sampler-params sampler) :seed))
+        (nl-llm-sampler-xtc-rng sampler)
+        (nl-llm-sampler--mt-seed (plist-get (nl-llm-sampler-params sampler) :seed))
+        (nl-llm-sampler-adaptive-rng sampler)
+        (nl-llm-sampler--mt-seed (plist-get (nl-llm-sampler-params sampler) :seed))
+        (nl-llm-sampler-mirostat-rng sampler)
         (nl-llm-sampler--mt-seed (plist-get (nl-llm-sampler-params sampler) :seed)))
   sampler)
 
@@ -315,7 +358,10 @@
   "Return an independent copy of SAMPLER, including sampling state."
   (nl-llm-sampler--create :params (copy-tree (nl-llm-sampler-params sampler))
                           :history (copy-sequence (nl-llm-sampler-history sampler))
-                          :rng (copy-sequence (nl-llm-sampler-rng sampler))))
+                          :rng (copy-sequence (nl-llm-sampler-rng sampler))
+                          :xtc-rng (copy-sequence (nl-llm-sampler-xtc-rng sampler))
+                          :adaptive-rng (copy-sequence (nl-llm-sampler-adaptive-rng sampler))
+                          :mirostat-rng (copy-sequence (nl-llm-sampler-mirostat-rng sampler))))
 
 (provide 'nl-llm-sampler)
 ;;; nl-llm-sampler.el ends here

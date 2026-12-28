@@ -68,6 +68,19 @@ int main(int argc, char ** argv) {
         llama_sampler_chain_add(chain, llama_sampler_init_temp_ext(
             std::stof(fields[0]), std::stof(fields[1]), std::stof(fields[2])));
         support = true;
+    } else if (mode.rfind("support-sigma:", 0) == 0) {
+        llama_sampler_chain_add(chain, llama_sampler_init_top_n_sigma(std::stof(mode.substr(14))));
+        support = true;
+    } else if (mode.rfind("support-xtc:", 0) == 0) {
+        std::stringstream spec(mode.substr(12));
+        std::string part;
+        std::vector<std::string> fields;
+        while (std::getline(spec, part, ':')) fields.push_back(part);
+        if (fields.size() != 4) return 2;
+        llama_sampler_chain_add(chain, llama_sampler_init_xtc(
+            std::stof(fields[0]), std::stof(fields[1]), std::stoul(fields[2]),
+            (uint32_t) std::stoul(fields[3])));
+        support = true;
     } else {
         llama_sampler_free(chain);
         return 2;

@@ -31,6 +31,14 @@ support-typical:0.9:2|4,3,2,1,0
 support-typical:0.1:3|4,3,2,1,0
 support-temp:0|2,2,1,0
 support-temp:0|1,2,3,4
+support-sigma:0|10,9,8,0,-1
+support-sigma:0.5|2,2,2,2
+support-sigma:1|10,9,8,0,-1
+support-sigma:2|10,9,8,0,-1
+support-xtc:1:0.08:1:17|8,7,6,0,-1
+support-xtc:1:0.3:1:17|8,7,6,0,-1
+support-xtc:0.5:0.08:1:17|8,7,6,0,-1
+support-xtc:1:0.08:4:0|8,7,6,0,-1
 CASES
 for seed in $(seq 0 999); do
   a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))

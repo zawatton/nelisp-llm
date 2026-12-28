@@ -9,7 +9,7 @@ characters. `:grammar-mask` is a function receiving a
 candidate token id and returning non-nil when that id is allowed.
 
 Implemented paths: greedy selection, distribution sampling, top-k, top-p,
-min-p, typical, temperature and dynamic temperature,
+min-p, typical, temperature and dynamic temperature, top-n-sigma, XTC,
 repeat/frequency/presence penalties, logit bias, ignore-eos, history
 accept/reset/clone, and candidate probabilities. Distribution sampling
 uses a local MT19937 and libstdc++'s two-draw canonical double conversion. Top-k uses a bounded
@@ -19,13 +19,14 @@ except where sorting is needed for top-p.
 
 ## Compatibility gap
 
-The source-only sampler does not yet implement XTC, top-n-sigma, adaptive-p,
+The source-only sampler does not yet implement adaptive-p,
 mirostat 1/2, DRY, infill, reasoning budget, or
 the other options in b13726 `src/llama-sampler.cpp` and `common/sampling.cpp`.
 Sampler order is honored for implemented operations; unimplemented names are
 ignored. A b13726 C++ probe generates synthetic-logit fixtures. Greedy, top-k,
 top-p support, min-p support, typical support, temperature, dynamic temperature,
-and 1,000 seeded dist cases (seeds 0 through 999) pass on both Lisp runtimes.
+top-n-sigma, XTC, and 1,000 seeded dist cases (seeds 0 through 999) pass on
+both Lisp runtimes.
 Two hundred dynamic-temperature seeded cases also pass. `llm-cloud-start.sh`
 reported reference target `test-grammar` unavailable. The full 60-case option
 table remains to be added.
