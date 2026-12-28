@@ -36,11 +36,12 @@ for name, type_id, words in (
     ("tq2_0", 35, bytes(range(64)) + bytes.fromhex("003c")),
     ("ptq1_0", 143, bytes(range(26)) + bytes.fromhex("003c")),
     ("iq4_nl", 20, bytes.fromhex("003c") + bytes(range(16))),
+    ("q2_K", 10, bytes(range(16)) + bytes(range(64)) + bytes.fromhex("003c0038")),
 ):
     (outdir / f"{name}.input").write_bytes(words)
     count = {"q1_0": 128, "q2_0": 64, "mxfp4": 32, "nvfp4": 64,
              "f8_e4m3": 7, "tq1_0": 256, "tq2_0": 256, "ptq1_0": 128,
-             "iq4_nl": 32}.get(
+             "iq4_nl": 32, "q2_K": 256}.get(
         name, 32 if name.startswith(("q4_", "q5_", "q8_")) else 4)
     expected = subprocess.run([str(helper), str(type_id), str(count)], input=words,
                               stdout=subprocess.PIPE, check=True).stdout

@@ -18,9 +18,10 @@ that adapter.
 - MXFP4, NVFP4, and F8_E4M3 decoding.
 - TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
 - IQ4_NL lookup-table decoding.
+- Q2_K super-block decoding.
 - Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
   Emacs and NeLisp by `test/quant-random-reference.py`.
-- 120 hand-selected edge comparisons generated from the GGML layouts and
+- 170 hand-selected edge comparisons generated from the GGML layouts and
   compared byte-for-byte by `test/quant-edge-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large
   finite values, and BF16 normal, negative, subnormal, and large finite values.
@@ -46,7 +47,7 @@ may be needed for weight-table metadata once the row converter is implemented.
 
 ## Hand-selected b13726 edge cases
 
-These 160 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
+These 170 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
 
 | # | Type | Header-derived edge pattern | Result |
 |---:|---|---|---|
@@ -210,3 +211,13 @@ These 160 cases are compared byte-for-byte with the reference `to_float` output 
 | 158 | `iq4_nl` | descending | exact reference match |
 | 159 | `iq4_nl` | first-bit | exact reference match |
 | 160 | `iq4_nl` | last-bit | exact reference match |
+| 161 | `q2_K` | zero | exact reference match |
+| 162 | `q2_K` | all-ones | exact reference match |
+| 163 | `q2_K` | alternating-55 | exact reference match |
+| 164 | `q2_K` | alternating-aa | exact reference match |
+| 165 | `q2_K` | low-nibble | exact reference match |
+| 166 | `q2_K` | high-nibble | exact reference match |
+| 167 | `q2_K` | ascending | exact reference match |
+| 168 | `q2_K` | descending | exact reference match |
+| 169 | `q2_K` | first-bit | exact reference match |
+| 170 | `q2_K` | last-bit | exact reference match |
