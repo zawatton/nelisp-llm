@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Run hand-selected binary edge cases against llama.cpp b13726."""
+import base64
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
+LIB = LLAMA / "build/bin"
+PATTERNS = [
+    "zero", "all-ones", "alternating-55", "alternating-aa", "low-nibble",
+    "high-nibble", "ascending", "descending", "first-bit", "last-bit",
+]
+HALF_SCALE = [0x3C00, 0xBC00, 0x0000, 0x8000, 0x0001,
+              0x03FF, 0x0400, 0x7BFF, 0x3800, 0x4000]
+FLOAT_BITS = [0x0000, 0x8000, 0x0001, 0x03FF, 0x0400,
+              0x3C00, 0xBC00, 0x7BFF, 0x7C00, 0xFC00]
+TYPE_INFO = {
+    "f16": (1, 1, 2), "bf16": (30, 1, 2), "q1_0": (41, 128, 18),
+    "q2_0": (42, 64, 18), "q4_0": (2, 32, 18), "q4_1": (3, 32, 20),
+    "q5_0": (6, 32, 22), "q5_1": (7, 32, 24), "q8_0": (8, 32, 34),
+}
+
+
+def payload(pattern, length):
+    if pattern == "zero":
+        return bytes(length)
+    if pattern == "all-ones":
+        return b"\xff" * length
+    if pattern == "alternating-55":
+        return (b"\x55\xaa" * ((length + 1) // 2))[:length]
+    if pattern == "alternating-aa":
+        return (b"\xaa\x55" * ((length + 1) // 2))[:length]
+    if pattern == "low-nibble":
+        return b"\x0f" * length
+    if pattern == "high-nibble":
+        return b"\xf0" * length
+    if pattern == "ascending":
+        return bytes(i & 255 for i in range(length))
+    if pattern == "descending":
+        return bytes((255 - i) & 255 for i in range(length))
+    if pattern == "first-bit":
+        return b"\x01" + bytes(length - 1)
+    return bytes(length - 1) + b"\x80"
+
+
+cases = []
+for name, (type_id, block, size) in TYPE_INFO.items():
+    for index, pattern in enumerate(PATTERNS):
+        if name in ("f16", "bf16"):
+            bits = FLOAT_BITS[index]
+            if name == "bf16":
+                bits = [0x0000, 0x8000, 0x0001, 0x007F, 0x0080,
+                        0x3F80, 0xC000, 0x7F7F, 0x7F80, 0xFF80][index]
+            data = struct.pack("<H", bits)
+        else:
+            data = bytearray(size)
+            struct.pack_into("<H", data, 0, HALF_SCALE[index])
+            if name in ("q4_1", "q5_1"):
+                struct.pack_into("<H", data, 2, [0, 0x8000, 1, 0xBC00, 0x3800,
+                                                  0x4000, 0xB800, 0x3C00,
+                                                  0xFBFF, 0x0400][index])
+            qoff = {"q1_0": 2, "q2_0": 2, "q4_0": 2, "q4_1": 4,
+                    "q5_0": 6, "q5_1": 8, "q8_0": 2}[name]
+            data[qoff:] = payload(pattern, size - qoff)
+            data = bytes(data)
+        cases.append((name, pattern, data))
+
+with tempfile.TemporaryDirectory(prefix="nl-quant-edge-") as tmp:
+    tmpdir = Path(tmp)
+    helper = tmpdir / "quant-reference"
+    subprocess.run([
+        os.environ.get("CC", "cc"), "-O2", "-I", str(LLAMA / "src/ggml/include"),
+        str(ROOT / "test/quant-reference.c"), "-L", str(LIB), "-lggml-base",
+        f"-Wl,-rpath,{LIB}", "-o", str(helper),
+    ], check=True)
+    expected = {}
+    for name, (type_id, block, _size) in TYPE_INFO.items():
+        selected = [(pattern, data) for typ, pattern, data in cases if typ == name]
+        ref = subprocess.run([str(helper), str(type_id), str(block * len(selected))],
+                             input=b"".join(data for _, data in selected),
+                             stdout=subprocess.PIPE, check=True).stdout
+        for index, (pattern, data) in enumerate(selected):
+            expected[(name, pattern)] = (data, ref[index * block * 4:(index + 1) * block * 4])
+
+    forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)",
+             "(require 'base64)"]
+    for (name, pattern), (data, ref) in expected.items():
+        block = TYPE_INFO[name][1]
+        forms.append(
+            f"(unless (equal (nl-llm-ggml-decode-to-f32-string '{name} "
+            f"(base64-decode-string \"{base64.b64encode(data).decode()}\") {block}) "
+            f"(base64-decode-string \"{base64.b64encode(ref).decode()}\")) "
+            f"(error \"edge {name}/{pattern}\"))")
+    forms.append('(princ "QUANT EDGE PASS cases=90\\n")')
+    script = tmpdir / "quant-edge.el"
+    script.write_text("\n".join(forms) + "\n")
+    runtimes = [
+        [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp")],
+        [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
+         "-Q", "--batch", "-L", str(ROOT / "lisp")],
+    ]
+    for runtime in runtimes:
+        subprocess.run(runtime + ["-l", str(script)], check=True)
+
+if "--write-doc" in os.sys.argv:
+    table = ["", "## Hand-selected b13726 edge cases", "",
+             "These 90 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.",
+             "", "| # | Type | Header-derived edge pattern | Result |", "|---:|---|---|---|"]
+    for number, (name, pattern, _data) in enumerate(cases, 1):
+        table.append(f"| {number} | `{name}` | {pattern} | exact reference match |")
+    doc = ROOT / "docs/quant.md"
+    contents = doc.read_text()
+    marker = "## Hand-selected b13726 edge cases"
+    if marker in contents:
+        contents = contents[:contents.index(marker)].rstrip()
+    doc.write_text(contents + "\n" + "\n".join(table) + "\n")

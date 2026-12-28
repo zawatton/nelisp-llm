@@ -625,6 +625,7 @@ test-student-soft: lisp-elc
 test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-reference-fixtures.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-random-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-edge-reference.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile \
 	  lisp/nl-llm-ggml-types.el lisp/nl-llm-quantize.el
 	$(EMACS) -Q --batch -L lisp -l test/quant-test.el
@@ -632,6 +633,7 @@ test-quant:
 test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-reference-fixtures.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-random-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-edge-reference.py
 	$(NELISP) -Q --batch -L lisp -l test/quant-test.el
 
 distill:
