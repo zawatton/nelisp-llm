@@ -46,3 +46,7 @@ mkdir -p test/fixtures
   --json test/chat-kwargs.json \
   --output test/fixtures/chat-kwargs.expected test/chat-kwargs.jinja \
   >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-tojson.json \
+  --output test/fixtures/chat-tojson.expected test/chat-tojson.jinja \
+  >/dev/null 2>&1

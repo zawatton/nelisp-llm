@@ -225,7 +225,59 @@
            ((or (vectorp value) (listp value)) (length value))
            ((hash-table-p value) (hash-table-count value))
            (t (error "Jinja length filter requires a sequence or mapping"))))
+    ("string" (nl-llm-jinja--string value))
+    ("tojson" (nl-llm-jinja--json value))
     (_ (error "Unknown Jinja filter: %s" name))))
+
+(defun nl-llm-jinja--json-string (string)
+  "Return STRING as a quoted JSON string."
+  (concat "\""
+          (mapconcat
+           (lambda (character)
+             (pcase character
+               (?\" "\\\"")
+               (?\\ "\\\\")
+               (?\b "\\b")
+               (?\f "\\f")
+               (?\n "\\n")
+               (?\r "\\r")
+               (?\t "\\t")
+               (_ (if (< character 32) (format "\\u%04x" character)
+                    (char-to-string character)))))
+           (string-to-list string) "")
+          "\""))
+
+(defun nl-llm-jinja--json (value)
+  "Serialize VALUE with the default spacing used by llama.cpp tojson."
+  (cond
+   ((eq value :false) "false")
+   ((eq value t) "true")
+   ((null value) "null")
+   ((numberp value) (number-to-string value))
+   ((stringp value) (nl-llm-jinja--json-string value))
+   ((hash-table-p value)
+    (let (pairs)
+      (maphash (lambda (key item)
+                 (push (cons key item) pairs)) value)
+      (concat "{" (mapconcat
+                   (lambda (pair)
+                     (concat (nl-llm-jinja--json-string (car pair)) ": "
+                             (nl-llm-jinja--json (cdr pair))))
+                   (nreverse pairs) ", ") "}")))
+   ((and (listp value)
+         (or (null value) (consp (car-safe value))))
+    (concat "{" (mapconcat
+                 (lambda (pair)
+                   (concat (nl-llm-jinja--json-string
+                            (if (symbolp (car pair)) (symbol-name (car pair))
+                              (car pair))) ": "
+                           (nl-llm-jinja--json (cdr pair))))
+                 value ", ") "}"))
+   ((vectorp value)
+    (concat "[" (mapconcat #'nl-llm-jinja--json (append value nil) ", ") "]"))
+   ((listp value)
+    (concat "[" (mapconcat #'nl-llm-jinja--json value ", ") "]"))
+   (t (error "Unsupported value for Jinja tojson"))))
 
 (defun nl-llm-jinja--eval (expression vars)
   "Evaluate compiled EXPRESSION in VARS."
