@@ -53,5 +53,143 @@
     "method": "GET",
     "path": "/v1/models",
     "status": 401
+  },
+  {
+    "body": {
+      "data": [
+        {
+          "aliases": [
+            "test-model"
+          ],
+          "architecture": {
+            "input_modalities": [
+              "text"
+            ],
+            "output_modalities": [
+              "text"
+            ]
+          },
+          "created": 1798501814,
+          "id": "test-model",
+          "meta": {
+            "ftype": "(guessed) all F32",
+            "n_ctx": 128,
+            "n_ctx_train": 128,
+            "n_embd": 16,
+            "n_params": 2864,
+            "n_vocab": 8,
+            "size": 11456,
+            "vocab_type": 7
+          },
+          "object": "model",
+          "owned_by": "llamacpp",
+          "tags": []
+        }
+      ],
+      "models": [
+        {
+          "capabilities": [
+            "completion"
+          ],
+          "description": "",
+          "details": {
+            "families": [
+              ""
+            ],
+            "family": "",
+            "format": "gguf",
+            "parameter_size": "",
+            "parent_model": "",
+            "quantization_level": ""
+          },
+          "digest": "",
+          "model": "test-model",
+          "modified_at": "",
+          "name": "test-model",
+          "parameters": "",
+          "size": "",
+          "tags": [
+            ""
+          ],
+          "type": "model"
+        }
+      ],
+      "object": "list"
+    },
+    "headers": {
+      "Authorization": "Bearer fixture-key"
+    },
+    "method": "GET",
+    "path": "/models",
+    "status": 200
+  },
+  {
+    "body": {
+      "data": [
+        {
+          "aliases": [
+            "test-model"
+          ],
+          "architecture": {
+            "input_modalities": [
+              "text"
+            ],
+            "output_modalities": [
+              "text"
+            ]
+          },
+          "created": 1798501814,
+          "id": "test-model",
+          "meta": {
+            "ftype": "(guessed) all F32",
+            "n_ctx": 128,
+            "n_ctx_train": 128,
+            "n_embd": 16,
+            "n_params": 2864,
+            "n_vocab": 8,
+            "size": 11456,
+            "vocab_type": 7
+          },
+          "object": "model",
+          "owned_by": "llamacpp",
+          "tags": []
+        }
+      ],
+      "models": [
+        {
+          "capabilities": [
+            "completion"
+          ],
+          "description": "",
+          "details": {
+            "families": [
+              ""
+            ],
+            "family": "",
+            "format": "gguf",
+            "parameter_size": "",
+            "parent_model": "",
+            "quantization_level": ""
+          },
+          "digest": "",
+          "model": "test-model",
+          "modified_at": "",
+          "name": "test-model",
+          "parameters": "",
+          "size": "",
+          "tags": [
+            ""
+          ],
+          "type": "model"
+        }
+      ],
+      "object": "list"
+    },
+    "headers": {
+      "Authorization": "Bearer fixture-key"
+    },
+    "method": "GET",
+    "path": "/v1/models",
+    "status": 200
   }
 ]

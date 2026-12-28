@@ -21,9 +21,13 @@
 (defvar nl-llm-server-slots (make-hash-table :test #'equal))
 (defvar nl-llm-server-queue nil)
 
-(defun nl-llm-server-test-backend ()
+(defun nl-llm-server-test-backend (&optional created)
   "Return a deterministic backend suitable for protocol tests."
-  (list :model-info (lambda () '(:id "test-model" :n_vocab 256))
+  (let ((created (or created (floor (float-time)))))
+    (list :model-info (lambda () (list :id "test-model" :created created
+                                       :vocab_type 7 :n_vocab 8 :n_ctx 128
+                                       :n_ctx_train 128 :n_embd 16 :n_params 2864
+                                       :size 11456 :ftype "(guessed) all F32"))
         :tokenize (lambda (text &optional _special) (string-to-list text))
         :detokenize (lambda (ids) (apply #'string ids))
         :render (lambda (messages) (format "%s" messages))
@@ -31,7 +35,7 @@
                     (dolist (id '(111 107)) (funcall callback id (string id) nil))
                     (list :stop-reason "stop" :prompt-n 0 :predicted-n 2
                           :prompt-ms 0.0 :predicted-ms 0.0))
-        :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))))
+          :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0)))))
 
 (defun nl-llm-server--json (object)
   "Encode OBJECT as JSON."
@@ -93,7 +97,28 @@
       (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
      ((and (equal method "OPTIONS")) (list 204 nil "application/json"))
      ((equal path "/props") (list 200 (plist-get nl-llm-server-backend :model-info) nil))
-     ((equal path "/v1/models") (list 200 (list :object "list" :data (vector (list :id "test-model" :object "model" :created (floor nl-llm-server-start-time) :owned_by "local"))) nil))
+     ((or (equal path "/models") (equal path "/v1/models"))
+      (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
+             (id (plist-get info :id))
+             (model (list :id id :aliases (vector id) :tags [] :object "model"
+                          :architecture (list :input_modalities ["text"]
+                                              :output_modalities ["text"])
+                          :created (plist-get info :created) :owned_by "llamacpp"
+                          :meta (list :vocab_type (plist-get info :vocab_type)
+                                      :n_vocab (plist-get info :n_vocab)
+                                      :n_ctx (plist-get info :n_ctx)
+                                      :n_ctx_train (plist-get info :n_ctx_train)
+                                      :n_embd (plist-get info :n_embd)
+                                      :n_params (plist-get info :n_params)
+                                      :size (plist-get info :size)
+                                      :ftype (plist-get info :ftype))))
+             (cached (list :name id :model id :modified_at "" :size "" :digest ""
+                           :type "model" :description "" :tags [""]
+                           :capabilities ["completion"] :parameters ""
+                           :details (list :parent_model "" :format "gguf" :family ""
+                                          :families [""] :parameter_size ""
+                                          :quantization_level ""))))
+        (list 200 (list :object "list" :models (vector cached) :data (vector model)) nil)))
      ((or (equal path "/completion") (equal path "/v1/completions")
           (equal path "/v1/chat/completions"))
       (list 200 (nl-llm-server--completion body path) nil))

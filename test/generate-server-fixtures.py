@@ -16,7 +16,9 @@ def main():
     records = []
     cases = (("/health", {}), ("/v1/health", {}),
              ("/health", {"Authorization": "Bearer incorrect"}),
-             ("/props", {}), ("/v1/models", {}))
+             ("/props", {}), ("/v1/models", {}),
+             ("/models", {"Authorization": "Bearer fixture-key"}),
+             ("/v1/models", {"Authorization": "Bearer fixture-key"}))
     for path, headers in cases:
         request = urllib.request.Request(args.base_url.rstrip("/") + path,
                                          headers=headers, method="GET")

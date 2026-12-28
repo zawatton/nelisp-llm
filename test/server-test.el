@@ -89,10 +89,13 @@
                                         (insert-file-contents fixture-path)
                                         (buffer-string))
                                       :object-type 'plist :array-type 'list))
-         (nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-api-key "fixture-key"))
     (dolist (fixture fixtures)
-      (let* ((fixture-headers (plist-get fixture :headers))
+      (let* ((expected (plist-get fixture :body))
+             (created (and (member (plist-get fixture :path) '("/models" "/v1/models"))
+                           (plist-get (car (plist-get expected :data)) :created)))
+             (nl-llm-server-backend (nl-llm-server-test-backend created))
+             (fixture-headers (plist-get fixture :headers))
              (headers (cl-loop for tail on fixture-headers by #'cddr
                                collect (cons (substring (symbol-name (car tail)) 1)
                                              (cadr tail))))
@@ -100,7 +103,7 @@
                                           (plist-get fixture :path) nil headers)))
         (should (= (car route) (plist-get fixture :status)))
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
-                       (nl-llm-server-test--canonical-json (plist-get fixture :body))))))))
+                       (nl-llm-server-test--canonical-json expected)))))))
 
 (ert-deftest nl-llm-server-reference-http-header-cases ()
   (let* ((fixture-path (expand-file-name "fixtures/server-http-cases.json"
