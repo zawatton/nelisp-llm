@@ -1,0 +1,942 @@
+[
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-00-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-00-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-00-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-00-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-00-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-00-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-00-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-00-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-01-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-01-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-01-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-01-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-01-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-01-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-01-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-01-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-02-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-02-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-02-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-02-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-02-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-02-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-02-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-02-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-03-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/v1/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-03-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/v1/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-03-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/v1/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-03-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/v1/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-03-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/v1/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-03-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/v1/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-03-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/v1/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-03-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/v1/health?check=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-04-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-04-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-04-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-04-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-04-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-04-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-04-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-04-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-05-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/v1/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-05-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/v1/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-05-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/v1/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-05-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/v1/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-05-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/v1/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-05-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/v1/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-05-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/v1/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-05-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/v1/health?model=test",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-06-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-06-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-06-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-06-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-06-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-06-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-06-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-06-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-07-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/v1/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-07-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/v1/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-07-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/v1/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-07-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/v1/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-07-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/v1/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-07-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/v1/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-07-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/v1/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-07-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/v1/health?empty=",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-08-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-08-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-08-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-08-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-08-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-08-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-08-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-08-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-09-headers-00",
+    "headers": {},
+    "method": "GET",
+    "path": "/v1/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-09-headers-01",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "method": "GET",
+    "path": "/v1/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-09-headers-02",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "method": "GET",
+    "path": "/v1/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-09-headers-03",
+    "headers": {
+      "User-Agent": "llm-server-case"
+    },
+    "method": "GET",
+    "path": "/v1/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-09-headers-04",
+    "headers": {
+      "Origin": "http://localhost"
+    },
+    "method": "GET",
+    "path": "/v1/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-09-headers-05",
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/v1/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-09-headers-06",
+    "headers": {
+      "Connection": "close"
+    },
+    "method": "GET",
+    "path": "/v1/health?path=%2F",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "case": "path-09-headers-07",
+    "headers": {
+      "Host": "test.invalid"
+    },
+    "method": "GET",
+    "path": "/v1/health?path=%2F",
+    "status": 200
+  }
+]

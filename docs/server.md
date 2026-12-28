@@ -49,12 +49,14 @@ Those two fixture cases pass on both runtimes. Differential comparisons for
 the other endpoints, 1,000 randomized cases, 60 hand cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run four tests: content-length
-parsing, chunked parsing, deterministic completion, and the two reference
-health fixtures. The Emacs test bodies completed in under 1 ms; NeLisp took
-about 7 ms for the test bodies. Those timings cover only small requests, not
-throughput, large bodies, or a 150,000-entry vocabulary. Production token
-lookup has not been implemented or timed.
+`make test-server` and `make test-server-nelisp` run five tests: content-length
+parsing, chunked parsing, deterministic completion, the health/auth fixtures,
+and 80 real HTTP comparisons against the reference. The 80 rows vary the
+health routes, query strings, and Accept, User-Agent, Origin, Authorization,
+Connection, and Host headers. The latest test bodies took about 1.7 seconds
+on each runtime. Those timings cover small health requests, not throughput,
+large bodies, or a 150,000-entry vocabulary. Production token lookup has not
+been implemented or timed.
 
 ## Hooks wanted
 
@@ -68,3 +70,90 @@ lookup has not been implemented or timed.
   load/unload using backend hooks.
 - Extend reference-produced fixtures, then add randomized and 60 hand-picked
   differential cases.
+
+## Reference HTTP hand-case table
+
+These 80 hand-selected route/header combinations were captured from the b13726 reference with `test/generate-server-http-cases.py`. The Emacs and NeLisp HTTP integration test replays each row and compares status and every JSON field. All rows passed.
+
+| Case | Request | Header variation | Reference status and JSON | Local comparison |
+| --- | --- | --- | --- | --- |
+| path-00-headers-00 | `GET /health` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-00-headers-01 | `GET /health` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-00-headers-02 | `GET /health` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-00-headers-03 | `GET /health` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-00-headers-04 | `GET /health` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-00-headers-05 | `GET /health` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-00-headers-06 | `GET /health` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-00-headers-07 | `GET /health` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-01-headers-00 | `GET /v1/health` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-01-headers-01 | `GET /v1/health` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-01-headers-02 | `GET /v1/health` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-01-headers-03 | `GET /v1/health` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-01-headers-04 | `GET /v1/health` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-01-headers-05 | `GET /v1/health` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-01-headers-06 | `GET /v1/health` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-01-headers-07 | `GET /v1/health` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-02-headers-00 | `GET /health?check=1` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-02-headers-01 | `GET /health?check=1` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-02-headers-02 | `GET /health?check=1` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-02-headers-03 | `GET /health?check=1` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-02-headers-04 | `GET /health?check=1` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-02-headers-05 | `GET /health?check=1` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-02-headers-06 | `GET /health?check=1` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-02-headers-07 | `GET /health?check=1` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-03-headers-00 | `GET /v1/health?check=1` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-03-headers-01 | `GET /v1/health?check=1` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-03-headers-02 | `GET /v1/health?check=1` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-03-headers-03 | `GET /v1/health?check=1` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-03-headers-04 | `GET /v1/health?check=1` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-03-headers-05 | `GET /v1/health?check=1` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-03-headers-06 | `GET /v1/health?check=1` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-03-headers-07 | `GET /v1/health?check=1` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-04-headers-00 | `GET /health?model=test` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-04-headers-01 | `GET /health?model=test` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-04-headers-02 | `GET /health?model=test` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-04-headers-03 | `GET /health?model=test` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-04-headers-04 | `GET /health?model=test` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-04-headers-05 | `GET /health?model=test` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-04-headers-06 | `GET /health?model=test` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-04-headers-07 | `GET /health?model=test` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-05-headers-00 | `GET /v1/health?model=test` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-05-headers-01 | `GET /v1/health?model=test` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-05-headers-02 | `GET /v1/health?model=test` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-05-headers-03 | `GET /v1/health?model=test` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-05-headers-04 | `GET /v1/health?model=test` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-05-headers-05 | `GET /v1/health?model=test` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-05-headers-06 | `GET /v1/health?model=test` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-05-headers-07 | `GET /v1/health?model=test` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-06-headers-00 | `GET /health?empty=` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-06-headers-01 | `GET /health?empty=` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-06-headers-02 | `GET /health?empty=` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-06-headers-03 | `GET /health?empty=` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-06-headers-04 | `GET /health?empty=` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-06-headers-05 | `GET /health?empty=` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-06-headers-06 | `GET /health?empty=` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-06-headers-07 | `GET /health?empty=` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-07-headers-00 | `GET /v1/health?empty=` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-07-headers-01 | `GET /v1/health?empty=` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-07-headers-02 | `GET /v1/health?empty=` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-07-headers-03 | `GET /v1/health?empty=` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-07-headers-04 | `GET /v1/health?empty=` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-07-headers-05 | `GET /v1/health?empty=` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-07-headers-06 | `GET /v1/health?empty=` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-07-headers-07 | `GET /v1/health?empty=` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-08-headers-00 | `GET /health?path=%2F` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-08-headers-01 | `GET /health?path=%2F` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-08-headers-02 | `GET /health?path=%2F` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-08-headers-03 | `GET /health?path=%2F` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-08-headers-04 | `GET /health?path=%2F` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-08-headers-05 | `GET /health?path=%2F` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-08-headers-06 | `GET /health?path=%2F` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-08-headers-07 | `GET /health?path=%2F` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-09-headers-00 | `GET /v1/health?path=%2F` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-09-headers-01 | `GET /v1/health?path=%2F` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-09-headers-02 | `GET /v1/health?path=%2F` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-09-headers-03 | `GET /v1/health?path=%2F` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-09-headers-04 | `GET /v1/health?path=%2F` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-09-headers-05 | `GET /v1/health?path=%2F` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-09-headers-06 | `GET /v1/health?path=%2F` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-09-headers-07 | `GET /v1/health?path=%2F` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |

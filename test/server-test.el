@@ -21,6 +21,52 @@
    ((vectorp value) (mapcar #'nl-llm-server-test--canonical-json (append value nil)))
    (t value)))
 
+(defun nl-llm-server-test--http-request (port fixture)
+  "Send one FIXTURE request to local PORT and return status and JSON body."
+  (let* ((headers (plist-get fixture :headers))
+         (host-value (plist-get headers :Host))
+         (header-text (mapconcat
+                       (lambda (tail)
+                         (format "%s: %s\r\n" (substring (symbol-name (car tail)) 1)
+                                 (cadr tail)))
+                       (let (pairs)
+                         (while headers
+                           (push headers pairs)
+                           (setq headers (cddr headers)))
+                         (nreverse pairs)) ""))
+         (client (make-network-process :name "nl-llm-server-test-client"
+                                       :host "127.0.0.1" :service port
+                                       :coding 'binary :noquery t))
+         (reply ""))
+    (unwind-protect
+        (progn
+          (set-process-filter client (lambda (_process data)
+                                       (setq reply (concat reply data))))
+          (process-send-string
+           client (format "%s %s HTTP/1.1\r\n%s%sContent-Length: 0\r\n\r\n"
+                          (plist-get fixture :method) (plist-get fixture :path)
+                          (if host-value (format "Host: %s\r\n" host-value)
+                            (format "Host: 127.0.0.1:%d\r\n" port))
+                          header-text))
+          (let ((deadline (+ (float-time) 2)) end size)
+            (while (and (< (float-time) deadline)
+                        (or (not end) (not size) (< (- (length reply) end) size)))
+              (setq end (string-match "\r\n\r\n" reply))
+              (when end
+                (let ((case-fold-search t))
+                  (when (string-match "content-length: \\([0-9]+\\)" reply)
+                    (setq size (string-to-number (match-string 1 reply)))))
+                (setq end (+ end 4)))
+              (accept-process-output client 0.02))
+            (unless (and end size (>= (- (length reply) end) size))
+              (error "Timed out waiting for HTTP response to %s" (plist-get fixture :path)))
+            (let* ((status-line (car (split-string reply "\r\n")))
+                   (status (string-to-number (nth 1 (split-string status-line " +" t))))
+                   (payload (json-parse-string (substring reply end (+ end size))
+                                               :object-type 'plist :array-type 'list)))
+              (list status payload))))
+      (when (process-live-p client) (delete-process client)))))
+
 (ert-deftest nl-llm-server-http-content-length ()
   (let ((request (nl-llm-http-parse "POST /health HTTP/1.1\r\nContent-Length: 2\r\n\r\nok")))
     (should (equal (nth 0 request) "POST"))
@@ -55,5 +101,25 @@
         (should (= (car route) (plist-get fixture :status)))
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get fixture :body))))))))
+
+(ert-deftest nl-llm-server-reference-http-header-cases ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-http-cases.json"
+                                         nl-llm-server-test--directory))
+         (fixtures (json-parse-string (with-temp-buffer
+                                        (insert-file-contents fixture-path)
+                                        (buffer-string))
+                                      :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key")
+         (server (nl-llm-server-start 0)))
+    (unwind-protect
+        (let ((port (process-contact server :service)))
+          (should (= (length fixtures) 80))
+          (dolist (fixture fixtures)
+            (let ((actual (nl-llm-server-test--http-request port fixture)))
+              (should (= (car actual) (plist-get fixture :status)))
+              (should (equal (nl-llm-server-test--canonical-json (cadr actual))
+                             (nl-llm-server-test--canonical-json (plist-get fixture :body)))))))
+      (nl-llm-server-stop))))
 
 (ert-run-tests-batch-and-exit)
