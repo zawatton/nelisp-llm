@@ -1,0 +1,204 @@
+;;; nl-llm-peg.el --- Small incremental PEG parser combinators -*- lexical-binding: t; -*-
+
+;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors
+;; This file implements the character-input subset used by chat parsers.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'json)
+
+(cl-defstruct (nl-llm-peg-parser (:constructor nl-llm-peg--parser (kind args)))
+  kind args)
+
+(defun nl-llm-peg-eps () "Match the empty string." (nl-llm-peg--parser 'eps nil))
+(defun nl-llm-peg-literal (string) "Match STRING literally." (nl-llm-peg--parser 'literal string))
+(defun nl-llm-peg-any () "Match one character." (nl-llm-peg--parser 'any nil))
+(defun nl-llm-peg-start () "Match the start of the input." (nl-llm-peg--parser 'start nil))
+(defun nl-llm-peg-end () "Match the end of the input." (nl-llm-peg--parser 'end nil))
+(defun nl-llm-peg-token (string) "Match token text STRING, like `literal'." (nl-llm-peg-literal string))
+(defun nl-llm-peg-space () "Match zero or more spaces, tabs, or newlines." (nl-llm-peg--parser 'space nil))
+(defun nl-llm-peg-sequence (&rest parsers) "Match PARSERS in order." (nl-llm-peg--parser 'sequence parsers))
+(defun nl-llm-peg-choice (&rest parsers) "Match the first successful parser in PARSERS." (nl-llm-peg--parser 'choice parsers))
+(defun nl-llm-peg-repeat (parser min max) "Match PARSER from MIN through MAX times; nil MAX is unbounded." (nl-llm-peg--parser 'repeat (list parser min max)))
+(defun nl-llm-peg-one-or-more (parser) "Match PARSER at least once." (nl-llm-peg-repeat parser 1 nil))
+(defun nl-llm-peg-zero-or-more (parser) "Match PARSER zero or more times." (nl-llm-peg-repeat parser 0 nil))
+(defun nl-llm-peg-optional (parser) "Match PARSER zero or one time." (nl-llm-peg-repeat parser 0 1))
+(defun nl-llm-peg-peek (parser) "Match PARSER without consuming input." (nl-llm-peg--parser 'peek parser))
+(defun nl-llm-peg-negate (parser) "Succeed without consuming if PARSER fails." (nl-llm-peg--parser 'negate parser))
+(defun nl-llm-peg-tag (tag parser) "Wrap PARSER in an AST node tagged TAG." (nl-llm-peg--parser 'tag (cons tag parser)))
+(defun nl-llm-peg-until (delimiter) "Consume characters up to DELIMITER, without consuming it." (nl-llm-peg--parser 'until delimiter))
+(defun nl-llm-peg-until-one-of (delimiters)
+  "Consume characters up to the first string in DELIMITERS, without consuming it."
+  (nl-llm-peg--parser 'until delimiters))
+(defun nl-llm-peg-atomic (parser)
+  "Return PARSER, suppressing NEED-MORE if it cannot finish at the input end."
+  (nl-llm-peg--parser 'atomic parser))
+(defun nl-llm-peg-json () "Match one JSON value." (nl-llm-peg--parser 'json nil))
+(defun nl-llm-peg-quoted-string () "Match a single or double quoted string." (nl-llm-peg--parser 'quoted-string nil))
+(defun nl-llm-peg-chars (classes &optional min max)
+  "Match characters in CLASSES, MIN to MAX times.
+CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
+  (nl-llm-peg--parser 'chars (list classes (if (null min) 1 min) max)))
+
+(defun nl-llm-peg--result (status start end &optional nodes partial)
+  (list :status status :start start :end end :nodes nodes :partial partial))
+
+(defun nl-llm-peg--run (parser text pos partial depth)
+  (if (> depth 256)
+      (nl-llm-peg--result 'fail pos pos)
+    (let* ((kind (nl-llm-peg-parser-kind parser))
+           (args (nl-llm-peg-parser-args parser))
+           (length (length text)))
+      (pcase kind
+        ('eps (nl-llm-peg--result 'success pos pos))
+        ('start (if (= pos 0) (nl-llm-peg--result 'success pos pos)
+                  (nl-llm-peg--result 'fail pos pos)))
+        ('end (if (= pos length) (nl-llm-peg--result 'success pos pos)
+                (nl-llm-peg--result 'fail pos pos)))
+        ('literal
+         (let ((wanted args) (available (- length pos)))
+           (cond ((and (<= (length wanted) available)
+                       (string= wanted (substring text pos (+ pos (length wanted)))))
+                  (nl-llm-peg--result 'success pos (+ pos (length wanted))))
+                 ((and partial (< available (length wanted))
+                       (string= (substring wanted 0 available) (substring text pos length)))
+                  (nl-llm-peg--result 'need-more pos length nil t))
+                 (t (nl-llm-peg--result 'fail pos pos)))))
+        ('any (if (< pos length) (nl-llm-peg--result 'success pos (1+ pos))
+                (nl-llm-peg--result (if partial 'need-more 'fail) pos pos nil partial)))
+        ('space
+         (let ((end pos))
+           (while (and (< end length) (memq (aref text end) '(32 9 10 13))) (setq end (1+ end)))
+           (nl-llm-peg--result 'success pos end)))
+        ('chars
+         (let* ((class (nth 0 args)) (minimum (nth 1 args)) (maximum (nth 2 args))
+                (end pos) (regexp (concat "[" class "]")))
+           (while (and (< end length) (or (null maximum) (< (- end pos) maximum))
+                       (string-match-p regexp (char-to-string (aref text end))))
+             (setq end (1+ end)))
+           (cond ((>= (- end pos) minimum) (nl-llm-peg--result 'success pos end))
+                 ((and partial (= end length)) (nl-llm-peg--result 'need-more pos end nil t))
+                 (t (nl-llm-peg--result 'fail pos pos)))))
+        ('sequence
+           (let ((cursor pos) (nodes nil) (state 'success) (failed nil) (stopped nil))
+           (dolist (child args)
+               (unless stopped
+               (let ((r (nl-llm-peg--run child text cursor partial (1+ depth))))
+                 (if (eq (plist-get r :status) 'fail)
+                       (setq failed t stopped t state 'fail)
+                   (setq cursor (plist-get r :end)
+                         nodes (append nodes (plist-get r :nodes)))
+                     (when (eq (plist-get r :status) 'need-more)
+                       (setq state 'need-more stopped t))))))
+           (nl-llm-peg--result state pos (if failed pos cursor) nodes (eq state 'need-more))))
+        ('choice
+         (let ((rest args) (best nil) (answer nil))
+           (while (and rest (null answer))
+             (let ((r (nl-llm-peg--run (pop rest) text pos partial (1+ depth))))
+               (if (eq (plist-get r :status) 'success) (setq answer r)
+                 (when (eq (plist-get r :status) 'need-more) (setq best r)))))
+           (or answer best (nl-llm-peg--result 'fail pos pos))))
+        ('repeat
+         (let* ((child (nth 0 args)) (minimum (nth 1 args)) (maximum (nth 2 args))
+                (cursor pos) (count 0) (nodes nil) (pending nil) stop)
+           (while (and (not stop) (or (null maximum) (< count maximum)))
+             (let ((r (nl-llm-peg--run child text cursor partial (1+ depth))))
+               (pcase (plist-get r :status)
+                 ('fail (setq stop t))
+                 ('need-more (setq pending r stop t))
+                 (_ (if (= cursor (plist-get r :end)) (setq stop t)
+                      (setq cursor (plist-get r :end) count (1+ count)
+                            nodes (append nodes (plist-get r :nodes))))))))
+           (cond ((< count minimum) (or pending (nl-llm-peg--result 'fail pos pos)))
+                 (pending pending)
+                 (t (nl-llm-peg--result 'success pos cursor nodes)))))
+        ((or 'peek 'negate)
+         (let* ((r (nl-llm-peg--run args text pos partial (1+ depth)))
+                (ok (if (eq kind 'peek) (not (eq (plist-get r :status) 'fail))
+                      (eq (plist-get r :status) 'fail))))
+           (if ok (nl-llm-peg--result (if (eq (plist-get r :status) 'need-more) 'need-more 'success) pos pos)
+             (nl-llm-peg--result 'fail pos pos))))
+        ('until
+         (let* ((delimiters (if (stringp args) (list args) args))
+                (found nil))
+           (dolist (delimiter delimiters)
+             (let ((at (string-match (regexp-quote delimiter) text pos)))
+               (when (and at (or (null found) (< at found))) (setq found at))))
+           (cond (found (nl-llm-peg--result 'success pos found))
+                 (partial (nl-llm-peg--result 'need-more pos length nil t))
+                 (t (nl-llm-peg--result 'success pos length)))))
+        ('atomic
+         (let ((r (nl-llm-peg--run args text pos partial (1+ depth))))
+           (if (eq (plist-get r :status) 'need-more)
+               (nl-llm-peg--result 'fail pos pos)
+             r)))
+        ('quoted-string
+         (if (>= pos length) (nl-llm-peg--result (if partial 'need-more 'fail) pos pos)
+           (let ((quote (aref text pos)))
+             (if (not (memq quote '(?\" ?'))) (nl-llm-peg--result 'fail pos pos)
+               (let ((i (1+ pos)) (escaped nil) end)
+                 (while (and (< i length) (null end))
+                   (let ((ch (aref text i)))
+                     (cond (escaped (setq escaped nil))
+                           ((= ch ?\\) (setq escaped t))
+                           ((= ch quote) (setq end (1+ i)))))
+                   (setq i (1+ i)))
+                 (if end (nl-llm-peg--result 'success pos end)
+                   (nl-llm-peg--result (if partial 'need-more 'fail) pos length nil partial)))))))
+        ('json (nl-llm-peg--parse-json text pos partial))
+        ('tag
+         (let* ((tag (car args)) (r (nl-llm-peg--run (cdr args) text pos partial (1+ depth)))
+                (end (plist-get r :end))
+                (node (list :tag tag :start pos :end end :text (substring text pos end)
+                            :children (plist-get r :nodes) :partial (eq (plist-get r :status) 'need-more))))
+           (if (eq (plist-get r :status) 'fail) r
+             (nl-llm-peg--result (plist-get r :status) pos end (list node) (plist-get r :partial)))))
+        (_ (error "Unknown PEG parser kind: %S" kind))))))
+
+(defun nl-llm-peg-parse (parser text &optional partial start)
+  "Parse TEXT with PARSER, returning a status plist.
+PARTIAL enables NEED-MORE results at an unfinished input boundary; START is
+the initial character offset.  The result has :status, :start, :end, :nodes."
+  (unless (and (nl-llm-peg-parser-p parser) (stringp text))
+    (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
+  (nl-llm-peg--run parser text (or start 0) partial 0))
+
+(defun nl-llm-peg--json-end (text start)
+  "Return the end of a balanced JSON container in TEXT, from START."
+  (let ((open (aref text start)) (depth 0) (in-string nil) (escape nil) (i start) end)
+    (while (and (< i (length text)) (null end))
+      (let ((ch (aref text i)))
+        (cond (escape (setq escape nil))
+              ((and in-string (= ch ?\\)) (setq escape t))
+              ((= ch ?\") (setq in-string (not in-string)))
+              ((not in-string)
+               (cond ((memq ch '(?{ ?\[)) (setq depth (1+ depth)))
+                     ((memq ch '(?} ?\])) (setq depth (1- depth))
+                      (when (= depth 0) (setq end (1+ i))))))))
+      (setq i (1+ i)))
+    (when (and end (or (and (= open ?{) (= (aref text (1- end)) ?}))
+                       (and (= open ?\[) (= (aref text (1- end)) ?\])))) end)))
+
+(defun nl-llm-peg--parse-json (text pos partial)
+  "Match one complete JSON value in TEXT at POS."
+  (let* ((length (length text))
+         (first (and (< pos length) (aref text pos)))
+         (end (cond ((null first) nil)
+                    ((memq first '(?{ ?\[)) (nl-llm-peg--json-end text pos))
+                    ((= first ?\")
+                     (let ((r (nl-llm-peg--run (nl-llm-peg-quoted-string)
+                                               text pos partial 0)))
+                       (and (eq (plist-get r :status) 'success) (plist-get r :end))))
+                    (t (when (string-match "\\`\\(?:true\\|false\\|null\\|-?[0-9]+\\(?:\\.[0-9]+\\)?\\(?:[eE][+-]?[0-9]+\\)?\\)"
+                                           (substring text pos))
+                         (+ pos (match-end 0)))))))
+    (if (null end)
+        (nl-llm-peg--result (if partial 'need-more 'fail) pos length nil partial)
+      (condition-case nil
+          (progn (ignore (json-parse-string (substring text pos end)))
+                 (nl-llm-peg--result 'success pos end))
+        (error (nl-llm-peg--result (if partial 'need-more 'fail) pos end nil partial))))))
+
+(provide 'nl-llm-peg)
+;;; nl-llm-peg.el ends here
