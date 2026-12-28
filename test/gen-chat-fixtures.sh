@@ -6,3 +6,11 @@ mkdir -p test/fixtures
   --json test/chat-literal.json \
   --output test/fixtures/chat-literal.expected test/chat-literal.jinja \
   >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-name.json \
+  --output test/fixtures/chat-name.expected test/chat-name.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-missing.json \
+  --output test/fixtures/chat-missing.expected test/chat-missing.jinja \
+  >/dev/null 2>&1

@@ -1,5 +1,7 @@
 ;;; chat-test.el --- Jinja and chat tests -*- lexical-binding: t; -*-
 
+(setq load-prefer-newer t)
+
 (load (expand-file-name "../lisp/nl-llm-jinja.el"
                         (file-name-directory (or load-file-name buffer-file-name
                                                  default-directory))) nil t)
@@ -31,6 +33,26 @@
   (nl-llm-chat-test-check
    "non-string template is rejected"
    (condition-case nil (progn (nl-llm-jinja-compile nil) nil) (error t))))
+
+(let ((root (file-name-directory
+             (directory-file-name
+              (file-name-directory (or load-file-name buffer-file-name
+                                       default-directory))))))
+  (dolist (case '("name" "missing"))
+    (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
+           (expected-file (expand-file-name
+                           (concat "test/fixtures/chat-" case ".expected") root))
+           (template (with-temp-buffer
+                       (insert-file-contents template-file)
+                       (buffer-string)))
+           (vars (if (equal case "name") '(("name" . "Ada")) nil))
+           (expected (with-temp-buffer
+                       (insert-file-contents expected-file)
+                       (buffer-string))))
+      (nl-llm-chat-test-check
+       (format "%s variable follows llama.cpp b13726" case)
+       (equal (nl-llm-jinja-render (nl-llm-jinja-compile template) vars)
+              expected)))))
 
 (when (> nl-llm-chat-test-failures 0)
   (kill-emacs 1))

@@ -17,12 +17,15 @@ program's output bytes rather than the terminal display.
 | Area | State | Next failing cases |
 | --- | --- | --- |
 | Literal text | Implemented and tested against b13726 | Empty segments between expressions |
-| Expressions | Open | Variables, paths, indexing, calls, operators, filters |
+| Simple variable expressions | Implemented and tested against b13726 | Paths, indexing, calls, operators, filters |
 | Statements and control flow | Open | `if`, `for`, assignments, blocks, macros, namespaces |
 | Filters, tests, functions, errors | Open | Built-in parity, exception text, `raise_exception`, `strftime_now` |
 | Chat API and built-in templates | Open | Message normalization, tools, prefill, kwargs, built-in names |
 | Whitespace and JSON | Open | Trim markers, whitespace options, `tojson` byte parity |
 | Runtime parity and performance | Open | NeLisp compatibility, randomized/reference cases, 50-message timing |
+
+The reference strips one final newline from a source template. The compiler
+normalizes CRLF and CR to LF and applies that rule before compiling.
 
 The open entries name the next cases to implement. No claim is made that the
 engine currently covers the full Jinja or chat-template specification.
