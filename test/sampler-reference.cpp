@@ -40,6 +40,12 @@ int main(int argc, char ** argv) {
         const size_t keep = std::stoul(mode.substr(split + 1));
         llama_sampler_chain_add(chain, llama_sampler_init_min_p(p, keep));
         support = true;
+    } else if (mode.rfind("support-typical:", 0) == 0) {
+        const auto split = mode.find(':', 16);
+        const float p = std::stof(mode.substr(16, split - 16));
+        const size_t keep = std::stoul(mode.substr(split + 1));
+        llama_sampler_chain_add(chain, llama_sampler_init_typical(p, keep));
+        support = true;
     } else if (mode.rfind("support-temp:", 0) == 0) {
         const float temp = std::stof(mode.substr(13));
         llama_sampler_chain_add(chain, llama_sampler_init_temp(temp));

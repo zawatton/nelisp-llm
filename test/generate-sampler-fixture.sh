@@ -26,6 +26,9 @@ support-top-p:0.1:3|4,3,2,1,0
 support-min-p:0.5:1|4,3,2,1,0
 support-min-p:0.5:3|4,3,2,1,0
 support-min-p:0.9:1|0,-1,-2,-3
+support-typical:0.7:1|4,3,2,1,0
+support-typical:0.9:2|4,3,2,1,0
+support-typical:0.1:3|4,3,2,1,0
 support-temp:0|2,2,1,0
 support-temp:0|1,2,3,4
 CASES

@@ -138,6 +138,29 @@
         (when (and (>= cum cutoff) (>= (length out) min-keep)) (setq done t))))
     (nreverse out)))
 
+(defun nl-llm-sampler--typical (pairs cutoff min-keep)
+  "Apply llama.cpp typical sampling to PAIRS and return retained pairs."
+  (if (or (>= cutoff 1.0) (null pairs)) pairs
+    (let* ((probabilities (nl-llm-sampler--probabilities pairs))
+           (entropy 0.0) (ranked nil) (index 0) (cumulative 0.0) (result nil) (done nil))
+      (dolist (x probabilities)
+        (when (> (car x) 0.0)
+          (setq entropy (+ entropy (* (- (car x)) (log (car x)))))))
+      (dolist (x probabilities)
+        (let ((prob (car x)))
+          (push (list (abs (- (- (log (max prob 1.0e-300))) entropy)) index x) ranked))
+        (setq index (1+ index)))
+      (setq ranked (sort (nreverse ranked)
+                         (lambda (a b) (if (= (car a) (car b)) (< (cadr a) (cadr b)) (< (car a) (car b))))))
+      (dolist (entry ranked)
+        (unless done
+          (let ((x (nth 2 entry)))
+            (push (cons (+ (log (max (car x) 1.0e-300)) 0.0) (cdr x)) result)
+            (setq cumulative (+ cumulative (car x))))
+          (when (and (> cumulative cutoff) (>= (length result) min-keep))
+            (setq done t))))
+      (nreverse result))))
+
 (defun nl-llm-sampler--prepare (sampler logits)
   (let* ((p (nl-llm-sampler-params sampler)) (v (nl-llm-sampler--logits logits))
          (n (length v)) (hist (nl-llm-sampler-history sampler))
@@ -173,7 +196,7 @@
                                                      when (or (< index keep) (>= (car x) cut))
                                                      collect x and do (setq index (1+ index))))))))
        ((string= name "typical") (when (< (plist-get p :typical-p) 1.0)
-                                    (setq pairs (nl-llm-sampler--filter-p pairs (plist-get p :typical-p) (plist-get p :min-keep)))))
+                                    (setq pairs (nl-llm-sampler--typical pairs (plist-get p :typical-p) (plist-get p :min-keep)))))
        ((string= name "temp")
         (let ((temp (plist-get p :temperature)))
           (cond ((<= temp 0)

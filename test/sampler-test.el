@@ -4,9 +4,9 @@
 
 (defvar sampler-test-failures 0)
 (defvar sampler-test-dist-count 0)
-(defun sampler-test-check (name ok)
+(defun sampler-test-check (name ok &optional extra)
   (unless ok (setq sampler-test-failures (1+ sampler-test-failures)))
-  (princ (format "%-42s %s\n" name (if ok "PASS" "FAIL"))))
+  (princ (format "%-42s %s  %s\n" name (if ok "PASS" "FAIL") (or extra ""))))
 
 (let ((s (nl-llm-sampler-make '(:samplers "top-k; temp; dist" :top-k 2
                                 :temperature 1.0 :seed 17))))
@@ -46,12 +46,14 @@
                              ((string-prefix-p "dist:" mode) "dist")
                              ((string-prefix-p "support-top-p:" mode) "top-p")
                              ((string-prefix-p "support-min-p:" mode) "min-p")
+                             ((string-prefix-p "support-typical:" mode) "typical")
                              ((string-prefix-p "support-temp:" mode) "temp")
                              (t "greedy")))
              (p0 (and support-p (string-match "[0-9.]+" mode)
                       (string-to-number (match-string 0 mode))))
              (keep (and (or (string-prefix-p "support-top-p:" mode)
-                            (string-prefix-p "support-min-p:" mode))
+                            (string-prefix-p "support-min-p:" mode)
+                            (string-prefix-p "support-typical:" mode))
                         (string-match ":[0-9]+$" mode)
                         (string-to-number (substring (match-string 0 mode) 1))))
              (temperature (and (string-prefix-p "support-temp:" mode) p0))
@@ -59,7 +61,9 @@
                              (when top-k (list :top-k top-k))
                              (when (string-prefix-p "dist:" mode)
                                (list :seed (string-to-number (substring mode 5))))
-                             (when p0 (list (if (string-prefix-p "support-min-p:" mode) :min-p :top-p) p0))
+                             (when p0 (list (cond ((string-prefix-p "support-min-p:" mode) :min-p)
+                                                  ((string-prefix-p "support-typical:" mode) :typical-p)
+                                                  (t :top-p)) p0))
                              (when keep (list :min-keep keep))
                              (when temperature (list :temperature temperature))))
              (sampler (nl-llm-sampler-make params))
@@ -78,7 +82,8 @@
               (progn
                 (setq sampler-test-dist-count (1+ sampler-test-dist-count))
                 (unless ok (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) nil)))
-            (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) ok)))))))
+            (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) ok
+                                (unless ok (format "got %S expected %S params %S" actual expected params)))))))))
 
 (princ (format "b13726 dist cases: %d; seeds: 0..%d\n"
                sampler-test-dist-count (1- sampler-test-dist-count)))
