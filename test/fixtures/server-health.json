@@ -1,0 +1,57 @@
+[
+  {
+    "body": {
+      "status": "ok"
+    },
+    "headers": {},
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "headers": {},
+    "method": "GET",
+    "path": "/v1/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "status": "ok"
+    },
+    "headers": {
+      "Authorization": "Bearer incorrect"
+    },
+    "method": "GET",
+    "path": "/health",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "code": 401,
+        "message": "Invalid API Key",
+        "type": "authentication_error"
+      }
+    },
+    "headers": {},
+    "method": "GET",
+    "path": "/props",
+    "status": 401
+  },
+  {
+    "body": {
+      "error": {
+        "code": 401,
+        "message": "Invalid API Key",
+        "type": "authentication_error"
+      }
+    },
+    "headers": {},
+    "method": "GET",
+    "path": "/v1/models",
+    "status": 401
+  }
+]

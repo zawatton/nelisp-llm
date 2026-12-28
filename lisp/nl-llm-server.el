@@ -87,10 +87,11 @@
                        (string-prefix-p nl-llm-server-path-prefix path))
                   (substring path (length nl-llm-server-path-prefix)) path)))
     (cond
+     ((and (equal method "GET") (member path '("/health" "/v1/health")))
+      (list 200 (list :status "ok") nil))
      ((not (nl-llm-server--auth-p headers))
-      (list 401 (cdr (nl-llm-server--error 401 "Unauthorized" "unauthorized")) nil))
+      (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
      ((and (equal method "OPTIONS")) (list 204 nil "application/json"))
-     ((equal path "/health") (list 200 (list :status "ok") nil))
      ((equal path "/props") (list 200 (plist-get nl-llm-server-backend :model-info) nil))
      ((equal path "/v1/models") (list 200 (list :object "list" :data (vector (list :id "test-model" :object "model" :created (floor nl-llm-server-start-time) :owned_by "local"))) nil))
      ((or (equal path "/completion") (equal path "/v1/completions")

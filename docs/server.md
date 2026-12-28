@@ -24,37 +24,37 @@ chat completion (non-streaming), responses, messages token counting,
 tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
 and metrics routes. Request data is passed to the backend as a plist.
 
-The current endpoint payloads are contract scaffolding. They have not been
-compared against the reference JSON fields, status codes, or errors, and the
-two completion endpoints do not yet implement stop sequences, `n`, logprobs,
-usage accounting from a real backend, tool execution, streaming, or resumable
-streams. `slots` is a placeholder. There is no queue, client-disconnect
-cancellation, timeout policy, unix socket, router/preset management, or
-reference server-test run. The `/v1/messages` response is placeholder output.
+The endpoint payloads beyond health remain contract scaffolding. `/health`
+and `/v1/health` now match response status and JSON from b13726 with an API
+key configured (health is public in the reference). Completion endpoints do
+not yet implement stop sequences, `n`, logprobs, usage accounting from a real
+backend, tool execution, streaming, or resumable streams. `slots` is a
+placeholder. There is no queue, client-disconnect cancellation, timeout
+policy, unix socket, or router/preset management. The `/v1/messages` response
+is placeholder output.
 
 ## Blocked reference work
 
-The prescribed `tools/ai/llm-cloud-start.sh` from `cloud/llm-probe` was run.
-It stopped while cloning `https://github.com/zawatton/nelisp-llm.git` into its
-own `/tmp/llm/nelisp-llm` child directory with `fatal: could not read Username
-for 'https://github.com': No such device or address`. A separate shallow clone
-of the public llama.cpp `b13726` tag failed with the same credential error.
-Consequently `/tmp/llama-ref` has no source or binaries and its
-`tools/server/README.md`, Python server tests, and program outputs are
-unavailable. This makes the required reference-generated fixtures, 1,000
-random differential cases, 60 reference edge cases, and exact SSE parity
-impossible to produce or assert in this environment. No expected reference
-result has been invented in place of those outputs.
+The prescribed `tools/ai/llm-cloud-start.sh` from `cloud/llm-probe` now
+completes, and `/tmp/llama-ref` contains the b13726 source and CPU binaries.
+The setup could not download the optional SmolLM2 model because
+`huggingface.co` returned HTTP 403. A 13 KiB one-layer test GGUF is generated
+by `test/generate-tiny-server-model.py` with b13726's `GGUFWriter`; llama-server
+loads it and serves requests. Its zero weights are suitable for protocol and
+HTTP tests, not language-quality or production-generation comparisons.
 
-`make test-server` and `make test-server-nelisp` run the same three local
-smoke tests. They cover content-length parsing, chunked parsing, and the
-deterministic completion backend. They do not establish reference parity.
-On this environment the Emacs tests passed in under 1 ms total. The NeLisp
-test bodies took about 3.4 ms total (the batch process reported about 10 ms).
-Those short timings cover only these three
-small tests, not throughput, large request bodies, or 150,000-token
-vocabularies. Tokenization in the test backend is linear in text length;
-production vocabulary lookup has not been implemented or timed.
+`test/generate-server-fixtures.py` captured `/health` and `/v1/health` status
+and JSON from that reference server into `test/fixtures/server-health.json`.
+Those two fixture cases pass on both runtimes. Differential comparisons for
+the other endpoints, 1,000 randomized cases, 60 hand cases, and the reference
+Python suite have not yet been run.
+
+`make test-server` and `make test-server-nelisp` run four tests: content-length
+parsing, chunked parsing, deterministic completion, and the two reference
+health fixtures. The Emacs test bodies completed in under 1 ms; NeLisp took
+about 7 ms for the test bodies. Those timings cover only small requests, not
+throughput, large bodies, or a 150,000-entry vocabulary. Production token
+lookup has not been implemented or timed.
 
 ## Hooks wanted
 
@@ -66,5 +66,5 @@ production vocabulary lookup has not been implemented or timed.
   stop sequences, `n`, logprobs, and correct usage/timings.
 - Implement slot save/restore/erase, LoRA adapter state, router presets and
   load/unload using backend hooks.
-- Add reference-produced fixture generation plus randomized and hand-picked
-  differential suites after the b13726 binaries are available.
+- Extend reference-produced fixtures, then add randomized and 60 hand-picked
+  differential cases.
