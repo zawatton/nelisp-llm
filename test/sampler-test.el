@@ -3,6 +3,7 @@
                         (file-name-directory (or load-file-name buffer-file-name default-directory))) nil t)
 
 (defvar sampler-test-failures 0)
+(defvar sampler-test-dist-count 0)
 (defun sampler-test-check (name ok)
   (unless ok (setq sampler-test-failures (1+ sampler-test-failures)))
   (princ (format "%-42s %s\n" name (if ok "PASS" "FAIL"))))
@@ -40,13 +41,47 @@
                                                               (split-string (nth 1 columns) ","))))
              (top-k (and (string-prefix-p "top-k:" mode)
                          (string-to-number (substring mode 6))))
-             (sampler (nl-llm-sampler-make
-                       (if top-k `(:samplers "top-k; greedy" :top-k ,top-k)
-                         '(:samplers "greedy"))))
-             (actual (nl-llm-sampler-sample sampler logits))
-             (expected (string-to-number (nth 2 columns))))
-        (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns))
-                            (= actual expected))))))
+             (support-p (string-prefix-p "support-" mode))
+             (samplers (cond (top-k "top-k; greedy")
+                             ((string-prefix-p "dist:" mode) "dist")
+                             ((string-prefix-p "support-top-p:" mode) "top-p")
+                             ((string-prefix-p "support-min-p:" mode) "min-p")
+                             ((string-prefix-p "support-temp:" mode) "temp")
+                             (t "greedy")))
+             (p0 (and support-p (string-match "[0-9.]+" mode)
+                      (string-to-number (match-string 0 mode))))
+             (keep (and (or (string-prefix-p "support-top-p:" mode)
+                            (string-prefix-p "support-min-p:" mode))
+                        (string-match ":[0-9]+$" mode)
+                        (string-to-number (substring (match-string 0 mode) 1))))
+             (temperature (and (string-prefix-p "support-temp:" mode) p0))
+             (params (append `(:samplers ,samplers)
+                             (when top-k (list :top-k top-k))
+                             (when (string-prefix-p "dist:" mode)
+                               (list :seed (string-to-number (substring mode 5))))
+                             (when p0 (list (if (string-prefix-p "support-min-p:" mode) :min-p :top-p) p0))
+                             (when keep (list :min-keep keep))
+                             (when temperature (list :temperature temperature))))
+             (sampler (nl-llm-sampler-make params))
+             (actual (if support-p
+                         (mapcar #'cdr (cl-remove-if-not
+                                        (lambda (x) (> (car x) 0.0))
+                                        (nl-llm-sampler-probs sampler logits (length logits))))
+                       (nl-llm-sampler-sample sampler logits)))
+             (expected (if support-p
+                           (if (string-empty-p (nth 2 columns)) nil
+                             (mapcar #'string-to-number (split-string (nth 2 columns) ",")))
+                         (string-to-number (nth 2 columns)))))
+        (let ((ok (if support-p (equal (sort actual #'<) (sort expected #'<))
+                    (= actual expected))))
+          (if (string-prefix-p "dist:" mode)
+              (progn
+                (setq sampler-test-dist-count (1+ sampler-test-dist-count))
+                (unless ok (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) nil)))
+            (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) ok)))))))
+
+(princ (format "b13726 dist cases: %d; seeds: 0..%d\n"
+               sampler-test-dist-count (1- sampler-test-dist-count)))
 
 (when (> sampler-test-failures 0) (error "%d sampler checks failed" sampler-test-failures))
 (princ "sampler checks complete\n")

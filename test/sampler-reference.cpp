@@ -1,6 +1,7 @@
 // Small synthetic-logit oracle against the pinned llama.cpp b13726 library.
 #include "llama.h"
 #include <cstdlib>
+#include <cmath>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -17,18 +18,50 @@ int main(int argc, char ** argv) {
     }
     if (data.empty()) return 2;
     llama_sampler * chain = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    bool support = false;
     if (mode == "greedy") {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else if (mode.rfind("dist:", 0) == 0) {
+        const uint32_t seed = (uint32_t) std::stoul(mode.substr(5));
+        llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
     } else if (mode.rfind("top-k:", 0) == 0) {
         const int k = std::stoi(mode.substr(6));
         llama_sampler_chain_add(chain, llama_sampler_init_top_k(k));
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else if (mode.rfind("support-top-p:", 0) == 0) {
+        const auto split = mode.find(':', 14);
+        const float p = std::stof(mode.substr(14, split - 14));
+        const size_t keep = std::stoul(mode.substr(split + 1));
+        llama_sampler_chain_add(chain, llama_sampler_init_top_p(p, keep));
+        support = true;
+    } else if (mode.rfind("support-min-p:", 0) == 0) {
+        const auto split = mode.find(':', 14);
+        const float p = std::stof(mode.substr(14, split - 14));
+        const size_t keep = std::stoul(mode.substr(split + 1));
+        llama_sampler_chain_add(chain, llama_sampler_init_min_p(p, keep));
+        support = true;
+    } else if (mode.rfind("support-temp:", 0) == 0) {
+        const float temp = std::stof(mode.substr(13));
+        llama_sampler_chain_add(chain, llama_sampler_init_temp(temp));
+        support = true;
     } else {
         llama_sampler_free(chain);
         return 2;
     }
     llama_token_data_array candidates{data.data(), data.size(), -1, false};
     llama_sampler_apply(chain, &candidates);
+    if (support) {
+        bool first = true;
+        for (size_t i = 0; i < candidates.size; ++i) {
+            if (!std::isfinite(candidates.data[i].logit)) continue;
+            if (!first) std::cout << ',';
+            std::cout << candidates.data[i].id;
+            first = false;
+        }
+        std::cout << '\n';
+        llama_sampler_free(chain);
+        return 0;
+    }
     if (candidates.selected < 0 || (size_t) candidates.selected >= candidates.size) {
         llama_sampler_free(chain);
         return 3;

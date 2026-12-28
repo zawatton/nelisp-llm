@@ -20,4 +20,23 @@ top-k:1|1,2,3
 top-k:2|1,5,4,0
 top-k:3|1,5,4,0
 top-k:20|1,5,4,0
+support-top-p:0.7:1|4,3,2,1,0
+support-top-p:0.9:2|4,3,2,1,0
+support-top-p:0.1:3|4,3,2,1,0
+support-min-p:0.5:1|4,3,2,1,0
+support-min-p:0.5:3|4,3,2,1,0
+support-min-p:0.9:1|0,-1,-2,-3
+support-temp:0|2,2,1,0
+support-temp:0|1,2,3,4
 CASES
+for seed in $(seq 0 999); do
+  a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))
+  b=$(( (seed * 1664525 + 1013904223) % 2001 - 1000 ))
+  c=$(( (seed * 22695477 + 1) % 2001 - 1000 ))
+  d=$(( (seed * 214013 + 2531011) % 2001 - 1000 ))
+  e=$(( (seed * 134775813 + 1) % 2001 - 1000 ))
+  logits="$a,$b,$c,$d,$e,0,0"
+  mode="dist:$seed"
+  expected=$("$tmp" "$mode" "$logits")
+  printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
+done
