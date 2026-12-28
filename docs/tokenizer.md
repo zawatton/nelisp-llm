@@ -32,14 +32,15 @@ vocab test data.  The random seed is `86059539583824`; fixtures are generated
 by `llama-tokenize` and exact ID vectors are compared.  It does not yet
 reproduce all b13726 behavior.  In particular, the full ordered BPE
 pre-tokenizer regex families and their exceptions, SPM score-queue
-segmentation, full WPM normalization compatibility, UGM
-precompiled normalization and Viterbi scoring, RWKV's byte trie and escapes,
-PLaMo2/3 suffix-score algorithm, and all `tokenizer.ggml.*` special-token
-defaults are not implemented.  A mismatch is a failure; tests do not relax
-their comparisons.
+segmentation, full WPM normalization compatibility, UGM precompiled
+normalization and Viterbi scoring, PLaMo2/3 suffix-score algorithm, and all
+`tokenizer.ggml.*` special-token defaults are not implemented.  RWKV longest
+byte matching and escaped byte spellings are implemented from b13726 source,
+but no RWKV vocabulary fixture is available here to establish parity.  A
+mismatch is a failure; tests do not relax their comparisons.
 
 On this cloud environment, encoding 100 KB of repeated ASCII text with the
-GPT-2 vocabulary took 0.872 seconds in GNU Emacs 31.1 and 1.493 seconds in
+GPT-2 vocabulary took 0.939 seconds in GNU Emacs 31.1 and 2.049 seconds in
 NeLisp.  These are single-run measurements, not a benchmark distribution.
 All-model `.inp`/`.out` parity has not been established.  Do not treat this
 implementation as feature-complete for the llama.cpp goal.

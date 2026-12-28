@@ -50,6 +50,44 @@
           (puthash :id id node))))
     root))
 
+(defun nl-llm-vocab--rwkv-unescape (text)
+  "Decode the b13726 RWKV escaped byte spelling TEXT."
+  (let* ((raw (nl-llm-vocab--bytes text)) (i 0) (n (length raw))
+         (out (unibyte-string)))
+    (while (< i n)
+      (let ((c (aref raw i)))
+        (setq i (1+ i))
+        (if (/= c ?\\)
+            (setq out (concat out (unibyte-string c)))
+          (if (>= i n)
+              (setq out (concat out (unibyte-string ?\\)))
+            (let ((e (aref raw i)))
+              (setq i (1+ i))
+              (cond
+               ((= e ?t) (setq out (concat out (unibyte-string ?\t))))
+               ((= e ?n) (setq out (concat out (unibyte-string ?\n))))
+               ((= e ?r) (setq out (concat out (unibyte-string ?\r))))
+               ((and (= e ?x) (<= (+ i 2) n))
+                (setq out (concat out
+                                  (unibyte-string
+                                   (string-to-number (decode-coding-string
+                                                      (substring raw i (+ i 2)) 'ascii) 16)))
+                      i (+ i 2)))
+               (t (setq out (concat out (unibyte-string e)))))))))
+    out)))
+
+(defun nl-llm-vocab--build-rwkv-trie (pieces)
+  "Build a byte trie for escaped RWKV PIECES."
+  (let ((root (make-hash-table :test 'eql)))
+    (dotimes (id (length pieces))
+      (let ((bytes (nl-llm-vocab--rwkv-unescape (aref pieces id))) (node root))
+        (dotimes (i (length bytes))
+          (let* ((byte (aref bytes i)) (child (gethash byte node)))
+            (unless child (setq child (make-hash-table :test 'eql)) (puthash byte child node))
+            (setq node child)))
+        (puthash :id id node)))
+    root))
+
 (defun nl-llm-vocab-from-gguf-metadata (getter)
   "Build a vocabulary from GGUF metadata via GETTER (KEY -> value)."
   (let* ((model (nl-llm-vocab--get getter "model"))
@@ -117,7 +155,8 @@
        :model model :pre pre :pieces pieces :scores scores :attrs attrs
        :ids ids :merges merges :byte-ids byte-ids :eog eog :special special
        :special-ids special-ids
-       :trie (and (equal model "bert") (nl-llm-vocab--build-trie pieces))
+       :trie (cond ((equal model "bert") (nl-llm-vocab--build-trie pieces))
+                   ((equal model "rwkv") (nl-llm-vocab--build-rwkv-trie pieces)))
        :byte-encode byte-encode :byte-symbols byte-symbols :symbol-bytes symbol-bytes
        :add-bos (nl-llm-vocab--bool getter "add_bos")
        :add-eos (nl-llm-vocab--bool getter "add_eos")
@@ -132,7 +171,9 @@
   "Return token ID from V as an unibyte string."
   (unless (and (integerp id) (<= 0 id) (< id (length (nl-llm-vocab-pieces v))))
     (error "Token id out of range: %S" id))
-  (nl-llm-vocab--bytes (aref (nl-llm-vocab-pieces v) id)))
+  (if (equal (nl-llm-vocab-model v) "rwkv")
+      (nl-llm-vocab--rwkv-unescape (aref (nl-llm-vocab-pieces v) id))
+    (nl-llm-vocab--bytes (aref (nl-llm-vocab-pieces v) id))))
 
 (defun nl-llm-vocab--id (v text)
   (gethash text (nl-llm-vocab-ids v)))
@@ -379,10 +420,26 @@
           (setq out (nconc out (list unknown))))))
     out))
 
+(defun nl-llm-vocab--rwkv (v text)
+  "Encode TEXT by longest byte match with the b13726 RWKV trie."
+  (let* ((bytes (nl-llm-vocab--bytes text)) (n (length bytes))
+         (trie (nl-llm-vocab-trie v)) (i 0) out)
+    (while (< i n)
+      (let ((node trie) (j i) (best nil) (best-end nil))
+        (while (and (< j n) (setq node (gethash (aref bytes j) node)))
+          (setq j (1+ j))
+          (let ((id (gethash :id node))) (when id (setq best id best-end j))))
+        (unless best (error "RWKV vocabulary has no token at byte %d" i))
+        (push best out)
+        (setq i best-end)))
+    (nreverse out)))
+
 (defun nl-llm-vocab--encode-gap (v text)
   "Encode ordinary, nonspecial TEXT for V."
   (if (equal (nl-llm-vocab-model v) "bert")
       (nl-llm-vocab--wpm v text)
+    (if (equal (nl-llm-vocab-model v) "rwkv")
+        (nl-llm-vocab--rwkv v text)
     (let (out)
     (dolist (chunk (if (equal (nl-llm-vocab-pre v) "gpt-2")
                        (nl-llm-vocab--gpt2-chunks text)
@@ -391,7 +448,7 @@
                      (let ((id (nl-llm-vocab--id v chunk))) (if id (list id) (nl-llm-vocab--bpe v chunk)))
                    (nl-llm-vocab--bpe v chunk))))
         (setq out (nconc out ids))))
-    out)))
+    out))))
 
 ;;;###autoload
 (defun nl-llm-vocab-encode (v string &optional add-special parse-special)
