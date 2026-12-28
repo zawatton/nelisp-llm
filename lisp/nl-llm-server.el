@@ -1,0 +1,176 @@
+;;; nl-llm-server.el --- llama.cpp compatible HTTP service -*- lexical-binding: t; -*-
+
+;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
+;; This module defines an injectable backend contract and a deterministic CPU
+;; backend. Model execution is deliberately not coupled to the HTTP layer.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'json)
+(require 'nl-llm-http)
+
+(defvar nl-llm-server-backend nil "Backend plist used by the current service.")
+(defvar nl-llm-server-process nil "Listening network process.")
+(defvar nl-llm-server-path-prefix "" "Prefix stripped from request paths.")
+(defvar nl-llm-server-api-key nil "Optional bearer API key.")
+(defvar nl-llm-server-cors "*" "CORS allow-origin value, or nil.")
+(defvar nl-llm-server-static-directory nil "Optional directory for static GET files.")
+(defvar nl-llm-server-start-time (float-time))
+(defvar nl-llm-server-requests 0)
+(defvar nl-llm-server-slots (make-hash-table :test #'equal))
+(defvar nl-llm-server-queue nil)
+
+(defun nl-llm-server-test-backend ()
+  "Return a deterministic backend suitable for protocol tests."
+  (list :model-info (lambda () '(:id "test-model" :n_vocab 256))
+        :tokenize (lambda (text &optional _special) (string-to-list text))
+        :detokenize (lambda (ids) (apply #'string ids))
+        :render (lambda (messages) (format "%s" messages))
+        :generate (lambda (_prompt _params callback)
+                    (dolist (id '(111 107)) (funcall callback id (string id) nil))
+                    (list :stop-reason "stop" :prompt-n 0 :predicted-n 2
+                          :prompt-ms 0.0 :predicted-ms 0.0))
+        :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))))
+
+(defun nl-llm-server--json (object)
+  "Encode OBJECT as JSON."
+  (json-encode object))
+
+(defun nl-llm-server--get (key object &optional default)
+  "Get KEY from plist OBJECT or DEFAULT."
+  (if (plist-member object key) (plist-get object key) default))
+
+(defun nl-llm-server--error (status message &optional code type)
+  "Build a llama style error response."
+  (cons status (list :error (list :message message :type (or type "invalid_request_error")
+                                 :code code))))
+
+(defun nl-llm-server--auth-p (headers)
+  "Return non-nil when HEADERS satisfy the configured API key."
+  (or (null nl-llm-server-api-key)
+      (equal (nl-llm-http--header-value headers "authorization")
+             (concat "Bearer " nl-llm-server-api-key))))
+
+(defun nl-llm-server--completion (body path)
+  "Create a non-streaming completion response for BODY and PATH."
+  (let* ((prompt (or (plist-get body :prompt)
+                     (and (equal path "/v1/chat/completions")
+                          (funcall (plist-get nl-llm-server-backend :render)
+                                   (plist-get body :messages)))
+                     ""))
+         (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
+         (pieces nil) (n 0) (result nil)
+         (params body))
+    (setq result
+          (funcall (plist-get nl-llm-server-backend :generate) ids params
+                   (lambda (_id piece _prob) (push piece pieces) (setq n (1+ n)))))
+    (let ((text (apply #'concat (nreverse pieces)))
+          (usage (list :prompt_tokens (length ids) :completion_tokens n
+                       :total_tokens (+ (length ids) n))))
+      (cond
+       ((equal path "/completion")
+        (list :content text :stop (equal (plist-get result :stop-reason) "stop")
+              :tokens_predicted n :tokens_evaluated (length ids) :generation_settings params
+              :timings (list :prompt_n (length ids) :predicted_n n)))
+       ((equal path "/v1/completions")
+        (list :id "cmpl-test" :object "text_completion" :created (floor (float-time))
+              :model "test-model" :choices (vector (list :text text :index 0 :logprobs nil :finish_reason "stop")) :usage usage))
+       (t
+        (list :id "chatcmpl-test" :object "chat.completion" :created (floor (float-time))
+              :model "test-model" :choices (vector (list :index 0 :message (list :role "assistant" :content text)
+                                                          :finish_reason "stop")) :usage usage))))))
+
+(defun nl-llm-server--route (method path body headers)
+  "Return (STATUS OBJECT CONTENT-TYPE) for one request."
+  (let ((path (if (and (not (string-empty-p nl-llm-server-path-prefix))
+                       (string-prefix-p nl-llm-server-path-prefix path))
+                  (substring path (length nl-llm-server-path-prefix)) path)))
+    (cond
+     ((not (nl-llm-server--auth-p headers))
+      (list 401 (cdr (nl-llm-server--error 401 "Unauthorized" "unauthorized")) nil))
+     ((and (equal method "OPTIONS")) (list 204 nil "application/json"))
+     ((equal path "/health") (list 200 (list :status "ok") nil))
+     ((equal path "/props") (list 200 (plist-get nl-llm-server-backend :model-info) nil))
+     ((equal path "/v1/models") (list 200 (list :object "list" :data (vector (list :id "test-model" :object "model" :created (floor nl-llm-server-start-time) :owned_by "local"))) nil))
+     ((or (equal path "/completion") (equal path "/v1/completions")
+          (equal path "/v1/chat/completions"))
+      (list 200 (nl-llm-server--completion body path) nil))
+     ((equal path "/v1/responses")
+      (let ((answer (nl-llm-server--completion (list :prompt (or (plist-get body :input) "")) "/v1/chat/completions")))
+        (list 200 (list :id "resp-test" :object "response" :status "completed"
+                        :output (vector (list :type "message" :role "assistant"
+                                              :content (vector (list :type "output_text"
+                                                                     :text (plist-get (plist-get (aref (plist-get answer :choices) 0) :message) :content)))))) nil)))
+     ((equal path "/v1/messages/count_tokens")
+      (let* ((prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages)))
+             (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt)))
+        (list 200 (list :input_tokens (length ids)) nil)))
+     ((equal path "/v1/messages") (list 200 (list :id "msg-test" :type "message" :role "assistant" :model "test-model" :content [] :stop_reason "end_turn" :usage (list :input_tokens 0 :output_tokens 0)) nil))
+     ((equal path "/infill") (list 200 (list :content "" :stop t :tokens_predicted 0 :tokens_evaluated 0) nil))
+     ((equal path "/tokenize") (list 200 (list :tokens (vconcat (funcall (plist-get nl-llm-server-backend :tokenize) (or (plist-get body :content) "")))) nil))
+     ((equal path "/detokenize") (list 200 (list :content (funcall (plist-get nl-llm-server-backend :detokenize) (append (plist-get body :tokens) nil))) nil))
+     ((equal path "/apply-template") (list 200 (list :prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages))) nil))
+     ((or (equal path "/embeddings") (equal path "/v1/embeddings"))
+      (let* ((input (or (plist-get body :content) (plist-get body :input) ""))
+             (items (if (listp input) input (list input)))
+             (data (vconcat (cl-loop for text in items for index from 0
+                                     collect (list :object "embedding" :index index
+                                                   :embedding (funcall (plist-get nl-llm-server-backend :embed) text))))))
+        (list 200 (if (equal path "/embeddings") (list :embedding (plist-get (aref data 0) :embedding))
+                    (list :object "list" :data data :model "test-model"
+                          :usage (list :prompt_tokens 0 :total_tokens 0))) nil)))
+     ((equal path "/rerank") (list 200 (list :results []) nil))
+     ((equal path "/slots") (list 200 (list :slots []) nil))
+     ((equal path "/lora-adapters") (list 200 []) nil)
+     ((equal path "/metrics") (list 200 (format "# TYPE requests_total counter\nrequests_total %d\n" nl-llm-server-requests) "text/plain; version=0.0.4"))
+     ((and nl-llm-server-static-directory (equal method "GET"))
+      (let* ((name (if (equal path "/") "index.html" (substring path 1)))
+             (file (expand-file-name name nl-llm-server-static-directory)))
+        (if (and (file-in-directory-p file nl-llm-server-static-directory) (file-readable-p file))
+            (list 200 (with-temp-buffer (insert-file-contents-literally file) (buffer-string)) "application/octet-stream")
+          (list 404 (cdr (nl-llm-server--error 404 "Not found" "not_found_error")) nil))))
+     (t (list 404 (cdr (nl-llm-server--error 404 "Not found" "not_found_error")) nil)))))
+
+(defun nl-llm-server--serve (process)
+  "Process complete requests accumulated on PROCESS."
+  (let ((buffer (or (process-get process 'nl-llm-buffer) "")) request)
+    (while (setq request (condition-case nil (nl-llm-http-parse buffer) (nl-llm-http-error nil)))
+      (setq buffer (substring buffer (nth 5 request)))
+      (cl-incf nl-llm-server-requests)
+      (let* ((body (if (string-empty-p (nth 4 request)) nil
+                     (json-parse-string (nth 4 request) :object-type 'plist :array-type 'list :null-object nil :false-object nil)))
+             (route (nl-llm-server--route (nth 0 request) (car (split-string (nth 1 request) "?")) body (nth 3 request)))
+             (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
+             (extra (and nl-llm-server-cors `(("Access-Control-Allow-Origin" . ,nl-llm-server-cors)
+                                              ("Access-Control-Allow-Headers" . "Authorization, Content-Type")
+                                              ("Access-Control-Allow-Methods" . "GET, POST, OPTIONS")))))
+        (process-send-string process (nl-llm-http-response (nth 0 route) encoded (nth 2 route) extra))
+        (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
+          (delete-process process))))
+    (process-put process 'nl-llm-buffer buffer)))
+
+(defun nl-llm-server--filter (process data)
+  "Append DATA and serve complete requests on PROCESS."
+  (process-put process 'nl-llm-buffer (concat (or (process-get process 'nl-llm-buffer) "") data))
+  (nl-llm-server--serve process))
+
+(defun nl-llm-server-start (&optional port backend)
+  "Start the HTTP server on PORT using BACKEND and return its process."
+  (interactive "P")
+  (setq nl-llm-server-backend (or backend nl-llm-server-backend (nl-llm-server-test-backend))
+        nl-llm-server-start-time (float-time))
+  (setq nl-llm-server-process
+        (make-network-process :name "nl-llm-server" :server t :host "127.0.0.1"
+                              :service (or port 8080) :family 'ipv4 :coding 'binary
+                              :noquery t :filter #'nl-llm-server--filter))
+  nl-llm-server-process)
+
+(defun nl-llm-server-stop ()
+  "Stop the current HTTP server."
+  (interactive)
+  (when (process-live-p nl-llm-server-process) (delete-process nl-llm-server-process))
+  (setq nl-llm-server-process nil))
+
+(provide 'nl-llm-server)
+;;; nl-llm-server.el ends here

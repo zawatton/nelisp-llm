@@ -652,3 +652,10 @@ test-block-backward:
 # is 5.4 minutes at seq 1 -- see the design doc for the measurement.
 test-train:
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/weights-train-test.el
+
+.PHONY: test-server test-server-nelisp
+test-server:
+	$(EMACS) -Q --batch -L lisp -l test/server-test.el
+
+test-server-nelisp:
+	$(NELISP) --batch -L lisp -l test/server-test.el
