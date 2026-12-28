@@ -6,6 +6,7 @@
     "headers": {},
     "method": "GET",
     "path": "/health",
+    "request": null,
     "status": 200
   },
   {
@@ -15,6 +16,7 @@
     "headers": {},
     "method": "GET",
     "path": "/v1/health",
+    "request": null,
     "status": 200
   },
   {
@@ -26,6 +28,7 @@
     },
     "method": "GET",
     "path": "/health",
+    "request": null,
     "status": 200
   },
   {
@@ -39,6 +42,7 @@
     "headers": {},
     "method": "GET",
     "path": "/props",
+    "request": null,
     "status": 401
   },
   {
@@ -52,6 +56,7 @@
     "headers": {},
     "method": "GET",
     "path": "/v1/models",
+    "request": null,
     "status": 401
   },
   {
@@ -153,6 +158,7 @@
     },
     "method": "GET",
     "path": "/props",
+    "request": null,
     "status": 200
   },
   {
@@ -170,7 +176,7 @@
               "text"
             ]
           },
-          "created": 1798502054,
+          "created": 1798502184,
           "id": "test-model",
           "meta": {
             "ftype": "(guessed) all F32",
@@ -222,6 +228,7 @@
     },
     "method": "GET",
     "path": "/models",
+    "request": null,
     "status": 200
   },
   {
@@ -239,7 +246,7 @@
               "text"
             ]
           },
-          "created": 1798502054,
+          "created": 1798502184,
           "id": "test-model",
           "meta": {
             "ftype": "(guessed) all F32",
@@ -291,6 +298,27 @@
     },
     "method": "GET",
     "path": "/v1/models",
+    "request": null,
+    "status": 200
+  },
+  {
+    "body": {
+      "content": "0123"
+    },
+    "headers": {
+      "Authorization": "Bearer fixture-key",
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/detokenize",
+    "request": {
+      "tokens": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
     "status": 200
   }
 ]

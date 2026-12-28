@@ -29,7 +29,7 @@
                                        :n_ctx_train 128 :n_embd 16 :n_params 2864
                                        :size 11456 :ftype "(guessed) all F32"))
         :tokenize (lambda (text &optional _special) (string-to-list text))
-        :detokenize (lambda (ids) (apply #'string ids))
+        :detokenize (lambda (ids) (mapconcat #'number-to-string ids ""))
         :render (lambda (messages) (format "%s" messages))
         :generate (lambda (_prompt _params callback)
                     (dolist (id '(111 107)) (funcall callback id (string id) nil))

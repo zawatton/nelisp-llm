@@ -14,15 +14,18 @@ def main():
     parser.add_argument("--output", default="test/fixtures/server-basic.json")
     args = parser.parse_args()
     records = []
-    cases = (("/health", {}), ("/v1/health", {}),
-             ("/health", {"Authorization": "Bearer incorrect"}),
-             ("/props", {}), ("/v1/models", {}),
-             ("/props", {"Authorization": "Bearer fixture-key"}),
-             ("/models", {"Authorization": "Bearer fixture-key"}),
-             ("/v1/models", {"Authorization": "Bearer fixture-key"}))
-    for path, headers in cases:
+    key = {"Authorization": "Bearer fixture-key"}
+    cases = (("GET", "/health", {}, None), ("GET", "/v1/health", {}, None),
+             ("GET", "/health", {"Authorization": "Bearer incorrect"}, None),
+             ("GET", "/props", {}, None), ("GET", "/v1/models", {}, None),
+             ("GET", "/props", key, None), ("GET", "/models", key, None),
+             ("GET", "/v1/models", key, None),
+             ("POST", "/detokenize", {**key, "Content-Type": "application/json"},
+              {"tokens": [0, 1, 2, 3]}))
+    for method, path, headers, request_body in cases:
+        data = None if request_body is None else json.dumps(request_body).encode()
         request = urllib.request.Request(args.base_url.rstrip("/") + path,
-                                         headers=headers, method="GET")
+                                         data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 status = response.status
@@ -30,7 +33,8 @@ def main():
         except urllib.error.HTTPError as response:
             status = response.code
             payload = json.loads(response.read())
-        records.append({"method": "GET", "path": path, "headers": headers,
+        records.append({"method": method, "path": path, "headers": headers,
+                        "request": request_body,
                         "status": status, "body": payload})
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)

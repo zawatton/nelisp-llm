@@ -24,15 +24,17 @@ chat completion (non-streaming), responses, messages token counting,
 tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
 and metrics routes. Request data is passed to the backend as a plist.
 
-The endpoint payloads beyond health, props, and model listing remain contract
-scaffolding. `/health` and `/v1/health` match reference status and JSON with
-an API key configured (health is public in b13726). `/props`, `/models`, and
-`/v1/models` match reference fixtures for the generated test model, including
-all captured metadata fields. Completion endpoints do not yet implement stop
-sequences, `n`, logprobs, usage accounting from a real backend, tool
-execution, streaming, or resumable streams. `slots` is a placeholder. There
-is no queue, client-disconnect cancellation, timeout policy, unix socket, or
-router/preset management. The `/v1/messages` response is placeholder output.
+The endpoint payloads beyond health, props, model listing, and a minimal
+detokenize case remain contract scaffolding. `/health` and `/v1/health` match
+reference status and JSON with an API key configured (health is public in
+b13726). `/props`, `/models`, and `/v1/models` match reference fixtures for
+the generated test model, including all captured metadata fields.
+`/detokenize` matches the reference response for token IDs 0 through 3.
+Completion endpoints do not yet implement stop sequences, `n`, logprobs,
+usage accounting from a real backend, tool execution, streaming, or resumable
+streams. `slots` is a placeholder. There is no queue, client-disconnect
+cancellation, timeout policy, unix socket, or router/preset management. The
+`/v1/messages` response is placeholder output.
 
 ## Blocked reference work
 
@@ -45,15 +47,15 @@ loads it and serves requests. Its zero weights are suitable for protocol and
 HTTP tests, not language-quality or production-generation comparisons.
 
 `test/generate-server-fixtures.py` captured health, auth errors, `/props`,
-`/models`, and `/v1/models` status and JSON from the reference server into
-`test/fixtures/server-basic.json`. The test backend takes the captured
+`/models`, `/v1/models`, and one `/detokenize` request status and JSON from the
+reference server into `test/fixtures/server-basic.json`. The test backend takes the captured
 creation timestamp as a fixed clock input, so the complete model response is
 compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
 `make test-server` and `make test-server-nelisp` run five tests: content-length
-parsing, chunked parsing, deterministic completion, health/auth/model fixtures,
+parsing, chunked parsing, deterministic completion, health/auth/model/detokenize fixtures,
 and 80 real HTTP comparisons against the reference. The 80 rows vary the
 health routes, query strings, and Accept, User-Agent, Origin, Authorization,
 Connection, and Host headers. The latest test bodies took about 1.7 seconds
