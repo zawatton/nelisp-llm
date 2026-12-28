@@ -63,3 +63,15 @@ for seed in $(seq 0 99); do
     printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
   done
 done
+for seed in $(seq 0 99); do
+  a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))
+  b=$(( (seed * 1664525 + 1013904223) % 2001 - 1000 ))
+  c=$(( (seed * 22695477 + 1) % 2001 - 1000 ))
+  d=$(( (seed * 214013 + 2531011) % 2001 - 1000 ))
+  logits="$a,$b,$c,$d,0,0"
+  for config in '0.3:0.9' '0.7:0.5'; do
+    mode="adaptive:$config:$seed:8"
+    expected=$("$tmp" "$mode" "$logits")
+    printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
+  done
+done

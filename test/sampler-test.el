@@ -5,6 +5,7 @@
 (defvar sampler-test-failures 0)
 (defvar sampler-test-dist-count 0)
 (defvar sampler-test-dyn-count 0)
+(defvar sampler-test-adaptive-count 0)
 (defun sampler-test-check (name ok &optional extra)
   (unless ok (setq sampler-test-failures (1+ sampler-test-failures)))
   (princ (format "%-42s %s  %s\n" name (if ok "PASS" "FAIL") (or extra ""))))
@@ -46,6 +47,7 @@
              (samplers (cond (top-k "top-k; greedy")
                              ((string-prefix-p "dist:" mode) "dist")
                              ((string-prefix-p "dyn:" mode) "temp-ext; dist")
+                             ((string-prefix-p "adaptive:" mode) "adaptive-p")
                              ((string-prefix-p "support-top-p:" mode) "top-p")
                              ((string-prefix-p "support-min-p:" mode) "min-p")
                              ((string-prefix-p "support-typical:" mode) "typical")
@@ -67,6 +69,7 @@
              (temperature (and (string-prefix-p "support-temp:" mode) p0))
              (dyn-fields (and (string-prefix-p "dyn:" mode) (split-string mode ":")))
              (xtc-fields (and (string-prefix-p "support-xtc:" mode) (split-string mode ":")))
+             (adaptive-fields (and (string-prefix-p "adaptive:" mode) (split-string mode ":")))
              (params (append `(:samplers ,samplers)
                              (when top-k (list :top-k top-k))
                              (when (string-prefix-p "dist:" mode)
@@ -76,6 +79,10 @@
                                      :dynamic-temperature-range (string-to-number (nth 2 dyn-fields))
                                      :dynamic-temperature-exponent (string-to-number (nth 3 dyn-fields))
                                      :seed (string-to-number (nth 4 dyn-fields))))
+                             (when adaptive-fields
+                               (list :adaptive-target (string-to-number (nth 1 adaptive-fields))
+                                     :adaptive-decay (string-to-number (nth 2 adaptive-fields))
+                                     :seed (string-to-number (nth 3 adaptive-fields))))
                              (when p0 (list (cond ((string-prefix-p "support-min-p:" mode) :min-p)
                                                   ((string-prefix-p "support-typical:" mode) :typical-p)
                                                   (t :top-p)) p0))
@@ -89,22 +96,30 @@
                                      :seed (string-to-number (nth 4 xtc-fields))))
                              (when temperature (list :temperature temperature))))
              (sampler (nl-llm-sampler-make params))
-             (actual (if support-p
-                         (mapcar #'cdr (cl-remove-if-not
-                                        (lambda (x) (> (car x) 0.0))
-                                        (nl-llm-sampler-probs sampler logits (length logits))))
-                       (nl-llm-sampler-sample sampler logits)))
-             (expected (if support-p
+             (actual (cond
+                      (support-p (mapcar #'cdr (cl-remove-if-not
+                                                (lambda (x) (> (car x) 0.0))
+                                                (nl-llm-sampler-probs sampler logits (length logits)))))
+                      (adaptive-fields
+                       (let ((ids nil) (step 0) (steps (string-to-number (nth 4 adaptive-fields))))
+                         (while (< step steps)
+                           (let ((id (nl-llm-sampler-sample sampler logits)))
+                             (push id ids) (nl-llm-sampler-accept sampler id))
+                           (setq step (1+ step)))
+                         (nreverse ids)))
+                      (t (nl-llm-sampler-sample sampler logits))))
+             (expected (if (or support-p adaptive-fields)
                            (if (string-empty-p (nth 2 columns)) nil
                              (mapcar #'string-to-number (split-string (nth 2 columns) ",")))
                          (string-to-number (nth 2 columns)))))
-        (let ((ok (if support-p (equal (sort actual #'<) (sort expected #'<))
-                    (= actual expected))))
-          (if (or (string-prefix-p "dist:" mode) dyn-fields)
+          (let ((ok (cond (adaptive-fields (equal actual expected))
+                          (support-p (equal (sort actual #'<) (sort expected #'<)))
+                          (t (= actual expected)))))
+          (if (or (string-prefix-p "dist:" mode) dyn-fields adaptive-fields)
               (progn
-                (if dyn-fields
-                    (setq sampler-test-dyn-count (1+ sampler-test-dyn-count))
-                  (setq sampler-test-dist-count (1+ sampler-test-dist-count)))
+                (cond (dyn-fields (setq sampler-test-dyn-count (1+ sampler-test-dyn-count)))
+                      (adaptive-fields (setq sampler-test-adaptive-count (1+ sampler-test-adaptive-count)))
+                      (t (setq sampler-test-dist-count (1+ sampler-test-dist-count))))
                 (unless ok (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) nil
                                                (format "got %S expected %S" actual expected))))
             (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) ok
@@ -113,6 +128,8 @@
 (princ (format "b13726 dist cases: %d; seeds: 0..%d\n"
                sampler-test-dist-count (1- sampler-test-dist-count)))
 (princ (format "b13726 dynamic-temperature cases: %d\n" sampler-test-dyn-count))
+(princ (format "b13726 adaptive-p cases: %d; seeds: 0..99; 8 accepted tokens each\n"
+               sampler-test-adaptive-count))
 
 (when (> sampler-test-failures 0) (error "%d sampler checks failed" sampler-test-failures))
 (princ "sampler checks complete\n")

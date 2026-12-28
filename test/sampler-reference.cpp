@@ -30,6 +30,14 @@ int main(int argc, char ** argv) {
         llama_sampler_chain_add(chain, llama_sampler_init_temp_ext(
             std::stof(fields[0]), std::stof(fields[1]), std::stof(fields[2])));
         llama_sampler_chain_add(chain, llama_sampler_init_dist((uint32_t) std::stoul(fields[3])));
+    } else if (mode.rfind("adaptive:", 0) == 0) {
+        std::stringstream spec(mode.substr(9));
+        std::string part;
+        std::vector<std::string> fields;
+        while (std::getline(spec, part, ':')) fields.push_back(part);
+        if (fields.size() != 4) return 2;
+        llama_sampler_chain_add(chain, llama_sampler_init_adaptive_p(
+            std::stof(fields[0]), std::stof(fields[1]), (uint32_t) std::stoul(fields[2])));
     } else if (mode.rfind("dist:", 0) == 0) {
         const uint32_t seed = (uint32_t) std::stoul(mode.substr(5));
         llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
@@ -86,6 +94,23 @@ int main(int argc, char ** argv) {
         return 2;
     }
     llama_token_data_array candidates{data.data(), data.size(), -1, false};
+    if (mode.rfind("adaptive:", 0) == 0) {
+        const auto split = mode.rfind(':');
+        const size_t steps = std::stoul(mode.substr(split + 1));
+        for (size_t step = 0; step < steps; ++step) {
+            std::vector<llama_token_data> step_data = data;
+            llama_token_data_array step_candidates{step_data.data(), step_data.size(), -1, false};
+            llama_sampler_apply(chain, &step_candidates);
+            if (step_candidates.selected < 0) return 3;
+            if (step) std::cout << ',';
+            const llama_token token = step_candidates.data[step_candidates.selected].id;
+            std::cout << token;
+            llama_sampler_accept(chain, token);
+        }
+        std::cout << '\n';
+        llama_sampler_free(chain);
+        return 0;
+    }
     llama_sampler_apply(chain, &candidates);
     if (support) {
         bool first = true;

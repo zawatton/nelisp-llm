@@ -6,7 +6,8 @@
 (require 'cl-lib)
 
 (cl-defstruct (nl-llm-sampler (:constructor nl-llm-sampler--create))
-  params history rng xtc-rng adaptive-rng mirostat-rng)
+  params history rng xtc-rng adaptive-rng mirostat-rng
+  adaptive-weighted adaptive-total adaptive-pending-id adaptive-pending-index adaptive-original-probs)
 
 (defconst nl-llm-sampler--defaults
   '(:seed #xffffffff :top-k 40 :top-p 0.95 :min-p 0.05 :typical-p 1.0
@@ -16,7 +17,8 @@
     :samplers "top-k; tfs-z; typical; top-p; min-p; temp; dist"
     :sampling-seq nil :dynamic-temperature-range 0.0
     :dynamic-temperature-exponent 1.0 :top-n-sigma -1.0
-    :xtc-probability 0.0 :xtc-threshold 0.1))
+    :xtc-probability 0.0 :xtc-threshold 0.1
+    :adaptive-target -1.0 :adaptive-decay 0.9))
 
 (defun nl-llm-sampler--parse-seq (sequence &optional chars)
   "Parse llama.cpp SEQUENCE names or compact sampler CHARS."
@@ -50,6 +52,8 @@
          (tail plist))
     (while tail
       (setq p (plist-put p (pop tail) (pop tail))))
+    (setq p (plist-put p :adaptive-decay
+                       (max 0.0 (min 0.99 (plist-get p :adaptive-decay)))))
     (let ((char-seq (plist-get p :sampling-seq))
           (seq (or (plist-get p :sampling-seq) (plist-get p :samplers))))
       (setq p (plist-put p :samplers (nl-llm-sampler--parse-seq seq (and char-seq t)))))
@@ -60,7 +64,11 @@
                               :rng (nl-llm-sampler--mt-seed seed)
                               :xtc-rng (nl-llm-sampler--mt-seed seed)
                               :adaptive-rng (nl-llm-sampler--mt-seed seed)
-                              :mirostat-rng (nl-llm-sampler--mt-seed seed)))))
+                              :mirostat-rng (nl-llm-sampler--mt-seed seed)
+                              :adaptive-weighted (/ (plist-get p :adaptive-target)
+                                                    (- 1.0 (plist-get p :adaptive-decay)))
+                              :adaptive-total (/ 1.0 (- 1.0 (plist-get p :adaptive-decay)))
+                              :adaptive-pending-id nil :adaptive-pending-index nil))))
 
 (defun nl-llm-sampler--logits (logits)
   "Decode LOGITS as vector or little-endian float32 unibyte string."
@@ -193,8 +201,12 @@
 
 (defun nl-llm-sampler--uniform (sampler)
   "Advance SAMPLER's mt19937 and return libstdc++ canonical double."
-  (let ((first (nl-llm-sampler--mt-next sampler))
-        (second (nl-llm-sampler--mt-next sampler)))
+  (nl-llm-sampler--uniform-from-state (nl-llm-sampler-rng sampler)))
+
+(defun nl-llm-sampler--uniform-from-state (state)
+  "Advance MT state STATE and return libstdc++ canonical double."
+  (let ((first (nl-llm-sampler--mt-next-state state))
+        (second (nl-llm-sampler--mt-next-state state)))
     (/ (+ first (* second 4294967296.0)) 18446744073709551616.0)))
 
 (defun nl-llm-sampler--uniform-float (state)
@@ -325,18 +337,65 @@
 (defun nl-llm-sampler-sample (sampler logits)
   "Sample one token id from SAMPLER and LOGITS."
   (let* ((pairs (nl-llm-sampler--prepare sampler logits)) (temp (plist-get (nl-llm-sampler-params sampler) :temperature))
-         (id (if (or (<= temp 0) (null (member "dist" (plist-get (nl-llm-sampler-params sampler) :samplers))))
+         (adaptive (member "adaptive-p" (plist-get (nl-llm-sampler-params sampler) :samplers)))
+         (id (if adaptive
+                 (nl-llm-sampler--adaptive-sample sampler pairs)
+               (if (or (<= temp 0) (null (member "dist" (plist-get (nl-llm-sampler-params sampler) :samplers))))
                  (cdr (car (nl-llm-sampler--top-k pairs 1)))
                (let* ((ps (nl-llm-sampler--probabilities pairs))
                       (r (nl-llm-sampler--uniform sampler)) (acc 0.0) (found (cdar ps)))
-                 (while (and ps (< acc r)) (setq found (cdar ps) acc (+ acc (caar ps)) ps (cdr ps))) found))))
+                 (while (and ps (< acc r)) (setq found (cdar ps) acc (+ acc (caar ps)) ps (cdr ps))) found)))))
     (unless id (error "Sampler has no allowed candidates"))
     id))
+
+(defun nl-llm-sampler--adaptive-sample (sampler pairs)
+  "Select from PAIRS with SAMPLER's adaptive-p state and remember pending ID."
+  (let* ((p (nl-llm-sampler-params sampler))
+         (target (plist-get p :adaptive-target))
+         (original (nl-llm-sampler--probabilities pairs))
+         (adapted (if (< target 0.0) target
+                    (max 0.0 (min 1.0
+                                 (- (* 2.0 target)
+                                    (/ (nl-llm-sampler-adaptive-weighted sampler)
+                                       (nl-llm-sampler-adaptive-total sampler)))))))
+         (sample-pairs pairs)
+         (selected-index 0))
+    (setf (nl-llm-sampler-adaptive-original-probs sampler) (mapcar #'car original))
+    (when (>= target 0.0)
+      (setq sample-pairs
+            (cl-loop for x in pairs for prob in original
+                     for distance = (/ (abs (- (car prob) adapted)) 0.3)
+                     for score = (- 5.0 (/ (* 10.0 distance distance) (+ 1.0 distance)))
+                     collect (cons score (cdr x)))))
+    (let* ((ps (nl-llm-sampler--probabilities sample-pairs))
+           (r (nl-llm-sampler--uniform-from-state (nl-llm-sampler-adaptive-rng sampler)))
+           (acc 0.0) (i 0))
+      (while (and ps (< (+ acc (caar ps)) r))
+        (setq acc (+ acc (caar ps)) ps (cdr ps) i (1+ i)))
+      (setq selected-index i))
+    (let ((selected-id (cdr (nth selected-index sample-pairs))))
+      (if (>= target 0.0)
+          (setf (nl-llm-sampler-adaptive-pending-id sampler) selected-id
+                (nl-llm-sampler-adaptive-pending-index sampler) selected-index)
+        (setf (nl-llm-sampler-adaptive-pending-id sampler) nil
+              (nl-llm-sampler-adaptive-pending-index sampler) nil))
+      selected-id)))
 
 ;;;###autoload
 (defun nl-llm-sampler-accept (sampler id)
   "Record accepted token ID in SAMPLER history."
   (setf (nl-llm-sampler-history sampler) (append (nl-llm-sampler-history sampler) (list id)))
+  (when (eql id (nl-llm-sampler-adaptive-pending-id sampler))
+    (let* ((index (nl-llm-sampler-adaptive-pending-index sampler))
+           (prob (nth index (nl-llm-sampler-adaptive-original-probs sampler)))
+           (decay (plist-get (nl-llm-sampler-params sampler) :adaptive-decay)))
+      (when prob
+        (setf (nl-llm-sampler-adaptive-weighted sampler)
+              (+ prob (* decay (nl-llm-sampler-adaptive-weighted sampler)))
+              (nl-llm-sampler-adaptive-total sampler)
+              (+ 1.0 (* decay (nl-llm-sampler-adaptive-total sampler)))))))
+  (setf (nl-llm-sampler-adaptive-pending-id sampler) nil
+        (nl-llm-sampler-adaptive-pending-index sampler) nil)
   id)
 
 ;;;###autoload
@@ -350,7 +409,15 @@
         (nl-llm-sampler-adaptive-rng sampler)
         (nl-llm-sampler--mt-seed (plist-get (nl-llm-sampler-params sampler) :seed))
         (nl-llm-sampler-mirostat-rng sampler)
-        (nl-llm-sampler--mt-seed (plist-get (nl-llm-sampler-params sampler) :seed)))
+        (nl-llm-sampler--mt-seed (plist-get (nl-llm-sampler-params sampler) :seed))
+        (nl-llm-sampler-adaptive-weighted sampler)
+        (/ (plist-get (nl-llm-sampler-params sampler) :adaptive-target)
+           (- 1.0 (plist-get (nl-llm-sampler-params sampler) :adaptive-decay)))
+        (nl-llm-sampler-adaptive-total sampler)
+        (/ 1.0 (- 1.0 (plist-get (nl-llm-sampler-params sampler) :adaptive-decay)))
+        (nl-llm-sampler-adaptive-pending-id sampler) nil
+        (nl-llm-sampler-adaptive-pending-index sampler) nil
+        (nl-llm-sampler-adaptive-original-probs sampler) nil)
   sampler)
 
 ;;;###autoload
@@ -361,7 +428,12 @@
                           :rng (copy-sequence (nl-llm-sampler-rng sampler))
                           :xtc-rng (copy-sequence (nl-llm-sampler-xtc-rng sampler))
                           :adaptive-rng (copy-sequence (nl-llm-sampler-adaptive-rng sampler))
-                          :mirostat-rng (copy-sequence (nl-llm-sampler-mirostat-rng sampler))))
+                          :mirostat-rng (copy-sequence (nl-llm-sampler-mirostat-rng sampler))
+                          :adaptive-weighted (nl-llm-sampler-adaptive-weighted sampler)
+                          :adaptive-total (nl-llm-sampler-adaptive-total sampler)
+                          :adaptive-pending-id (nl-llm-sampler-adaptive-pending-id sampler)
+                          :adaptive-pending-index (nl-llm-sampler-adaptive-pending-index sampler)
+                          :adaptive-original-probs (copy-sequence (nl-llm-sampler-adaptive-original-probs sampler))))
 
 (provide 'nl-llm-sampler)
 ;;; nl-llm-sampler.el ends here
