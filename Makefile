@@ -15,9 +15,11 @@ LLM_ELC := $(patsubst %.el,%.elc,$(wildcard lisp/*.el))
 
 .PHONY: test-sampler test-sampler-nelisp
 test-sampler: lisp/nl-llm-sampler.elc
+	bash test/generate-sampler-fixture.sh
 	$(EMACS) -Q --batch -L lisp -l test/sampler-test.el
 
 test-sampler-nelisp:
+	bash test/generate-sampler-fixture.sh
 	$(NELISP) --load test/sampler-test.el
 
 lisp/%.elc: lisp/%.el

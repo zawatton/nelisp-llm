@@ -30,6 +30,24 @@
                       (numberp (nl-llm-sampler-sample s [0.0 0.0 0.0])))
   (sampler-test-check "large top-k candidate order" (= (nl-llm-sampler-sample s (vconcat (make-vector 149998 0.0) [1.0 2.0])) 149999)))
 
+(let ((file (expand-file-name "fixtures/sampler-reference.tsv"
+                              (file-name-directory (or load-file-name buffer-file-name default-directory)))))
+  (with-temp-buffer
+    (insert-file-contents file)
+    (dolist (row (split-string (buffer-string) "\n" t))
+      (let* ((columns (split-string row "|"))
+             (mode (nth 0 columns)) (logits (vconcat (mapcar #'string-to-number
+                                                              (split-string (nth 1 columns) ","))))
+             (top-k (and (string-prefix-p "top-k:" mode)
+                         (string-to-number (substring mode 6))))
+             (sampler (nl-llm-sampler-make
+                       (if top-k `(:samplers "top-k; greedy" :top-k ,top-k)
+                         '(:samplers "greedy"))))
+             (actual (nl-llm-sampler-sample sampler logits))
+             (expected (string-to-number (nth 2 columns))))
+        (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns))
+                            (= actual expected))))))
+
 (when (> sampler-test-failures 0) (error "%d sampler checks failed" sampler-test-failures))
 (princ "sampler checks complete\n")
 ;;; sampler-test.el ends here

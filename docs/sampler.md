@@ -16,26 +16,22 @@ except where sorting is needed for top-p.
 
 ## Compatibility gap
 
-This task is incomplete. The source-only sampler does not yet implement typical,
-dynamic temperature, XTC, top-n-sigma, adaptive-p, mirostat 1/2, DRY, infill,
-reasoning budget, or the other options in b13726 `src/llama-sampler.cpp` and
-`common/sampling.cpp`. Sampler order is honored for the implemented operations;
-unimplemented names are ignored. The PRNG is local xorshift32 and does not
-match `std::mt19937` plus `std::uniform_real_distribution<double>`; sampled ids
-therefore do not claim seeded parity with the C++ reference. These named gaps
-remain unimplemented because the setup did not provide a sampling reference
-fixture or test harness and did not make an inference model available; no
-reference-derived expected outputs or 1,000-case differential run can be
-reported honestly. `llm-cloud-start.sh` also reported the reference target
-`test-grammar` unavailable. A complete task needs a C++ sampler oracle that
-accepts synthetic logits and returns ids/probabilities, then generated fixture
-cases for each sampler and the specified random and 60-case differential runs.
+The source-only sampler does not yet implement typical, dynamic temperature,
+XTC, top-n-sigma, adaptive-p, mirostat 1/2, DRY, infill, reasoning budget, or
+the other options in b13726 `src/llama-sampler.cpp` and `common/sampling.cpp`.
+Sampler order is honored for implemented operations; unimplemented names are
+ignored. The PRNG is local xorshift32 and does not match `std::mt19937` plus
+`std::uniform_real_distribution<double>`, so seeded distribution parity is not
+implemented yet. A b13726 C++ probe now generates synthetic-logit fixtures for
+greedy and top-k; the initial reference cases pass on both Lisp runtimes.
+`llm-cloud-start.sh` reported reference target `test-grammar` unavailable. The
+1,000-case random comparison and 60-case option table remain to be added.
 
 ## Checks
 
-`make test-sampler` and `make test-sampler-nelisp` pass basic API and 150,000
-candidate top-k smoke checks. The smoke suite is not a reference differential
-suite. Timings have not been recorded, so no performance number is claimed.
+`make test-sampler` and `make test-sampler-nelisp` generate reference fixtures,
+then pass API checks, 150,000 candidate top-k smoke checks, and the initial
+greedy/top-k differential cases. Timings have not been recorded yet.
 
 ## Hooks wanted
 
