@@ -45,7 +45,7 @@ The plist contains :name, :block, and :bytes."
     (unless entry (error "Unknown GGML type: %S" type))
   (list :name (symbol-name (car entry))
         :block (nth 1 entry)
-        :bytes (nth 2 entry)))
+        :bytes (nth 2 entry))))
 
 (provide 'nl-llm-ggml-types)
 

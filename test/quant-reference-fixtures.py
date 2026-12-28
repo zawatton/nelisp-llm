@@ -20,9 +20,12 @@ subprocess.run([
 for name, type_id, words in (
     ("f16", 1, bytes.fromhex("003c00c00100ff7b")),
     ("bf16", 30, bytes.fromhex("803f00c001007f7f")),
+    ("q4_0", 2, bytes.fromhex("003c") + bytes(range(16))),
+    ("q4_1", 3, bytes.fromhex("003800bc") + bytes((i | (i << 4) for i in range(16)))),
 ):
     (outdir / f"{name}.input").write_bytes(words)
-    expected = subprocess.run([str(helper), str(type_id), "4"], input=words,
+    count = 32 if name.startswith("q4_") else 4
+    expected = subprocess.run([str(helper), str(type_id), str(count)], input=words,
                               stdout=subprocess.PIPE, check=True).stdout
     (outdir / f"{name}.f32").write_bytes(expected)
 helper.unlink()

@@ -12,6 +12,7 @@ that adapter.
 - GGML type descriptors for the b13726 enum entries that have data layouts.
 - Scalar F16 and BF16 decoding to float vectors and little-endian F32 bytes.
 - F32 decoding and byte-preserving F32 conversion.
+- Q4_0 and Q4_1 block decoding, including binary16 scales and offset.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large
   finite values, and BF16 normal, negative, subnormal, and large finite values.
 - `make test-quant` and `make test-quant-nelisp`.

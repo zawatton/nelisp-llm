@@ -43,18 +43,75 @@
   "Return normalized GGML TYPE name."
   (plist-get (nl-llm-ggml-type type) :name))
 
+(defun nl-llm-ggml--float-to-f32-bits (value)
+  "Return VALUE rounded to IEEE binary32, as an unsigned bit pattern."
+  (let ((negative (< value 0.0)))
+    (if (= value 0.0)
+        (if (string-prefix-p "-" (format "%s" value)) #x80000000 0)
+      (let* ((magnitude (abs value))
+             (exponent (floor (log magnitude 2.0)))
+             (bits (if (< exponent -126)
+                       (min (round (* magnitude (expt 2.0 149))) #x7fffff)
+                     (let ((fraction
+                            (round (* (- (/ magnitude (expt 2.0 exponent)) 1.0)
+                                      8388608.0))))
+                       (when (>= fraction 8388608)
+                         (setq fraction 0 exponent (1+ exponent)))
+                       (if (> exponent 127) #x7f800000
+                         (logior (ash (+ exponent 127) 23) fraction))))))
+        (if negative (logior bits #x80000000) bits)))))
+
+(defun nl-llm-ggml--write-u32le (string offset value)
+  "Write unsigned VALUE into STRING at OFFSET as little-endian bytes."
+  (dotimes (i 4)
+    (aset string (+ offset i) (logand 255 (ash value (- (* i 8)))))))
+
+(defun nl-llm-ggml--vector-to-f32-string (values)
+  "Encode VALUES as little-endian IEEE binary32 bytes."
+  (let ((result (make-string (* 4 (length values)) 0)))
+    (dotimes (i (length values))
+      (nl-llm-ggml--write-u32le result (* i 4)
+                               (nl-llm-ggml--float-to-f32-bits (aref values i))))
+    (encode-coding-string result 'binary)))
+
 (defun nl-llm-ggml-decode (type string n)
   "Decode N scalar values of TYPE from little-endian STRING.
 Implemented scalar types are f32, f16, and bf16."
   (let* ((name (nl-llm-ggml--type-name type))
+         (descriptor (nl-llm-ggml-type type))
+         (block (plist-get descriptor :block))
+         (block-bytes (plist-get descriptor :bytes))
          (width (cond ((member name '("f32")) 4)
                       ((member name '("f16" "bf16")) 2)
+                      ((member name '("q4_0" "q4_1")) nil)
                       (t (error "Decoder not implemented for GGML type %s" name))))
-         (required (* n width)))
-    (unless (and (integerp n) (>= n 0) (= (length string) required))
+         (required (if width (* n width)
+                     (* (/ n block) block-bytes))))
+    (unless (and (integerp n) (>= n 0) (= (% n block) 0)
+                 (= (length string) required))
       (error "Expected %d bytes for %d values of %s, got %d"
              required n name (length string)))
     (let ((result (make-vector n 0.0)) (offset 0) (i 0))
+      (when (null width)
+        (let ((base 0))
+          (while (< base n)
+            (let* ((d (nl-llm-ggml--ieee-to-float
+                       (nl-llm-ggml--read-u16le string offset) 5 10 15))
+                   (m (if (string= name "q4_1")
+                          (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--read-u16le string (+ offset 2)) 5 10 15)
+                        0.0))
+                   (qoff (+ offset (if (string= name "q4_0") 2 4))))
+              (dotimes (j 16)
+                (let ((byte (aref string (+ qoff j))))
+                  (aset result (+ base j)
+                        (+ (* (if (string= name "q4_0")
+                                  (- (logand byte 15) 8) (logand byte 15)) d) m))
+                  (aset result (+ base j 16)
+                        (+ (* (if (string= name "q4_0")
+                                  (- (ash byte -4) 8) (ash byte -4)) d) m))))
+              (setq base (+ base 32) offset (+ offset block-bytes)))))
+        (setq i n))
       (while (< i n)
         (aset result i
               (cond ((string= name "f32")
@@ -91,6 +148,9 @@ Implemented scalar types are f32, f16, and bf16."
               (aset result (+ (* i 4) j) (logand 255 (ash bits (- (* j 8)))))))
             (setq i (1+ i))))
         (encode-coding-string result 'binary)))
+     ((member name '("q4_0" "q4_1"))
+      (nl-llm-ggml--vector-to-f32-string
+       (nl-llm-ggml-decode type string n)))
      (t (error "Decoder not implemented for GGML type %s" name)))))
 
 (defun nl-llm-ggml--half-to-f32-bits (bits)
