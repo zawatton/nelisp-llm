@@ -27,7 +27,20 @@ compile-all:
 
 lisp-elc: $(LLM_ELC)
 
-.PHONY: test compile compile-all lisp-elc qwen-token-table distill-soft test-teacher-cache test-teacher-logprobs test-token-table test-student-soft test-distill-soft clean train train-modern train-modern-full gpu-test gpu-train-test gpu-ag-test gpu-block-test gpu-moe-test gpu-stack-test gpu-window-test gpu-gather-test gpu-adam-test gpu-tie-test gpu-sched-test agent-evolve-gpu-test bench-gpu bench-gpu-train bench-ondevice train-stacked-gpu train-corpus-gpu generate-gpu train-full-gpu checkpoint-gpu train-big-gpu stream-decode spec-decode bitnet-model bench-dp4a spec-chain integrated-decode bench-longctx agent-demo agent-model-demo agent-improve-demo agent-code-demo agent-sandbox-demo agent-tasks-demo agent-gpu-finetune-demo agent-ondevice-demo
+.PHONY: test compile compile-all lisp-elc qwen-token-table distill-soft test-teacher-cache test-teacher-logprobs test-token-table test-student-soft test-distill-soft clean train train-modern train-modern-full gpu-test gpu-train-test gpu-ag-test gpu-block-test gpu-moe-test gpu-stack-test gpu-window-test gpu-gather-test gpu-adam-test gpu-tie-test gpu-sched-test agent-evolve-gpu-test bench-gpu bench-gpu-train bench-ondevice train-stacked-gpu train-corpus-gpu generate-gpu train-full-gpu checkpoint-gpu train-big-gpu stream-decode spec-decode bitnet-model bench-dp4a spec-chain integrated-decode bench-longctx agent-demo agent-model-demo agent-improve-demo agent-code-demo agent-sandbox-demo agent-tasks-demo agent-gpu-finetune-demo agent-ondevice-demo test-tokenizer test-tokenizer-nelisp
+
+LLAMA_TOKENIZE ?= /tmp/llama-ref/bin/llama-tokenize
+LLAMA_GPT2_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-gpt-2.gguf
+TOKENIZER_FIXTURE := test/fixtures/llm-tokenizer-gpt2.eld
+
+$(TOKENIZER_FIXTURE): test/llm-tokenizer-fixtures.py
+	python3 $< $(LLAMA_TOKENIZE) $(LLAMA_GPT2_VOCAB) $@
+
+test-tokenizer: $(TOKENIZER_FIXTURE)
+	$(EMACS) -Q --batch --eval '(setq load-prefer-newer t)' -L lisp -l test/llm-tokenizer-test.el
+
+test-tokenizer-nelisp: $(TOKENIZER_FIXTURE)
+	$(NELISP) -L lisp -L $(PHOTON) --eval '(setq load-prefer-newer t)' --load test/llm-tokenizer-test.el
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the
 # .el is newer and only warns about it.  A test run after an edit but before a
