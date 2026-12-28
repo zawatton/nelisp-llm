@@ -621,6 +621,17 @@ test-token-table: lisp-elc build/qwen-token-table.eld
 test-student-soft: lisp-elc
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/student-soft-test.el
 
+.PHONY: test-quant test-quant-nelisp
+test-quant:
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-reference-fixtures.py
+	$(EMACS) -Q --batch -L lisp -f batch-byte-compile \
+	  lisp/nl-llm-ggml-types.el lisp/nl-llm-quantize.el
+	$(EMACS) -Q --batch -L lisp -l test/quant-test.el
+
+test-quant-nelisp:
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-reference-fixtures.py
+	$(NELISP) -Q --batch -L lisp -l test/quant-test.el
+
 distill:
 	NL_LLM_DISTILL_PROMPTS=$(PROMPTS) NL_LLM_DISTILL_OUT=$(OUT) \
 	  $(EMACS) -Q --batch -L lisp -L $(PHOTON) -l examples/distill-from-teacher.el

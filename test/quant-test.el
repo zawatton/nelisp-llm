@@ -1,0 +1,42 @@
+;;; quant-test.el --- GGML scalar quantization tests -*- lexical-binding: t; -*-
+
+(require 'ert)
+(require 'nl-llm-quantize)
+
+(defconst nl-llm-quant-test--directory
+  (file-name-directory (or load-file-name buffer-file-name default-directory)))
+
+(defun nl-llm-quant-test--fixture (name suffix)
+  "Read quant fixture NAME with SUFFIX."
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (insert-file-contents-literally
+     (expand-file-name (format "fixtures/quant/%s.%s" name suffix)
+                       nl-llm-quant-test--directory))
+    (buffer-string)))
+
+(ert-deftest nl-llm-ggml-type-descriptors ()
+  (should (equal (nl-llm-ggml-type 'f16) '(:name "f16" :block 1 :bytes 2)))
+  (should (equal (nl-llm-ggml-type "q4_K") '(:name "q4_K" :block 256 :bytes 144)))
+  (should (equal (nl-llm-ggml-type 30) '(:name "bf16" :block 1 :bytes 2))))
+
+(ert-deftest nl-llm-ggml-decode-f16-reference ()
+  (let ((input (nl-llm-quant-test--fixture "f16" "input"))
+        (expected (nl-llm-quant-test--fixture "f16" "f32")))
+    (should (equal (nl-llm-ggml-decode-to-f32-string 'f16 input 4) expected))))
+
+(ert-deftest nl-llm-ggml-decode-bf16-reference ()
+  (let ((input (nl-llm-quant-test--fixture "bf16" "input"))
+        (expected (nl-llm-quant-test--fixture "bf16" "f32")))
+    (should (equal (nl-llm-ggml-decode-to-f32-string 'bf16 input 4) expected))))
+
+(ert-deftest nl-llm-ggml-decode-f32-identity ()
+  (let ((bytes (unibyte-string 0 0 128 63 0 0 0 192)))
+    (should (equal (nl-llm-ggml-decode 'f32 bytes 2) [1.0 -2.0]))
+    (should (equal (nl-llm-ggml-decode-to-f32-string 'f32 bytes 2) bytes))))
+
+(ert-run-tests-batch-and-exit)
+
+(provide 'quant-test)
+
+;;; quant-test.el ends here
