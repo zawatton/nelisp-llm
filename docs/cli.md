@@ -33,11 +33,34 @@ every option to its `common_params` plist key; the other `common/arg.cpp`
 program-specific option sets; preset selection and `.ini` loading. These are
 not reported as implemented.
 
-Items 2–5 are not implemented yet: chat interaction and session behavior;
-completion generation; evaluation and benchmark front ends; and the OpenAI
-compatible benchmark client. The remaining task needs a deterministic backend
-adapter and reference fixtures for each behavior before those items can be
-closed.
+## Chat and completion slices
+
+`lisp/nl-llm-cli.el` now has a backend-plist chat session, one-turn generation,
+interactive loop, slash commands `/help`, `/clear`, `/exit`, multi-line input,
+system prompt and prompt-file support, reverse-prompt clipping, session logging,
+reasoning visibility, and terminal color gating. The plain completion path uses
+the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
+chat rendering. A deterministic test backend covers these paths.
+
+Item 2 remains partial. Failing cases are llama.cpp `/regen`, `/read`, `/glob`,
+multimodal file commands, model-specific reasoning tags, reverse-prompt
+interruption during generation (the current implementation clips after
+generation), command-line prompt and session replay formats, and exact tty
+autodetection on NeLisp. Item 3 remains partial: the library completion call is
+present, but the command-line completion front end and its exact output formats
+are not implemented.
+
+Items 4 and 5 have no implementation yet. They remain outstanding: logits based
+perplexity, HellaSwag, WinoGrande, multiple choice and KL evaluation; llama-bench
+parameter matrices and md/csv/json/jsonl/sql output; batched-bench; and the
+OpenAI-compatible `llama-eval` benchmark client.
+
+## Runtime note
+
+NeLisp rejected `(write-region ... 'append ...)` with `a numeric APPEND (seek
+offset) is not supported by this runtime's file layer`. The CLI logger now
+passes `t`, the documented append value, and the same session-log test passes on
+both runtimes.
 
 ## Hooks wanted
 
