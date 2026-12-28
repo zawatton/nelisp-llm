@@ -5,7 +5,8 @@
 I am deriving parser and matcher behavior from llama.cpp b13726 and its
 reference tests. The first implemented case is a single quoted literal,
 `root ::= "a"`: only the matching token continuation is allowed, completion
-is exact, and malformed UTF-8 is rejected. The implementation is in
+is exact, and malformed UTF-8 is rejected. Escaped Unicode and pieces ending inside a
+valid UTF-8 character are also covered. The implementation is in
 `lisp/nl-llm-grammar.el`; its initial test is `test/grammar-test.el`.
 
 ## Reference setup

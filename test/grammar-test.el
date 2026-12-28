@@ -24,5 +24,23 @@
                                          nil)
                                 (error t))))
 
+
+(let* ((grammar (nl-llm-grammar-parse "root ::= \"\\u65E5\\n\"\n"))
+       (initial (nl-llm-grammar-start grammar))
+       (encoded (encode-coding-string "日" 'utf-8 t))
+       (first-byte (substring encoded 0 1))
+       (tail (concat (substring encoded 1) (encode-coding-string "\n" 'utf-8 t)))
+       (partial (nl-llm-grammar-accept initial first-byte))
+       (complete (nl-llm-grammar-accept partial tail)))
+  (nl-llm-grammar-test--check "UTF-8 partial byte remains viable"
+                              (not (nl-llm-grammar-done-p partial)))
+  (nl-llm-grammar-test--check "escaped Unicode literal completes"
+                              (nl-llm-grammar-done-p complete))
+  (nl-llm-grammar-test--check "invalid UTF-8 is rejected"
+                              (condition-case nil
+                                  (progn (nl-llm-grammar-accept
+                                          initial (unibyte-string #xff)) nil)
+                                (error t))))
+
 (princ "grammar literal tests passed\n")
 ;;; grammar-test.el ends here
