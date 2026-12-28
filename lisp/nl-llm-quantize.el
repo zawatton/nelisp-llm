@@ -137,7 +137,7 @@ Implemented scalar types are f32, f16, and bf16."
                            (lo (+ (logand byte 15)
                                   (if (/= 0 (logand (ash qh (- j)) 1)) 16 0)))
                            (hi (+ (ash byte -4)
-                                  (if (/= 0 (logand (ash qh (- (+ j 12))) 1)) 16 0))))
+                                  (if (/= 0 (logand (ash qh (- (+ j 16))) 1)) 16 0))))
                       (aset result (+ base j) (+ (* (- lo center) d) m))
                       (aset result (+ base j 16) (+ (* (- hi center) d) m))))))
                (t

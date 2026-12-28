@@ -15,6 +15,8 @@ that adapter.
 - Q4_0 and Q4_1 block decoding, including binary16 scales and offset.
 - Q5_0, Q5_1, and Q8_0 block decoding.
 - Q1_0 and Q2_0 block decoding.
+- Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
+  Emacs and NeLisp by `test/quant-random-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large
   finite values, and BF16 normal, negative, subnormal, and large finite values.
 - `make test-quant` and `make test-quant-nelisp`.

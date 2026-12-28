@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Compare 1,000 seeded random blocks with llama.cpp b13726 to_float."""
+import base64
+import os
+from pathlib import Path
+import random
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
+LIB = LLAMA / "build/bin"
+SEED = 0x31CC27
+TYPES = [
+    ("f16", 1, 1, 2), ("bf16", 30, 1, 2), ("q1_0", 41, 128, 18),
+    ("q2_0", 42, 64, 18), ("q4_0", 2, 32, 18), ("q4_1", 3, 32, 20),
+    ("q5_0", 6, 32, 22), ("q5_1", 7, 32, 24), ("q8_0", 8, 32, 34),
+]
+rng = random.Random(SEED)
+samples = {name: [] for name, *_ in TYPES}
+for case in range(1000):
+    name, type_id, block, size = TYPES[case % len(TYPES)]
+    data = bytearray(rng.randbytes(size))
+    if name == "f16":
+        data[1] &= 0x83
+    elif name == "bf16":
+        data[1] &= 0x80
+    else:
+        data[0:2] = b"\x00\x3c"
+        if name in ("q4_1", "q5_1"):
+            data[2:4] = b"\x00\xbc"
+    samples[name].append(bytes(data))
+
+with tempfile.TemporaryDirectory(prefix="nl-quant-random-") as tmp:
+    tmpdir = Path(tmp)
+    helper = tmpdir / "quant-reference"
+    subprocess.run([
+        os.environ.get("CC", "cc"), "-O2", "-I", str(LLAMA / "src/ggml/include"),
+        str(ROOT / "test/quant-reference.c"), "-L", str(LIB), "-lggml-base",
+        f"-Wl,-rpath,{LIB}", "-o", str(helper),
+    ], check=True)
+
+    forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)",
+             "(require 'base64)"]
+    for name, type_id, block, _size in TYPES:
+        inputs = b"".join(samples[name])
+        expected = subprocess.run(
+            [str(helper), str(type_id), str(block * len(samples[name]))],
+            input=inputs, stdout=subprocess.PIPE, check=True).stdout
+        for index, sample in enumerate(samples[name]):
+            got_part = base64.b64encode(expected[index * block * 4:(index + 1) * block * 4]).decode()
+            input_part = base64.b64encode(sample).decode()
+            forms.append(
+                f"(unless (equal (nl-llm-ggml-decode-to-f32-string '{name} "
+                f"(base64-decode-string \"{input_part}\") {block}) "
+                f"(base64-decode-string \"{got_part}\")) "
+                f"(error \"seed={SEED} type={name} case={index}\"))")
+    forms.append(f'(princ "QUANT RANDOM PASS seed={SEED} cases=1000\\n")')
+    script = tmpdir / "quant-random.el"
+    script.write_text("\n".join(forms) + "\n")
+    for runtime in (
+        [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp")],
+        [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
+         "-Q", "--batch", "-L", str(ROOT / "lisp")],
+    ):
+        subprocess.run(runtime + ["-l", str(script)], check=True)
