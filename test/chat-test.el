@@ -1,0 +1,38 @@
+;;; chat-test.el --- Jinja and chat tests -*- lexical-binding: t; -*-
+
+(load (expand-file-name "../lisp/nl-llm-jinja.el"
+                        (file-name-directory (or load-file-name buffer-file-name
+                                                 default-directory))) nil t)
+
+(defvar nl-llm-chat-test-failures 0)
+
+(defun nl-llm-chat-test-check (name result)
+  (princ (format "%-52s %s\n" name (if result "PASS" "FAIL")))
+  (unless result
+    (setq nl-llm-chat-test-failures (1+ nl-llm-chat-test-failures))))
+
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory
+                (or load-file-name buffer-file-name default-directory)))))
+       (template (with-temp-buffer
+                   (insert-file-contents (expand-file-name "test/chat-literal.jinja" root))
+                   (buffer-string)))
+       (expected (with-temp-buffer
+                   (insert-file-contents
+                    (expand-file-name "test/fixtures/chat-literal.expected" root))
+                   (buffer-string))))
+  (nl-llm-chat-test-check
+   "literal template matches llama.cpp b13726"
+   (equal (nl-llm-jinja-render (nl-llm-jinja-compile template) nil) expected))
+  (nl-llm-chat-test-check
+   "empty template renders empty string"
+   (equal (nl-llm-jinja-render (nl-llm-jinja-compile "") nil) ""))
+  (nl-llm-chat-test-check
+   "non-string template is rejected"
+   (condition-case nil (progn (nl-llm-jinja-compile nil) nil) (error t))))
+
+(when (> nl-llm-chat-test-failures 0)
+  (kill-emacs 1))
+
+;;; chat-test.el ends here

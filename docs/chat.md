@@ -1,0 +1,32 @@
+# Chat template support
+
+## Decision
+
+Implement a compiled template representation in `nl-llm-jinja.el`, with each
+feature checked against llama.cpp tag b13726. Keep the engine in plain Elisp
+and `cl-lib`; chat formatting delegates its rendering to the compiled engine.
+
+The first completed case is literal template text. Its expected output is
+written by `test/gen-chat-fixtures.sh` using the b13726
+`test-chat-template --no-common` executable. This direct-engine program omits
+the terminal newline when it writes `--output`, so the fixture compares the
+program's output bytes rather than the terminal display.
+
+## Implemented and open
+
+| Area | State | Next failing cases |
+| --- | --- | --- |
+| Literal text | Implemented and tested against b13726 | Empty segments between expressions |
+| Expressions | Open | Variables, paths, indexing, calls, operators, filters |
+| Statements and control flow | Open | `if`, `for`, assignments, blocks, macros, namespaces |
+| Filters, tests, functions, errors | Open | Built-in parity, exception text, `raise_exception`, `strftime_now` |
+| Chat API and built-in templates | Open | Message normalization, tools, prefill, kwargs, built-in names |
+| Whitespace and JSON | Open | Trim markers, whitespace options, `tojson` byte parity |
+| Runtime parity and performance | Open | NeLisp compatibility, randomized/reference cases, 50-message timing |
+
+The open entries name the next cases to implement. No claim is made that the
+engine currently covers the full Jinja or chat-template specification.
+
+## Hooks wanted
+
+None identified yet.
