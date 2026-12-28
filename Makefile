@@ -654,10 +654,16 @@ test-block-backward:
 test-train:
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -l test/weights-train-test.el
 
-test-gguf:
+test/fixtures/gguf-metadata.json: test/gguf-reference.py
+	python3 $<
+
+test/fixtures/gguf-metadata.gguf: test/fixtures/gguf-metadata.json
+	@test -f $@
+
+test-gguf: lisp/nl-llm-gguf.elc test/fixtures/gguf-metadata.gguf
 	$(EMACS) -Q --batch -L lisp -l test/gguf-test.el
 
-test-gguf-nelisp:
+test-gguf-nelisp: test/fixtures/gguf-metadata.gguf
 	$(NELISP) -L lisp --load test/gguf-test.el
 
 .PHONY: test-gguf test-gguf-nelisp
