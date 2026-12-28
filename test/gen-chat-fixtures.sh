@@ -14,3 +14,11 @@ mkdir -p test/fixtures
   --json test/chat-missing.json \
   --output test/fixtures/chat-missing.expected test/chat-missing.jinja \
   >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-path.json \
+  --output test/fixtures/chat-path.expected test/chat-path.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-index.json \
+  --output test/fixtures/chat-index.expected test/chat-index.jinja \
+  >/dev/null 2>&1

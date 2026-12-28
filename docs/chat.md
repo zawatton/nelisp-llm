@@ -17,7 +17,7 @@ program's output bytes rather than the terminal display.
 | Area | State | Next failing cases |
 | --- | --- | --- |
 | Literal text | Implemented and tested against b13726 | Empty segments between expressions |
-| Simple variable expressions | Implemented and tested against b13726 | Paths, indexing, calls, operators, filters |
+| Variable expressions | Implemented and tested against b13726 | Calls, operators, filters |
 | Statements and control flow | Open | `if`, `for`, assignments, blocks, macros, namespaces |
 | Filters, tests, functions, errors | Open | Built-in parity, exception text, `raise_exception`, `strftime_now` |
 | Chat API and built-in templates | Open | Message normalization, tools, prefill, kwargs, built-in names |
@@ -26,6 +26,8 @@ program's output bytes rather than the terminal display.
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
+Variable lookup accepts alist, plist, or hash table contexts; paths support
+dotted object keys and numeric or quoted string bracket keys.
 
 The open entries name the next cases to implement. No claim is made that the
 engine currently covers the full Jinja or chat-template specification.

@@ -38,14 +38,18 @@
              (directory-file-name
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
-  (dolist (case '("name" "missing"))
+  (dolist (case '("name" "missing" "path" "index"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
            (template (with-temp-buffer
                        (insert-file-contents template-file)
                        (buffer-string)))
-           (vars (if (equal case "name") '(("name" . "Ada")) nil))
+           (vars (cond ((equal case "name") '(("name" . "Ada")))
+                       ((equal case "path")
+                        '(("user" . (("name" . "Ada")))))
+                       ((equal case "index")
+                        '(("items" . ["first" "second"])))))
            (expected (with-temp-buffer
                        (insert-file-contents expected-file)
                        (buffer-string))))

@@ -36,14 +36,48 @@
               (error "Jinja expression at byte %d is not closed" open))
             (let ((expression
                    (string-trim (substring template (+ open 2) close))))
-              (unless (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*\\'"
-                                      expression)
-                (error "Unsupported Jinja expression: %s" expression))
-              (push (cons 'var expression) nodes))
+              (push (cons 'var (nl-llm-jinja--parse-path expression)) nodes))
             (setq start (+ close 2))))))
     (when (= start 0)
       (push (cons 'text "") nodes))
     (vconcat (nreverse nodes))))
+
+(defun nl-llm-jinja--parse-path (expression)
+  "Parse an identifier, dotted members, and simple bracket access."
+  (let ((length (length expression))
+        (position 0)
+        (path nil))
+    (unless (string-match "\\`[[:alpha:]_][[:alnum:]_]*" expression)
+      (error "Unsupported Jinja expression: %s" expression))
+    (push (match-string 0 expression) path)
+    (setq position (match-end 0))
+    (while (< position length)
+      (cond
+       ((eq (aref expression position) ?.)
+        (unless (and (string-match "\\.[[:alpha:]_][[:alnum:]_]*"
+                                   expression position)
+                     (= (match-beginning 0) position))
+          (error "Invalid Jinja member expression: %s" expression))
+        (push (substring expression (+ position 1) (match-end 0)) path)
+        (setq position (match-end 0)))
+       ((eq (aref expression position) ?\[)
+        (let ((close (string-match "\\]" expression position)))
+          (unless close
+            (error "Unclosed Jinja index: %s" expression))
+          (let ((key (string-trim (substring expression (1+ position) close))))
+            (cond
+             ((string-match-p "\\`[0-9]+\\'" key)
+              (push (string-to-number key) path))
+             ((and (> (length key) 1)
+                   (memq (aref key 0) '(?\' ?\"))
+                   (eq (aref key 0) (aref key (1- (length key)))))
+              (push (substring key 1 -1) path))
+             ((string-match-p "\\`[[:alpha:]_][[:alnum:]_]*\\'" key)
+              (push key path))
+             (t (error "Invalid Jinja index: %s" expression)))
+            (setq position (1+ close)))))
+       (t (error "Invalid Jinja expression: %s" expression))))
+    (nreverse path)))
 
 (defun nl-llm-jinja--lookup (name vars)
   "Look up NAME in alist, plist, or hash table VARS."
@@ -56,6 +90,32 @@
     (let ((pair (assoc-string name vars)))
       (if pair (cdr pair) nl-llm-jinja--missing)))
    (t nl-llm-jinja--missing)))
+
+(defun nl-llm-jinja--member (value key)
+  "Read KEY from VALUE, returning the missing sentinel when absent."
+  (cond
+   ((eq value nl-llm-jinja--missing) nl-llm-jinja--missing)
+   ((hash-table-p value)
+    (gethash (if (stringp key) key (number-to-string key))
+             value nl-llm-jinja--missing))
+   ((and (integerp key) (vectorp value) (not (stringp value)))
+    (if (and (>= key 0) (< key (length value))) (aref value key)
+      nl-llm-jinja--missing))
+   ((and (integerp key) (listp value))
+    (if (and (>= key 0) (< key (length value))) (nth key value)
+      nl-llm-jinja--missing))
+   ((listp value)
+    (let ((pair (or (assoc-string (if (symbolp key) (symbol-name key) key) value)
+                    (assq key value))))
+      (if pair (cdr pair) nl-llm-jinja--missing)))
+   (t nl-llm-jinja--missing)))
+
+(defun nl-llm-jinja--resolve-path (path vars)
+  "Resolve PATH in VARS."
+  (let ((value (nl-llm-jinja--lookup (car path) vars)))
+    (dolist (key (cdr path))
+      (setq value (nl-llm-jinja--member value key)))
+    value))
 
 (defun nl-llm-jinja--string (value)
   "Return Jinja's display string for VALUE in the supported scalar subset."
@@ -76,7 +136,7 @@
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ('var (nl-llm-jinja--string (nl-llm-jinja--lookup (cdr node) vars)))
+       ('var (nl-llm-jinja--string (nl-llm-jinja--resolve-path (cdr node) vars)))
        (_ (error "Invalid compiled Jinja node"))))
    compiled ""))
 
