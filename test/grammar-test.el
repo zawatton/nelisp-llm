@@ -42,5 +42,38 @@
                                           initial (unibyte-string #xff)) nil)
                                 (error t))))
 
-(princ "grammar literal tests passed\n")
+(let* ((grammar (nl-llm-grammar-parse
+                 "root ::= [a-c]+ \"!\" | \"x\"\n"))
+       (initial (nl-llm-grammar-start grammar))
+       (allowed (nl-llm-grammar-allowed
+                 initial (vector (string-make-unibyte "b")
+                                 (string-make-unibyte "x")
+                                 (string-make-unibyte "z"))))
+       (one (nl-llm-grammar-accept initial (string-make-unibyte "b")))
+       (done (nl-llm-grammar-accept
+              (nl-llm-grammar-accept one (string-make-unibyte "!"))
+              (string-make-unibyte ""))))
+  (nl-llm-grammar-test--check "class and alternative first bytes"
+                              (and (aref allowed 0) (aref allowed 1)
+                                   (not (aref allowed 2))))
+  (nl-llm-grammar-test--check "repeated class then literal completes"
+                              (nl-llm-grammar-done-p
+                               (nl-llm-grammar-accept one
+                                                     (string-make-unibyte "!")))))
+
+(let* ((grammar (nl-llm-grammar-parse
+                 "root ::= word \"!\"\nword ::= [a-z]+\n"))
+       (initial (nl-llm-grammar-start grammar))
+       (word (nl-llm-grammar-accept initial (string-make-unibyte "abc")))
+       (done (nl-llm-grammar-accept word (string-make-unibyte "!"))))
+  (nl-llm-grammar-test--check "forward rule reference and plus repetition"
+                              (nl-llm-grammar-done-p done)))
+
+(let ((failed nil))
+  (condition-case nil
+      (nl-llm-grammar-parse "root ::= root \"x\"\n")
+    (error (setq failed t)))
+  (nl-llm-grammar-test--check "left recursion is rejected" failed))
+
+(princ "grammar literal and core tests passed\n")
 ;;; grammar-test.el ends here

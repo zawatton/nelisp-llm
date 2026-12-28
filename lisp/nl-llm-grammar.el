@@ -6,67 +6,574 @@
 
 (require 'cl-lib)
 
+(cl-defstruct (nl-llm-grammar--parser
+               (:constructor nl-llm-grammar--make-parser))
+  source position depth)
+
 (cl-defstruct (nl-llm-grammar--grammar
                (:constructor nl-llm-grammar--make-grammar))
-  literal)
+  rules root token-rules)
 
 (cl-defstruct (nl-llm-grammar--state
                (:constructor nl-llm-grammar--make-state))
-  grammar index pending)
+  grammar stacks pending)
 
-(defun nl-llm-grammar--decode-literal (text)
-  "Decode grammar literal TEXT and return its characters."
-  (let ((index 0) result)
-    (while (< index (length text))
-      (let ((char (aref text index)))
-        (if (/= char ?\\)
-            (progn (push char result) (setq index (1+ index)))
-          (when (>= (1+ index) (length text))
-            (error "Incomplete grammar escape"))
-          (let ((escape (aref text (1+ index))))
-            (cond
-             ((memq escape '(?t ?r ?n))
-              (push (cdr (assq escape '((?t . 9) (?r . 13) (?n . 10)))) result)
-              (setq index (+ index 2)))
-             ((memq escape '(?\\ ?\" ?\[ ?\] ?-))
-              (push escape result)
-              (setq index (+ index 2)))
-             ((memq escape '(?x ?u ?U))
-              (let* ((digits (cdr (assq escape '((?x . 2) (?u . 4) (?U . 8)))) )
-                     (end (+ index 2 digits)))
-                (when (> end (length text)) (error "Incomplete hex escape"))
-                (let ((value (string-to-number (substring text (+ index 2) end) 16)))
-                  (when (or (> value #x10ffff)
-                            (and (>= value #xd800) (<= value #xdfff)))
-                    (error "Invalid Unicode scalar"))
-                  (push value result))
-                (setq index end)))
-             (t (error "Unknown grammar escape: \\%c" escape)))))))
+(defun nl-llm-grammar--peek (parser &optional offset)
+  "Return current character in PARSER, shifted by OFFSET."
+  (let ((index (+ (nl-llm-grammar--parser-position parser) (or offset 0)))
+        (source (nl-llm-grammar--parser-source parser)))
+    (and (< index (length source)) (aref source index))))
+
+(defun nl-llm-grammar--take (parser)
+  "Consume and return current character in PARSER."
+  (let ((char (nl-llm-grammar--peek parser)))
+    (when char
+      (setf (nl-llm-grammar--parser-position parser)
+            (1+ (nl-llm-grammar--parser-position parser))))
+    char))
+
+(defun nl-llm-grammar--space (parser &optional newlines)
+  "Skip spaces, comments, and optional NEWLINES in PARSER."
+  (let ((again t))
+    (while again
+      (setq again nil)
+      (while (memq (nl-llm-grammar--peek parser) '(32 9))
+        (nl-llm-grammar--take parser))
+      (when (= (or (nl-llm-grammar--peek parser) 0) ?#)
+        (while (and (nl-llm-grammar--peek parser)
+                    (not (memq (nl-llm-grammar--peek parser) '(10 13))))
+          (nl-llm-grammar--take parser))
+        (setq again t))
+      (when newlines
+        (while (memq (nl-llm-grammar--peek parser) '(10 13))
+          (nl-llm-grammar--take parser)
+          (setq again t))))))
+
+(defun nl-llm-grammar--name-char-p (char)
+  "Return non-nil if CHAR is part of a GBNF rule name."
+  (and char (or (and (>= char ?a) (<= char ?z))
+                (and (>= char ?A) (<= char ?Z))
+                (and (>= char ?0) (<= char ?9))
+                (= char ?-))))
+
+(defun nl-llm-grammar--parse-name (parser)
+  "Parse a GBNF rule name from PARSER."
+  (let ((start (nl-llm-grammar--parser-position parser)))
+    (while (nl-llm-grammar--name-char-p (nl-llm-grammar--peek parser))
+      (nl-llm-grammar--take parser))
+    (when (= start (nl-llm-grammar--parser-position parser))
+      (error "Expected grammar rule name at character %d" start))
+    (substring (nl-llm-grammar--parser-source parser) start
+               (nl-llm-grammar--parser-position parser))))
+
+(defun nl-llm-grammar--parse-char (parser)
+  "Parse one grammar character from PARSER, including GBNF escapes."
+  (let ((char (nl-llm-grammar--take parser)))
+    (unless char (error "Unexpected end of grammar"))
+    (if (/= char ?\\)
+        char
+      (let ((escape (nl-llm-grammar--take parser)))
+        (unless escape (error "Incomplete grammar escape"))
+        (cond
+         ((= escape ?t) ?\t)
+         ((= escape ?r) ?\r)
+         ((= escape ?n) ?\n)
+         ((memq escape '(?\\ ?\" ?\[ ?\] ?-)) escape)
+         ((memq escape '(?x ?u ?U))
+          (let* ((digits (cdr (assq escape '((?x . 2) (?u . 4) (?U . 8)))))
+                 (value 0))
+            (dotimes (_ digits)
+              (let ((digit (nl-llm-grammar--take parser)))
+                (unless (and digit (string-match-p
+                                    "\\`[[:xdigit:]]\\'"
+                                    (char-to-string digit)))
+                  (error "Expected %d hexadecimal digits" digits))
+                (setq value (+ (* value 16) (string-to-number
+                                            (char-to-string digit) 16)))))
+            (when (or (> value #x10ffff)
+                      (and (>= value #xd800) (<= value #xdfff)))
+              (error "Invalid Unicode scalar U+%X" value))
+            value))
+         (t (error "Unknown grammar escape: \\%c" escape)))))))
+
+(defun nl-llm-grammar--parse-class (parser)
+  "Parse a character class from PARSER."
+  (nl-llm-grammar--take parser)
+  (let ((negative (= (or (nl-llm-grammar--peek parser) 0) ?^)) ranges done)
+    (when negative (nl-llm-grammar--take parser))
+    (while (not done)
+      (let ((char (nl-llm-grammar--peek parser)))
+        (unless char (error "Unterminated character class"))
+        (if (= char ?\])
+            (progn (nl-llm-grammar--take parser) (setq done t))
+          (let ((low (nl-llm-grammar--parse-char parser)))
+            (if (and (= (or (nl-llm-grammar--peek parser) 0) ?-)
+                     (nl-llm-grammar--peek parser 1)
+                     (/= (nl-llm-grammar--peek parser 1) ?\]))
+                (let ((high (progn (nl-llm-grammar--take parser)
+                                   (nl-llm-grammar--parse-char parser))))
+                  (when (> low high) (error "Invalid character range"))
+                  (push (cons low high) ranges))
+              (push (cons low low) ranges))))))
+    (when (null ranges) (error "Empty character class"))
+    (list :class (nreverse ranges) negative)))
+
+(defun nl-llm-grammar--parse-token (parser negative)
+  "Parse numeric token set from PARSER, with NEGATIVE polarity."
+  (unless (and (= (or (nl-llm-grammar--peek parser) 0) ?<)
+               (= (or (nl-llm-grammar--peek parser 1) 0) ?\[))
+    (error "Expected token set <[...]>"))
+  (nl-llm-grammar--take parser)
+  (nl-llm-grammar--take parser)
+  (let ((ranges nil) (done nil))
+    (while (not done)
+      (let ((start (nl-llm-grammar--parser-position parser)) value)
+        (while (and (nl-llm-grammar--peek parser)
+                    (>= (nl-llm-grammar--peek parser) ?0)
+                    (<= (nl-llm-grammar--peek parser) ?9))
+          (nl-llm-grammar--take parser))
+        (when (= start (nl-llm-grammar--parser-position parser))
+          (error "Expected token ID"))
+        (setq value (string-to-number
+                     (substring (nl-llm-grammar--parser-source parser) start
+                                (nl-llm-grammar--parser-position parser))))
+        (when (> value #xffffffff) (error "Token ID is too large"))
+        (if (= (or (nl-llm-grammar--peek parser) 0) ?-)
+            (let (high)
+              (nl-llm-grammar--take parser)
+              (let ((high-start (nl-llm-grammar--parser-position parser)))
+                (while (and (nl-llm-grammar--peek parser)
+                            (>= (nl-llm-grammar--peek parser) ?0)
+                            (<= (nl-llm-grammar--peek parser) ?9))
+                  (nl-llm-grammar--take parser))
+                (when (= high-start (nl-llm-grammar--parser-position parser))
+                  (error "Expected upper token ID"))
+                (setq high (string-to-number
+                            (substring (nl-llm-grammar--parser-source parser)
+                                       high-start
+                                       (nl-llm-grammar--parser-position parser)))))
+              (when (or (> high #xffffffff) (> value high))
+                (error "Invalid token range"))
+              (push (cons value high) ranges))
+          (push (cons value value) ranges))
+        (cond
+         ((= (or (nl-llm-grammar--peek parser) 0) ?,)
+          (nl-llm-grammar--take parser))
+         ((and (= (or (nl-llm-grammar--peek parser) 0) ?\])
+               (= (or (nl-llm-grammar--peek parser 1) 0) ?>))
+          (nl-llm-grammar--take parser)
+          (nl-llm-grammar--take parser)
+          (setq done t))
+         (t (error "Expected comma or token set close")))))
+    (list :token (nreverse ranges) negative)))
+
+(defun nl-llm-grammar--parse-atom (parser)
+  "Parse one GBNF atom from PARSER."
+  (let ((char (nl-llm-grammar--peek parser)) atom)
+    (cond
+     ((= (or char 0) ?\")
+      (nl-llm-grammar--take parser)
+      (let (chars done)
+        (while (not done)
+          (let ((next (nl-llm-grammar--peek parser)))
+            (unless next (error "Unterminated grammar literal"))
+            (if (= next ?\")
+                (progn (nl-llm-grammar--take parser) (setq done t))
+              (push (nl-llm-grammar--parse-char parser) chars))))
+        (setq atom
+              (list :sequence (mapcar (lambda (value) (list :char value))
+                                      (nreverse chars))))))
+     ((= (or char 0) ?\[)
+      (setq atom (nl-llm-grammar--parse-class parser)))
+     ((= (or char 0) ?.)
+      (nl-llm-grammar--take parser)
+      (setq atom '(:any)))
+     ((= (or char 0) ?!)
+      (nl-llm-grammar--take parser)
+      (setq atom (nl-llm-grammar--parse-token parser t)))
+     ((= (or char 0) ?<)
+      (setq atom (nl-llm-grammar--parse-token parser nil)))
+     ((= (or char 0) 40)
+      (nl-llm-grammar--take parser)
+      (setf (nl-llm-grammar--parser-depth parser)
+            (1+ (nl-llm-grammar--parser-depth parser)))
+      (when (> (nl-llm-grammar--parser-depth parser) 256)
+        (error "Grammar nesting exceeds 256"))
+      (nl-llm-grammar--space parser t)
+      (let ((alternatives (nl-llm-grammar--parse-alternatives parser t)))
+        (unless (= (or (nl-llm-grammar--peek parser) 0) 41)
+          (error "Expected ')'"))
+        (nl-llm-grammar--take parser)
+        (setf (nl-llm-grammar--parser-depth parser)
+              (1- (nl-llm-grammar--parser-depth parser)))
+        (setq atom (list :alternatives alternatives))))
+     ((nl-llm-grammar--name-char-p char)
+      (setq atom (list :reference (nl-llm-grammar--parse-name parser))))
+     (t (error "Expected grammar atom at character %d"
+               (nl-llm-grammar--parser-position parser))))
+    (nl-llm-grammar--space parser nil)
+    (let ((op (nl-llm-grammar--peek parser)))
+      (cond
+       ((memq op '(?* ?+ ??))
+        (nl-llm-grammar--take parser)
+        (list :repeat atom (if (= op ?+) 1 0) nil))
+       ((= (or op 0) ?{)
+        (nl-llm-grammar--take parser)
+        (let ((minimum (nl-llm-grammar--parse-count parser)) maximum)
+          (cond
+           ((= (or (nl-llm-grammar--peek parser) 0) ?})
+            (setq maximum minimum)
+            (nl-llm-grammar--take parser))
+           ((= (or (nl-llm-grammar--peek parser) 0) ?,)
+            (nl-llm-grammar--take parser)
+            (if (and (nl-llm-grammar--peek parser)
+                     (>= (nl-llm-grammar--peek parser) ?0)
+                     (<= (nl-llm-grammar--peek parser) ?9))
+                (setq maximum (nl-llm-grammar--parse-count parser)))
+            (unless (= (or (nl-llm-grammar--peek parser) 0) ?})
+              (error "Expected '}' after repetition"))
+            (nl-llm-grammar--take parser))
+           (t (error "Expected ',' or '}' after repetition count")))
+          (when (or (> minimum 2000) (and maximum (> maximum 2000)))
+            (if (> minimum 2000)
+                (error "Number of repetitions exceeds sane defaults")
+              (setq maximum nil)))
+          (when (and maximum (> minimum maximum))
+            (error "Incorrect number of repetitions"))
+          (list :repeat atom minimum maximum)))
+       (t atom)))))
+
+(defun nl-llm-grammar--parse-count (parser)
+  "Parse a bounded decimal repetition count from PARSER."
+  (let ((start (nl-llm-grammar--parser-position parser)))
+    (while (and (nl-llm-grammar--peek parser)
+                (>= (nl-llm-grammar--peek parser) ?0)
+                (<= (nl-llm-grammar--peek parser) ?9))
+      (nl-llm-grammar--take parser))
+    (when (= start (nl-llm-grammar--parser-position parser))
+      (error "Expected repetition integer"))
+    (string-to-number
+     (substring (nl-llm-grammar--parser-source parser) start
+                (nl-llm-grammar--parser-position parser)))))
+
+(defun nl-llm-grammar--parse-sequence (parser nested)
+  "Parse one sequence from PARSER, respecting NESTED delimiters."
+  (let (items done)
+    (while (not done)
+      (nl-llm-grammar--space parser nested)
+      (let ((char (nl-llm-grammar--peek parser)))
+        (cond
+         ((or (null char) (= char ?|) (and nested (= char 41)))
+          (setq done t))
+         ((and (not nested) (memq char '(10 13)))
+          (setq done t))
+         (t
+          (let ((atom (nl-llm-grammar--parse-atom parser)))
+            (if (and (consp atom) (eq (car atom) :sequence))
+                (setq items (nconc items (cadr atom)))
+              (setq items (nconc items (list atom)))))))))
+    items))
+
+(defun nl-llm-grammar--parse-alternatives (parser nested)
+  "Parse alternatives from PARSER."
+  (let ((result (list (nl-llm-grammar--parse-sequence parser nested))))
+    (while (= (or (nl-llm-grammar--peek parser) 0) ?|)
+      (nl-llm-grammar--take parser)
+      (nl-llm-grammar--space parser nested)
+      (setq result (nconc result
+                          (list (nl-llm-grammar--parse-sequence parser nested)))))
+    result))
+
+(defun nl-llm-grammar--range-match-p (ranges char)
+  "Return non-nil when CHAR is in RANGES."
+  (let ((found nil))
+    (while (and ranges (not found))
+      (when (and (>= char (caar ranges)) (<= char (cdar ranges)))
+        (setq found t))
+      (setq ranges (cdr ranges)))
+    found))
+
+(defun nl-llm-grammar--rule-add (store next-id rule)
+  "Store RULE at NEXT-ID in STORE and return the new next identifier."
+  (puthash next-id rule store)
+  (1+ next-id))
+
+(defun nl-llm-grammar--compile-node (node store next-id names)
+  "Compile NODE, storing helper rules in STORE; return (SYMBOL . NEXT-ID)."
+  (pcase (car node)
+    (:reference
+     (let ((id (gethash (cadr node) names)))
+       (unless id (error "Undefined grammar rule '%s'" (cadr node)))
+       (cons (list :reference id) next-id)))
+    ((or :char :class :any :token) (cons node next-id))
+    (:alternatives
+     (let ((id next-id) (following (1+ next-id)) alternatives)
+       (dolist (sequence (cadr node))
+         (let ((compiled (nl-llm-grammar--compile-sequence
+                          sequence store following names)))
+           (push (car compiled) alternatives)
+           (setq following (cdr compiled))))
+       (puthash id (vconcat (nreverse alternatives)) store)
+       (cons (list :reference id) following)))
+    (:repeat
+     (let* ((compiled (nl-llm-grammar--compile-node
+                       (cadr node) store next-id names))
+            (child (car compiled))
+            (minimum (nth 2 node))
+            (maximum (nth 3 node))
+            (id (cdr compiled))
+            (following (1+ id)))
+       (if maximum
+           (let ((count minimum) alternatives)
+             (while (<= count maximum)
+               (push (vconcat (make-list count child)) alternatives)
+               (setq count (1+ count)))
+             (puthash id (vconcat (nreverse alternatives)) store))
+         (let ((suffix-id following)
+               (prefix (vconcat (make-list minimum child))))
+           (puthash suffix-id
+                    (vector (vector child (list :reference suffix-id)) []) store)
+           (puthash id
+                    (vector (vconcat (append (append prefix nil)
+                                             (list (list :reference suffix-id)))))
+                    store)
+           (setq following (1+ suffix-id))))
+       (cons (list :reference id) following)))
+    (_ (error "Unknown grammar node %S" node))))
+
+(defun nl-llm-grammar--compile-sequence (sequence store next-id names)
+  "Compile SEQUENCE and return (SYMBOLS . NEXT-ID)."
+  (let ((symbols nil) (next next-id))
+    (dolist (node sequence)
+      (let ((compiled (nl-llm-grammar--compile-node node store next names)))
+        (setq symbols (append symbols (list (car compiled)))
+              next (cdr compiled))))
+    (cons (vconcat symbols) next)))
+
+(defun nl-llm-grammar--nullable-p (rule nullable)
+  "Return non-nil if RULE can derive empty using NULLABLE."
+  (let ((alts (append rule nil)) (found nil))
+    (while (and alts (not found))
+      (let ((symbols (append (car alts) nil)) (empty t))
+        (while (and symbols empty)
+          (let ((symbol (car symbols)))
+            (if (eq (car-safe symbol) :reference)
+                (unless (aref nullable (cadr symbol)) (setq empty nil))
+              (setq empty nil)))
+          (setq symbols (cdr symbols)))
+        (when empty (setq found t)))
+      (setq alts (cdr alts)))
+    found))
+
+(defun nl-llm-grammar--visit-left-recursion
+    (rule-id rules nullable visiting visited depth)
+  "Visit RULE-ID and signal when it participates in left recursion."
+  (when (> depth 256) (error "Grammar rules exceed recursion limit"))
+  (when (aref visiting rule-id) (error "Left recursion detected"))
+  (unless (aref visited rule-id)
+    (aset visiting rule-id t)
+    (dolist (alternative (append (aref rules rule-id) nil))
+      (let ((symbols (append alternative nil)) (leading t))
+        (while (and symbols leading)
+          (let ((symbol (car symbols)))
+            (if (eq (car-safe symbol) :reference)
+                (progn
+                  (nl-llm-grammar--visit-left-recursion
+                   (cadr symbol) rules nullable visiting visited (1+ depth))
+                  (unless (aref nullable (cadr symbol))
+                    (setq leading nil)))
+              (setq leading nil)))
+          (setq symbols (cdr symbols)))))
+    (aset visiting rule-id nil)
+    (aset visited rule-id t)))
+
+(defun nl-llm-grammar--check-left-recursion (rules)
+  "Reject left-recursive rules in RULES."
+  (let* ((count (length rules))
+         (nullable (make-vector count nil))
+         (visiting (make-vector count nil))
+         (visited (make-vector count nil))
+         (changed t))
+    (while changed
+      (setq changed nil)
+      (dotimes (rule-id count)
+        (when (and (not (aref nullable rule-id))
+                   (nl-llm-grammar--nullable-p (aref rules rule-id) nullable))
+          (aset nullable rule-id t)
+          (setq changed t))))
+    (dotimes (rule-id count)
+      (nl-llm-grammar--visit-left-recursion
+       rule-id rules nullable visiting visited 0))))
+
+(defun nl-llm-grammar-parse (string &optional root)
+  "Parse GBNF STRING and return a grammar object.
+ROOT selects the start rule and defaults to `root'."
+  (unless (stringp string) (error "Grammar must be a string"))
+  (let ((parser (nl-llm-grammar--make-parser :source string :position 0 :depth 0))
+        (definitions nil) (names (make-hash-table :test 'equal)) (index 0))
+    (nl-llm-grammar--space parser t)
+    (while (nl-llm-grammar--peek parser)
+      (let ((name (nl-llm-grammar--parse-name parser)))
+        (when (gethash name names) (error "Duplicate grammar rule '%s'" name))
+        (nl-llm-grammar--space parser nil)
+        (unless (and (= (or (nl-llm-grammar--peek parser) 0) ?:)
+                     (= (or (nl-llm-grammar--peek parser 1) 0) ?:)
+                     (= (or (nl-llm-grammar--peek parser 2) 0) ?=))
+          (error "Expected ::= after grammar rule '%s'" name))
+        (dotimes (_ 3) (nl-llm-grammar--take parser))
+        (nl-llm-grammar--space parser t)
+        (puthash name index names)
+        (push (cons name (nl-llm-grammar--parse-alternatives parser nil))
+              definitions)
+        (setq index (1+ index))
+        (when (and (nl-llm-grammar--peek parser)
+                   (not (memq (nl-llm-grammar--peek parser) '(10 13))))
+          (error "Expected newline or end after grammar rule '%s'" name))
+        (nl-llm-grammar--space parser t)))
+    (setq definitions (nreverse definitions))
+    (unless definitions (error "Grammar has no rules"))
+    (let* ((root-name (or root "root"))
+           (root-id (gethash root-name names))
+           (store (make-hash-table :test 'eql))
+           (next-id (length definitions))
+           (rules nil))
+      (unless root-id (error "Undefined grammar root '%s'" root-name))
+      (dolist (definition definitions)
+        (let ((alternatives nil))
+          (dolist (sequence (cdr definition))
+            (let ((compiled (nl-llm-grammar--compile-sequence
+                             sequence store next-id names)))
+              (push (car compiled) alternatives)
+              (setq next-id (cdr compiled))))
+          (puthash (gethash (car definition) names)
+                   (vconcat (nreverse alternatives)) store)))
+      (setq rules (make-vector next-id nil))
+      (maphash (lambda (id rule) (aset rules id rule)) store)
+      (dotimes (rule-id (length rules))
+        (unless (aref rules rule-id)
+          (error "Undefined grammar rule identifier %d" rule-id)))
+      (nl-llm-grammar--check-left-recursion rules)
+      (nl-llm-grammar--make-grammar
+       :rules rules :root root-id :token-rules nil))))
+
+(defun nl-llm-grammar--position (rule alt index)
+  "Create an immutable grammar position."
+  (vector rule alt index))
+
+(defun nl-llm-grammar--advance (grammar stack)
+  "Expand references at the top of STACK and return terminal stacks."
+  (let ((todo (list stack)) (seen (make-hash-table :test 'equal)) result)
+    (while todo
+      (let* ((candidate (pop todo))
+             (key candidate))
+        (unless (gethash key seen)
+          (puthash key t seen)
+          (if (null candidate)
+              (push nil result)
+            (let* ((position (car (last candidate)))
+                   (rule (aref (nl-llm-grammar--grammar-rules grammar)
+                               (aref position 0)))
+                   (alternative (aref rule (aref position 1)))
+                   (symbol (aref alternative (aref position 2))))
+              (if (eq (car-safe symbol) :reference)
+                  (let* ((base (butlast candidate))
+                         (suffix-index (1+ (aref position 2)))
+                         (suffix (if (< suffix-index (length alternative))
+                                     (append base
+                                             (list (nl-llm-grammar--position
+                                                    (aref position 0)
+                                                    (aref position 1)
+                                                    suffix-index)))
+                                   base))
+                         (target (aref (nl-llm-grammar--grammar-rules grammar)
+                                       (cadr symbol))))
+                    (dotimes (alt-index (length target))
+                      (let ((next-stack
+                             (if (> (length (aref target alt-index)) 0)
+                                 (append suffix
+                                         (list (nl-llm-grammar--position
+                                                (cadr symbol) alt-index 0)))
+                               suffix)))
+                        (push next-stack todo))))
+                (push candidate result)))))))
     (nreverse result)))
 
-;;;###autoload
-(defun nl-llm-grammar-parse (string &optional root)
-  "Parse the literal grammar STRING, selecting ROOT when supplied.
+(defun nl-llm-grammar--matches-char-p (symbol char)
+  "Return non-nil when terminal SYMBOL accepts CHAR."
+  (pcase (car symbol)
+    (:char (= (cadr symbol) char))
+    (:any (and (<= 0 char) (<= char #x10ffff)
+               (not (and (>= char #xd800) (<= char #xdfff)))))
+    (:class
+     (let ((match (nl-llm-grammar--range-match-p (cadr symbol) char)))
+       (if (nth 2 symbol) (not match) match)))
+    (_ nil)))
 
-This first parser stage accepts a single rule whose body is one quoted
-literal.  Subsequent grammar forms are rejected with an error."
-  (unless (stringp string) (error "Grammar must be a string"))
-  (let ((regexp "\\(?:\\`\\|\n\\)[ \t]*\\([A-Za-z0-9-]+\\)[ \t]*::=[ \t]*\"\\(\\(?:\\\\.\\|[^\"\\n]\\)*\\)\"[ \t]*\\(?:#.*\\)?[ \t\r\n]*\\'")
-        name literal)
-    (unless (string-match regexp string)
-      (error "Unsupported or malformed grammar"))
-    (setq name (match-string 1 string)
-          literal (match-string 2 string))
-    (when (and root (not (equal root name)))
-      (error "Unknown grammar root: %s" root))
-    (nl-llm-grammar--make-grammar
-     :literal (vconcat (nl-llm-grammar--decode-literal literal)))))
+(defun nl-llm-grammar--partial-matches-p (symbol pending)
+  "Return non-nil if PENDING can complete to a character matched by SYMBOL."
+  (let* ((length (length pending))
+         (first (aref pending 0))
+         (need (cond ((<= #xc2 first #xdf) 1)
+                     ((<= #xe0 first #xef) 2)
+                     ((<= #xf0 first #xf4) 3)
+                     (t -1)))
+         (value (logand first (cond ((= need 1) #x1f)
+                                    ((= need 2) #x0f)
+                                    ((= need 3) #x07)
+                                    (t 0))))
+         (offset 1))
+    (while (< offset length)
+      (setq value (+ (ash value 6) (logand (aref pending offset) #x3f))
+            offset (1+ offset)))
+    (let* ((remaining (- need (1- length)))
+           (low (ash value (* remaining 6)))
+           (high (+ low (1- (ash 1 (* remaining 6))))))
+      (when (and (= low 0) (= remaining 2)) (setq low #x800))
+      (when (and (= low 0) (= remaining 3)) (setq low #x10000))
+      (pcase (car symbol)
+        (:any t)
+        (:char (and (<= low (cadr symbol)) (<= (cadr symbol) high)))
+        (:class
+         (let ((matches nil) (ranges (cadr symbol)))
+           (while (and ranges (not matches))
+             (when (and (<= (caar ranges) high) (<= low (cdar ranges)))
+               (setq matches t))
+             (setq ranges (cdr ranges)))
+           (if (nth 2 symbol) (not matches) matches)))
+        (_ nil)))))
+
+(defun nl-llm-grammar--stack-accepts-char (grammar stack char)
+  "Advance GRAMMAR STACK after consuming CHAR, or return nil."
+  (if (null stack)
+      nil
+    (let* ((position (car (last stack)))
+           (rule (aref (nl-llm-grammar--grammar-rules grammar)
+                       (aref position 0)))
+           (alternative (aref rule (aref position 1)))
+           (symbol (aref alternative (aref position 2))))
+      (when (nl-llm-grammar--matches-char-p symbol char)
+        (let* ((base (butlast stack))
+               (next-index (1+ (aref position 2)))
+               (next-stack (if (< next-index (length alternative))
+                               (append base
+                                       (list (nl-llm-grammar--position
+                                              (aref position 0) (aref position 1)
+                                              next-index)))
+                             base)))
+          (nl-llm-grammar--advance grammar next-stack))))))
 
 (defun nl-llm-grammar-start (grammar)
   "Create an initial matching state for GRAMMAR."
-  (unless (nl-llm-grammar--grammar-p grammar)
-    (error "Not a parsed grammar"))
-  (nl-llm-grammar--make-state :grammar grammar :index 0 :pending ""))
+  (unless (nl-llm-grammar--grammar-p grammar) (error "Not a parsed grammar"))
+  (let ((root (nl-llm-grammar--grammar-root grammar)) stacks)
+    (dotimes (alt-index
+              (length (aref (nl-llm-grammar--grammar-rules grammar) root)))
+      (let* ((alternative
+              (aref (aref (nl-llm-grammar--grammar-rules grammar) root) alt-index))
+             (stack (if (> (length alternative) 0)
+                        (list (nl-llm-grammar--position root alt-index 0)) nil)))
+        (setq stacks (append stacks (nl-llm-grammar--advance grammar stack)))))
+    (nl-llm-grammar--make-state :grammar grammar :stacks stacks :pending "")))
 
 (defun nl-llm-grammar--utf8-decode (bytes)
   "Return (CHARS . PENDING) for unibyte UTF-8 BYTES.
@@ -104,35 +611,42 @@ Signal an error for malformed UTF-8."
 (defun nl-llm-grammar-accept (state piece)
   "Return a new state after accepting unibyte UTF-8 PIECE in STATE."
   (unless (nl-llm-grammar--state-p state) (error "Not a grammar state"))
-  (let* ((raw (concat (nl-llm-grammar--state-pending state) piece))
-         (decoded (nl-llm-grammar--utf8-decode raw))
+  (unless (and (stringp piece) (not (multibyte-string-p piece)))
+    (error "Grammar pieces must be unibyte UTF-8 strings"))
+  (let* ((decoded (nl-llm-grammar--utf8-decode
+                   (concat (nl-llm-grammar--state-pending state) piece)))
          (chars (car decoded))
-         (pending (cdr decoded))
+         (pending (or (cdr decoded) ""))
          (grammar (nl-llm-grammar--state-grammar state))
-         (literal (nl-llm-grammar--grammar-literal grammar))
-         (index (nl-llm-grammar--state-index state)))
+         (stacks (nl-llm-grammar--state-stacks state)))
     (dolist (char chars)
-      (unless (and (< index (length literal)) (= char (aref literal index)))
-        (error "Piece is not accepted by grammar"))
-      (setq index (1+ index)))
-    (when (and pending
-               (or (>= index (length literal))
-                   (not (string-prefix-p
-                         pending
-                         (let ((encoded (encode-coding-string
-                                         (char-to-string (aref literal index))
-                                         'utf-8 t)))
-                           encoded)))))
+      (let (next)
+        (dolist (stack stacks)
+          (setq next (nconc next
+                            (nl-llm-grammar--stack-accepts-char
+                             grammar stack char))))
+        (unless next (error "Piece is not accepted by grammar"))
+        (setq stacks (delete-dups next))))
+    (when (and (> (length pending) 0)
+               (not (cl-some
+                     (lambda (stack)
+                       (and stack
+                            (nl-llm-grammar--partial-matches-p
+                             (aref (aref
+                                    (aref (nl-llm-grammar--grammar-rules grammar)
+                                          (aref (car (last stack)) 0))
+                                    (aref (car (last stack)) 1))
+                                   (aref (car (last stack)) 2))
+                             pending)))
+                     stacks)))
       (error "Incomplete UTF-8 cannot complete grammar character"))
-    (nl-llm-grammar--make-state :grammar grammar :index index
-                                :pending (or pending ""))))
+    (nl-llm-grammar--make-state :grammar grammar :stacks stacks :pending pending)))
 
 (defun nl-llm-grammar-allowed (state pieces)
   "Return a bool-vector showing which PIECES can follow STATE."
   (unless (and (vectorp pieces) (not (stringp pieces)))
     (error "PIECES must be a vector"))
-  (let ((allowed (make-bool-vector (length pieces) nil))
-        (index 0))
+  (let ((allowed (make-bool-vector (length pieces) nil)) (index 0))
     (while (< index (length pieces))
       (condition-case nil
           (progn (nl-llm-grammar-accept state (aref pieces index))
@@ -144,10 +658,8 @@ Signal an error for malformed UTF-8."
 (defun nl-llm-grammar-done-p (state)
   "Return non-nil when STATE has accepted the complete grammar."
   (and (nl-llm-grammar--state-p state)
-       (string-empty-p (nl-llm-grammar--state-pending state))
-       (= (nl-llm-grammar--state-index state)
-          (length (nl-llm-grammar--grammar-literal
-                   (nl-llm-grammar--state-grammar state))))))
+       (equal (nl-llm-grammar--state-pending state) "")
+       (memq nil (nl-llm-grammar--state-stacks state))))
 
 (provide 'nl-llm-grammar)
 ;;; nl-llm-grammar.el ends here

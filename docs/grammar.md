@@ -19,9 +19,8 @@ parser test and matcher test both pass in this build.
 
 ## Remaining work
 
-- Expand the GBNF parser and matcher to cover the full b13726 parser and
-  matcher tests, including classes, any-character, recursion, repetition,
-  token references, lazy trigger patterns, and partial UTF-8.
+- Finish the exact GBNF parser and matcher behavior, including b13726 error
+  cases, any-character, token ID matching, and lazy trigger patterns.
 - Implement the JSON Schema converter and match the full reference test file,
   including its regex subset, formats, references, and schema combinators.
 - Add reference-generated fixtures, at least 1,000 randomized differential
