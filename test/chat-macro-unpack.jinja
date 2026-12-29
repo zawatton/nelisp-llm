@@ -1,0 +1,1 @@
+{% macro add(a, b, c=0) %}{{ a + b + c }}{% endmacro %}{{ add(*[1, 2]) }}|{{ add(1, **{"b": 2, "c": 3}) }}|{{ add(*xs, **kw) }}

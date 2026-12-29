@@ -205,13 +205,22 @@
       (list source nil))))
 
 (defun nl-llm-jinja--parse-argument (source)
-  "Compile positional or keyword argument SOURCE."
-  (if (string-match
-       "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
-       source)
-      (list 'kw (match-string 1 source)
-            (nl-llm-jinja--parse-argument-value (match-string 2 source)))
-    (nl-llm-jinja--parse-argument-value source)))
+  "Compile positional, keyword, or unpacked argument SOURCE."
+  (cond
+   ((string-prefix-p "**" (string-trim-left source))
+    (list 'kw-unpack
+          (nl-llm-jinja--parse-argument-value
+           (substring (string-trim-left source) 2))))
+   ((string-prefix-p "*" (string-trim-left source))
+    (list 'unpack
+          (nl-llm-jinja--parse-argument-value
+           (substring (string-trim-left source) 1))))
+   ((string-match
+     "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
+     source)
+    (list 'kw (match-string 1 source)
+          (nl-llm-jinja--parse-argument-value (match-string 2 source))))
+   (t (nl-llm-jinja--parse-argument-value source))))
 
 (defun nl-llm-jinja--parse-argument-value (source)
   "Compile an argument SOURCE, including tuple literals."
@@ -1081,6 +1090,36 @@
       (setq position (1+ position)))
     (apply #'concat (nreverse output))))
 
+(defun nl-llm-jinja--eval-call-arguments (arguments vars)
+  "Evaluate call ARGUMENTS in VARS, expanding `*' and `**' forms."
+  (let (result)
+    (dolist (argument arguments)
+      (pcase (car-safe argument)
+        ('unpack
+         (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
+           (setq result
+                 (nconc result
+                        (cond ((vectorp value) (append value nil))
+                              ((listp value) value)
+                              (t (error "Jinja * argument requires a sequence")))))))
+        ('kw-unpack
+         (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
+           (cond
+            ((hash-table-p value)
+             (maphash (lambda (key item)
+                        (unless (stringp key)
+                          (error "Jinja ** argument keys must be strings"))
+                        (setq result (nconc result (list (cons key item))))) value))
+            ((listp value)
+             (dolist (pair value)
+               (unless (and (consp pair) (stringp (car pair)))
+                 (error "Jinja ** argument must be a string-keyed mapping"))
+               (setq result (nconc result (list pair)))))
+            (t (error "Jinja ** argument requires a mapping")))))
+        (_ (setq result
+                 (nconc result (list (nl-llm-jinja--eval argument vars)))))))
+    result))
+
 (defun nl-llm-jinja--apply-macro (macro arguments)
   "Apply compiled MACRO to evaluated ARGUMENTS and return its output."
   (let* ((params (nth 1 macro))
@@ -1169,9 +1208,8 @@
                                      (if (vectorp value) (aref value index)
                                        (nth index value))) indices)))))))
     ('call
-     (let* ((arguments (mapcar (lambda (argument)
-                                 (nl-llm-jinja--eval argument vars))
-                               (nth 2 expression)))
+     (let* ((arguments (nl-llm-jinja--eval-call-arguments
+                        (nth 2 expression) vars))
             (callee (nl-llm-jinja--lookup (cadr expression) vars)))
        (if (and (consp callee) (eq (car callee) 'nl-llm-jinja-macro))
            (nl-llm-jinja--apply-macro callee arguments)
@@ -1208,9 +1246,8 @@
     ('method
      (let* ((value (nl-llm-jinja--eval (nth 1 expression) vars))
             (name (nth 2 expression))
-            (arguments (mapcar (lambda (argument)
-                                 (nl-llm-jinja--eval argument vars))
-                               (nth 3 expression))))
+            (arguments (nl-llm-jinja--eval-call-arguments
+                        (nth 3 expression) vars)))
        (if (not (stringp value))
            (cond
             ((or (hash-table-p value)
