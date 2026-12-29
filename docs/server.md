@@ -149,6 +149,9 @@ fields. Two deterministic tests cover generated and zero-token responses. Its
 JSON shape follows a captured b13726 response; random IDs and model-derived
 generation/timing behavior have not been compared exactly yet. Messages
 streaming and tool use are still open.
+The `/completions` and `/chat/completions` aliases route to the legacy
+completion and chat handlers, respectively; the OpenAI client and API-key
+header Python tests cover those paths.
 
 ## Blocked reference work
 
@@ -224,6 +227,10 @@ cases passed:
 
 - `unit/test_basic.py::test_server_start_simple` (HTTP health startup)
 - `unit/test_security.py::test_access_public_endpoint` (public health with API key configured)
+- `unit/test_security.py::test_incorrect_api_key` (both absent and invalid key cases)
+- `unit/test_security.py::test_correct_api_key` (legacy `/completions` alias)
+- `unit/test_security.py::test_correct_api_key_anthropic_header` (`X-Api-Key`)
+- `unit/test_security.py::test_openai_library_correct_api_key` (legacy `/chat/completions` alias)
 
 The remaining Python tests were not run. Generation, sampling, streaming,
 embeddings, tools, audio, model props, router, LoRA, metrics, real slot cache,

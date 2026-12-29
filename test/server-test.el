@@ -490,6 +490,25 @@
     (should (= (car route) 200))
     (should (equal (plist-get (aref (plist-get (cadr route) :choices) 0) :finish_reason) "stop"))))
 
+(ert-deftest nl-llm-server-legacy-completions-alias ()
+  (let ((nl-llm-server-backend (nl-llm-server-test-backend))
+        (nl-llm-server-api-key "fixture-key"))
+    (let ((route (nl-llm-server--route
+                  "POST" "/completions" '(:prompt "hello")
+                  '(("Authorization" . "Bearer fixture-key")))))
+      (should (= (car route) 200))
+      (should (stringp (plist-get (cadr route) :content))))))
+
+(ert-deftest nl-llm-server-legacy-chat-completions-alias ()
+  (let ((nl-llm-server-backend (nl-llm-server-test-backend))
+        (nl-llm-server-api-key "fixture-key"))
+    (let ((route (nl-llm-server--route
+                  "POST" "/chat/completions" '(:messages nil)
+                  '(("Authorization" . "Bearer fixture-key")))))
+      (should (= (car route) 200))
+      (should (equal (plist-get (cadr route) :object) "chat.completion"))
+      (should (= (length (plist-get (cadr route) :choices)) 1)))))
+
 (ert-deftest nl-llm-server-idle-connection-timeout ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-connection-timeout 0.05)

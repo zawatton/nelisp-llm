@@ -1059,6 +1059,9 @@ This exercises the save file protocol without pretending to contain KV data."
                  (if (string-prefix-p nl-llm-server-path-prefix path)
                      (substring path (length nl-llm-server-path-prefix))
                    "/__path_prefix_mismatch__")))
+         (path (cond ((equal path "/completions") "/completion")
+                     ((equal path "/chat/completions") "/v1/chat/completions")
+                     (t path)))
          (messages-error
           (and (equal method "POST")
                (member path '("/v1/chat/completions" "/v1/messages"
