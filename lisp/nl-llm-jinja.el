@@ -340,6 +340,16 @@
      (let ((string (downcase (nl-llm-jinja--string value))))
        (if (string-empty-p string) string
          (concat (upcase (substring string 0 1)) (substring string 1)))))
+    ("title"
+     (let ((start-word t))
+       (mapconcat
+        (lambda (character)
+          (let ((text (char-to-string character)))
+            (if (memq character '(32 9 10 13))
+                (progn (setq start-word t) text)
+              (prog1 (if start-word (upcase text) text)
+                (setq start-word nil)))))
+        (string-to-list (downcase (nl-llm-jinja--string value))) "")))
     ((or "length" "count")
      (cond ((stringp value) (length value))
            ((or (vectorp value) (listp value)) (length value))
