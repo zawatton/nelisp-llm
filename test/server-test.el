@@ -2562,6 +2562,58 @@
           (should (string-match-p "from-http" (cadr replay))))
       (nl-llm-server-stop))))
 
+(ert-deftest nl-llm-server-client-disconnect-keeps-conversation-job-resumable ()
+  (let* ((client nil)
+         (poll-count 0)
+         (conversation-id "disconnect::model/with/slash")
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params callback) (vector callback))))
+         (backend (plist-put backend :generate-poll
+                             (lambda (job)
+                               (setq poll-count (1+ poll-count))
+                               (if (process-live-p client)
+                                   nil
+                                 (funcall (aref job 0) 120 "after-disconnect" nil)
+                                 (list :stop-reason "limit" :predicted-ms 0.0)))))
+         (server (nl-llm-server-start 0 backend))
+         (port (process-contact server :service))
+         (body "{\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}")
+         (close-timer nil)
+         (replay nil))
+    (unwind-protect
+        (progn
+          (setq client (make-network-process
+                        :name "nl-llm-server-stream-disconnect"
+                        :host "127.0.0.1" :service port :coding 'binary :noquery t))
+          (setq close-timer (run-at-time 0.03 nil #'delete-process client))
+          (process-send-string
+           client (format (concat "POST /v1/chat/completions HTTP/1.1\r\n"
+                                  "Host: 127.0.0.1:%d\r\n"
+                                  "X-Conversation-Id: %s\r\n"
+                                  "Content-Type: application/json\r\n"
+                                  "Content-Length: %d\r\n\r\n%s")
+                          port conversation-id (string-bytes body) body))
+          (let ((deadline (+ (float-time) 2)))
+            (while (and (< (float-time) deadline)
+                        (or (process-live-p client)
+                            (null (plist-get
+                                   (gethash conversation-id
+                                            nl-llm-server-stream-sessions)
+                                   :completed-at))))
+              (accept-process-output nil 0.02)))
+          (should-not (process-live-p client))
+          (should (> poll-count 1))
+          (setq replay
+                (nl-llm-server-test--http-request
+                 port (list :method "GET"
+                            :path (concat "/v1/stream?conv_id="
+                                          "disconnect%3A%3Amodel%2Fwith%2Fslash&from=0"))))
+          (should (= (car replay) 200))
+          (should (string-match-p "after-disconnect" (cadr replay))))
+      (when (timerp close-timer) (cancel-timer close-timer))
+      (when (process-live-p client) (delete-process client))
+      (nl-llm-server-stop))))
+
 (ert-deftest nl-llm-server-async-backend-serves-peer-during-generation ()
   (let* ((job-id 0)
          (second-finished nil)

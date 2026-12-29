@@ -433,11 +433,11 @@ cases above.
   `test_rerank_skips_prompt_cache`'s KV-cache log assertions remain unverified:
   the test backend has no model template or KV cache. The real-score assertions
   in `test_rerank` and `test_rerank_tei_format` also need the model ranker.
-- Finish live resumable streaming: keep generation alive after a client
-  disconnect, stream newly appended bytes to attached readers, cancel only on
-  `DELETE`, and expire sessions at the reference TTL. Completed-session replay
-  and eviction exist; the named failing cases are disconnect during an active
-  generation and reattaching before generation completes.
+- Finish live resumable streaming: generation with a conversation ID now
+  continues after its client disconnects, and `DELETE` cancels the async job.
+  Completed streams replay, and completed sessions expire at the reference
+  TTL. The remaining failing case is attaching with `GET /v1/stream` before
+  generation completes: it must stay open and relay newly appended bytes.
 - Match the remaining OpenAI and Anthropic SSE fields byte-for-byte, including
   generated IDs, tool and stop metadata, and model-derived usage/timings.
 - Implement real KV cache serialization and live queue state in the model
