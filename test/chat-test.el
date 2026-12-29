@@ -40,7 +40,7 @@
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length"
-                  "if" "for" "range" "defined" "tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
+                  "if" "for" "range" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "join" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "replace" "capitalize"
                   "title" "abs" "int" "float" "safe" "min" "max"
@@ -64,6 +64,7 @@
                        ((equal case "tests")
                         '(("nil" . nil) ("amount" . 8) ("label" . "ok")
                           ("yes" . t) ("no" . :false)))
+                       ((equal case "string-tests") nil)
                        ((equal case "parity") nil)
                        ((equal case "divisibleby") nil)
                        ((equal case "equality-tests") nil)
