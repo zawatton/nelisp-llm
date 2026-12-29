@@ -225,6 +225,45 @@ This exercises the save file protocol without pretending to contain KV data."
               :model "test-model" :choices (vector (list :index 0 :message (list :role "assistant" :content text)
                                                           :finish_reason "stop")) :usage usage))))))
 
+(defun nl-llm-server--messages (body)
+  "Create a non-streaming Anthropic style message for BODY."
+  (let* ((messages (plist-get body :messages))
+         (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
+         (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
+         (pieces nil) (count 0)
+         (result (funcall (plist-get nl-llm-server-backend :generate)
+                          ids
+                          (list :n_predict (or (plist-get body :max_tokens) 128)
+                                :temperature (plist-get body :temperature)
+                                :stop (plist-get body :stop_sequences))
+                          (lambda (_id piece _prob)
+                            (push piece pieces)
+                            (setq count (1+ count)))))
+         (info (funcall (plist-get nl-llm-server-backend :model-info)))
+         (text (apply #'concat (nreverse pieces)))
+         (stop-reason (if (equal (plist-get result :stop-reason) "stop")
+                          "end_turn" "max_tokens")))
+    (list :id "msg-test" :type "message" :role "assistant"
+          :model (plist-get info :id)
+          :content (if (string-empty-p text) []
+                       (vector (list :type "text" :text text)))
+          :stop_reason stop-reason :stop_sequence nil
+          :usage (list :cache_read_input_tokens 0
+                       :input_tokens (length ids) :output_tokens count)
+          :timings (let ((prompt-ms (or (plist-get result :prompt-ms) 0.0))
+                         (predicted-ms (or (plist-get result :predicted-ms) 0.0)))
+                     (list :cache_n 0 :prompt_n (length ids)
+                           :prompt_ms prompt-ms
+                           :prompt_per_token_ms (if (> (length ids) 0)
+                                                    (/ prompt-ms (length ids)) 0.0)
+                           :prompt_per_second (if (> prompt-ms 0)
+                                                  (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                           :predicted_n count :predicted_ms predicted-ms
+                           :predicted_per_token_ms (if (> count 0)
+                                                       (/ predicted-ms count) 0.0)
+                           :predicted_per_second (if (> predicted-ms 0)
+                                                     (/ (* 1000.0 count) predicted-ms) 0.0))))))
+
 (defun nl-llm-server--route (method target body headers)
   "Return (STATUS OBJECT CONTENT-TYPE) for one request."
   (let* ((query-start (string-match "?" target))
@@ -354,7 +393,7 @@ This exercises the save file protocol without pretending to contain KV data."
            (not (plist-member body :messages)))
       (list 500 (list :error (list :code 500 :message "'messages' is required"
                                    :type "server_error")) nil))
-     ((equal path "/v1/messages") (list 200 (list :id "msg-test" :type "message" :role "assistant" :model "test-model" :content [] :stop_reason "end_turn" :usage (list :input_tokens 0 :output_tokens 0)) nil))
+     ((equal path "/v1/messages") (list 200 (nl-llm-server--messages body) nil))
      ((equal path "/infill")
       (let ((infill (plist-get nl-llm-server-backend :infill)))
         (if infill

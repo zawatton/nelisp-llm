@@ -92,7 +92,12 @@ configured. Enabled save/restore/erase, busy-state reporting, and slot queue
 behavior remain unimplemented.
 There is no queue, client-disconnect
 cancellation, timeout policy, unix socket, or router/preset management. The
-`/v1/messages` response is placeholder output.
+`/v1/messages` non-streaming route now renders the input, calls the injected
+generator, returns generated text blocks, token usage, stop reason, and timing
+fields. Two deterministic tests cover generated and zero-token responses. Its
+JSON shape follows a captured b13726 response; random IDs and model-derived
+generation/timing behavior have not been compared exactly yet. Messages
+streaming and tool use are still open.
 
 ## Blocked reference work
 
@@ -112,7 +117,7 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run 36 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 38 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

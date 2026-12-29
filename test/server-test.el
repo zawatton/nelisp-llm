@@ -75,6 +75,31 @@
     (should (equal (nth 0 request) "POST"))
     (should (equal (nth 4 request) "ok"))))
 
+(ert-deftest nl-llm-server-messages-generates-content-and-usage ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/messages"
+                 '(:messages ((:role "user" :content "hello"))) nil))
+         (payload (nth 1 route)))
+    (should (= (car route) 200))
+    (should (equal (plist-get payload :type) "message"))
+    (should (equal (plist-get payload :model) "test-model"))
+    (should (equal (plist-get (aref (plist-get payload :content) 0) :text)
+                   "ok"))
+    (should (= (plist-get (plist-get payload :usage) :output_tokens) 2))
+    (should (> (plist-get (plist-get payload :usage) :input_tokens) 0))))
+
+(ert-deftest nl-llm-server-messages-zero-token-response ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/messages"
+                 '(:max_tokens 0 :messages ((:role "user" :content "hello"))) nil))
+         (payload (nth 1 route)))
+    (should (= (car route) 200))
+    (should (equal (plist-get payload :content) []))
+    (should (equal (plist-get payload :stop_reason) "max_tokens"))
+    (should (= (plist-get (plist-get payload :usage) :output_tokens) 0))))
+
 (ert-deftest nl-llm-server-http-invalid-framing ()
   (dolist (wire '("POST / HTTP/1.1\r\nContent-Length: nope\r\n\r\n"
                   "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n"
