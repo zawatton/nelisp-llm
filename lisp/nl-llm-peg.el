@@ -443,6 +443,9 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
        (let* ((child (nl-llm-peg--grammar-expression (car args)))
               (name (nl-llm-peg--grammar-rule-name (cadr args)))
               (schema (nth 2 args))
+              (alternatives (or (and (plist-member schema :oneOf)
+                                     (plist-get schema :oneOf))
+                                (plist-get schema :anyOf)))
               (constant (plist-member schema :const))
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
@@ -456,6 +459,15 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                     type))
               (expression
                (cond
+                (alternatives
+                 (mapconcat
+                  #'identity
+                  (cl-loop for branch in alternatives for index from 0
+                           collect
+                           (nl-llm-peg--grammar-expression
+                            (nl-llm-peg-schema
+                             (car args) (format "%s-%d" (cadr args) index) branch)))
+                  " | "))
                 (constant
                  (nl-llm-peg--grammar-quote (json-serialize (plist-get schema :const))))
                 (enum-present
@@ -475,7 +487,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                 ((equal type "object") "object")
                 (t child))))
          (cond
-          ((or constant enum-present type-list (equal type "object"))
+          ((or alternatives constant enum-present type-list (equal type "object"))
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)
              (push (cons name (cons :raw expression))

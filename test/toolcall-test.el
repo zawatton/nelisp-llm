@@ -145,7 +145,9 @@
                  ("type-null" . (:type "null"))
                  ("type-object" . (:type "object"))
                  ("type-array" . (:type "array"))
-                 ("type-union" . (:type ("string" "null")))))
+                 ("type-union" . (:type ("string" "null")))
+                 ("anyof-const" . (:anyOf ((:const "ready") (:const "wait"))))
+                 ("oneof-const" . (:oneOf ((:const "ready") (:const "wait"))))))
         (count 0) (mismatches 0))
     (with-temp-buffer
       (insert-file-contents "test/fixtures/llama-b13726-schema-grammar.tsv")
@@ -169,7 +171,7 @@
             (princ (format "schema GBNF mismatch %s: %s / %s\n"
                            (car fields) reference-line actual-line))))
         (forward-line 1)))
-    (and (= count 10) (= mismatches 0))))
+    (and (= count 12) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -678,7 +680,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type GBNF fixture (10 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (12 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))

@@ -25,6 +25,8 @@ int main() {
         {"type-object", R"({"type":"object"})"},
         {"type-array", R"({"type":"array"})"},
         {"type-union", R"({"type":["string","null"]})"},
+        {"anyof-const", R"({"anyOf":[{"const":"ready"},{"const":"wait"}]})"},
+        {"oneof-const", R"({"oneOf":[{"const":"ready"},{"const":"wait"}]})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);
