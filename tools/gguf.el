@@ -1126,10 +1126,10 @@ config families with a SentencePiece tokenizer.model."
     (setq records (nl-llm-gguf-cli--hf-add records "general.quantization_version" 4 2))
     (when (member family '("llama" "mistral"))
       (let ((value (gethash "add_prefix_space" tokenizer-config :missing)))
-        (unless (eq value :missing)
+        (unless (memq value '(:missing :null))
           (setq records
                 (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7
-                                         (not (eq value :false)))))))
+                                         (nl-llm-gguf-cli--hf-truthy value))))))
     (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.model" 8 "llama")
           records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.pre" 8 "default")
           records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.tokens" 9 (cons 8 tokens))

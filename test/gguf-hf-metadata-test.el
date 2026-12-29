@@ -21,6 +21,7 @@
                    "llama-special-flags" "llama-special-flags-nonbool" "llama-special-ids"
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"
                    "llama-prefix-space-true" "llama-prefix-space-false"
+                   "llama-prefix-space-null" "llama-prefix-space-zero" "llama-prefix-space-empty-array"
                    "llama-rope-aliases"
                    "mistral" "qwen2" "qwen2-pooling" "qwen2-pooling-null-path"
                    "qwen3" "qwen3-embedding-config" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
