@@ -29,6 +29,7 @@ when omitted.  The returned parser is immutable and safe to reuse."
                                 (string-match-p "<|tool_call_begin|>" template-text))
                            'kimi-k2)
                           ((string-match-p "<|tool_call_start|>" template-text) 'lfm2)
+                          ((string-match-p "<|ifm|im_start|>" template-text) 'k2-horizon)
                           ((string-match-p "<|content_invoke_tool_json|>" template-text) 'inkling)
                           ((and (string-match-p "<|role_sep|>" template-text)
                                 (string-match-p "<|message_sep|>" template-text)
@@ -431,6 +432,73 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                     (args-start (1- (match-end 0))))
                 (push (nl-llm-toolcall--call "" name (substring fragment args-start)) calls)
                 (push (cons at (length text)) spans)))))))
+    (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--k2-xml-value (parser name key raw)
+  "Decode K2 Horizon XML argument RAW using the declared schema for NAME."
+  (let* ((schema (nl-llm-toolcall--schema-for parser name))
+         (properties (plist-get schema :properties))
+         (property (plist-get properties (intern (concat ":" key))))
+         (type (plist-get property :type))
+         (types (if (listp type) type (and type (list type))))
+         (raw (string-trim raw)))
+    (if (member "string" types)
+        raw
+      (condition-case nil (nl-llm-toolcall--json-read raw) (error raw)))))
+
+(defun nl-llm-toolcall--scan-k2-horizon (parser text partial)
+  "Scan K2 Horizon XML and JSON tool sections in TEXT."
+  (let ((cursor 0) (section-open "<ifm|tool_calls>")
+        (section-close "</ifm|tool_calls>")
+        (call-open "<ifm|tool_call>") (call-close "</ifm|tool_call>") calls spans)
+    (while (string-match (regexp-quote section-open) text cursor)
+      (let* ((section-start (match-beginning 0))
+             (body-start (match-end 0))
+             (section-end (string-match (regexp-quote section-close) text body-start)))
+        (if (null section-end)
+            (setq cursor (length text))
+          (let ((search body-start))
+            (while (string-match (regexp-quote call-open) text search)
+              (let* ((body-start (match-end 0))
+                     (call-end (string-match (regexp-quote call-close) text body-start)))
+                (if (or (null call-end) (>= call-end section-end))
+                    (setq search section-end)
+                  (let* ((raw (string-trim (substring text body-start call-end)))
+                         (json-p (and (> (length raw) 0) (= (aref raw 0) ?{)))
+                         (object (and json-p (nl-llm-toolcall--json-read raw)))
+                         (name (if json-p (and (listp object) (plist-get object :name))
+                                 (car (split-string raw "\n"))))
+                         (arguments
+                          (if json-p
+                              (and (listp object) (plist-get object :arguments))
+                            (let ((at 0) result)
+                              (while (string-match (regexp-quote "<ifm|arg_key>") raw at)
+                                (let* ((key-start (match-end 0))
+                                       (key-end (string-match (regexp-quote "</ifm|arg_key>") raw key-start))
+                                       (value-tag (and key-end
+                                                       (string-match (regexp-quote "<ifm|arg_value>") raw key-end)))
+                                       (value-start (and value-tag (match-end 0)))
+                                       (value-end (and value-start
+                                                       (string-match (regexp-quote "</ifm|arg_value>") raw value-start))))
+                                  (if (null value-end)
+                                      (setq at (length raw))
+                                    (let ((key (string-trim (substring raw key-start key-end)))
+                                          (value (substring raw value-start value-end)))
+                                      (setq result
+                                            (append result
+                                                    (list (intern (concat ":" key))
+                                                          (nl-llm-toolcall--k2-xml-value
+                                                           parser name key value))))
+                                      (setq at (+ value-end (length "</ifm|arg_value>")))))))
+                              result))))
+                    (when (and (stringp name)
+                               (or (not json-p)
+                                   (and (listp object) (plist-member object :arguments))))
+                      (push (nl-llm-toolcall--call nil (string-trim name) arguments) calls))
+                    (setq search (+ call-end (length call-close)))))))
+            (when (or calls (not partial))
+              (push (cons section-start (+ section-end (length section-close))) spans))
+            (setq cursor (+ section-end (length section-close)))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--scan-inkling (text &optional partial parallel)
@@ -875,6 +943,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('gigachat-v3 "<|message_sep|>\\n\\nfunction call<|role_sep|>\\n")
                       ('apertus "<|tools_prefix|>")
                       ('inkling "<|content_invoke_tool_json|>")
+                      ('k2-horizon "<ifm|tool_calls>")
                       ('harmony (concat "<|assistant[^|]*to=[^|]*\\|"
                                         "<|start|>assistant[^<]*to=functions\\.[^<]*\\|"
                                         "<|channel|>[^<]*to=functions\\.[^<]*\\|"
@@ -914,6 +983,8 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                            (let ((json-start (string-match "{" text end)))
                              (and json-start
                                   (nl-llm-toolcall--find-end text json-start ?{ ?}))))
+                          ((eq format 'k2-horizon)
+                           (string-match (regexp-quote "</ifm|tool_calls>") text end))
                           ((string-prefix-p "<|assistant" (match-string 0 text))
                            (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\)|>" text end))
                           ((and (eq format 'python) (= (aref (match-string 0 text)
@@ -948,6 +1019,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                        ('gigachat-v3 '("assistant<|role_sep|>\n"
                                        "<|message_sep|>\n\nfunction call<|role_sep|>\n"))
                        ('apertus '("<|assistant_start|>" "<|tools_prefix|>"))
+                       ('k2-horizon '("<ifm|tool_calls>" "<ifm|tool_call>" "<ifm|arg_key>"))
                        ('inkling '("<|message_model|>" "<|content_thinking|>" "<|content_text|>"
                                       "<|content_invoke_tool_json|>" "<|end_message|>"))
                        ('harmony '("<|assistant to="))
@@ -962,6 +1034,9 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       "<|channel|>analysis to=functions."
                       "[TOOL_CALLS]" "[ARGS]" "[CALL_ID]" "[THINK]" "[/THINK]"
                       "<|tool_call_start|>"
+                      "<ifm|tool_calls>" "</ifm|tool_calls>" "<ifm|tool_call>"
+                      "</ifm|tool_call>" "<ifm|arg_key>" "<ifm|arg_value>"
+                      "</ifm|think>" "</ifm|think_fast>" "</ifm|think_faster>"
                       "<|tool_call_end|>" "<|tool_calls_section_begin|>"
                       "<|tool_call_begin|>" "<|tool_call_argument_begin|>"
                       "<|START_TEXT|>" "<|END_TEXT|>"))))
@@ -1038,6 +1113,9 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                  ("<|inner_prefix|>" "<|inner_suffix|>" reasoning)
                  ("<|content_thinking|>" "<|end_message|>" reasoning)
                  ("[THINK]" ("[/THINK]" "[TOOL_CALLS]") reasoning ("[TOOL_CALLS]"))
+                 ("<ifm|think>" ("</ifm|think>" "<ifm|tool_calls>") reasoning ("<ifm|tool_calls>") t)
+                 ("<ifm|think_fast>" ("</ifm|think_fast>" "</ifm|think>" "<ifm|tool_calls>") reasoning ("<ifm|tool_calls>") t)
+                 ("<ifm|think_faster>" ("</ifm|think_faster>" "</ifm|think>" "<ifm|tool_calls>") reasoning ("<ifm|tool_calls>") t)
                  ("<analysis>" "</analysis>" reasoning)
                  ("<mm:think>" "</mm:think>" reasoning)
                  ("<|START_THINKING|>" "<|END_THINKING|>" reasoning)
@@ -1078,7 +1156,11 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
           (if (null start) (setq content (concat content (substring text cursor))
                                  cursor (length text))
             (setq content (concat content (substring text cursor start))
-                  cursor (+ start (length (car pair))) active pair)))))
+                  cursor (+ start (length (car pair))) active pair)
+            (when (nth 4 pair)
+              (while (and (< cursor (length text))
+                          (memq (aref text cursor) '(?\s ?\t ?\r ?\n)))
+                (setq cursor (1+ cursor))))))))
     (list content reasoning)))
 
 (defun nl-llm-toolcall-parse (parser text partial)
@@ -1088,8 +1170,15 @@ markers remain in content until their call can be parsed."
   (unless (nl-llm-toolcall-parser-p parser)
     (signal 'wrong-type-argument (list 'nl-llm-toolcall-parser-p parser)))
   (let* ((decoded (nl-llm-peg--normalize-utf8 text partial))
-         (text (car decoded))
          (format (nl-llm-toolcall-parser-format parser))
+         (text (let ((raw (car decoded)))
+                 (if (and (eq format 'k2-horizon)
+                          (not (string-match-p "<ifm|think\\(?:_fast\\|_faster\\)?\\>" raw)))
+                     (concat "<ifm|think>"
+                             (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
+                                 (concat "\n" raw)
+                               (string-trim-left raw)))
+                   raw)))
          (scanned (cond ((memq format '(tagged qwen3 qwen3-coder))
                         (nl-llm-toolcall--scan-tagged text partial))
                         ((eq format 'dsml)
@@ -1104,6 +1193,9 @@ markers remain in content until their call can be parsed."
                         ((eq format 'minicpm5) (nl-llm-toolcall--scan-minicpm5 parser text partial))
                         ((eq format 'gigachat-v3) (nl-llm-toolcall--scan-gigachat-v3 text partial))
                         ((eq format 'apertus) (nl-llm-toolcall--scan-apertus text partial))
+                        ((and (eq format 'k2-horizon) (nl-llm-toolcall-parser-tools parser)
+                              (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
+                         (nl-llm-toolcall--scan-k2-horizon parser text partial))
                         ((and (eq format 'inkling) (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
                          (nl-llm-toolcall--scan-inkling
@@ -1184,6 +1276,10 @@ markers remain in content until their call can be parsed."
                                (regexp-opt '("<|message_model|>" "<|content_text|>"))
                                "" body t t))
                           without-tools))
+         (without-tools (if (and (eq format 'k2-horizon)
+                                 (string-prefix-p "<|ifm|im_start|>assistant\n" without-tools))
+                            (substring without-tools (length "<|ifm|im_start|>assistant\n"))
+                          without-tools))
          (reason (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
                      (list without-tools "")
                    (nl-llm-toolcall--reasoning without-tools)))
@@ -1212,6 +1308,7 @@ markers remain in content until their call can be parsed."
     ('minicpm5 '("<function" "<param"))
     ('gigachat-v3 '("<|message_sep|>\n\nfunction call<|role_sep|>\n"))
     ('apertus '("<|tools_prefix|>" "<|tools_suffix|>" "<|inner_prefix|>"))
+    ('k2-horizon '("<ifm|tool_calls>" "<ifm|tool_call>"))
     ('inkling '("<|content_invoke_tool_json|>" "<|end_message|>"))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
@@ -1298,6 +1395,19 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                                    " apertus-call (ws " (funcall quote ",")
                                    " ws apertus-call)* ws " (funcall quote "]")
                                    " " (funcall quote "<|tools_suffix|>") "?"))
+                 ('k2-horizon (concat (funcall quote "<ifm|tool_calls>") " ws (k2-call | k2-json-call)+ ws "
+                                     (funcall quote "</ifm|tool_calls>") "\n"
+                                     "k2-call ::= " (funcall quote "<ifm|tool_call>") " name "
+                                     (funcall quote "\n") " k2-arg* "
+                                     (funcall quote "</ifm|tool_call>") "\n"
+                                     "k2-arg ::= " (funcall quote "<ifm|arg_key>") " parameter-name "
+                                     (funcall quote "</ifm|arg_key>") " ws "
+                                     (funcall quote "<ifm|arg_value>") " json-value "
+                                     (funcall quote "</ifm|arg_value>") "\n"
+                                     "k2-json-call ::= " (funcall quote "<ifm|tool_call>{")
+                                     (funcall quote "\\\"name\\\":\\\"") " name "
+                                     (funcall quote "\\\",\\\"arguments\\\":")
+                                     " object " (funcall quote "}</ifm|tool_call>") "\n"))
                  ('inkling (concat "name? " (funcall quote "<|content_invoke_tool_json|>")
                                    " object " (funcall quote "<|end_message|>")))
                  ('qwen3 (concat (funcall quote "<tool_call>") " json-call "
