@@ -215,4 +215,4 @@ for seed, projection in enumerate(("q", "k", "v", "o", "gate", "up", "down")):
                         "--outfile", str(root / f"reference-mistral-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
-print("generated pinned Llama/Mistral LoRA F32/F16/BF16/F64 inputs and multi-pair F32/F16/BF16/Q8_0 outputs")
+print("generated pinned Llama/Mistral/Qwen2/Qwen3/Gemma LoRA, embeddings, norms, sharded pairs, and F32/F16/BF16/Q8_0 outputs")
