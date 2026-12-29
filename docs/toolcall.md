@@ -69,7 +69,7 @@ than writing expected output by hand.
 | 25 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
 | 26 | PEG JSON array with nested object | Pass | Match for complete JSON values |
 | 27 | PEG incomplete JSON object prefix | Pass | Open: JSON PEG reports need-more but does not expose repaired AST nodes |
-| 28 | PEG partial number at end of stream | Pass | Open: numeric token completion is not delayed at an ambiguous prefix |
+| 28 | PEG partial number at end of stream | Pass | Match: 17 generated JSON cases pin ambiguous number prefixes to `need-more` |
 | 29 | PEG single-quoted Python string | Pass | Match for Python keyword-call argument values |
 | 30 | PEG Python `True`, `False`, and `None` | Pass | Match for keyword-call values; full Python grammar is absent |
 | 31 | PEG schema-required object property | Pass | Open: no schema-aware parser |
@@ -123,7 +123,10 @@ NeLisp. Run `test/generate-toolcall-reference-fixture.sh` to regenerate the
 small (< 300 KB combined) outputs from the four b13726 reference test programs
 and the 1,000-case PEG differential fixture. The randomized probe uses seed
 `833697574`; the Lisp test runs each literal, input prefix/mismatch and partial
-flag against the expected status produced by the reference PEG library.
+flag against the expected status produced by the reference PEG library. A
+second fixture contains 17 complete and partial JSON cases generated directly
+from the b13726 PEG library, including malformed `{x` and ambiguous numeric
+prefixes.
 The test binary output was generated from the tag b13726 source archive. The
 initial CMake build needed `LLAMA_BUILD_SERVER=ON` for `test-chat`, which also
 built its `mtmd` dependency.
