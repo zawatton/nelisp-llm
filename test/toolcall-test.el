@@ -634,6 +634,34 @@
       (nl-llm-toolcall-test-check "Command7 reasoning and action removed"
         (and (equal "think" (plist-get result :reasoning))
              (equal "" (plist-get result :content)))))
+    (let* ((cohere (nl-llm-toolcall-parser "Action:\n```json" nil))
+           (text (concat "Action:\n```json\n"
+                         "[{\"tool_name\": \"special_function\", \"parameters\": {\"arg1\": 1}}]\n"
+                         "```") )
+           (result (nl-llm-toolcall-parse cohere text nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "Cohere markdown action block matches test-chat.cpp"
+        (and (eq 'cohere-markdown (nl-llm-toolcall-parser-format cohere))
+             (equal "" (plist-get call :id))
+             (equal "special_function" (plist-get call :name))
+             (= 1 (plist-get (plist-get call :arguments) :arg1))
+             (equal "" (plist-get result :content))))
+      (nl-llm-toolcall-test-check "Cohere markdown trigger and grammar"
+        (and (member "Action:" (nl-llm-toolcall-trigger-words cohere))
+             (string-match-p "cohere-array ::= " (nl-llm-toolcall-grammar cohere))))
+      (let* ((fields (with-temp-buffer
+                       (insert-file-contents "test/fixtures/llama-b13726-cohere-markdown.tsv")
+                       (split-string (buffer-string) "\t")))
+             (expected-arguments (json-parse-string (nth 6 fields) :object-type 'plist
+                                                    :array-type 'list))
+             (actual-arguments (plist-get call :arguments)))
+        (nl-llm-toolcall-test-check "Cohere markdown fields match b13726 fixture"
+          (and (equal "success" (nth 0 fields))
+               (equal (nth 2 fields) (plist-get result :content))
+               (= 1 (string-to-number (nth 3 fields)))
+               (equal (nth 4 fields) (plist-get call :id))
+               (equal (nth 5 fields) (plist-get call :name))
+               (equal expected-arguments actual-arguments)))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
@@ -722,6 +750,8 @@
                         (cons harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>")
                         (cons (nl-llm-toolcall-parser "Command7" '(:format command7))
                               "<|START_ACTION|>[{\"tool_call_id\":\"call_0\",\"tool_name\":\"plan_trip\",\"parameters\":{\"days\":14}}]<|END_ACTION|>")
+                        (cons (nl-llm-toolcall-parser "Action:\n```json" nil)
+                              "Action:\n```json\n[{\"tool_name\":\"special_function\",\"parameters\":{\"arg1\":1}}]\n```")
                         (cons (nl-llm-toolcall-parser "<|tool_call_start|>" nil)
                               (car (split-string
                                     (car (with-temp-buffer

@@ -14,9 +14,6 @@
 (cl-defstruct (nl-llm-toolcall-parser (:constructor nl-llm-toolcall--make-parser))
   template format tools tool-choice parallel-tool-calls reasoning-format)
 
-(defvar nl-llm-toolcall--id-counter 0
-  "Dynamically bound counter used to generate missing call IDs.")
-
 (defun nl-llm-toolcall-parser (template-text plist)
   "Build a tool-call parser for TEMPLATE-TEXT and configuration PLIST.
 PLIST may provide :tools and :format.  Format is inferred from the template
@@ -24,6 +21,9 @@ when omitted.  The returned parser is immutable and safe to reuse."
   (unless (stringp template-text) (signal 'wrong-type-argument (list 'stringp template-text)))
   (let ((format (or (plist-get plist :format)
                     (cond ((string-match-p "<|START_ACTION|>" template-text) 'command7)
+                          ((and (string-match-p "Action:" template-text)
+                                (string-match-p "```json" template-text))
+                           'cohere-markdown)
                           ((string-match-p "｜DSML｜" template-text) 'dsml)
                           ((and (string-match-p "<|tool_calls_section_begin|>" template-text)
                                 (string-match-p "<|tool_call_begin|>" template-text))
@@ -177,9 +177,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
     found))
 
 (defun nl-llm-toolcall--call (id name args)
-  (list :id (or id (format "call_%d" (setq nl-llm-toolcall--id-counter
-                                               (1+ nl-llm-toolcall--id-counter))))
-        :name name :arguments args))
+  (list :id (or id "") :name name :arguments args))
 
 (defun nl-llm-toolcall--json-call (object)
   "Return a normalized tool-call plist for JSON OBJECT, or nil."
@@ -188,7 +186,8 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
            (object (or nested object))
            (fn (or (plist-get object :function) object))
            (name (or (plist-get fn :name) (plist-get object :name)
-                     (plist-get object :tool) (plist-get object :function_name)))
+                     (plist-get object :tool) (plist-get object :tool_name)
+                     (plist-get object :function_name)))
            (args (or (plist-get fn :arguments) (plist-get fn :parameters)
                      (plist-get object :arguments) (plist-get object :parameters)))
            (id (plist-get object :id)))
@@ -250,6 +249,25 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
               (when (or (> (length calls) before) (not partial))
                 (push (cons start span-end) spans)))
             (setq cursor span-end)))))
+    (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--scan-cohere-markdown (text)
+  "Scan Cohere markdown `Action:` JSON blocks in TEXT."
+  (let ((cursor 0) calls spans)
+    (while (string-match "Action:[ \t\r\n]*```json[ \t\r\n]*\\(\\[\\)" text cursor)
+      (let* ((start (match-beginning 0))
+             (json-start (match-beginning 1))
+             (json-end (nl-llm-toolcall--find-end text json-start ?\[ ?\]))
+             (fence (and json-end (string-match "```" text json-end))))
+        (if (null fence)
+            (setq cursor (length text))
+          (let* ((end (+ fence 3))
+                 (found (nl-llm-toolcall--scan-json
+                         (substring text json-start json-end))))
+            (dolist (call (car found))
+              (push call calls)
+              (push (cons start end) spans))
+            (setq cursor end)))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--nested-functions (body)
@@ -661,6 +679,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
   (let ((start nil)
         (open-regex (pcase format
                       ('command7 "<|START_ACTION|>")
+                      ('cohere-markdown "Action:[ \t\r\n]*```json")
                       ('dsml "<｜DSML｜function_calls>")
                       ('lfm2 "<|tool_call_start|>")
                       ('kimi-k2 (concat (regexp-quote "<|tool_calls_section_begin|>")
@@ -680,6 +699,12 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                            (string-match "</｜DSML｜function_calls>" text end))
                           ((string-prefix-p "<|START_ACTION|>" (match-string 0 text))
                            (string-match "<|END_ACTION|>" text end))
+                          ((eq format 'cohere-markdown)
+                           (let ((json-start (string-match "\\[" text end)))
+                             (and json-start
+                                  (let ((json-end (nl-llm-toolcall--find-end
+                                                   text json-start ?\[ ?\])))
+                                    (and json-end (string-match "```" text json-end))))))
                           ((string-prefix-p "<function=" (match-string 0 text))
                            (string-match "</function>" text end))
                           ((string-prefix-p "<|assistant" (match-string 0 text))
@@ -710,6 +735,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       "<mm:think>" "</mm:think>" "<|START_THINKING|>"
                       "<｜DSML｜function_calls>" "</｜DSML｜function_calls>"
                       "<|END_THINKING|>" "<|START_ACTION|>"
+                      "Action:\n```json" "```json"
                       "<|channel|>analysis<|message|>"
                       "[TOOL_CALLS]" "[ARGS]" "[CALL_ID]" "<|tool_call_start|>"
                       "<|tool_call_end|>" "<|tool_calls_section_begin|>"
@@ -786,7 +812,6 @@ markers remain in content until their call can be parsed."
     (signal 'wrong-type-argument (list 'nl-llm-toolcall-parser-p parser)))
   (let* ((decoded (nl-llm-peg--normalize-utf8 text partial))
          (text (car decoded))
-         (nl-llm-toolcall--id-counter 0)
          (format (nl-llm-toolcall-parser-format parser))
          (scanned (cond ((memq format '(tagged qwen3 qwen3-coder))
                         (nl-llm-toolcall--scan-tagged text partial))
@@ -794,6 +819,8 @@ markers remain in content until their call can be parsed."
                          (nl-llm-toolcall--scan-dsml text partial))
                         ((eq format 'command7)
                          (nl-llm-toolcall--scan-command7 text partial))
+                        ((eq format 'cohere-markdown)
+                         (nl-llm-toolcall--scan-cohere-markdown text))
                         ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'lfm2) (nl-llm-toolcall--scan-lfm2 text partial))
                         ((eq format 'kimi-k2) (nl-llm-toolcall--scan-kimi-k2 text partial))
@@ -867,6 +894,7 @@ markers remain in content until their call can be parsed."
     ('qwen3 '("<tool_call>"))
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
+    ('cohere-markdown '("Action:" "```json"))
     ('dsml '("<｜DSML｜function_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
     ('lfm2 '("<|tool_call_start|>" "<|tool_call_end|>"))
     ('kimi-k2 '("<|tool_call_begin|>"))
@@ -933,6 +961,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('command7 (concat (funcall quote "<|START_ACTION|>")
                                     " command7-array "
                                     (funcall quote "<|END_ACTION|>")))
+                 ('cohere-markdown (concat (funcall quote "Action:") " ws "
+                                           (funcall quote "```json") " ws cohere-array ws "
+                                           (funcall quote "```")))
                  ('harmony (concat (funcall quote "<|assistant to=") " name "
                                    (funcall quote "|>") " arguments "
                                    (funcall quote "<|call|>")))
@@ -993,6 +1024,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                 (if (eq format 'command7)
                     (concat "command7-array ::= \"[\" ws command7-call (ws \",\" ws command7-call)* ws \"]\"\n"
                             "command7-call ::= \"{\" ws \"\\\"tool_call_id\\\"\" ws \":\" ws string ws \",\" ws \"\\\"tool_name\\\"\" ws \":\" ws \"\\\"\" name \"\\\"\" ws \",\" ws \"\\\"parameters\\\"\" ws \":\" ws json-value ws \"}\"\n")
+                  (if (eq format 'cohere-markdown)
+                    (concat "cohere-array ::= \"[\" ws cohere-call (ws \",\" ws cohere-call)* ws \"]\"\n"
+                            "cohere-call ::= \"{\" ws \"\\\"tool_name\\\"\" ws \":\" ws \"\\\"\" name \"\\\"\" ws \",\" ws \"\\\"parameters\\\"\" ws \":\" ws object ws \"}\"\n")
                   (if (eq format 'qwen3)
                     (concat "json-call ::= " (funcall quote "{\"name\":")
                             (funcall quote "\"") " name " (funcall quote "\"")
@@ -1004,7 +1038,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                             (funcall quote ">") " json-value "
                             (funcall quote "</parameter>") "\nparameter-name ::= "
                             (mapconcat quote parameter-names " | ") "\n")
-                    "arguments ::= object\n")))))))
+                    "arguments ::= object\n"))))))))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)
