@@ -8,6 +8,9 @@
 (require 'cl-lib)
 (require 'nl-llm-regex)
 
+(defvar nl-llm-schema--root nil
+  "Root schema used to resolve local JSON Schema references.")
+
 (defun nl-llm-schema--get (schema key)
   "Return KEY from alist or hash table SCHEMA."
   (cond
@@ -15,6 +18,27 @@
    ((and (listp schema) (consp (car-safe schema)))
     (cdr (assoc-string key schema)))
    (t nil)))
+
+(defun nl-llm-schema--resolve-ref (reference)
+  "Resolve local REFERENCE against `nl-llm-schema--root'."
+  (unless (and (stringp reference) (string-prefix-p "#/" reference))
+    (error "Only local JSON Schema references are supported"))
+  (let ((target nl-llm-schema--root)
+        (parts (split-string (substring reference 2) "/")))
+    (dolist (part parts)
+      (setq part (replace-regexp-in-string "~1" "/"
+                                           (replace-regexp-in-string "~0" "~" part t t)
+                                           t t))
+      (setq target
+            (cond
+             ((and (listp target) (consp (car-safe target))
+                   (or (symbolp (caar target)) (stringp (caar target))))
+              (nl-llm-schema--get target part))
+             ((and (listp target) (string-match-p "\\`[0-9]+\\'" part))
+              (nth (string-to-number part) target))
+             (t nil))))
+    (unless target (error "Unresolved JSON Schema reference: %s" reference))
+    target))
 
 (defun nl-llm-schema--literal (value)
   "Return VALUE encoded as a JSON string inside a GBNF literal."
@@ -243,10 +267,43 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
       (nl-llm-schema--add-rule rules name
                                (nl-llm-schema--literal
                                 (nl-llm-schema--get schema "const"))))
+     ((nl-llm-schema--get schema "$ref")
+      (let* ((reference (nl-llm-schema--get schema "$ref"))
+             (fragment (car (last (split-string reference "/"))))
+             (ref-name (concat "ref-"
+                               (replace-regexp-in-string "[^A-Za-z0-9-]+" "-"
+                                                         (substring reference 2))))
+             (target (nl-llm-schema--resolve-ref reference)))
+        (let ((target-type (nl-llm-schema--get target "type")))
+          (if (member target-type '("string" "number" "integer" "boolean" "null"))
+              (progn
+                (nl-llm-schema--add-primitive rules target-type)
+                (nl-llm-schema--add-rule rules name target-type))
+            (unless (gethash ref-name rules)
+              (nl-llm-schema--visit target ref-name rules))
+            (nl-llm-schema--add-rule rules name ref-name)))))
      ((nl-llm-schema--get schema "enum")
       (let ((values (nl-llm-schema--get schema "enum")))
         (nl-llm-schema--add-rule
          rules name (concat "(" (mapconcat #'nl-llm-schema--literal values " | ") ")"))))
+     ((nl-llm-schema--get schema "anyOf")
+      (let ((alternatives (nl-llm-schema--get schema "anyOf")) (names nil) (index 0))
+        (dolist (alternative alternatives)
+          (let* ((alt-type (nl-llm-schema--get alternative "type"))
+                 (alt-name (if (member alt-type '("string" "number" "integer"
+                                                  "boolean" "null"))
+                               (progn (nl-llm-schema--add-primitive rules alt-type)
+                                      alt-type)
+                             (if (equal name "root")
+                                 (format "alternative-%d" index)
+                               (format "%s-%d" name index)))))
+            (unless (member alt-type '("string" "number" "integer"
+                                       "boolean" "null"))
+              (nl-llm-schema--visit alternative alt-name rules))
+            (push alt-name names)
+            (setq index (1+ index))))
+        (nl-llm-schema--add-rule rules name
+                                 (mapconcat #'identity (nreverse names) " | "))))
      ((and (listp type) type)
       (let ((names nil) (index 0))
         (dolist (alternative type)
@@ -359,19 +416,22 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (required (mapcar (lambda (key)
                                  (if (symbolp key) (symbol-name key) key)) required))
              (optional-one (and (null required) (= (length properties) 1)))
-             (optional-many (and (> (length properties) (length required))
-                                 (eq (nl-llm-schema--get schema "additionalProperties")
-                                     :false)))
+             (optional-many (> (length properties) (length required)))
              (names nil) (required-rules nil))
         (dolist (property properties)
           (let* ((key (if (symbolp (car property))
                           (symbol-name (car property)) (car property)))
                  (property-schema (cdr property))
-                 (property-type (nl-llm-schema--get property-schema "type"))
-                 (key-rule (concat key "-kv")))
+                 (property-type (or (nl-llm-schema--get property-schema "type")
+                                    (and (or (nl-llm-schema--get property-schema "anyOf")
+                                             (nl-llm-schema--get property-schema "$ref"))
+                                         key)))
+                 (key-rule (if (equal name "root") (concat key "-kv")
+                             (concat name "-" key "-kv"))))
             (unless (and (or (member key required) optional-one optional-many) property-type
-                         (member property-type
-                                 '("string" "boolean" "number" "integer" "null")))
+                         (or (member property-type
+                                     '("string" "boolean" "number" "integer" "null"))
+                             (equal property-type key)))
               (error "Unsupported object property schema"))
             (nl-llm-schema--visit property-schema property-type rules)
             (nl-llm-schema--add-rule
@@ -457,7 +517,8 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                              :null-object nil :false-object :false)))
   (unless (and (listp schema) (consp (car-safe schema)))
     (error "JSON schema must be an object"))
-  (let ((rules (make-hash-table :test 'equal)))
+  (let ((rules (make-hash-table :test 'equal))
+        (nl-llm-schema--root schema))
     (puthash "space" nl-llm-schema--space-rule rules)
     (nl-llm-schema--visit schema "root" rules)
     (nl-llm-schema--format-rules rules)))
