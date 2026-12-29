@@ -150,6 +150,20 @@ for family, architecture in (("qwen2", "Qwen2ForCausalLM"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
 
+qwen2_moe_base = root / "base-qwen2-moe"
+qwen2_moe_base.mkdir(exist_ok=True)
+qwen2_moe_config = dict(config, model_type="qwen2_moe",
+                        architectures=["Qwen2MoeForCausalLM"], head_dim=8,
+                        num_experts=2, num_experts_per_tok=1,
+                        moe_intermediate_size=64)
+(qwen2_moe_base / "config.json").write_text(json.dumps(qwen2_moe_config))
+for output_type in ("f32", "f16", "bf16", "q8_0"):
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(root / "lora-q"), "--base", str(qwen2_moe_base),
+                    "--outfile", str(root / f"reference-qwen2-moe-{output_type}.gguf"),
+                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
 adapter = root / "lora-embedding"
 adapter.mkdir(parents=True, exist_ok=True)
 (adapter / "adapter_config.json").write_text(json.dumps({
