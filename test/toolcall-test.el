@@ -235,7 +235,7 @@
            (and (string-match-p "^root ::= " grammar)
                 (string-match-p "name ::= \\\"lookup\\\"" grammar)
                 (nl-llm-toolcall-trigger-words parser))))
-       '(tagged harmony qwen3 qwen3-coder python json marked-json)))
+       '(tagged harmony qwen3 qwen3-coder python json marked-json command7)))
     (let* ((tool-spec '((:type "function" :function
                         (:name "weather" :parameters
                          (:type "object" :properties
@@ -281,6 +281,20 @@
       (nl-llm-toolcall-test-check "marker call id" (equal "abc" (plist-get call :id)))
       (nl-llm-toolcall-test-check "marker call args"
         (= 3 (plist-get (plist-get call :arguments) :q))))
+    (let* ((command7 (nl-llm-toolcall-parser
+                      "Command7 <|START_ACTION|>" '(:format command7)))
+           (result (nl-llm-toolcall-parse
+                    command7
+                    "<|START_THINKING|>think<|END_THINKING|><|START_ACTION|>[{\"tool_call_id\":\"call_0\",\"tool_name\":\"plan_trip\",\"parameters\":{\"days\":14}}]<|END_ACTION|>"
+                    nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "Command7 call identity and arguments"
+        (and (equal "call_0" (plist-get call :id))
+             (equal "plan_trip" (plist-get call :name))
+             (= 14 (plist-get (plist-get call :arguments) :days))))
+      (nl-llm-toolcall-test-check "Command7 reasoning and action removed"
+        (and (equal "think" (plist-get result :reasoning))
+             (equal "" (plist-get result :content)))))
     (let ((result (nl-llm-toolcall-parse parser "<think>reason</think>answer" nil)))
       (nl-llm-toolcall-test-check "reasoning extracted" (equal "reason" (plist-get result :reasoning)))
       (nl-llm-toolcall-test-check "content after reasoning" (equal "answer" (plist-get result :content))))
@@ -322,6 +336,8 @@
                         (cons marked-parser "[TOOL_CALLS]lookup[ARGS]{\"q\":2}")
                         (cons json-parser "{\"name\":\"find\",\"arguments\":{\"q\":2}}")
                         (cons harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>")
+                        (cons (nl-llm-toolcall-parser "Command7" '(:format command7))
+                              "<|START_ACTION|>[{\"tool_call_id\":\"call_0\",\"tool_name\":\"plan_trip\",\"parameters\":{\"days\":14}}]<|END_ACTION|>")
                         (cons parser "<think>think</think>reply")))
       (let* ((text (cdr case)) (p (car case))
              (old (list :content "" :reasoning "" :tool-calls nil))

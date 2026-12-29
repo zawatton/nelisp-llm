@@ -23,7 +23,8 @@ PLIST may provide :tools and :format.  Format is inferred from the template
 when omitted.  The returned parser is immutable and safe to reuse."
   (unless (stringp template-text) (signal 'wrong-type-argument (list 'stringp template-text)))
   (let ((format (or (plist-get plist :format)
-                    (cond ((string-match-p "<parameter=" template-text) 'qwen3-coder)
+                    (cond ((string-match-p "<|START_ACTION|>" template-text) 'command7)
+                          ((string-match-p "<parameter=" template-text) 'qwen3-coder)
                           ((string-match-p "<function=" template-text) 'tagged)
                           ((string-match-p "<tool_call>" template-text) 'qwen3)
                           ((string-match-p "<tool_call" template-text) 'tagged)
@@ -218,6 +219,32 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
               (let ((call (nl-llm-toolcall--json-call obj)))
                 (when call (push call calls) (push (cons start end) spans))))
             (setq i end)))))
+    (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--scan-command7 (text partial)
+  "Scan Command7 action arrays from TEXT, returning calls and spans."
+  (let ((calls nil) (spans nil) (cursor 0))
+    (while (string-match "<|START_ACTION|>" text cursor)
+      (let* ((start (match-beginning 0))
+             (body-start (match-end 0))
+             (end-marker (string-match "<|END_ACTION|>" text body-start)))
+        (if (null end-marker)
+            (setq cursor (length text))
+          (let* ((span-end (+ end-marker (length "<|END_ACTION|>")))
+                 (values (nl-llm-toolcall--json-read
+                          (substring text body-start end-marker)))
+                 (before (length calls)))
+            (when (listp values)
+              (dolist (value values)
+                (when (listp value)
+                  (let ((id (plist-get value :tool_call_id))
+                        (name (plist-get value :tool_name))
+                        (args (plist-get value :parameters)))
+                    (when (and (stringp id) (stringp name))
+                      (push (nl-llm-toolcall--call id name args) calls)))))
+              (when (or (> (length calls) before) (not partial))
+                (push (cons start span-end) spans)))
+            (setq cursor span-end)))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--nested-functions (body)
@@ -430,6 +457,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
   "Return the earliest open tool marker or incomplete trigger in TEXT."
   (let ((start nil)
         (open-regex (pcase format
+                      ('command7 "<|START_ACTION|>")
                       ('tagged "<\\(?:tool_call>\\|function=[^>]*>\\)")
                       ('harmony "<|assistant[^|]*to=[^|]*")
                       ('python "\\b\\([[:alpha:]_][[:alnum:]_]*\\)[ \t]*(")
@@ -441,6 +469,8 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
       (let* ((at (match-beginning 0)) (end (match-end 0))
              (close (cond ((string-prefix-p "<tool_call>" (match-string 0 text))
                            (string-match "</tool_call>" text end))
+                          ((string-prefix-p "<|START_ACTION|>" (match-string 0 text))
+                           (string-match "<|END_ACTION|>" text end))
                           ((string-prefix-p "<function=" (match-string 0 text))
                            (string-match "</function>" text end))
                           ((string-prefix-p "<|assistant" (match-string 0 text))
@@ -462,7 +492,8 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                        (_ '("<tool_call>" "<function=" "<|assistant to=")))
                      '("<think>" "</think>" "<analysis>" "</analysis>"
                       "<mm:think>" "</mm:think>" "<|START_THINKING|>"
-                      "<|END_THINKING|>" "<|channel|>analysis<|message|>"
+                      "<|END_THINKING|>" "<|START_ACTION|>"
+                      "<|channel|>analysis<|message|>"
                       "[TOOL_CALLS]" "[ARGS]" "[CALL_ID]" "<|tool_call_start|>"
                       "<|tool_call_end|>" "<|START_TEXT|>" "<|END_TEXT|>"))))
       (dolist (trigger triggers)
@@ -533,6 +564,8 @@ markers remain in content until their call can be parsed."
          (format (nl-llm-toolcall-parser-format parser))
          (scanned (cond ((memq format '(tagged qwen3 qwen3-coder))
                         (nl-llm-toolcall--scan-tagged text partial))
+                        ((eq format 'command7)
+                         (nl-llm-toolcall--scan-command7 text partial))
                         ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'python) (nl-llm-toolcall--scan-python text partial))
                         ((eq format 'marked-json) (nl-llm-toolcall--scan-marked-json text partial))
@@ -588,6 +621,7 @@ markers remain in content until their call can be parsed."
     ('harmony '("<|assistant to=" "<|call|>"))
     ('qwen3 '("<tool_call>"))
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
+    ('command7 '("<|START_ACTION|>" "<|START_THINKING|>"))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
@@ -645,6 +679,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
          (quote #'nl-llm-toolcall--gbnf-literal)
          (name-rule (mapconcat quote names " | "))
          (root (pcase format
+                 ('command7 (concat (funcall quote "<|START_ACTION|>")
+                                    " command7-array "
+                                    (funcall quote "<|END_ACTION|>")))
                  ('harmony (concat (funcall quote "<|assistant to=") " name "
                                    (funcall quote "|>") " arguments "
                                    (funcall quote "<|call|>")))
@@ -669,7 +706,10 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
       (concat "root ::= " root "\nname ::= " name-rule "\n"
               (if (eq format 'python)
                   "py-args ::= json-value*\nidentifier ::= [a-zA-Z_] [a-zA-Z0-9_]*\n"
-                (if (eq format 'qwen3)
+                (if (eq format 'command7)
+                    (concat "command7-array ::= \"[\" ws command7-call (ws \",\" ws command7-call)* ws \"]\"\n"
+                            "command7-call ::= \"{\" ws \"\\\"tool_call_id\\\"\" ws \":\" ws string ws \",\" ws \"\\\"tool_name\\\"\" ws \":\" ws \"\\\"\" name \"\\\"\" ws \",\" ws \"\\\"parameters\\\"\" ws \":\" ws json-value ws \"}\"\n")
+                  (if (eq format 'qwen3)
                     (concat "json-call ::= " (funcall quote "{\"name\":")
                             (funcall quote "\"") " name " (funcall quote "\"")
                             (funcall quote ",\"arguments\":") " object "
@@ -680,7 +720,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                             (funcall quote ">") " json-value "
                             (funcall quote "</parameter>") "\nparameter-name ::= "
                             (mapconcat quote parameter-names " | ") "\n")
-                    "arguments ::= object\n")))
+                    "arguments ::= object\n"))))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)
