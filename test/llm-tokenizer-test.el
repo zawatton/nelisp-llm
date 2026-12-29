@@ -138,7 +138,7 @@
           (actual (nl-llm-vocab-encode v (apply #'string (nth 1 case)) nil t)))
       (unless (equal expected actual)
         (setq bad (1+ bad))
-        (when (<= bad 10)
+        (when (<= bad 30)
           (princ (format "SPM FAIL %s expected=%S actual=%S\n"
                          (car case) expected actual))))))
   (princ (format "SPM cases=%d differences=%d\n" (length cases) bad))
