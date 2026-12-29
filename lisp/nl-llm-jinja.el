@@ -1372,6 +1372,17 @@
              (nl-llm-jinja--mapping-method value name arguments))
             ((or (vectorp value) (listp value))
              (pcase name
+               ((or "append" "pop")
+                (nl-llm-jinja--array-mutation value (nth 1 expression)
+                                              name arguments vars))
+               ("slice"
+                (let ((positional (cl-remove-if #'consp arguments)))
+                  (unless (= (length positional) 3)
+                    (error "Undefined is not an int value"))
+                  (let ((fields (mapcar (lambda (item) (list 'literal item))
+                                        positional)))
+                    (nl-llm-jinja--eval
+                     (list 'slice (list 'literal value) fields) vars))))
                ("length" (length value))
                ("list" (vconcat (if (vectorp value) (append value nil) value)))
                ("first" (if (and (vectorp value) (> (length value) 0))
@@ -1613,6 +1624,54 @@
   (let (keys)
     (maphash (lambda (key _value) (push key keys)) table)
     (nreverse keys)))
+
+(defun nl-llm-jinja--store-binding (vars name value)
+  "Store VALUE into existing NAME binding in VARS."
+  (cond
+   ((hash-table-p vars) (puthash name value vars))
+   ((and (listp vars) (keywordp (car-safe vars)))
+    (let ((cell (memq (intern (concat ":" name)) vars)))
+      (when cell (setcar (cdr cell) value))))
+   ((listp vars)
+    (let ((pair (assoc-string name vars)))
+      (when pair (setcdr pair value)))))
+  value)
+
+(defun nl-llm-jinja--store-object-value (vars object-expression value)
+  "Store a method's updated VALUE through variable OBJECT-EXPRESSION."
+  (when (and (consp object-expression) (eq (car object-expression) 'var))
+    (let* ((path (cdr object-expression))
+           (root-name (car path))
+           (root (nl-llm-jinja--lookup root-name vars))
+           (updated (if (cdr path)
+                        (nl-llm-jinja--set-member root (cdr path) value)
+                      value)))
+      (nl-llm-jinja--store-binding vars root-name updated))))
+
+(defun nl-llm-jinja--array-mutation (array object-expression name arguments vars)
+  "Apply mutating array method NAME to ARRAY at OBJECT-EXPRESSION."
+  (unless (vectorp array) (error "Jinja %s requires an array" name))
+  (let ((positional (cl-remove-if #'consp arguments)))
+    (pcase name
+      ("append"
+       (unless (= (length positional) 1)
+         (error "Jinja append expects one argument"))
+       (let ((updated (vconcat array (vector (car positional)))))
+         (nl-llm-jinja--store-object-value vars object-expression updated)
+         updated))
+      ("pop"
+       (when (> (length positional) 1)
+         (error "Jinja pop expects at most one index"))
+       (let* ((index (or (car positional) -1))
+              (index (if (< index 0) (+ (length array) index) index)))
+         (unless (and (integerp index) (>= index 0) (< index (length array)))
+           (error "Jinja pop index is out of range"))
+         (let ((item (aref array index))
+               (updated (vconcat (cl-subseq (append array nil) 0 index)
+                                 (cl-subseq (append array nil) (1+ index)))))
+           (nl-llm-jinja--store-object-value vars object-expression updated)
+           item)))
+      (_ (error "Unknown Jinja array mutation: %s" name)))))
 
 (defun nl-llm-jinja--mapping-method (mapping name arguments)
   "Apply object method NAME to MAPPING using ARGUMENTS."
