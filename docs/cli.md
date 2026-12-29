@@ -245,6 +245,14 @@ the Emacs differential run covered 1,000 configurations and 23,512 rows, and
 NeLisp covered 200 configurations and 4,251 rows over eight seeds, all with
 zero mismatches. The caller supplies the resolved axes, including defaults.
 
+`test/random-cli-bench-format.py` builds a C++ row formatter from b13726's
+field list, field-type function, CSV/JSON escaping functions, and SQL typing
+function. It compares full 42-field CSV, JSON, JSONL, and SQL rows with varied
+strings, control bytes, booleans, numeric values, and sample arrays. This
+oracle found and fixed the JSON control-byte escape mismatch: b13726 writes
+all C0 control bytes as `\u00xx`. The formatter differential covers 200
+Emacs rows and 200 NeLisp rows over eight seeds with zero mismatches.
+
 `nl-llm-cli-bench-summarize` ports `llama-bench`'s `avg`, `stdev`, and
 per-sample throughput calculations. Nanosecond sums, squared sums, integer
 division, and unsigned 64-bit wrap match the C++ implementation; throughput
@@ -258,8 +266,9 @@ took about 35 seconds on Emacs; the NeLisp target took about 35 seconds.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,
-llama-perplexity's model-backed integration, and an all-field fixture for each
-llama-bench output format. The batched-bench
+llama-perplexity's model-backed integration, and a source-derived full-row
+Markdown fixture across all header selections. CSV, JSON, JSONL, and SQL now
+have full 42-field randomized reference comparisons. The batched-bench
 workload planner and markdown/JSONL row formulas are ported, including prompt
 sharing, unified KV capacity, context filtering, and b13726 float32 arithmetic.
 Current benchmark generation calls :generate serially; the specified backend
