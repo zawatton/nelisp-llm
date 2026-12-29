@@ -50,8 +50,22 @@
     (insert-file-contents file)
     (dolist (row (split-string (buffer-string) "\n" t))
       (let* ((columns (split-string row "|"))
-             (mode (nth 0 columns)) (logits (vconcat (mapcar #'string-to-number
-                                                              (split-string (nth 1 columns) ","))))
+             (mode (nth 0 columns))
+             (infill-fields (and (member mode '("infill-eog" "infill-prefix"))
+                                 (mapcar #'string-to-number
+                                         (split-string (nth 1 columns) ":"))))
+             (logits (if infill-fields
+                         (let ((v (make-vector
+                                   (1+ (max (car infill-fields) (cadr infill-fields)))
+                                   -1000.0)))
+                           (if (string= mode "infill-eog")
+                               (progn (aset v (car infill-fields) 0.0)
+                                      (aset v (cadr infill-fields) -0.5))
+                             (aset v (car infill-fields) -0.1)
+                             (aset v (cadr infill-fields) 0.0))
+                           v)
+                       (vconcat (mapcar #'string-to-number
+                                        (split-string (nth 1 columns) ",")))))
              (top-k (and (string-prefix-p "top-k:" mode)
                          (string-to-number (substring mode 6))))
              (support-p (string-prefix-p "support-" mode))
@@ -59,7 +73,8 @@
                                       "dry-multi-breaker")))
              (reasoning-case (member mode '("reasoning-basic" "reasoning-count"
                                             "reasoning-end")))
-             (samplers (cond (reasoning-case "greedy")
+             (samplers (cond (infill-fields "top-k; infill; greedy")
+                             (reasoning-case "greedy")
                              (top-k "top-k; greedy")
                              (dry-case "dry; greedy")
                              ((string-prefix-p "dist:" mode) "dist")
@@ -97,6 +112,16 @@
                                      :reasoning-budget-start '(1 2)
                                      :reasoning-budget-end '((9))
                                      :reasoning-budget-forced '(7 8)))
+                             (when infill-fields
+                               (list :top-k 2
+                                     :infill-eog-ids '(2)
+                                     :infill-token-to-piece
+                                     (lambda (id)
+                                       (cond ((= id (cadr infill-fields))
+                                              (if (string= mode "infill-eog") "hello" "AA"))
+                                             ((and (string= mode "infill-prefix")
+                                                   (= id (car infill-fields))) "A")
+                                             (t "")))))
                              (when dry-case
                                '(:dry-multiplier 1.0 :dry-base 2.0
                                  :dry-allowed-length 2 :dry-penalty-last-n 64

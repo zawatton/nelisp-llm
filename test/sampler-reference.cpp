@@ -1,6 +1,7 @@
 // Small synthetic-logit oracle against the pinned llama.cpp b13726 library.
 #include "llama.h"
 #include "reasoning-budget.h"
+#include <algorithm>
 #include <cstdlib>
 #include <cmath>
 #include <iostream>
@@ -16,13 +17,31 @@ int main(int argc, char ** argv) {
     if (argc != 3) return 2;
     const std::string mode(argv[1]);
     std::vector<llama_token_data> data;
-    std::stringstream input(argv[2]);
-    std::string field;
-    while (std::getline(input, field, ',')) {
-        data.push_back({(llama_token) data.size(), std::stof(field), 0.0f});
+    if (mode == "infill-eog" || mode == "infill-prefix") {
+        std::stringstream spec(argv[2]);
+        std::string eog_s, text_s;
+        if (!std::getline(spec, eog_s, ':') || !std::getline(spec, text_s, ':')) return 2;
+        const int first = std::stoi(eog_s);
+        const int second = std::stoi(text_s);
+        data.resize(std::max(first, second) + 1);
+        for (size_t i = 0; i < data.size(); ++i) data[i] = {(llama_token) i, -1000.0f, 0.0f};
+        if (mode == "infill-eog") {
+            data[first].logit = 0.0f;
+            data[second].logit = -0.5f;
+        } else {
+            data[first].logit = -0.1f;
+            data[second].logit = 0.0f;
+        }
+    } else {
+        std::stringstream input(argv[2]);
+        std::string field;
+        while (std::getline(input, field, ',')) {
+            data.push_back({(llama_token) data.size(), std::stof(field), 0.0f});
+        }
     }
     if (data.empty()) return 2;
     llama_sampler * chain = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    llama_model * model = nullptr;
     bool support = false;
     if (mode == "greedy") {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
@@ -37,6 +56,22 @@ int main(int argc, char ** argv) {
         llama_sampler_accept(chain, 2);
         if (mode == "reasoning-count") llama_sampler_accept(chain, 3);
         if (mode == "reasoning-end") llama_sampler_accept(chain, 9);
+    } else if (mode == "infill-eog" || mode == "infill-prefix") {
+        const char * vocab_path = std::getenv("LLAMA_VOCAB_GGUF");
+        if (!vocab_path) return 2;
+        llama_model_params mp = llama_model_default_params();
+        mp.vocab_only = true;
+        model = llama_model_load_from_file(vocab_path, mp);
+        if (!model) return 2;
+        const llama_vocab * vocab = llama_model_get_vocab(model);
+        std::stringstream spec(argv[2]);
+        std::string eog_s, text_s;
+        std::getline(spec, eog_s, ':');
+        std::getline(spec, text_s, ':');
+        if (mode == "infill-eog" && !llama_vocab_is_eog(vocab, std::stoi(eog_s))) return 2;
+        llama_sampler_chain_add(chain, llama_sampler_init_top_k(2));
+        llama_sampler_chain_add(chain, llama_sampler_init_infill(vocab));
+        llama_sampler_chain_add(chain, llama_sampler_init_greedy());
     } else if (mode == "dry-basic" || mode == "dry-single-breaker" ||
                mode == "dry-multi-breaker") {
         const std::vector<std::vector<llama_token>> breakers =
@@ -188,4 +223,5 @@ int main(int argc, char ** argv) {
     }
     std::cout << candidates.data[candidates.selected].id << '\n';
     llama_sampler_free(chain);
+    if (model) llama_model_free(model);
 }

@@ -8,6 +8,8 @@ dry-multi-breaker|0,10,0,0,9|1
 reasoning-basic|0,0,0,0,0,0,0,0,0,0|7
 reasoning-count|0,0,0,0,0,0,0,0,0,0|7
 reasoning-end|0,0,0,0,0,0,0,0,0,0|0
+infill-eog|2:22172|2
+infill-prefix|29909:6344|6344
 top-k:1|1,2,3|2
 top-k:2|1,5,4,0|1
 top-k:3|1,5,4,0|1

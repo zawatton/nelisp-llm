@@ -23,7 +23,8 @@
     :mirostat 0 :mirostat-tau 5.0 :mirostat-eta 0.1 :mirostat-m 100
     :dry-multiplier 0.0 :dry-base 1.75 :dry-allowed-length 2
     :dry-penalty-last-n 64 :dry-sequence-breakers '("\n" ":" "\"" "*")
-    :dry-tokenizer nil :reasoning-budget-tokens -1
+    :dry-tokenizer nil :infill-eog-ids nil :infill-eot-id nil
+    :infill-token-to-piece nil :reasoning-budget-tokens -1
     :reasoning-budget-start nil :reasoning-budget-end nil
     :reasoning-budget-forced nil :reasoning-token-to-piece nil))
 
@@ -76,6 +77,10 @@
     (let ((char-seq (plist-get p :sampling-seq))
           (seq (or (plist-get p :sampling-seq) (plist-get p :samplers))))
       (setq p (plist-put p :samplers (nl-llm-sampler--parse-seq seq (and char-seq t)))))
+    (when (member "infill" (plist-get p :samplers))
+      (unless (and (plist-get p :infill-eog-ids)
+                   (functionp (plist-get p :infill-token-to-piece)))
+        (error "Infill requires :infill-eog-ids and :infill-token-to-piece")))
     (let ((seed (plist-get p :seed)))
       (when (= seed #xffffffff)
         (setq seed (logand (truncate (* 1000000 (float-time))) #xffffffff)))
@@ -292,6 +297,72 @@
                       pair)))
                 pairs)))))
 
+(defun nl-llm-sampler--infill-filter (sampler pairs)
+  "Apply the b13726 infill candidate policy to PAIRS."
+  (let* ((p (nl-llm-sampler-params sampler))
+         (ordered (append (nl-llm-sampler--std-partial-sort pairs (length pairs)) nil))
+         (initial (nl-llm-sampler--softmax-f32 ordered))
+         (n (length ordered)) (txt 0.0) (eog 0.0))
+    (dolist (candidate initial)
+      (if (memq (cdr candidate) (plist-get p :infill-eog-ids))
+          (setq eog (nl-llm-sampler--f32-round (+ eog (car candidate))))
+        (setq txt (nl-llm-sampler--f32-round (+ txt (car candidate))))))
+    (if (> (* 3.0 eog n) txt)
+        (let* ((kept (cl-remove-if-not
+                      (lambda (candidate)
+                        (memq (cdr candidate) (plist-get p :infill-eog-ids)))
+                      initial))
+               (sum (apply #'+ (mapcar #'car kept))))
+          (mapcar (lambda (candidate)
+                    (cons (log (/ (car candidate) sum)) (cdr candidate))) kept))
+      (let ((weights (vconcat (mapcar #'car initial)))
+            (ids (vconcat (mapcar #'cdr initial)))
+            (active (make-vector n t))
+            (to-piece (plist-get p :infill-token-to-piece)))
+        (dotimes (i0 n)
+          (when (aref active i0)
+            (let ((piece0 (funcall to-piece (aref ids i0))))
+              (when (and (stringp piece0) (> (length piece0) 0))
+                (dotimes (i1 n)
+                  (when (and (/= i0 i1) (aref active i1))
+                    (let ((piece1 (funcall to-piece (aref ids i1))))
+                      (when (and (stringp piece1) (string-prefix-p piece0 piece1))
+                        (let* ((dst (if (> (aref weights i1) (aref weights i0)) i1 i0))
+                               (src (if (= dst i0) i1 i0)))
+                          (aset weights dst
+                                (nl-llm-sampler--f32-round
+                                 (+ (aref weights dst) (aref weights src))))
+                          (aset weights src 0.0)
+                          (aset active src nil))))))))))
+        (let ((kept nil) (n-non-eog 0) (sum 0.0))
+          (dotimes (i n)
+            (when (aref active i)
+              (let ((is-eog (memq (aref ids i) (plist-get p :infill-eog-ids))))
+                (when (or is-eog (>= (aref weights i) 0.2))
+                  (unless is-eog (setq n-non-eog (1+ n-non-eog)))
+                  (push (cons (aref weights i) (aref ids i)) kept)
+                  (setq sum (nl-llm-sampler--f32-round (+ sum (aref weights i))))))))
+          (setq kept (nreverse kept))
+          (if (= n-non-eog 0)
+              (let ((eot (or (plist-get p :infill-eot-id) (plist-get p :eos-id))))
+                (unless eot (error "Infill needs :infill-eot-id when no text survives"))
+                (list (cons 0.0 eot)))
+            (progn
+              (setq kept (mapcar (lambda (candidate)
+                                   (cons (nl-llm-sampler--f32-round
+                                          (/ (car candidate) sum)) (cdr candidate)))
+                                 kept))
+              (let ((threshold (/ 1.0 (1+ n-non-eog))))
+                (setq kept
+                      (cl-remove-if-not
+                       (lambda (candidate)
+                         (or (memq (cdr candidate) (plist-get p :infill-eog-ids))
+                             (>= (car candidate) threshold)))
+                       kept)))
+              (setq sum (apply #'+ (mapcar #'car kept)))
+              (mapcar (lambda (candidate)
+                        (cons (log (/ (car candidate) sum)) (cdr candidate))) kept))))))))
+
 (defun nl-llm-sampler--probabilities (pairs)
   (if (null pairs) nil
     (let ((mx (apply #'max (mapcar #'car pairs))) (sum 0.0))
@@ -415,6 +486,8 @@
         (setq pairs (nl-llm-sampler--top-k pairs 1)))
        ((string= name "dry")
         (setq pairs (nl-llm-sampler--dry-filter sampler pairs)))
+       ((string= name "infill")
+        (setq pairs (nl-llm-sampler--infill-filter sampler pairs)))
        ((string= name "top-k") (let ((k (plist-get p :top-k))) (when (> k 0) (setq pairs (nl-llm-sampler--top-k pairs k)))))
        ((string= name "top-p") (when (< (plist-get p :top-p) 1.0) (setq pairs (nl-llm-sampler--filter-p pairs (plist-get p :top-p) (plist-get p :min-keep)))))
        ((string= name "min-p") (when (> (plist-get p :min-p) 0)

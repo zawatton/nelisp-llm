@@ -8,6 +8,7 @@ g++ -std=c++17 -O2 -I"$ref/src/include" -I"$ref/src/ggml/include" -I"$ref/src/co
   -Wl,-rpath,"$ref/build/bin" -o "$tmp"
 fixture=test/fixtures/sampler-reference.tsv
 : > "$fixture"
+export LLAMA_VOCAB_GGUF="$ref/src/models/ggml-vocab-llama-spm.gguf"
 while IFS='|' read -r mode logits; do
   [ -n "$mode" ] || continue
   expected=$("$tmp" "$mode" "$logits")
@@ -23,6 +24,8 @@ dry-multi-breaker|0,10,0,0,9
 reasoning-basic|0,0,0,0,0,0,0,0,0,0
 reasoning-count|0,0,0,0,0,0,0,0,0,0
 reasoning-end|0,0,0,0,0,0,0,0,0,0
+infill-eog|2:22172
+infill-prefix|29909:6344
 top-k:1|1,2,3
 top-k:2|1,5,4,0
 top-k:3|1,5,4,0
