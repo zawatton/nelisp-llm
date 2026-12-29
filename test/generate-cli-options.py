@@ -1182,6 +1182,76 @@ def main():
         (and hint (or (member hint '("N" "F" "P" "<0|1>"))
                       (string-match-p "[0-9]\\.\\.\\." hint))))))
 
+(defun nl-llm-args--cpu-range-error-detail (value)
+  "Return the b13726 exception text for malformed CPU RANGE VALUE."
+  (let ((dash (string-match "-" value)))
+    (if (null dash) "invalid range"
+      (let ((start (substring value 0 dash))
+            (end (substring value (1+ dash))))
+        (catch 'invalid
+          (dolist (text (list start end))
+            (unless (string-empty-p text)
+              (unless (string-match "\\`[ \t]*\\([+-]?[0-9]+\\)" text)
+                (throw 'invalid "stoull"))
+              (let* ((literal (match-string 1 text))
+                     (number (string-to-number literal))
+                     (unsigned (if (< number 0)
+                                   (mod number 18446744073709551616)
+                                 number)))
+                (when (> unsigned 18446744073709551615)
+                  (throw 'invalid "stoull"))
+                (when (>= unsigned 512)
+                  (throw 'invalid "invalid range")))))
+          "invalid range")))))
+
+(defun nl-llm-args--reference-error-detail (row value message)
+  "Translate parser MESSAGE for ROW and VALUE to its b13726 exception text."
+  (let ((kind (plist-get row :numeric-kind))
+        (validator (plist-get row :validator))
+        (names (plist-get row :names)))
+    (cond
+     ((equal validator "unsigned-list") "stoull")
+     ((equal validator "empty-enum") "invalid value")
+     ((equal validator "tensor-buffer") "invalid value")
+     ((string-match "Cannot read file for .*: \\(.*\\)\\'" message)
+      (format "error: failed to open file '%s'" (match-string 1 message)))
+     ((string-match "Invalid device list for .*: \\(.*\\)\\'" message)
+      (let ((device (match-string 1 message)))
+        (if (string-empty-p device) "invalid device:"
+          (format "invalid device: %s" device))))
+     ((and (cl-some (lambda (name) (string-match-p "cpu-range" name)) names)
+           (string-match-p "CPU range" message))
+      (nl-llm-args--cpu-range-error-detail value))
+     ((and (cl-some (lambda (name) (string-prefix-p "--cache-type" name)) names)
+           (string-match-p "Invalid value" message))
+      (format "Unsupported cache type: %s" value))
+     ((member "--draft-max" names)
+      "the argument has been removed. use --spec-draft-n-max or --spec-ngram-mod-n-max")
+     ((member "--spec-type" names)
+      (format "unknown speculative type: %s" value))
+     ((member "--spec-draft-sampling" names)
+      "invalid value, must be one of: greedy, probabilistic")
+     ((member "--spec-ngram-map-k-min-hits" names)
+      "ngram min hits must be at least 1")
+     ((member "--log-colors" names)
+      (format "error: unknown value for --log-colors: '%s'" value))
+     ((member "--color" names)
+      (format "error: unknown value for --color: '%s'" value))
+     ((and (cl-some (lambda (name) (string-match-p "cpu-mask" name)) names)
+           (string-match-p "CPU mask" message))
+      "invalid cpumask")
+     ((and (equal kind "float") (string-match-p "Invalid value" message))
+      "invalid value")
+     ((string-match-p "Invalid value" message) "invalid value")
+     ((equal kind "int") "stoi")
+     ((equal kind "unsigned") "stoull")
+     ((equal kind "float") "stof")
+     ((equal kind "double") "stod")
+     ((and (plist-get row :allowed-values)
+           (string-match-p "Invalid value" message))
+      "invalid value")
+     (t message))))
+
 (defun nl-llm-args--float32-round (number)
   "Round finite NUMBER to the nearest IEEE-754 binary32 value."
   (if (= number 0) number
@@ -1531,7 +1601,7 @@ def main():
                      (> (string-to-number (match-string 0 value)) 0))
           (user-error "error: size must be a positive value"))))
     (when (equal validator "unsupported-rpc")
-      (user-error "RPC support is disabled in the reference build"))
+      (user-error "RPC not supported in this build"))
     (when (and (equal validator "device-list")
                (not (let ((items (split-string value "," nil)))
                       (and items
@@ -2010,6 +2080,18 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '            (user-error "error: invalid URL format"))))))',
         '  result)',
         '',
+        "(defun nl-llm-args--parse-option-value (row value name)",
+        '  "Convert VALUE for option ROW and report source-style errors under NAME."',
+        "  (condition-case err",
+        "      (let ((validated (nl-llm-args--validate-value row value name)))",
+        "        (if (nl-llm-args--numeric-row-p row)",
+        "            (nl-llm-args--number-value row validated name)",
+        "          validated))",
+        "    (error",
+        '     (user-error "error while handling argument \\\"%s\\\": %s"',
+        "                 name (nl-llm-args--reference-error-detail",
+        "                       row value (error-message-string err))))))",
+        "",
         "(defun nl-llm-args-parse (arguments &optional program)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
@@ -2052,10 +2134,8 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                  (let ((count (or (plist-get row :value-count) 1)) values)",
         "                    (dotimes (_ count)",
         "                      (let ((value (pop remaining)))",
-        "                        (unless value (user-error \"expected value for argument\"))",
-        "                        (setq value (nl-llm-args--validate-value row value name))",
-        "                        (when (nl-llm-args--numeric-row-p row)",
-        "                          (setq value (nl-llm-args--number-value row value name)))",
+        '                        (unless value (user-error "error while handling argument \\\"%s\\\": expected value for argument" name))',
+        "                        (setq value (nl-llm-args--parse-option-value row value name))",
         "                        (push value values)))",
         "                    (setq values (nreverse values))",
         "                    (if (plist-get row :parameter-keys)",

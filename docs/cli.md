@@ -59,6 +59,25 @@ environment rows matched on Emacs and NeLisp (10,000 cases per runtime, zero
 acceptance differences). `LLAMA_ARG_DOCKER_REPO` is excluded because the
 reference can start a real model download from that environment variable.
 
+`test/random-cli-options.py --diagnostics` also compares the first parser
+error line. The current 1,000-case seed `104729` run on Emacs has these
+remaining error-text differences:
+
+| Tool | Error-text differences | Named failing families |
+|---|---:|---|
+| `llama-cli` | 42 | JSON parser diagnostics, scaled adapter syntax, CPU ranges, speculative constraints |
+| `llama-completion` | 53 | scaled adapter syntax, JSON parser diagnostics, numeric handler messages |
+| `llama-perplexity` | 44 | scaled adapter syntax, enum and logit-bias errors |
+| `llama-imatrix` | 42 | scaled adapter syntax, JSON parser diagnostics, file and RPC errors |
+| `llama-bench` | 549 | benchmark-specific option and range diagnostics |
+| `llama-gguf-split` | 364 | split-tool parser messages and size validation |
+| `llama-batched-bench` | 58 | scaled adapter syntax, enum and output-format diagnostics |
+
+The same 100-case CLI diagnostic seed `7` has one mismatch on both runtimes:
+the detailed nlohmann JSON parse error for `--chat-template-kwargs on`.
+Diagnostic mismatches can be written as JSON with `--mismatch-json`; the
+generated corpus records each argv and both error lines.
+
 ## Remaining cases for item 1
 
 The option table is complete as an inventory, but parsing is not. The parser

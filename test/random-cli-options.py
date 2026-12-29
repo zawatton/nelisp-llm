@@ -141,6 +141,10 @@ def main():
                                  "llama-batched-bench"))
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--cases", type=int, default=1000)
+    parser.add_argument("--diagnostics", action="store_true",
+                        help="also compare the first reference error line")
+    parser.add_argument("--mismatch-json", type=Path,
+                        help="write every mismatch as a JSON reference case")
     args = parser.parse_args()
     randomizer = random.Random(args.seed)
     cases = []
@@ -273,24 +277,40 @@ def main():
         shutil.rmtree(reference_cwd)
         os.mkdir(reference_cwd)
         ref = subprocess.run([str(reference), *argv] + ([] if skip_help else ["--help"]),
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                              check=False, cwd=reference_cwd)
-        cases.append((argv, ref.returncode == 0, not skip_help))
+        diagnostic_lines = [line.strip() for line in ref.stderr.splitlines()
+                            if line.strip()
+                            and not re.match(rb"^[0-9:.]+ E ", line.strip())]
+        if ref.returncode and diagnostic_lines:
+            try:
+                diagnostic = diagnostic_lines[0].decode("utf-8")
+            except UnicodeDecodeError:
+                diagnostic = "<non-UTF8 diagnostic bytes: " + diagnostic_lines[0].hex() + ">"
+        else:
+            diagnostic = ""
+        cases.append((argv, ref.returncode == 0, not skip_help, diagnostic))
 
     entries = " ".join(
         "(" + "(" + " ".join(elisp_string(arg) for arg in argv) + ") "
         + ("t" if accepted else "nil") + " "
-        + ("t" if with_help else "nil") + ")"
-        for argv, accepted, with_help in cases)
+        + ("t" if with_help else "nil") + " " + elisp_string(diagnostic) + ")"
+        for argv, accepted, with_help, diagnostic in cases)
     expression = (
         "(let ((cases '(" + entries + ")) (failures 0) (started (float-time))) "
         "(dolist (case cases) "
-        "(let ((accepted (condition-case nil "
-        "(progn (nl-llm-args-parse (if (and (nth 2 case) (not (member \"--help\" (car case)))) (append (car case) '(\"--help\")) (car case)) " + elisp_string(args.program) + ") t) (error nil)))) "
-        "(unless (eq accepted (nth 1 case)) "
+        "(let ((diagnostic \"\")) "
+        "(let ((accepted (condition-case err "
+        "(progn (nl-llm-args-parse (if (and (nth 2 case) (not (member \"--help\" (car case)))) (append (car case) '(\"--help\")) (car case)) " + elisp_string(args.program) + ") t) "
+        "(error (setq diagnostic (error-message-string err)) nil)))) "
+        "(unless (and (eq accepted (nth 1 case)) "
+        "(or (not " + ("t" if args.diagnostics else "nil") + ") "
+        "(equal (car (split-string diagnostic \"\\n\")) (nth 3 case)))) "
         "(setq failures (1+ failures)) "
-        "(princ (format \"mismatch argv=%S expected=%S actual=%S\\n\" "
-        "(car case) (nth 1 case) accepted))))) "
+        "(when " + ("t" if args.mismatch_json else "nil") + " "
+        "(princ (concat \"MISMATCH_JSON:\" (json-encode (vector (car case) (nth 1 case) accepted (nth 3 case) diagnostic)) \"\\n\"))) "
+        "(when (< failures 25) (princ (format \"mismatch argv=%S expected=%S actual=%S expected_error=%S actual_error=%S\\n\" "
+        "(car case) (nth 1 case) accepted (nth 3 case) diagnostic))))))) "
         "(princ (format \"random_option_cases=%d seed=%d failures=%d parse_ms=%.3f\\n\" "
         f"(length cases) {args.seed} failures (* 1000 (- (float-time) started)))) "
         "(when (> failures 0) (kill-emacs 1)))"
@@ -312,6 +332,14 @@ def main():
         stderr=subprocess.STDOUT, check=False)
     shutil.rmtree(reference_cwd)
     print(result.stdout, end="")
+    if args.mismatch_json:
+        mismatches = [json.loads(line.removeprefix("MISMATCH_JSON:"))
+                      for line in result.stdout.splitlines()
+                      if line.startswith("MISMATCH_JSON:")]
+        args.mismatch_json.write_text(json.dumps(mismatches, ensure_ascii=False,
+                                                 indent=2) + "\n",
+                                      encoding="utf-8")
+        print(f"mismatch_cases_written={len(mismatches)} file={args.mismatch_json.name}")
     if result.returncode:
         raise SystemExit(result.returncode)
 

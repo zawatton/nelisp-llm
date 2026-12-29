@@ -129,7 +129,7 @@
                           (equal (condition-case error-data
                                      (progn (nl-llm-args-parse '("--threads")) nil)
                                    (user-error (error-message-string error-data)))
-                                 "expected value for argument"))
+                                 "error while handling argument \"--threads\": expected value for argument"))
   (nl-llm-cli-test--check "prompt-cache-all interactive final check matches reference"
                           (equal (condition-case error-data
                                      (progn (nl-llm-args-parse
@@ -236,6 +236,18 @@
                                      "" "512-512" "x1-2" "3--4"
                                      "1-999999999999999999999999"))
                            '(t t t t t t t t t nil nil nil nil nil)))
+  (nl-llm-cli-test--check "CPU range error reports stoull when an endpoint has no digits"
+                          (equal (condition-case err
+                                     (progn (nl-llm-args-parse
+                                             '("--cpu-range" "x-x")) nil)
+                                   (user-error (error-message-string err)))
+                                 "error while handling argument \"--cpu-range\": stoull"))
+  (nl-llm-cli-test--check "CPU range bounds report the reference range error"
+                          (equal (condition-case err
+                                     (progn (nl-llm-args-parse
+                                             '("--cpu-range" "512-512")) nil)
+                                   (user-error (error-message-string err)))
+                                 "error while handling argument \"--cpu-range\": invalid range"))
   (nl-llm-cli-test--check "CPU mask follows reference hex rules"
                           (and (nl-llm-args--cpu-mask-valid-p "")
                                (nl-llm-args--cpu-mask-valid-p "0x")
@@ -725,7 +737,25 @@
             (progn (nl-llm-args-parse
                     '("--override-kv" "first=int:1,second=bool:maybe")) nil)
           (user-error (error-message-string err)))
-        "error: Invalid type for KV override: second=bool:maybe"))
+        "error while handling argument \"--override-kv\": error: Invalid type for KV override: second=bool:maybe"))
+(nl-llm-cli-test--check
+ "invalid integer wraps the common handler exception"
+ (equal (condition-case err
+            (progn (nl-llm-args-parse '("--threads" "bad")) nil)
+          (user-error (error-message-string err)))
+        "error while handling argument \"--threads\": stoi"))
+(nl-llm-cli-test--check
+ "invalid enum keeps the common handler exception"
+ (equal (condition-case err
+            (progn (nl-llm-args-parse '("--split-mode" "bad")) nil)
+          (user-error (error-message-string err)))
+        "error while handling argument \"--split-mode\": invalid value"))
+(nl-llm-cli-test--check
+ "invalid CPU mask keeps the common handler exception"
+ (equal (condition-case err
+            (progn (nl-llm-args-parse '("--cpu-mask" "0xg")) nil)
+          (user-error (error-message-string err)))
+        "error while handling argument \"--cpu-mask\": invalid cpumask"))
 (nl-llm-cli-test--check
  "batched-bench integer lists use source fields and vector order"
  (equal (nl-llm-args-parse
@@ -735,4 +765,4 @@
           :batched_bench_output_jsonl t)))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=50 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=55 failures=%d\n" nl-llm-cli-test--failures))
