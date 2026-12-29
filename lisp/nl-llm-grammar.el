@@ -218,38 +218,14 @@
     (let ((op (nl-llm-grammar--peek parser)))
       (when (and (consp atom) (eq (car atom) :sequence)
                  (or (memq op '(?* ?+ ??)) (= (or op 0) ?{)))
+        (when (null (cadr atom))
+          (error "Cannot repeat an empty grammar literal"))
         (setq atom (list :alternatives (list (cadr atom)))))
-      (cond
-       ((memq op '(?* ?+ ??))
-        (nl-llm-grammar--take parser)
-        (list :repeat atom
-              (if (= op ?+) 1 0)
-              (and (= op ??) 1)))
-       ((= (or op 0) ?{)
-        (nl-llm-grammar--take parser)
-        (let ((minimum (nl-llm-grammar--parse-count parser)) maximum)
-          (cond
-           ((= (or (nl-llm-grammar--peek parser) 0) ?})
-            (setq maximum minimum)
-            (nl-llm-grammar--take parser))
-           ((= (or (nl-llm-grammar--peek parser) 0) ?,)
-            (nl-llm-grammar--take parser)
-            (if (and (nl-llm-grammar--peek parser)
-                     (>= (nl-llm-grammar--peek parser) ?0)
-                     (<= (nl-llm-grammar--peek parser) ?9))
-                (setq maximum (nl-llm-grammar--parse-count parser)))
-            (unless (= (or (nl-llm-grammar--peek parser) 0) ?})
-              (error "Expected '}' after repetition"))
-            (nl-llm-grammar--take parser))
-           (t (error "Expected ',' or '}' after repetition count")))
-          (when (or (> minimum 2000) (and maximum (> maximum 2000)))
-            (if (> minimum 2000)
-                (error "Number of repetitions exceeds sane defaults")
-              (setq maximum nil)))
-          (when (and maximum (> minimum maximum))
-            (error "Incorrect number of repetitions"))
-          (list :repeat atom minimum maximum)))
-       (t atom)))))
+      (while (or (memq op '(?* ?+ ??)) (= (or op 0) ?{))
+        (setq atom (nl-llm-grammar--parse-repeat-suffix parser atom))
+        (nl-llm-grammar--space parser nil)
+        (setq op (nl-llm-grammar--peek parser)))
+      atom)))
 
 (defun nl-llm-grammar--parse-count (parser)
   "Parse a bounded decimal repetition count from PARSER."
@@ -263,6 +239,39 @@
     (string-to-number
      (substring (nl-llm-grammar--parser-source parser) start
                 (nl-llm-grammar--parser-position parser)))))
+
+(defun nl-llm-grammar--parse-repeat-suffix (parser atom)
+  "Parse one repetition suffix on ATOM from PARSER."
+  (let ((op (nl-llm-grammar--peek parser)))
+    (cond
+     ((memq op '(?* ?+ ??))
+      (nl-llm-grammar--take parser)
+      (list :repeat atom (if (= op ?+) 1 0) (and (= op ??) 1)))
+     ((= (or op 0) ?{)
+      (nl-llm-grammar--take parser)
+      (let ((minimum (nl-llm-grammar--parse-count parser)) maximum)
+        (cond
+         ((= (or (nl-llm-grammar--peek parser) 0) ?})
+          (setq maximum minimum)
+          (nl-llm-grammar--take parser))
+         ((= (or (nl-llm-grammar--peek parser) 0) ?,)
+          (nl-llm-grammar--take parser)
+          (if (and (nl-llm-grammar--peek parser)
+                   (>= (nl-llm-grammar--peek parser) ?0)
+                   (<= (nl-llm-grammar--peek parser) ?9))
+              (setq maximum (nl-llm-grammar--parse-count parser)))
+          (unless (= (or (nl-llm-grammar--peek parser) 0) ?})
+            (error "Expected '}' after repetition"))
+          (nl-llm-grammar--take parser))
+         (t (error "Expected ',' or '}' after repetition count")))
+        (when (or (> minimum 2000) (and maximum (> maximum 2000)))
+          (if (> minimum 2000)
+              (error "Number of repetitions exceeds sane defaults")
+            (setq maximum nil)))
+        (when (and maximum (> minimum maximum))
+          (error "Incorrect number of repetitions"))
+        (list :repeat atom minimum maximum)))
+     (t (error "Expected repetition suffix")))))
 
 (defun nl-llm-grammar--parse-sequence (parser nested)
   "Parse one sequence from PARSER, respecting NESTED delimiters."
@@ -481,8 +490,12 @@ ROOT selects the start rule and defaults to `root'."
 
 (defun nl-llm-grammar--advance (grammar stack)
   "Expand references at the top of STACK and return terminal stacks."
-  (let ((todo (list stack)) (seen (make-hash-table :test 'equal)) result)
+  (let ((todo (list stack)) (seen (make-hash-table :test 'equal)) result
+        (steps 0))
     (while todo
+      (setq steps (1+ steps))
+      (when (> steps 512)
+        (error "Grammar expansion exceeded stack limit"))
       (let* ((candidate (pop todo))
              (key candidate))
         (unless (gethash key seen)
@@ -540,26 +553,59 @@ ROOT selects the start rule and defaults to `root'."
                                     ((= need 2) #x0f)
                                     ((= need 3) #x07)
                                     (t 0))))
-         (offset 1))
+         (offset 1)
+         (valid-prefix
+          (or (= length 1)
+              (let ((second (aref pending 1)))
+                (and (or (/= first #xe0) (>= second #xa0))
+                     (or (/= first #xed) (<= second #x9f))
+                     (or (/= first #xf0) (>= second #x90))
+                     (or (/= first #xf4) (<= second #x8f)))))))
     (while (< offset length)
       (setq value (+ (ash value 6) (logand (aref pending offset) #x3f))
             offset (1+ offset)))
     (let* ((remaining (- need (1- length)))
            (low (ash value (* remaining 6)))
-           (high (+ low (1- (ash 1 (* remaining 6))))))
+           (high (min #x10ffff (+ low (1- (ash 1 (* remaining 6)))))))
       (when (and (= low 0) (= remaining 2)) (setq low #x800))
       (when (and (= low 0) (= remaining 3)) (setq low #x10000))
-      (pcase (car symbol)
-        (:any t)
-        (:char (and (<= low (cadr symbol)) (<= (cadr symbol) high)))
-        (:class
-         (let ((matches nil) (ranges (cadr symbol)))
-           (while (and ranges (not matches))
-             (when (and (<= (caar ranges) high) (<= low (cdar ranges)))
-               (setq matches t))
-             (setq ranges (cdr ranges)))
-           (if (nth 2 symbol) (not matches) matches)))
-        (_ nil)))))
+      (when (and valid-prefix (<= low high))
+        (let ((segments (delq nil
+                              (list (and (< low #xd800)
+                                         (cons low (min high #xd7ff)))
+                                    (and (> high #xdfff)
+                                         (cons (max low #xe000) high)))))
+              (ranges (and (eq (car symbol) :class) (cadr symbol))))
+          (pcase (car symbol)
+            (:any t)
+            (:char (cl-some (lambda (segment)
+                              (and (<= (car segment) (cadr symbol))
+                                   (<= (cadr symbol) (cdr segment))))
+                            segments))
+            (:class
+             (if (not (nth 2 symbol))
+                 (cl-some (lambda (range)
+                            (cl-some (lambda (segment)
+                                       (and (<= (car range) (cdr segment))
+                                            (<= (car segment) (cdr range))))
+                                     segments))
+                          ranges)
+               (not
+                (cl-every
+                 (lambda (segment)
+                   (let ((cursor (car segment)) (covered t))
+                     (while (and (<= cursor (cdr segment)) covered)
+                       (let ((furthest (1- cursor)))
+                         (dolist (range ranges)
+                           (when (and (<= (car range) cursor)
+                                      (>= (cdr range) cursor))
+                             (setq furthest (max furthest (cdr range)))))
+                         (if (< furthest cursor)
+                             (setq covered nil)
+                           (setq cursor (1+ furthest)))))
+                     covered))
+                 segments))))
+            (_ nil)))))))
 
 (defun nl-llm-grammar--stack-accepts-char (grammar stack char)
   "Advance GRAMMAR STACK after consuming CHAR, or return nil."
@@ -935,29 +981,39 @@ Signal an error for malformed UTF-8."
          (grammar (nl-llm-grammar--state-grammar state))
          (stacks (nl-llm-grammar--state-stacks state)))
     (dolist (char chars)
-      (let (next)
+      (let ((next nil) (seen (make-hash-table :test 'equal)))
         (dolist (stack stacks)
-          (setq next (nconc next
-                            (nl-llm-grammar--stack-accepts-char
-                             grammar stack char))))
+          (dolist (candidate
+                   (nl-llm-grammar--stack-accepts-char grammar stack char))
+            (unless (gethash candidate seen)
+              (puthash candidate t seen)
+              (push candidate next)
+              (when (> (length next) 65536)
+                (error "Grammar state expansion exceeded stack limit")))))
         (unless next (error "Piece is not accepted by grammar"))
-        (setq stacks (delete-dups next))))
-    (when (and (> (length pending) 0)
-               (not (cl-some
-                     (lambda (stack)
-                       (and stack
-                            (nl-llm-grammar--partial-matches-p
-                             (aref (aref
-                                    (aref (nl-llm-grammar--grammar-rules grammar)
-                                          (aref (car (last stack)) 0))
-                                    (aref (car (last stack)) 1))
-                                   (aref (car (last stack)) 2))
-                             pending)))
-                     stacks)))
-      (error "Incomplete UTF-8 cannot complete grammar character"))
+        (setq stacks (nreverse next))))
     (nl-llm-grammar--make-state
      :grammar grammar :stacks stacks :pending pending
      :first-bytes (nl-llm-grammar--first-byte-map grammar stacks))))
+
+(defun nl-llm-grammar--partial-state-valid-p (state)
+  "Return non-nil if STATE's partial UTF-8 can match its next terminal."
+  (let ((pending (nl-llm-grammar--state-pending state)))
+    (or (equal pending "")
+        (cl-some
+         (lambda (stack)
+           (and stack
+                (let* ((position (car (last stack)))
+                       (symbol (aref
+                                (aref
+                                 (aref
+                                  (nl-llm-grammar--grammar-rules
+                                   (nl-llm-grammar--state-grammar state))
+                                  (aref position 0))
+                                 (aref position 1))
+                                (aref position 2))))
+                  (nl-llm-grammar--partial-matches-p symbol pending))))
+         (nl-llm-grammar--state-stacks state)))))
 
 (defun nl-llm-grammar-allowed (state pieces)
   "Return a bool-vector showing which PIECES can follow STATE."
@@ -971,8 +1027,9 @@ Signal an error for malformed UTF-8."
                   (aref (nl-llm-grammar--state-first-bytes state)
                         (aref piece 0)))
           (condition-case nil
-              (progn (nl-llm-grammar-accept state piece)
-                     (aset allowed index t))
+              (let ((next (nl-llm-grammar-accept state piece)))
+                (when (nl-llm-grammar--partial-state-valid-p next)
+                  (aset allowed index t)))
             (error nil))))
       (setq index (1+ index)))
     allowed))

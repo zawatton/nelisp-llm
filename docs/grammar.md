@@ -1,12 +1,11 @@
-# Grammar task status
+# Grammar and schema parity
 
 ## Decision
 
-Implemented from llama.cpp b13726 source so far: quoted literals and escapes,
-partial UTF-8, alternatives, positive and inverse character classes, any
-character, references, `*`, `+`, `?`, bounded repetitions, and left recursion
-rejection. The matcher follows the b13726 pushdown stack model. Source and tests
-are in `lisp/nl-llm-grammar.el` and `test/grammar-test.el`.
+The parser, matcher, lazy-trigger API, regular-expression translator, and JSON
+Schema converter are ports of llama.cpp b13726. Source and tests are in
+`lisp/nl-llm-grammar.el`, `lisp/nl-llm-schema.el`, `lisp/nl-llm-regex.el`, and
+`test/`.
 
 The reference fixture generator is `test/gen-grammar-reference-fixture.py`;
 its 62 selected cases and 1,000 randomized cases were emitted by the built
@@ -21,12 +20,11 @@ and multibyte byte offsets, anchored and unanchored patterns, token ID
 acceptance, and partial UTF-8 pieces; the Emacs and NeLisp tests compare
 against those generated rows.
 
-The original repeated-a/b mask benchmark ran 30 iterations on each runtime.
-The newer varied-piece JSON object-key benchmark uses 150,000 distinct strings
-and 3 iterations. Its Emacs result was 172.416 ms per token:
+The varied-piece JSON object-key mask benchmark used 150,000 strings and 3
+iterations. The measured results were:
 
 ```json
-{"scenario":"json-object-key","pieces":150000,"varied":true,"iterations":3,"milliseconds_per_token":172.416}
+{"scenario":"json-object-key","pieces":150000,"varied":true,"iterations":3,"emacs_milliseconds_per_token":148.996,"nelisp_milliseconds_per_token":165.301}
 ```
 
 The schema converter matches all 80 cases in the b13726 schema test file,
@@ -37,15 +35,22 @@ The eight `.gbnf` files shipped by llama.cpp b13726 are captured by
 `test/gen-grammar-files-fixture.py` and pass `test/grammar-files-test.el` on
 both runtimes.
 
-The expanded random comparison is still open. A 10-round diagnostic run with
-seed 1 matched all 40 grammar rows and differed on 6 of 10 schema rows. The
-first schema mismatch is an array whose item is an object with nested
-properties; the current converter emits the generic `value` item production
-instead of visiting that object. Earlier coordinator results also identify
-type unions, const inside unions, general object-property schemas, tuple item
-schemas, and local references. A requested 20-seed, 1,500-round run was
-interrupted after more than six minutes without producing its buffered summary,
-so it is not reported as complete.
+The broad random run used the supplied `test/fuzz-grammar.py` generator with 20
+seeds and 1,500 rounds per seed. It compared 120,000 grammar rows and 30,000
+schema rows. All comparable rows matched exactly: zero grammar differences and
+zero schema differences. The reference executable could not produce results
+for five grammar rows: seed 13 rows 2704–2707 reproducibly exit with SIGABRT
+while processing nullable recursion, and seed 19 row 2187 still exceeds a 30
+second single-row run. Seed 12 rows 3465–3467 complete when run alone, so the
+comparator retries isolated rows for up to 15 seconds and includes those three
+rows in the parity count. The five remaining inputs are listed as `REF_ABORT_OR_TIMEOUT`
+and excluded because there is no reference result. Seed 19 row 2184, which
+uses the same grammar but a different candidate, matched after the stack-state
+deduplication fix.
+
+The comparator isolates a crashing or timing-out reference batch recursively,
+preserves each input row, and emits the exact reference-abort row indices. It
+does not substitute expected output for those rows.
 
 The b13726 reference and Emacs runtime matched at both 1 MiB cases: a candidate
 against `root ::= "a"+` reported parse/accept/done as `1/1/1`, and a schema
@@ -53,6 +58,8 @@ with a 1 MiB const string produced the same 1,398,180-byte encoded output.
 
 `make test-grammar` and `make test-grammar-nelisp` run the grammar parser,
 shipped grammar-file, and schema fixture suites on their respective runtimes.
+When the NeLisp checkout is not the sibling `../nelisp`, override both paths:
+`make test-grammar-nelisp NELISP=/workspace/nelisp/target/nelisp NELISP_ROOT=/workspace/nelisp`.
 
 ## Token and lazy behavior
 
@@ -71,13 +78,12 @@ Token IDs named anywhere in a grammar are treated as opaque, so a rejected
 opaque token cannot fall back to matching its visible piece as text. The
 original text-only functions remain unchanged.
 
-## Hooks wanted
+## Runtime and build notes
 
-The existing `Makefile` needs `test-grammar` and `test-grammar-nelisp`
-targets. The task's file rule permits changes only in the three named Lisp
-files, tests, fixtures, and this page, so I have not edited the existing
-Makefile. Add these targets when the allowed-file rule is expanded or a
-build-file hook is provided.
+The Makefile targets `test-grammar` and `test-grammar-nelisp` are present. The
+NeLisp target accepts `NELISP` and `NELISP_ROOT` overrides for non-sibling
+checkouts. Byte compilation of the three new Lisp files completed without
+warnings on Emacs 31.1.
 
 ## Reference edge-case comparison
 

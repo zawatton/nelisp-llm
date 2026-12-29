@@ -2,6 +2,7 @@
 EMACS ?= emacs
 PHOTON ?= ../nelisp-photon/lisp
 NELISP ?= ../nelisp/target/nelisp
+NELISP_ROOT ?= ../nelisp
 
 
 # Byte-compilation.  Nothing here was ever compiled, so every one of these
@@ -35,9 +36,9 @@ test-grammar:
 	$(EMACS) -Q --batch -L lisp -l test/schema-test.el
 
 test-grammar-nelisp:
-	$(NELISP) --batch -Q -L ../nelisp/src -L ../nelisp/lisp -L ../nelisp/packages/emacs-lib-core/src -L lisp -l test/grammar-test.el
-	$(NELISP) --batch -Q -L ../nelisp/src -L ../nelisp/lisp -L ../nelisp/packages/emacs-lib-core/src -L lisp -l test/grammar-files-test.el
-	$(NELISP) --batch -Q -L ../nelisp/src -L ../nelisp/lisp -L ../nelisp/packages/emacs-lib-core/src -L lisp -l test/schema-test.el
+	$(NELISP) --batch -Q -L $(NELISP_ROOT)/src -L $(NELISP_ROOT)/lisp -L $(NELISP_ROOT)/packages/emacs-lib-core/src -L lisp -l test/grammar-test.el
+	$(NELISP) --batch -Q -L $(NELISP_ROOT)/src -L $(NELISP_ROOT)/lisp -L $(NELISP_ROOT)/packages/emacs-lib-core/src -L lisp -l test/grammar-files-test.el
+	$(NELISP) --batch -Q -L $(NELISP_ROOT)/src -L $(NELISP_ROOT)/lisp -L $(NELISP_ROOT)/packages/emacs-lib-core/src -L lisp -l test/schema-test.el
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the
 # .el is newer and only warns about it.  A test run after an edit but before a

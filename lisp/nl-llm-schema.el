@@ -35,20 +35,25 @@
   (unless (and (stringp reference) (string-prefix-p "#/" reference))
     (error "Only local JSON Schema references are supported"))
   (let ((target nl-llm-schema--root)
-        (parts (split-string (substring reference 2) "/")))
+        (parts (split-string (substring reference 2) "/"))
+        found)
     (dolist (part parts)
       (setq part (replace-regexp-in-string "~1" "/"
                                            (replace-regexp-in-string "~0" "~" part t t)
-                                           t t))
+                                           t t)
+            found nil)
       (setq target
             (cond
-             ((and (listp target) (consp (car-safe target))
-                   (or (symbolp (caar target)) (stringp (caar target))))
-              (nl-llm-schema--get target part))
+             ((and (listp target) (assoc-string part target))
+              (setq found t)
+              (cdr (assoc-string part target)))
              ((and (vectorp target) (string-match-p "\\`[0-9]+\\'" part))
-              (aref target (string-to-number part)))
+              (let ((index (string-to-number part)))
+                (when (< index (length target))
+                  (setq found t)
+                  (aref target index))))
              (t nil))))
-    (unless target (error "Unresolved JSON Schema reference: %s" reference))
+    (unless found (error "Unresolved JSON Schema reference: %s" reference))
     target))
 
 (defun nl-llm-schema--literal (value)
@@ -605,9 +610,13 @@ Add the required `char' production to RULES."
                   (if any-p "value"
                     (nl-llm-schema--visit item (concat context "item") rules))))
             (if (and any-p (= minimum 0) (null maximum))
-                (nl-llm-schema--add-primitive rules "array" name)
+                (if (equal name "root")
+                    (nl-llm-schema--add-primitive rules "array" "root")
+                  (nl-llm-schema--add-primitive rules "array"))
               (when (equal item-rule "value")
-                (nl-llm-schema--add-primitive rules "value"))
+                (nl-llm-schema--add-primitive rules "value")
+                (setq item-rule (nl-llm-schema--add-rule
+                                 rules (concat context "item") "value")))
               (nl-llm-schema--add-rule
                rules name
                (concat "\"[\" space "
@@ -642,7 +651,8 @@ Add the required `char' production to RULES."
          rules name
              (nl-llm-schema--build-object-rule
           (or properties nil) required raw-name
-          (and additional-present (not (eq additional :false)) additional)
+          (and additional-present (not (eq additional :false))
+               (if (null additional) t additional))
           rules))))
      ((equal type "string")
       (let ((pattern (nl-llm-schema--get schema "pattern"))
@@ -651,7 +661,10 @@ Add the required `char' production to RULES."
             (maximum (nl-llm-schema--get schema "maxLength")))
         (if pattern
             (condition-case nil
-                (let ((parsed (nl-llm-regex-to-rule pattern name)))
+                (let ((parsed
+                       (nl-llm-regex-to-rule
+                        pattern
+                        (replace-regexp-in-string "[^A-Za-z0-9-]+" "-" name))))
                   (dolist (rule (cdr parsed))
                     (nl-llm-schema--add-rule rules (car rule) (cdr rule)))
                   (nl-llm-schema--add-rule rules name (car parsed)))
