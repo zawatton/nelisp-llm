@@ -158,7 +158,7 @@ that adapter.
   `want=240`). The source initializes IQ2_S with `nwant=1`; the implementation
   keeps that behavior and both failing cases are retained for the next pass.
   The test failure now includes both complete 82-byte blocks. A smaller
-  reproducer is `IQ2S_SEEDS=7851 IQ2S_SHAPES=2 IQ2S_CASE_OFFSET=1`: plain
+  one-block reproducer is `IQ2S_SEEDS=7851 IQ2S_SHAPES=1 IQ2S_CASE_OFFSET=1`: plain
   block 0 byte 0 is `got=36`, `want=248`, and the remaining block bytes also
   differ, confirming this is a fitting/search mismatch rather than a write
   confined to one packed field.
