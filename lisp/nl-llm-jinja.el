@@ -353,8 +353,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                          (memq (aref base 0) '(?- ?+)))
                     (list 'unary (char-to-string (aref base 0))
                           (nl-llm-jinja--parse-expression (substring base 1))))
-                   ((and (>= (length base) 2) (eq (aref base 0) ?\()
-                         (eq (aref base (1- (length base))) ?\)))
+                   ((nl-llm-jinja--fully-parenthesized-p base)
                     (cons 'tuple
                           (mapcar #'nl-llm-jinja--parse-expression
                                   (nl-llm-jinja--split-arguments

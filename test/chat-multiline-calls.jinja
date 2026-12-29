@@ -4,4 +4,4 @@
 ) %}{{ data.alpha + data.beta }}|{{ "alpha".replace(
   "a",
   "X"
-) }}|{% set ns = namespace(name=follow.get("name")|default("unknown")) %}{{ ns.name }}
+) }}|{% set ns = namespace(name=follow.get("name")|default("unknown")) %}{{ ns.name }}|{{ (value|default("", true)).replace("a", "X").strip() }}
