@@ -586,6 +586,12 @@
                         (cons harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>")
                         (cons (nl-llm-toolcall-parser "Command7" '(:format command7))
                               "<|START_ACTION|>[{\"tool_call_id\":\"call_0\",\"tool_name\":\"plan_trip\",\"parameters\":{\"days\":14}}]<|END_ACTION|>")
+                        (cons (nl-llm-toolcall-parser "｜DSML｜function_calls>" nil)
+                              (car (split-string
+                                    (car (with-temp-buffer
+                                           (insert-file-contents "test/fixtures/llama-b13726-dsml.tsv")
+                                           (split-string (buffer-string) "\n" t)))
+                                    "\t")))
                         (cons parser "<think>think</think>reply")))
       (let* ((text (cdr case)) (p (car case))
              (old (list :content "" :reasoning "" :tool-calls nil))
