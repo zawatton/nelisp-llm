@@ -45,6 +45,15 @@
   (nl-llm-cli-test--check "all advertised option names"
                           (and (null (nl-llm-args-missing-options advertised parsed))
                                (null (nl-llm-args-missing-options parsed advertised))))
+  (nl-llm-cli-test--check "reference defaults retained in metadata"
+                          (and (equal (plist-get (gethash "--threads"
+                                                           nl-llm-args--option-index)
+                                                 :default-text)
+                                      "-1")
+                               (equal (plist-get (gethash "--ctx-size"
+                                                           nl-llm-args--option-index)
+                                                 :default-text)
+                                      "0, 0 = loaded from model")))
   (nl-llm-cli-test--check "program option inventories"
                           (let ((ok (= (length nl-llm-args-program-option-names) 7)))
                             (dolist (entry nl-llm-args-program-option-names)
@@ -156,4 +165,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=18 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=19 failures=%d\n" nl-llm-cli-test--failures))

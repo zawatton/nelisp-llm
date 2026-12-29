@@ -33,6 +33,8 @@ The option lookup comparison uses a hash table and runs in O(options) time. On
 this 351-spelling CLI table, the Emacs checks took under 0.2 seconds; the 1,000
 reference help calls took about 4 seconds on this runner. The NeLisp checks took
 under 0.1 seconds. These timings cover only the implemented argument slice.
+Reference default descriptions are retained as `:default-text` metadata; they
+are not yet expanded into a fully defaulted parameter plist.
 
 ## Remaining cases for item 1
 

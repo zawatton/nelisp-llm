@@ -117,6 +117,9 @@ def main():
         names_lisp = " ".join(lisp_string(name) for name in names)
         env_match = re.search(r"\(env: ([A-Z][A-Z0-9_]*)\)", description)
         environment = lisp_string(env_match.group(1)) if env_match else "nil"
+        default_match = re.search(r"\(default:\s*([^)]*)\)", description, re.S)
+        default_text = (" ".join(default_match.group(1).split())
+                        if default_match else None)
         positive = next((name for name in names
                          if name.startswith("--") and not name.startswith("--no-")), None)
         parameter = PARAMETER_OVERRIDES.get(
@@ -140,6 +143,7 @@ def main():
             f":positive-value {'nil' if inverted else 't'} "
             f":takes-value {'t' if value_hint else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
+            f":default-text {lisp_string(default_text) if default_text is not None else 'nil'} "
             f":description {lisp_string(description)})")
     environment_source = [
         "(defun nl-llm-args--environment-value (row value)",
