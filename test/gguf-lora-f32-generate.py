@@ -23,9 +23,11 @@ projections = (("q", "self_attn", "q"), ("k", "self_attn", "k"),
               ("down", "mlp", "down"))
 for seed, (label, section, projection) in enumerate(projections):
     adapter = root / f"lora-{label}"
+    rank = (1, 2, 4, 3, 8, 5, 7)[seed]
+    alpha = rank + 0.5
     adapter.mkdir(parents=True, exist_ok=True)
     (adapter / "adapter_config.json").write_text(json.dumps({
-        "base_model_name_or_path": str(base), "r": 2, "lora_alpha": 4,
+        "base_model_name_or_path": str(base), "r": rank, "lora_alpha": alpha,
         "target_modules": [f"{projection}_proj"], "peft_type": "LORA",
         "task_type": "CAUSAL_LM",
     }))
@@ -33,8 +35,8 @@ for seed, (label, section, projection) in enumerate(projections):
     input_size = 32 if projection == "down" else 16
     output_size = 32 if section == "mlp" and projection != "down" else 16
     save_file({
-        f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_A.weight": torch.randn(2, input_size),
-        f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_B.weight": torch.randn(output_size, 2),
+        f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_A.weight": torch.randn(rank, input_size),
+        f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_B.weight": torch.randn(output_size, rank),
     }, str(adapter / "adapter_model.safetensors"))
     subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                     str(adapter), "--base", str(base),

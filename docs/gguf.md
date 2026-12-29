@@ -145,7 +145,8 @@ Llama `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, or
 `down_proj` A/B pair. The reference uses `LlamaModel.permute` on q/k B tensors
 and leaves v/o/MLP tensors unchanged; the Lisp path
 applies those same head-group row permutations. `make test-gguf-lora-f32` and
-`make test-gguf-lora-f32-nelisp` generate random rank-2 adapters and compare
+`make test-gguf-lora-f32-nelisp` generate random adapters at ranks 1, 2, 3, 4,
+5, 7, and 8 and compare
 all metadata fields and all 14 tensor byte strings to `convert_lora_to_gguf.py`.
 Both targets pass. Other Llama modules, non-Llama adapters, sharded adapter
 weights, F16/BF16/quantized output, and other LoRA variants remain unimplemented.
