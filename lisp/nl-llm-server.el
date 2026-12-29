@@ -92,6 +92,19 @@
           (setq first nil))
         (nreverse tokens)))))
 
+(defun nl-llm-server--token-id (value)
+  "Convert numeric or boolean token VALUE as b13726 does."
+  (cond ((eq value :json-false) 0)
+        ((eq value t) 1)
+        ((numberp value) (truncate value))
+        (t value)))
+
+(defun nl-llm-server--token-array-items (tokens)
+  "Return TOKENS as a list while preserving JSON array order."
+  (if (and (vectorp tokens) (not (stringp tokens)))
+      (append tokens nil)
+    tokens))
+
 (defun nl-llm-server--invalid-token-array-item (content)
   "Return the first invalid scalar in mixed token CONTENT, or nil."
   (catch 'invalid
@@ -99,6 +112,13 @@
       (unless (or (stringp part) (numberp part) (eq part t)
                   (eq part :json-false))
         (throw 'invalid part)))))
+
+(defun nl-llm-server--invalid-detokenize-item (tokens)
+  "Return the first nonnumeric, nonboolean item in TOKENS, or nil."
+  (catch 'invalid
+    (dolist (token tokens)
+      (unless (or (numberp token) (eq token t) (eq token :json-false))
+        (throw 'invalid token)))))
 
 (defun nl-llm-server--messages-validation-error (messages)
   "Return b13726's validation error response for MESSAGES, or nil."
@@ -744,42 +764,40 @@ This exercises the save file protocol without pretending to contain KV data."
        "number"
        (nl-llm-server--invalid-token-array-item (plist-get body :content))))
      ((and (equal method "POST") (equal path "/detokenize")
-           (eq (plist-get body :tokens) :json-null))
-      (nl-llm-server--type-error "array" :json-null))
-     ((and (equal method "POST") (equal path "/detokenize")
-           (eq (plist-get body :tokens) :json-null))
-      (nl-llm-server--type-error "array" :json-null))
-     ((and (equal method "POST") (equal path "/detokenize")
            (plist-member body :tokens)
-           (not (or (eq (plist-get body :tokens) :json-null)
-                    (listp (plist-get body :tokens)))))
+           (let ((tokens (plist-get body :tokens)))
+             (not (or (and (listp tokens)
+                           (not (nl-llm-server--json-object-p tokens)))
+                      (and (vectorp tokens) (not (stringp tokens)))))))
       (nl-llm-server--type-error "array" (plist-get body :tokens)))
      ((and (equal method "POST") (equal path "/detokenize")
+           (plist-member body :tokens)
            (listp (plist-get body :tokens))
-           (cl-some (lambda (token) (not (numberp token))) (plist-get body :tokens)))
+           (nl-llm-server--invalid-detokenize-item (plist-get body :tokens)))
       (nl-llm-server--type-error "number"
-                                 (cl-find-if (lambda (item) (not (numberp item)))
-                                             (plist-get body :tokens))))
+                                 (nl-llm-server--invalid-detokenize-item
+                                  (plist-get body :tokens))))
      ((and (equal method "POST") (equal path "/detokenize")
+           (plist-member body :tokens)
            (listp (plist-get body :tokens))
            (cl-some (lambda (token)
-                      (or (< (truncate token) 0)
-                          (>= (truncate token)
+                      (or (< (nl-llm-server--token-id token) 0)
+                          (>= (nl-llm-server--token-id token)
                               (or (plist-get (funcall (plist-get nl-llm-server-backend
                                                                   :model-info))
                                              :n_vocab) 0))))
                     (plist-get body :tokens)))
       (let* ((token (cl-find-if
                      (lambda (item)
-                       (or (< (truncate item) 0)
-                           (>= (truncate item)
+                       (or (< (nl-llm-server--token-id item) 0)
+                           (>= (nl-llm-server--token-id item)
                                (or (plist-get (funcall (plist-get nl-llm-server-backend
                                                                    :model-info))
                                               :n_vocab) 0))))
                      (plist-get body :tokens)))
              (size (or (plist-get (funcall (plist-get nl-llm-server-backend :model-info))
                                   :n_vocab) 0))
-             (index (truncate token)))
+             (index (nl-llm-server--token-id token)))
         (list 500
               (list :error
                     (list :code 500
@@ -800,7 +818,14 @@ This exercises the save file protocol without pretending to contain KV data."
                                                              (list id)))) tokens))
                          (vconcat tokens))))
         (list 200 (list :tokens response) nil)))
-     ((equal path "/detokenize") (list 200 (list :content (funcall (plist-get nl-llm-server-backend :detokenize) (append (plist-get body :tokens) nil))) nil))
+     ((equal path "/detokenize")
+      (list 200
+            (list :content
+                  (funcall (plist-get nl-llm-server-backend :detokenize)
+                           (mapcar #'nl-llm-server--token-id
+                                   (nl-llm-server--token-array-items
+                                    (plist-get body :tokens)))))
+            nil))
      ((and (equal method "POST") (equal path "/apply-template")
            (not (plist-member body :messages)))
       (list 400 (list :error (list :code 400 :message "'messages' is required"

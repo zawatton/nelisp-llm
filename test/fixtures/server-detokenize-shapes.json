@@ -1,0 +1,169 @@
+[
+  {
+    "body": {
+      "content": ""
+    },
+    "body_wire": "{}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be array, but is null",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":null}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be array, but is boolean",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":false}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be array, but is boolean",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":true}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be array, but is number",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":3}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be array, but is number",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":1.2}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be array, but is string",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":\"text\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be array, but is object",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":{}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "content": ""
+    },
+    "body_wire": "{\"tokens\":[]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be number, but is null",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":[null]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "content": "0"
+    },
+    "body_wire": "{\"tokens\":[false]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "content": "1"
+    },
+    "body_wire": "{\"tokens\":[true]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "content": "1"
+    },
+    "body_wire": "{\"tokens\":[1.2]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be number, but is string",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":[\"1\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be number, but is object",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"tokens\":[{}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 500,
+        "message": "vector::_M_range_check: __n (which is 18446744073709551615) >= this->size() (which is 8)",
+        "type": "server_error"
+      }
+    },
+    "body_wire": "{\"tokens\":[-1]}",
+    "status": 500
+  },
+  {
+    "body": {
+      "error": {
+        "code": 500,
+        "message": "vector::_M_range_check: __n (which is 999) >= this->size() (which is 8)",
+        "type": "server_error"
+      }
+    },
+    "body_wire": "{\"tokens\":[999]}",
+    "status": 500
+  }
+]
