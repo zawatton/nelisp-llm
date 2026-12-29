@@ -19,7 +19,7 @@ that adapter.
 - TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
 - IQ4_NL lookup-table decoding.
 - IQ4_XS super-block decoding.
-- Q8_0 and Q8_1 encoding without an importance matrix.
+- Q4_0, Q8_0, and Q8_1 encoding without an importance matrix.
 - F16 encoding with IEEE binary16 round-to-nearest-even.
 - BF16 encoding with exact upper binary32 bits.
 - Per-row int8 conversion with the `nl-llm-wts-v1` exporter’s four-lane
@@ -38,8 +38,6 @@ that adapter.
 
 ## Open items
 
-- Q4_0 encoding is implemented, but the seeded exact comparison still fails at
-  byte `0` (`seed=657520`, Lisp `252`, reference `240`).
 - Decoding remains unimplemented for IQ2_XXS,
   IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ1_M, F64, and
   the integer storage types.
