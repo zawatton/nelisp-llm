@@ -453,9 +453,19 @@
     ("replace"
      (let ((old (nl-llm-jinja--string (or (car arguments) "")))
            (new (nl-llm-jinja--string (or (cadr arguments) "")))
-           (string (nl-llm-jinja--string value)))
+           (string (nl-llm-jinja--string value))
+           (count (if (numberp (nth 2 arguments)) (nth 2 arguments) 0))
+           (position 0) (replacements 0) (parts nil))
        (if (string-empty-p old) string
-         (replace-regexp-in-string (regexp-quote old) new string t t))))
+         (progn
+           (while (and (or (<= count 0) (< replacements count))
+                       (string-match (regexp-quote old) string position))
+             (push (substring string position (match-beginning 0)) parts)
+             (push new parts)
+             (setq position (match-end 0)
+                   replacements (1+ replacements)))
+           (push (substring string position) parts)
+           (apply #'concat (nreverse parts))))))
     ("reverse"
      (cond ((vectorp value) (vconcat (reverse (append value nil))))
            ((and (listp value) value) (nreverse (copy-sequence value)))
