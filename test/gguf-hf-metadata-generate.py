@@ -337,7 +337,10 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-added-token-collision.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-for label, special in (("true", True), ("false", False), ("null", None)):
+for label, special in (("true", True), ("false", False), ("null", None),
+                       ("zero", 0), ("one", 1), ("empty-string", ""),
+                       ("empty-array", []), ("empty-object", {}),
+                       ("array", [False]), ("object", {"x": 0})):
     added_special = ROOT / f"llama-added-special-{label}"
     added_special.mkdir(exist_ok=True)
     for filename in ("tokenizer.model", "tokenizer_config.json",
@@ -612,4 +615,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated fifty-one reference metadata cases and eight reference verdicts")
+print("generated fifty-eight reference metadata cases and eight reference verdicts")

@@ -852,7 +852,7 @@ REPLACEMENTS is an alist of metadata key to string value."
                   (token (and (hash-table-p entry) (gethash "content" entry)))
                   (special (and (hash-table-p entry) (gethash "special" entry))))
              (when (and (stringp token) (<= 0 id) (< id (length tokens)))
-               (let ((control (or (eq special t)
+               (let ((control (or (nl-llm-gguf-cli--hf-truthy special)
                                   (and (string-prefix-p "<|" token)
                                        (string-suffix-p "|>" token)))))
                  (aset tokens id (if control token
