@@ -1928,7 +1928,10 @@
             '(:type "object" :properties
               (:label (:oneOf ((:type "string")
                                (:type "object" :properties
-                                (:text (:type "string"))))))))
+                                (:text (:type "string")))))
+               :limit (:oneOf ((:type "integer")
+                               (:type "object" :properties
+                                (:max (:type "integer")) :required ("max")))))))
            (minimax (nl-llm-toolcall-parser
                      (concat "]<]minimax[>[<tool_call> <invoke name=")
                      (list :tools
@@ -1961,7 +1964,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
-       (and (= count 14) (= mismatches 0))))
+       (and (= count 15) (= mismatches 0))))
     (let* ((ns "]<]minimax[>[")
            (parser (nl-llm-toolcall-parser
                     (concat ns "<tool_call> <invoke name=")

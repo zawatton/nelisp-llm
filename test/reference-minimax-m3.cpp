@@ -66,9 +66,25 @@ int main() {
             p.tool_open(p.literal(ns + "<invoke name=\"") + p.tool_name(p.literal("union_args")) +
                         p.literal("\">")) + p.space() + union_string_arg + p.space() +
             p.tool_close(p.literal(ns + "</invoke>")));
+        auto union_limit_close = p.tool_arg_close(p.literal(ns + "</limit>"));
+        auto union_limit_number = p.tool_arg_json_value(p.json_number()) + union_limit_close;
+        auto union_max = p.tool_arg(
+            p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("max")) + p.literal(">")) +
+            p.tool_arg_json_value(p.json_number()) +
+            p.tool_arg_close(p.literal(ns + "</max>")));
+        auto union_limit_object = p.tag(common_chat_peg_minimax_m3_mapper::TOOL_ARG_OBJECT, union_max) +
+            p.space() + union_limit_close;
+        auto union_limit_arg = p.tool_arg(
+            p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("limit")) + p.literal(">")) +
+            p.choice({ union_limit_number, union_limit_object }));
+        auto union_limit_invoke = p.tool(
+            p.tool_open(p.literal(ns + "<invoke name=\"") + p.tool_name(p.literal("union_args")) +
+                        p.literal("\">")) + p.space() + union_limit_arg + p.space() +
+            p.tool_close(p.literal(ns + "</invoke>")));
         auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather"),
                                  special_invoke, empty_invoke, negative_invoke,
-                                 decimal_invoke, boolean_invoke, union_string_invoke });
+                                 decimal_invoke, boolean_invoke, union_string_invoke,
+                                 union_limit_invoke });
         auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke +
             p.zero_or_more(p.space() + invoke) + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
@@ -143,6 +159,12 @@ int main() {
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"union_args\">"
         "]<]minimax[>[<label>hi]<]minimax[>[</label>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Union scalar</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"union_args\">"
+        "]<]minimax[>[<limit>5]<]minimax[>[</limit>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
         "<mm:think>Calling both</mm:think>"
