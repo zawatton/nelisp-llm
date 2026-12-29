@@ -87,7 +87,7 @@
       (unless (equal (gguf-lora-test-file-bytes reference)
                      (gguf-lora-test-file-bytes output))
         (error "Sharded LoRA output differs: %s" output-type))))
-  (dolist (family '("qwen2" "qwen3" "gemma" "gemma2" "gemma3"))
+  (dolist (family '("qwen2" "qwen3" "gemma" "gemma2" "gemma3" "gemma3n"))
     (dolist (output-type '(f32 f16 bf16 q8_0))
       (let* ((adapter (expand-file-name "lora-multi" root))
              (base (expand-file-name (concat "base-" family) root))

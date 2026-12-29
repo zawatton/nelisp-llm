@@ -140,11 +140,12 @@ for family, architecture in (("qwen2", "Qwen2ForCausalLM"),
                              ("qwen3", "Qwen3ForCausalLM"),
                              ("gemma", "GemmaForCausalLM"),
                              ("gemma2", "Gemma2ForCausalLM"),
-                             ("gemma3", "Gemma3ForCausalLM")):
+                             ("gemma3", "Gemma3ForCausalLM"),
+                             ("gemma3n", "Gemma3nForCausalLM")):
     family_base = root / f"base-{family}"
     family_base.mkdir(exist_ok=True)
     family_config = dict(config, model_type=family, architectures=[architecture], head_dim=8)
-    if family == "gemma3":
+    if family in ("gemma3", "gemma3n"):
         family_config.update({"sliding_window": 32, "query_pre_attn_scalar": 8})
     (family_base / "config.json").write_text(json.dumps(family_config))
     for output_type in ("f32", "f16", "bf16", "q8_0"):
