@@ -11,6 +11,29 @@ SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
 KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
+JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01"]
+
+
+def json_value(rng, depth=0):
+    """Return a small, shape-varied JSON value for tojson differential cases."""
+    choices = ["null", "bool", "int", "float", "string"]
+    if depth < 3:
+        choices.extend(["array", "object"])
+    kind = rng.choice(choices)
+    if kind == "null":
+        return None
+    if kind == "bool":
+        return rng.choice([True, False])
+    if kind == "int":
+        return rng.randint(-10**9, 10**9)
+    if kind == "float":
+        return rng.choice([-0.0, 0.1, 1.0, 1e-9, 1e21, rng.uniform(-20, 20)])
+    if kind == "string":
+        return rng.choice(JSON_STRINGS + NAMES)
+    if kind == "array":
+        return [json_value(rng, depth + 1) for _ in range(rng.randint(0, 4))]
+    keys = rng.sample(["a", "z", "nested", "é", "0"], rng.randint(0, 4))
+    return {key: json_value(rng, depth + 1) for key in keys}
 
 
 def make_cases(seed):
@@ -92,17 +115,13 @@ def make_cases(seed):
                           "first": rng.choice(NAMES)})
         elif kind == "json-options":
             cases.append({"kind": kind,
-                          "value": {"accent": rng.choice(["é", "😀", "ß"]),
-                                    "items": [rng.randint(-9, 9),
-                                              rng.choice([True, False, None]),
-                                              rng.choice(NAMES)],
-                                    "nested": {"z": rng.randint(0, 8),
-                                               "a": rng.choice(["x", "β"])}},
+                          "value": json_value(rng),
                           "ascii": rng.choice([True, False]),
                           "sorted": rng.choice([True, False]),
-                          "indent": rng.choice([-1, 0, 1, 2, 4]),
-                          "separators": rng.choice([None, [",", ": "],
-                                                    [",", ":"], [";", " = "]])})
+                          "indent": rng.choice([None, -1, 0, 1, 2, 4, "2"]),
+                          "separators": rng.choice([None, [], [","],
+                                                    [",", ": "], [",", ":"],
+                                                    [";", " = "], ["|", "->", "extra"]])})
         else:
             cases.append({"kind": kind})
     return cases
