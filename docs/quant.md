@@ -19,6 +19,8 @@ that adapter.
 - TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
 - IQ4_NL lookup-table decoding.
 - Q2_K super-block decoding.
+- Q6_K super-block decoding.
+- Q4_K and Q5_K super-block decoding.
 - Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
   Emacs and NeLisp by `test/quant-random-reference.py`.
 - 170 hand-selected edge comparisons generated from the GGML layouts and
@@ -29,7 +31,7 @@ that adapter.
 
 ## Open items
 
-- Decoding remains unimplemented for Q3_K, Q4_K, Q5_K, Q6_K, IQ2_XXS,
+- Decoding remains unimplemented for Q3_K, IQ2_XXS,
   IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ4_XS, IQ1_M, F64, and
   the integer storage types.
 - Q8_1 and Q8_K have no `to_float` callback in the b13726 `ggml_type_traits`
@@ -47,7 +49,7 @@ may be needed for weight-table metadata once the row converter is implemented.
 
 ## Hand-selected b13726 edge cases
 
-These 170 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
+These 180 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
 
 | # | Type | Header-derived edge pattern | Result |
 |---:|---|---|---|
@@ -221,3 +223,13 @@ These 170 cases are compared byte-for-byte with the reference `to_float` output 
 | 168 | `q2_K` | descending | exact reference match |
 | 169 | `q2_K` | first-bit | exact reference match |
 | 170 | `q2_K` | last-bit | exact reference match |
+| 171 | `q6_K` | zero | exact reference match |
+| 172 | `q6_K` | all-ones | exact reference match |
+| 173 | `q6_K` | alternating-55 | exact reference match |
+| 174 | `q6_K` | alternating-aa | exact reference match |
+| 175 | `q6_K` | low-nibble | exact reference match |
+| 176 | `q6_K` | high-nibble | exact reference match |
+| 177 | `q6_K` | ascending | exact reference match |
+| 178 | `q6_K` | descending | exact reference match |
+| 179 | `q6_K` | first-bit | exact reference match |
+| 180 | `q6_K` | last-bit | exact reference match |

@@ -20,6 +20,8 @@ TYPES = [
     ("ptq1_0", 143, 128, 28),
     ("iq4_nl", 20, 32, 18),
     ("q2_K", 10, 256, 84),
+    ("q6_K", 14, 256, 210),
+    ("q4_K", 12, 256, 144), ("q5_K", 13, 256, 176),
 ]
 rng = random.Random(SEED)
 samples = {name: [] for name, *_ in TYPES}
@@ -41,6 +43,10 @@ for case in range(1000):
         data[-2:] = b"\x00\x3c"
     elif name == "q2_K":
         data[80:84] = b"\x00\x3c\x00\x38"
+    elif name == "q6_K":
+        data[208:210] = b"\x00\x3c"
+    elif name in ("q4_K", "q5_K"):
+        data[:4] = b"\x00\x3c\x00\x38"
     else:
         data[0:2] = b"\x00\x3c"
         if name in ("q4_1", "q5_1"):
@@ -67,10 +73,13 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-random-") as tmp:
             got_part = base64.b64encode(expected[index * block * 4:(index + 1) * block * 4]).decode()
             input_part = base64.b64encode(sample).decode()
             forms.append(
-                f"(unless (equal (nl-llm-ggml-decode-to-f32-string '{name} "
-                f"(base64-decode-string \"{input_part}\") {block}) "
-                f"(base64-decode-string \"{got_part}\")) "
-                f"(error \"seed={SEED} type={name} case={index}\"))")
+                f"(let ((actual (nl-llm-ggml-decode-to-f32-string '{name} "
+                f"(base64-decode-string \"{input_part}\") {block})) "
+                f"(expected (base64-decode-string \"{got_part}\")) (i 0)) "
+                f"(while (and (< i (length expected)) (= (aref actual i) (aref expected i))) "
+                f"(setq i (1+ i))) "
+                f"(unless (= i (length expected)) (error \"seed={SEED} type={name} case={index} byte=%d got=%d want=%d\" "
+                f"i (aref actual i) (aref expected i))))")
     forms.append(f'(princ "QUANT RANDOM PASS seed={SEED} cases=1000\\n")')
     script = tmpdir / "quant-random.el"
     script.write_text("\n".join(forms) + "\n")
