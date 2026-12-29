@@ -10,6 +10,8 @@
                                                  default-directory))) nil t)
 
 (defvar nl-llm-cli-front--failures 0)
+(defconst nl-llm-cli-front--directory
+  (file-name-directory (or load-file-name buffer-file-name default-directory)))
 
 (defun nl-llm-cli-front--check (name value)
   (princ (format "%-36s %s\n" name (if value "PASS" "FAIL")))
@@ -461,7 +463,7 @@
   (nl-llm-cli-front--check "benchmark output format set"
                            (and (string-match-p "^| model | tokens |"
                                                 (nl-llm-cli-bench-format rows 'md))
-                                (string-prefix-p "\"model\",\"tokens\"\n"
+                                (string-prefix-p "model,tokens\n"
                                                  (nl-llm-cli-bench-format rows 'csv))
                                 (string-prefix-p "[{\"model\":\"tiny\""
                                                  (nl-llm-cli-bench-format rows 'json))
@@ -469,6 +471,20 @@
                                                  (nl-llm-cli-bench-format rows 'jsonl))
                                 (string-match-p "INSERT INTO benchmark"
                                                 (nl-llm-cli-bench-format rows 'sql)))))
+
+(nl-llm-cli-front--check
+ "benchmark CSV quotes every value cell"
+ (equal (nl-llm-cli-bench-format
+         '((:model "tiny" :tokens 2) (:model "wide" :tokens 3)) 'csv)
+        (concat "model,tokens\n\"tiny\",\"2\"\n\"wide\",\"3\"\n")))
+
+(nl-llm-cli-front--check
+ "llama-bench CSV header matches reference"
+ (with-temp-buffer
+   (insert-file-contents
+    (expand-file-name "fixtures/llama-bench-csv-header.txt"
+                      nl-llm-cli-front--directory))
+   (equal (buffer-string) (nl-llm-cli-bench-csv-header))))
 
 (let* ((backend (nl-llm-cli-front--backend))
        (rows (nl-llm-cli-bench-run backend "prompt" '(:threads (1 2)) 2)))

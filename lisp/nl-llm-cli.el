@@ -970,6 +970,25 @@ DIMENSIONS is a plist from parameter keys to lists of values."
         ((null value) "null")
         (t (nl-llm-cli--json-quote (format "%s" value)))))
 
+(defconst nl-llm-cli-bench-csv-reference-fields
+  '("build_commit" "build_number" "cpu_info" "gpu_info" "backends"
+    "model_filename" "model_type" "model_size" "model_n_params"
+    "n_batch" "n_ubatch" "n_threads" "cpu_mask" "cpu_strict" "poll"
+    "type_k" "type_v" "n_gpu_layers" "n_cpu_moe" "split_mode"
+    "main_gpu" "no_kv_offload" "flash_attn" "devices" "tensor_split"
+    "tensor_buft_overrides" "load_mode" "lazy_mode" "embeddings"
+    "no_op_offload" "no_host" "repack" "fit_target" "fit_min_ctx"
+    "n_prompt" "n_gen" "n_depth" "test_time" "avg_ns" "stddev_ns"
+    "avg_ts" "stddev_ts")
+  "Field order printed by b13726 `llama-bench --output csv`.")
+
+(defun nl-llm-cli-bench-csv-header (&optional fields)
+  "Return a b13726 CSV header line for FIELDS.
+FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
+  (concat (mapconcat #'identity
+                     (or fields nl-llm-cli-bench-csv-reference-fields) ",")
+          "\n"))
+
 (defun nl-llm-cli--bench-json-row (row keys)
   "Render ROW as one JSON object using KEYS."
   (concat "{"
@@ -1001,7 +1020,7 @@ DIMENSIONS is a plist from parameter keys to lists of values."
     (pcase format
       ('json (concat "[" (mapconcat #'identity rendered ",") "]\n"))
       ('jsonl (concat (mapconcat #'identity rendered "\n") "\n"))
-      ('csv (concat (mapconcat #'nl-llm-cli--csv-cell names ",") "\n"
+      ('csv (concat (mapconcat #'identity names ",") "\n"
                     (mapconcat
                      (lambda (row)
                        (mapconcat (lambda (key)

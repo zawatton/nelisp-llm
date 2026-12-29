@@ -199,6 +199,11 @@ the checked seeds are `104729`, `104743`, and `8675309`.
 Benchmark helpers expand parameter dimensions, run repeated completions, and
 serialize generic result plists as md, csv, json, jsonl, or sql. These paths have
 deterministic numeric tests; they do not yet match all reference output lines.
+The CSV header field order is now checked against b13726 by
+`test/generate-cli-bench-csv.py`, which captures the `llama-bench` CSV output;
+the focused Emacs/NeLisp test compares all 42 header fields. CSV headers
+are unquoted and data cells use the reference's quoted escaping. The full
+benchmark row format and the other four output schemas remain open.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,
