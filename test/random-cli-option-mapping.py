@@ -8,6 +8,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = ROOT / "test/generate-cli-options.py"
 TABLE = ROOT / "lisp/nl-llm-args.el"
+PROGRAMS = ("llama-cli", "llama-completion", "llama-perplexity",
+            "llama-imatrix", "llama-bench", "llama-gguf-split",
+            "llama-batched-bench")
 
 
 def load_generator():
@@ -23,13 +26,15 @@ def generated_rows(source):
     rows = {}
     for line in table.splitlines():
         match = re.search(r"\(:names \(([^)]*)\).*?:parameter :([A-Za-z0-9_-]+) "
-                          r":parameter-keys (nil|\([^)]*\))", line)
+                          r":parameter-keys (nil|\([^)]*\)) "
+                          r":programs (\([^)]*\))", line)
         if not match:
             continue
         names = re.findall(r'"([^\"]+)"', match.group(1))
         keys = tuple(re.findall(r":([A-Za-z0-9_-]+)", match.group(3)))
+        programs = tuple(re.findall(r'"([^\"]+)"', match.group(4)))
         for name in names:
-            rows[name] = (match.group(2), keys)
+            rows[name] = (match.group(2), keys, programs)
     return rows
 
 
@@ -37,6 +42,13 @@ def expected_rows(generator):
     help_text = generator.reference_output(generator.DEFAULT_REF, "--help")
     options = generator.options_from_help(help_text)
     handler_fields = generator.reference_parameter_names()
+    program_options = {"llama-cli": {name for names, _, _ in options for name in names}}
+    for program in PROGRAMS[1:]:
+        program_help = generator.reference_output(
+            generator.DEFAULT_REF.with_name(program), "--help")
+        program_options[program] = {
+            name for names, _, _ in generator.options_from_help(program_help)
+            for name in names}
     result = {}
     for names, syntax, _description in options:
         hint = syntax
@@ -57,8 +69,10 @@ def expected_rows(generator):
         fallback = fallback.lstrip("-").removeprefix("no-").replace("-", "_")
         parameter = override or (fields[0] if fields else fallback)
         keys = fields if value_count > 1 and len(fields) == value_count else ()
+        programs = tuple(program for program in PROGRAMS
+                         if any(name in program_options[program] for name in names))
         for name in names:
-            result[name] = (parameter, keys)
+            result[name] = (parameter, keys, programs)
     return result
 
 

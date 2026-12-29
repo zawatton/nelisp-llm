@@ -363,6 +363,7 @@ def main():
     (args.help_fixture.parent / "llama-cli-completion.bash").write_text(
         completion_text, encoding="utf-8")
     rows = []
+    program_sets = {program: set(names) for program, names in program_names.items()}
     for names, syntax, description in options:
         numeric_kind = next((numeric_kinds[name] for name in names
                              if name in numeric_kinds), None)
@@ -430,9 +431,13 @@ def main():
             validator = "cpu-mask"
         parameter_keys_lisp = ("(" + " ".join(":" + key for key in parameter_keys) + ")"
                                if parameter_keys else "nil")
+        programs = [program for program, supported in program_sets.items()
+                    if any(name in supported for name in names)]
+        programs_lisp = "(" + " ".join(lisp_string(program) for program in programs) + ")"
         rows.append(
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
+            f":programs {programs_lisp} "
             f":value-count {value_count} :syntax {lisp_string(syntax)} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
             f":numeric-kind {lisp_string(numeric_kind) if numeric_kind else 'nil'} "
@@ -923,13 +928,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "             (row (gethash name nl-llm-args--option-index)))",
         "            (unless (and row",
         "                         (or (null program)",
-        "                             (cl-some",
-        "                              (lambda (candidate)",
-        "                                (equal name",
-        "                                       (if (string-prefix-p \"--\" candidate)",
-        "                                           (replace-regexp-in-string \"_\" \"-\" candidate)",
-        "                                         candidate)))",
-        "                              (cdr (assoc program nl-llm-args-program-option-names)))))",
+        "                             (member program (plist-get row :programs))))",
         "              (user-error \"Unknown option: %s\" name))",
         "            (let ((parameter (plist-get row :parameter)))",
         "              (if (plist-get row :takes-value)",

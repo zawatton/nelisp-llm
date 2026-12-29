@@ -12,10 +12,10 @@ It also contains option-name inventories for `llama-perplexity`, `llama-imatrix`
 `llama-bench`, `llama-gguf-split`, and `llama-batched-bench`, each generated
 from that executable's own help output and compared with its stored fixture.
 The option rows retain spellings, argument syntax, CLI identity, environment
-variable names, help text, inferred value hints, negated aliases, and a
-parameter key. Direct assignments and nested handler paths are flattened to
-plist keys; overrides retain parser-facing fields where a handler transforms
-or consumes an input. The parser handles aliases, `--`, positionals, `--name=value`,
+variable names, help text, inferred value hints, negated aliases, program
+membership, and a parameter key. Direct assignments and nested handler paths
+are flattened to plist keys; overrides retain parser-facing fields where a
+handler transforms or consumes an input. The parser handles aliases, `--`, positionals, `--name=value`,
 numeric values, boolean negations, and unknown-option rejection. Reference
 checks cover `--threads` and `--ctx-size`, including invalid and missing
 values. Explicit overrides cover established aliases, and the generator reads
@@ -47,7 +47,7 @@ long-option underscores normalize to hyphens, and positional tokens, `--`, and
 `--name=value` are rejected. Handler field paths, including nested
 `common_params` assignments, are flattened into plist keys by the generator.
 `test/random-cli-option-mapping.py` checks all 351 spellings against those
-source-derived handler fields. Remaining cases are full metadata and parser
+source-derived handler fields and each tool's own help inventory. Remaining cases are full metadata and parser
 behavior for other program-specific options, and Windows config paths and
 legacy config migration. Float option values use
 `std::stof`-style prefix parsing, binary32 rounding, signed zero, and range
