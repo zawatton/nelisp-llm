@@ -97,8 +97,14 @@ and dtypes. Gemma3n nested `text_config`, default values, and scalar/vector
 shapes. A 24-seed reference comparison (`570000` through `570023`) matches
 Gemma3n feed-forward widths exactly; activation-sparsity values still differ
 at seeds 570001, 570016, 570019, 570021, and 570022 (one or more outputs differ
-by one binary32 ULP). Exact PyTorch normal-ICDF parity for those inputs remains
-open. The generated random
+by one binary32 ULP). The reference PyTorch build reports MKL 2024.2 and AVX512
+CPU math; for probability `0.95`, its `torch.erfinv(2*p - 1)` returns binary32
+`0x3f94e00a`, while a standalone build of the pinned ATen
+`calc_erfinv<float>` source returns `0x3f94e009`. The converter therefore
+depends on MKL VML rounding that is not in the llama.cpp source tree; exact
+parity would require porting or embedding that implementation. The product
+runtime rules prohibit C modules and external programs, so this exact
+normal-ICDF detail is left open with the mismatching seeds named. The generated random
 tokenizer.json has an unrecognized pre-tokenizer hash, so b13726 raises
 `NotImplementedError`; it has no expected GGUF metadata.
 The `.bin` reader handles stored and deflated PyTorch ZIP archives and
