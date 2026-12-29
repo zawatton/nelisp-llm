@@ -1,5 +1,7 @@
 ;; -*- lexical-binding: t; -*-
-(require 'nl-llm-sampler)
+(load (expand-file-name "../lisp/nl-llm-sampler.el"
+                        (file-name-directory (or load-file-name buffer-file-name
+                                                 default-directory))) nil t)
 (defvar x 0)
 (defun nx () (setq x (logand (logxor x (ash x 13)) #xffffffff) x (logxor x (ash x -17)) x (logand (logxor x (ash x 5)) #xffffffff)))
 (defun ln (f) (with-temp-buffer (insert-file-contents f) (split-string (buffer-string) "\n" t)))

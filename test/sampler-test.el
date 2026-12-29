@@ -37,6 +37,31 @@
                         (and (equal (nl-llm-sampler-history s) '(4 5))
                              (equal (nl-llm-sampler-history copy) '(4 5 6))))))
 
+(let* ((dense (nl-llm-sampler-make
+               '(:samplers "top-k; temp; dist" :top-k 2 :temperature 0.8 :seed 73)))
+       (sparse (nl-llm-sampler-make
+                '(:samplers "top-k; temp; dist" :top-k 2 :temperature 0.8
+                  :n-vocab 4 :seed 73)))
+       (full [0.0 5.0 4.0 1.0])
+       (top (cons [1 2] [5.0 4.0]))
+       (same t))
+  (dotimes (_ 8)
+    (let ((a (nl-llm-sampler-sample dense full))
+          (b (nl-llm-sampler-sample sparse top)))
+      (unless (= a b) (setq same nil))
+      (nl-llm-sampler-accept dense a)
+      (nl-llm-sampler-accept sparse b)))
+  (sampler-test-check "candidate top-k path matches dense chain" same))
+
+(sampler-test-check "candidate input rejects chains without first top-k"
+                    (condition-case nil
+                        (progn
+                          (nl-llm-sampler-sample
+                           (nl-llm-sampler-make '(:samplers "temp; dist" :n-vocab 4))
+                           (cons [0 1] [4.0 2.0]))
+                          nil)
+                      (error t)))
+
 (let ((s (nl-llm-sampler-make '(:samplers "greedy"))))
   (sampler-test-check "greedy ties choose lowest id" (= (nl-llm-sampler-sample s [2.0 2.0 1.0]) 0)))
 (let ((seen nil)

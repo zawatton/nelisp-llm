@@ -1,6 +1,14 @@
 # Sampler
 
 `lisp/nl-llm-sampler.el` accepts float vectors and little-endian f32 bytes.
+It also accepts `(IDS . LOGITS)` with vector `IDS`, vector or f32-byte-string
+`LOGITS`, equal lengths, and a positive `:n-vocab`. Sparse input is exact when
+the configured chain starts with `top-k` (`:top-k` greater than zero) and the
+provided IDs are exactly the complete, correctly ordered result of that first
+top-k stage after logit bias. `LOGITS` must hold the original unmodified logit
+values for those IDs; the sampler applies the configured bias once. The
+sampler then applies the remaining chain to those candidates. Other sparse
+chains signal an error because omitted logits could affect their result.
 Parameters are a plist using llama.cpp names as keywords. `:samplers` accepts
 name lists and delimited names; `:sampling-seq` accepts compact aliases.
 The constructor accepts both descriptive keys and b13726 common-field keys:
@@ -167,6 +175,22 @@ Five consecutive calls over 150,000 logits with K=40 averaged 259.96 ms/token
 in Emacs 31.1 and 232.66 ms/token in NeLisp. The sample includes candidate
 construction and bounded-heap selection for the `top-k; greedy` chain; it is a
 local single-process measurement rather than a cross-machine performance claim.
+
+## Large-vocabulary timing
+
+`make test-sampler-speed` measures seven timed samples after two warmups and
+prints the median for each case on a deterministic 151,936-logit vector. On
+this Emacs 31.1 checkout, before optimization the medians were 195.50 ms for
+defaults, 280.09 ms for `top-k=1`, 221.05 ms for penalties+DRY, and 1,621.17 ms
+for Mirostat 2. The top-k=0 baseline did not finish in three minutes. The
+optimized run measured 51.50, 68.55, 71.21, 878.34, and 195.79 ms/token in the
+same order (including top-k=0). Vector input conversion now uses `frexp` and
+`ldexp`; the distribution scan is linear; initial top-k uses a score vector
+and bounded index heap; and vector-safe penalty/DRY/sigma prefixes run before
+candidate pairs are built. Top-p follows b13726's 256-candidate prefix and
+full-sort fallback when more than 1,024 candidates remain. Mirostat 2 still
+sorts and constructs pairs for the full vocabulary; its remaining measured
+cost is about 878 ms/token here.
 
 ## NeLisp notes
 
