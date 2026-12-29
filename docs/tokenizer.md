@@ -58,8 +58,9 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 ## Open parity work
 
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
-every BPE pre-tokenizer. Remaining open cases include full parity for
-whitespace and custom tokenizers. The `deepseek-v3` path ports the source callback order for
+every BPE pre-tokenizer. The synthetic alias generator now includes all 104
+pre-tokenizer strings selected by b13726; family probes exercise their shared
+callbacks. The `deepseek-v3` path ports the source callback order for
 three-digit numbers, CJK runs, letters and marks, punctuation and symbols,
 optional prefixes, and whitespace. Its temporary b13726 fixture covers 127
 edge and seeded inputs; both runtimes match all of them. The same callback
@@ -88,6 +89,11 @@ aliases; both runtimes also matched 12 added Chameleon spelling cases that
 cover valid and invalid sentinel/IMGIMG forms and valid forms adjacent to
 ordinary letters. The filtered Chameleon check reported zero differences
 across 192 cases.
+The source audit found all 104 b13726 pre-tokenizer string values in the alias
+generator. A new 1,053-vector sweep covered the seven previously unprobed
+strings (`bailingmoe2`, `llada-moe`, `default`, `gpt-2`, `glm5`, `olmo`, and
+`qwen2`) plus the non-aborting `whitespace` inputs and Nomic UGM; both runtimes
+matched every reference vector across eight seeds and eight input shapes.
 The 63-row edge table below is the GPT-2 reference table; it
 does not claim coverage of every pre-type.
 
@@ -148,10 +154,9 @@ in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. The
 compact speed fixture stores reference vectors for runs of 1,024, 1,025,
 1,026, 1,027, 4,096, and 100,000 characters; both runtimes matched all six.
 The full filtered harness reported zero differences across 1,941 model cases.
-The 11 checked-in tokenizer fixtures total 447,613 bytes, and each fixture is under
-300 KB. Vocabularies beyond
-the 19 shipped GGUF files and pretokenizer types without a corresponding
-reference vocab fixture still need additional parity probes.
+The 11 checked-in tokenizer fixtures total 447,613 bytes, and each fixture is
+under 300 KB. Vocabularies beyond the 19 shipped GGUF files still need
+additional parity probes.
 
 The expanded GPT-2 corpus matches all 127 fixture inputs. The SPM tokenizer
 also matches all 127 inputs, including CR, LF, and CRLF cases from the seeded

@@ -25,7 +25,8 @@ def main():
                "f2llmv2", "domyn-edge", "megrez", "qwen4", "jina-v1-en",
                "jina-v2-code", "roberta-bpe", "exaone4", "sarvam-moe",
                "domyn-small", "mmbert", "granite-embed-multi-311m",
-               "superbpe", "bailingmoe", "ufakzeka", "seed-coder",
+               "superbpe", "bailingmoe", "bailingmoe2", "llada-moe",
+               "ufakzeka", "seed-coder",
                "nemotron-3.5-embed", "tekken-num3", "tekken", "pixtral",
                "gpt-4o", "llama4", "kanana2", "talkie", "inkling2",
                "minimax-m2", "granite-embed-multi-97m", "tiny_aya",
@@ -37,6 +38,7 @@ def main():
                "jina-de", "jina-es", "jina-v2-de", "jina-v2-es",
                "jina-v5-nano", "lfm2", "mellum", "midm-2.0", "modern-bert",
                "phi-2", "refact", "smaug-bpe", "starcoder", "chameleon",
+               "default", "gpt-2", "glm5", "olmo", "qwen2",
                "llama-bpe", "llama-v3", "qwen35", "whitespace")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
