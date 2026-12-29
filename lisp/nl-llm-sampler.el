@@ -541,7 +541,10 @@
 
 (defun nl-llm-sampler--uniform-float (state)
   "Return the libstdc++ uniform_real_distribution<float> value from STATE."
-  (/ (float (nl-llm-sampler--mt-next-state state)) 4294967296.0))
+  (nl-llm-sampler--f32-round
+   (/ (nl-llm-sampler--f32-round
+       (float (nl-llm-sampler--mt-next-state state)))
+      4294967296.0)))
 
 (defun nl-llm-sampler--filter-p (pairs cutoff min-keep &optional sorted)
   (let ((ordered (if sorted pairs
