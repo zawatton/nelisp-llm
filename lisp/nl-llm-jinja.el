@@ -236,6 +236,34 @@
   "Return the statement name at the beginning of TAG."
   (car (split-string tag "[[:space:]]+" t)))
 
+(defun nl-llm-jinja--parse-if-branches (tokens index)
+  "Parse an if or elif branch beginning at TOKENS INDEX."
+  (let* ((token (nth index tokens))
+         (tag (nl-llm-jinja--tag-name (cdr token)))
+         (expression (string-trim (substring (cdr token) (length tag))))
+         (body-result (nl-llm-jinja--parse-sequence
+                       tokens (1+ index) '("elif" "else" "endif")))
+         (next-index (nth 1 body-result))
+         (end-tag (nth 2 body-result))
+         (else-body nil)
+         (advance 1))
+    (cond
+     ((equal end-tag "elif")
+      (let ((nested (nl-llm-jinja--parse-if-branches tokens next-index)))
+        (setq else-body (list (list 'if (car nested) (cadr nested) (nth 2 nested)))
+              next-index (nth 3 nested)
+              end-tag (nth 4 nested)
+              advance 0)))
+     ((equal end-tag "else")
+      (let ((else-result
+             (nl-llm-jinja--parse-sequence
+              tokens (1+ next-index) '("endif"))))
+        (setq else-body (car else-result)
+              next-index (nth 1 else-result)
+              end-tag (nth 2 else-result)))))
+    (list (nl-llm-jinja--expression expression) (car body-result)
+          else-body (+ next-index advance) end-tag)))
+
 (defun nl-llm-jinja--parse-sequence (tokens index stop-tags)
   "Parse TOKENS from INDEX until one of STOP-TAGS."
   (let ((nodes nil)
@@ -251,25 +279,12 @@
             (push token nodes)
             (setq index (1+ index)))
            ((equal tag "if")
-            (let* ((expression (string-trim (substring (cdr token) 2)))
-                   (then-result (nl-llm-jinja--parse-sequence
-                                 tokens (1+ index) '("else" "endif")))
-                   (else-body nil)
-                   (next-index (nth 1 then-result))
-                   (end-tag (nth 2 then-result)))
-              (when (equal (nth 2 then-result) "else")
-                (let ((else-result
-                       (nl-llm-jinja--parse-sequence
-                        tokens (1+ next-index) '("endif"))))
-                  (setq else-body (car else-result)
-                        next-index (nth 1 else-result)
-                        end-tag (nth 2 else-result))))
-              (unless (equal end-tag "endif")
+            (let ((branches (nl-llm-jinja--parse-if-branches tokens index)))
+              (unless (equal (nth 4 branches) "endif")
                 (error "Jinja if block has no endif"))
-              (push (list 'if (nl-llm-jinja--expression expression)
-                          (car then-result) else-body)
+              (push (list 'if (car branches) (cadr branches) (nth 2 branches))
                     nodes)
-              (setq index (1+ next-index))))
+              (setq index (nth 3 branches))))
            ((equal tag "for")
             (let* ((header (cdr token))
                    (matched (string-match

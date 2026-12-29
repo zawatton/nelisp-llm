@@ -40,7 +40,7 @@
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length" "count"
-                  "if" "for" "range" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
+                  "if" "elif" "for" "range" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
@@ -61,6 +61,7 @@
                        ((equal case "length") '(("values" . [1 2 3])))
                        ((equal case "count") '(("values" . ["a" "b" "c"])))
                        ((equal case "if") '(("enabled" . t)))
+                       ((equal case "elif") '(("value" . 2)))
                        ((equal case "defined") '(("name" . "x")))
                        ((equal case "tests")
                         '(("nil" . nil) ("amount" . 8) ("label" . "ok")
