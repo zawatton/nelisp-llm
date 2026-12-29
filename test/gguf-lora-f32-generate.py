@@ -78,6 +78,24 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
                     "--outfile", str(root / f"reference-bfloat-{output_type}.gguf"),
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
+
+adapter = root / "lora-double"
+adapter.mkdir(parents=True, exist_ok=True)
+(adapter / "adapter_config.json").write_text(json.dumps({
+    "base_model_name_or_path": str(base), "r": 2, "lora_alpha": 2.25,
+    "target_modules": ["q_proj"], "peft_type": "LORA", "task_type": "CAUSAL_LM",
+}))
+torch.manual_seed(91723)
+save_file({
+    "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(2, 16, dtype=torch.float64),
+    "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, 2, dtype=torch.float64),
+}, str(adapter / "adapter_model.safetensors"))
+for output_type in ("f32", "f16", "bf16", "q8_0"):
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(adapter), "--base", str(base),
+                    "--outfile", str(root / f"reference-double-{output_type}.gguf"),
+                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
 mistral_base = root / "base-mistral"
 mistral_base.mkdir(parents=True, exist_ok=True)
 mistral_config = dict(config)
@@ -107,4 +125,4 @@ for seed, projection in enumerate(("q", "k", "v", "o", "gate", "up", "down")):
                         "--outfile", str(root / f"reference-mistral-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
-print("generated pinned Llama/Mistral LoRA attention/MLP F32/F16/BF16/Q8_0 cases")
+print("generated pinned Llama/Mistral LoRA F32/F16/BF16/F64 inputs and F32/F16/BF16/Q8_0 outputs")
