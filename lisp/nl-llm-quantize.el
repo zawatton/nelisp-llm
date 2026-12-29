@@ -1907,7 +1907,7 @@ Decodes implemented scalar and block GGML types to a float vector."
         (setq scale (if (= sum-l2 0.0) 0.0
                       (nl-llm-ggml--round-f32 (/ sum-lx sum-l2))))
         (let ((best (nl-llm-ggml--round-f32 (* scale sum-lx))))
-          (dotimes (pass 18)
+          (dotimes (pass 19)
             (let ((step (- pass 9)))
               (unless (= step 0)
                 (setq iscale
