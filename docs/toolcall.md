@@ -14,9 +14,9 @@ space, until/through delimiters, start/end, tags, atomic parsing, named rule
 references, token text sets, quoted strings and JSON values. Results distinguish `success`,
 `fail`, and `need-more`, and tagged
 nodes carry source offsets, text and child nodes. It does not yet port the full
-reference builder/arena API (notably rule references, grammar generation,
-schema parsers, token IDs, `through`, `permute`, Python/JSON grammar builders,
-and complete AST invalid UTF-8 handling).
+reference builder/arena API (notably schema parsers, tokenizer IDs, trigger
+metadata, full parser grammar generation, Python/JSON grammar builders, and
+complete AST invalid UTF-8 handling).
 
 Tool parsing currently recognizes ordinary JSON calls, OpenAI `tool_calls`,
 function-name keys in JSON, `<tool_call>` / `<function=name>` wrappers with
@@ -26,6 +26,12 @@ decoded when complete. Incomplete marker suffixes are withheld from partial
 content; the test checks every character prefix of a tagged call and verifies
 that concatenated content, reasoning and argument deltas reproduce the final
 parse.
+
+`nl-llm-toolcall-grammar` emits call-forcing GBNF for tagged, Harmony, Python,
+JSON, and `[TOOL_CALLS]` formats. With `:tools`, its name rule is limited to
+declared names. The b13726 GBNF validator accepted one valid call in each
+format and rejected ordinary assistant prose in each. Parameter schemas are
+not embedded in these grammar rules yet.
 
 This is a first slice, not complete parity with common/chat. The table below
 records the reference outcome and the current local outcome. `Match` means the
@@ -57,7 +63,7 @@ than writing expected output by hand.
 | 19 | PEG `through(content, delimiter, rest)` | Pass | Match for content through one delimiter |
 | 20 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
 | 21 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references |
-| 22 | PEG trigger rule and lazy grammar generation | Pass | Open: trigger metadata/GBNF generation is absent |
+| 22 | PEG trigger rule and lazy grammar generation | Pass | Open: full PEG trigger metadata and lazy parser-grammar generation are absent; tool-call format GBNF is implemented |
 | 23 | PEG token ID registered in the builder | Pass | Open: token strings currently act as literals |
 | 24 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
 | 25 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
