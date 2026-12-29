@@ -1110,7 +1110,7 @@ supplies model config."
          (kv-heads (or (gethash "num_key_value_heads" base) heads))
          (tensors nil)
          (records nil))
-    (unless (member (gethash "model_type" base) '("llama" "mistral" "qwen2" "qwen3" "gemma" "phi3"))
+    (unless (member (gethash "model_type" base) '("llama" "mistral" "qwen2" "qwen3" "gemma" "phi3" "phi"))
       (error "gguf-lora: unsupported base architecture %s" (gethash "model_type" base)))
     (unless (memq output-type '(f32 f16 bf16 q8_0))
       (error "gguf-lora: output type must be f32, f16, bf16, or q8_0"))
@@ -1232,7 +1232,9 @@ supplies model config."
     (setq records
           (list (list "general.architecture" 8
                       (if (member (gethash "model_type" base) '("llama" "mistral"))
-                          "llama" (gethash "model_type" base)))
+                          "llama"
+                        (if (equal (gethash "model_type" base) "phi")
+                            "phi2" (gethash "model_type" base))))
                 (list "general.type" 8 "adapter")
                 (list "adapter.type" 8 "lora")
                 (list "general.name" 8 (capitalize (replace-regexp-in-string "[-_]" " " (file-name-nondirectory (directory-file-name directory)))))

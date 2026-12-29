@@ -210,6 +210,28 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
                     "--outfile", str(root / f"reference-phi3-q-{output_type}.gguf"),
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
+
+phi2_base = root / "base-phi2"
+phi2_base.mkdir(exist_ok=True)
+phi2_config = dict(config, model_type="phi", architectures=["PhiForCausalLM"])
+(phi2_base / "config.json").write_text(json.dumps(phi2_config))
+adapter = root / "lora-phi2-q"
+adapter.mkdir(parents=True, exist_ok=True)
+(adapter / "adapter_config.json").write_text(json.dumps({
+    "base_model_name_or_path": str(phi2_base), "r": 3, "lora_alpha": 4.25,
+    "target_modules": ["q_proj"], "peft_type": "LORA", "task_type": "CAUSAL_LM",
+}))
+torch.manual_seed(91728)
+save_file({
+    "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(3, 16, dtype=torch.float64),
+    "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, 3, dtype=torch.float64),
+}, str(adapter / "adapter_model.safetensors"))
+for output_type in ("f32", "f16", "bf16", "q8_0"):
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(adapter), "--base", str(phi2_base),
+                    "--outfile", str(root / f"reference-phi2-q-{output_type}.gguf"),
+                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
 mistral_base = root / "base-mistral"
 mistral_base.mkdir(parents=True, exist_ok=True)
 mistral_config = dict(config)
@@ -239,4 +261,4 @@ for seed, projection in enumerate(("q", "k", "v", "o", "gate", "up", "down")):
                         "--outfile", str(root / f"reference-mistral-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
-print("generated pinned Llama/Mistral/Qwen2/Qwen3/Gemma/Phi-3 LoRA, embeddings, norms, sharded pairs, and F32/F16/BF16/Q8_0 outputs")
+print("generated pinned Llama/Mistral/Qwen2/Qwen3/Gemma/Phi-2/Phi-3 LoRA, embeddings, norms, sharded pairs, and F32/F16/BF16/Q8_0 outputs")
