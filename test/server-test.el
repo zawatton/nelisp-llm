@@ -82,6 +82,32 @@
     (should (= (car route) 200))
     (should (equal (plist-get (aref (plist-get (cadr route) :choices) 0) :finish_reason) "stop"))))
 
+(ert-deftest nl-llm-server-local-socket ()
+  (let* ((socket-path (make-temp-name
+                       (expand-file-name "nl-llm-test-" temporary-file-directory)))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key nil)
+         (server (nl-llm-server-start nil nil socket-path))
+         (client (make-network-process :name "nl-llm-socket-test-client"
+                                       :family 'local :service socket-path
+                                       :coding 'binary :noquery t))
+         (reply ""))
+    (unwind-protect
+        (progn
+          (set-process-filter client (lambda (_process data)
+                                       (setq reply (concat reply data))))
+          (process-send-string client
+                               "GET /health HTTP/1.1\r\nHost: local\r\n\r\n")
+          (let ((deadline (+ (float-time) 2)))
+            (while (and (< (float-time) deadline)
+                        (not (string-match-p "\"status\":\"ok\"" reply)))
+              (accept-process-output client 0.02)))
+          (should (process-live-p server))
+          (should (string-match-p "HTTP/1.1 200 OK" reply))
+          (should (string-match-p "\"status\":\"ok\"" reply)))
+      (when (process-live-p client) (delete-process client))
+      (nl-llm-server-stop))))
+
 (ert-deftest nl-llm-server-reference-health-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-basic.json"
                                          nl-llm-server-test--directory))

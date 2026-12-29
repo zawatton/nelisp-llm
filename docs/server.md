@@ -72,10 +72,13 @@ and both runtimes passed every case. The suite took about 81 ms on Emacs and
 throughput, large bodies, or a 150,000-entry production vocabulary. Production
 token lookup has not been implemented or timed.
 
+The local socket listener was exercised with one complete `/health` request on
+both runtimes; the socket path is removed by `nl-llm-server-stop`.
+
 ## Hooks wanted
 
 - Add async request scheduling, bounded slots, client disconnect cancellation,
-  per-connection/request timers, and unix-domain listening.
+  and per-connection/request timers.
 - Match non-empty completion response settings and run llama.cpp b13726
   generation option cases; the current completion fixture covers only `n_predict: 0`.
 - Match every remaining request/response/error field and run its

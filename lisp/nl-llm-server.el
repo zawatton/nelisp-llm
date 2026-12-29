@@ -15,6 +15,7 @@
 (defvar nl-llm-server-path-prefix "" "Prefix stripped from request paths.")
 (defvar nl-llm-server-api-key nil "Optional bearer API key.")
 (defvar nl-llm-server-cors "*" "CORS allow-origin value, or nil.")
+(defvar nl-llm-server-socket-path nil "Local socket path used by the listener, or nil.")
 (defvar nl-llm-server-static-directory nil "Optional directory for static GET files.")
 (defvar nl-llm-server-start-time (float-time))
 (defvar nl-llm-server-requests 0)
@@ -251,22 +252,30 @@
   (process-put process 'nl-llm-buffer (concat (or (process-get process 'nl-llm-buffer) "") data))
   (nl-llm-server--serve process))
 
-(defun nl-llm-server-start (&optional port backend)
-  "Start the HTTP server on PORT using BACKEND and return its process."
+(defun nl-llm-server-start (&optional port backend socket-path)
+  "Start the HTTP server on PORT using BACKEND and return its process.
+When SOCKET-PATH is non-nil, listen on that local socket instead."
   (interactive "P")
   (setq nl-llm-server-backend (or backend nl-llm-server-backend (nl-llm-server-test-backend))
         nl-llm-server-start-time (float-time))
+  (setq nl-llm-server-socket-path socket-path)
   (setq nl-llm-server-process
-        (make-network-process :name "nl-llm-server" :server t :host "127.0.0.1"
-                              :service (or port 8080) :family 'ipv4 :coding 'binary
-                              :noquery t :filter #'nl-llm-server--filter))
+        (if socket-path
+            (make-network-process :name "nl-llm-server" :server t
+                                  :service socket-path :family 'local :coding 'binary
+                                  :noquery t :filter #'nl-llm-server--filter)
+          (make-network-process :name "nl-llm-server" :server t :host "127.0.0.1"
+                                :service (or port 8080) :family 'ipv4 :coding 'binary
+                                :noquery t :filter #'nl-llm-server--filter)))
   nl-llm-server-process)
 
 (defun nl-llm-server-stop ()
   "Stop the current HTTP server."
   (interactive)
   (when (process-live-p nl-llm-server-process) (delete-process nl-llm-server-process))
-  (setq nl-llm-server-process nil))
+  (when (and nl-llm-server-socket-path (file-exists-p nl-llm-server-socket-path))
+    (delete-file nl-llm-server-socket-path))
+  (setq nl-llm-server-process nil nl-llm-server-socket-path nil))
 
 (provide 'nl-llm-server)
 ;;; nl-llm-server.el ends here
