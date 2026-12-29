@@ -2247,7 +2247,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                         (setq d (nl-llm-ggml--round-f32 (/ (aref sqx ix) (aref sq2 ix)))
                               best (nl-llm-ggml--round-f32 (* d (aref sqx ix)))))))
                   (aset scales group d)
-                  (when (> (abs d) amax-scale) (setq amax-scale (abs d) max-scale d))))))
+                  (when (> (abs d) amax-scale) (setq amax-scale (abs d) max-scale d)))))))
         (let* ((d (nl-llm-ggml--round-f32 (/ (- max-scale) 32.0)))
                (dh (nl-llm-ggml--f32-bits-to-half (nl-llm-ggml--float-to-f32-bits d)))
                (decoded-d (nl-llm-ggml--ieee-to-float dh 5 10 15))
@@ -2276,7 +2276,7 @@ Decodes implemented scalar and block GGML types to a float vector."
           (aset result dst (logand dh 255)) (aset result (1+ dst) (ash dh -8))
           (dotimes (i 128)
             (aset result (+ dst 8 i)
-                  (logior (aref lanes i) (ash (aref lanes (+ i 128)) 4)))))))))
+                  (logior (aref lanes i) (ash (aref lanes (+ i 128)) 4))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--encode-iq4-nl-reference (floats)
