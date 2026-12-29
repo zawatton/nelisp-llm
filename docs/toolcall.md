@@ -110,6 +110,7 @@ than writing expected output by hand.
 | 64 | LFM2 `<|tool_call_start|>[name(args)]` | Pass | Match; b13726 `python_style_tool_calls` fixture checks status, end, name, and JSON arguments |
 | 65 | LFM2 parallel bracket list with integer and string arguments | Pass | Match; b13726 fixture checks both calls, arguments, status, and end offset |
 | 66 | LFM2 single and parallel calls streamed at every character prefix | Pass | Match; concatenated deltas reproduce fixture-checked names and argument JSON |
+| 67 | LFM2 nested Python booleans/nulls in dict/list arguments | Pass | Open: b13726 `test-chat.cpp` LFM2 case `set_config(config={"enabled": True, "count": 3})` returns an object; current `nl-llm-toolcall--python-arguments` leaves the nested value as a raw string |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and
