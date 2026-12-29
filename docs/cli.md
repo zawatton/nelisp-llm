@@ -200,7 +200,9 @@ serialize generic result plists as md, csv, json, jsonl, or sql. These paths hav
 deterministic numeric tests; they do not yet match all reference output lines.
 The CSV header field order is now checked against b13726 by
 `test/generate-cli-bench-csv.py`, which captures the `llama-bench` CSV output;
-the focused Emacs/NeLisp test compares all 42 header fields. CSV headers
+the focused Emacs/NeLisp test compares all 42 header fields. Full benchmark
+rows now reorder their fields to the same 42-column source schema regardless
+of backend plist order. CSV headers
 are unquoted and data cells use the reference's quoted escaping. The SQL
 schema is also captured from b13726 and checked across all 42 columns; its
 INSERT field order and quoted values follow the source printer. The full
