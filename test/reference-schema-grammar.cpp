@@ -71,6 +71,8 @@ int main() {
         {"schema-minlength-negative", R"({"type":"string","minLength":-1})"},
         {"schema-maxlength-fractional", R"({"type":"string","maxLength":2.0})"},
         {"schema-minlength-string", R"({"type":"string","minLength":"1"})"},
+        {"schema-object-invalid-format-ignored", R"({"properties":{"a":{"type":"string"}},"format":5})"},
+        {"schema-array-invalid-format-ignored", R"({"items":{"type":"string"},"format":5})"},
         {"allof-nonnumeric", R"({"allOf":[{"type":"string"},{"type":"integer"}]})"},
         {"allof-number-only", R"({"allOf":[{"type":"number","minimum":1},{"type":"number","maximum":5}]})"},
         {"allof-disjoint-enums", R"({"allOf":[{"enum":["x"]},{"enum":["y"]}]})"},
