@@ -375,6 +375,11 @@ test-nelisp:
 	$(NELISP) --load test/dropout-test.el
 	$(NELISP) --load test/ckpt-test.el
 	$(NELISP) --load test/lora-ckpt-test.el
+	$(NELISP) --load test/agent-provider-test.el
+	$(NELISP) --load test/agent-native-provider-test.el
+	$(NELISP) --load test/agent-openai-provider-test.el
+	$(NELISP) --load test/evolve-test.el
+	$(NELISP) --load test/lora-ckpt-test.el
 	$(NELISP) --load test/agent-test.el
 	$(NELISP) --load test/agent-provider-test.el
 	$(NELISP) --load test/agent-native-provider-test.el
@@ -393,11 +398,14 @@ test-nelisp-fast:
 	$(NELISP) --load test/agent-inference-runtime-test.el
 	$(NELISP) --load test/dropout-test.el
 	$(NELISP) --load test/ckpt-test.el
-	$(NELISP) --load test/lora-ckpt-test.el
-	$(NELISP) --load test/agent-provider-test.el
-	$(NELISP) --load test/agent-native-provider-test.el
-	$(NELISP) --load test/agent-openai-provider-test.el
-	$(NELISP) --load test/evolve-test.el
+
+test-toolcall:
+	$(EMACS) -Q --batch -L lisp -l test/toolcall-test.el
+
+test-toolcall-nelisp:
+	$(NELISP) --load test/toolcall-test.el
+
+.PHONY: test-toolcall test-toolcall-nelisp
 
 .PHONY: coconut-demo recur-demo test-nelisp test-nelisp-fast
 

@@ -1,0 +1,224 @@
+;;; toolcall-test.el --- Tool-call PEG and stream tests -*- lexical-binding: t; -*-
+
+(load (expand-file-name "../lisp/nl-llm-stack-paths.el"
+                        (file-name-directory (or load-file-name buffer-file-name
+                                                 default-directory))) nil t)
+(require 'nl-llm-toolcall)
+
+(defvar nl-llm-toolcall-test-failures 0)
+(defvar nl-llm-toolcall-test-count 0)
+
+(defun nl-llm-toolcall-test-check (name condition)
+  "Record check NAME, failing when CONDITION is nil."
+  (setq nl-llm-toolcall-test-count (1+ nl-llm-toolcall-test-count))
+  (unless condition (setq nl-llm-toolcall-test-failures
+                          (1+ nl-llm-toolcall-test-failures)))
+  (princ (format "%-48s %s\n" name (if condition "PASS" "FAIL"))))
+
+(defun nl-llm-toolcall-test-run ()
+  "Run the self-contained PEG and tool-call checks."
+  (let* ((literal (nl-llm-peg-literal "abc"))
+         (seq (nl-llm-peg-sequence (nl-llm-peg-literal "a")
+                                   (nl-llm-peg-literal "bc")))
+         (tagged (nl-llm-peg-tag "word" (nl-llm-peg-chars "a-z" 1 4)))
+         (parser (nl-llm-toolcall-parser "<tool_call>" nil))
+         (json-parser (nl-llm-toolcall-parser "function call" nil))
+         (harmony-parser (nl-llm-toolcall-parser "<|assistant to=" nil))
+         (python-parser (nl-llm-toolcall-parser "function call" '(:format python)))
+         (marked-parser (nl-llm-toolcall-parser "[TOOL_CALLS]" nil)))
+    (nl-llm-toolcall-test-check "PEG literal complete"
+      (eq 'success (plist-get (nl-llm-peg-parse literal "abc") :status)))
+    (nl-llm-toolcall-test-check "PEG literal partial prefix"
+      (eq 'need-more (plist-get (nl-llm-peg-parse literal "ab" t) :status)))
+    (nl-llm-toolcall-test-check "PEG literal partial mismatch"
+      (eq 'fail (plist-get (nl-llm-peg-parse literal "ax" t) :status)))
+    (nl-llm-toolcall-test-check "PEG sequence"
+      (= 3 (plist-get (nl-llm-peg-parse seq "abc") :end)))
+    (nl-llm-toolcall-test-check "PEG tagged node"
+      (equal "word" (plist-get (car (plist-get (nl-llm-peg-parse tagged "hello!") :nodes)) :tag)))
+    (nl-llm-toolcall-test-check "PEG repeat boundary"
+      (= 4 (plist-get (nl-llm-peg-parse (nl-llm-peg-one-or-more
+                                         (nl-llm-peg-chars "0-9")) "1234x") :end)))
+    (nl-llm-toolcall-test-check "PEG start/end"
+      (and (eq 'success (plist-get (nl-llm-peg-parse
+                                    (nl-llm-peg-sequence (nl-llm-peg-start)
+                                                         (nl-llm-peg-literal "x")
+                                                         (nl-llm-peg-end)) "x") :status))
+           (eq 'fail (plist-get (nl-llm-peg-parse (nl-llm-peg-end) "x") :status))))
+    (nl-llm-toolcall-test-check "PEG JSON object"
+      (eq 'success (plist-get (nl-llm-peg-parse (nl-llm-peg-json)
+                                                "{\"a\":[1,true,null]}") :status)))
+    (let* ((result (nl-llm-toolcall-parse
+                    parser "before <tool_call>search {\"q\":\"x\"}</tool_call> after" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "tagged call name" (equal "search" (plist-get call :name)))
+      (nl-llm-toolcall-test-check "tagged call JSON arguments"
+        (equal "x" (plist-get (plist-get call :arguments) :q)))
+      (nl-llm-toolcall-test-check "tagged call content preserved"
+        (equal "before  after" (plist-get result :content))))
+    (let* ((result (nl-llm-toolcall-parse
+                    parser "<tool_call><function=weather><parameter=city>Oslo</parameter><parameter=days>2</parameter></function></tool_call>" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "nested function tag name" (equal "weather" (plist-get call :name)))
+      (nl-llm-toolcall-test-check "parameter tags become arguments"
+        (and (equal "Oslo" (plist-get (plist-get call :arguments) :city))
+             (= 2 (plist-get (plist-get call :arguments) :days)))))
+    (let* ((result (nl-llm-toolcall-parse
+                    parser "<tool_call>get_time<arg_key>city</arg_key><arg_value>Paris</arg_value></tool_call>" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "arg-key/value markers"
+        (and (equal "get_time" (plist-get call :name))
+             (equal "Paris" (plist-get (plist-get call :arguments) :city)))))
+    (let* ((result (nl-llm-toolcall-parse
+                    parser "<invoke name=\"get_time\"><city>Tokyo</city></invoke>" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "invoke name and child argument"
+        (and (equal "get_time" (plist-get call :name))
+             (equal "Tokyo" (plist-get (plist-get call :arguments) :city)))))
+    (let* ((result (nl-llm-toolcall-parse
+                    json-parser "{\"name\":\"lookup\",\"arguments\":{\"id\":4}}" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "JSON native name" (equal "lookup" (plist-get call :name)))
+      (nl-llm-toolcall-test-check "JSON native argument" (= 4 (plist-get (plist-get call :arguments) :id))))
+    (let* ((result (nl-llm-toolcall-parse
+                    json-parser "{\"tool_calls\":[{\"id\":\"c1\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"q\\\":2}\"}}]}" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "OpenAI wrapper id" (equal "c1" (plist-get call :id)))
+      (nl-llm-toolcall-test-check "OpenAI wrapper decoded args"
+        (= 2 (plist-get (plist-get call :arguments) :q))))
+    (let* ((result (nl-llm-toolcall-parse
+                    json-parser "{\"lookup\":{\"q\":\"x\"}}" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "function-key JSON name" (equal "lookup" (plist-get call :name)))
+      (nl-llm-toolcall-test-check "function-key JSON args"
+        (equal "x" (plist-get (plist-get call :arguments) :q))))
+    (let* ((result (nl-llm-toolcall-parse
+                    harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "Harmony call name" (equal "python" (plist-get call :name)))
+      (nl-llm-toolcall-test-check "Harmony call argument"
+        (equal "x" (plist-get (plist-get call :arguments) :code))))
+    (let* ((result (nl-llm-toolcall-parse
+                    python-parser "search(query='cats', page=2)" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "Python call name" (equal "search" (plist-get call :name)))
+      (nl-llm-toolcall-test-check "Python string argument"
+        (equal "cats" (plist-get (plist-get call :arguments) :query)))
+      (nl-llm-toolcall-test-check "Python integer argument"
+        (= 2 (plist-get (plist-get call :arguments) :page))))
+    (let* ((result (nl-llm-toolcall-parse
+                    marked-parser "[TOOL_CALLS]lookup[CALL_ID]abc[ARGS]{\"q\":3}" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "marker call id" (equal "abc" (plist-get call :id)))
+      (nl-llm-toolcall-test-check "marker call args"
+        (= 3 (plist-get (plist-get call :arguments) :q))))
+    (let ((result (nl-llm-toolcall-parse parser "<think>reason</think>answer" nil)))
+      (nl-llm-toolcall-test-check "reasoning extracted" (equal "reason" (plist-get result :reasoning)))
+      (nl-llm-toolcall-test-check "content after reasoning" (equal "answer" (plist-get result :content))))
+    (let ((result (nl-llm-toolcall-parse
+                   parser "<|START_THINKING|>think<|END_THINKING|><|START_TEXT|>say<|END_TEXT|>" nil)))
+      (nl-llm-toolcall-test-check "wrapped thinking marker" (equal "think" (plist-get result :reasoning)))
+      (nl-llm-toolcall-test-check "wrapped text marker" (equal "say" (plist-get result :content))))
+    (let* ((none-parser (nl-llm-toolcall-parser "<think>" '(:reasoning-format none)))
+           (result (nl-llm-toolcall-parse none-parser "<think>literal</think>" nil)))
+      (nl-llm-toolcall-test-check "reasoning disabled preserves tags"
+        (equal "<think>literal</think>" (plist-get result :content))))
+    (let* ((old (list :content "a" :reasoning "r" :tool-calls nil))
+           (new (list :content "abc" :reasoning "reason" :tool-calls nil))
+           (delta (nl-llm-toolcall-delta old new)))
+      (nl-llm-toolcall-test-check "content delta suffix" (equal "bc" (plist-get delta :content)))
+      (nl-llm-toolcall-test-check "reasoning delta suffix" (equal "eason" (plist-get delta :reasoning))))
+    (let* ((text "hello <tool_call>search {\"q\":\"x\"}</tool_call>!")
+           (old (list :content "" :reasoning "" :tool-calls nil))
+           (content "") (reasoning "") (arguments "") (index 0))
+      (while (< index (length text))
+        (let* ((prefix (substring text 0 (1+ index)))
+               (current (nl-llm-toolcall-parse parser prefix (< (1+ index) (length text))))
+               (delta (nl-llm-toolcall-delta old current))
+               (call-deltas (plist-get delta :tool-calls)))
+          (setq content (concat content (plist-get delta :content))
+                reasoning (concat reasoning (plist-get delta :reasoning)))
+          (when call-deltas
+            (setq arguments (concat arguments (plist-get (car call-deltas) :arguments))))
+          (setq old current index (1+ index))))
+      (let* ((final (nl-llm-toolcall-parse parser text nil))
+             (call (car (plist-get final :tool-calls))))
+        (nl-llm-toolcall-test-check "all-prefix content deltas sum to final"
+          (equal content (plist-get final :content)))
+        (nl-llm-toolcall-test-check "all-prefix reasoning deltas sum to final"
+          (equal reasoning (plist-get final :reasoning)))
+        (nl-llm-toolcall-test-check "all-prefix argument deltas sum to final JSON"
+          (equal arguments (json-serialize (plist-get call :arguments))))))
+    (dolist (case (list (cons python-parser "search(query=\"cats\", page=2)")
+                        (cons marked-parser "[TOOL_CALLS]lookup[ARGS]{\"q\":2}")
+                        (cons json-parser "{\"name\":\"find\",\"arguments\":{\"q\":2}}")
+                        (cons harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>")
+                        (cons parser "<think>think</think>reply")))
+      (let* ((text (cdr case)) (p (car case))
+             (old (list :content "" :reasoning "" :tool-calls nil))
+             (content "") (reasoning "") (arguments "") (i 1))
+        (while (<= i (length text))
+          (let* ((current (nl-llm-toolcall-parse p (substring text 0 i) (< i (length text))))
+                 (delta (nl-llm-toolcall-delta old current))
+                 (calls (plist-get delta :tool-calls)))
+            (setq content (concat content (plist-get delta :content))
+                  reasoning (concat reasoning (plist-get delta :reasoning)))
+            (when calls (setq arguments (concat arguments (plist-get (car calls) :arguments))))
+            (setq old current i (1+ i))))
+        (let* ((final (nl-llm-toolcall-parse p text nil))
+               (call (car (plist-get final :tool-calls))))
+          (nl-llm-toolcall-test-check (concat "all-prefix deltas: " (symbol-name
+                                                                      (nl-llm-toolcall-parser-format p)))
+            (and (equal content (plist-get final :content))
+                 (equal reasoning (plist-get final :reasoning))
+                 (if call (equal arguments (json-serialize (plist-get call :arguments)))
+                   (string-empty-p arguments)))))))
+    (let ((fixture-dir (expand-file-name "fixtures"
+                                         (file-name-directory (or load-file-name buffer-file-name)))))
+      (dolist (fixture '("llama-b13726-chat-peg.txt"
+                         "llama-b13726-chat-auto-parser.txt"
+                         "llama-b13726-chat-template.txt"
+                         "llama-b13726-chat.txt"))
+        (let ((path (expand-file-name fixture fixture-dir)))
+          (when (file-readable-p path)
+            (with-temp-buffer
+              (insert-file-contents path)
+              (nl-llm-toolcall-test-check (concat "reference fixture passed: " fixture)
+                (cond ((string-match-p "chat-template.txt\\'" fixture)
+                       (search-forward "All tests passed successfully" nil t))
+                      ((string-match-p "chat.txt\\'" fixture)
+                       (search-forward "[chat] All tests passed!" nil t))
+                      (t (and (re-search-forward "^failures +: 0$" nil t)
+                              (progn (goto-char (point-min))
+                                     (search-forward (if (string-match-p "auto-parser" fixture)
+                                                         "assertions : 531" "assertions : 215") nil t))))))))))
+      (let ((path (expand-file-name "llama-b13726-peg-random.tsv" fixture-dir))
+            (count 0) (mismatches 0) seed)
+        (when (file-readable-p path)
+          (with-temp-buffer
+            (insert-file-contents path)
+            (goto-char (point-min))
+            (when (looking-at "# seed=\\([0-9]+\\) count=\\([0-9]+\\)")
+              (setq seed (match-string 1)))
+            (forward-line 1)
+            (while (not (eobp))
+              (let ((fields (split-string (buffer-substring-no-properties
+                                           (line-beginning-position) (line-end-position)) "\t")))
+                (when (= (length fields) 4)
+                  (let* ((parser (nl-llm-peg-literal (nth 0 fields)))
+                         (partial (equal (nth 2 fields) "1"))
+                         (actual (plist-get (nl-llm-peg-parse parser (nth 1 fields) partial) :status)))
+                    (setq count (1+ count))
+                    (unless (equal (symbol-name actual) (nth 3 fields))
+                      (setq mismatches (1+ mismatches))))))
+              (forward-line 1))))
+        (nl-llm-toolcall-test-check
+         (format "reference randomized PEG cases seed %s (%d cases)" (or seed "missing") count)
+         (and (= count 1000) (= mismatches 0)))))
+    (princ (format "NL-LLM-TOOLCALL %s (%d checks; %d failures)\n"
+                   (if (= nl-llm-toolcall-test-failures 0) "ALL-PASS" "FAIL")
+                   nl-llm-toolcall-test-count nl-llm-toolcall-test-failures))
+    (kill-emacs (if (= nl-llm-toolcall-test-failures 0) 0 1))))
+
+(nl-llm-toolcall-test-run)
+;;; toolcall-test.el ends here

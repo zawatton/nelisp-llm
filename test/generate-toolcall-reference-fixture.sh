@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. /tmp/nelisp-cloud/env
+. /tmp/llm/env.sh
+ref=${LLAMA_TEST_CHAT_PEG:-/tmp/llama-ref/build/bin/test-chat-peg-parser}
+test -x "$ref"
+out=$(mktemp)
+auto=$(mktemp)
+template=$(mktemp)
+chat=$(mktemp)
+random=$(mktemp)
+oracle=$(mktemp)
+trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle"' EXIT
+"$ref" >"$out"
+grep -q '^failures *: 0$' "$out"
+(cd /tmp/llama-ref/src && /tmp/llama-ref/build/bin/test-chat-auto-parser >"$auto" 2>&1)
+grep -q '^failures *: 0$' "$auto"
+(cd /tmp/llama-ref/src && /tmp/llama-ref/build/bin/test-chat-template >"$template" 2>&1)
+grep -q 'All tests passed successfully' "$template"
+(cd /tmp/llama-ref/src && /tmp/llama-ref/build/bin/test-chat >"$chat" 2>&1)
+grep -q 'All tests passed!' "$chat"
+c++ -std=c++17 -O2 \
+  -I/tmp/llama-ref/src/common \
+  -I/tmp/llama-ref/src/vendor/nlohmann/.. \
+  -I/tmp/llama-ref/src/src/../include \
+  -I/tmp/llama-ref/src/ggml/src/../include \
+  test/reference-peg-random.cpp \
+  -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
+  /tmp/llama-ref/build/common/libllama-common-base.a \
+  -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$oracle"
+"$oracle" >"$random"
+test "$(wc -l < "$random")" -eq 1001
+mkdir -p test/fixtures
+cp "$out" test/fixtures/llama-b13726-chat-peg.txt
+cp "$auto" test/fixtures/llama-b13726-chat-auto-parser.txt
+cp "$template" test/fixtures/llama-b13726-chat-template.txt
+cp "$chat" test/fixtures/llama-b13726-chat.txt
+cp "$random" test/fixtures/llama-b13726-peg-random.tsv
+head -1 "$random"
+wc -c test/fixtures/llama-b13726-chat-*.txt
