@@ -681,6 +681,27 @@ def reference_value_ranges():
     return result
 
 
+def reference_gguf_split_argument_kinds():
+    """Read option arities from the b13726 gguf-split parser branches."""
+    source = (DEFAULT_REF.parents[2] / "tools/gguf-split/gguf-split.cpp").read_text(
+        encoding="utf-8")
+    start = source.index("static void split_params_parse_ex")
+    stop = source.index("// the operation is split if not specified", start)
+    parser_body = source[start:stop]
+    branch = re.compile(r"(?:if|else if)\s*\(([^{}]*\barg\s*==[^{}]*)\)\s*\{")
+    matches = list(branch.finditer(parser_body))
+    result = {}
+    for index, match in enumerate(matches):
+        names = re.findall(r'\barg\s*==\s*"([^"]+)"', match.group(1))
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(parser_body)
+        body = parser_body[match.end():end]
+        for name in names:
+            result[name] = "++arg_idx" in body
+    if not result:
+        raise SystemExit("could not read gguf-split option arities from source")
+    return result
+
+
 def reference_output(program, argument):
     result = subprocess.run([str(program), argument], check=False,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -773,6 +794,7 @@ def main():
     options = options_from_help(help_text)
     source_options = reference_source_options()
     source_rows = source_option_lisp_rows(source_options)
+    gguf_split_arguments = reference_gguf_split_argument_kinds()
     source_candidates = {}
     for source_order, source_option in enumerate(source_options):
         key = frozenset(source_option["names"] + source_option["negated"])
@@ -844,7 +866,24 @@ def main():
                 candidates = [(order, option) for order, option in enumerate(source_options)
                               if name_set.issubset(set(option["names"] + option["negated"]))]
             example = example_for_program[program]
-            if candidates:
+            if program == "llama-gguf-split" and names:
+                arity = gguf_split_arguments.get(names[-1])
+                if arity is None:
+                    raise SystemExit(f"gguf-split help option missing in parser source: {names}")
+                source_order = tool_option_order
+                tool_option_order += 1
+                source_option = {
+                    "names": names, "negated": [],
+                    "argument_kind": "string" if arity else "void",
+                    "takes_value": arity, "value_count": 1,
+                    "value_hint": "VALUE" if arity else None,
+                    "value_hint_2": None, "constant_assignments": [],
+                    "validator": ("gguf-size" if names[-1] == "--split-max-size" else None),
+                    "environment": None, "examples": [example_for_program[program]],
+                    "excludes": [], "sampling": False, "spec": False,
+                    "preset_only": False,
+                }
+            elif candidates:
                 source_order, source_option = next(
                     ((order, row) for order, row in candidates
                      if example in row["examples"]),
@@ -879,8 +918,9 @@ def main():
         source_option = table_option["source_option"]
         numeric_kind = next((numeric_kinds[name] for name in names
                              if name in numeric_kinds), None)
-        validator = next((custom_validators[name] for name in names
-                          if name in custom_validators), None)
+        validator = (source_option.get("validator") or
+                     next((custom_validators[name] for name in names
+                           if name in custom_validators), None))
         value_transform = next((value_transforms[name] for name in names
                                 if name in value_transforms), None)
         if validator == "rpc-capability" and not rpc_supported:
@@ -906,7 +946,9 @@ def main():
                                 + r"(?![A-Za-z0-9_-])", " ", value_hint)
         value_hint = re.sub(r"[ ,]+", " ", value_hint).strip()
         argument_kind = source_option["argument_kind"]
-        if source_option["argument_kind"] in ("void", "bool"):
+        if "takes_value" in source_option:
+            value_hint = source_option["value_hint"] or ""
+        elif source_option["argument_kind"] in ("void", "bool"):
             if value_hint:
                 argument_kind = "string"
             else:
@@ -915,8 +957,10 @@ def main():
             value_hint = source_option["value_hint"]
             if source_option["value_hint_2"]:
                 value_hint += " " + source_option["value_hint_2"]
-        value_count = (len(value_hint.split()) if " " in value_hint
-                       and "," not in syntax and ":" not in syntax else 1)
+        value_count = source_option.get("value_count")
+        if value_count is None:
+            value_count = (len(value_hint.split()) if " " in value_hint
+                           and "," not in syntax and ":" not in syntax else 1)
         if source_option["argument_kind"] == "two-strings":
             value_count = 2
         positive = next((name for name in names
@@ -1007,7 +1051,7 @@ def main():
             f":validator {lisp_string(validator) if validator else 'nil'} "
             f":value-transform {lisp_string(value_transform) if value_transform else 'nil'} "
             f":positive-value {'nil' if inverted or (positive and parameter.startswith('no_')) else 't'} "
-            f":takes-value {'t' if value_hint else 'nil'} "
+            f":takes-value {'t' if source_option.get('takes_value', bool(value_hint)) else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
             f":default-text {lisp_string(default_text) if default_text is not None else 'nil'} "
             f":value-range {value_range} "
@@ -1295,6 +1339,15 @@ def main():
   "Check string VALUE against ROW's generated allowed values."
   (let ((allowed (plist-get row :allowed-values))
         (validator (plist-get row :validator)))
+    (when (equal validator "gguf-size")
+      (unless (and (> (length value) 0)
+                   (member (substring value -1) '("M" "G")))
+        (user-error "error: supported units are M (megabytes) or G (gigabytes), but got: %s"
+                    (if (string-empty-p value) "" (substring value -1))))
+      (let ((number-start (string-match "[+-]?[0-9]+" value)))
+        (unless (and number-start
+                     (> (string-to-number (match-string 0 value)) 0))
+          (user-error "error: size must be a positive value"))))
     (when (equal validator "unsupported-rpc")
       (user-error "RPC support is disabled in the reference build"))
     (when (and (equal validator "device-list")
@@ -1772,7 +1825,10 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                        (car candidates)))))",
         "            (unless (and row",
         "                         (or (null program)",
-        "                             (member program (plist-get row :programs))))",
+        "                             (member program (plist-get row :programs)))",
+        "                         (not (and (equal program \"llama-gguf-split\")",
+        "                                   (string-prefix-p \"-\" name)",
+        "                                   (not (string-prefix-p \"--\" name)))))",
         "              (user-error \"error: invalid argument: %s\" name))",
         "            (when (gethash name seen-args)",
         "              (unless (equal name \"--spec-type\")",

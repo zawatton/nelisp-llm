@@ -43,6 +43,15 @@ for line in main_table.splitlines():
         actual_program_names.setdefault(program, set()).update(names)
 programs = ("llama-cli", "llama-completion", "llama-perplexity", "llama-imatrix",
             "llama-bench", "llama-gguf-split", "llama-batched-bench")
+# gguf-split options are local to its parser rather than common/arg.cpp.
+# Keep their arity generated from that parser's option branches.
+gguf_arities = generator.reference_gguf_split_argument_kinds()
+for name, takes_value in gguf_arities.items():
+    row = next((line for line in main_table.splitlines()
+                if f'"{name}"' in line and '"llama-gguf-split"' in line), None)
+    expected = ":takes-value t" if takes_value else ":takes-value nil"
+    if row is None or expected not in row:
+        raise SystemExit(f"gguf-split parser arity mismatch for {name}: expected {expected}")
 for program in programs:
     reference_program = generator.DEFAULT_REF.with_name(program)
     help_text = generator.reference_output(reference_program, "--help")

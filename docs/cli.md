@@ -166,8 +166,16 @@ The current cross-tool sample has these named acceptance differences:
 | `llama-perplexity` | 100 | 0 | — |
 | `llama-imatrix` | 100 | 0 | — |
 | `llama-bench` | 100 | 28 | `--prio`, `-r`, `--lazy-mode`, `-ctk`, `--cpu-strict`, `-ncmoe`, `--n-depth`, `-hf`, `--cache-type-k`, `-pg`, `-lzm`, `--cache-type-v`, `-lm`, `--no-kv-offload`, `--repetitions`, `-mg`, `--poll`, `-p`, `-d`, `-ctv` |
-| `llama-gguf-split` | 100 | 55 | `--split`, `--delete-splits`, `--merge`, `--dry-run`, `--no-tensor-first-split`, `--split-max-size`, `-h` |
+| `llama-gguf-split` | 1,000 | 0 | — |
 | `llama-batched-bench` | 100 | 5 | `-npp`, `-ntg` |
+
+`test/generate-cli-options.py` now reads `tools/gguf-split/gguf-split.cpp`'s
+`split_params_parse_ex` branches to generate local option arities. It also
+captures the tool's `--split-max-size` unit and positive-value checks, and its
+parser's `--`-only option loop (so its displayed `-h` alias is not accepted).
+A 1,000-case rerun of `llama-gguf-split` seed `104743` matched acceptance on Emacs and NeLisp
+exactly; that seed is now part of `make test-cli` on both runtimes. Seed
+`104729` also matched 1,000 Emacs cases.
 
 `--docker-repo` is tested with a missing value only because a supplied value
 can start a real model download. Huge layer-count values that can exhaust
@@ -508,7 +516,7 @@ truncation, odd code payloads, empty rows, and mismatched vocabulary sizes.
 | 15 | `--cpu-range` | present | present | range value hint |
 | 16 | `--cpu-strict` | present | present | boolean domain |
 | 17 | `--prio` | present | present | enumerated priority |
-| 18 | `--poll` | present | present | 0..100 help hint; parser accepts any integer |
+| 18 | `--poll` | present | present | bounded integer domain |
 | 19 | `-Cb` | present | present | batch mask alias |
 | 20 | `--cpu-mask-batch` | present | present | batch mask default |
 | 21 | `-Crb` | present | present | batch range alias |
