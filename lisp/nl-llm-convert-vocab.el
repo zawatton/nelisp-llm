@@ -5,12 +5,14 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'subr-x)
 
 (cl-defstruct (nl-llm-convert-special-vocab
                (:constructor nl-llm-convert-special-vocab-create (&optional n-vocab)))
   "Mutable special-token subset used while loading tokenizer metadata."
   n-vocab special-token-ids normalizer-nfc normalizer-lowercase
-  normalizer-strip-accents metaspace-prepend-scheme special-token-types)
+  normalizer-strip-accents metaspace-prepend-scheme special-token-types
+  merges load-merges)
 
 (defun nl-llm-convert-special-vocab-set-token (vocab type token-id)
   "Apply b13726 `SpecialVocab._set_special_token' to TOKEN-ID.
@@ -48,6 +50,32 @@ Return whether the file existed."
                   (gethash (concat type "_token_id")
                            (gethash "text_config" config))))
           (nl-llm-convert-special-vocab-set-token vocab type token-id)))
+      t)))
+
+(defun nl-llm-convert-special-vocab-load-merges-file (vocab path)
+  "Apply b13726 `SpecialVocab._try_load_merges_txt' to PATH.
+PATH names a merges.txt file.  Return true when it exists, and update VOCAB."
+  (if (not (file-exists-p path))
+      :false
+    (let* ((lines (with-temp-buffer
+                    (insert-file-contents path)
+                    (split-string (buffer-string) "\n")))
+           (first (if lines (string-trim (car lines)) ""))
+           (has-header (string-prefix-p "#" first))
+           (line-number (if has-header 1 0))
+           (remaining (if has-header (cdr lines) lines))
+           (merges nil))
+      (dolist (raw-line remaining)
+        (setq line-number (1+ line-number))
+        (let* ((line (string-trim raw-line))
+               (parts (if (string-empty-p line) nil
+                        (split-string line "[[:space:]]+" t))))
+          (when parts
+            (if (= (length parts) 2)
+                (push (concat (car parts) " " (cadr parts)) merges)
+              ;; b13726 logs malformed entries and continues.
+              (ignore line-number)))))
+      (setf (nl-llm-convert-special-vocab-merges vocab) (nreverse merges))
       t)))
 
 (defun nl-llm-convert-special-vocab-parse-normalizer (vocab normalizer)
