@@ -126,7 +126,95 @@ cases for the full model-template parity item.
 
 | b13726 template | First local compile failure |
 | --- | --- |
-
+| `Apertus-8B-Instruct.jinja` | Unsupported Jinja expression: "  |
+| `Apriel-1.6-15b-Thinker-fixed.jinja` | Unsupported Jinja expression: '<  |
+| `Bielik-11B-v3.0-Instruct.jinja` | Unsupported Jinja expression: '<  |
+| `ByteDance-Seed-OSS.jinja` | Invalid Jinja set statement: set budget_reflections_v05 = {      0:      0,      512:    128,      1024:   256,      2048:   512,      4096:   512,      8192:   1024,      16384:  1024 }  |
+| `Cohere2MoE.jinja` | Invalid Jinja set statement: set platform_instruction_override  |
+| `CohereForAI-c4ai-command-r-plus-tool_use.jinja` | Invalid Jinja index: basic_type_map[json_spec.type]  |
+| `CohereForAI-c4ai-command-r7b-12-2024-tool_use.jinja` | Unsupported Jinja statement: break  |
+| `GLM-4.6.jinja` | Invalid Jinja expression: raise_exception("Invalid tool call arguments passed: " + _args  |
+| `GLM-4.7-Flash.jinja` | Unsupported Jinja expression: '<  |
+| `GigaChat3-10B-A1.8B.jinja` | Unsupported Jinja expression: '' if key  |
+| `GigaChat3.1-10B-A1.8B.jinja` | Unsupported Jinja expression: '' if key  |
+| `HuggingFaceTB-SmolLM3-3B.jinja` | Unsupported Jinja expression: "<  |
+| `IFM-K2-Horizon.jinja` | Invalid Jinja expression: validate_schema(variant, path + ".oneOf[" + (loop.index0  |
+| `KRAFTON-Raon-1-mini-preview.jinja` | Unsupported Jinja expression: '<  |
+| `Kimi-K2-Instruct.jinja` | Invalid Jinja expression: c is not none  |
+| `Kimi-K2-Thinking.jinja` | Invalid Jinja expression: c is not none  |
+| `Kimi-K3.jinja` | Unsupported Jinja expression: '<  |
+| `LFM2-8B-A1B.jinja` | Unsupported Jinja expression: "<  |
+| `LFM2.5-8B-A1B.jinja` | Unsupported Jinja expression: "<  |
+| `LFM2.5-Instruct.jinja` | Unsupported Jinja expression: "<  |
+| `LFM2.5-VL.jinja` | Unsupported Jinja expression: "<  |
+| `LFM3.jinja` | Unsupported Jinja expression: "<  |
+| `MiMo-VL.jinja` | Unsupported Jinja expression: '<  |
+| `MiniMax-M1.jinja` | Invalid Jinja expression: tools is not none  |
+| `MiniMax-M2.jinja` | Invalid Jinja expression: tr.output if tr.output is defined else (tr.text if tr.type == 'text' and tr.text is defined else tr)  |
+| `MiniMax-M3.jinja` | Invalid Jinja expression: tr.output if tr.output is defined else (tr.text if tr.type == 'text' and tr.text is defined else tr)  |
+| `MiniMaxAI-MiniMax-Music3-tts.jinja` | Unsupported Jinja expression: '<  |
+| `Mistral-Small-3.2-24B-Instruct-2506.jinja` | Invalid Jinja set statement: set default_system_message = "You are Mistral Small 3, a Large Language Model (LLM) created by Mistral AI, a French startup headquartered in Paris.\nYour knowledge base was last updated on 2023-10-01. The current date is " + today + ".\n\nWhen you're not sure about some information or when the user's request requires up-to-date or specific data, you must use the available tools to fetch the information. Do not hesitate to use tools whenever they can provide a more accurate or complete response. If no relevant tools are available, then clearly state that you don't have the information and avoid making up anything. If the user's question is not clear, ambiguous, or does not provide enough context for you to accurately answer the question, you do not try to answer it right away and you rather ask the user to clarify their request (e.g. \"What are some good restaurants around me?\" => \"Where are you?\" or \"When is the next flight to Tokyo\" => \"Where do you travel from?\"). You are always very attentive to dates, and when asked about information at specific dates, you discard information that is at another date. You follow these instructions in all languages, and always respond to the user in the language they use or request. Next sections describe the capabilities that you have. # WEB BROWSING INSTRUCTIONS You cannot perform any web search or access internet to open URLs, links etc. If it seems like the user is expecting you to do so, you clarify the situation and ask the user to copy paste the text directly in the chat. # MULTI-MODAL INSTRUCTIONS You have the ability to read images, but you cannot generate images. You also cannot transcribe audio files or videos. You cannot read nor transcribe audio files or videos. # TOOL CALLING INSTRUCTIONS You may have access to tools that you can use to fetch information or perform actions. You must use these tools in the following situations: 1. When the request requires up-to-date information. 2. When the request requires specific data that you do not have in your knowledge base. 3. When the request involves actions that you cannot perform without tools. Always prioritize using tools to provide the most accurate and helpful response. If tools are not available, inform the user that you cannot perform the requested action at the moment."  |
+| `NVIDIA-Nemotron-3-Nano-30B-A3B-BF16.jinja` | Unsupported Jinja expression: "<  |
+| `NVIDIA-Nemotron-Nano-v2.jinja` | Invalid Jinja expression: tool.function if tool.function is defined else tool  |
+| `NousResearch-Hermes-2-Pro-Llama-3-8B-tool_use.jinja` | Invalid Jinja index: basic_type_map[json_spec.type]  |
+| `NousResearch-Hermes-3-Llama-3.1-8B-tool_use.jinja` | Invalid Jinja index: basic_type_map[json_spec.type]  |
+| `OVHaiLLM-Olala-v1.0-mini.jinja` | Invalid Jinja expression: message.content if message.content is not none else ""  |
+| `Qwen-QwQ-32B.jinja` | Unsupported Jinja expression: '<  |
+| `Qwen-Qwen2.5-7B-Instruct.jinja` | Unsupported Jinja expression: '<  |
+| `Qwen-Qwen3-0.6B.jinja` | Unsupported Jinja expression: '<  |
+| `Qwen3-ASR.jinja` | Unsupported Jinja expression: '<  |
+| `Qwen3-Coder.jinja` | Unsupported Jinja expression: "<  |
+| `Qwen3.5-4B.jinja` | Unsupported Jinja expression: '<  |
+| `Qwen4-35B-A3B.jinja` | Unsupported Jinja expression: '<  |
+| `Reka-Edge.jinja` | Invalid Jinja expression: item.get("video") is not none  |
+| `Spark2.5.jinja` | Invalid Jinja expression: raise_exception('Unsupported ' ~ context_name ~ ' content block type: ' ~ (block.type  |
+| `StepFun3.5-Flash.jinja` | Invalid Jinja expression: content['value'] if 'value'  |
+| `Zyphra-ZONOS3-Mini-tts.jinja` | Invalid Jinja expression: ones[n] if n  |
+| `deepseek-ai-DeepSeek-R1-Distill-Llama-8B.jinja` | Invalid Jinja expression: content.split('</think>')[-1]  |
+| `deepseek-ai-DeepSeek-R1-Distill-Qwen-32B.jinja` | Invalid Jinja expression: content.split('</think>')[-1]  |
+| `deepseek-ai-DeepSeek-V3.1.jinja` | Invalid Jinja set statement: set ns.system_prompt = ns.system_prompt + ' ' + message['content']  |
+| `deepseek-ai-DeepSeek-V3.2.jinja` | Unsupported Jinja expression: 'parameter name="$PARAMETER_NAME" string="true  |
+| `deepseek-ai-DeepSeek-V4-Flash-0731.jinja` | Unsupported Jinja expression: 'parameter name="$PARAMETER_NAME" string="true  |
+| `deepseek-ai-DeepSeek-V4.jinja` | Unsupported Jinja expression: 'parameter name="$PARAMETER_NAME" string="true  |
+| `fireworks-ai-llama-3-firefunction-v2.jinja` | Unsupported Jinja expression: '<  |
+| `google-gemma-2-2b-it.jinja` | Unsupported Jinja expression: 'user') != (loop.index0  |
+| `google-gemma-4-31B-it.jinja` | Invalid Jinja expression: format_parameters(item_value, value['items']['required']  |
+| `google-translategemma-4b-it.jinja` | Invalid Jinja expression: raise_exception(                 "User role must provide `content` as an iterable with exactly one item. That item must be a " +                 "`mapping(type:'text'  |
+| `gradium-Phonon-tts.jinja` | Invalid Jinja expression: language if language else default_language  |
+| `hexgrad-Kokoro-82M-tts.jinja` | Unsupported Jinja expression: '1' if segs  |
+| `ibm-granite-granite-3.3-2B-Instruct.jinja` | Unsupported Jinja expression: '<  |
+| `ibm-granite-granite-4.0.jinja` | Unsupported Jinja expression: '<  |
+| `ibm-granite-granite-4.1.jinja` | Unsupported Jinja expression: '<  |
+| `inclusionai-ling-3.0-flash.jinja` | Unsupported Jinja expression: '<  |
+| `llama-cpp-deepseek-r1.jinja` | Invalid Jinja expression: content.split('</think>')[-1]  |
+| `llama-cpp-rwkv-world.jinja` | Invalid Jinja expression: content.split('</think>')[-1]  |
+| `llm-jp-llm-jp-4.1-8b-thinking.jinja` | Unsupported Jinja expression: "  |
+| `meetkai-functionary-medium-v3.1.jinja` | Unsupported Jinja expression: "<  |
+| `meetkai-functionary-medium-v3.2.jinja` | Invalid Jinja expression: convert_data_type(one_of_types  |
+| `meta-llama-Llama-3.1-8B-Instruct.jinja` | Unsupported Jinja expression: "<  |
+| `meta-llama-Llama-3.2-3B-Instruct.jinja` | Unsupported Jinja expression: "<  |
+| `meta-llama-Llama-3.3-70B-Instruct.jinja` | Unsupported Jinja expression: "<  |
+| `microsoft-Phi-3.5-mini-instruct.jinja` | Unsupported Jinja expression: '<  |
+| `mistralai-Ministral-3-14B-Reasoning-2512.jinja` | Invalid Jinja expression: tools is not none  |
+| `mistralai-Mistral-Nemo-Instruct-2407.jinja` | Unsupported Jinja expression: "  |
+| `mistralai-NemoChonk.jinja` | Invalid Jinja expression: args if args is string else args  |
+| `moonshotai-Kimi-K2.jinja` | Invalid Jinja expression: message['content'] is not none  |
+| `muse-glimmer-1.5.jinja` | Unsupported Jinja expression: '<  |
+| `muse-glimmer.jinja` | Unsupported Jinja expression:   |
+| `muse-spark.jinja` | Invalid Jinja expression: esc(content  |
+| `n4ze3m-tiny-voca-tts.jinja` | Invalid Jinja expression: plural(ns2.out  |
+| `openai-gpt-oss-120b.jinja` | Unsupported Jinja expression: "  |
+| `openbmb-MiniCPM5-1B.jinja` | Unsupported Jinja expression: '<  |
+| `poolside-Laguna-S-2.1.jinja` | Unsupported Jinja expression: "〈  |
+| `poolside-Laguna-XS-2.1.jinja` | Unsupported Jinja expression: "〈  |
+| `poolside-Laguna-XS.2.jinja` | Unsupported Jinja expression: "〈  |
+| `swiss-ai-Apertus-v1.5.jinja` | Unsupported Jinja expression: "  |
+| `tencent-Hy3.jinja` | Invalid Jinja expression: content is not mapping  |
+| `thinkingmachines-Inkling-2-Small.jinja` | Unsupported Jinja expression: "<  |
+| `thinkingmachines-Inkling.jinja` | Unsupported Jinja expression: "<  |
+| `unsloth-Apriel-1.5.jinja` | Unsupported Jinja expression: '<  |
+| `unsloth-mistral-Devstral-Small-2507.jinja` | Invalid Jinja expression: tools is not none  |
+| `upstage-Solar-Open-100B.jinja` | Unsupported Jinja expression: "\nYou may invoke one or more tools to assist with the user's query. Available tools are provided in JSON Schema format: <  |
 ## Hooks wanted
 
 None identified yet.
