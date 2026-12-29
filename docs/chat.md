@@ -38,6 +38,8 @@ including `*` and `**` expansions.
 Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.
+Mapping `get` and membership match string keys against alists whose keys are
+symbols, as produced by Emacs JSON parsing.
 Compound `is not` tests now retain test precedence when joined by `and`/`or`.
 Negated Jinja tests cover both bare tests and parameterized `divisibleby`,
 `equalto`, and `sameas`; `is not in` is normalized to the reference's

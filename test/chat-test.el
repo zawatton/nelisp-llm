@@ -119,7 +119,7 @@
                        ((equal case "scope-assignments")
                         '(("items" . [1 2])))
                        ((equal case "mapping-membership")
-                        '(("data" . (("role" . "user")))))
+                        '(("data" . ((role . "user")))))
                        ((equal case "set-block")
                         '(("value" . "chat") ("enabled" . t)))
                        ((equal case "test-bare-args")
