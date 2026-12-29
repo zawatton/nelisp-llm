@@ -24,7 +24,9 @@ when omitted.  The returned parser is immutable and safe to reuse."
   (unless (stringp template-text) (signal 'wrong-type-argument (list 'stringp template-text)))
   (let ((format (or (plist-get plist :format)
                     (cond ((string-match-p "<parameter=" template-text) 'qwen3-coder)
-                          ((string-match-p "<\\(?:tool_call\\|function=\\)" template-text) 'tagged)
+                          ((string-match-p "<function=" template-text) 'tagged)
+                          ((string-match-p "<tool_call>" template-text) 'qwen3)
+                          ((string-match-p "<tool_call" template-text) 'tagged)
                            ((string-match-p "<|assistant to=" template-text) 'harmony)
                            ((string-match-p "\\[TOOL_CALLS\\]" template-text) 'marked-json)
                            ((string-match-p "function_call\\|tool_call_start" template-text) 'python)
@@ -247,6 +249,10 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
              (body (string-trim (substring text head-end close)))
              (nested (and (string-prefix-p "<function=" body)
                           (nl-llm-toolcall--nested-functions body)))
+             (json-call (and (string-prefix-p "<tool_call" head)
+                             (string-match-p "\\`{" body)
+                             (nl-llm-toolcall--json-call
+                              (nl-llm-toolcall--json-read body))))
              (name tagged-name) (args nil))
         (when (and (null name) (null nested)
                    (string-match "<function=\\([^>]+\\)>" body))
@@ -259,15 +265,17 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (when (string-match "\\`\\([^<[:space:]{]+\\)\\(?:[[:space:]]+\\|[[:space:]]*\\)" body)
             (setq name (match-string 1 body) body (substring body (match-end 0)))))
         (when close-match
-          (if nested
-              (dolist (entry nested)
-                (push (nl-llm-toolcall--call
-                       nil (car entry) (nl-llm-toolcall--tagged-arguments (cdr entry))) calls)
-                (push (cons start close-end) spans))
-            (when (and (stringp name) (not (string-empty-p name)))
-              (setq args (nl-llm-toolcall--tagged-arguments body))
-              (push (nl-llm-toolcall--call nil name args) calls)
-              (push (cons start close-end) spans))))
+          (cond
+           (nested
+            (dolist (entry nested)
+              (push (nl-llm-toolcall--call
+                     nil (car entry) (nl-llm-toolcall--tagged-arguments (cdr entry))) calls)
+              (push (cons start close-end) spans)))
+           (json-call (push json-call calls) (push (cons start close-end) spans))
+           ((and (stringp name) (not (string-empty-p name)))
+            (setq args (nl-llm-toolcall--tagged-arguments body))
+            (push (nl-llm-toolcall--call nil name args) calls)
+            (push (cons start close-end) spans))))
         (setq i (max head-end (if (and partial (null close-match)) (length text) close-end)))))
     (list (nreverse calls) (nreverse spans))))
 
@@ -519,7 +527,7 @@ markers remain in content until their call can be parsed."
     (signal 'wrong-type-argument (list 'nl-llm-toolcall-parser-p parser)))
   (let* ((nl-llm-toolcall--id-counter 0)
          (format (nl-llm-toolcall-parser-format parser))
-         (scanned (cond ((memq format '(tagged qwen3-coder))
+         (scanned (cond ((memq format '(tagged qwen3 qwen3-coder))
                         (nl-llm-toolcall--scan-tagged text partial))
                         ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'python) (nl-llm-toolcall--scan-python text partial))
@@ -574,6 +582,7 @@ markers remain in content until their call can be parsed."
   "Return trigger strings for PARSER's inferred chat format."
   (pcase (nl-llm-toolcall-parser-format parser)
     ('harmony '("<|assistant to=" "<|call|>"))
+    ('qwen3 '("<tool_call>"))
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
@@ -638,6 +647,8 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('tagged (concat (funcall quote "<tool_call><function=") " name "
                                   (funcall quote ">") " arguments "
                                   (funcall quote "</function></tool_call>")))
+                 ('qwen3 (concat (funcall quote "<tool_call>") " json-call "
+                                (funcall quote "</tool_call>")))
                  ('qwen3-coder (concat (funcall quote "<tool_call><function=") " name "
                                       (funcall quote ">") " qwen3-args "
                                       (funcall quote "</function></tool_call>")))
@@ -654,13 +665,18 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
       (concat "root ::= " root "\nname ::= " name-rule "\n"
               (if (eq format 'python)
                   "py-args ::= json-value*\nidentifier ::= [a-zA-Z_] [a-zA-Z0-9_]*\n"
-                (if (eq format 'qwen3-coder)
+                (if (eq format 'qwen3)
+                    (concat "json-call ::= " (funcall quote "{\"name\":")
+                            (funcall quote "\"") " name " (funcall quote "\"")
+                            (funcall quote ",\"arguments\":") " object "
+                            (funcall quote "}") "\n")
+                  (if (eq format 'qwen3-coder)
                     (concat "qwen3-args ::= parameter*\nparameter ::= "
                             (funcall quote "<parameter=") " parameter-name "
                             (funcall quote ">") " json-value "
                             (funcall quote "</parameter>") "\nparameter-name ::= "
                             (mapconcat quote parameter-names " | ") "\n")
-                  "arguments ::= object\n"))
+                    "arguments ::= object\n")))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)
