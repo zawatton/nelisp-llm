@@ -581,6 +581,27 @@
                                         (car (plist-get result :requests)) :text)
                                        "recovered"))))
 
+(let ((cases
+       (list
+        (cons "reply is not a JSON object" [((choices . nil))])
+        (cons "reply has no choices" (make-hash-table :test 'eq))
+        (cons "reply has no message"
+              (list (cons 'choices (list (list (cons 'index 0))))))
+        (cons "reply is empty"
+              (list (cons 'choices
+                          (list (list (cons 'message
+                                            (list (cons 'content ""))))))))
+        (cons nil
+              (list (cons 'choices
+                          (list (list (cons 'message
+                                            (list (cons 'content "ok"))))))))))
+      okay)
+  (setq okay
+        (dolist (case cases t)
+          (unless (equal (nl-llm-openai--null-reply-reason (cdr case)) (car case))
+            (setq okay nil))))
+  (nl-llm-cli-front--check "llama-eval null reply reasons" okay))
+
 (let (written captured-parameters)
   (let ((backend
          (list :tokenize (lambda (text) (string-to-list text))

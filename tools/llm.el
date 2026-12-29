@@ -49,21 +49,33 @@
             (goto-char (point-min)))
           (unless (re-search-forward "^\r?$" nil t)
             (error "Response has no HTTP header separator"))
-          (let ((json-object-type 'alist)
-                (json-array-type 'list)
+          (let ((json-object-type 'hash-table)
+                (json-array-type 'vector)
                 (json-key-type 'symbol))
             (json-read)))
       (kill-buffer buffer))))
 
 (defun nl-llm-openai--valid-reply-p (response)
   "Return non-nil when RESPONSE has a usable chat completion reply."
-  (let* ((choices (nl-llm-openai--field response 'choices))
-         (choice (car choices))
-         (message (nl-llm-openai--field choice 'message)))
-    (and choice message
-         (or (nl-llm-openai--field message 'content)
-             (nl-llm-openai--field message 'tool_calls)
-             (nl-llm-openai--field message 'reasoning_content)))))
+  (null (nl-llm-openai--null-reply-reason response)))
+
+(defun nl-llm-openai--null-reply-reason (response)
+  "Return the b13726 `llama-eval.py' failure reason for RESPONSE, or nil."
+  (if (not (or (hash-table-p response)
+               (and (consp response)
+                    (or (consp (car response)) (symbolp (car response))))))
+      "reply is not a JSON object"
+    (let* ((choices (nl-llm-openai--field response 'choices))
+           (choice (if (vectorp choices)
+                       (and (> (length choices) 0) (aref choices 0))
+                     (car choices)))
+           (message (nl-llm-openai--field choice 'message)))
+      (cond ((null choices) "reply has no choices")
+            ((null message) "reply has no message")
+            ((not (or (nl-llm-openai--field message 'content)
+                      (nl-llm-openai--field message 'tool_calls)
+                      (nl-llm-openai--field message 'reasoning_content)))
+             "reply is empty")))))
 
 (defun nl-llm-openai--post-with-retry (post url headers body timeout retries delay)
   "Call POST with reference retry behavior and return a usable response.

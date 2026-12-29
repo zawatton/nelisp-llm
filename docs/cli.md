@@ -176,8 +176,11 @@ server errors, and HTTP 408/409/425/429 with exponential delay; it stops after
 other 4xx responses. The full `llama-eval` dataset/task harness, concurrent
 workers, session routing, progress lines, and state/report output are not
 implemented. Requests include the reference `n_predict` field and optional
-temperature, top-k, top-p, min-p, and reasoning-effort sampling values. Results
-retain server generation timings and finish reason when present.
+temperature, top-k, top-p, min-p, and reasoning-effort sampling values. Null
+reply classification follows `llama-eval.py`'s distinct “not a JSON object”,
+“no choices”, “no message”, and “empty” reasons; JSON objects and arrays decode
+to distinct hash-table and vector representations. Results retain server
+generation timings and finish reason when present.
 
 ## Runtime note
 
