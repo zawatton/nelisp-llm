@@ -496,7 +496,7 @@ Return the rule name."
         (push (cons name (cons :raw body)) nl-llm-peg--grammar-definitions))
       name)))
 
-(defun nl-llm-peg--grammar-schema-object (child name schema root-schema &optional path)
+(defun nl-llm-peg--grammar-schema-object (child name schema root-schema &optional path property-paths)
   "Build a JSON object rule for schema NAME using CHILD and SCHEMA."
   (cl-block nl-llm-peg--grammar-schema-object
    (let* ((properties (plist-get schema :properties))
@@ -528,7 +528,8 @@ Return the rule name."
              (value-parser
               (nl-llm-peg-schema
                child value-name (cdr pair) nil root-schema
-               (concat (or path "#") "/properties/" key)))
+               (or (cdr (assoc key property-paths))
+                   (concat (or path "#") "/properties/" key))))
              (value-rule (nl-llm-peg--grammar-expression value-parser))
              (kv-name (concat value-name "-kv"))
              (kv-expression
@@ -1270,6 +1271,22 @@ Return the rule name."
                                     required :test #'equal)))))
                    (list :type "object" :properties properties
                          :required (nreverse required)))))
+              (merged-all-of-object-paths
+               (when all-of-objects
+                 (let ((paths nil) (index 0))
+                   (dolist (part all-of)
+                     (let ((part-properties (plist-get part :properties)))
+                       (cl-loop for (key _value) on part-properties by #'cddr
+                                for property = (if (keywordp key)
+                                                   (substring (symbol-name key) 1)
+                                                 (format "%s" key))
+                                do (push
+                                    (cons property
+                                          (format "%s/allOf/%d/properties/%s"
+                                                  schema-path index property))
+                                    paths)))
+                     (setq index (1+ index)))
+                   (nreverse paths))))
               (all-of-enums
                (and (listp all-of) all-of
                     (cl-every (lambda (part) (plist-member part :enum)) all-of)))
@@ -1447,7 +1464,7 @@ Return the rule name."
                 (all-of-objects
                  (nl-llm-peg--grammar-schema-object
                   (car args) name merged-all-of-object root-schema
-                  schema-path))
+                  schema-path merged-all-of-object-paths))
                 ((and all-of-enums merged-all-of-enum)
                  (concat "(" (mapconcat
                                (lambda (value)
