@@ -30,6 +30,12 @@ int main() {
         {"string-bounds", R"({"type":"string","minLength":1,"maxLength":3})"},
         {"object-required", R"({"type":"object","required":["name"],"properties":{"name":{"const":"Ada"}}})"},
         {"object-optional", R"({"type":"object","required":["name"],"properties":{"name":{"const":"Ada"},"flag":{"const":true}}})"},
+        {"array-items", R"({"type":"array","items":{"const":"x"},"minItems":1,"maxItems":2})"},
+        {"array-optional", R"({"type":"array","items":{"const":"x"},"maxItems":2})"},
+        {"array-unbounded", R"({"type":"array","items":{"const":"x"}})"},
+        {"array-empty", R"({"type":"array","items":{"const":"x"},"maxItems":0})"},
+        {"array-inferred", R"({"items":{"const":"x"},"minItems":1,"maxItems":2})"},
+        {"string-inferred", R"({"minLength":1,"maxLength":3})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);

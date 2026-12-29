@@ -417,6 +417,37 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                          " space \"}\"")))
       body))))
 
+(defun nl-llm-peg--grammar-schema-repeat (item minimum maximum &optional separator)
+  "Build a bounded GBNF repetition of ITEM with optional SEPARATOR."
+  (when (and (>= maximum 0) (> minimum maximum)) (setq maximum minimum))
+  (cond
+   ((= maximum 0) "")
+   ((and (null separator) (= minimum 0) (= maximum 1)) (concat item "?"))
+   ((and (null separator) (= minimum 1) (< maximum 0)) (concat item "+"))
+   ((and (null separator) (= minimum 0) (< maximum 0)) (concat item "*"))
+   (separator
+    (let ((body (concat item " "
+                        (nl-llm-peg--grammar-schema-repeat
+                         (concat "(" separator " " item ")")
+                         (if (= minimum 0) 0 (1- minimum))
+                         (if (< maximum 0) maximum (1- maximum))))))
+      (if (= minimum 0) (concat "(" body ")?") body)))
+   (t (format "%s{%d,%s}" item minimum
+              (if (< maximum 0) "" maximum)))))
+
+(defun nl-llm-peg--grammar-schema-array (child name schema)
+  "Build an array schema rule NAME from CHILD and SCHEMA."
+  (let* ((item-name (concat name "-item"))
+         (item-rule (nl-llm-peg--grammar-expression
+                     (nl-llm-peg-schema child item-name (plist-get schema :items))))
+         (minimum (or (plist-get schema :minItems) 0))
+         (maximum (or (plist-get schema :maxItems) -1)))
+    (concat "\"[\" space "
+            (nl-llm-peg--grammar-schema-repeat
+             item-rule minimum maximum
+             (concat (nl-llm-peg--grammar-quote ",") " space"))
+            " space \"]\"")))
+
 (defun nl-llm-peg--grammar-expression (parser)
   "Serialize PARSER as a GBNF expression, registering referenced rules."
   (let ((kind (nl-llm-peg-parser-kind parser))
@@ -512,19 +543,26 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
        (let* ((child (nl-llm-peg--grammar-expression (car args)))
               (name (nl-llm-peg--grammar-rule-name (cadr args)))
               (schema (nth 2 args))
-              (alternatives (or (and (plist-member schema :oneOf)
-                                     (plist-get schema :oneOf))
-                                (plist-get schema :anyOf)))
+              (alternatives
+               (and (not (plist-member schema :properties))
+                    (or (and (plist-member schema :oneOf)
+                             (plist-get schema :oneOf))
+                        (plist-get schema :anyOf))))
               (constant (plist-member schema :const))
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
               (type (plist-get schema :type))
               (object-schema (or (equal type "object")
                                  (plist-member schema :properties)))
+              (array-schema (plist-member schema :items))
               (min-length (or (plist-get schema :minLength) 0))
               (max-length (or (plist-get schema :maxLength) -1))
-              (string-bounds (and (equal type "string")
-                                  (or (> min-length 0) (>= max-length 0))))
+              (string-bounds
+               (and (or (equal type "string")
+                        (plist-member schema :minLength)
+                        (plist-member schema :maxLength))
+                    (or (plist-member schema :minLength)
+                        (plist-member schema :maxLength))))
               (type-list
                (and (listp type)
                     (cl-every (lambda (item)
@@ -560,6 +598,8 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                  (mapconcat #'identity type-list " | "))
                 (object-schema
                  (nl-llm-peg--grammar-schema-object (car args) name schema))
+                (array-schema
+                 (nl-llm-peg--grammar-schema-array (car args) name schema))
                 (string-bounds
                  (unless (member "char" nl-llm-peg--grammar-seen)
                    (push "char" nl-llm-peg--grammar-seen)
@@ -580,7 +620,8 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                  type)
                 (t child))))
          (cond
-          ((or alternatives constant enum-present type-list string-bounds object-schema)
+          ((or alternatives constant enum-present type-list string-bounds
+               object-schema array-schema)
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)
              (push (cons name (cons :raw expression))
