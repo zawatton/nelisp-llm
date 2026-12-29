@@ -97,6 +97,83 @@ OVERRIDES is the ordered list returned by the parse functions above."
         value
       (error "Invalid scoring %S for --target-scoring" text))))
 
+(defun nl-llm-quantize--parse-c-number-prefix (text)
+  "Return (VALUE . END) for the C-locale floating prefix in TEXT.
+VALUE is a Lisp double and END is the character after that prefix.
+Accept decimal and hexadecimal forms understood by strtod/strtof."
+  (unless (stringp text) (error "Numeric option must be a string"))
+  (let ((hex-pattern
+         "\\`[ \t\r\n\f\v]*\\([+-]?0[xX]\\(?:[0-9A-Fa-f]+\\(?:\\.[0-9A-Fa-f]*\\)?\\|\\.[0-9A-Fa-f]+\\)\\(?:[pP][+-]?[0-9]+\\)?\\)")
+        (decimal-pattern
+         "\\`[ \t\r\n\f\v]*\\([+-]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\)"))
+    (unless (or (string-match hex-pattern text)
+                (string-match decimal-pattern text))
+      (error "Invalid numeric option %S" text))
+    (let* ((token (match-string 1 text))
+           (end (match-end 1))
+           (sign (if (string-prefix-p "-" token) -1.0 1.0))
+           (unsigned (if (member (substring token 0 1) '("+" "-"))
+                         (substring token 1) token))
+           (value
+            (if (string-match-p "\\`0[xX]" unsigned)
+                (let* ((body (substring unsigned 2))
+                       (p (string-match "[pP]" body))
+                       (mantissa (if p (substring body 0 p) body))
+                       (exponent (if p (string-to-number (substring body (1+ p))) 0))
+                       (dot (string-match "\\." mantissa))
+                       (whole (if dot (substring mantissa 0 dot) mantissa))
+                       (fraction (if dot (substring mantissa (1+ dot)) ""))
+                       (number (if (string-empty-p whole) 0.0
+                                   (float (string-to-number whole 16))))
+                       (place 1.0))
+                  (dotimes (i (length fraction))
+                    (setq place (/ place 16.0)
+                          number (+ number
+                                    (* place (string-to-number
+                                              (substring fraction i (1+ i)) 16)))))
+                  (* sign number (expt 2.0 exponent)))
+              (* sign (string-to-number unsigned)))))
+      (cons value end))))
+
+(defun nl-llm-quantize--round-f32 (value)
+  "Round finite VALUE to IEEE binary32, returning a Lisp number."
+  (if (= value 0.0) value
+    (let* ((magnitude (abs value))
+           (exponent (floor (log magnitude 2.0)))
+           (quantum (expt 2.0 (max -149 (- exponent 23))))
+           (scaled (/ magnitude quantum))
+           (lower (floor scaled))
+           (fraction (- scaled lower))
+           (rounded (cond ((> fraction 0.5) (1+ lower))
+                          ((< fraction 0.5) lower)
+                          ((= (% lower 2) 0) lower)
+                          (t (1+ lower)))))
+      (* (if (< value 0) -1.0 1.0) rounded quantum))))
+
+(defun nl-llm-quantize-parse-target-bpw (text)
+  "Parse b13726 `--target-bpw' TEXT and return its binary32 value."
+  (let* ((parsed (nl-llm-quantize--parse-c-number-prefix text))
+         (value (nl-llm-quantize--round-f32 (car parsed))))
+    (unless (and (<= 0.0 value) (<= value 16.0))
+      (error "Invalid target bits per weight %S" text))
+    value))
+
+(defun nl-llm-quantize-parse-target-size (text)
+  "Parse b13726 `--target-size' TEXT and return the integer byte count."
+  (let* ((parsed (nl-llm-quantize--parse-c-number-prefix text))
+         (value (car parsed))
+         (suffix (downcase (substring text (cdr parsed))))
+         (multiplier (cond ((member suffix '("" "b")) 1)
+                           ((member suffix '("k" "kib")) 1024)
+                           ((member suffix '("m" "mib")) (* 1024 1024))
+                           ((member suffix '("g" "gib")) (* 1024 1024 1024))
+                           ((member suffix '("t" "tib")) (* 1024 1024 1024 1024))
+                           (t (error "Invalid target size unit %S" suffix))))
+         (bytes (* value multiplier)))
+    (unless (and (>= value 0.0) (< bytes 9223372036854775808.0))
+      (error "Invalid target file size %S" text))
+    (truncate bytes)))
+
 (defun nl-llm-quantize-parse-ftype (text)
   "Parse a b13726 llama-quantize FTYPE name or integer ID.
 Return a plist with :name, :id, and :base-type.  Mix adjustments require
