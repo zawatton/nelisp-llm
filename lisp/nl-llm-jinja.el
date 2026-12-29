@@ -252,18 +252,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (setq expression (concat "not " (match-string 1 expression))))
     (let ((negative-test
            (when (string-match
-                  "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(.+\\)\\'"
+                  "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
                   expression)
              (cons (match-string 1 expression) (match-string 2 expression)))))
-      (when (and negative-test
-                 (not (string-match-p "\\`in[[:space:]]" (cdr negative-test)))
-                 (not (string-match-p "[[:space:]]else[[:space:]]"
-                                      (cdr negative-test)))
-                 (not (string-match-p
-                       "\\`\\(?:divisibleby\\|equalto\\|sameas\\)[[:space:]]+.+"
-                       (cdr negative-test)))
-                 (not (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*[[:space:]]*("
-                                      (cdr negative-test))))
+      (when negative-test
         (setq expression
               (concat "not (" (car negative-test)
                       " is " (cdr negative-test) ")"))))
