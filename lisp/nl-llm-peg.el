@@ -17,6 +17,18 @@
 (defun nl-llm-peg-start () "Match the start of the input." (nl-llm-peg--parser 'start nil))
 (defun nl-llm-peg-end () "Match the end of the input." (nl-llm-peg--parser 'end nil))
 (defun nl-llm-peg-token (string) "Match token text STRING, like `literal'." (nl-llm-peg-literal string))
+(defun nl-llm-peg-rule-ref (name)
+  "Create a recursive parser reference named NAME.
+Define it with `nl-llm-peg-define-rule'."
+  (nl-llm-peg--parser 'rule-ref (cons name nil)))
+(defun nl-llm-peg-define-rule (reference parser)
+  "Set REFERENCE's parser body to PARSER and return REFERENCE."
+  (unless (and (nl-llm-peg-parser-p reference)
+               (eq (nl-llm-peg-parser-kind reference) 'rule-ref)
+               (nl-llm-peg-parser-p parser))
+    (signal 'wrong-type-argument (list 'nl-llm-peg-parser reference parser)))
+  (setcdr (nl-llm-peg-parser-args reference) parser)
+  reference)
 (defun nl-llm-peg-space () "Match zero or more spaces, tabs, or newlines." (nl-llm-peg--parser 'space nil))
 (defun nl-llm-peg-sequence (&rest parsers) "Match PARSERS in order." (nl-llm-peg--parser 'sequence parsers))
 (defun nl-llm-peg-choice (&rest parsers) "Match the first successful parser in PARSERS." (nl-llm-peg--parser 'choice parsers))
@@ -87,6 +99,10 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                        (string= (substring wanted 0 available) (substring text pos length)))
                   (nl-llm-peg--result 'need-more pos length nil t))
                  (t (nl-llm-peg--result 'fail pos pos)))))
+        ('rule-ref
+         (let ((body (cdr args)))
+           (if body (nl-llm-peg--run body text pos partial (1+ depth))
+             (error "Undefined PEG rule: %s" (car args)))))
         ('any (if (< pos length) (nl-llm-peg--result 'success pos (1+ pos))
                 (nl-llm-peg--result (if partial 'need-more 'fail) pos pos nil partial)))
         ('space

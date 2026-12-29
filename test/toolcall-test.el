@@ -57,6 +57,13 @@
                      (nl-llm-peg-permute (nl-llm-peg-literal "a=")
                                          (nl-llm-peg-literal "b="))
                      "b=a=") :status)))
+    (let ((rule (nl-llm-peg-rule-ref "letters")))
+      (nl-llm-peg-define-rule
+       rule (nl-llm-peg-choice
+             (nl-llm-peg-sequence (nl-llm-peg-literal "a") rule)
+             (nl-llm-peg-literal "a")))
+      (nl-llm-toolcall-test-check "PEG recursive named rule"
+        (eq 'success (plist-get (nl-llm-peg-parse rule "aaa") :status))))
     (nl-llm-toolcall-test-check "PEG repeat boundary"
       (= 4 (plist-get (nl-llm-peg-parse (nl-llm-peg-one-or-more
                                          (nl-llm-peg-chars "0-9")) "1234x") :end)))
