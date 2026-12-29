@@ -97,6 +97,10 @@ that adapter.
   and attention-v-like category predicate are ported in `tools/quantize.el`.
   The differential test compiles those source functions and compares 1,034
   option-shaped and seeded randomized tensor names on both runtimes.
+- Expert-model `layer_info` parsing is ported from the lambda in
+  `llama-quant.cpp`, including decision-head numbering and the normal-layer
+  range check. A reference-helper test compares 816 hand-picked and seeded
+  varied inputs on both runtimes.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -603,6 +607,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
 | Automatic-mix `use_more_bits` layer predicate | exact boolean results for 32,896 pairs on Emacs and NeLisp |
 | Tensor category precedence, expert predicate, and attention-v grouping | exact results for 1,034 names on Emacs and NeLisp |
+| Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |
 | Option parser timing | not measured |

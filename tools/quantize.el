@@ -201,6 +201,27 @@ Matching is case-sensitive and follows `tensor_get_category' precedence."
   "Return whether b13726 treats CATEGORY as attention-v-like."
   (memq category '(attention_v attention_qkv attention_kv_b)))
 
+(defun nl-llm-quantize-layer-info (layer layer-count expert-count tensor-name)
+  "Return b13726's `(LAYER . LAYER-COUNT)' for TENSOR-NAME.
+For models with multiple experts, parse the `blk.N.' prefix; decision head
+`dec.blk.N.' names use their own layer number without range validation."
+  (unless (and (integerp layer) (integerp layer-count)
+               (integerp expert-count) (stringp tensor-name))
+    (error "Invalid layer information arguments"))
+  (if (<= expert-count 1)
+      (cons layer layer-count)
+    (let ((case-fold-search nil))
+      (cond
+       ((string-match "\\`blk\\.\\s-*\\([+-]?[0-9]+\\)" tensor-name)
+        (let ((parsed (string-to-number (match-string 1 tensor-name))))
+          (unless (and (>= parsed 0) (< parsed layer-count))
+            (error "Bad layer %d for tensor %s. Must be in [0, %d)"
+                   parsed tensor-name layer-count))
+          (cons parsed layer-count)))
+       ((string-match "\\`dec\\.blk\\.\\s-*\\([+-]?[0-9]+\\)" tensor-name)
+        (cons (string-to-number (match-string 1 tensor-name)) layer-count))
+       (t (error "Failed to determine layer for tensor %s" tensor-name))))))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
