@@ -1962,7 +1962,7 @@ markers remain in content until their call can be parsed."
                (cond (has-properties t)
                      ((memq :allOf node)
                       (and (= (length all-of) 1) (shaped (car all-of))))
-                     ((or (plist-get node :items) (memq :prefixItems node)) t)))
+                     ((or (memq :items node) (memq :prefixItems node)) t)))
               (t nil))))
          (visit-alternatives (children)
            (if (not (cl-some #'shaped children))
@@ -1984,6 +1984,14 @@ markers remain in content until their call can be parsed."
            (let* ((type (plist-get node :type))
                   (properties (plist-get node :properties))
                   (items (plist-get node :items))
+                  (tuple-items
+                   (if (memq :items node) items (plist-get node :prefixItems)))
+                  (tuple-p
+                   (if (memq :items node)
+                       (and (listp items) (not (keywordp (car items))))
+                     (memq :prefixItems node)))
+                  (item-schema
+                   (if (memq :items node) items (plist-get node :prefixItems)))
                   (required (plist-get node :required))
                   (additional (plist-get node :additionalProperties))
                   (has-properties
@@ -2020,11 +2028,14 @@ markers remain in content until their call can be parsed."
                (if (= (length all-of) 1)
                    (visit (car all-of))
                  "gemma4-value"))
-              ((memq :prefixItems node)
+              ((and (or (equal type "array")
+                        (and (null type)
+                             (or (memq :items node) (memq :prefixItems node))))
+                    tuple-p)
                (let* ((name (format "gemma4-required-%d" serial))
                       (index serial))
                  (setq serial (1+ serial))
-                 (let* ((items (mapcar #'visit (plist-get node :prefixItems)))
+                 (let* ((items (mapcar #'visit tuple-items))
                         (body (mapconcat #'identity items
                                          (concat " " (funcall quote ",") " "))))
                    (push (format "%s ::= %s\n" name
@@ -2105,11 +2116,12 @@ markers remain in content until their call can be parsed."
                                      (concat (funcall quote "{") " ws " first-rule
                                              " ws " (funcall quote "}"))) rules)))
                  (format "gemma4-required-%d" index))))
-              ((or (equal type "array") (and (null type) items))
+              ((or (equal type "array")
+                   (and (null type) (or (memq :items node) (memq :prefixItems node))))
                (let* ((name (format "gemma4-required-%d" serial))
                       (index serial)
-                      (child (if (and items (shaped items))
-                                 (visit items) "gemma4-value")))
+                      (child (if (and item-schema (shaped item-schema))
+                                 (visit item-schema) "gemma4-value")))
                  (setq serial (1+ serial))
                  (push (format "%s ::= %s\n" name
                                (concat (funcall quote "[") " ws ( " child

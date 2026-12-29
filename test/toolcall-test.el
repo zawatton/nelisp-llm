@@ -1469,6 +1469,26 @@
              (list :tools (list (list :name "items" :parameters '(:type "array")))
                    :tool-choice "items")))
            (generic-array-grammar (nl-llm-toolcall-grammar generic-array-parser))
+           (legacy-tuple-schema
+            '(:type "array" :items
+              ((:type "object" :required ("x") :properties (:x (:type "integer")))
+               (:type "string"))))
+           (legacy-tuple-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "legacy_pair" :parameters legacy-tuple-schema))
+                   :tool-choice "legacy_pair")))
+           (legacy-tuple-grammar (nl-llm-toolcall-grammar legacy-tuple-parser))
+           (items-wins-schema
+            '(:type "array" :items (:type "string")
+              :prefixItems ((:type "object" :required ("ignored")
+                             :properties (:ignored (:type "integer"))))))
+           (items-wins-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "items_wins" :parameters items-wins-schema))
+                   :tool-choice "items_wins")))
+           (items-wins-grammar (nl-llm-toolcall-grammar items-wins-parser))
            (allof-schema
             '(:allOf ((:type "object" :required ("result")
                        :properties (:result (:type "string"))))))
@@ -1626,6 +1646,15 @@
         (and (string-match-p "gemma4-required-0 ::=.*gemma4-value.*gemma4-value"
                              tuple-grammar)
              (not (string-match-p "gemma4-value\\*" tuple-grammar))))
+      (nl-llm-toolcall-test-check "Gemma legacy items tuple keeps fixed item count"
+        (and (string-match-p (regexp-quote "x:") legacy-tuple-grammar)
+             (string-match-p "gemma4-required-0 ::=.*gemma4-required-1.*gemma4-value"
+                             legacy-tuple-grammar)
+             (not (string-match-p "gemma4-value\\*" legacy-tuple-grammar))))
+      (nl-llm-toolcall-test-check "Gemma items takes precedence over prefixItems"
+        (and (string-match-p "gemma4-required-0 ::=.*gemma4-value.*gemma4-value"
+                             items-wins-grammar)
+             (not (string-match-p (regexp-quote "ignored:") items-wins-grammar))))
       (nl-llm-toolcall-test-check "Gemma optional property may be omitted before required property"
         (and (string-match-p (regexp-quote "maybe:") optional-grammar)
              (string-match-p (regexp-quote "must:") optional-grammar)
