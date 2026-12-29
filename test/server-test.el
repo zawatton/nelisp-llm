@@ -139,6 +139,25 @@
     (should (equal (plist-get (car choices) :text) "ok"))
     (should (= (plist-get (plist-get payload :usage) :completion_tokens) 4))))
 
+(ert-deftest nl-llm-server-openai-max-tokens-reaches-backend ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/completions"
+                 '(:max_tokens 1 :prompt "hello") nil))
+         (payload (nth 1 route)))
+    (should (= (car route) 200))
+    (should (equal (plist-get (car (append (plist-get payload :choices) nil)) :text)
+                   "o"))
+    (should (= (plist-get (plist-get payload :usage) :completion_tokens) 1)))
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/completions"
+                 '(:max_tokens 0 :prompt "hello") nil))
+         (payload (nth 1 route)))
+    (should (= (car route) 200))
+    (should (equal (plist-get (car (append (plist-get payload :choices) nil)) :text) ""))
+    (should (= (plist-get (plist-get payload :usage) :completion_tokens) 0))))
+
 (ert-deftest nl-llm-server-completion-n-reference-limits ()
   (let* ((fixture-path (expand-file-name "fixtures/server-completion-n.json"
                                          nl-llm-server-test--directory))

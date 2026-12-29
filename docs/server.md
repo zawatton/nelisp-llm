@@ -92,6 +92,8 @@ and reference type/range errors captured by
 `test/fixtures/server-completion-n.json`. They still lack non-empty generation parity,
 stop sequences, logprobs, real usage accounting, tool execution, and resumable
 streams.
+OpenAI `max_tokens` now maps to the backend `n_predict` limit, covered by
+zero and one token deterministic cases.
 `/v1/chat/completions` with `stream: true` now emits SSE role, token, finish,
 timing, and `[DONE]` frames in the b13726 event shape. A deterministic test
 checks frame order and decoded token data. IDs, fingerprints, timings, and
@@ -127,7 +129,7 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run 41 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 42 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
