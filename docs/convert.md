@@ -84,6 +84,8 @@ tensor transformation or model conversion.
 The Apertus 1.5 output-vocabulary validation matches its extracted b13726
 method on 1,293 generated inputs, including defaulting, boundary sizes,
 booleans, floats, strings, and invalid ranges.
+Its `set_vocab` special-token extraction matches 1,290 generated added-token
+lists, including duplicate contents, varied IDs, and both missing-key paths.
 
 ## Not implemented yet
 

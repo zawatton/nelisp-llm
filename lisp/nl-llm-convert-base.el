@@ -484,6 +484,25 @@ would raise its explicit `ValueError'."
                           (t (format "%s" output-size)))
                     (if (numberp vocab-size) (format "%s" vocab-size) "None"))))))
 
+(defun nl-llm-convert-apertus1p5-special-token-operations (added-tokens)
+  "Return b13726 Apertus1p5Model.set_vocab special-token writer calls.
+ADDED-TOKENS is tokenizer.json's list.  Return `(:ok OPERATIONS)' or
+`(:error MISSING-CONTENT OPERATIONS)' to preserve the reference's lookup order."
+  (let ((ids (make-hash-table :test 'equal))
+        (missing (make-symbol "missing"))
+        (operations nil))
+    (dolist (token added-tokens)
+      (puthash (gethash "content" token) (gethash "id" token) ids))
+    (let ((eot (gethash "<|assistant_end|>" ids missing)))
+      (if (eq eot missing)
+          (list :error "<|assistant_end|>" nil)
+        (setq operations (list (list 'add_eot_token_id eot)))
+        (let ((eom (gethash "<|tools_suffix|>" ids missing)))
+          (if (eq eom missing)
+              (list :error "<|tools_suffix|>" operations)
+            (list :ok
+                  (append operations (list (list 'add_eom_token_id eom))))))))))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 
