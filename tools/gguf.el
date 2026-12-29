@@ -1,0 +1,210 @@
+;;; gguf.el --- GGUF split and merge command -*- lexical-binding: t; -*-
+
+;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'nl-llm-gguf)
+(require 'nl-llm-gguf-write)
+
+(defconst nl-llm-gguf-cli--split-keys
+  '("split.no" "split.count" "split.tensors.count")
+  "Metadata keys managed by the GGUF split operation.")
+
+(defun nl-llm-gguf-cli--raw-fields (gguf &optional split-index split-count total-tensors)
+  "Return ordered metadata fields for a split numbered SPLIT-INDEX."
+  (let ((fields nil))
+    (when (= split-index 0)
+      (dolist (key (nl-llm-gguf-keys gguf))
+        (unless (member key nl-llm-gguf-cli--split-keys)
+          (push (gethash key (nl-llm-gguf-metadata-raw gguf)) fields))))
+    (setq fields (nreverse fields))
+    (setq fields (append fields
+                         (list (nl-llm-gguf-write-u16-field "split.no" split-index)
+                               (nl-llm-gguf-write-i32-field
+                                "split.tensors.count" total-tensors)
+                               (nl-llm-gguf-write-u16-field "split.count" split-count))))))
+
+(defun nl-llm-gguf-cli--split-path (prefix index count)
+  "Return the b13726 split path for PREFIX, INDEX, and COUNT."
+  (format "%s-%05d-of-%05d.gguf" prefix (1+ index) count))
+
+(defun nl-llm-gguf-cli--split-plan (gguf max-tensors max-bytes no-first)
+  "Plan tensor groups for GGUF using MAX-TENSORS or MAX-BYTES."
+  (let ((names (nl-llm-gguf-tensor-order gguf)) (groups nil)
+        (current nil) (current-bytes 0))
+    (when no-first (push nil groups))
+    (dotimes (i (length names))
+      (let* ((name (nth i names))
+             (tensor (nl-llm-gguf-tensor gguf name))
+             (padded (* 32 (/ (+ (plist-get tensor :bytes) 31) 32)))
+             (size-split (and max-bytes (> (+ current-bytes padded) max-bytes)))
+             (count-split (and (not max-bytes) (> i 0) (= (% i max-tensors) 0))))
+        (when (or size-split count-split)
+          (when (null current)
+            (error "gguf-split: one of splits would have zero tensors"))
+          (push (nreverse current) groups)
+          (setq current nil current-bytes 0))
+        (push name current)
+        (setq current-bytes (+ current-bytes padded))))
+    (push (nreverse current) groups)
+    (nreverse groups)))
+
+(defun nl-llm-gguf-cli-split (input prefix &optional max-tensors max-bytes no-first dry-run)
+  "Split INPUT to PREFIX using the b13726 tensor and size rules."
+  (let* ((gguf (nl-llm-gguf-open input))
+         (groups (nl-llm-gguf-cli--split-plan
+                  gguf (or max-tensors 128) max-bytes no-first))
+         (count (length groups))
+         (total (length (nl-llm-gguf-tensor-order gguf))))
+    (when (> count 65535) (error "gguf-split: too many output splits"))
+    (princ (format "n_split: %d\n" count))
+    (dotimes (i count)
+      (let* ((path (nl-llm-gguf-cli--split-path prefix i count))
+             (fields (nl-llm-gguf-cli--raw-fields gguf i count total))
+             (records (mapcar (lambda (name)
+                                (plist-put (nl-llm-gguf-write--tensor-record gguf name)
+                                           :full-dims t))
+                              (nth i groups)))
+             (meta-size (length (nl-llm-gguf-write--header-records
+                                 (nl-llm-gguf-version gguf)
+                                 (nl-llm-gguf-alignment gguf) fields records)))
+             (total-size (+ meta-size (cl-loop for record in records
+                                               sum (plist-get record :bytes)))))
+        (princ (format "split %05d: n_tensors = %d, total_size = %dM\n"
+                       (1+ i) (length records) (/ total-size 1000000)))
+        (unless dry-run
+          (princ (format "Writing file %s ... " path))
+          (nl-llm-gguf-write-records
+           path (nl-llm-gguf-version gguf) (nl-llm-gguf-alignment gguf)
+           fields records)
+          (princ "done\n"))))
+    groups))
+
+(defun nl-llm-gguf-cli--split-prefix (path count)
+  "Return the filename prefix in first split PATH with COUNT splits."
+  (let ((base (file-name-nondirectory path)))
+    (unless (string-match
+             (format "\\`\\(.*\\)-00001-of-%05d\\.gguf\\'" count) base)
+      (error "gguf-merge: unexpected input file name: %s" path))
+    (expand-file-name (match-string 1 base) (file-name-directory path))))
+
+(defun nl-llm-gguf-cli--merge-fields (gguf)
+  "Return first split's raw metadata with split.count reset to zero."
+  (let ((fields nil) (found nil))
+    (dolist (key (nl-llm-gguf-keys gguf))
+      (if (equal key "split.count")
+          (progn (setq found t)
+                 (push (nl-llm-gguf-write-u16-field key 0) fields))
+        (push (gethash key (nl-llm-gguf-metadata-raw gguf)) fields)))
+    (unless found (error "gguf-merge: input file does not contain split.count"))
+    (nreverse fields)))
+
+(defun nl-llm-gguf-cli-merge (first output &optional dry-run delete-splits)
+  "Merge FIRST split and its siblings to OUTPUT."
+  (when (file-exists-p output) (error "gguf-merge: output file already exists"))
+  (let* ((first-gguf (nl-llm-gguf-open first))
+         (split-count (nl-llm-gguf-get first-gguf "split.count"))
+         (total-expected (nl-llm-gguf-get first-gguf "split.tensors.count"))
+         (prefix nil)
+         (files nil) (records nil) (names (make-hash-table :test 'equal))
+         (total 0))
+    (unless (and (integerp split-count) (> split-count 0))
+      (error "gguf-merge: invalid split count"))
+    (unless (integerp total-expected) (error "gguf-merge: invalid tensor count"))
+    (setq prefix (nl-llm-gguf-cli--split-prefix first split-count))
+    (dotimes (i split-count)
+      (let* ((path (nl-llm-gguf-cli--split-path prefix i split-count))
+             (gguf (if (= i 0) first-gguf (nl-llm-gguf-open path))))
+        (unless (= (nl-llm-gguf-get gguf "split.no") i)
+          (error "gguf-merge: %s is not split %d of %d" path (1+ i) split-count))
+        (unless (= (nl-llm-gguf-get gguf "split.count") split-count)
+          (error "gguf-merge: split count mismatch in %s" path))
+        (push path files)
+        (dolist (name (nl-llm-gguf-tensor-order gguf))
+          (when (gethash name names) (error "gguf-merge: duplicate tensor %s" name))
+          (puthash name t names)
+          (push (nl-llm-gguf-write--tensor-record gguf name) records)
+          (setq total (1+ total)))))
+    (unless (= total total-expected)
+      (error "gguf-merge: splits contain %d tensors, expected %d" total total-expected))
+    (unless dry-run
+      (nl-llm-gguf-write-records
+       output (nl-llm-gguf-version first-gguf) (nl-llm-gguf-alignment first-gguf)
+       (nl-llm-gguf-cli--merge-fields first-gguf) (nreverse records))
+      (when delete-splits (dolist (path files) (delete-file path))))
+    total))
+
+(defun nl-llm-gguf-cli--size (value)
+  "Parse b13726's decimal M/G size syntax VALUE into bytes."
+  (unless (and (> (length value) 0) (memq (aref value (1- (length value))) '(?M ?G)))
+    (error "gguf-split: supported units are M or G, got %s" value))
+  (unless (string-match "\\`[ \t]*\\([+-]?[0-9]+\\)" value)
+    (error "gguf-split: size must be a positive value"))
+  (let ((number (string-to-number (match-string 1 value)))
+        (unit (aref value (1- (length value)))))
+    (when (<= number 0) (error "gguf-split: size must be positive"))
+    (* number (if (= unit ?M) 1000000 1000000000))))
+
+(defun nl-llm-gguf-cli-main (&optional arguments)
+  "Run the GGUF split/merge command with ARGUMENTS."
+  (catch 'finished
+    (let ((args (or arguments
+                  (if (equal (car command-line-args-left) "--")
+                      (cdr command-line-args-left) command-line-args-left)))
+        (operation nil) (max-tensors 128) (max-bytes nil)
+        (max-tensors-set nil) (no-first nil) (dry-run nil)
+        (delete-splits nil) (positional nil))
+    (while (and args (string-prefix-p "--" (car args)))
+      (let ((option (replace-regexp-in-string "_" "-" (pop args))))
+        (cond
+         ((equal option "--help")
+          (princ "Usage: gguf.el [--merge] [--split-max-tensors N|--split-max-size NM] [--no-tensor-first-split] [--dry-run] IN OUT\n")
+          (throw 'finished t))
+         ((equal option "--version")
+          (princ "llama.cpp b13726 GGUF split port\n")
+          (throw 'finished t))
+         ((equal option "--split")
+          (when (eq operation 'merge) (error "gguf-split: --split and --merge conflict"))
+          (setq operation 'split))
+         ((equal option "--merge")
+          (when (eq operation 'split) (error "gguf-split: --split and --merge conflict"))
+          (setq operation 'merge))
+         ((equal option "--dry-run") (setq dry-run t))
+         ((equal option "--delete-splits") (setq delete-splits t))
+         ((equal option "--no-tensor-first-split") (setq no-first t))
+         ((equal option "--split-max-tensors")
+          (unless args (error "gguf-split: missing value for --split-max-tensors"))
+          (when max-bytes (error "gguf-split: split limits conflict"))
+          (setq max-tensors-set t)
+          (let ((value (pop args)))
+            (setq max-tensors
+                  (if (string-match "\\`[ \t]*\\([+-]?[0-9]+\\)" value)
+                      (string-to-number (match-string 1 value)) 0)))
+          )
+         ((equal option "--split-max-size")
+          (unless args (error "gguf-split: missing value for --split-max-size"))
+          (when max-tensors-set (error "gguf-split: split limits conflict"))
+          (setq max-bytes (nl-llm-gguf-cli--size (pop args))))
+         (t (error "gguf-split: unknown argument %s" option)))))
+    (setq positional args)
+    (unless (= (length positional) 2) (error "gguf-split: expected input and output paths"))
+    (if (eq operation 'merge)
+        (progn (nl-llm-gguf-cli-merge (car positional) (cadr positional) dry-run delete-splits) nil)
+      (when (= max-tensors 0) (error "gguf-split: max tensor count must not be zero"))
+      (nl-llm-gguf-cli-split (car positional) (cadr positional)
+                             max-tensors max-bytes no-first dry-run)
+      nil))))
+
+(provide 'nl-llm-gguf-cli)
+
+(when (and noninteractive command-line-args-left
+           (member (car command-line-args-left)
+                   '("--merge" "--split" "--split-max-tensors"
+                     "--split_max_tensors" "--split-max-size" "--split_max_size"
+                     "--no-tensor-first-split" "--delete-splits"
+                     "--dry-run" "--help" "--version")))
+  (nl-llm-gguf-cli-main))
+
+;;; gguf.el ends here

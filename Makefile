@@ -680,4 +680,18 @@ test-gguf-random: lisp/nl-llm-gguf.elc
 	GGUF_RANDOM_DIR=/tmp/gguf-random $(EMACS) -Q --batch -L lisp -l test/gguf-random-test.el
 	GGUF_RANDOM_DIR=/tmp/gguf-random $(NELISP) -L lisp --load test/gguf-random-test.el
 
-.PHONY: test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random
+lisp/nl-llm-gguf-write.elc: lisp/nl-llm-gguf.elc
+
+test-gguf-write: lisp/nl-llm-gguf-write.elc test/fixtures/gguf-metadata.gguf test/fixtures/gguf-tensors.gguf
+	$(EMACS) -Q --batch -L lisp -l test/gguf-write-test.el
+	$(NELISP) -L lisp --load test/gguf-write-test.el
+
+tools/gguf.elc: tools/gguf.el lisp/nl-llm-gguf-write.elc
+	$(EMACS) -Q --batch -L lisp -L tools \
+	  --eval '(setq byte-compile-warnings (quote (not docstrings)))' \
+	  -f batch-byte-compile $<
+
+test-gguf-split: tools/gguf.elc test/fixtures/gguf-tensors.gguf
+	python3 test/gguf-split-test.py
+
+.PHONY: test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split

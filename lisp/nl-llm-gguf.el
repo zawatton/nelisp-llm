@@ -8,7 +8,8 @@
 (require 'subr-x)
 
 (cl-defstruct (nl-llm-gguf (:constructor nl-llm-gguf--make))
-  file size version alignment metadata tensor-index data-at)
+  file size version alignment metadata metadata-types metadata-raw metadata-order
+  tensor-index tensor-order data-at)
 
 (defun nl-llm-gguf--read (file pos count)
   "Read COUNT literal bytes from FILE at POS, or signal on truncation."
@@ -109,18 +110,25 @@
     (unless (equal magic "GGUF") (error "nl-llm-gguf: wrong magic in %s" file))
     (let* ((version (nl-llm-gguf--uint file 4 4)) (p 8) (nt (nl-llm-gguf--uint file p 8))
            (_ (setq p (+ p 8))) (nk (nl-llm-gguf--uint file p 8))
-           (meta (make-hash-table :test 'equal)) (tensors (make-hash-table :test 'equal))
+           (meta (make-hash-table :test 'equal))
+           (meta-types (make-hash-table :test 'equal))
+           (meta-raw (make-hash-table :test 'equal))
+           (meta-order nil) (tensors (make-hash-table :test 'equal))
            (tensor-names nil))
       (unless (memq version '(2 3)) (error "nl-llm-gguf: unsupported version %d" version))
       (when (or (> nt 1000000) (> nk 1000000)) (error "nl-llm-gguf: unreasonable header count"))
       (setq p (+ p 8))
       (dotimes (_ nk)
-        (let* ((kv (nl-llm-gguf--str file p)) (key (car kv)) (q (cdr kv))
+        (let* ((kv-at p) (kv (nl-llm-gguf--str file p)) (key (car kv)) (q (cdr kv))
                (type (nl-llm-gguf--uint file q 4)) (v (nl-llm-gguf--value file (+ q 4) type)))
           (when (or (string-empty-p key) (string-search (string 0) key)
                     (gethash key meta))
             (error "nl-llm-gguf: empty, NUL-containing, or duplicate metadata key"))
-          (puthash key (car v) meta) (setq p (cdr v))))
+          (puthash key (car v) meta)
+          (puthash key type meta-types)
+          (puthash key (nl-llm-gguf--read file kv-at ( - (cdr v) kv-at)) meta-raw)
+          (push key meta-order)
+          (setq p (cdr v))))
       (let* ((align (or (gethash "general.alignment" meta) 32)))
         (unless (and (integerp align) (> align 0) (= 0 (logand align (1- align))))
           (error "nl-llm-gguf: alignment is not a power of two"))
@@ -143,7 +151,7 @@
           (when (> p size) (error "nl-llm-gguf: tensor header outside file"))
           (when (and (> nt 0) (> data-at size)) (error "nl-llm-gguf: tensor data section outside file"))
           (let ((expected 0))
-            (dolist (name (nreverse tensor-names))
+            (dolist (name (reverse tensor-names))
               (let ((tensor (gethash name tensors)))
                 (unless (= (plist-get tensor :offset) expected)
                          (error "nl-llm-gguf: tensor %s has offset %d, expected %d"
@@ -153,11 +161,14 @@
             (when (and (> nt 0) (> (+ data-at expected) size))
               (error "nl-llm-gguf: tensor data section outside file")))
           (nl-llm-gguf--make :file file :size size :version version :alignment align
-                             :metadata meta :tensor-index tensors :data-at data-at))))))
+                             :metadata meta :metadata-types meta-types :metadata-raw meta-raw
+                             :metadata-order (nreverse meta-order)
+                             :tensor-index tensors :tensor-order (nreverse tensor-names)
+                             :data-at data-at))))))
 
 (defun nl-llm-gguf-keys (gguf)
   "Return metadata keys in GGUF."
-  (let (keys) (maphash (lambda (k _) (push k keys)) (nl-llm-gguf-metadata gguf)) (nreverse keys)))
+  (nl-llm-gguf-metadata-order gguf))
 
 (defun nl-llm-gguf-get (gguf key)
   "Return metadata KEY from GGUF, decoding arrays when requested."

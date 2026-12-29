@@ -18,6 +18,8 @@ under Emacs and 0.141 seconds under NeLisp for the fixture comparison.
 The same reference generator creates a 224-byte tensor fixture with F32 and
 F16 tensors; the tensor type, dimensions, relative offsets, byte counts, full
 payload bytes, and range checks match in both runtimes.
+`nl-llm-gguf-write` reproduces both the metadata-only and tensor fixtures
+byte-for-byte; this check passes in Emacs and NeLisp through `test-gguf-write`.
 
 `test-gguf-random` tests 1,000 seeded scalar/array values from seed `20260307`.
 The fixture is generated and read through the b13726 GGUF library; all values
@@ -27,6 +29,14 @@ comparisons took 2.276 seconds.
 `test-gguf-edge` compares 63 hand-picked header mutations against the b13726
 `llama-gguf` executable. All 63 accept/reject results match in both runtimes;
 one run took 1.249 seconds. The generated table appears below.
+
+`tools/gguf.el` implements tensor-count and decimal M/G size splitting,
+metadata-only first splits, dry-run planning, split validation, merging, and
+post-merge split deletion. `test-gguf-split` compares output bytes with the
+b13726 `llama-gguf-split` for default/explicit split, one tensor per split,
+negative tensor limits, a metadata-only first split, a temporary 1.2 MB model
+split at 1M, merge, dry-run, deletion, and invalid option combinations. All
+checked outputs match in Emacs and NeLisp; one run took 1.591 seconds.
 
 The earlier smoke check used the reference tree's `ggml-vocab-bert-bge.gguf`. The
 reference `llama-gguf FILE r 1` reports version 3 and 20 metadata entries;
@@ -43,13 +53,85 @@ and it is not a meaningful throughput benchmark.
 
 This implementation is not yet a complete port of b13726 `gguf.cpp`. The
 reader still needs broader references for tensor type sizes and float special
-values, and does not yet reproduce every C++ validation case. Writer,
-split/merge, metadata override, hash/dump/metadata tools, safetensors/Hugging
-Face conversion, and legacy converters remain unimplemented.
+values, and does not yet reproduce every C++ validation case. Metadata
+override, hash/dump/metadata tools, safetensors/Hugging Face conversion, and
+legacy converters remain unimplemented. The writer currently supports
+byte-identical round trips and raw records for split/merge; creating or editing
+arbitrary metadata still needs a public writer interface.
 
 ## Hooks wanted
 
 None identified yet.
+
+## 63 hand-picked header cases
+
+The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
+
+| Case | b13726 | Emacs | NeLisp |
+| --- | --- | --- | --- |
+| magic-byte-0 | reject | reject | reject |
+| magic-byte-1 | reject | reject | reject |
+| magic-byte-2 | reject | reject | reject |
+| magic-byte-3 | reject | reject | reject |
+| version-0 | reject | reject | reject |
+| version-1 | reject | reject | reject |
+| version-2 | accept | accept | accept |
+| version-4 | reject | reject | reject |
+| version-4294967295 | reject | reject | reject |
+| truncated-0 | reject | reject | reject |
+| truncated-1 | reject | reject | reject |
+| truncated-2 | reject | reject | reject |
+| truncated-3 | reject | reject | reject |
+| truncated-4 | reject | reject | reject |
+| truncated-5 | reject | reject | reject |
+| truncated-6 | reject | reject | reject |
+| truncated-7 | reject | reject | reject |
+| truncated-8 | reject | reject | reject |
+| truncated-9 | reject | reject | reject |
+| truncated-10 | reject | reject | reject |
+| truncated-11 | reject | reject | reject |
+| truncated-12 | reject | reject | reject |
+| truncated-13 | reject | reject | reject |
+| truncated-14 | reject | reject | reject |
+| truncated-15 | reject | reject | reject |
+| truncated-16 | reject | reject | reject |
+| truncated-17 | reject | reject | reject |
+| truncated-18 | reject | reject | reject |
+| truncated-19 | reject | reject | reject |
+| tensor-count-one | reject | reject | reject |
+| tensor-count-two | reject | reject | reject |
+| tensor-count-max | reject | reject | reject |
+| kv-count-zero | accept | accept | accept |
+| kv-count-24 | accept | accept | accept |
+| kv-count-26 | reject | reject | reject |
+| kv-count-max | reject | reject | reject |
+| empty-first-key | reject | reject | reject |
+| huge-first-key | reject | reject | reject |
+| duplicate-first-key | reject | reject | reject |
+| nul-first-key | reject | reject | reject |
+| type-13 | reject | reject | reject |
+| type-max | reject | reject | reject |
+| u8-value-zero | accept | accept | accept |
+| bool-scalar-two | accept | accept | accept |
+| string-length-max | reject | reject | reject |
+| string-length-zero | reject | reject | reject |
+| string-invalid-utf8 | accept | accept | accept |
+| array-type-13 | reject | reject | reject |
+| nested-array-type | reject | reject | reject |
+| array-type-max | reject | reject | reject |
+| array-length-zero | reject | reject | reject |
+| array-length-one | reject | reject | reject |
+| array-length-max | reject | reject | reject |
+| bool-array-two | accept | accept | accept |
+| float32-positive-infinity | accept | accept | accept |
+| alignment-zero | reject | reject | reject |
+| alignment-three | reject | reject | reject |
+| alignment-one | accept | accept | accept |
+| alignment-32 | accept | accept | accept |
+| alignment-64 | accept | accept | accept |
+| alignment-type-int32 | reject | reject | reject |
+| alignment-high-bit | accept | accept | accept |
+| typed-empty-array | accept | accept | accept |
 ## 63 hand-picked header cases
 
 The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
