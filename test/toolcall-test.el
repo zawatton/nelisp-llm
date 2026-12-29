@@ -36,6 +36,15 @@
       (= 3 (plist-get (nl-llm-peg-parse seq "abc") :end)))
     (nl-llm-toolcall-test-check "PEG tagged node"
       (equal "word" (plist-get (car (plist-get (nl-llm-peg-parse tagged "hello!") :nodes)) :tag)))
+    (nl-llm-toolcall-test-check "PEG through delimiter"
+      (and (eq 'success (plist-get
+                         (nl-llm-peg-parse
+                          (nl-llm-peg-through (nl-llm-peg-until "!") "!")
+                          "body!tail") :status))
+           (= 5 (plist-get
+                 (nl-llm-peg-parse
+                  (nl-llm-peg-through (nl-llm-peg-until "!") "!")
+                  "body!tail") :end))))
     (nl-llm-toolcall-test-check "PEG repeat boundary"
       (= 4 (plist-get (nl-llm-peg-parse (nl-llm-peg-one-or-more
                                          (nl-llm-peg-chars "0-9")) "1234x") :end)))

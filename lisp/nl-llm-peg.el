@@ -31,6 +31,11 @@
 (defun nl-llm-peg-until-one-of (delimiters)
   "Consume characters up to the first string in DELIMITERS, without consuming it."
   (nl-llm-peg--parser 'until delimiters))
+(defun nl-llm-peg-through (content delimiter &optional optional)
+  "Match CONTENT through DELIMITER, including DELIMITER in the result.
+When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
+  (when (stringp delimiter) (setq delimiter (nl-llm-peg-literal delimiter)))
+  (nl-llm-peg--parser 'through (list content delimiter optional)))
 (defun nl-llm-peg-atomic (parser)
   "Return PARSER, suppressing NEED-MORE if it cannot finish at the input end."
   (nl-llm-peg--parser 'atomic parser))
@@ -128,6 +133,28 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
            (cond (found (nl-llm-peg--result 'success pos found))
                  (partial (nl-llm-peg--result 'need-more pos length nil t))
                  (t (nl-llm-peg--result 'success pos length)))))
+        ('through
+         (let* ((content (nth 0 args)) (delimiter (nth 1 args))
+                (optional (nth 2 args)) (scan pos) found pending)
+           (while (and (< scan length) (not found) (not pending))
+             (let ((r (nl-llm-peg--run delimiter text scan partial (1+ depth))))
+               (pcase (plist-get r :status)
+                 ('success (setq found r))
+                 ('need-more (setq pending t))
+                 (_ (setq scan (1+ scan))))))
+           (cond
+            (pending (nl-llm-peg--result 'need-more pos length nil t))
+            (found
+             (let ((body (nl-llm-peg--run content text pos partial (1+ depth))))
+               (if (eq (plist-get body :status) 'fail) body
+                 (nl-llm-peg--result (plist-get body :status) pos
+                                     (plist-get found :end)
+                                     (plist-get body :nodes)
+                                     (plist-get body :partial)))))
+            ((and partial (not optional))
+             (nl-llm-peg--result 'need-more pos length nil t))
+            ((not optional) (nl-llm-peg--result 'fail pos pos))
+            (t (nl-llm-peg--run content text pos partial (1+ depth))))))
         ('atomic
          (let ((r (nl-llm-peg--run args text pos partial (1+ depth))))
            (if (eq (plist-get r :status) 'need-more)
