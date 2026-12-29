@@ -237,6 +237,23 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "  (with-temp-buffer",
         "    (insert-file-contents path)",
         "    (nl-llm-args-parse-ini (buffer-string) preset)))"])
+    system_config_source = r'''(defun nl-llm-args--system-ini-defaults ()
+  "Read reference system and user config.ini files in precedence order."
+  (let* ((home (getenv "HOME"))
+         (config-home (or (getenv "XDG_CONFIG_HOME")
+                          (and home (expand-file-name ".config" home))))
+         (paths (append '("/etc/llama.cpp/config.ini" "/etc/llama/config.ini")
+                        (and config-home
+                             (list (expand-file-name "llama/config.ini"
+                                                     config-home)))))
+         (result nil))
+    (dolist (path paths result)
+      (when (file-readable-p path)
+        (let ((preset (nl-llm-args-read-ini path)) key value)
+          (while preset
+            (setq key (pop preset) value (pop preset)
+                  result (plist-put result key value))))))))
+'''.splitlines()
     generated = "\n".join([
         ";;; nl-llm-args.el --- llama.cpp command-line argument metadata  -*- lexical-binding: t; -*-",
         ";; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.",
@@ -320,20 +337,23 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "",
         *environment_source,
         *ini_source,
+        *system_config_source,
         "(defun nl-llm-args-parse (arguments)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
         "Value options are converted when their reference hint is numeric.",
         '"',
         "  (let ((remaining arguments)",
-        "        (result (let ((seen (make-hash-table :test 'equal)) result)",
+        "        (result (let ((seen (make-hash-table :test 'equal))",
+        "                      (result (nl-llm-args--system-ini-defaults)))",
         "                  (dolist (row nl-llm-args-option-table result)",
         "                    (let* ((environment (plist-get row :environment))",
         "                           (value (and environment (getenv environment))))",
         "                      (when (and value (not (gethash environment seen)))",
         "                        (puthash environment t seen)",
         "                        (setq result (plist-put result (plist-get row :parameter)",
-        "                                               (nl-llm-args--environment-value row value))))))))",
+        "                                               (nl-llm-args--environment-value row value))))))",
+        "                  result))",
         "        positional-mode positionals)",
         "    (while remaining",
         "      (let ((arg (pop remaining)))",

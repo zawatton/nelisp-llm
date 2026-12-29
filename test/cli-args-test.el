@@ -65,6 +65,21 @@
                                  (= (plist-get named :n_ctx) 128)
                                  (plist-member named :perf)
                                  (null (plist-get named :perf)))))
+  (nl-llm-cli-test--check "system config then environment then CLI precedence"
+                          (let ((process-environment
+                                 (copy-sequence process-environment)))
+                            (setenv "LLAMA_ARG_THREADS" nil)
+                            (setenv "LLAMA_ARG_CTX_SIZE" "72")
+                            (setenv "XDG_CONFIG_HOME"
+                                    (expand-file-name
+                                     "test/fixtures/config-home" root))
+                            (let ((env-result (nl-llm-args-parse nil))
+                                  (cli-result (nl-llm-args-parse
+                                               '("--threads" "8"))))
+                              (and (= (plist-get env-result :n_threads) 4)
+                                   (= (plist-get env-result :n_ctx) 72)
+                                   (= (plist-get cli-result :n_threads) 8)
+                                   (= (plist-get cli-result :n_ctx) 72)))))
   (nl-llm-cli-test--check "program option inventories"
                           (let ((ok (= (length nl-llm-args-program-option-names) 7)))
                             (dolist (entry nl-llm-args-program-option-names)
@@ -176,4 +191,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=20 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=21 failures=%d\n" nl-llm-cli-test--failures))
