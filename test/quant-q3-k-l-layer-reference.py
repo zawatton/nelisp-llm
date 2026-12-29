@@ -18,7 +18,7 @@ rules = (
 if any(rule not in source for rule in rules):
     raise SystemExit("could not locate exact b13726 Q3_K_L rules")
 
-categories = ("attention_v", "attention_qkv", "attention_kv_b", "attention_output", "ffn_down", "other")
+categories = ("attention_v", "attention_qkv", "attention_kv_b", "attention_output", "ffn_down", "attention_k", "other")
 cases = [(category, falcon, experts)
          for category in categories for falcon in (0, 1) for experts in (1, 2, 4, 8)]
 rng = random.Random(884013)
@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q3kl-") as directory:
     exe = temp / "reference"
     cpp.write_text(
         "#include <iostream>\n"
-        "enum Category { attention_v, attention_qkv, attention_kv_b, attention_output, ffn_down, other };\n"
+        "enum Category { attention_v, attention_qkv, attention_kv_b, attention_output, ffn_down, attention_k, other };\n"
         "enum Type { Q3_K, Q4_K, Q5_K, Q8_0 };\n"
         "static bool attn_v(Category c) { return c == attention_v || c == attention_qkv || c == attention_kv_b; }\n"
         "static Type select(Category c, bool falcon, int experts) {\n"
@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q3kl-") as directory:
         "  if (attn_v(c)) type = Q5_K;\n"
         "  else if (c == attention_output) type = falcon ? Q4_K : Q5_K;\n"
         "  else if (c == attention_qkv) type = Q4_K;\n"
+        "  else if (c == attention_k && experts == 8) type = Q8_0;\n"
         "  if (attn_v(c) && experts == 8) type = Q8_0;\n"
         "  return type;\n}\n"
         "int main() { int c,f,e; while (std::cin >> c >> f >> e) "
@@ -65,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q3kl-") as directory:
         ";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize-options)\n"
         f"(dolist (case '({rows}))\n"
         "  (let* ((category (nth (nth 0 case) "
-        "'(attention_v attention_qkv attention_kv_b attention_output ffn_down other)))\n"
+        "'(attention_v attention_qkv attention_kv_b attention_output ffn_down attention_k other)))\n"
         "         (actual (nl-llm-quantize-q3-k-l-layer-adjustment\n"
         "                  category (= (nth 1 case) 1) (nth 2 case))))\n"
         "    (unless (eq actual (nth 3 case))\n"

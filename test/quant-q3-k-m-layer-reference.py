@@ -24,7 +24,7 @@ rules = (
 if not predicate or any(rule not in source for rule in rules):
     raise SystemExit("could not locate exact b13726 Q3_K_M rules")
 
-categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "attention_output", "other")
+categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "attention_output", "attention_k", "other")
 cases = []
 for count in range(129):
     for layer in sorted({0, count // 16 - 1, count // 16, count // 8, count // 2,
@@ -43,8 +43,10 @@ for count in range(129):
         for falcon in (0, 1):
             cases.append((categories.index("attention_output"), 0, count, 0,
                           falcon, experts, 0))
-    for cat in ("attention_qkv", "other"):
+    for cat in ("attention_qkv", "attention_k", "other"):
         cases.append((categories.index(cat), 0, count, 0, 0, 1, 0))
+    cases.extend((categories.index("attention_k"), 0, count, 0, 0, experts, 0)
+                 for experts in (1, 8))
 
 rng = random.Random(306741)
 for _ in range(2000):
@@ -59,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q3km-") as directory:
     exe = temp / "reference"
     cpp.write_text(
         "#include <iostream>\n"
-        "enum Category { attention_v, attention_qkv, attention_kv_b, ffn_down, attention_output, other };\n"
+        "enum Category { attention_v, attention_qkv, attention_kv_b, ffn_down, attention_output, attention_k, other };\n"
         "enum Type { Q3_K, Q4_K, Q5_K, Q8_0 };\n"
         "static bool use_more_bits(const int i_layer, const int n_layers) {\n"
         + predicate.group(1) + "\n}\n"
@@ -67,6 +69,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q3km-") as directory:
         "static Type select(Category c, int layer, int count, int attn_index, bool falcon, int experts, bool is70) {\n"
         "  Type type = Q3_K;\n"
         "  if (attn_v(c)) type = attn_index < 2 ? Q5_K : Q4_K;\n"
+        "  else if (c == attention_k && experts == 8) type = Q8_0;\n"
         "  else if (c == ffn_down) type = layer < count/16 ? Q5_K : (!falcon || use_more_bits(layer, count)) ? Q4_K : Q3_K;\n"
         "  else if (c == attention_output && !falcon) type = experts == 8 ? Q5_K : Q4_K;\n"
         "  else if (c == attention_qkv) type = Q4_K;\n"
@@ -96,7 +99,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q3km-") as directory:
         ";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize-options)\n"
         f"(dolist (case '({rows}))\n"
         "  (let* ((category (nth (nth 0 case) "
-        "'(attention_v attention_qkv attention_kv_b ffn_down attention_output other)))\n"
+        "'(attention_v attention_qkv attention_kv_b ffn_down attention_output attention_k other)))\n"
         "         (actual (nl-llm-quantize-q3-k-m-layer-adjustment\n"
         "                  category (nth 1 case) (nth 2 case) (nth 3 case)\n"
         "                  (= (nth 4 case) 1) (nth 5 case) (= (nth 6 case) 1))))\n"

@@ -14,6 +14,8 @@ rules = (
     "else if (ftype == LLAMA_FTYPE_MOSTLY_IQ3_XS) { new_type = GGML_TYPE_IQ3_XXS; }",
     "if (ftype == LLAMA_FTYPE_MOSTLY_IQ3_XS && i_layer >= n_layer / 8 && i_layer < 7 * n_layer / 8)",
     "ftype == LLAMA_FTYPE_MOSTLY_Q2_K   || ftype == LLAMA_FTYPE_MOSTLY_IQ3_XS",
+    "if (qs.model.hparams.n_expert == 8)",
+    "new_type = GGML_TYPE_Q8_0;",
 )
 if any(rule not in source for rule in rules):
     raise SystemExit("could not locate exact b13726 IQ3_XS rules")
@@ -53,7 +55,8 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-iq3xs-") as directory:
         "static Type select(Category c, int layer, int count, int gqa, int experts, bool falcon) {\n"
         "  Type type = iq3_s;\n"
         "  if (attn_v(c)) type = gqa >= 4 ? q4_K : iq3_s;\n"
-        "  else if (c == attention_k || c == attention_q) type = iq3_xxs;\n"
+        "  else if (c == attention_k) type = experts == 8 ? q8_0 : iq3_xxs;\n"
+        "  else if (c == attention_q) type = iq3_xxs;\n"
         "  else if ((c == ffn_gate || c == ffn_up) && layer >= count/8 && layer < 7*count/8) type = iq3_xxs;\n"
         "  else if (c == attention_output && !falcon && experts == 8) type = q5_K;\n"
         "  if (attn_v(c) && experts == 8) type = q8_0;\n"

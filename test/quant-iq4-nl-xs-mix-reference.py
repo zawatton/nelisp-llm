@@ -57,6 +57,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-iq4n-ix-") as directory:
         "static bool attn_v(Category c) { return c == attention_v || c == attention_qkv || c == attention_kv_b; }\n"
         "static Type select(Type type, Category c, int layer, int count, int gqa, int experts, bool imatrix, bool falcon) {\n"
         "  if (attn_v(c)) { if (experts == 8) return q8_0; if (gqa >= 4) return q5_K; }\n"
+        "  else if (c == attention_k && experts == 8) return q8_0;\n"
         "  else if (c == ffn_down && !imatrix && layer < count/8) return q5_K;\n"
         "  else if (c == attention_output && !falcon && experts == 8) return q5_K;\n"
         "  return type;\n}\n"

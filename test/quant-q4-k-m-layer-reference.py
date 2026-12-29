@@ -33,7 +33,7 @@ down_rule = re.search(
 if not attn_rule or not down_rule:
     raise SystemExit("could not locate exact b13726 Q4_K_M mix branches")
 
-categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "other")
+categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "attention_k", "other")
 cases = []
 for count in range(257):
     boundary_layers = {
@@ -44,27 +44,30 @@ for count in range(257):
     for layer in sorted(layer for layer in boundary_layers if layer >= 0):
         for falcon in (0, 1):
             for cat in categories:
-                cases.append((cat, layer, count, falcon))
+                cases.append((cat, layer, count, falcon, 1))
 rng = random.Random(701288)
 for _ in range(3000):
     count = rng.randrange(0, 1000)
     layer = rng.randrange(0, count + 4)
-    cases.append((rng.choice(categories), layer, count, rng.randrange(2)))
+    cases.append((rng.choice(categories), layer, count, rng.randrange(2), rng.choice((1, 8))))
+cases.extend(("attention_k", layer, 16, falcon, expert)
+             for layer in range(16) for falcon in (0, 1) for expert in (1, 8))
 with tempfile.TemporaryDirectory(prefix="nl-quant-q4km-") as directory:
     temp = Path(directory)
     cpp = temp / "reference.cpp"
     exe = temp / "reference"
     cpp.write_text(
         "#include <iostream>\n"
-        "enum Category { attention_v, attention_qkv, attention_kv_b, ffn_down, other };\n"
-        "enum Type { Q4_K, Q5_K, Q6_K };\n"
+        "enum Category { attention_v, attention_qkv, attention_kv_b, ffn_down, attention_k, other };\n"
+        "enum Type { Q4_K, Q5_K, Q6_K, Q8_0 };\n"
         "static bool use_more_bits(int i_layer, int n_layers) {\n"
         + lambda_body + "\n}\n"
         "static bool category_is_attn_v(Category cat) { return cat == attention_v || "
         "cat == attention_qkv || cat == attention_kv_b; }\n"
-        "static Type select(Category category, int i_layer, int n_layer, bool falcon) {\n"
+        "static Type select(Category category, int i_layer, int n_layer, bool falcon, int experts) {\n"
         "  Type new_type = Q4_K;\n"
-        "  if (category_is_attn_v(category)) {\n"
+        "  if (category == attention_k && experts == 8) new_type = Q8_0;\n"
+        "  else if (category_is_attn_v(category)) {\n"
         "    if (use_more_bits(i_layer, n_layer)) new_type = Q6_K;\n"
         "  } else if (category == ffn_down) {\n"
         "    if (falcon) new_type = i_layer < n_layer / 16 ? Q6_K : "
@@ -72,36 +75,36 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q4km-") as directory:
         "    else if (use_more_bits(i_layer, n_layer)) new_type = Q6_K;\n"
         "  }\n"
         "  return new_type;\n}\n"
-        "int main() { int cat, layer, count, falcon; "
-        "while (std::cin >> cat >> layer >> count >> falcon) "
-        "std::cout << select((Category)cat, layer, count, falcon) << '\\n'; }\n"
+        "int main() { int cat, layer, count, falcon, experts; "
+        "while (std::cin >> cat >> layer >> count >> falcon >> experts) "
+        "std::cout << select((Category)cat, layer, count, falcon, experts) << '\\n'; }\n"
     )
     subprocess.run(
         [os.environ.get("CXX", "c++"), "-std=c++17", "-O2", str(cpp), "-o", str(exe)],
         check=True,
     )
-    request = "".join(f"{categories.index(cat)} {layer} {count} {falcon}\n"
-                     for cat, layer, count, falcon in cases)
+    request = "".join(f"{categories.index(cat)} {layer} {count} {falcon} {experts}\n"
+                     for cat, layer, count, falcon, experts in cases)
     expected = subprocess.run(
         [str(exe)], input=request, text=True, capture_output=True, check=True
     ).stdout.splitlines()
     if len(expected) != len(cases):
         raise SystemExit("reference returned the wrong number of Q4_K_M results")
 
-    symbols = ("q4_K", "q5_K", "q6_K")
+    symbols = ("q4_K", "q5_K", "q6_K", "q8_0")
     rows = " ".join(
-        f"({categories.index(cat)} {layer} {count} {falcon} {symbols[int(type_id)]})"
-        for (cat, layer, count, falcon), type_id in zip(cases, expected)
+        f"({categories.index(cat)} {layer} {count} {falcon} {experts} {symbols[int(type_id)]})"
+        for (cat, layer, count, falcon, experts), type_id in zip(cases, expected)
     )
     script = temp / "test.el"
     script.write_text(
         ";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize-options)\n"
         f"(dolist (case '({rows}))\n"
         "  (let* ((category (nth (nth 0 case) "
-        "'(attention_v attention_qkv attention_kv_b ffn_down other)))\n"
+        "'(attention_v attention_qkv attention_kv_b ffn_down attention_k other)))\n"
         "         (actual (nl-llm-quantize-q4-k-m-layer-adjustment\n"
-        "                  category (nth 1 case) (nth 2 case) (= (nth 3 case) 1))))\n"
-        "    (unless (eq actual (nth 4 case))\n"
+        "                  category (nth 1 case) (nth 2 case) (= (nth 3 case) 1) (nth 4 case))))\n"
+        "    (unless (eq actual (nth 5 case))\n"
         "      (error \"Q4_K_M layer mismatch: %S got=%S\" case actual))))\n"
         f'(princ "Q4_K_M mix PASS cases={len(cases)}\\n")\n'
     )

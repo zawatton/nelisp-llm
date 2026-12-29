@@ -233,7 +233,8 @@ This matches b13726 `tensor_name_match_unused_kv' exactly."
                "\\`blk\\.\\([0-9]+\\)\\.attn_[kv]\\.weight\\'" tensor-name)
               (>= (string-to-number (match-string 1 tensor-name)) unused-from)))))
 
-(defun nl-llm-quantize-q4-k-m-layer-adjustment (category layer layer-count &optional falcon)
+(defun nl-llm-quantize-q4-k-m-layer-adjustment
+    (category layer layer-count &optional falcon expert-count)
   "Return b13726 Q4_K_M layer adjustment for CATEGORY.
 For attention-v-like categories, selected `use_more_bits' positions become
 `q6_K'. FFN-down positions become `q6_K' at selected positions; Falcon uses
@@ -244,6 +245,7 @@ The default result is `q4_K'."
                (integerp layer-count) (>= layer-count 0))
     (error "Invalid Q4_K_M layer adjustment arguments"))
   (cond
+   ((and (eq category 'attention_k) (eql expert-count 8)) 'q8_0)
    ((nl-llm-quantize-attention-v-category-p category)
     (if (nl-llm-quantize-use-more-bits-p layer layer-count) 'q6_K 'q4_K))
    ((eq category 'ffn_down)
@@ -254,7 +256,7 @@ The default result is `q4_K'."
      (t 'q4_K)))
    (t 'q4_K)))
 
-(defun nl-llm-quantize-q5-k-m-layer-adjustment (category layer layer-count)
+(defun nl-llm-quantize-q5-k-m-layer-adjustment (category layer layer-count &optional expert-count)
   "Return b13726 Q5_K_M layer adjustment for CATEGORY.
 Selected attention-v-like and FFN-down layers become `q6_K'; other layers
 retain `q5_K'."
@@ -262,13 +264,16 @@ retain `q5_K'."
                (integerp layer) (>= layer 0)
                (integerp layer-count) (>= layer-count 0))
     (error "Invalid Q5_K_M layer adjustment arguments"))
-  (if (and (or (nl-llm-quantize-attention-v-category-p category)
+  (cond
+   ((and (eq category 'attention_k) (eql expert-count 8)) 'q8_0)
+   ((and (or (nl-llm-quantize-attention-v-category-p category)
                (eq category 'ffn_down))
-           (nl-llm-quantize-use-more-bits-p layer layer-count))
-      'q6_K
-    'q5_K))
+          (nl-llm-quantize-use-more-bits-p layer layer-count))
+    'q6_K)
+   (t 'q5_K)))
 
-(defun nl-llm-quantize-q4-k-s-layer-adjustment (category layer layer-count &optional falcon)
+(defun nl-llm-quantize-q4-k-s-layer-adjustment
+    (category layer layer-count &optional falcon expert-count)
   "Return b13726 Q4_K_S layer adjustment for CATEGORY.
 The first four attention-v-like entries become `q5_K'. FFN-down entries in
 the first eighth become `q5_K' except on Falcon; all others remain `q4_K'."
@@ -277,6 +282,7 @@ the first eighth become `q5_K' except on Falcon; all others remain `q4_K'."
                (integerp layer-count) (>= layer-count 0))
     (error "Invalid Q4_K_S layer adjustment arguments"))
   (cond
+   ((and (eq category 'attention_k) (eql expert-count 8)) 'q8_0)
    ((and (nl-llm-quantize-attention-v-category-p category) (< layer 4)) 'q5_K)
    ((and (eq category 'ffn_down) (not falcon) (< layer (/ layer-count 8))) 'q5_K)
    (t 'q4_K)))
@@ -296,6 +302,7 @@ counter. FALCON, EXPERT-COUNT, and MODEL-70B apply the reference special cases."
          (cond
           ((nl-llm-quantize-attention-v-category-p category)
            (if (< attention-index 2) 'q5_K 'q4_K))
+          ((and (eq category 'attention_k) (= expert-count 8)) 'q8_0)
           ((eq category 'ffn_down)
            (cond ((< layer (/ layer-count 16)) 'q5_K)
                  ((or (not falcon)
@@ -325,6 +332,7 @@ attention-v-like tensors are finally raised to `q8_0'."
   (cond
    ((and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8)) 'q8_0)
    ((nl-llm-quantize-attention-v-category-p category) 'q5_K)
+   ((and (eq category 'attention_k) (= expert-count 8)) 'q8_0)
    ((eq category 'attention_output) (if falcon 'q4_K 'q5_K))
    ((eq category 'attention_qkv) 'q4_K)
    (t 'q3_K)))
@@ -354,13 +362,14 @@ source's category-specific upgrades."
            (cond ((and (not small) (= expert-count 8)) 'q5_K)
                  (small 'q2_K)
                  (t 'q3_K)))
+          ((and (eq category 'attention_k) (= expert-count 8)) 'q8_0)
           (t 'q2_K))))
     (if (and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8))
         'q8_0
       type)))
 
 (defun nl-llm-quantize-q4-q5-0-imatrix-adjustment
-    (type category layer layer-count has-imatrix)
+    (type category layer layer-count has-imatrix &optional expert-count)
   "Return b13726 Q4_0/Q5_0 FFN-down safeguard for TYPE.
 When HAS-IMATRIX is non-nil, the first eighth of FFN-down layers use Q4_1
 or Q5_1 respectively. Other tensors and later layers retain TYPE."
@@ -369,9 +378,11 @@ or Q5_1 respectively. Other tensors and later layers retain TYPE."
                (integerp layer) (>= layer 0)
                (integerp layer-count) (>= layer-count 0))
     (error "Invalid Q4_0/Q5_0 imatrix adjustment arguments"))
-  (if (and has-imatrix (eq category 'ffn_down) (< layer (/ layer-count 8)))
-      (if (eq type 'q4_0) 'q4_1 'q5_1)
-    type))
+  (cond
+   ((and (eq category 'attention_k) (eql expert-count 8)) 'q8_0)
+   ((and has-imatrix (eq category 'ffn_down) (< layer (/ layer-count 8)))
+    (if (eq type 'q4_0) 'q4_1 'q5_1))
+   (t type)))
 
 (defun nl-llm-quantize-iq3-xs-adjustment
     (category layer layer-count gqa-count expert-count &optional falcon)
@@ -388,6 +399,7 @@ attention-v may use `q4_K', and eight-expert overrides are applied."
          (cond
           ((nl-llm-quantize-attention-v-category-p category)
            (if (>= gqa-count 4) 'q4_K 'iq3_s))
+          ((and (eq category 'attention_k) (= expert-count 8)) 'q8_0)
           ((memq category '(attention_k attention_q)) 'iq3_xxs)
           ((and (memq category '(ffn_gate ffn_up))
                 (>= layer (/ layer-count 8))
@@ -440,6 +452,7 @@ control the source's category and architecture upgrades."
          (cond
           ((nl-llm-quantize-attention-v-category-p category)
            (if (or (eq ftype 'iq3_m) (>= gqa-count 4)) 'q4_K 'iq3_s))
+          ((and (eq category 'attention_k) (= expert-count 8)) 'q8_0)
           ((and (eq ftype 'iq3_m) (eq category 'attention_output))
            (if (and (not falcon) (= expert-count 8)) 'q5_K
              (if falcon 'iq3_s 'q4_K)))
@@ -470,6 +483,7 @@ and FALCON control attention-v, FFN-down, and attention-output rules."
     (cond ((= expert-count 8) 'q8_0)
           ((>= gqa-count 4) 'q5_K)
           (t type)))
+   ((and (eq category 'attention_k) (= expert-count 8)) 'q8_0)
    ((and (eq category 'ffn_down) (not has-imatrix) (< layer (/ layer-count 8))) 'q5_K)
    ((and (eq category 'attention_output) (not falcon) (= expert-count 8)) 'q5_K)
    (t type)))

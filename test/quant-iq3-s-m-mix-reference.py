@@ -46,6 +46,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-iq3sm-") as directory:
         "  else if (ftype == 1 && c == attention_output) type = !falcon && experts == 8 ? q5_K : falcon ? iq3_s : q4_K;\n"
         "  else if (ftype == 0 && c == attention_output && !falcon && experts == 8) type = q5_K;\n"
         "  else if (ftype == 1 && c == attention_qkv) type = q4_K;\n"
+        "  else if (c == attention_k && experts == 8) type = q8_0;\n"
         "  if (attn_v(c) && is70 && type == q4_K) type = q5_K;\n"
         "  if (attn_v(c) && experts == 8) type = q8_0;\n"
         "  return type;\n}\n"

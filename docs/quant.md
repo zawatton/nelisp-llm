@@ -105,37 +105,41 @@ that adapter.
   block-name regex and cutoff behavior; 3,672 reference comparisons pass on
   both runtimes.
 - Q4_K_M's attention-v and FFN-down layer adjustments are ported, including
-  the Falcon first-sixteenth rule. Source-extracted predicate and branch
-  checks cover 30,270 boundary and seeded varied cases on both runtimes.
+  the Falcon first-sixteenth rule and eight-expert attention-K override.
+  Source-extracted predicate and branch checks cover 35,788 boundary and
+  seeded varied cases on both runtimes.
 - Q5_K_M's attention-v and FFN-down layer adjustments are ported against the
-  matching b13726 branches; 12,060 boundary and seeded varied cases pass on
-  both runtimes.
+  matching b13726 branches, including eight-expert attention-K; 14,104
+  boundary and seeded varied cases pass on both runtimes.
 - Q4_K_S's first-four attention-v and first-eighth FFN-down adjustments are
-  ported, with Falcon's FFN-down exception; 27,110 boundary and seeded varied
+  ported, with Falcon's FFN-down exception; 32,096 boundary and seeded varied
   cases pass on both runtimes.
 - Q3_K_M attention-v, FFN-down, attention-output, and fused-QKV adjustment
-  branches are ported, including the 70B and eight-expert overrides; 12,436
-  source-rule boundary and seeded cases pass on both runtimes.
+  branches are ported, including the 70B and eight-expert attention-v and
+  attention-K overrides; 12,823 source-rule boundary and seeded cases pass
+  on both runtimes.
 - Q3_K_L attention-v, attention-output, and fused-QKV branches are ported,
-  including Falcon and eight-expert handling; 1,048 source-rule cases pass on
-  both runtimes.
+  including Falcon and eight-expert attention-v and attention-K handling;
+  1,056 source-rule cases pass on both runtimes.
 - Q2_K and Q2_K_S attention-v, FFN-down, and attention-output adjustments are
-  ported with GQA, Falcon, and expert-count conditions; 6,057 source-rule
-  boundary and seeded cases pass on both runtimes.
+  ported with GQA, Falcon, and expert-count conditions, including the
+  eight-expert attention-K override; 6,121 source-rule boundary and seeded
+  cases pass on both runtimes.
 - The Q4_0/Q5_0 imatrix safeguard on the first eighth of FFN-down layers is
-  ported; 8,060 boundary and seeded cases match on both runtimes.
+  ported with the eight-expert attention-K override; 8,080 boundary and
+  seeded cases match on both runtimes.
 - IQ3_XS attention K/Q, attention-v, middle FFN-up/gate, and eight-expert
-  attention-output adjustments are ported; 5,055 source-rule boundary and
-  seeded cases pass on both runtimes.
+  attention-output adjustments are ported, including the attention-K expert
+  override; 5,055 source-rule boundary and seeded cases pass on both runtimes.
 - IQ3_XXS attention-v, attention K/Q, FFN-down, and attention-output rules are
   ported with imatrix and expert conditions; 3,988 source-rule boundary and
   seeded cases pass on both runtimes.
 - IQ3_S/IQ3_M attention-v, attention-output, and fused-QKV rules are ported
-  with GQA, 70B, Falcon, and expert overrides; 2,948 source-rule cases pass
-  on both runtimes.
+  with GQA, 70B, Falcon, and expert overrides, including attention-K; 2,948
+  source-rule cases pass on both runtimes.
 - IQ4_NL/IQ4_XS attention-v, FFN-down imatrix, and attention-output rules are
-  ported with GQA, Falcon, and expert conditions; 5,556 source-rule cases
-  pass on both runtimes.
+  ported with GQA, Falcon, and expert conditions, including attention-K;
+  5,556 source-rule cases pass on both runtimes.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -644,13 +648,13 @@ imatrix file handling, and llama-quantize execution are still open.
 | Tensor category precedence, expert predicate, and attention-v grouping | exact results for 1,034 names on Emacs and NeLisp |
 | Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |
 | Unused K/V tensor name and layer cutoff | exact results for 3,672 names and cutoffs on Emacs and NeLisp |
-| Q4_K_M attention-v and FFN-down layer adjustments | exact results for 30,270 cases on Emacs and NeLisp |
-| Q5_K_M attention-v and FFN-down layer adjustments | exact results for 12,060 cases on Emacs and NeLisp |
-| Q4_K_S attention-v and FFN-down layer adjustments | exact results for 27,110 cases on Emacs and NeLisp |
-| Q3_K_M category adjustments and model overrides | exact results for 12,436 cases on Emacs and NeLisp |
-| Q3_K_L category adjustments and model overrides | exact results for 1,048 cases on Emacs and NeLisp |
-| Q2_K/Q2_K_S tensor adjustments and model conditions | exact results for 6,057 cases on Emacs and NeLisp |
-| Q4_0/Q5_0 initial FFN-down imatrix safeguard | exact results for 8,060 cases on Emacs and NeLisp |
+| Q4_K_M attention-v and FFN-down layer adjustments | exact results for 35,788 cases on Emacs and NeLisp |
+| Q5_K_M attention-v and FFN-down layer adjustments | exact results for 14,104 cases on Emacs and NeLisp |
+| Q4_K_S attention-v and FFN-down layer adjustments | exact results for 32,096 cases on Emacs and NeLisp |
+| Q3_K_M category adjustments and model overrides | exact results for 12,823 cases on Emacs and NeLisp |
+| Q3_K_L category adjustments and model overrides | exact results for 1,056 cases on Emacs and NeLisp |
+| Q2_K/Q2_K_S tensor adjustments and model conditions | exact results for 6,121 cases on Emacs and NeLisp |
+| Q4_0/Q5_0 initial FFN-down imatrix safeguard | exact results for 8,080 cases on Emacs and NeLisp |
 | IQ3_XS category adjustments and expert cases | exact results for 5,055 cases on Emacs and NeLisp |
 | IQ3_XXS category adjustments and imatrix cases | exact results for 3,988 cases on Emacs and NeLisp |
 | IQ3_S/IQ3_M category and model adjustments | exact results for 2,948 cases on Emacs and NeLisp |

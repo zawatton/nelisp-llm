@@ -28,18 +28,19 @@ down = re.search(
 if not predicate or not attention or not down:
     raise SystemExit("could not locate exact b13726 Q5_K_M mix rules")
 
-categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "other")
+categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "attention_k", "other")
 cases = []
 for count in range(257):
     layers = {0, count // 8 - 1, count // 8, count // 2,
               7 * count // 8 - 1, 7 * count // 8, count - 1, count}
     for layer in sorted(layer for layer in layers if layer >= 0):
         for category in categories:
-            cases.append((category, layer, count))
+            cases.append((category, layer, count, 1))
 rng = random.Random(122801)
 for _ in range(2000):
     count = rng.randrange(0, 1000)
-    cases.append((rng.choice(categories), rng.randrange(count + 1), count))
+    cases.append((rng.choice(categories), rng.randrange(count + 1), count, rng.choice((1, 8))))
+cases.extend(("attention_k", layer, 16, expert) for layer in range(16) for expert in (1, 8))
 
 with tempfile.TemporaryDirectory(prefix="nl-quant-q5km-") as directory:
     temp = Path(directory)
@@ -47,47 +48,48 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q5km-") as directory:
     exe = temp / "reference"
     cpp.write_text(
         "#include <iostream>\n"
-        "enum Category { attention_v, attention_qkv, attention_kv_b, ffn_down, other };\n"
-        "enum Type { Q5_K, Q6_K };\n"
+        "enum Category { attention_v, attention_qkv, attention_kv_b, ffn_down, attention_k, other };\n"
+        "enum Type { Q5_K, Q6_K, Q8_0 };\n"
         "static bool use_more_bits(const int i_layer, const int n_layers) {\n"
         + predicate.group(1) + "\n}\n"
         "static bool category_is_attn_v(Category cat) { return cat == attention_v || "
         "cat == attention_qkv || cat == attention_kv_b; }\n"
-        "static Type select(Category category, int layer, int count) {\n"
+        "static Type select(Category category, int layer, int count, int experts) {\n"
         "  Type new_type = Q5_K;\n"
-        "  if (category_is_attn_v(category)) {\n"
+        "  if (category == attention_k && experts == 8) new_type = Q8_0;\n"
+        "  else if (category_is_attn_v(category)) {\n"
         "    if (use_more_bits(layer, count)) new_type = Q6_K;\n"
         "  } else if (category == ffn_down && use_more_bits(layer, count)) {\n"
         "    new_type = Q6_K;\n"
         "  }\n"
         "  return new_type;\n}\n"
-        "int main() { int cat, layer, count; while (std::cin >> cat >> layer >> count) "
-        "std::cout << select((Category)cat, layer, count) << '\\n'; }\n"
+        "int main() { int cat, layer, count, experts; while (std::cin >> cat >> layer >> count >> experts) "
+        "std::cout << select((Category)cat, layer, count, experts) << '\\n'; }\n"
     )
     subprocess.run(
         [os.environ.get("CXX", "c++"), "-std=c++17", "-O2", str(cpp), "-o", str(exe)],
         check=True,
     )
-    request = "".join(f"{categories.index(cat)} {layer} {count}\n"
-                     for cat, layer, count in cases)
+    request = "".join(f"{categories.index(cat)} {layer} {count} {experts}\n"
+                     for cat, layer, count, experts in cases)
     expected = subprocess.run(
         [str(exe)], input=request, text=True, capture_output=True, check=True
     ).stdout.splitlines()
     if len(expected) != len(cases):
         raise SystemExit("reference returned the wrong number of Q5_K_M results")
     rows = " ".join(
-        f"({categories.index(cat)} {layer} {count} {'q6_K' if int(type_id) else 'q5_K'})"
-        for (cat, layer, count), type_id in zip(cases, expected)
+        f"({categories.index(cat)} {layer} {count} {experts} {('q5_K','q6_K','q8_0')[int(type_id)]})"
+        for (cat, layer, count, experts), type_id in zip(cases, expected)
     )
     script = temp / "test.el"
     script.write_text(
         ";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize-options)\n"
         f"(dolist (case '({rows}))\n"
         "  (let* ((category (nth (nth 0 case) "
-        "'(attention_v attention_qkv attention_kv_b ffn_down other)))\n"
+        "'(attention_v attention_qkv attention_kv_b ffn_down attention_k other)))\n"
         "         (actual (nl-llm-quantize-q5-k-m-layer-adjustment\n"
-        "                  category (nth 1 case) (nth 2 case))))\n"
-        "    (unless (eq actual (nth 3 case))\n"
+        "                  category (nth 1 case) (nth 2 case) (nth 3 case))))\n"
+        "    (unless (eq actual (nth 4 case))\n"
         "      (error \"Q5_K_M layer mismatch: %S got=%S\" case actual))))\n"
         f'(princ "Q5_K_M mix PASS cases={len(cases)}\\n")\n'
     )
