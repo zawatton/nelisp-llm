@@ -210,11 +210,9 @@ Laguna's regex sequence first cuts newline-led line prefixes, then applies
 Qwen2 splitting to each resulting segment. This preserves boundaries between
 newline tokens and following Unicode whitespace. It matches all 127 generated
 cases on both runtimes.
-Zonos3's whole-text callback matches 119/127 generated cases on both
-runtimes. Remaining failures are `edge-44`, `random-4e454c495350-0000`,
-`random-00b13726-0001`, `random-00c0ffee-0002`,
-`random-5eed1234-0003`, `random-0a11ce55-0004`,
-`random-7f00c0de-0007`, and `random-4e454c495350-0040`.
+Zonos3's whole-text callback matches all 127 generated cases on both
+runtimes. Its punctuation branch flushes the preceding text exactly once
+before consuming a punctuation run and its CR/LF/slash tail.
 K2 Horizon's Qwen-style callback, including its joiner handling and
 three-codepoint numeric grouping, matches all 127 generated cases in both
 runtimes.
