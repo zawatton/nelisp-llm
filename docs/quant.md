@@ -188,13 +188,11 @@ that adapter.
   runtimes: six seeds, five row sizes, six value shapes, and five weight
   patterns. This pass followed the float32 arithmetic correction in the shared
   weighted fitting helper.
-- Q4_K importance-matrix encoding and C reference support are ported. Its
-  shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
-  five weight patterns. After correcting the 32-value helper length, it first
-  fails at seed 7851, three blocks, sparse values, random positive weights,
-  block 0 byte 17 (got 107, expected 111). Header and scale bytes match; the
-  mismatch is the low nibble in the packed lane payload. The test is
-  `test/quant-q4-imatrix-reference.py`.
+- Q4_K importance-matrix encoding now passes its shared-raw-f32 reference test
+  on Emacs and NeLisp: six seeds, five row sizes, six value shapes, and five
+  weight patterns (30 cases per runtime). The recorded mismatch at seed 7851,
+  block 0, byte 17 came from scale fitting running inside the per-group loop;
+  the fitted scales now use all eight groups before final code packing.
 - Q2_K importance-matrix encoding now passes its shared-raw-f32 test on both
   runtimes: six seeds, five row sizes, six value shapes, and five weight
   patterns. This pass followed the float32 arithmetic correction in the shared
@@ -541,6 +539,8 @@ imatrix file handling, and llama-quantize execution are still open.
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
 | Q3_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
+| Q2_K, Q4_K, Q5_K imatrix encoding, six seeds / 30 varied cases per type | exact bytes on Emacs and NeLisp |
+| Q6_K imatrix encoding, six seeds / 30 varied cases | mismatch remains documented by seed, shape, and byte |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |

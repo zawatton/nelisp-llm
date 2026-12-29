@@ -4025,7 +4025,7 @@ block variance SIGMA2."
               (aset group-scales group (aref solution 0))
               (aset mins group (aref solution 1))
               (dotimes (i 32)
-                (aset codes (+ (* group 32) i) (aref (aref solution 2) i)))))
+                (aset codes (+ (* group 32) i) (aref (aref solution 2) i))))))
         (let* ((dsol (nl-llm-ggml--make-qp-quants-reference group-scales sw 63))
                (msol (nl-llm-ggml--make-qp-quants-reference mins sw 63))
                (d-half (nl-llm-ggml--f32-bits-to-half
@@ -4068,7 +4068,7 @@ block variance SIGMA2."
             (dotimes (i 32)
               (aset result (+ dst 16 (* chunk 32) i)
                     (logior (aref codes (+ (* chunk 64) i))
-                            (ash (aref codes (+ (* chunk 64) i 32)) 4)))))))))
+                            (ash (aref codes (+ (* chunk 64) i 32)) 4))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--encode-q5-k-imatrix-reference (floats imatrix)
