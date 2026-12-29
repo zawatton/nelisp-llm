@@ -1547,6 +1547,8 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
          (choice (nl-llm-toolcall-parser-tool-choice parser))
          (names (nl-llm-toolcall--grammar-names parser))
          (parameter-names (nl-llm-toolcall--grammar-parameter-names parser))
+         (dsml-prefix (concat "<｜DSML｜"
+                              (if (eq format 'deepseek-dsml-v41) " " "")))
          (quote #'nl-llm-toolcall--gbnf-literal)
          (name-rule (mapconcat quote names " | "))
          (root (pcase format
@@ -1653,14 +1655,14 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                           "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
                 (if (memq format '(dsml deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
                   (concat
-                   "dsml-invoke ::= " (funcall quote "<｜DSML｜invoke name=\"")
+                   "dsml-invoke ::= " (funcall quote (concat dsml-prefix "invoke name=\""))
                    " name " (funcall quote "\">") " dsml-parameter* "
-                   (funcall quote "</｜DSML｜invoke>") "\n"
-                   "dsml-parameter ::= " (funcall quote "<｜DSML｜parameter name=\"")
+                   (funcall quote (concat "</" dsml-prefix "invoke>")) "\n"
+                   "dsml-parameter ::= " (funcall quote (concat dsml-prefix "parameter name=\""))
                    " parameter-name " (funcall quote "\" string=\"")
                    " (" (funcall quote "true") " | " (funcall quote "false") ")"
                    (funcall quote "\">") " json-value "
-                   (funcall quote "</｜DSML｜parameter>") "\n"
+                   (funcall quote (concat "</" dsml-prefix "parameter>")) "\n"
                    "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
                 (if (eq format 'harmony)
                     (concat "gpt-oss-role ::= " (funcall quote "<|start|>assistant to=functions.")
