@@ -1,0 +1,58 @@
+{
+  "model": "test-model",
+  "initial_status": "unloaded",
+  "load": {
+    "status": 200,
+    "body": {
+      "success": true
+    }
+  },
+  "loaded_status": "loaded",
+  "already_loaded": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "model is already running",
+        "type": "invalid_request_error"
+      }
+    }
+  },
+  "unload": {
+    "status": 200,
+    "body": {
+      "success": true
+    }
+  },
+  "unloaded_status": "unloaded",
+  "already_unloaded": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "model is not running",
+        "type": "invalid_request_error"
+      }
+    }
+  },
+  "missing_load": {
+    "status": 404,
+    "body": {
+      "error": {
+        "message": "File Not Found",
+        "type": "not_found_error",
+        "code": 404
+      }
+    }
+  },
+  "missing_unload": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "model is not found",
+        "type": "invalid_request_error"
+      }
+    }
+  }
+}

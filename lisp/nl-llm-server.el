@@ -298,6 +298,49 @@ This exercises the save file protocol without pretending to contain KV data."
         :lora-set (lambda (_entries) (list :success t))
         :props (and props (lambda () props)))))
 
+(defun nl-llm-server-test-router-backend (&optional created)
+  "Return a deterministic backend with one unloadable model preset."
+  (let ((backend (nl-llm-server-test-backend created))
+        (loaded nil))
+    (setq backend
+          (plist-put
+           backend :router-model-list
+           (lambda (_query)
+             (list :object "list"
+                   :data (vector (list :id "test-model" :object "model"
+                                       :status (list :value
+                                                     (if loaded "loaded" "unloaded"))))))))
+    (setq backend
+          (plist-put
+           backend :router-load
+           (lambda (body)
+             (let ((name (plist-get body :model)))
+               (cond
+                ((not (equal name "test-model"))
+                 (list 404 (cdr (nl-llm-server--error
+                                 404 "File Not Found" 404 "not_found_error")) nil))
+                (loaded
+                 (list 400 (cdr (nl-llm-server--error
+                                 400 "model is already running" 400
+                                 "invalid_request_error")) nil))
+                (t (setq loaded t) (list 200 (list :success t) nil)))))))
+    (setq backend
+          (plist-put
+           backend :router-unload
+           (lambda (body _query)
+             (let ((name (plist-get body :model)))
+               (cond
+                ((not (equal name "test-model"))
+                 (list 400 (cdr (nl-llm-server--error
+                                 400 "model is not found" 400
+                                 "invalid_request_error")) nil))
+                ((not loaded)
+                 (list 400 (cdr (nl-llm-server--error
+                                 400 "model is not running" 400
+                                 "invalid_request_error")) nil))
+                (t (setq loaded nil) (list 200 (list :success t) nil)))))))
+    backend))
+
 (defun nl-llm-server--json (object)
   "Encode OBJECT as JSON."
   (json-encode object))
@@ -1659,6 +1702,17 @@ This exercises the save file protocol without pretending to contain KV data."
       (let ((props (plist-get nl-llm-server-backend :props)))
         (list 200 (if props (funcall props)
                     (funcall (plist-get nl-llm-server-backend :model-info))) nil)))
+     ((and (equal method "GET") (equal path "/models")
+           (plist-get nl-llm-server-backend :router-model-list))
+      (list 200
+            (funcall (plist-get nl-llm-server-backend :router-model-list) query)
+            nil))
+     ((and (equal method "POST") (equal path "/models/load")
+           (plist-get nl-llm-server-backend :router-load))
+      (funcall (plist-get nl-llm-server-backend :router-load) body))
+     ((and (equal method "POST") (equal path "/models/unload")
+           (plist-get nl-llm-server-backend :router-unload))
+      (funcall (plist-get nl-llm-server-backend :router-unload) body query))
      ((or (equal path "/models") (equal path "/v1/models"))
       (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
              (id (plist-get info :id))

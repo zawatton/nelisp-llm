@@ -925,6 +925,63 @@
     (should (equal (nl-llm-server-test--canonical-json (cadr route))
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
 
+(ert-deftest nl-llm-server-reference-router-lifecycle-fixture ()
+  (let* ((fixture (json-parse-string
+                   (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "fixtures/server-router-lifecycle.json"
+                                        nl-llm-server-test--directory))
+                     (buffer-string))
+                   :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-router-backend))
+         (headers '(("Authorization" . "Bearer fixture-key")))
+         (model (plist-get fixture :model))
+         (initial (nl-llm-server--route "GET" "/models" nil headers))
+         (initial-entry (aref (plist-get (cadr initial) :data) 0))
+         (load (nl-llm-server--route "POST" "/models/load"
+                                     (list :model model) headers))
+         (loaded-route (nl-llm-server--route "GET" "/models" nil headers))
+         (loaded-entry (aref (plist-get (cadr loaded-route) :data) 0))
+         (already-loaded (nl-llm-server--route "POST" "/models/load"
+                                               (list :model model) headers))
+         (unload (nl-llm-server--route "POST" "/models/unload?wait=1"
+                                       (list :model model) headers))
+         (unloaded-route (nl-llm-server--route "GET" "/models" nil headers))
+         (unloaded-entry (aref (plist-get (cadr unloaded-route) :data) 0))
+         (already-unloaded (nl-llm-server--route "POST" "/models/unload"
+                                                 (list :model model) headers))
+         (missing-load (nl-llm-server--route "POST" "/models/load"
+                                             '(:model "missing") headers))
+         (missing-unload (nl-llm-server--route "POST" "/models/unload"
+                                               '(:model "missing") headers)))
+    (should (equal (plist-get (plist-get initial-entry :status) :value)
+                   (plist-get fixture :initial_status)))
+    (should (equal (nl-llm-server-test--canonical-json
+                    (list :status (car load) :body (cadr load)))
+                   (nl-llm-server-test--canonical-json (plist-get fixture :load))))
+    (should (equal (plist-get (plist-get loaded-entry :status) :value)
+                   (plist-get fixture :loaded_status)))
+    (should (equal (nl-llm-server-test--canonical-json
+                    (list :status (car already-loaded) :body (cadr already-loaded)))
+                   (nl-llm-server-test--canonical-json
+                    (plist-get fixture :already_loaded))))
+    (should (equal (nl-llm-server-test--canonical-json
+                    (list :status (car unload) :body (cadr unload)))
+                   (nl-llm-server-test--canonical-json (plist-get fixture :unload))))
+    (should (equal (plist-get (plist-get unloaded-entry :status) :value)
+                   (plist-get fixture :unloaded_status)))
+    (should (equal (nl-llm-server-test--canonical-json
+                    (list :status (car already-unloaded) :body (cadr already-unloaded)))
+                   (nl-llm-server-test--canonical-json
+                    (plist-get fixture :already_unloaded))))
+    (should (equal (nl-llm-server-test--canonical-json
+                    (list :status (car missing-load) :body (cadr missing-load)))
+                   (nl-llm-server-test--canonical-json (plist-get fixture :missing_load))))
+    (should (equal (nl-llm-server-test--canonical-json
+                    (list :status (car missing-unload) :body (cadr missing-unload)))
+                   (nl-llm-server-test--canonical-json
+                    (plist-get fixture :missing_unload))))))
+
 (ert-deftest nl-llm-server-reference-props-update-disabled-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-props-update-disabled.json"
                                          nl-llm-server-test--directory))
