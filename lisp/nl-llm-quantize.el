@@ -5615,7 +5615,7 @@ CODE/PACKED are the requested and candidate 2-bit grids."
                           (lambda (a b)
                             (or (< (car a) (car b))
                                 (and (= (car a) (car b)) (< (cdr a) (cdr b)))))))
-    (while (and candidates (< shells 3))
+    (while (and candidates (<= shells 3))
       (let ((distance (caar candidates)))
         (unless (equal distance last-distance)
           (setq shells (1+ shells) last-distance distance))

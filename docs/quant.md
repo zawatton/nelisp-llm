@@ -243,18 +243,11 @@ that adapter.
   first entry; it now scans ties through the band and stops at the next
   distance. The first differing choice, grid 13, now matches and all test rows
   pass on Emacs and NeLisp.
-- IQ1_M now has a Lisp port of its 16-value split search and packed block
-  layout. The zero-row case still passes in plain and weighted modes on both
-  runtimes via `test/quant-iq1-m-zero-reference.py`. Nonzero parity remains
-  open: `test/quant-iq1-m-reference.py` compares shared raw f32 rows and
-  the 256-value Gaussian row passes after porting b13726's per-half float32
-  prefix sums and candidate order. Broader parity remains open: the plain
-  mixed-shape run fails on seed 11, block 1, byte 19 (`got=54`, `want=235`);
-  default randomized weights fail on seed 11, block 0, byte 10
-  (`got=163`, `want=255`); and an all-one matrix fails on seed 11, block 0,
-  byte 7 (`got=72`, `want=131`). The test reports the first differing block
-  in full. The next discrepancy is in split selection or off-grid neighbor
-  choice.
+- IQ1_M now passes shared-raw-f32 comparisons on both runtimes. Its existing
+  zero-row, default random-weight, all-one-weight, and all-zero-weight checks
+  also pass. The failing seed-11 off-grid case was traced to the shared
+  three-shell IQ1 grid neighbor scan, which stopped at the first member of
+  shell three instead of retaining every tie in that shell.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.
@@ -808,6 +801,19 @@ packed pattern `1`: C retained all nine entries in the nearest distance band,
 while Lisp stopped after index 0. The loop now includes every candidate tied
 at the first distance, matching the C `nwant=1` table construction. The test
 also covers weighted and unweighted rows with varied shape and value families.
+
+### IQ1_M encoder status
+
+The IQ1_M weighted and unweighted encoder passes 64 shared-raw-f32 comparisons
+across eight seeds and four row shapes on both runtimes. The instrumented
+b13726 scratch source was compared against stock `libggml-base` for the seed-11
+row and produced identical bytes. For block 1, group 9, input and weight bits
+matched in C and Lisp. C's pattern 5730 neighbor list had 57 entries in the
+first three distance bands; Lisp returned 31 because its scan stopped as soon
+as it reached the third band. The neighbor scan now includes every entry in
+that band. C and Lisp then selected grid 491 for subgroup 1, and the full
+reference matrix passed. IQ1_S uses the same scan; its 32 weighted comparisons
+still pass after the change.
 
 ### IQ2_XS encoder status
 
