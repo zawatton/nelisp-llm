@@ -35,13 +35,12 @@ override or primary spelling as a fallback.
 and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
 1,000 seeded calls to the reference using the three help aliases and compares
 every output byte. Seed: `104729`. `test/random-cli-options.py` samples varied
-aliases and values against a selected reference tool. Ten fresh seeds
-(`104729`, `8675309`, `3`, `29`, `101`, `2027`, `65537`, `11`, `131`, `9091`)
-ran 1,000 `llama-cli` cases each on Emacs and NeLisp with zero acceptance
-differences. The same ten seeds ran 1,000 cases for every other tool on both
-runtimes, with zero acceptance differences. `--diagnostics` additionally
-compares the first error line; the harness does not yet compare resulting
-parameter plists. Use `--program`,
+aliases and values against a selected reference tool. Ten seeds
+(`17`, `1729`, `104743`, `8675309`, `3`, `29`, `65537`, `11`, `9091`,
+`104729`) ran 1,000 cases for every one of the seven tools on Emacs and
+NeLisp with zero acceptance or first-error-line differences (70,000 cases per
+runtime). The earlier ten-seed acceptance-only matrix also passed on both
+runtimes. The harness does not yet compare resulting parameter plists. Use `--program`,
 `--seed`, and `--cases` to select a tool and corpus.
 
 Option and environment names use generated hash indexes. On this 351-spelling
@@ -60,19 +59,26 @@ environment rows matched on Emacs and NeLisp (10,000 cases per runtime, zero
 acceptance differences). `LLAMA_ARG_DOCKER_REPO` is excluded because the
 reference can start a real model download from that environment variable.
 
-`test/random-cli-options.py --diagnostics` also compares the first parser
-error line. The current 1,000-case seed `104729` run on Emacs has these
-remaining error-text differences:
+`test/random-cli-options.py --diagnostics` compares the first parser error
+line. The ten-seed Emacs matrix and seed `1` on both runtimes had zero
+differences across all seven tools. `test/cli-hand-option-cases.py` also
+compares 76 hand-selected option, header, and test cases against the reference;
+all 76 matched on both runtimes. The common JSON parser formatter handles
+empty input and trailing-number offsets, and the `stod` diagnostics distinguish
+conversion failures from handler checks for synthetic rates and lengths.
+
+The diagnostic suite currently has zero differences in the tested corpora.
+The table below records the former single-seed status after fixes:
 
 | Tool | Error-text differences | Named failing families |
 |---|---:|---|
-| `llama-cli` | 0 | none in this seed |
-| `llama-completion` | 0 | none in this seed |
-| `llama-perplexity` | 0 | none in this seed |
-| `llama-imatrix` | 0 | none in this seed |
-| `llama-bench` | 0 | none in this seed |
-| `llama-gguf-split` | 0 | none in this seed |
-| `llama-batched-bench` | 0 | none in this seed |
+| `llama-cli` | 0 | corrected conversion and empty-value handling |
+| `llama-completion` | 0 | no remaining difference in tested corpora |
+| `llama-perplexity` | 0 | corrected trailing-number JSON column |
+| `llama-imatrix` | 0 | no remaining difference in tested corpora |
+| `llama-bench` | 0 | no remaining difference in tested corpora |
+| `llama-gguf-split` | 0 | no remaining difference in tested corpora |
+| `llama-batched-bench` | 0 | no remaining difference in tested corpora |
 
 The JSON validator now uses Emacs JSON parser positions to format the common
 top-level nlohmann errors, including empty input, invalid literals, malformed
@@ -81,8 +87,8 @@ distinguish malformed entries from unknown buffer types. The parser preserves
 raw non-UTF-8 diagnostic bytes in its error payload, and the differential
 harness compares those bytes as hexadecimal. The split tool now ports its
 option-only prefix, positional input/output checks, unknown-option text, and
-size-unit errors. Seed `104729` has zero diagnostic mismatches across all
-seven tools on both runtimes. The benchmark's custom parser now
+size-unit errors. The ten-seed diagnostic matrix has zero mismatches across
+all seven tools on both runtimes. The benchmark's custom parser now
 matches invalid-parameter, integer, float, boolean, device, and range
 diagnostics. Its 1,000-case diagnostic corpus ran on eleven seeds on both
 runtimes with zero differences.

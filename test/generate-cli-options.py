@@ -1239,9 +1239,13 @@ def main():
              (start (or start length))
              (token (and (< start length) (aref value start)))
              (read-end (min length (max 1 offset)))
-             (column (if (eq kind 'json-end-of-file)
+             (column (if (and (eq kind 'json-trailing-content)
+                              (> offset 0)
+                              (= (aref value (1- offset)) ?-))
                          (1+ offset)
-                       (max 1 offset)))
+                       (if (eq kind 'json-end-of-file)
+                           (1+ offset)
+                         (max 1 offset))))
              (detail
               (cond
                ((= length 0)
@@ -1268,7 +1272,9 @@ def main():
                 "invalid number")
                (t (format "invalid literal; last read: '%s'"
                           (substring value start (min length (1+ start))))))))
-        (if (and token (> token 127))
+        (if (= length 0)
+            "[json.exception.parse_error.101] parse error at line 1, column 1: attempting to parse an empty input; check that your input string or stream contains the expected JSON"
+          (if (and token (> token 127))
             (let* ((prefix (encode-coding-string
                             (format "[json.exception.parse_error.101] parse error at line 1, column %d: syntax error while parsing value - invalid literal; last read: '"
                                     column)
@@ -1278,8 +1284,8 @@ def main():
                                 0 1))
                    (suffix (encode-coding-string "'" 'utf-8-unix t)))
               (concat prefix first-byte suffix))
-          (format "[json.exception.parse_error.101] parse error at line 1, column %d: syntax error while parsing value - %s"
-                  column detail))))))
+            (format "[json.exception.parse_error.101] parse error at line 1, column %d: syntax error while parsing value - %s"
+                    column detail)))))))
 
 (defun nl-llm-args--gguf-size-error (value)
   "Format the invalid unit error from gguf-split's byte-oriented parser."
@@ -1365,7 +1371,11 @@ def main():
                    items)))
         (format "invalid value: \"%s\"" (or bad value))))
      ((equal validator "float-list") "stof")
-     ((equal validator "strict-double-list") "invalid value")
+     ((equal validator "strict-double-list")
+      (if (cl-every #'nl-llm-args--stod-prefix-p
+                    (split-string value "," nil))
+          "invalid value"
+        "stod"))
      ((and (equal validator "positive-finite-reciprocal")
            (or (string-match-p "Invalid positive value" message)
                (string-match-p "Non-finite value" message)))
@@ -1405,17 +1415,27 @@ def main():
                     (split-string (plist-get row :description) "\n" t))
                    " ")))
      ((member "--spec-type" names)
-      (format "unknown speculative type: %s" value))
+      (if (string-empty-p value) "unknown speculative type:"
+        (format "unknown speculative type: %s" value)))
      ((member "--spec-draft-sampling" names)
       "invalid value, must be one of: greedy, probabilistic")
      ((member "--spec-ngram-map-k-min-hits" names)
-      "ngram min hits must be at least 1")
+      (if (condition-case nil
+              (let ((parse-row (copy-sequence row)))
+                (dolist (key '(:value-min :value-range :value-forbidden :validator))
+                  (setq parse-row (plist-put parse-row key nil)))
+                (nl-llm-args--number-value parse-row value (car names))
+                t)
+            (user-error nil))
+          "ngram min hits must be at least 1"
+        "stoi"))
      ((member "--log-colors" names)
       (format "error: unknown value for --log-colors: '%s'" value))
      ((member "--color" names)
       (format "error: unknown value for --color: '%s'" value))
      ((equal validator "reasoning-format")
-      (format "Unknown reasoning format: %s" value))
+      (if (string-empty-p value) "Unknown reasoning format:"
+        (format "Unknown reasoning format: %s" value)))
      ((equal validator "truthy-auto")
       (format "error: unknown value for %s: '%s'"
               (let ((parameter (plist-get row :parameter)))
@@ -1457,6 +1477,15 @@ def main():
       (or (nl-llm-args--json-parse-error-detail
            value (equal validator "json-schema-object"))
           message))
+     ((equal validator "strict-double-not-minus-one")
+      (cond
+       ((and (nl-llm-args--strict-double-string-p value)
+             (= (string-to-number value) -1.0))
+        "invalid value")
+       ((and (nl-llm-args--stod-prefix-p value)
+             (not (nl-llm-args--strict-double-string-p value)))
+        "invalid value")
+       (t (or (plist-get row :numeric-parser) "stod"))))
      ((and (plist-get row :handler-errors)
            (not (string-match-p
                  "\\(?:Invalid numeric value\\|Float out of range\\|Float underflow\\|Integer out of range\\|Unsigned integer out of range\\)"
@@ -1583,7 +1612,14 @@ def main():
         (setq number (max number 0.0)))
       number)))
 '''.splitlines()
-    value_check_source = r'''(defun nl-llm-args--strict-double-string-p (text)
+    value_check_source = r'''(defun nl-llm-args--stod-prefix-p (text)
+  "Return non-nil when `std::stod' can consume a numeric prefix of TEXT."
+  (let ((case-fold-search t))
+    (string-match
+     "[[:space:]]*[+-]?\\(?:0[xX]\\(?:[[:xdigit:]]+\\(?:\\.[[:xdigit:]]*\\)?\\|\\.[[:xdigit:]]+\\)\\(?:[pP][+-]?[0-9]+\\)?\\|[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\|[[:space:]]*[+-]?\\(?:inf\\(?:inity\\)?\\|nan\\)"
+     text)))
+
+(defun nl-llm-args--strict-double-string-p (text)
   "Return non-nil when TEXT is a complete `std::stod' numeric string."
     (string-match-p
      "\\`[[:space:]]*\\(?:[+-]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\|[+-]?\\(?:inf\\(?:inity\\)?\\|nan\\)\\)[[:space:]]*\\'"
