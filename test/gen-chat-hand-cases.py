@@ -282,6 +282,9 @@ CASES = [
      "{{ 'a-b-c'.split(none)|tojson }}|"
      "{{ 'a-b-c'.rsplit('-', 2.9)|tojson }}",
      {}),
+    ("title treats vertical tab and form feed as whitespace",
+     "{{ value|title }}",
+     {"value": "alpha\vBETA\fGAMMA DELTA"}),
     ("startswith endswith ignore extra arguments",
      "{{ 'abc'.startswith('a', 'ignored') }}|"
      "{{ 'abc'.endswith('bc', 'ignored') }}",

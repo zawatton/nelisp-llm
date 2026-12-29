@@ -1470,7 +1470,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        (mapconcat
         (lambda (character)
           (let ((text (char-to-string character)))
-            (if (memq character '(32 9 10 13))
+            (if (memq character '(32 9 10 11 12 13))
                 (progn (setq start-word t) text)
               (prog1 (if start-word (nl-llm-jinja--ascii-case text t) text)
                 (setq start-word nil)))))
