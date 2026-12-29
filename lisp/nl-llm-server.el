@@ -553,24 +553,44 @@
                      (plist-member body :max_completion_tokens)))
     (:n (plist-member body :n_cmpl))))
 
+(defun nl-llm-server--json-schema-error (body path)
+  "Return b13726's JSON schema validation error for BODY and PATH."
+  (let ((schema (plist-get body :json_schema)))
+    (when (and (not (equal path "/v1/messages"))
+               (plist-member body :json_schema)
+               (not (plist-member body :grammar))
+               (not (eq schema :json-null))
+               (not (eq schema t)))
+      (cond
+       ((eq schema :json-false)
+        (nl-llm-server--invalid-request-route
+         (concat "Field 'json_schema': \"json_schema\": "
+                 "JSON schema conversion failed:\n"
+                 "JSON schema error at #: false schema is not supported")))
+       ((not (nl-llm-server--json-object-p schema))
+        (nl-llm-server--invalid-request-route
+         (concat "Field 'json_schema': \"json_schema\": "
+                 "JSON schema conversion failed:\n"
+                 "JSON schema error at #: schema must be an object")))
+       ((and (stringp (plist-get schema :type))
+             (not (member (plist-get schema :type)
+                          '("object" "string" "array" "integer"
+                            "number" "boolean" "null"))))
+        (nl-llm-server--invalid-request-route
+         (concat "Unable to generate parser for this template. "
+                 "Automatic parser generation failed: JSON schema "
+                 "error at #: unrecognized type " (plist-get schema :type))))
+       (t
+        (nl-llm-server--invalid-request-route
+         "Failed to initialize samplers: std::exception"))))))
+
 (defun nl-llm-server--schema-type-error (body path)
   "Return the first b13726 server-schema error in BODY for PATH."
   (when (and (nl-llm-server--json-object-p body)
              (member path '("/completion" "/v1/completions"
                             "/v1/chat/completions" "/v1/responses"
                             "/v1/messages")))
-    (let* ((json-schema-error
-            (when (and (not (equal path "/v1/messages"))
-                       (plist-member body :json_schema)
-                       (not (eq (plist-get body :json_schema) :json-null))
-                       (not (eq (plist-get body :json_schema) t))
-                       (not (nl-llm-server--json-object-p
-                             (plist-get body :json_schema))))
-              (nl-llm-server--invalid-request-route
-               (concat "Field 'json_schema': \"json_schema\": JSON schema conversion failed:\n"
-                       (if (eq (plist-get body :json_schema) :json-false)
-                           "JSON schema error at #: false schema is not supported"
-                         "JSON schema error at #: schema must be an object")))))
+    (let* ((json-schema-error (nl-llm-server--json-schema-error body path))
            (body (if (and (equal path "/v1/responses")
                          (plist-member body :max_output_tokens)
                          (not (eq (plist-get body :max_output_tokens) :json-null)))
@@ -713,6 +733,19 @@
                         (format "Field '%s': [json.exception.type_error.302] type must be %s, but is %s"
                                 name (symbol-name expected)
                                 (nl-llm-server--json-type (plist-get body key))))))))
+        (when (and (plist-member body :ignore_eos)
+                   (not (or (eq (plist-get body :ignore_eos) :json-null)
+                            (and (null (plist-get body :ignore_eos))
+                                 (not nl-llm-server--wire-request-p))
+                            (memq (plist-get body :ignore_eos)
+                                  '(t :json-false :false)))))
+          (throw 'invalid
+                 (nl-llm-server--invalid-request-route
+                  (format (concat "Field 'ignore_eos': "
+                                  "[json.exception.type_error.302] "
+                                  "type must be boolean, but is %s")
+                          (nl-llm-server--json-type
+                           (plist-get body :ignore_eos))))))
         (when (and (plist-member body :prompt)
                    (member path '("/completion" "/v1/completions"))
                    (nl-llm-server--prompt-input-error (plist-get body :prompt)))
@@ -733,7 +766,7 @@
         (nl-llm-server--invalid-request-route "'messages' is required"))
        ((nl-llm-server--messages-validation-error messages)
         (nl-llm-server--messages-validation-error messages))
-       ((and (equal path "/v1/chat/completions")
+       ((and (member path '("/v1/chat/completions" "/apply-template"))
              (nl-llm-server--openai-content-error messages))
         (nl-llm-server--invalid-request-route
          (nl-llm-server--openai-content-error messages)))
