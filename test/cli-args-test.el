@@ -138,6 +138,14 @@
                                    (plist-member defaults :perf)
                                    (null (plist-get defaults :perf))
                                    (= (plist-get overridden :n_ctx) 9)))))
+  (nl-llm-cli-test--check "invalid boolean environment is rejected"
+                          (let ((process-environment
+                                 (copy-sequence process-environment)))
+                            (setenv "LLAMA_ARG_THREADS" nil)
+                            (setenv "LLAMA_ARG_PERF" "bad")
+                            (condition-case nil
+                                (progn (nl-llm-args-parse nil) nil)
+                              (user-error t))))
   (nl-llm-cli-test--check "missing and invalid values rejected"
                           (and (condition-case nil
                                    (progn (nl-llm-args-parse '("--threads")) nil)
@@ -148,4 +156,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=17 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=18 failures=%d\n" nl-llm-cli-test--failures))

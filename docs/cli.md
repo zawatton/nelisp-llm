@@ -42,7 +42,8 @@ option to its `common_params` plist key, full metadata and parser behavior for
 other program-specific options, preset selection, and `.ini` loading. Values
 from advertised environment variables seed the plist, with command-line values
 taking precedence. Environment value validation currently covers integer `N`
-hints; enum/string validation and other per-option constraints remain
+hints and the reference boolean spellings `0`, `1`, `true`, `false`, `on`, and
+`off`; enum/string validation and other per-option constraints remain
 unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
