@@ -13,8 +13,9 @@
 (defconst nl-llm-jinja--missing (make-symbol "nl-llm-jinja-missing"))
 (defconst nl-llm-jinja--not-handled (make-symbol "nl-llm-jinja-not-handled"))
 
-(defun nl-llm-jinja--find-operator (expression operators)
-  "Find the rightmost top-level operator in EXPRESSION from OPERATORS."
+(defun nl-llm-jinja--find-operator (expression operators &optional rightmost)
+  "Find a top-level operator in EXPRESSION from OPERATORS.
+Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (let ((position 0) (length (length expression)) (quote-char nil)
         (depth 0) (found nil))
     (while (< position length)
@@ -48,7 +49,9 @@
                                                (= (aref expression (1- position)) 47))
                                           (and (< end length)
                                                (= (aref expression end) 47)))))
-                     (better (or (null found) (> position (cdr found))
+                     (better (or (null found)
+                                 (if rightmost (> position (cdr found))
+                                   (< position (cdr found)))
                                  (and (= position (cdr found))
                                       (> op-length (length (car found)))))))
                 (when (and better (not unary-minus) (not slash-part)
@@ -177,7 +180,7 @@
         (groups '(("or") ("and") ("==" "!=" ">=" "<=" ">" "<"
                    " not in " " in ")
                   ("~") ("+" "-") ("*" "//" "/" "%")))
-        (match nil))
+        (match (nl-llm-jinja--find-operator expression '(" if ") nil)))
     (when (string-match
            "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
            expression)
@@ -199,6 +202,8 @@
       (let ((inside (substring expression 1 -1)))
         (unless (> (length (nl-llm-jinja--split-arguments inside)) 1)
           (setq expression inside))))
+    (unless match
+      (setq match (nl-llm-jinja--find-operator expression '(" if ") nil)))
     (when (string-match " not in " expression)
       (setq match (cons "not in" (1+ (match-beginning 0)))))
     (dolist (operators groups)
@@ -211,9 +216,21 @@
                  (left (string-trim (substring expression 0 position)))
                  (right (string-trim (substring expression
                                                 (+ position (length operator))))))
-            (list 'binary (string-trim operator)
-                  (nl-llm-jinja--parse-expression left)
-                  (nl-llm-jinja--parse-expression right)))
+            (if (equal operator " if ")
+                (let* ((else-match
+                        (nl-llm-jinja--find-operator right '(" else ") nil)))
+                  (unless else-match
+                    (error "Jinja conditional expression has no else"))
+                  (list 'conditional
+                        (nl-llm-jinja--parse-expression
+                         (substring right 0 (cdr else-match)))
+                        (nl-llm-jinja--parse-expression left)
+                        (nl-llm-jinja--parse-expression
+                         (substring right (+ (cdr else-match)
+                                             (length (car else-match)))))))
+              (list 'binary (string-trim operator)
+                    (nl-llm-jinja--parse-expression left)
+                    (nl-llm-jinja--parse-expression right))))
         (if (string-match
              "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)(\\(.+\\))\\'"
              expression)
@@ -1387,6 +1404,10 @@
        (unless (numberp value)
          (error "Jinja unary %s requires a number" (nth 1 expression)))
        (if (equal (nth 1 expression) "-") (- value) value)))
+    ('conditional
+     (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 1 expression) vars))
+         (nl-llm-jinja--eval (nth 2 expression) vars)
+       (nl-llm-jinja--eval (nth 3 expression) vars)))
     ('tuple (vconcat (mapcar (lambda (item)
                                (nl-llm-jinja--eval item vars))
                              (cdr expression))))
@@ -1887,7 +1908,7 @@
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'index 'unary 'filters 'binary 'not 'test 'call 'method
+       ((or 'var 'literal 'index 'unary 'conditional 'filters 'binary 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if

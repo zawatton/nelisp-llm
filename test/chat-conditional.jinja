@@ -1,0 +1,1 @@
+{{ name if enabled else "guest" }}|{{ number if number > 0 else -number }}|{{ name if enabled else (fallback if use_fallback else "guest") }}|{{ "A" if first else "B" if second else "C" }}
