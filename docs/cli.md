@@ -322,7 +322,8 @@ and image/audio/video encoders remain backend responsibilities.
 The complete `make test-cli-nelisp` target passed after the session-log
 change, including 1,000 random parser
 cases per tool, the 76 hand reference cases, and all benchmark format and
-batched-row suites.
+batched-row suites. `make test-cli` passed the same Emacs suites, including
+the 74 edge cases and 76 hand option cases.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
 single-turn plain text, positional/file prompts, conversation mode switches,
