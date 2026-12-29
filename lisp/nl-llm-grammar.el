@@ -508,11 +508,22 @@ ROOT selects the start rule and defaults to `root'."
           node))))
 
 (defun nl-llm-grammar--advance (grammar stack &optional next-char)
-  "Expand STACK to terminal stacks, optionally retaining only NEXT-CHAR matches."
-  (let ((todo (list stack)) (seen (make-hash-table :test 'eq)) result)
+  "Expand STACK to terminal stacks, optionally retaining NEXT-CHAR matches."
+  (let ((todo (list (cons stack nil)))
+        (seen (make-hash-table :test 'equal)) result
+        (stack-ids (nl-llm-grammar--grammar-stack-ids grammar)))
     (while todo
-      (let* ((candidate (pop todo))
-             (key candidate))
+      (let* ((entry (pop todo))
+             (candidate (car entry))
+             (path (cl-remove-if (lambda (call) (eq candidate (cdr call)))
+                                 (cdr entry)))
+             (key (cons (if candidate (gethash candidate stack-ids) 0)
+                        (mapcar (lambda (call)
+                                  (cons (car call)
+                                        (if (cdr call)
+                                            (gethash (cdr call) stack-ids)
+                                          0)))
+                                path))))
         (unless (gethash key seen)
           (puthash key t seen)
           (if (null candidate)
@@ -523,7 +534,8 @@ ROOT selects the start rule and defaults to `root'."
                    (alternative (aref rule (aref position 1)))
                    (symbol (aref alternative (aref position 2))))
               (if (eq (car-safe symbol) :reference)
-                  (let* ((base (cdr candidate))
+                  (let* ((rule-id (cadr symbol))
+                         (base (cdr candidate))
                          (suffix-index (1+ (aref position 2)))
                          (suffix (if (< suffix-index (length alternative))
                                      (nl-llm-grammar--stack-push
@@ -531,14 +543,17 @@ ROOT selects the start rule and defaults to `root'."
                                       (aref position 1) suffix-index base)
                                    base))
                          (target (aref (nl-llm-grammar--grammar-rules grammar)
-                                       (cadr symbol))))
-                    (dotimes (alt-index (length target))
-                      (let ((next-stack
-                             (if (> (length (aref target alt-index)) 0)
-                                 (nl-llm-grammar--stack-push
-                                  grammar (cadr symbol) alt-index 0 suffix)
-                               suffix)))
-                        (push next-stack todo))))
+                                       rule-id)))
+                    (when (assq rule-id path)
+                      (error "Nullable recursive grammar expansion"))
+                    (let ((next-path (cons (cons rule-id suffix) path)))
+                      (dotimes (alt-index (length target))
+                        (let ((next-stack
+                               (if (> (length (aref target alt-index)) 0)
+                                   (nl-llm-grammar--stack-push
+                                    grammar rule-id alt-index 0 suffix)
+                                 suffix)))
+                          (push (cons next-stack next-path) todo)))))
                 (when (or (null next-char)
                           (nl-llm-grammar--matches-char-p symbol next-char))
                   (push candidate result))))))))
