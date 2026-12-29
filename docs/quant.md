@@ -168,6 +168,9 @@ that adapter.
   open: `test/quant-iq1-m-reference.py` compares shared raw f32 rows and
   currently fails on seed 11, one 256-value Gaussian row, plain mode, byte 0
   (`got=19`, `want=29`); it prints both complete blocks for diagnosis.
+  The remaining discrepancy is in the split-search arithmetic: this Lisp
+  version evaluates candidate levels directly, while b13726 uses per-half
+  float32 prefix sums and a different accumulation order.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.
