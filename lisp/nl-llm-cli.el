@@ -466,8 +466,37 @@ When NORMALIZE is non-nil, select by mean log likelihood per token."
 
 (defun nl-llm-cli-hellaswag-score-task (backend task)
   "Score one parsed HellaSwag TASK with BACKEND."
-  (nl-llm-cli-hellaswag backend (plist-get task :context)
-                        (plist-get task :endings) (plist-get task :label)))
+  (let* ((context (plist-get task :context))
+         (endings (plist-get task :endings))
+         (sequences (mapcar (lambda (ending)
+                              (nl-llm-cli--call backend :tokenize
+                                                (concat context " " ending)))
+                            endings))
+         (common 0) scores)
+    (while (and (cl-every (lambda (ids) (< common (length ids))) sequences)
+                (cl-every (lambda (ids) (= (nth common ids) (nth common (car sequences))))
+                          (cdr sequences)))
+      (setq common (1+ common)))
+    (dolist (ids sequences)
+      (let* ((rows (nl-llm-cli--call backend :logits (vconcat ids)))
+             (rows (if (vectorp rows) rows (vconcat rows)))
+             (count (max 0 (- (length ids) common)))
+             (score 0.0))
+        (dotimes (offset count)
+          (let ((target (+ common offset)))
+            (setq score (+ score (nl-llm-cli-log-softmax
+                                  (aref rows (1- target)) (nth target ids))))))
+        (push (list :log-likelihood score :tokens count
+                    :selection-score (if (> count 0) (/ score count) 0.0))
+              scores)))
+    (setq scores (nreverse scores))
+    (let ((best 0) (best-score (plist-get (car scores) :selection-score)))
+      (cl-loop for score in (cdr scores) for index from 1
+               when (> (plist-get score :selection-score) best-score)
+               do (setq best index best-score (plist-get score :selection-score)))
+      (list :task 'hellaswag :selected best
+            :correct (equal best (plist-get task :label))
+            :scores scores :common-prefix common))))
 
 (defun nl-llm-cli-winogrande-score-task (backend task)
   "Score one parsed WinoGrande TASK with BACKEND."

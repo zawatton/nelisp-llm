@@ -154,11 +154,13 @@ the reference final estimate line and both chunk output types.
 `test/generate-perplexity-chunk-report.py` extract those formulas from
 `tools/perplexity/perplexity.cpp` and write their fixtures.
 Compact reference-layout readers now parse HellaSwag six-line records and
-WinoGrande CSV rows. WinoGrande task scoring tokenizes each complete
-`prefix + choice + suffix` sequence, computes the shared token prefix, and
-follows b13726's three trailing-context rule for deciding whether to score the
-choice span or the whole divergent sequence. It omits the final token when the
-reference does and normalizes by the scored token count.
+WinoGrande CSV rows. HellaSwag scoring tokenizes each full `context + space +
+ending` sequence and scores from the shared token prefix through the final
+token. WinoGrande task scoring tokenizes each complete `prefix + choice +
+suffix` sequence, computes the shared token prefix, and follows b13726's three
+trailing-context rule for deciding whether to score the choice span or the
+whole divergent sequence. It omits the final token when the reference does
+and normalizes by the scored token count.
 The WinoGrande CSV scanner follows the `parse_csv_row` state machine from
 `common/arg.cpp` (including quotes in unquoted fields and unterminated quotes).
 `test/random-csv-reference.py` extracts that source function into a small C++

@@ -374,6 +374,23 @@
                                           (plist-get score :scores))
                                   '(1 2))))
 
+(let* ((seen nil)
+       (backend (list :tokenize (lambda (text) (push text seen)
+                                  (string-to-list text))
+                      :logits (lambda (ids)
+                                (vconcat (mapcar (lambda (_id)
+                                                   (make-vector 128 0.0))
+                                                 ids)))))
+       (score (nl-llm-cli-hellaswag-score-task
+               backend '(:context "ctx" :endings ("a" "b" "c" "d") :label 1))))
+  (nl-llm-cli-front--check
+   "HellaSwag tokenizes spaced full endings"
+   (and (equal (nreverse seen) '("ctx a" "ctx b" "ctx c" "ctx d"))
+        (= (plist-get score :common-prefix) 4)
+        (equal (mapcar (lambda (entry) (plist-get entry :tokens))
+                       (plist-get score :scores))
+               '(1 1 1 1)))))
+
 (nl-llm-cli-front--check "reference CSV quote state machine"
                           (and
                            (equal (nl-llm-cli--csv-fields
@@ -706,4 +723,4 @@
     (delete-directory directory t)))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=55 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=56 failures=%d\n" nl-llm-cli-front--failures))
