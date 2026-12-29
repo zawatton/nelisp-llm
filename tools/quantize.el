@@ -886,6 +886,18 @@ or Q5_1 respectively. Other tensors and later layers retain TYPE."
     (if (eq type 'q4_0) 'q4_1 'q5_1))
    (t type)))
 
+(defun nl-llm-quantize-q4-q5-0-imatrix-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 Q4_0/Q5_0 using CONTEXT.
+CONTEXT may contain :layer-index, :layer-count, :has-imatrix, and
+:expert-count. The layer values select the initial FFN-down safeguard."
+  (let ((layer (or (plist-get context :layer-index) 0))
+        (count (or (plist-get context :layer-count) 0))
+        (has-imatrix (plist-get context :has-imatrix))
+        (experts (or (plist-get context :expert-count) 1)))
+    (lambda (default _tensor-name category)
+      (nl-llm-quantize-q4-q5-0-imatrix-adjustment
+       default category layer count has-imatrix experts))))
+
 (defun nl-llm-quantize-iq3-xs-adjustment
     (category layer layer-count gqa-count expert-count &optional falcon)
   "Return b13726 IQ3_XS adjustment for CATEGORY and model context.

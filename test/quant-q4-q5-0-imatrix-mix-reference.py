@@ -74,11 +74,18 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q450-imatrix-") as directory:
         f"(dolist (case '({rows}))\n"
         "  (let* ((type (nth (nth 0 case) '(q4_0 q5_0)))\n"
         "         (category (nth (nth 1 case) '(ffn_down attention_q attention_v attention_k other)))\n"
+        "         (context (list :layer-index (nth 2 case) :layer-count (nth 3 case)\n"
+        "                        :has-imatrix (= (nth 4 case) 1) :expert-count (nth 5 case)))\n"
         "         (actual (nl-llm-quantize-q4-q5-0-imatrix-adjustment\n"
-        "                  type category (nth 2 case) (nth 3 case) (= (nth 4 case) 1) (nth 5 case))))\n"
+        "                  type category (nth 2 case) (nth 3 case) (= (nth 4 case) 1) (nth 5 case)))\n"
+        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
+        "                    \"weight\" category 'f32 type nil nil\n"
+        "                    (nl-llm-quantize-q4-q5-0-imatrix-mix-function context))))\n"
         "    (unless (eq actual (nth 6 case))\n"
-        "      (error \"Q4_0/Q5_0 imatrix mismatch: %S got=%S\" case actual))))\n"
-        f'(princ "Q4_0/Q5_0 imatrix mix PASS cases={len(cases)}\\n")\n'
+        "      (error \"Q4_0/Q5_0 imatrix mismatch: %S got=%S\" case actual))\n"
+        "    (unless (eq resolved (nth 6 case))\n"
+        "      (error \"Q4_0/Q5_0 imatrix resolver mismatch: %S got=%S\" case resolved))))\n"
+        f'(princ "Q4_0/Q5_0 imatrix mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"),
