@@ -284,7 +284,7 @@
   (let ((result (list (nl-llm-grammar--parse-sequence parser nested))))
     (while (= (or (nl-llm-grammar--peek parser) 0) ?|)
       (nl-llm-grammar--take parser)
-      (nl-llm-grammar--space parser nested)
+      (nl-llm-grammar--space parser t)
       (setq result (nconc result
                           (list (nl-llm-grammar--parse-sequence parser nested)))))
     result))
