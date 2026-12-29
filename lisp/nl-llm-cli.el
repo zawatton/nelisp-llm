@@ -41,6 +41,22 @@ BACKEND is a plist with :render (messages to prompt), :tokenize, :generate
       (substring text 0 (match-beginning 0))
     text))
 
+(defun nl-llm-cli--split-think-tags (text)
+  "Split TEXT into :reasoning-content and :content at think tags.
+This ports the basic `<think>...</think>' form used by the reference's
+DeepSeek legacy chat format. Multiple complete reasoning blocks are joined."
+  (let ((position 0) inside reasoning content)
+    (while (string-match "</?think>" text position)
+      (let ((piece (substring text position (match-beginning 0)))
+            (tag (match-string 0 text)))
+        (if inside (push piece reasoning) (push piece content))
+        (setq inside (equal tag "<think>")
+              position (match-end 0))))
+    (let ((piece (substring text position)))
+      (if inside (push piece reasoning) (push piece content)))
+    (list :reasoning-content (mapconcat #'identity (nreverse reasoning) "")
+          :content (mapconcat #'identity (nreverse content) ""))))
+
 (defun nl-llm-cli--display-text (session text)
   "Apply reasoning visibility and terminal color settings from SESSION."
   (let* ((options (nl-llm-cli-session-options session))
@@ -198,20 +214,31 @@ CALLBACK, when non-nil, receives each generated token id."
          (raw (nl-llm-cli--call backend :detokenize ids))
          (raw (nl-llm-cli--clip-reverse-prompt
                raw (plist-get options :reverse-prompt)))
-         (shown (nl-llm-cli--display-text session raw)))
+         (parts (nl-llm-cli--split-think-tags raw))
+         (reasoning (plist-get parts :reasoning-content))
+         (content (plist-get parts :content))
+         (shown (nl-llm-cli--display-text
+                 session (if (plist-get options :show-reasoning)
+                             (concat reasoning content) content))))
     (setf (nl-llm-cli-session-pending-text session) nil)
     (when initial
       (setf (nl-llm-cli-session-options session)
             (plist-put options :initial-prompt nil)))
     (setf (nl-llm-cli-session-messages session)
-          (cons (list :role "assistant" :content raw)
+          (cons (list :role "assistant" :content content
+                      :reasoning-content reasoning)
                 (cons (list :role "user" :content user) messages))
           (nl-llm-cli-session-last-generation session) generation)
     (let ((path (plist-get options :session-log)))
       (when path
         (let ((coding-system-for-write 'utf-8-unix))
-          (write-region (format "User:\n%s\n\nAssistant:\n%s%s\n"
-                                user shown (if (string-suffix-p "\n" shown) "" "\n"))
+          (write-region
+           (format "User:\n%s\n\nAssistant:\n%s%s%s\n"
+                   user
+                   (if (string-empty-p reasoning) ""
+                     (concat "[Start thinking]\n\n" reasoning
+                             "[End thinking]\n\n"))
+                   content (if (string-suffix-p "\n" content) "" "\n"))
                         nil path t 'silent))))
     shown))
 

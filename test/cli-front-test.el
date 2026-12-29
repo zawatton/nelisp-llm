@@ -77,6 +77,9 @@
                               (length "ready<think>secret</think> STOP")))
   (nl-llm-cli-front--check "history stores user and assistant"
                            (and (equal (plist-get (car history) :role) "assistant")
+                                (equal (plist-get (car history) :reasoning-content)
+                                       "secret")
+                                (equal (plist-get (car history) :content) "ready")
                                 (equal (plist-get (cadr history) :content) "hello")
                                 (= (length history) 3)))
   (nl-llm-cli-front--check "generation result retained"
@@ -108,9 +111,10 @@
 
 (let* ((backend (nl-llm-cli-front--backend))
        (session (nl-llm-cli-session-new backend '(:show-reasoning t :color t :isatty t)))
-       (shown (nl-llm-cli--display-text session "<think>secret</think>answer")))
+       (shown (nl-llm-cli-session-turn session "question")))
   (nl-llm-cli-front--check "reasoning visible and color on a tty"
                            (and (string-match-p "secret" shown)
+                                (not (string-match-p "<think>" shown))
                                 (string-prefix-p "\e[32m" shown))))
 
 (let* ((calls 0)
@@ -157,7 +161,9 @@
                                               :content)
                                              "file prompt")
                                       (equal log-text
-                                             "User:\nfile prompt\n\nAssistant:\nready STOP\n\n"))))
+                                             (concat "User:\nfile prompt\n\nAssistant:\n"
+                                                     "[Start thinking]\n\nsecret"
+                                                     "[End thinking]\n\nready STOP\n\n")))))
     (delete-file prompt-file)
     (delete-file log-file)))
 

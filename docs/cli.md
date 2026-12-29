@@ -110,14 +110,16 @@ the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
 chat rendering. A deterministic test backend covers these paths.
 
 Item 2 remains partial. Failing cases are multimodal file commands,
-model-specific reasoning tags, session replay formats, and exact tty
+model-specific reasoning tags beyond `<think>`, session replay formats, and exact tty
 autodetection on NeLisp. `/clear` prints the exact `Chat history cleared.`
 message; `/quit` and `/help` fall through as prompt text, like the reference.
 Reverse-prompt detection now stops the backend token
 callback as soon as the marker completes, including markers spanning token
 boundaries. Session log turns now use the reference `User:` and `Assistant:`
-labels and blank-line separation for plain text; split reasoning fields and
-model-specific reasoning delimiters remain open.
+labels and blank-line separation. The DeepSeek legacy `<think>...</think>`
+form is split into assistant `reasoning_content` and `content`; session logs
+write the reference `[Start thinking]` and `[End thinking]` markers. Other
+template-specific delimiters and session replay formats remain open.
 `/read <file>` stages the reference `--- File: <file> ---` block into the next
 user message and reports missing-file errors. `/glob <pattern>` walks regular
 files and stages matching text with `*`, `**`, `?`, and bracket classes; the
