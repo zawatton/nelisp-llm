@@ -64,7 +64,7 @@ than writing expected output by hand.
 | 19 | PEG `through(content, branches, optional)` | Pass | Match for ordered delimiter/rest branches and optional end-of-input |
 | 20 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
 | 21 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references and rule AST nodes |
-| 22 | PEG trigger rule and lazy grammar generation | Pass | Partial: trigger rule metadata, literal start words, and trigger-root GBNF are implemented; scanning lazy grammars and lookahead remain unsupported |
+| 22 | PEG trigger rule and lazy grammar generation | Pass | Partial: literal/choice/sequence trigger starts produce trigger words and scanning lazy GBNF; token-ID trigger scanning and lookahead remain open |
 | 23 | PEG token ID registered in the builder | Pass | Match: host alist/hash table resolves special token strings; unmatched text stays literal |
 | 24 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
 | 25 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
@@ -156,4 +156,5 @@ host vocabulary lookup is supplied through `nl-llm-peg-token-id-map`;
 per-character token stream. Invalid byte ranges are available on parse results
 and tagged nodes. The PEG GBNF serializer rejects lookahead, delimiters with
 GBNF character-class metacharacters and multi-character negated sets. Full
-scanning lazy generation still needs the trigger-start trie and rest-rule grammar.
+scanning lazy generation still needs token-ID trigger starts and a full token-aware
+trigger trie; lookahead GBNF remains outside the current serializer.

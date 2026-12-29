@@ -121,6 +121,25 @@ Define it with `nl-llm-peg-define-rule'."
                     name (nl-llm-peg-sequence start rest))))
     (setf (nl-llm-peg-parser-trigger reference) start)
     reference))
+(defun nl-llm-peg--literal-language (parser)
+  "Return literal strings matched by supported trigger START parser shapes."
+  (let ((kind (nl-llm-peg-parser-kind parser)) (args (nl-llm-peg-parser-args parser)))
+    (pcase kind
+      ('literal (list args))
+      ('choice (delete-dups (apply #'append
+                                   (mapcar #'nl-llm-peg--literal-language args))))
+      ('sequence
+       (let ((words '("")))
+         (dolist (child args)
+           (let ((parts (nl-llm-peg--literal-language child)) (next nil))
+             (unless parts (setq words nil))
+             (dolist (prefix words)
+               (dolist (part parts) (push (concat prefix part) next)))
+             (setq words (nreverse next))))
+         (delete-dups words)))
+      ((or 'tag 'atomic) (nl-llm-peg--literal-language (if (eq kind 'tag) (cdr args) args)))
+      ('rule-ref (and (cdr args) (nl-llm-peg--literal-language (cdr args))))
+      (_ nil))))
 (defun nl-llm-peg-trigger-words (parser)
   "Return literal START strings from trigger rules reachable from PARSER."
   (let ((seen nil) words)
@@ -130,9 +149,9 @@ Define it with `nl-llm-peg-define-rule'."
                     (let* ((kind (nl-llm-peg-parser-kind node))
                            (args (nl-llm-peg-parser-args node))
                            (start (nl-llm-peg-parser-trigger node)))
-                      (when (and (nl-llm-peg-parser-p start)
-                                 (eq (nl-llm-peg-parser-kind start) 'literal))
-                        (push (nl-llm-peg-parser-args start) words))
+                      (when (nl-llm-peg-parser-p start)
+                        (dolist (word (nl-llm-peg--literal-language start))
+                          (push word words)))
                       (cond
                        ((eq kind 'rule-ref) (visit (cdr args)))
                        ((memq kind '(sequence choice)) (mapc #'visit args))
@@ -295,7 +314,7 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
               (body (cdr args)))
          (unless body (error "Undefined PEG rule: %s" (car args)))
          (when (nl-llm-peg-parser-trigger parser)
-           (cl-pushnew name nl-llm-peg--grammar-triggers :test #'equal))
+           (cl-pushnew parser nl-llm-peg--grammar-triggers :test #'eq))
          (unless (member name nl-llm-peg--grammar-seen)
            (push name nl-llm-peg--grammar-seen)
            (push (cons name body) nl-llm-peg--grammar-definitions))
@@ -389,11 +408,27 @@ plain GBNF cannot preserve that PEG behavior. LAZY uses trigger rules as root."
          (nl-llm-peg--grammar-triggers nil)
          (root (nl-llm-peg--grammar-expression parser))
          (rules nil))
+    (when (and lazy nl-llm-peg--grammar-triggers)
+      (let* ((triggers (nreverse nl-llm-peg--grammar-triggers))
+             (names (mapcar (lambda (rule)
+                              (nl-llm-peg--grammar-rule-name
+                               (car (nl-llm-peg-parser-args rule)))) triggers))
+             (starts (mapcar #'nl-llm-peg-parser-trigger triggers)))
+        (if (cl-some #'nl-llm-peg-parser-p starts)
+            (progn
+              (let* ((words (delete-dups
+                             (apply #'append (mapcar #'nl-llm-peg--literal-language starts))))
+                     (prefix (and words
+                                  (nl-llm-peg--grammar-expression
+                                   (nl-llm-peg-until-one-of words)))))
+                (setq root (if prefix
+                               (concat prefix " (" (mapconcat #'identity names " | ")
+                                       " | \"\")")
+                             (mapconcat #'identity names " | ")))))
+          (setq root (mapconcat #'identity names " | ")))))
     (while nl-llm-peg--grammar-definitions
       (let ((definition (pop nl-llm-peg--grammar-definitions)))
         (push (nl-llm-peg--grammar-definition (car definition) (cdr definition)) rules)))
-    (when (and lazy nl-llm-peg--grammar-triggers)
-      (setq root (mapconcat #'identity (nreverse nl-llm-peg--grammar-triggers) " | ")))
     (concat "root ::= " root "\n"
             (apply #'concat (nreverse rules))
             "string ::= \"\\\"\" ([^\"\\\\] | \"\\\\\" [\"\\\\/bfnrt\"] | \"\\\\u\" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])* \"\\\"\"\n"

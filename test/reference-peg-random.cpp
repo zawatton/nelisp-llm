@@ -157,8 +157,11 @@ int main() {
                     break;
                 }
                 default: {
-                    root = builder.trigger_rule("trigger-call", builder.literal("!"), builder.literal(a));
-                    target = "!" + a;
+                    const bool first_trigger = (rng() % 2) == 0;
+                    root = builder.trigger_rule("trigger-call",
+                        builder.choice({builder.literal("!"), builder.literal("?")}),
+                        builder.literal(a));
+                    target = (first_trigger ? "!" : "?") + a;
                     break;
                 }
             }

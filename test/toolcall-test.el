@@ -92,7 +92,8 @@
                  (nl-llm-peg-literal first)))
           rule))
     (26 (nl-llm-peg-trigger-rule-start
-         "trigger-call" (nl-llm-peg-literal "!")
+         "trigger-call" (nl-llm-peg-choice (nl-llm-peg-literal "!")
+                                            (nl-llm-peg-literal "?"))
          (nl-llm-peg-literal first)))))
 
 (defun nl-llm-toolcall-test-run ()
@@ -204,11 +205,13 @@
              (string-match-p "?" (nl-llm-peg-grammar rule)))))
     (nl-llm-toolcall-test-check "PEG trigger words and lazy root grammar"
       (let* ((rule (nl-llm-peg-trigger-rule-start
-                    "trigger-call" (nl-llm-peg-literal "<call>")
+                    "trigger-call"
+                    (nl-llm-peg-choice (nl-llm-peg-literal "<call>")
+                                       (nl-llm-peg-literal "<invoke>"))
                     (nl-llm-peg-literal "done")))
              (grammar (nl-llm-peg-grammar rule t)))
-        (and (equal (nl-llm-peg-trigger-words rule) '("<call>"))
-             (string-match-p "^root ::= trigger-call$" grammar)
+        (and (equal (nl-llm-peg-trigger-words rule) '("<call>" "<invoke>"))
+             (string-match-p "^root ::= until-" grammar)
              (string-match-p "^trigger-call ::= " grammar)
              (condition-case nil
                  (progn (nl-llm-peg-trigger-rule-start
