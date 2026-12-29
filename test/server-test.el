@@ -108,6 +108,31 @@
     (should (= (plist-get (plist-get payload :usage) :output_tokens) 2))
     (should (> (plist-get (plist-get payload :usage) :input_tokens) 0))))
 
+(ert-deftest nl-llm-server-chat-logprobs-use-backend-probabilities ()
+  (let* ((backend (nl-llm-server-test-backend 1))
+         (nl-llm-server-backend
+          (plist-put backend :generate
+                     (lambda (_ids _parameters callback)
+                       (funcall callback
+                                120 "x"
+                                '(:prob 0.5
+                                  :top ((:id 121 :piece "y" :prob 0.25))))
+                       (list :stop-reason "stop" :predicted-ms 0.0))))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:messages ((:role "user" :content "hello"))
+                   :logprobs t :top_logprobs 1 :max_tokens 1) nil))
+         (choice (aref (plist-get (cadr route) :choices) 0))
+         (logprobs (plist-get choice :logprobs))
+         (entry (aref (plist-get logprobs :content) 0))
+         (top (aref (plist-get entry :top_logprobs) 0)))
+    (should (= (car route) 200))
+    (should (equal (plist-get entry :token) "x"))
+    (should (equal (plist-get entry :bytes) [120]))
+    (should (= (plist-get entry :logprob) (log 0.5)))
+    (should (equal (plist-get top :token) "y"))
+    (should (= (plist-get top :logprob) (log 0.25)))))
+
 (ert-deftest nl-llm-server-messages-zero-token-response ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

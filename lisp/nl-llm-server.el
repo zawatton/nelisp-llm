@@ -431,6 +431,56 @@ This exercises the save file protocol without pretending to contain KV data."
     (or (null nl-llm-server-api-key)
         (equal provided nl-llm-server-api-key))))
 
+(defun nl-llm-server--probability-log (probability)
+  "Convert positive PROBABILITY to b13726's log probability number."
+  (if (and (numberp probability) (> probability 0))
+      (log (float probability))
+    -3.4028234663852886e38))
+
+(defun nl-llm-server--probability-entry (id piece probability)
+  "Build a completion probability object for ID, PIECE, and PROBABILITY."
+  (list :id id :token piece
+        :bytes (vconcat (string-to-list (encode-coding-string piece 'utf-8 t)))
+        :logprob (nl-llm-server--probability-log probability)))
+
+(defun nl-llm-server--token-logprob (id piece probabilities top-count)
+  "Convert callback PROBABILITIES for token ID and PIECE to OAI JSON."
+  (let* ((probabilities
+          (cond ((numberp probabilities) (list :prob probabilities))
+                ((vectorp probabilities) (append probabilities nil))
+                (t probabilities)))
+         (chosen (and (listp probabilities) (keywordp (car probabilities))
+                      (plist-get probabilities :prob)))
+         (top (if (and (listp probabilities) (keywordp (car probabilities)))
+                  (plist-get probabilities :top)
+                probabilities))
+         (candidates (cond ((vectorp top) (append top nil))
+                           ((and (listp top) (keywordp (car top))) (list top))
+                           ((listp top) top)))
+         (chosen (or chosen
+                     (plist-get
+                      (cl-find-if (lambda (candidate)
+                                    (equal (plist-get candidate :id) id)) candidates)
+                      :prob)
+                     (and (numberp probabilities) probabilities))))
+    (when (numberp chosen)
+      (let ((top-entries
+             (cl-loop for candidate in candidates
+                      for index from 0
+                      while (or (null top-count) (< index top-count))
+                      collect (nl-llm-server--probability-entry
+                               (plist-get candidate :id)
+                               (or (plist-get candidate :piece)
+                                   (plist-get candidate :token) "")
+                               (or (plist-get candidate :prob) 0)))))
+        (append (nl-llm-server--probability-entry id piece chosen)
+                (list :top_logprobs (vconcat top-entries)))))))
+
+(defun nl-llm-server--choice-logprobs (choice)
+  "Return the OpenAI logprobs object for completion CHOICE."
+  (when (nth 3 choice)
+    (list :content (vconcat (nth 3 choice)))))
+
 (defun nl-llm-server--completion (body path)
   "Create a non-streaming completion response for BODY and PATH."
   (let* ((prompt (or (plist-get body :prompt)
@@ -445,16 +495,31 @@ This exercises the save file protocol without pretending to contain KV data."
                                 (plist-get body :max_tokens))
                    body))
          (choice-count (if (equal path "/completion") 1
-                         (truncate (max 1 (min 16 (or (plist-get body :n) 1)))))))
+                         (truncate (max 1 (min 16 (or (plist-get body :n) 1))))))
+         (want-probabilities
+          (if (equal path "/v1/chat/completions")
+              (nl-llm-server--json-true-p (plist-get body :logprobs))
+            (and (numberp (plist-get body :logprobs))
+                 (> (plist-get body :logprobs) 0))))
+         (top-count
+          (if (equal path "/v1/chat/completions")
+              (let ((value (plist-get body :top_logprobs)))
+                (if (numberp value) value 20))
+            (plist-get body :logprobs))))
     (let (choices result total-tokens)
       (dotimes (index choice-count)
-        (let (pieces (count 0))
+        (let (pieces token-probabilities (count 0))
           (setq result
                 (funcall (plist-get nl-llm-server-backend :generate) ids params
-                         (lambda (_id piece _prob)
+                         (lambda (id piece probabilities)
                            (push piece pieces)
+                           (when want-probabilities
+                             (let ((entry (nl-llm-server--token-logprob
+                                           id piece probabilities top-count)))
+                               (when entry (push entry token-probabilities))))
                            (setq count (1+ count)))))
-          (push (list index (apply #'concat (nreverse pieces)) count) choices)
+          (push (list index (apply #'concat (nreverse pieces)) count
+                      (nreverse token-probabilities)) choices)
           (setq total-tokens (+ (or total-tokens 0) count))))
       (setq choices (nreverse choices))
       (let* ((text (cadar choices))
@@ -531,7 +596,8 @@ This exercises the save file protocol without pretending to contain KV data."
               :model "test-model"
               :choices (vconcat (mapcar (lambda (choice)
                                           (list :text (cadr choice) :index (car choice)
-                                                :logprobs nil
+                                                :logprobs
+                                                (nl-llm-server--choice-logprobs choice)
                                                 :finish_reason (if (equal (plist-get result :stop-reason)
                                                                           "stop") "stop" "length")))
                                         choices))
@@ -542,10 +608,14 @@ This exercises the save file protocol without pretending to contain KV data."
               :system_fingerprint "b1-test"
               :model "test-model"
               :choices (vconcat (mapcar (lambda (choice)
-                                          (list :index (car choice)
-                                                :message (list :role "assistant" :content (cadr choice))
-                                                :finish_reason (if (equal (plist-get result :stop-reason)
-                                                                          "stop") "stop" "length")))
+                                          (append
+                                           (list :index (car choice)
+                                                 :message (list :role "assistant" :content (cadr choice))
+                                                 :finish_reason (if (equal (plist-get result :stop-reason)
+                                                                           "stop") "stop" "length"))
+                                           (when (nl-llm-server--choice-logprobs choice)
+                                             (list :logprobs
+                                                   (nl-llm-server--choice-logprobs choice)))))
                                         choices))
               :timings timings
               :usage usage)))))))
