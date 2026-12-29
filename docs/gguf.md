@@ -504,9 +504,9 @@ The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emac
 The writer now also creates new metadata-only or tensor-bearing files from typed
 records through `nl-llm-gguf-write-new`. Emacs and NeLisp output matches the
 b13726 Python writer byte for byte for architecture/string, integer, bool,
-finite float32/float64, subnormal, infinity, and NaN metadata values. Tensor
-payloads are supplied as unibyte strings. The constructor does not infer tensor
-payload sizes from GGML types.
+finite float32/float64, subnormal, infinity, and NaN metadata values. A two-tensor
+fixture also matches output bytes, offsets, alignment padding, and payloads. Tensor payloads are supplied as unibyte strings; the constructor validates
+rank, names, GGML type, and payload byte size before writing.
 
 The `tools/gguf.el` CLI now supports `--data-offset` and `--data-alignment`
 from the b13726 `gguf_dump.py` options. The 160-byte tensor fixture reports

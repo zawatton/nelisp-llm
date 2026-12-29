@@ -21,3 +21,17 @@ writer.close()
 if path.stat().st_size >= 300 * 1024:
     raise SystemExit("writer fixture too large")
 print(f"reference wrote {path.stat().st_size} bytes")
+
+import numpy as np
+
+tensor_path = Path("test/fixtures/gguf-writer-tensor-reference.gguf")
+tensor_writer = GGUFWriter(tensor_path, "test")
+tensor_writer.add_tensor("tensor.f16", np.array([0.5, -1.0], dtype=np.float16))
+tensor_writer.add_tensor("tensor.f32", np.array([1.0], dtype=np.float32))
+tensor_writer.write_header_to_file()
+tensor_writer.write_kv_data_to_file()
+tensor_writer.write_tensors_to_file()
+tensor_writer.close()
+if tensor_path.stat().st_size >= 300 * 1024:
+    raise SystemExit("tensor writer fixture too large")
+print(f"reference wrote {tensor_path.stat().st_size}-byte tensor writer fixture")

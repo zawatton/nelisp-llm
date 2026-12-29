@@ -17,3 +17,16 @@
     (error "new writer bytes differ from b13726 GGUFWriter"))
   (delete-file out)
   (princ "new metadata writer matches b13726 bytes\n"))
+(let ((out "/tmp/gguf-new-tensor-writer.gguf")
+      (expected "test/fixtures/gguf-writer-tensor-reference.gguf"))
+  (nl-llm-gguf-write-new
+   out '(("general.architecture" 8 "test"))
+   (list (list :name "tensor.f16" :type 1 :dims [2]
+               :data (unibyte-string 0 56 0 188))
+         (list :name "tensor.f32" :type 0 :dims [1]
+               :data (unibyte-string 0 0 128 63))))
+  (unless (equal (nl-llm-gguf--read expected 0 (file-attribute-size (file-attributes expected)))
+                 (nl-llm-gguf--read out 0 (file-attribute-size (file-attributes out))))
+    (error "new tensor writer bytes differ from b13726 GGUFWriter"))
+  (delete-file out)
+  (princ "new tensor writer matches b13726 bytes\n"))
