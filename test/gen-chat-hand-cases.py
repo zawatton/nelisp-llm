@@ -141,6 +141,10 @@ CASES = [
      "{{ rows|join(attribute='rank', d=':') }}",
      {"values": ["Ada", 3, "Lin"],
       "rows": [{"name": "Ada", "rank": 3}, {"name": "Lin", "rank": 7}]}),
+    ("tojson all option keywords",
+     "{{ data|tojson(ensure_ascii=true, indent=1, "
+     "separators=[',', ': '], sort_keys=true) }}",
+     {"data": {"z": [1, "😀"], "a": {"é": False, "x": None}}}),
 ]
 
 

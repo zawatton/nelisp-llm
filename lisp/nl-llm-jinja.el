@@ -1448,12 +1448,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                         arguments "separators" 2))
            (sort-keys (nl-llm-jinja--filter-argument
                        arguments "sort_keys" 3)))
-       (let ((json (nl-llm-jinja--json value ensure-ascii sort-keys)))
-         (when separators
-           (setq json (nl-llm-jinja--json-separators json separators)))
-         (if (and (integerp indent) (>= indent 0))
-             (nl-llm-jinja--json-indent json indent)
-           json))))
+       (let* ((indent (if (integerp indent) indent -1))
+              (ensure-ascii (eq ensure-ascii t))
+              (sort-keys (eq sort-keys t))
+              (separator-list (and (vectorp separators)
+                                   (append separators nil)))
+              (item-separator (or (car separator-list)
+                                  (if (>= indent 0) "," ", ")))
+              (key-separator (or (cadr separator-list) ": ")))
+         (nl-llm-jinja--json-formatted
+          value ensure-ascii indent item-separator key-separator sort-keys 0))))
     ("slice"
      (let ((positional
             (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
@@ -1590,6 +1594,67 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                              (nl-llm-jinja--json item ensure-ascii sort-keys))
                            value ", ") "]"))
    (t (error "Unsupported value for Jinja tojson"))))
+
+(defun nl-llm-jinja--json-formatted
+    (value ensure-ascii indent item-separator key-separator sort-keys depth)
+  "Serialize VALUE like llama.cpp tojson with its formatting options.
+ENSURE-ASCII escapes non-ASCII characters.  INDENT below zero selects
+compact output; ITEM-SEPARATOR and KEY-SEPARATOR are the selected
+separators.  DEPTH tracks recursive containers."
+  (let ((newline (if (>= indent 0) "\n" ""))
+        (prefix (if (> indent 0) (make-string (* depth indent) ?\s) "")))
+    (cond
+     ((or (eq value :false) (eq value t) (null value)
+          (numberp value) (stringp value))
+      (nl-llm-jinja--json value ensure-ascii sort-keys))
+     ((or (hash-table-p value)
+          (and (consp value) (consp (car value))))
+      (let (pairs)
+        (cond
+         ((hash-table-p value)
+          (maphash (lambda (key item)
+                     (push (cons (if (stringp key) key (format "%s" key)) item)
+                           pairs)) value)
+          (setq pairs (nreverse pairs)))
+         (t (setq pairs (copy-sequence value))))
+        (when sort-keys
+          (setq pairs
+                (sort pairs
+                      (lambda (left right)
+                        (string< (format "%s" (car left))
+                                 (format "%s" (car right)))))))
+        (if (null pairs) "{}"
+          (concat "{" newline
+                  (mapconcat
+                   (lambda (pair)
+                     (concat prefix
+                             (if (> indent 0) (make-string indent ?\s) "")
+                             (nl-llm-jinja--json-string
+                              (cond ((symbolp (car pair))
+                                     (symbol-name (car pair)))
+                                    ((stringp (car pair)) (car pair))
+                                    (t (format "%s" (car pair))))
+                              ensure-ascii)
+                             key-separator
+                             (nl-llm-jinja--json-formatted
+                              (cdr pair) ensure-ascii indent item-separator
+                              key-separator sort-keys (1+ depth))))
+                   pairs (concat item-separator newline))
+                  newline prefix "}"))))
+     ((or (vectorp value) (and (consp value) (not (consp (car value)))))
+      (let ((items (if (vectorp value) (append value nil) value)))
+        (if (null items) "[]"
+          (concat "[" newline
+                  (mapconcat
+                   (lambda (item)
+                     (concat prefix
+                             (if (> indent 0) (make-string indent ?\s) "")
+                             (nl-llm-jinja--json-formatted
+                              item ensure-ascii indent item-separator
+                              key-separator sort-keys (1+ depth))))
+                   items (concat item-separator newline))
+                  newline prefix "]"))))
+     (t "null"))))
 
 (defun nl-llm-jinja--json-indent (json indent)
   "Pretty-print flat JSON string JSON with INDENT spaces per level."
