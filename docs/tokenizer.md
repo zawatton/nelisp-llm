@@ -54,7 +54,7 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
 every BPE pre-tokenizer. Remaining open cases include the Spark2.5 rows below
-and full parity for Flint/Kimi K2, YouTu, Raon, AFMOE, Laguna,
+and full parity for Flint/Kimi K2, YouTu, AFMOE, Laguna,
 Soprano,
 Zonos3, whitespace, and custom tokenizers. The `deepseek-v3` path ports the source callback order for
 three-digit numbers, CJK runs, letters and marks, punctuation and symbols,
@@ -226,6 +226,10 @@ runtimes. Remaining failures are `edge-44`, `random-4e454c495350-0000`,
 K2 Horizon's Qwen-style callback, including its joiner handling and
 three-codepoint numeric grouping, matches all 127 generated cases in both
 runtimes.
+Raon's NFC callback, explicit CJK ranges, mark-aware letter runs, right-grouped
+numeric runs, punctuation tails, and whitespace boundaries match all 127
+generated cases in both runtimes. This includes the multiple-space boundary
+cases where all but the final space is emitted separately.
 Spark2.5 has three failures:
 `random-00b13726-0049`, `random-00c0ffee-0050`, and
 `random-deadbeef-0054`.
