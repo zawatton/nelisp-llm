@@ -159,5 +159,265 @@ multi-line input, reasoning visibility, color/terminal state, and session log."
     (list :text (nl-llm-cli--call backend :detokenize ids)
           :token-ids ids :generation generation)))
 
+(defun nl-llm-cli--f32-le-at (bytes offset)
+  "Decode one little-endian IEEE f32 in BYTES at OFFSET."
+  (when (> (+ offset 4) (length bytes))
+    (error "Truncated f32 logits at byte %d" offset))
+  (let* ((bits (+ (aref bytes offset)
+                  (ash (aref bytes (+ offset 1)) 8)
+                  (ash (aref bytes (+ offset 2)) 16)
+                  (ash (aref bytes (+ offset 3)) 24)))
+         (sign (if (/= 0 (logand bits #x80000000)) -1.0 1.0))
+         (exponent (logand (ash bits -23) 255))
+         (fraction (logand bits #x7fffff)))
+    (when (= exponent 255) (error "Non-finite value in f32 logits"))
+    (* sign (if (= exponent 0)
+                (* fraction (expt 2.0 -149))
+              (* (+ 1.0 (/ fraction 8388608.0))
+                 (expt 2.0 (- exponent 127)))))))
+
+(defun nl-llm-cli--logit-row-values (row)
+  "Return ROW as a vector of numbers, decoding packed little-endian f32."
+  (cond
+   ((stringp row)
+    (unless (= (% (length row) 4) 0)
+      (error "f32 logits byte count is not divisible by four"))
+    (let ((count (/ (length row) 4)) (values nil) (index 0))
+      (while (< index count)
+        (push (nl-llm-cli--f32-le-at row (* index 4)) values)
+        (setq index (1+ index)))
+      (vconcat (nreverse values))))
+   ((vectorp row) row)
+   ((and (consp row) (numberp (car row))) (vconcat row))
+   (t (error "Unsupported logits row: %S" row))))
+
+(defun nl-llm-cli-log-softmax (row token-id)
+  "Return natural log probability of TOKEN-ID in logits ROW.
+
+ROW may be numbers or a packed little-endian f32 string. The stable
+log-sum-exp calculation is linear in vocabulary size."
+  (let* ((values (nl-llm-cli--logit-row-values row))
+         (length (length values))
+         (maximum nil)
+         (sum 0.0))
+    (unless (and (integerp token-id) (<= 0 token-id) (< token-id length))
+      (error "Token id %S outside logits vocabulary of size %d" token-id length))
+    (dotimes (index length)
+      (let ((value (aref values index)))
+        (setq maximum (if maximum (max maximum value) value))))
+    (dotimes (index length)
+      (setq sum (+ sum (exp (- (aref values index) maximum)))))
+    (- (aref values token-id) maximum (log sum))))
+
+(defun nl-llm-cli-perplexity (backend token-ids)
+  "Compute reference-style perplexity for TOKEN-IDS from BACKEND :logits.
+
+The backend returns one vocabulary row per input position. Position i scores
+token i+1, matching `tools/perplexity/perplexity.cpp'."
+  (let* ((rows (nl-llm-cli--call backend :logits token-ids))
+         (rows (if (vectorp rows) rows (vconcat rows)))
+         (ids (if (vectorp token-ids) token-ids (vconcat token-ids)))
+         (count (1- (length ids)))
+         (nll 0.0))
+    (when (< count 1) (error "Perplexity requires at least two token ids"))
+    (when (< (length rows) count) (error "Backend returned too few logits rows"))
+    (dotimes (position count)
+      (setq nll (- nll (nl-llm-cli-log-softmax
+                        (aref rows position) (aref ids (1+ position))))))
+    (list :perplexity (exp (/ nll count)) :tokens count :negative-log-likelihood nll)))
+
+(defun nl-llm-cli-score-continuation (backend prompt continuation)
+  "Return log likelihood and token count of CONTINUATION after PROMPT."
+  (let* ((prompt-ids (nl-llm-cli--call backend :tokenize prompt))
+         (continuation-ids (nl-llm-cli--call backend :tokenize continuation))
+         (ids (vconcat prompt-ids continuation-ids))
+         (rows (nl-llm-cli--call backend :logits ids))
+         (rows (if (vectorp rows) rows (vconcat rows)))
+         (first (max 0 (1- (length prompt-ids))))
+         (last (1- (length ids)))
+         (score 0.0))
+    (when (<= (length continuation-ids) 0)
+      (error "Continuation tokenizes to an empty sequence"))
+    (dotimes (index (- last first))
+      (let ((position (+ first index)))
+        (setq score (+ score (nl-llm-cli-log-softmax
+                              (aref rows position) (aref ids (1+ position)))))))
+    (list :log-likelihood score :tokens (length continuation-ids))))
+
+(defun nl-llm-cli-multiple-choice (backend prompt choices answer)
+  "Score CHOICES after PROMPT and return selected index and correctness."
+  (let ((scores nil) (index 0) (best-index nil) (best-score nil))
+    (dolist (choice choices)
+      (let* ((score (nl-llm-cli-score-continuation backend prompt choice))
+             (value (plist-get score :log-likelihood)))
+        (push score scores)
+        (when (or (null best-score) (> value best-score))
+          (setq best-score value best-index index))
+        (setq index (1+ index))))
+    (list :selected best-index :correct (equal best-index answer)
+          :scores (nreverse scores))))
+
+(defun nl-llm-cli-hellaswag (backend prompt endings answer)
+  "Score HellaSwag ENDINGS using the reference continuation likelihood rule."
+  (append (list :task 'hellaswag)
+          (nl-llm-cli-multiple-choice backend prompt endings answer)))
+
+(defun nl-llm-cli-winogrande (backend prompt choices answer)
+  "Score WinoGrande CHOICES using continuation likelihood."
+  (append (list :task 'winogrande)
+          (nl-llm-cli-multiple-choice backend prompt choices answer)))
+
+(defun nl-llm-cli-kl-divergence (base-row test-row)
+  "Return KL(base || test) for two logit rows."
+  (let* ((base (nl-llm-cli--logit-row-values base-row))
+         (test (nl-llm-cli--logit-row-values test-row))
+         (length (length base))
+         (base-max nil) (test-max nil)
+         (base-sum 0.0) (test-sum 0.0) (result 0.0))
+    (unless (= length (length test)) (error "KL rows have different vocabularies"))
+    (when (= length 0) (error "KL rows are empty"))
+    (dotimes (index length)
+      (setq base-max (if base-max (max base-max (aref base index)) (aref base index))
+            test-max (if test-max (max test-max (aref test index)) (aref test index))))
+    (dotimes (index length)
+      (setq base-sum (+ base-sum (exp (- (aref base index) base-max)))
+            test-sum (+ test-sum (exp (- (aref test index) test-max)))))
+    (let ((base-log-z (+ base-max (log base-sum)))
+          (test-log-z (+ test-max (log test-sum))))
+      (dotimes (index length)
+        (let* ((log-p (- (aref base index) base-log-z))
+               (p (exp log-p))
+               (log-q (- (aref test index) test-log-z)))
+          (setq result (+ result (* p (- log-p log-q)))))))
+    result))
+
+(defun nl-llm-cli-bench-matrix (dimensions)
+  "Expand DIMENSIONS into a Cartesian list of parameter plists.
+
+DIMENSIONS is a plist from parameter keys to lists of values."
+  (let ((rows (list nil)))
+    (while dimensions
+      (let ((key (pop dimensions))
+            (values (pop dimensions))
+            (next nil))
+        (unless values (error "Benchmark dimension %s has no values" key))
+        (dolist (row rows)
+          (dolist (value values)
+            (push (plist-put (copy-sequence row) key value) next)))
+        (setq rows (nreverse next))))
+    rows))
+
+(defun nl-llm-cli--bench-keys (row)
+  "Return plist keys in ROW order."
+  (let ((rest row) keys)
+    (while rest (push (pop rest) keys) (pop rest))
+    (nreverse keys)))
+
+(defun nl-llm-cli--json-quote (text)
+  "Return TEXT as a JSON string literal."
+  (let ((index 0) (length (length text)) pieces)
+    (while (< index length)
+      (let ((char (aref text index)))
+        (push (cond ((= char ?\") "\\\"")
+                    ((= char ?\\) "\\\\")
+                    ((= char ?\n) "\\n")
+                    ((= char ?\r) "\\r")
+                    ((= char ?\t) "\\t")
+                    ((< char 32) (format "\\u%04x" char))
+                    (t (char-to-string char))) pieces))
+      (setq index (1+ index)))
+    (concat "\"" (apply #'concat (nreverse pieces)) "\"")))
+
+(defun nl-llm-cli--json-value (value)
+  "Return VALUE as a JSON scalar."
+  (cond ((stringp value) (nl-llm-cli--json-quote value))
+        ((numberp value) (number-to-string value))
+        ((eq value t) "true")
+        ((null value) "null")
+        (t (nl-llm-cli--json-quote (format "%s" value)))))
+
+(defun nl-llm-cli--bench-json-row (row keys)
+  "Render ROW as one JSON object using KEYS."
+  (concat "{"
+          (mapconcat (lambda (key)
+                       (concat (nl-llm-cli--json-quote
+                                (substring (symbol-name key) 1))
+                               ":" (nl-llm-cli--json-value (plist-get row key))))
+                     keys ",")
+          "}"))
+
+(defun nl-llm-cli--csv-cell (value)
+  "Quote VALUE as a CSV string cell."
+  (concat "\"" (replace-regexp-in-string "\"" "\"\""
+                                           (format "%s" (or value ""))) "\""))
+
+(defun nl-llm-cli--sql-value (value)
+  "Render VALUE as a SQL literal."
+  (cond ((null value) "NULL")
+        ((numberp value) (number-to-string value))
+        ((eq value t) "TRUE")
+        (t (concat "'" (replace-regexp-in-string "'" "''" (format "%s" value)) "'"))))
+
+(defun nl-llm-cli-bench-format (rows format)
+  "Format benchmark ROWS as md, csv, json, jsonl, or sql."
+  (unless rows (error "No benchmark rows"))
+  (let* ((keys (nl-llm-cli--bench-keys (car rows)))
+         (names (mapcar (lambda (key) (substring (symbol-name key) 1)) keys))
+         (rendered (mapcar (lambda (row) (nl-llm-cli--bench-json-row row keys)) rows)))
+    (pcase format
+      ('json (concat "[" (mapconcat #'identity rendered ",") "]\n"))
+      ('jsonl (concat (mapconcat #'identity rendered "\n") "\n"))
+      ('csv (concat (mapconcat #'nl-llm-cli--csv-cell names ",") "\n"
+                    (mapconcat
+                     (lambda (row)
+                       (mapconcat (lambda (key)
+                                    (nl-llm-cli--csv-cell (plist-get row key)))
+                                  keys ",")) rows "\n") "\n"))
+      ('md (concat "| " (mapconcat #'identity names " | ") " |\n|"
+                   (mapconcat (lambda (_key) "---") keys "|") "|\n"
+                   (mapconcat
+                    (lambda (row)
+                      (concat "| "
+                              (mapconcat (lambda (key)
+                                           (format "%s" (or (plist-get row key) "")))
+                                         keys " | ") " |")) rows "\n") "\n"))
+      ('sql (concat
+             (mapconcat
+              (lambda (row)
+                (format "INSERT INTO benchmark (%s) VALUES (%s);"
+                        (mapconcat (lambda (name) (concat "\"" name "\"")) names ",")
+                        (mapconcat (lambda (key)
+                                     (nl-llm-cli--sql-value (plist-get row key)))
+                                   keys ","))) rows "\n") "\n"))
+      (_ (error "Unsupported benchmark format: %S" format)))))
+
+(defun nl-llm-cli-bench-run (backend prompt dimensions &optional iterations)
+  "Run PROMPT over BACKEND for every DIMENSIONS combination.
+
+ITERATIONS defaults to one. Each result plist includes model name, prompt and
+generated token counts, mean milliseconds, and generated tokens per second."
+  (let ((count (or iterations 1)) rows)
+    (when (< count 1) (error "Benchmark iteration count must be positive"))
+    (dolist (parameters (nl-llm-cli-bench-matrix dimensions) (nreverse rows))
+      (let ((start (float-time)) (generated 0))
+        (dotimes (_iteration count)
+          (setq generated
+                (length (plist-get (nl-llm-cli-complete backend prompt parameters)
+                                   :token-ids))))
+        (let* ((elapsed (- (float-time) start))
+               (model (nl-llm-cli--call backend :model-info))
+               (name (if (listp model) (plist-get model :name) model)))
+          (push (append (list :model (or name "unknown")
+                              :prompt-tokens (length
+                                              (nl-llm-cli--call backend :tokenize prompt))
+                              :generation-tokens generated
+                              :iterations count
+                              :mean-ms (* 1000.0 (/ elapsed count))
+                              :tokens-per-second
+                              (if (> elapsed 0)
+                                  (/ (* generated count) elapsed) 0.0))
+                        parameters)
+                rows))))))
+
 (provide 'nl-llm-cli)
 ;;; nl-llm-cli.el ends here

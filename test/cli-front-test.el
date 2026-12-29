@@ -5,6 +5,9 @@
 (load (expand-file-name "../lisp/nl-llm-cli.el"
                         (file-name-directory (or load-file-name buffer-file-name
                                                  default-directory))) nil t)
+(load (expand-file-name "../tools/llm.el"
+                        (file-name-directory (or load-file-name buffer-file-name
+                                                 default-directory))) nil t)
 
 (defvar nl-llm-cli-front--failures 0)
 
@@ -16,6 +19,21 @@
 (defun nl-llm-cli-front--read-file (path)
   "Read the test file at PATH."
   (with-temp-buffer (insert-file-contents path) (buffer-string)))
+
+(defun nl-llm-cli-front--logit-backend ()
+  "Return a deterministic two-token backend for evaluation tests."
+  (list :model-info (lambda () '(:name "two-token"))
+        :tokenize (lambda (text) (mapcar (lambda (char) (if (= char ?b) 1 0))
+                                         (string-to-list text)))
+        :detokenize (lambda (ids) (mapconcat (lambda (id) (if (= id 1) "b" "a"))
+                                             ids ""))
+        :render (lambda (messages) (mapconcat (lambda (m) (plist-get m :content))
+                                              messages "\n"))
+        :generate (lambda (_ids _params callback)
+                    (funcall callback 0) '(:stop-reason "eos"))
+        :logits (lambda (ids)
+                  (vconcat (mapcar (lambda (_id) [2.0 0.0]) ids)))
+        :embed (lambda (_text) "")))
 
 (defun nl-llm-cli-front--backend ()
   "Return a deterministic backend that emits fixed assistant text."
@@ -115,6 +133,62 @@
     (delete-file prompt-file)
     (delete-file log-file)))
 
+(let* ((backend (nl-llm-cli-front--logit-backend))
+       (ppl (nl-llm-cli-perplexity backend '(0 1)))
+       (choice (nl-llm-cli-multiple-choice backend "p" '("a" "b") 0))
+       (hello (nl-llm-cli-hellaswag backend "p" '("a" "b") 0))
+       (wino (nl-llm-cli-winogrande backend "p" '("a" "b") 0))
+       (kld (nl-llm-cli-kl-divergence [0.6931471805599453 0.0]
+                                      [0.0 0.6931471805599453]))
+       (log-z (+ 0.6931471805599453
+                 (log (+ 1.0 (exp -0.6931471805599453)))))
+       (log-p0 (- 0.6931471805599453 log-z))
+       (log-p1 (- 0.0 log-z))
+       (log-q0 (- 0.0 log-z))
+       (log-q1 (- 0.6931471805599453 log-z))
+       (expected-kld (+ (* (exp log-p0) (- log-p0 log-q0))
+                        (* (exp log-p1) (- log-p1 log-q1)))))
+  (nl-llm-cli-front--check "reference perplexity formula" (= (plist-get ppl :perplexity)
+                                                              (exp (- (nl-llm-cli-log-softmax
+                                                                       [2.0 0.0] 1)))))
+  (nl-llm-cli-front--check "multiple choice continuation score"
+                           (and (plist-get choice :correct)
+                                (= (plist-get choice :selected) 0)))
+  (nl-llm-cli-front--check "HellaSwag and WinoGrande wrappers"
+                           (and (eq (plist-get hello :task) 'hellaswag)
+                                (eq (plist-get wino :task) 'winogrande)))
+  (nl-llm-cli-front--check "KL reference direction" (= kld expected-kld))
+  (nl-llm-cli-front--check "little-endian f32 decoding"
+                           (= (nl-llm-cli--f32-le-at (unibyte-string 0 0 128 63) 0)
+                              1.0)))
+
+(let* ((matrix (nl-llm-cli-bench-matrix '(:threads (1 2) :ctx-size (64 128))))
+       (rows '((:model "tiny" :tokens 2) (:model "wide" :tokens 3))))
+  (nl-llm-cli-front--check "benchmark parameter Cartesian product"
+                           (and (= (length matrix) 4)
+                                (equal (car matrix) '(:threads 1 :ctx-size 64))
+                                (equal (car (last matrix))
+                                       '(:threads 2 :ctx-size 128))))
+  (nl-llm-cli-front--check "benchmark output format set"
+                           (and (string-match-p "^| model | tokens |"
+                                                (nl-llm-cli-bench-format rows 'md))
+                                (string-prefix-p "\"model\",\"tokens\"\n"
+                                                 (nl-llm-cli-bench-format rows 'csv))
+                                (string-prefix-p "[{\"model\":\"tiny\""
+                                                 (nl-llm-cli-bench-format rows 'json))
+                                (string-prefix-p "{\"model\":\"tiny\""
+                                                 (nl-llm-cli-bench-format rows 'jsonl))
+                                (string-match-p "INSERT INTO benchmark"
+                                                (nl-llm-cli-bench-format rows 'sql)))))
+
+(let* ((backend (nl-llm-cli-front--backend))
+       (rows (nl-llm-cli-bench-run backend "prompt" '(:threads (1 2)) 2)))
+  (nl-llm-cli-front--check "benchmark runs parameter matrix"
+                           (and (= (length rows) 2)
+                                (equal (plist-get (car rows) :model) "deterministic")
+                                (= (plist-get (car rows) :iterations) 2)
+                                (numberp (plist-get (car rows) :tokens-per-second)))))
+
 (let* ((backend (nl-llm-cli-front--backend))
        (inputs (list "hello" "/exit"))
        (outputs nil)
@@ -126,5 +200,13 @@
                            (and (= (length (nl-llm-cli-session-messages session)) 2)
                                 (= (length outputs) 1))))
 
+(let ((output ""))
+  (nl-llm-cli-front--check "tool dispatch help without a model"
+                           (and (eq (nl-llm-cli-main nil '("--help")
+                                                     (lambda (text) (setq output text)))
+                                    :help)
+                                (equal output (nl-llm-args-help)))))
+
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=12 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=21 failures=%d\n" nl-llm-cli-front--failures))
