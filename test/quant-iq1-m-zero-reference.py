@@ -42,7 +42,9 @@ with tempfile.TemporaryDirectory(prefix="nl-iq1-m-zero-") as directory:
             f"(expected (with-temp-buffer (set-buffer-multibyte nil) "
             f"(insert-file-contents-literally {json.dumps(str(expected_path))}) (buffer-string))) "
             f"(actual (nl-llm-ggml-encode 'iq1_m (nl-llm-ggml-decode 'f32 raw 256) {wexpr}))) "
-            f"(unless (string= actual expected) (error \"IQ1_M {mode} zero row differs\")))")
+            f"(unless (string= actual expected) "
+            f"(error \"IQ1_M {mode} zero row differs actual=%S expected=%S\" "
+            f"(string-to-list actual) (string-to-list expected))))")
     forms.append('(princ "IQ1_M zero-row PASS plain+weighted\\n")')
     script = temp / "iq1-m.el"
     script.write_text("\n".join(forms) + "\n")

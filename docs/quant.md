@@ -165,8 +165,10 @@ that adapter.
 - IQ1_M has its first exact case: an all-zero 256-value row produces the same
   56 bytes as b13726, both without weights and with an all-one importance
   vector. `test/quant-iq1-m-zero-reference.py` checks both modes on Emacs and
-  NeLisp from shared raw f32 input. Nonzero IQ1_M rows remain open; the current
-  Lisp encoder reports `IQ1_M nonzero encoding is not implemented yet`.
+  NeLisp from shared raw f32 input. Nonzero IQ1_M remains open: the broad
+  raw-f32 test `test/quant-iq1-m-reference.py` names the first missing case as
+  seed 11, one 256-value Gaussian row, plain mode. The current Lisp entry
+  reports `IQ1_M nonzero encoding is not implemented yet` for that input.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.

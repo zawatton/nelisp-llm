@@ -646,6 +646,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-s-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-s-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-m-zero-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-m-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-zero-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-uniform-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-0-imatrix-reference.py
@@ -687,6 +688,7 @@ test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-s-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-s-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-m-zero-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-m-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-zero-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq2-xs-uniform-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-0-imatrix-reference.py
