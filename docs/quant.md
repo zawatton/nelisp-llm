@@ -135,23 +135,20 @@ that adapter.
   five weight patterns. It currently fails at seed 7851, one block, uniform
   values, unit weights, byte 4 (got 255, expected 239), in the packed block
   scales. The test is `test/quant-q3-imatrix-reference.py`.
-- Q5_K importance-matrix encoding and C reference support are ported. Its
-  shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
-  five weight patterns. After correcting the 32-value helper length, it first
-  fails at seed 7851, five blocks, ramp values, random positive weights, byte
-  178 (got 226, expected 214), in the second block's header. The test is `test/quant-q5-imatrix-reference.py`.
+- Q5_K importance-matrix encoding now passes its shared-raw-f32 test on both
+  runtimes: six seeds, five row sizes, six value shapes, and five weight
+  patterns. This pass followed the float32 arithmetic correction in the shared
+  weighted fitting helper.
 - Q4_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. After correcting the 32-value helper length, it first
   fails at seed 7851, three blocks, sparse values, random positive weights,
   byte 17 (got 107, expected 111), in packed quantized values. The test is
   `test/quant-q4-imatrix-reference.py`.
-- Q2_K importance-matrix encoding is ported, and `test/quant-q2-imatrix-reference.py`
-  compares the exact shared raw-f32 values against b13726 across varied shapes,
-  distributions, and weights. After correcting float32 product grouping, it first fails on Emacs at seed
-  7851, five blocks, ramp inputs, random positive weights, byte 248 (got 133,
-  expected 134); the NeLisp comparison is not reached. The difference is in a
-  packed group scale/min field. This exact failure remains reproducible in the test.
+- Q2_K importance-matrix encoding now passes its shared-raw-f32 test on both
+  runtimes: six seeds, five row sizes, six value shapes, and five weight
+  patterns. This pass followed the float32 arithmetic correction in the shared
+  weighted fitting helper.
 - Encoders for remaining IQ kinds and other importance matrix paths remain open,
   along with quantize tensor mixes, command-line overrides, and imatrix
   parsing/merge/statistics.
