@@ -97,10 +97,12 @@ taking precedence. Numeric validation supports integer `N`, float `F`/`P`, the
 interval. Boolean environment values use the reference spellings `0`, `1`,
 `true`, `false`, `on`, `off`, `enabled`, and `disabled`. Generated enum syntax
 is checked for finite values advertised in syntax/help and in selected
-handlers, including cache types, NUMA modes, flash attention, color, reasoning,
-speculative sampling, and speculative type lists. File-taking handlers check
-readability; inline JSON schemas are parsed, and JSON schema files are read and
-parsed. The logit-bias validator preserves captured fields while validating
+handlers, including cache types, NUMA modes, registered device names, compiled
+buffer types, flash attention, color, reasoning, speculative sampling, and
+speculative type lists. File-taking handlers check readability; inline JSON
+schemas are parsed, and JSON schema files are read and parsed. The
+`--system-prompt-file` handler loads the file contents and removes one final
+line feed, matching its b13726 callback. The logit-bias validator preserves captured fields while validating
 its integer-token and float-bias components. Other per-option constraints
 remain unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`

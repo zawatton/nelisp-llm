@@ -214,6 +214,22 @@ def reference_max_devices():
     return int(match.group(1))
 
 
+def reference_value_transforms():
+    """Read handler transformations that replace an input with file content."""
+    source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
+    starts = [match.start() for match in re.finditer(r"add_opt\(common_arg\(", source)]
+    result = {}
+    for index, start in enumerate(starts):
+        block = source[start:starts[index + 1] if index + 1 < len(starts) else len(source)]
+        names_match = re.search(
+            r"common_arg\s*\(\s*(?:(?://[^\n]*(?:\n|$)|/\*.*?\*/)\s*)*\{([^}]*)\}",
+            block, re.S)
+        if names_match and "params.system_prompt = read_file(value)" in block:
+            for name in re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1)):
+                result[name] = "system-prompt-file"
+    return result
+
+
 def reference_parameter_names():
     """Read single-field handler targets from the pinned common/arg.cpp."""
     source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
@@ -407,6 +423,7 @@ def main():
     tensor_buffer_types = reference_tensor_buffer_types(args.ref)
     rpc_supported = reference_rpc_supported(args.ref)
     max_devices = reference_max_devices()
+    value_transforms = reference_value_transforms()
     parameter_names = reference_parameter_names()
     value_ranges = reference_value_ranges()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
@@ -444,6 +461,8 @@ def main():
                              if name in numeric_kinds), None)
         validator = next((custom_validators[name] for name in names
                           if name in custom_validators), None)
+        value_transform = next((value_transforms[name] for name in names
+                                if name in value_transforms), None)
         if validator == "rpc-capability" and not rpc_supported:
             validator = "unsupported-rpc"
         names_lisp = " ".join(lisp_string(name) for name in names)
@@ -543,6 +562,7 @@ def main():
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
             f":numeric-kind {lisp_string(numeric_kind) if numeric_kind else 'nil'} "
             f":validator {lisp_string(validator) if validator else 'nil'} "
+            f":value-transform {lisp_string(value_transform) if value_transform else 'nil'} "
             f":positive-value {'nil' if inverted or (positive and parameter.startswith('no_')) else 't'} "
             f":takes-value {'t' if value_hint else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
@@ -822,13 +842,23 @@ def main():
     (when (and (equal (plist-get row :validator) "cpu-mask")
                (not (nl-llm-args--cpu-mask-valid-p value)))
       (user-error "Invalid CPU mask for %s: %s" label value))
-    (if (and allowed (member "auto" allowed)
-             (member "on" allowed) (member "off" allowed))
-        (cond ((member value '("enabled" "true" "1")) "on")
-              ((member value '("disabled" "false" "0")) "off")
-              ((equal value "-1") "auto")
-              (t value))
-      value)))
+    (let ((validated
+           (if (and allowed (member "auto" allowed)
+                    (member "on" allowed) (member "off" allowed))
+               (cond ((member value '("enabled" "true" "1")) "on")
+                     ((member value '("disabled" "false" "0")) "off")
+                     ((equal value "-1") "auto")
+                     (t value))
+             value)))
+      (if (equal (plist-get row :value-transform) "system-prompt-file")
+          (with-temp-buffer
+            (insert-file-contents validated)
+            (let ((content (buffer-string)))
+              (if (and (> (length content) 0)
+                       (= (aref content (1- (length content))) ?\n))
+                  (substring content 0 -1)
+                content)))
+        validated))))
 '''.splitlines()
     environment_source = [
         "(defun nl-llm-args--environment-value (row value)",

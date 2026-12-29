@@ -410,7 +410,10 @@
                                         '("--system-prompt-file"
                                           "test/fixtures/llama-cli-help.txt"))
                                        :system_prompt)
-                                      "test/fixtures/llama-cli-help.txt")
+                                      (substring
+                                       (nl-llm-cli-test--read
+                                        "test/fixtures/llama-cli-help.txt")
+                                       0 -1))
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse

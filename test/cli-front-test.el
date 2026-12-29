@@ -752,6 +752,30 @@
                                              "from file")))
         (delete-file prompt-file))))
 
+(let* ((backend (nl-llm-cli-front--backend))
+       (system-file (make-temp-file "nl-llm-cli-main-system-"))
+       (session nil)
+       (rendered nil))
+  (unwind-protect
+      (progn
+        (let ((coding-system-for-write 'utf-8-unix))
+          (write-region "system file\n" nil system-file nil 'silent))
+        (setq session
+              (nl-llm-cli-main backend
+                              (list "--system-prompt-file" system-file
+                                    "--prompt" "hello")
+                              (lambda (_text) nil))
+              rendered (funcall (plist-get backend :last-messages)))
+        (nl-llm-cli-front--check "CLI system prompt file loads its content"
+                                 (and (equal (plist-get (car rendered) :role)
+                                             "system")
+                                      (equal (plist-get (car rendered) :content)
+                                             "system file")
+                                      (= (length
+                                          (nl-llm-cli-session-messages session))
+                                         3)))
+        (delete-file system-file))))
+
 (let ((calls nil)
       (response '((choices . (((message . ((content . "ok")))
                                (finish_reason . "stop"))))
