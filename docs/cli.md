@@ -501,7 +501,7 @@ truncation, odd code payloads, empty rows, and mismatched vocabulary sizes.
 | 15 | `--cpu-range` | present | present | range value hint |
 | 16 | `--cpu-strict` | present | present | boolean domain |
 | 17 | `--prio` | present | present | enumerated priority |
-| 18 | `--poll` | present | present | bounded integer domain |
+| 18 | `--poll` | present | present | 0..100 help hint; parser accepts any integer |
 | 19 | `-Cb` | present | present | batch mask alias |
 | 20 | `--cpu-mask-batch` | present | present | batch mask default |
 | 21 | `-Crb` | present | present | batch range alias |
