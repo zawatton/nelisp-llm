@@ -90,6 +90,13 @@ that adapter.
   101, 65537, 987654321), 7 varied 256-float blocks per seed, both runtimes.
   Q4_0 also passed 1,000 varied blocks on seed 657520. This does not establish
   coverage for the other formats.
+- A cross-type raw-f32 preflight (`test/quant-encode-random-reference.py`)
+  ran 22 encoder types over seeds 1, 7, 33, 4099, and 2581, with 2, 8, 1, 8,
+  and 8 generated 256-float blocks respectively. 101 type/seed comparisons
+  passed on both Emacs and NeLisp. The nine failing comparisons were IQ4_NL
+  and IQ4_XS; those failures stopped at Emacs, so the corresponding NeLisp
+  cases were not reached. The generator uses seven value patterns and a
+  per-block scale sampled from 1e-6 to 1e3.
 - The encoder harness reports aggregate differential throughput in MiB/s for
   each runtime, counting one full input traversal per tested type; the number
   includes Lisp startup and reference byte comparison.
@@ -109,12 +116,12 @@ that adapter.
 - Q8_1 has no `to_float` callback in the b13726 `ggml_type_traits` table; its
   `d * qs` block interpretation is checked by the C adapter. Q8_K is checked
   against its public `dequantize_row_q8_K` function.
-- IQ4_NL encoding matches ordinary varied blocks, but the broad generator hits
-  an all-zero 32-value block at `seed=657520`, output block 78. The b13726
-  `quantize_row_iq4_nl_impl` skips that subgroup without initializing its lane
-  buffer `L`, then writes those indeterminate bytes. The C reference returned
-  `0x88` at byte 2 while Lisp emitted `0x00`; the source has no deterministic
-  byte output for this case.
+- IQ4_NL and IQ4_XS encoder comparisons still fail on varied inputs. The broad
+  cross-type run has IQ4_NL failures on all five seeds and IQ4_XS failures on
+  four seeds (1, 7, 4099, and 2581). For example, IQ4_NL seed 1 fails at block
+  0, byte 9 (got 33, expected 49); IQ4_XS seed 1 fails at block 0, byte 4
+  (got 183, expected 243). `test/quant-encode-random-reference.py` runs these
+  cases with shared raw little-endian f32 inputs and reports the block bytes.
 - Q2_K's fitted group helper had candidate evaluation nested in its per-value
   accumulation loop. Moving it to the loop boundary fixed the fitted minimum
   mismatch. The final quantization also preserves the fitted codes when a
