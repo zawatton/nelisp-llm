@@ -86,6 +86,18 @@
                                          (:penalty-present . :presence-penalty))))
                             key)))
         (setq p (plist-put p canonical value))))
+    (dolist (key '(:top-p :min-p :typical-p :temperature
+                   :dynamic-temperature-range :dynamic-temperature-exponent
+                   :repeat-penalty :frequency-penalty :presence-penalty
+                   :top-n-sigma :xtc-probability :xtc-threshold
+                   :adaptive-target :adaptive-decay :mirostat-tau :mirostat-eta
+                   :dry-multiplier :dry-base))
+      (setq p (plist-put p key (nl-llm-sampler--f32-round (plist-get p key)))))
+    (setq p (plist-put p :logit-bias
+                       (mapcar (lambda (bias)
+                                 (cons (car bias)
+                                       (nl-llm-sampler--f32-round (cdr bias))))
+                               (plist-get p :logit-bias))))
     (setq p (plist-put p :adaptive-decay
                        (max 0.0 (min 0.99 (plist-get p :adaptive-decay)))))
     (when (> (plist-get p :dry-multiplier) 0.0)
@@ -118,9 +130,13 @@
                               :xtc-rng (nl-llm-sampler--mt-seed seed)
                               :adaptive-rng (nl-llm-sampler--mt-seed seed)
                               :mirostat-rng (nl-llm-sampler--mt-seed seed)
-                              :adaptive-weighted (/ (plist-get p :adaptive-target)
-                                                    (- 1.0 (plist-get p :adaptive-decay)))
-                              :adaptive-total (/ 1.0 (- 1.0 (plist-get p :adaptive-decay)))
+                              :adaptive-weighted (nl-llm-sampler--f32-round
+                                                  (/ (plist-get p :adaptive-target)
+                                                     (nl-llm-sampler--f32-round
+                                                      (- 1.0 (plist-get p :adaptive-decay)))))
+                              :adaptive-total (nl-llm-sampler--f32-round
+                                               (/ 1.0 (nl-llm-sampler--f32-round
+                                                      (- 1.0 (plist-get p :adaptive-decay)))))
                               :adaptive-pending-id nil :adaptive-pending-index nil
                               :mirostat-mu (* 2.0 (plist-get p :mirostat-tau))
                               :reasoning-state 'idle
@@ -141,7 +157,7 @@
           (setq i (1+ i)))
         v)
     (unless (vectorp logits) (signal 'wrong-type-argument (list 'vectorp logits)))
-    logits))
+    (vconcat (mapcar #'nl-llm-sampler--f32-round (append logits nil)))))
 
 (defun nl-llm-sampler--f32 (bits)
   "Convert IEEE-754 single precision BITS to an Elisp float."
@@ -813,7 +829,6 @@
   (let* ((params (nl-llm-sampler-params sampler))
          (mirostat (plist-get params :mirostat))
          (pairs (unless (> mirostat 0) (nl-llm-sampler--prepare sampler logits)))
-         (temp (plist-get params :temperature))
          (adaptive (member "adaptive-p" (plist-get (nl-llm-sampler-params sampler) :samplers)))
          (forced (and (eq (nl-llm-sampler-reasoning-state sampler) 'forcing)
                       (nth (nl-llm-sampler-reasoning-force-pos sampler)
@@ -838,18 +853,30 @@
          (target (plist-get p :adaptive-target))
          (original (nl-llm-sampler--probabilities pairs))
          (adapted (if (< target 0.0) target
-                    (max 0.0 (min 1.0
-                                 (- (* 2.0 target)
-                                    (/ (nl-llm-sampler-adaptive-weighted sampler)
-                                       (nl-llm-sampler-adaptive-total sampler)))))))
+                    (nl-llm-sampler--f32-round
+                     (max 0.0 (min 1.0
+                                  (nl-llm-sampler--f32-round
+                                   (- (nl-llm-sampler--f32-round (* 2.0 target))
+                                      (nl-llm-sampler--f32-round
+                                       (/ (nl-llm-sampler-adaptive-weighted sampler)
+                                          (nl-llm-sampler-adaptive-total sampler))))))))))
          (sample-pairs pairs)
          (selected-index 0))
     (setf (nl-llm-sampler-adaptive-original-probs sampler) (mapcar #'car original))
     (when (>= target 0.0)
       (setq sample-pairs
             (cl-loop for x in pairs for prob in original
-                     for distance = (/ (abs (- (car prob) adapted)) 0.3)
-                     for score = (- 5.0 (/ (* 10.0 distance distance) (+ 1.0 distance)))
+                     for distance = (nl-llm-sampler--f32-round
+                                     (* (nl-llm-sampler--f32-round
+                                         (abs (nl-llm-sampler--f32-round
+                                               (- (car prob) adapted))))
+                                        (nl-llm-sampler--f32-round (/ 1.0 0.3))))
+                     for scaled = (nl-llm-sampler--f32-round (* 10.0 distance))
+                     for numerator = (nl-llm-sampler--f32-round (* scaled distance))
+                     for quotient = (nl-llm-sampler--f32-round
+                                     (/ numerator
+                                        (nl-llm-sampler--f32-round (+ 1.0 distance))))
+                     for score = (nl-llm-sampler--f32-round (- 5.0 quotient))
                      collect (cons score (cdr x)))))
     (let* ((ps (nl-llm-sampler--probabilities sample-pairs))
            (r (nl-llm-sampler--uniform-from-state (nl-llm-sampler-adaptive-rng sampler)))
@@ -879,34 +906,58 @@
                                     (and (plist-get p :grammar-mask)
                                          (not (funcall (plist-get p :grammar-mask) id))))
                          collect (let* ((bias (assoc id (plist-get p :logit-bias)))
-                                        (score (+ value (if bias (cdr bias) 0.0))))
-                                   (cons (if (> temp 0.0)
-                                             (nl-llm-sampler--f32-round (/ score temp))
-                                           score) id))))
+                                        (score (nl-llm-sampler--f32-round
+                                                (+ value (if bias (cdr bias) 0.0)))))
+                                   (cons score id))))
+         (pairs (if (<= temp 0.0)
+                    (let ((best (car pairs)) (rest (cdr pairs)))
+                      (dolist (pair rest)
+                        (when (> (car pair) (car best)) (setq best pair)))
+                      (mapcar (lambda (pair)
+                                (cons (if (= (cdr pair) (cdr best)) 0.0 -1.0e+INF)
+                                      (cdr pair))) pairs))
+                  (mapcar (lambda (pair)
+                            (cons (nl-llm-sampler--f32-round (/ (car pair) temp))
+                                  (cdr pair))) pairs)))
          (pairs (append (nl-llm-sampler--std-partial-sort pairs (length pairs)) nil))
          (probs (nl-llm-sampler--softmax-f32 pairs))
          (mu (nl-llm-sampler-mirostat-mu sampler)))
     (when (= version 1)
       (let ((sum-tibi 0.0) (sum-ti2 0.0) (m (plist-get p :mirostat-m)) (i 0))
         (while (and (< i (1- m)) (< i (1- (length probs))))
-          (let* ((ti (log (/ (+ i 2.0) (+ i 1.0))))
-                 (bi (log (/ (car (nth i probs)) (car (nth (1+ i) probs))))))
-            (setq sum-tibi (+ sum-tibi (* ti bi))
-                  sum-ti2 (+ sum-ti2 (* ti ti))))
+          (let* ((ti-ratio (nl-llm-sampler--f32-round
+                            (/ (float (+ i 2)) (float (+ i 1)))))
+                 (ti (nl-llm-sampler--f32-round (log ti-ratio)))
+                 (bi-ratio (nl-llm-sampler--f32-round
+                            (/ (car (nth i probs)) (car (nth (1+ i) probs)))))
+                 (bi (nl-llm-sampler--f32-round (log bi-ratio))))
+            (setq sum-tibi
+                  (nl-llm-sampler--f32-round
+                   (+ sum-tibi (nl-llm-sampler--f32-round (* ti bi))))
+                  sum-ti2
+                  (nl-llm-sampler--f32-round
+                   (+ sum-ti2 (nl-llm-sampler--f32-round (* ti ti))))))
           (setq i (1+ i)))
-        (let* ((s-hat (if (= sum-ti2 0.0) 1.0 (/ sum-tibi sum-ti2)))
-               (epsilon (- s-hat 1.0))
-               (base (/ (* epsilon (expt 2.0 mu))
-                        (- 1.0 (expt (float (max 1 (length (nl-llm-sampler--logits logits)))) (- epsilon)))))
-               (k (if (and (> s-hat 0.0) (> base 0.0))
-                      (truncate (expt base (/ 1.0 s-hat))) 1)))
+        (let* ((s-hat (nl-llm-sampler--f32-round (/ sum-tibi sum-ti2)))
+               (epsilon (nl-llm-sampler--f32-round (- s-hat 1.0)))
+               (pow-mu (nl-llm-sampler--f32-round (expt 2.0 mu)))
+               (pow-vocab (nl-llm-sampler--f32-round
+                           (expt (float (max 1 (length values)))
+                                 (nl-llm-sampler--f32-round (- epsilon)))))
+               (denom (nl-llm-sampler--f32-round (- 1.0 pow-vocab)))
+               (numerator (nl-llm-sampler--f32-round (* epsilon pow-mu)))
+               (base (nl-llm-sampler--f32-round (/ numerator denom)))
+               (power (nl-llm-sampler--f32-round (/ 1.0 s-hat)))
+               (k-value (nl-llm-sampler--f32-round (expt base power)))
+               (k (if (and (= k-value k-value) (> s-hat 0.0) (> base 0.0))
+                      (truncate k-value) 1)))
           (setq pairs (append (nl-llm-sampler--std-partial-sort pairs (max k 1)) nil)
                 probs (nl-llm-sampler--softmax-f32 pairs)))))
     (when (= version 2)
       (let ((kept nil) (ps probs) (candidate-pairs pairs))
         (while (and ps candidate-pairs
                     (<= (nl-llm-sampler--f32-round
-                         (/ (- (log (max (caar ps) 1.0e-300))) (log 2.0))) mu))
+                         (- (log (max (caar ps) 1.0e-300) 2.0))) mu))
           (push (car candidate-pairs) kept)
           (setq ps (cdr ps) candidate-pairs (cdr candidate-pairs)))
         (setq pairs (or (nreverse kept) (list (car pairs)))
@@ -915,9 +966,11 @@
            (id (cdr (nth i pairs)))
            (prob (car (nth i probs)))
            (surprise (nl-llm-sampler--f32-round
-                      (/ (- (log (max prob 1.0e-300))) (log 2.0)))))
+                      (- (log (max prob 1.0e-300) 2.0)))))
         (setf (nl-llm-sampler-mirostat-mu sampler)
-              (nl-llm-sampler--f32-round (- mu (* eta (- surprise tau)))))
+              (nl-llm-sampler--f32-round
+               (- mu (nl-llm-sampler--f32-round
+                      (* eta (nl-llm-sampler--f32-round (- surprise tau)))))))
         id)))
 
 ;;;###autoload
@@ -1019,9 +1072,13 @@
            (decay (plist-get (nl-llm-sampler-params sampler) :adaptive-decay)))
       (when prob
         (setf (nl-llm-sampler-adaptive-weighted sampler)
-              (+ prob (* decay (nl-llm-sampler-adaptive-weighted sampler)))
+              (nl-llm-sampler--f32-round
+               (+ prob (nl-llm-sampler--f32-round
+                        (* decay (nl-llm-sampler-adaptive-weighted sampler)))))
               (nl-llm-sampler-adaptive-total sampler)
-              (+ 1.0 (* decay (nl-llm-sampler-adaptive-total sampler)))))))
+              (nl-llm-sampler--f32-round
+               (+ 1.0 (nl-llm-sampler--f32-round
+                       (* decay (nl-llm-sampler-adaptive-total sampler)))))))))
   (setf (nl-llm-sampler-adaptive-pending-id sampler) nil
         (nl-llm-sampler-adaptive-pending-index sampler) nil)
   id)
