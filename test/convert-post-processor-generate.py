@@ -48,6 +48,15 @@ def run(post, config, added, types, limit):
 def proc(kind, **fields):
     return {"type": kind, **fields}
 
+def spec(token):
+    return {"SpecialToken": {"id": token}}
+
+def seq(token):
+    return {"Sequence": {"id": token}}
+
+def template(single, pair):
+    return proc("TemplateProcessing", single=single, pair=pair)
+
 hand = [
     (proc("ByteLevel"), None, [], ("bos", "eos", "sep"), None),
     (proc("ByteLevel"), {"add_bos_token": True}, [], ("bos", "eos"), None),
@@ -60,6 +69,16 @@ hand = [
     ({"processors": []}, {"add_eos_token": True}, [], ("bos", "eos"), None),
     (proc("RobertaProcessing", cls=["token", 0], sep=["token", 1]),
      {"cls_token": "token", "sep_token": "token"}, [{"content": "token", "id": 3}], ("bos", "eos", "sep", "cls"), 8),
+    (template([spec("<s>"), seq("A"), spec("</s>")],
+              [spec("<s>"), seq("A"), spec("</s>"), seq("B"), spec("</s>")]),
+     {"bos_token": "<s>", "eos_token": "</s>", "sep_token": "</s>"},
+     [{"content": "<s>", "id": 1}, {"content": "</s>", "id": 2}],
+     ("bos", "eos", "sep", "cls"), 8),
+    (template([spec("cls"), seq("A"), spec("old-eos")],
+              [seq("A"), spec("sep"), spec("old-eos"), seq("B")]),
+     {"bos_token": "bos", "cls_token": "cls", "eos_token": "old-eos", "sep_token": "sep"},
+     [{"content": "cls", "id": 1}, {"content": "old-eos", "id": 2}, {"content": "sep", "id": 3}],
+     ("bos", "eos", "sep", "cls"), 8),
 ]
 cases = [("hand", *x) for x in hand]
 types_all = ["bos", "eos", "sep", "cls", "unk", "pad", "mask", "custom"]
@@ -67,7 +86,7 @@ for seed in range(64):
     rng = random.Random(seed)
     for _ in range(16):
         types = tuple(rng.sample(types_all, rng.randrange(1, len(types_all) + 1)))
-        proc_types = ["ByteLevel", "RobertaProcessing", "unknown"]
+        proc_types = ["ByteLevel", "RobertaProcessing", "TemplateProcessing", "unknown"]
         processors = []
         for _ in range(rng.randrange(0, 4)):
             kind = rng.choice(proc_types)
@@ -75,8 +94,21 @@ for seed in range(64):
             if kind == "RobertaProcessing":
                 item["cls"] = [rng.choice(["<s>", "cls", "same"]), rng.randrange(0, 4)]
                 item["sep"] = [rng.choice(["</s>", "sep", "same"]), rng.randrange(0, 4)]
+            elif kind == "TemplateProcessing":
+                special_ids = ["<s>", "</s>", "sep", "cls", "other"]
+                item["single"] = rng.choice([
+                    [], [seq("A")], [spec(rng.choice(special_ids)), seq("A")],
+                    [spec("<s>"), seq("A"), spec("</s>")],
+                    [spec("cls"), seq("A"), spec("sep"), spec("</s>")]])
+                item["pair"] = rng.choice([
+                    [], [seq("A"), seq("B")],
+                    [spec("<s>"), seq("A"), spec("sep"), seq("B"), spec("</s>")],
+                    [spec("<s>"), seq("A"), spec("sep"), spec("</s>"), seq("B"), spec("</s>")],
+                    [seq("A"), spec("sep"), spec("</s>"), seq("B")]])
             processors.append(item)
         post = rng.choice([None, proc("ByteLevel"), proc("RobertaProcessing", cls=["cls", 0], sep=["sep", 1]),
+                           template([spec("<s>"), seq("A"), spec("</s>")],
+                                    [spec("<s>"), seq("A"), spec("sep"), spec("</s>"), seq("B")]),
                            {"processors": processors}])
         config = rng.choice([None, {}, {"bos_token": rng.choice([None, "<s>", ""]),
                                       "cls_token": rng.choice([None, "cls", ""]),

@@ -29,7 +29,7 @@ repository. The model registration inventory is generated separately in
   BPE merges in both legacy and pair-list forms, plus tokenizer-config added
   token lookup, BOS/EOS fallback, add flags, cleanup metadata, and chat templates
   loaded from config, JSON, Jinja, or additional template files, plus ByteLevel
-  and RobertaProcessing post-processor metadata;
+  ByteLevel, RobertaProcessing, and TemplateProcessing post-processor metadata;
 * b13726 tensor name mapping data and architecture/block lookup;
 * automatic output file type selection and tensor output type selection,
   including Q8_0 row-shape fallback;
@@ -54,7 +54,7 @@ safetensors index, order, dtype, shape, and byte-stream cases, 1,148 special
 token ID cases, 1,043 normalizer / pre-tokenizer cases, and 1,038 config token
 loading cases, 1,033 `merges.txt` parser cases, and 1,044 tokenizer JSON merge
 cases, 1,033 tokenizer-config metadata cases, and 1,033 chat-template precedence
-cases, and 1,032 post-processor cases.
+cases, and 1,034 post-processor cases.
 
 ## Not implemented yet
 
