@@ -80,7 +80,7 @@ than writing expected output by hand.
 | 35 | Qwen3 non-coder tool call | Pass | Match for the JSON call wrapper and call-forcing grammar |
 | 36 | Command7 parser output comparison | Pass | Open: no tokenizer-aware parser entry point |
 | 37 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
-| 38 | Tagged arguments containing a quote | Pass | Open: string preservation is currently lexical, not reference-normalized |
+| 38 | Tagged arguments containing a quote | Pass | Match for quoted and unquoted parameter strings |
 | 39 | Tagged argument containing embedded `</think>` text | Pass | Match inside quoted JSON arguments |
 | 40 | Tagged argument containing embedded `<tool_call>` text | Pass | Match inside quoted JSON arguments with nested close tags |
 | 41 | Multiple tool calls in one `<tool_call>` block | Pass | Match for repeated nested `<function=...>` blocks |
