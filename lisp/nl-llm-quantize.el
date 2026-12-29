@@ -2052,7 +2052,7 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
                           '("f16" "bf16" "q1_0" "q2_0" "q4_0" "q4_1"
                             "q5_0" "q5_1" "q8_0" "q8_1" "f8_e4m3"
                             "q8_K" "iq4_nl" "iq4_xs"
-                            "iq3_s"
+                            "iq3_s" "iq3_xxs"
                             "mxfp4" "nvfp4" "tq1_0" "tq2_0" "ptq1_0"
                             "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
       (error "IMATRIX encoding is not implemented for %s" name))
@@ -3264,7 +3264,7 @@ block variance SIGMA2."
                             (aset is-on-grid-aux k t)
                           (aset is-on-grid-aux k nil)
                           (nl-llm-ggml--iq3-xxs-find-neighbor
-                           code xval (* k 4) root-weights (* k 4) this-scale lanes-aux (* k 4))))
+                           code xval (* k 4) root-weights (* k 4) this-scale lanes-aux (* k 4)))))
                     (dotimes (i 32)
                       (let* ((q (+ 1 (* 2 (aref lanes-aux i))))
                              (w (aref weights i))
@@ -3328,7 +3328,7 @@ block variance SIGMA2."
                     (aset packed (+ 64 (* group 4) i)
                           (logand 255 (ash sign-word (- (* i 8))))))
                   (aset scales group scale)
-                  (setq max-scale (max max-scale scale)))))))))
+                  (setq max-scale (max max-scale scale))))))))
         (when (> max-scale 0.0)
           (let* ((d (nl-llm-ggml--round-f32 (/ max-scale 31.0)))
                  (dh (nl-llm-ggml--f32-bits-to-half

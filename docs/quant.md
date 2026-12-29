@@ -107,13 +107,11 @@ that adapter.
   101, 65537, 987654321), 7 varied 256-float blocks per seed, both runtimes.
   Q4_0 also passed 1,000 varied blocks on seed 657520. This does not establish
   coverage for the other formats.
-- A cross-type raw-f32 preflight (`test/quant-encode-random-reference.py`)
-  ran 22 encoder types over seeds 1, 7, 33, 4099, and 2581, with 2, 8, 1, 8,
-  and 8 generated 256-float blocks respectively. 101 type/seed comparisons
-  passed on both Emacs and NeLisp. The nine failing comparisons were IQ4_NL
-  and IQ4_XS; those failures stopped at Emacs, so the corresponding NeLisp
-  cases were not reached. The generator uses seven value patterns and a
-  per-block scale sampled from 1e-6 to 1e3.
+- The current cross-type raw-f32 sweep (`test/quant-encode-random-reference.py`)
+  passed all 120 type/seed comparisons: 24 encoder types over seeds 1, 7, 33,
+  4099, and 2581, with 2, 8, 1, 8, and 8 generated 256-float blocks per seed.
+  Emacs and NeLisp matched b13726 exactly. The generator uses seven value
+  patterns and per-block scales sampled from 1e-6 to 1e3.
 - The encoder harness reports aggregate differential throughput in MiB/s for
   each runtime, counting one full input traversal per tested type; the number
   includes Lisp startup and reference byte comparison.
@@ -128,12 +126,11 @@ that adapter.
 
 ## Open items
 
-- IQ3_XXS now has an encoder port and shared-raw-f32 coverage, but it is not
-  byte exact yet. On seed 657520, one uniform 256-float block differs at the
-  half-scale header (byte 0; Lisp `0x3675`, b13726 `0x35bc`) and several later
-  grid and scale bytes. The mismatch is present without an importance matrix;
-  weighted IQ3_XXS has not been compared. Do not treat IQ3_XXS as supported
-  until the broad random-shape differential passes on both runtimes.
+- IQ3_XXS now matches b13726 after moving candidate fitting outside its
+  per-subgroup loop. Its unweighted shared-raw-f32 comparison passed six seeds
+  (657520, 1, 7, 33, 4099, 2581) with 29 varied blocks total on Emacs and
+  NeLisp. Its weighted encoder passed 24 cases across six seeds and four block
+  counts on both runtimes through `test/quant-iq3-xxs-imatrix-reference.py`.
 - IQ3_S encodes with b13726's 32-value, 19-trial fitting path and 512-entry
   grid. Its unweighted shared-raw-f32 test passed five seeds with 1, 2, or 8
   varied blocks (27 total blocks) on Emacs and NeLisp. Weighted IQ3_S passed
@@ -210,8 +207,7 @@ that adapter.
   runtimes: six seeds, five row sizes, six value shapes, and five weight
   patterns. This pass followed the float32 arithmetic correction in the shared
   weighted fitting helper.
-- Encoders for remaining IQ1/IQ2 and IQ3_XXS (the current shared-input
-  differential is failing), plus several importance-matrix paths
+- Encoders for remaining IQ1/IQ2 kinds and several importance-matrix paths
   remain open, along with quantize tensor mixes and full command-line
   execution. The legacy imatrix reader and legacy sum normalization are
   implemented. Legacy and modern entry merging plus b13726 vector statistics are
@@ -552,7 +548,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
-| IQ3_S imatrix encoding, six seeds / four shapes / 24 cases | exact bytes on Emacs and NeLisp |
+| IQ3_S and IQ3_XXS imatrix encoding, six seeds / four shapes / 24 cases each | exact bytes on Emacs and NeLisp |
 | Q3_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | Q2_K, Q4_K, Q5_K imatrix encoding, six seeds / 30 varied cases per type | exact bytes on Emacs and NeLisp |
 | Q6_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
