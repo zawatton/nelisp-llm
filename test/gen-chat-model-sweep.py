@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generate b13726 output fixtures for model-template conversation sweeps."""
 
-import base64
 import json
 import os
 import subprocess
@@ -55,6 +54,16 @@ SCENARIOS = {
         "tools": [], "bos_token": "<s>", "eos_token": "</s>",
         "add_generation_prompt": True,
     },
+    "image-block": {
+        "messages": [
+            {"role": "user", "content": [
+                {"type": "text", "text": "inspect"},
+                {"type": "image", "image": "<image>"}]},
+            {"role": "assistant", "content": "A small red shape."},
+        ],
+        "bos_token": "<s>", "eos_token": "</s>",
+        "add_generation_prompt": True,
+    },
 }
 
 
@@ -78,6 +87,7 @@ def elisp(value):
 results = []
 summary = []
 errors = []
+expected_bytes = bytearray()
 with tempfile.TemporaryDirectory(prefix="llm-chat-sweep-") as temporary:
     work = Path(temporary)
     for scenario, data in SCENARIOS.items():
@@ -96,8 +106,9 @@ with tempfile.TemporaryDirectory(prefix="llm-chat-sweep-") as temporary:
                 raise SystemExit(f"cannot run b13726 chat reference: {error}")
             if proc.returncode == 0 and output.exists():
                 raw = output.read_bytes()
-                encoded = base64.b64encode(raw).decode("ascii")
-                results.append((scenario, template.name, encoded))
+                offset = len(expected_bytes)
+                expected_bytes.extend(raw)
+                results.append((scenario, template.name, offset, len(raw)))
                 good += 1
                 size += len(raw)
             else:
@@ -115,14 +126,15 @@ manifest += "(setq nl-llm-chat-model-sweep-inputs\n      '(" + "\n        ".join
     f"({json.dumps(scenario)} . {elisp(data)})"
     for scenario, data in SCENARIOS.items()) + "))\n"
 manifest += "(setq nl-llm-chat-model-sweep-results\n      '(" + "\n        ".join(
-    f"({json.dumps(scenario)} {json.dumps(name)} {json.dumps(encoded)})"
-    for scenario, name, encoded in results) + "))\n"
+    f"({json.dumps(scenario)} {json.dumps(name)} {offset} {length})"
+    for scenario, name, offset, length in results) + "))\n"
 manifest += "(setq nl-llm-chat-model-sweep-errors\n      '(" + " ".join(
     f"({json.dumps(scenario)} {json.dumps(name)} {json.dumps(message)})"
     for scenario, name, message in errors) + "))\n"
 (ROOT / "fixtures/chat-model-sweep-data.el").write_text(manifest, encoding="utf-8")
+(ROOT / "fixtures/chat-model-sweep-outputs.bin").write_bytes(expected_bytes)
 for scenario, good, bad, size, failed in summary:
     print(f"model sweep {scenario}: {good} outputs, {bad} reference errors, {size} bytes")
     if failed:
         print(f"model sweep {scenario} reference errors: {', '.join(failed)}")
-print(f"model sweep total fixture bytes: {sum(row[3] for row in summary)}")
+print(f"model sweep total expected bytes: {len(expected_bytes)}")

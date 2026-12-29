@@ -61,13 +61,15 @@ and :eos. MESSAGES may contain plists or alists in OpenAI form."
          (kwargs (nl-llm-chat--fields (plist-get plist :kwargs)))
          (fixed `(("messages" . ,(vconcat
                                    (mapcar #'nl-llm-chat--message messages)))
-                  ("tools" . ,(or (plist-get plist :tools) []))
                   ("add_generation_prompt" .
                    ,(if (plist-member plist :add-generation-prompt)
                         (if (plist-get plist :add-generation-prompt) t :false)
                       t))
                   ("bos_token" . ,(or (plist-get plist :bos) "<s>"))
                   ("eos_token" . ,(or (plist-get plist :eos) "</s>"))))
+         (fixed (if (plist-member plist :tools)
+                    (cons (cons "tools" (or (plist-get plist :tools) [])) fixed)
+                  fixed))
          (vars (append kwargs
                        (cl-remove-if (lambda (entry)
                                        (assoc-string (car entry) kwargs))

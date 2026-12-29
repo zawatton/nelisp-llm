@@ -25,6 +25,16 @@
       (nl-llm-jinja-render (nl-llm-jinja-compile template) nil)
     (error (error-message-string problem))))
 
+(defun nl-llm-chat-test-sweep-apply (fields template)
+  "Render a model sweep scenario FIELDS using TEMPLATE.
+Preserve an omitted tools field as undefined, as the reference does."
+  (let ((options (append (list :template template)
+                         (when (assoc "tools" fields)
+                           (list :tools (cdr (assoc "tools" fields))))
+                         (list :bos (cdr (assoc "bos_token" fields))
+                               :eos (cdr (assoc "eos_token" fields))))))
+    (nl-llm-chat-apply (cdr (assoc "messages" fields)) options)))
+
 (let* ((root (file-name-directory
               (directory-file-name
                (file-name-directory
@@ -533,13 +543,20 @@
                           (expand-file-name reference root)))
        (data-file (expand-file-name
                    "test/fixtures/chat-model-sweep-data.el" root))
+       (output-file (expand-file-name
+                     "test/fixtures/chat-model-sweep-outputs.bin" root))
+       (expected-corpus
+        (with-temp-buffer
+          (insert-file-contents-literally output-file)
+          (buffer-string)))
        (pass 0)
        (failures nil))
   (load data-file nil t)
   (dolist (row nl-llm-chat-model-sweep-results)
     (let* ((scenario (nth 0 row))
            (filename (nth 1 row))
-           (encoded (nth 2 row))
+           (offset (nth 2 row))
+           (length (nth 3 row))
            (input (assoc scenario nl-llm-chat-model-sweep-inputs))
            (fields (cdr input))
            (template (with-temp-buffer
@@ -548,19 +565,14 @@
                        (buffer-string)))
            (actual
             (condition-case problem
-                (nl-llm-chat-apply
-                 (cdr (assoc "messages" fields))
-                 `(:template ,template
-                   :tools ,(cdr (assoc "tools" fields))
-                   :bos ,(cdr (assoc "bos_token" fields))
-                   :eos ,(cdr (assoc "eos_token" fields))))
+                (nl-llm-chat-test-sweep-apply fields template)
               (error
                (push (format "%s/%s: %s" scenario filename
                              (error-message-string problem)) failures)
                nil))))
       (when actual
         (if (nl-llm-chat-test-bytes-equal-p
-             actual (base64-decode-string encoded))
+             actual (substring expected-corpus offset (+ offset length)))
             (setq pass (1+ pass))
           (push (format "%s/%s: output differs" scenario filename)
                 failures)))))
@@ -595,14 +607,7 @@
                        (buffer-string)))
            (actual
             (condition-case problem
-                (progn
-                  (nl-llm-chat-apply
-                   (cdr (assoc "messages" fields))
-                   `(:template ,template
-                     :tools ,(cdr (assoc "tools" fields))
-                     :bos ,(cdr (assoc "bos_token" fields))
-                     :eos ,(cdr (assoc "eos_token" fields))))
-                  nil)
+                (progn (nl-llm-chat-test-sweep-apply fields template) nil)
               (error (error-message-string problem)))))
       (if (equal actual expected)
           (setq pass (1+ pass))
