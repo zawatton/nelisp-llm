@@ -635,6 +635,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-f16-encode-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-bf16-encode-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-encode-reference.py
+	python3 test/quant-encode-random-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-ignored-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-requires-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq4-imatrix-reference.py
@@ -663,6 +664,7 @@ test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-f16-encode-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-bf16-encode-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-encode-reference.py
+	python3 test/quant-encode-random-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-ignored-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-requires-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq4-imatrix-reference.py

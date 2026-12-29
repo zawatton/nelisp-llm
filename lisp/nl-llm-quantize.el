@@ -2341,14 +2341,28 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
     (nl-llm-ggml--round-f32
      (* sum (nl-llm-ggml--round-f32 (/ 2.0 size))))))
 
-(defun nl-llm-ggml--iq4-xs-fit-group (floats start mid values
-                                         &optional imatrix sigma2)
+(defun nl-llm-ggml--iq4-initial-inverse (floats start)
+  "Return the b13726 IQ4_NL reference callback's initial inverse scale."
+  (let ((maximum 0.0) (amax 0.0))
+    (dotimes (j 32)
+      (let ((x (aref floats (+ start j))))
+        (when (> (abs x) amax)
+          (setq amax (abs x) maximum x))))
+    (if (< amax 1e-15)
+        0.0
+      (let ((scale (nl-llm-ggml--round-f32
+                    (/ maximum (aref nl-llm-ggml--iq4-nl-values 0)))))
+        (nl-llm-ggml--round-f32 (/ 1.0 scale))))))
+
+(cl-defun nl-llm-ggml--iq4-xs-fit-group (floats start mid values
+                                           &optional imatrix sigma2 (ntry 7))
   "Fit one IQ4 32-value group according to b13726.
 When IMATRIX is non-nil, apply the b13726 variance-adjusted weights using
 block variance SIGMA2."
   (let ((maximum 0.0) (amax 0.0) (weights (make-vector 32 0.0))
         (ids (make-vector 16 0.0)) (sum-xq (make-vector 16 0.0))
-        (sum-q2 (make-vector 16 0.0)))
+        (sum-q2 (make-vector 16 0.0))
+        (ntrials (if (>= ntry 0) (+ (* 2 ntry) 2) 1)))
     (dotimes (j 32)
       (let* ((x (aref floats (+ start j))) (ax (abs x)))
         (let ((square (nl-llm-ggml--round-f32 (* x x))))
@@ -2361,16 +2375,17 @@ block variance SIGMA2."
                   square)))
         (when (> ax amax) (setq maximum x amax ax))))
     (if (< amax 1e-15) 0.0
-      (let* ((d0 (nl-llm-ggml--round-f32 (/ (- maximum) (aref values 0))))
+      (let* ((initial-numerator (if (> ntry 0) (- maximum) maximum))
+             (d0 (nl-llm-ggml--round-f32 (/ initial-numerator (aref values 0))))
              (d d0) (best 0.0))
         (aset ids 0 (nl-llm-ggml--round-f32 (/ 1.0 d0)))
-        (dotimes (tidx 15)
+        (dotimes (tidx (1- ntrials))
           (aset ids (1+ tidx)
                 (nl-llm-ggml--round-f32
-                 (/ (+ tidx -7 (aref values 0)) maximum))))
+                 (/ (+ tidx (- ntry) (aref values 0)) maximum))))
         (dotimes (j 32)
           (let ((x (aref floats (+ start j))) (w (aref weights j)))
-            (dotimes (tidx 16)
+            (dotimes (tidx ntrials)
               (let* ((idx (nl-llm-ggml--iq4-best-index-reference
                            mid (nl-llm-ggml--round-f32 (* (aref ids tidx) x))))
                      (q (aref values idx))
@@ -2384,7 +2399,7 @@ block variance SIGMA2."
         (setq d (if (> (aref sum-q2 0) 0.0)
                     (nl-llm-ggml--round-f32 (/ (aref sum-xq 0) (aref sum-q2 0))) 0.0)
               best (nl-llm-ggml--round-f32 (* d (aref sum-xq 0))))
-        (dotimes (tidx 15)
+        (dotimes (tidx (1- ntrials))
           (let ((ix (1+ tidx)))
             (when (and (> (aref sum-q2 ix) 0.0)
                        (> (nl-llm-ggml--round-f32 (* (aref sum-xq ix) (aref sum-xq ix)))
@@ -2417,14 +2432,13 @@ block variance SIGMA2."
               (setq amax-scale (abs scale) max-scale scale))))
         (let* ((d (nl-llm-ggml--round-f32 (/ (- max-scale) 32.0)))
                (dh (nl-llm-ggml--f32-bits-to-half (nl-llm-ggml--float-to-f32-bits d)))
-               (decoded-d (nl-llm-ggml--ieee-to-float dh 5 10 15))
-               (id (if (= decoded-d 0.0) 0.0
-                     (nl-llm-ggml--round-f32 (/ 1.0 decoded-d))))
+               (id (if (= d 0.0) 0.0
+                     (nl-llm-ggml--round-f32 (/ 1.0 d))))
                (scale-low (make-vector 4 0)) (scale-high 0))
           (dotimes (group 8)
             (let* ((l (max -32 (min 31 (nl-llm-ggml--nearest-int-f32
                                        (nl-llm-ggml--round-f32 (* id (aref scales group)))))))
-                   (dl (nl-llm-ggml--round-f32 (* decoded-d l)))
+                   (dl (nl-llm-ggml--round-f32 (* d l)))
                    (idl (if (= dl 0.0) 0.0
                           (nl-llm-ggml--round-f32 (/ 1.0 dl))))
                    (encoded (+ l 32)))
@@ -2469,9 +2483,12 @@ block variance SIGMA2."
              (quantized (make-vector 32 0))
              (sigma2 (nl-llm-ggml--iq4-sigma2 floats src 32))
              (scale (nl-llm-ggml--iq4-xs-fit-group
-                     floats src mid values imatrix sigma2))
-             (inverse (if (= scale 0.0) 0.0
-                        (nl-llm-ggml--round-f32 (/ 1.0 scale)))))
+                     floats src mid values imatrix sigma2
+                     (if imatrix 7 -1)))
+             (inverse (if imatrix
+                          (if (= scale 0.0) 0.0
+                            (nl-llm-ggml--round-f32 (/ 1.0 scale)))
+                        (nl-llm-ggml--iq4-initial-inverse floats src))))
         (dotimes (j 32)
           (let* ((scaled (nl-llm-ggml--round-f32
                           (* inverse (aref floats (+ src j)))))

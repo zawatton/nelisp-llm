@@ -129,12 +129,12 @@ that adapter.
 - Q8_1 has no `to_float` callback in the b13726 `ggml_type_traits` table; its
   `d * qs` block interpretation is checked by the C adapter. Q8_K is checked
   against its public `dequantize_row_q8_K` function.
-- IQ4_NL and IQ4_XS encoder comparisons still fail on varied inputs. The broad
-  cross-type run has IQ4_NL failures on all five seeds and IQ4_XS failures on
-  four seeds (1, 7, 4099, and 2581). For example, IQ4_NL seed 1 fails at block
-  0, byte 9 (got 33, expected 49); IQ4_XS seed 1 fails at block 0, byte 4
-  (got 183, expected 243). `test/quant-encode-random-reference.py` runs these
-  cases with shared raw little-endian f32 inputs and reports the block bytes.
+- IQ4_NL and IQ4_XS unweighted encoder comparisons now pass. The reference
+  callback for IQ4_NL uses the single initial scale trial (`ntry = -1`), while
+  the IQ4_XS callback uses the 16-trial path. `test/quant-encode-random-reference.py`
+  compares all 22 implemented encoders across five seeds and varied block
+  counts (110 seed/type pairs), all exact on both runtimes. An additional
+  eight-seed run for both IQ4 types also passed.
 - Q2_K's fitted group helper had candidate evaluation nested in its per-value
   accumulation loop. Moving it to the loop boundary fixed the fitted minimum
   mismatch. The final quantization also preserves the fitted codes when a
