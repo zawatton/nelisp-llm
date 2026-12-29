@@ -137,6 +137,12 @@ def main():
             value_hint = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(name)
                                 + r"(?![A-Za-z0-9_-])", " ", value_hint)
         value_hint = re.sub(r"[ ,]+", " ", value_hint).strip()
+        allowed_match = re.fullmatch(
+            r"(?:[\[{]([A-Za-z][A-Za-z0-9_-]*(?:[| ][A-Za-z][A-Za-z0-9_-]*)+)[\]}]"
+            r"|<0\|1>)", value_hint)
+        allowed_values = (re.split(r"[| ]+", allowed_match.group(1))
+                          if allowed_match and allowed_match.group(1)
+                          else (["0", "1"] if value_hint == "<0|1>" else []))
         has_positive = any(name.startswith("--") and not name.startswith("--no-")
                            for name in names)
         negated = ([name for name in names
@@ -155,6 +161,7 @@ def main():
             f":program \"llama-cli\" :environment {environment} "
             f":default-text {lisp_string(default_text) if default_text is not None else 'nil'} "
             f":value-range {value_range} "
+            f":allowed-values ({' '.join(lisp_string(value) for value in allowed_values)}) "
             f":description {lisp_string(description)})")
     numeric_value_source = r'''(defun nl-llm-args--numeric-row-p (row)
   "Return non-nil when ROW's help syntax describes a numeric value."
@@ -173,6 +180,13 @@ def main():
       (user-error "Invalid value for %s: %s" label value))
     number))
 '''.splitlines()
+    value_check_source = r'''(defun nl-llm-args--validate-value (row value label)
+  "Check string VALUE against ROW's generated allowed values."
+  (let ((allowed (plist-get row :allowed-values)))
+    (when (and allowed (not (member value allowed)))
+      (user-error "Invalid value for %s: %s" label value))
+    value))
+'''.splitlines()
     environment_source = [
         "(defun nl-llm-args--environment-value (row value)",
         '  "Convert VALUE read from ROW\'s reference environment variable."',
@@ -183,8 +197,11 @@ def main():
         "            (t (user-error \"Invalid %s value: %s\"",
         "                          (plist-get row :environment) value))))",
         "     ((nl-llm-args--numeric-row-p row)",
-        "      (nl-llm-args--number-value row value (plist-get row :environment)))",
-        "     (t value)))",
+        "      (nl-llm-args--number-value",
+        "       row (nl-llm-args--validate-value row value (plist-get row :environment))",
+        "       (plist-get row :environment)))",
+        "     (t (nl-llm-args--validate-value row value",
+        "                                      (plist-get row :environment)))))",
         ""]
     ini_source = r'''(defun nl-llm-args-parse-ini (text &optional preset)
   "Parse preset TEXT, selecting PRESET or the reference default section.
@@ -233,9 +250,11 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
                                                '("0" "false" "off" "disabled")))
                             (parsed
                              (if (plist-get row :takes-value)
-                                 (if (nl-llm-args--numeric-row-p row)
-                                     (nl-llm-args--number-value row value key)
-                                   value)
+                                 (let ((value (nl-llm-args--validate-value
+                                               row value key)))
+                                   (if (nl-llm-args--numeric-row-p row)
+                                       (nl-llm-args--number-value row value key)
+                                     value))
                                (progn
                                  (unless (or truth falsehood)
                                    (user-error "Invalid preset boolean for %s: %s"
@@ -372,6 +391,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "  nl-llm-args--reference-completion)",
         "",
         *environment_source,
+        *value_check_source,
         *ini_source,
         *system_config_source,
         *environment_defaults_source,
@@ -402,6 +422,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "              (if (plist-get row :takes-value)",
         "                  (let ((value (or inline (pop remaining))))",
         "                    (unless value (user-error \"Option requires a value: %s\" name))",
+        "                    (setq value (nl-llm-args--validate-value row value name))",
         "                    (when (nl-llm-args--numeric-row-p row)",
         "                      (setq value (nl-llm-args--number-value row value name)))",
         "                    (when (and (eq parameter :cpu_range)",

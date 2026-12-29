@@ -150,6 +150,23 @@
                                         '("--moe-cache-cpu-share" "1.1"))
                                        nil)
                                    (user-error t)))))
+  (nl-llm-cli-test--check "generated enum value checks"
+                          (and (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--flash-attn" "auto"))
+                                       :flash_attn)
+                                      "auto")
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--split-mode" "row"))
+                                       :split_mode)
+                                      "row")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--flash-attn" "yes"))
+                                     nil)
+                                 (user-error t))))
   (nl-llm-cli-test--check "boolean negation"
                           (and (equal (nl-llm-args-parse '("--perf")) '(:perf t))
                                (equal (nl-llm-args-parse '("--no-perf")) '(:perf nil))))
@@ -212,4 +229,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=23 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=24 failures=%d\n" nl-llm-cli-test--failures))

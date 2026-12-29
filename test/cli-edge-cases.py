@@ -53,6 +53,7 @@ CASES = [
     ("--repack", "positive repack"), ("-nr", "negative repack short alias"),
     ("--no-repack", "negative repack long alias"), ("--no-host", "negative host flag"),
     ("--spec-draft-p-split", "speculative float option"),
+    ("--split-mode", "split mode enum"),
     ("-ctk", "cache type short alias"), ("--cache-type-k", "cache type value"),
     ("-ctv", "cache V type alias"), ("--cache-type-v", "cache V type value"),
 ]

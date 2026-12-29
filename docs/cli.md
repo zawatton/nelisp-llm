@@ -238,7 +238,8 @@ None identified in the existing Lisp files so far.
 | 67 | `--no-repack` | present | present | negative repack long alias |
 | 68 | `--no-host` | present | present | negative host flag |
 | 69 | `--spec-draft-p-split` | present | present | speculative float option |
-| 70 | `-ctk` | present | present | cache type short alias |
-| 71 | `--cache-type-k` | present | present | cache type value |
-| 72 | `-ctv` | present | present | cache V type alias |
-| 73 | `--cache-type-v` | present | present | cache V type value |
+| 70 | `--split-mode` | present | present | split mode enum |
+| 71 | `-ctk` | present | present | cache type short alias |
+| 72 | `--cache-type-k` | present | present | cache type value |
+| 73 | `-ctv` | present | present | cache V type alias |
+| 74 | `--cache-type-v` | present | present | cache V type value |
