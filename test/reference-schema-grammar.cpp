@@ -28,6 +28,8 @@ int main() {
         {"anyof-const", R"({"anyOf":[{"const":"ready"},{"const":"wait"}]})"},
         {"oneof-const", R"({"oneOf":[{"const":"ready"},{"const":"wait"}]})"},
         {"string-bounds", R"({"type":"string","minLength":1,"maxLength":3})"},
+        {"object-required", R"({"type":"object","required":["name"],"properties":{"name":{"const":"Ada"}}})"},
+        {"object-optional", R"({"type":"object","required":["name"],"properties":{"name":{"const":"Ada"},"flag":{"const":true}}})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);

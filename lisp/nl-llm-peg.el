@@ -348,6 +348,75 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
   "Return a safe GBNF rule name for NAME."
   (replace-regexp-in-string "[^a-zA-Z0-9-]+" "-" name))
 
+(defun nl-llm-peg--grammar-schema-object (child name schema)
+  "Build a JSON object rule for schema NAME using CHILD and SCHEMA."
+  (cl-block nl-llm-peg--grammar-schema-object
+   (let* ((properties (plist-get schema :properties))
+         (required (plist-get schema :required))
+         (pairs (cl-loop for (key value) on properties by #'cddr
+                         collect (cons (if (keywordp key)
+                                           (substring (symbol-name key) 1)
+                                         (format "%s" key))
+                                       value)))
+         (required-pairs (cl-remove-if-not
+                          (lambda (pair) (member (car pair) required)) pairs))
+         (optional-pairs (cl-remove-if
+                          (lambda (pair) (member (car pair) required)) pairs))
+         (key-rules nil))
+    (when (and (null pairs) (not (plist-member schema :additionalProperties)))
+      (cl-return-from nl-llm-peg--grammar-schema-object "object"))
+    (dolist (pair pairs)
+      (let* ((key (car pair))
+             (value-name (nl-llm-peg--grammar-rule-name (concat name "-" key)))
+             (value-parser (nl-llm-peg-schema child value-name (cdr pair)))
+             (value-rule (nl-llm-peg--grammar-expression value-parser))
+             (kv-name (concat value-name "-kv"))
+             (kv-expression
+              (concat (nl-llm-peg--grammar-quote (json-serialize key))
+                      " space \":\" space " value-rule)))
+        (unless (member kv-name nl-llm-peg--grammar-seen)
+          (push kv-name nl-llm-peg--grammar-seen)
+          (push (cons kv-name (cons :raw kv-expression))
+                nl-llm-peg--grammar-definitions))
+        (push (cons key kv-name) key-rules)
+        ))
+    (setq key-rules (nreverse key-rules))
+    (let* ((required-rules
+            (mapcar (lambda (pair) (cdr (assoc (car pair) key-rules))) required-pairs))
+           (optional-rules
+            (mapcar (lambda (pair) (cdr (assoc (car pair) key-rules))) optional-pairs))
+           (required-text (mapconcat #'identity required-rules " \",\" space "))
+           (optional-text
+            (when optional-rules
+              (cl-labels
+                  ((recursive (rules first-optional)
+                     (let* ((key-rule (car rules))
+                            (part (if first-optional
+                                      (concat "( \",\" space " key-rule " )?")
+                                    key-rule)))
+                       (if (cdr rules)
+                           (let* ((rest-name (concat name "-"
+                                                     (car (rassoc key-rule key-rules))
+                                                     "-rest"))
+                                  (rest-body (recursive (cdr rules) t)))
+                             (unless (member rest-name nl-llm-peg--grammar-seen)
+                               (push rest-name nl-llm-peg--grammar-seen)
+                               (push (cons rest-name (cons :raw rest-body))
+                                     nl-llm-peg--grammar-definitions))
+                             (concat part " " rest-name))
+                         part))))
+                (mapconcat (lambda (index)
+                             (recursive (nthcdr index optional-rules) nil))
+                           (number-sequence 0 (1- (length optional-rules))) " | "))))
+           (body (concat "\"{\" space " required-text
+                         (if optional-rules
+                             (concat (if required-rules " ( \",\" space ( " " (")
+                                     optional-text
+                                     (if required-rules " )" "") " )?")
+                           "")
+                         " space \"}\"")))
+      body))))
+
 (defun nl-llm-peg--grammar-expression (parser)
   "Serialize PARSER as a GBNF expression, registering referenced rules."
   (let ((kind (nl-llm-peg-parser-kind parser))
@@ -450,6 +519,8 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
               (type (plist-get schema :type))
+              (object-schema (or (equal type "object")
+                                 (plist-member schema :properties)))
               (min-length (or (plist-get schema :minLength) 0))
               (max-length (or (plist-get schema :maxLength) -1))
               (string-bounds (and (equal type "string")
@@ -487,6 +558,8 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                      (push (cons "null" (cons :raw "\"null\""))
                            nl-llm-peg--grammar-definitions)))
                  (mapconcat #'identity type-list " | "))
+                (object-schema
+                 (nl-llm-peg--grammar-schema-object (car args) name schema))
                 (string-bounds
                  (unless (member "char" nl-llm-peg--grammar-seen)
                    (push "char" nl-llm-peg--grammar-seen)
@@ -505,11 +578,9 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                            (nl-llm-peg--grammar-quote "\""))))
                 ((member type '("string" "number" "boolean" "null" "array"))
                  type)
-                ((equal type "object") "object")
                 (t child))))
          (cond
-          ((or alternatives constant enum-present type-list string-bounds
-               (equal type "object"))
+          ((or alternatives constant enum-present type-list string-bounds object-schema)
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)
              (push (cons name (cons :raw expression))

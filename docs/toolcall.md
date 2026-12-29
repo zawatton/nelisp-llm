@@ -165,7 +165,7 @@ than writing expected output by hand.
 | 106 | CoHere2 MoE thinking, text and action wrappers (`common/parsers/cohere2moe.cpp`, `test-chat.cpp`) | Pass | Four b13726 PEG-builder cases compare content, reasoning, empty thinking, single and parallel action calls; every-prefix deltas reconstruct the parallel result |
 | 107 | Muse Glimmer/Spark recipient content, reasoning, ATEM calls, and constrained grammar (`common/parsers/muse.cpp`, `test-chat.cpp`) | Pass | Six b13726 PEG-builder outputs compare user content, reasoning, commentary/final content, single and parallel ATEM invokes, and quoted ATEM-looking reasoning text; recipient plus ATEM call grammar uses the reference generation prefix, and every-prefix content/reasoning/argument deltas reconstruct a call |
 | 108 | PEG schema wrapper parse delegation (`common/peg-parser.cpp`, `test-chat-peg-parser.cpp`) | Pass | `nl-llm-peg-schema` stores name/schema/raw metadata and delegates parse results to its child, matching all six b13726 schema-wrapper fixture inputs, including schema-invalid JSON |
-| 109 | PEG schema constants, enums, primitive types, unions, and string lengths (`common/json-schema-to-grammar.cpp`) | Partial | Thirteen generated b13726 grammar fixtures match the schema rule/root for constants, enum and anyOf/oneOf alternatives, primitive types, the string/null type union, and bounded string length; empty enums abort the b13726 grammar builder and remain unresolved |
+| 109 | PEG schema constants, enums, primitive types, unions, strings, and objects (`common/json-schema-to-grammar.cpp`) | Partial | Fifteen generated b13726 grammar fixtures match constants, enum and anyOf/oneOf alternatives, primitive types, the string/null type union, bounded strings, required and optional object properties, and empty object behavior; empty enums abort the b13726 grammar builder and remain unresolved |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -174,10 +174,11 @@ Tool selection accepts `:tools` as OpenAI-style plist declarations,
 their text when rejected. JSON parameters check `type`, `required`, `enum`,
 `minimum`, `maximum`, and nested `properties`. The PEG schema wrapper delegates
 parsing like b13726 and its grammar generation now covers constants, enums,
-primitive types, unions, and bounded string lengths. Generic constrained grammar
-for object properties, numeric bounds, arrays, patterns, formats, references,
-and `allOf` remains open. Gemma 4 has a separate constrained grammar path for
-required properties and supported schema shapes.
+primitive types, unions, bounded string lengths, and objects with required and
+optional declared properties. Generic constrained grammar for additional
+properties, numeric bounds, arrays, patterns, formats, references, and `allOf`
+remains open. Gemma 4 has a separate constrained grammar path for required
+properties and supported schema shapes.
 
 The b13726 `test-chat-peg-parser` run passed 42 tests and 215 assertions;
 `test-chat-auto-parser` passed 113 tests and 531 assertions; `test-chat` and

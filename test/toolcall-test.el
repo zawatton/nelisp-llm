@@ -148,7 +148,12 @@
                  ("type-union" . (:type ("string" "null")))
                  ("anyof-const" . (:anyOf ((:const "ready") (:const "wait"))))
                  ("oneof-const" . (:oneOf ((:const "ready") (:const "wait"))))
-                 ("string-bounds" . (:type "string" :minLength 1 :maxLength 3))))
+                 ("string-bounds" . (:type "string" :minLength 1 :maxLength 3))
+                 ("object-required" . (:type "object" :required ("name")
+                                        :properties (:name (:const "Ada"))))
+                 ("object-optional" . (:type "object" :required ("name")
+                                        :properties (:name (:const "Ada")
+                                                     :flag (:const t))))))
         (count 0) (mismatches 0))
     (with-temp-buffer
       (insert-file-contents "test/fixtures/llama-b13726-schema-grammar.tsv")
@@ -186,7 +191,7 @@
               (princ (format "  rules %S / %S\n"
                              reference-schema-rules actual-schema-rules)))))
         (forward-line 1)))
-    (and (= count 13) (= mismatches 0))))
+    (and (= count 15) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -695,7 +700,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (13 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (15 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
