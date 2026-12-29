@@ -304,9 +304,11 @@ non-ASCII input. The option generator marks source handlers that append to a
 vector; repeated `--reverse-prompt` values now accumulate like b13726's
 `antiprompt`, and the CLI adapter applies escape processing to every marker.
 
-Item 2 remains partial. Open behavior includes model-specific reasoning tags
-beyond `<think>`, session replay formats, and exact tty autodetection on
-NeLisp. Media encoding remains a backend hook. `/clear` prints the exact `Chat history cleared.`
+Item 2 remains partial. The backend may return `:reasoning-content` and
+`:content` in its generation plist for model-specific reasoning formats; the
+front end stores and displays those fields, and a fake-backend test covers
+them. The remaining open behavior is session replay formats and exact tty
+autodetection on NeLisp. Media encoding remains a backend hook. `/clear` prints the exact `Chat history cleared.`
 message; `/quit` and `/help` fall through as prompt text, like the reference.
 Reverse-prompt detection now stops the backend token
 callback as soon as the marker completes, including markers spanning token

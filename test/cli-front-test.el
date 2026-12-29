@@ -93,6 +93,23 @@
                                 (equal (plist-get (cadr rendered-history) :content)
                                        "hello"))))
 
+(let ((backend (nl-llm-cli-front--backend)))
+  (setq backend
+        (plist-put
+         backend :generate
+         (lambda (_ids _parameters callback)
+           (mapc callback (string-to-list "content"))
+           '(:stop-reason "eos" :timings (:generation-ms 1.0)
+             :reasoning-content "structured reasoning" :content "backend answer"))))
+  (let* ((session (nl-llm-cli-session-new backend '(:show-reasoning t)))
+         (shown (nl-llm-cli-session-turn session "question"))
+         (assistant (car (nl-llm-cli-session-messages session))))
+    (nl-llm-cli-front--check
+     "backend reasoning metadata bypasses model tag parsing"
+     (and (equal shown "structured reasoningbackend answer")
+          (equal (plist-get assistant :reasoning-content) "structured reasoning")
+          (equal (plist-get assistant :content) "backend answer")))))
+
 (let ((inputs (list "alpha" "beta" ".")))
   (nl-llm-cli-front--check
    "multiline input joins lines"
@@ -1202,4 +1219,4 @@
                "Final Winogrande score(100 tasks): 100.0000 +/- 0.0000\n"))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=60 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=61 failures=%d\n" nl-llm-cli-front--failures))

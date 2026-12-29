@@ -280,8 +280,18 @@ CALLBACK, when non-nil, receives each generated token id."
          (raw (nl-llm-cli--clip-reverse-prompt
                raw (plist-get options :reverse-prompt)))
          (parts (nl-llm-cli--split-think-tags raw))
-         (reasoning (plist-get parts :reasoning-content))
-         (content (plist-get parts :content))
+         (structured-reasoning
+          (and (listp generation)
+               (plist-member generation :reasoning-content)))
+         (reasoning (if structured-reasoning
+                        (or (plist-get generation :reasoning-content) "")
+                      (plist-get parts :reasoning-content)))
+         (content (if (and structured-reasoning
+                           (plist-member generation :content)
+                           (stringp (plist-get generation :content)))
+                      (plist-get generation :content)
+                    (if structured-reasoning raw
+                      (plist-get parts :content))))
          (shown (nl-llm-cli--display-text
                  session (if (plist-get options :show-reasoning)
                              (concat reasoning content) content))))
