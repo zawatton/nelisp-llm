@@ -850,6 +850,58 @@ The result is a cons of offset in the joined text and stop string."
       (list 400 (cdr (nl-llm-server--error
                       400 message 400 "invalid_request_error")) nil))))
 
+(defun nl-llm-server--rerank-item-text (item)
+  "Return the parsed text component from rerank ITEM."
+  (cond
+   ((stringp item) item)
+   ((and (listp item) (plist-member item :text))
+    (let ((value (plist-get item :text)))
+      (cond ((stringp value) value)
+            ((and (listp value) (cl-every #'stringp value))
+             (mapconcat #'identity value ""))
+            (t ""))))
+   (t "")))
+
+(defun nl-llm-server--rerank-format-response (body model-name ranks documents)
+  "Format raw rerank RANKS for BODY, using MODEL-NAME and DOCUMENTS.
+RANKS is a sequence of plists with `:index', `:score', and optionally
+`:tokens_evaluated', matching the server worker results."
+  (let* ((tei (plist-member body :texts))
+         (return-text (and tei (eq (plist-get body :return_text) t)))
+         (score-key (if tei :score :relevance_score))
+         (top-n (nl-llm-server--rerank-top-n
+                 (plist-get body :top_n) (length documents)))
+         (token-count 0)
+         (elements
+          (mapcar
+           (lambda (rank)
+             (let* ((index (if (numberp (plist-get rank :index))
+                               (truncate (plist-get rank :index)) 0))
+                    (score (if (numberp (plist-get rank :score))
+                               (plist-get rank :score) 0.0))
+                    (tokens (if (numberp (plist-get rank :tokens_evaluated))
+                                (truncate (plist-get rank :tokens_evaluated)) 0)))
+               (setq token-count (+ token-count tokens))
+               (append (list :index index score-key score)
+                       (when (and return-text (<= 0 index)
+                                  (< index (length documents)))
+                         (list :text (nl-llm-server--rerank-item-text
+                                      (nth index documents)))))))
+           ranks))
+         (sorted (cl-stable-sort elements
+                                 (lambda (a b)
+                                   (> (plist-get a score-key)
+                                      (plist-get b score-key)))))
+         (limited (cl-subseq sorted 0 (min top-n (length sorted))))
+         (results (vconcat limited)))
+    (if tei
+        results
+      (list :model (if (stringp (plist-get body :model))
+                       (plist-get body :model) model-name)
+            :object "list"
+            :usage (list :prompt_tokens token-count :total_tokens token-count)
+            :results results))))
+
 (defun nl-llm-server--responses-event (event value)
   "Format one Responses SSE EVENT carrying VALUE."
   (concat "event: " event "\ndata: " (nl-llm-server--json value) "\n\n"))
@@ -2499,8 +2551,11 @@ The result is a cons of offset in the joined text and stop string."
                  (items (if (vectorp documents) (append documents nil) documents))
                  (request (plist-put (copy-sequence body) :top_n
                                      (nl-llm-server--rerank-top-n
-                                      (plist-get body :top_n) (length items)))))
-            (list 200 (funcall rerank request) nil))))))
+                                      (plist-get body :top_n) (length items))))
+                 (ranks (funcall rerank request))
+                 (info (funcall (plist-get nl-llm-server-backend :model-info))))
+            (list 200 (nl-llm-server--rerank-format-response
+                       request (or (plist-get info :id) "") ranks items) nil))))))
      ((and (equal method "POST")
            (string-match-p "\\`/slots/[0-9]+\\'" path))
       (let* ((slot (string-to-number (substring path (length "/slots/"))))

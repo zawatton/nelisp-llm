@@ -1489,10 +1489,15 @@
                      (insert-file-contents fixture-path)
                      (buffer-string))))
          (called nil)
+         (seen-top-n nil)
          (backend (plist-put (nl-llm-server-test-backend) :rerank
                              (lambda (body)
                                (setq called t)
-                               (list :seen_top_n (plist-get body :top_n))))))
+                               (setq seen-top-n (plist-get body :top_n))
+                               (list (list :index 0 :score 0.4
+                                           :tokens_evaluated 7)
+                                     (list :index 1 :score 0.9
+                                           :tokens_evaluated 11))))))
     (let ((nl-llm-server-backend backend))
       (dolist (case (plist-get fixture :cases))
         (setq called nil)
@@ -1509,8 +1514,42 @@
               (unless called
                 (error "rerank callback was skipped for %s (status %s)"
                        (plist-get case :name) (car route)))
-              (should (= (plist-get (cadr route) :seen_top_n)
+              (should (= seen-top-n (plist-get case :result_count)))
+              (should (= (length (plist-get (cadr route) :results))
                          (plist-get case :result_count))))))))))
+
+(ert-deftest nl-llm-server-rerank-formats-and-sorts-reference-ranks ()
+  (let* ((backend (plist-put (nl-llm-server-test-backend) :rerank
+                             (lambda (_body)
+                               (list (list :index 0 :score 0.2
+                                           :tokens_evaluated 3)
+                                     (list :index 1 :score 0.9
+                                           :tokens_evaluated 4)
+                                     (list :index 2 :score 0.5
+                                           :tokens_evaluated 5)))))
+         (body '(:query "q" :texts ["alpha" "beta" "gamma"]
+                 :top_n 2 :return_text t))
+         (nl-llm-server-backend backend)
+         (route (nl-llm-server--route "POST" "/rerank" body nil)))
+    (should (= (car route) 200))
+    (should (equal (cadr route)
+                   [(:index 1 :score 0.9 :text "beta")
+                    (:index 2 :score 0.5 :text "gamma")])))
+  (let* ((backend (plist-put (nl-llm-server-test-backend) :rerank
+                             (lambda (_body)
+                               (list (list :index 0 :score 0.2
+                                           :tokens_evaluated 3)
+                                     (list :index 1 :score 0.9
+                                           :tokens_evaluated 4)))))
+         (body '(:query "q" :documents ["alpha" "beta"] :top_n 2))
+         (nl-llm-server-backend backend)
+         (route (nl-llm-server--route "POST" "/rerank" body nil)))
+    (should (= (car route) 200))
+    (should (equal (cadr route)
+                   (list :model "test-model" :object "list"
+                         :usage (list :prompt_tokens 7 :total_tokens 7)
+                         :results [(:index 1 :relevance_score 0.9)
+                                   (:index 0 :relevance_score 0.2)])))))
 
 (ert-deftest nl-llm-server-reference-embeddings-validation ()
   (let* ((fixture-path (expand-file-name "fixtures/server-embeddings-validation.json"

@@ -46,6 +46,9 @@ backend; `server-rerank-validation.json` captures 301 b13726 cases across 11
 printed seeds. `top_n` now follows b13726 integer conversion, including boolean
 conversion, fractional truncation, and document-count fallback for invalid
 types. Rerank scores and media decoding still require the model backend.
+The optional `:rerank` hook returns worker rank rows; the route sorts those
+rows, applies `top_n`, totals evaluated tokens, and formats both standard and
+TEI responses.
 Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.
@@ -392,13 +395,12 @@ cases above.
   `n_predict: 0`; it does not prove sampled token output.
 - Match every remaining request/response/error field and run its
   Python server tests with the deterministic backend where applicable.
-- Finish enabled `/rerank` results. The route validates 301 b13726 cases and
-  dispatches valid bodies through `:rerank`, but no model ranker or media
-  loader is present. The named unverified cases are score calculation and
-  ordering for valid document lists, `top_n` truncation of ranked results,
-  successful remote image retrieval, and private-host, redirect, timeout, and
-  over-size URL failures. These require the model backend plus a bounded media
-  loader that implements b13726's URL policy.
+- Finish enabled `/rerank` score calculation and media handling. The route
+  validates 301 b13726 cases and formats returned rank rows, but no model
+  ranker or media loader is present. The named unverified cases are scores for
+  valid document lists, successful remote image retrieval, and private-host,
+  redirect, timeout, and over-size URL failures. These require the model
+  backend plus a bounded media loader that implements b13726's URL policy.
 - Finish live resumable streaming: keep generation alive after a client
   disconnect, stream newly appended bytes to attached readers, cancel only on
   `DELETE`, and expire sessions at the reference TTL. Completed-session replay
