@@ -654,5 +654,7 @@ remains open; this failure is retained as a named case for the next pass.
 The weighted IQ2_XS encoder is present and its shared-raw-f32 comparison is
 wired into both quant test targets. The b13726 reference adapter uses type ID
 17 and 74 bytes per 256-value block. The current test fails under Emacs at
-seed 7851, one block, byte 4 (`got=7`, `want=0`). IQ2_XS remains open with this
-case recorded; no parity claim is made for it.
+seed 7851, one block, byte 4 (`got=7`, `want=0`). The differing word is the
+second 16-value group's first 8-lane grid index: Lisp selects grid entry 7
+(2-bit pattern `0x0016`), while b13726 selects entry 0 (`0x0000`). IQ2_XS
+remains open with this case recorded; no parity claim is made for it.
