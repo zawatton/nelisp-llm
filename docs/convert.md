@@ -86,6 +86,9 @@ method on 1,293 generated inputs, including defaulting, boundary sizes,
 booleans, floats, strings, and invalid ranges.
 Its `set_vocab` special-token extraction matches 1,290 generated added-token
 lists, including duplicate contents, varied IDs, and both missing-key paths.
+The Beam `set_gguf_parameters` method body matches 1,284 generated cases for
+NoPE scaling constants, sliding attention patterns, dense-prefix metadata,
+expert routing fields, truthy top-k normalization, and optional logit softcap.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.

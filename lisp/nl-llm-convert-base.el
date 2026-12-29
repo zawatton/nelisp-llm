@@ -511,6 +511,34 @@ HPARAMS supplies vocab_size, hidden_size, and num_attention_heads."
               (floor (gethash "hidden_size" hparams)
                      (gethash "num_attention_heads" hparams)))))
 
+(defun nl-llm-convert-beam-gguf-operations (hparams dense-leading-count)
+  "Return b13726 BeamModel.set_gguf_parameters calls after parent calls.
+HPARAMS is the model configuration and DENSE-LEADING-COUNT is the value
+validated and stored by BeamModel.__init__."
+  (let* ((layer-types (gethash "layer_types" hparams))
+         (norm (gethash "norm_topk_prob" hparams :missing))
+         (softcap (gethash "final_logit_softcapping" hparams :missing)))
+    (append
+     (list (list 'add_rope_dimension_count (gethash "head_dim" hparams))
+           (list 'add_sliding_window (gethash "sliding_window" hparams))
+           (list 'add_sliding_window_pattern
+                 (mapcar (lambda (type)
+                           (if (equal type "sliding_attention") t :false))
+                         layer-types))
+           (list 'add_attn_temperature_scale 0.1)
+           (list 'add_attn_temperature_length 2048)
+           (list 'add_leading_dense_block_count dense-leading-count)
+           (list 'add_expert_feed_forward_length
+                 (gethash "moe_intermediate_size" hparams))
+           (list 'add_expert_gating_func 2)
+           (list 'add_expert_weights_norm
+                 (if (eq norm :missing) t
+                   (if (nl-llm-convert--python-truthy-p norm) t :false)))
+           (list 'add_expert_weights_scale
+                 (float (gethash "routed_scaling_factor" hparams))))
+     (unless (or (eq softcap :missing) (eq softcap :null))
+       (list (list 'add_final_logit_softcapping (float softcap)))))))
+
 (defun nl-llm-convert--object-get (object key &optional default)
   "Read KEY from JSON OBJECT represented by a hash table or association list."
   (if (hash-table-p object)
