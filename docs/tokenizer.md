@@ -48,16 +48,15 @@ handling and the SPM EOG default.
 The model matrix runs 694 inputs from all 15 available vocab `.inp`/`.out`
 pairs.  The fixture generator re-runs each input through b13726
 `llama-tokenize` and verifies those IDs against the paired `.out` before
-writing expected vectors.  The Qwen2 and Qwen3.5 split callbacks and the llama3-no-contractions callback
-from b13726 are implemented. Their matrix cases match exactly. The two remaining
-model-matrix differences are `ggml-vocab-falcon` cases 28 and 45; the other 692
-cases match exactly.
+writing expected vectors. The Qwen2 and Qwen3.5 split callbacks, the llama3
+no-contractions callback, and the Falcon chunk rules from b13726 are implemented.
+All 694 model-matrix cases match exactly.
 
 On this cloud environment, encoding 100 KB of repeated ASCII text with the
-GPT-2 vocabulary took 0.83 seconds in GNU Emacs 31.1 and 1.46 seconds in
-NeLisp in isolated runs of 100 KB of ASCII text.  These are single-run measurements, not a benchmark distribution.
-Full all-model parity is not established.  Do not treat this implementation
-as feature-complete for the llama.cpp goal.
+GPT-2 vocabulary took 0.80 seconds in GNU Emacs 31.1 and 1.37 seconds in
+NeLisp in the tokenizer test run. These are single-run measurements, not a
+benchmark distribution. Full coverage of every llama.cpp vocabulary type is
+still in progress.
 
 ## Test commands
 

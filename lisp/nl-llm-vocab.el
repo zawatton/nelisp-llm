@@ -451,17 +451,34 @@
             (while (and (< end n) (nl-llm-unicode-space-p (aref text end)))
               (setq end (1+ end)))
             (if (string-match-p "[\r\n]" (substring text i end))
-                (progn
+                (if (and (< end n) (nl-llm-unicode-letter-p (aref text end)))
+                    (progn
+                      (setq i end)
+                      (while (and (< i n) (nl-llm-unicode-letter-p (aref text i)))
+                        (setq i (1+ i)))
+                      (setq out (nconc out (nl-llm-vocab--gpt2-chunks
+                                            (substring text start i)))))
                   (setq i end)
                   (setq out (nconc out (list (substring text start i)))))
               (progn
               (if (and (< end n) (nl-llm-unicode-digit-p (aref text end)))
-                  (progn
-                    (setq i end)
-                    (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
-                      (setq i (1+ i)))
-                    (setq out (nconc out (nl-llm-vocab--gpt2-chunks
-                                          (substring text start i)))))
+                  (let ((digits end) (ascii t))
+                    (while (and (< digits n) (nl-llm-unicode-digit-p (aref text digits)))
+                      (unless (and (>= (aref text digits) ?0) (<= (aref text digits) ?9))
+                        (setq ascii nil))
+                      (setq digits (1+ digits)))
+                    (if (and ascii (>= (- digits end) 3))
+                        (progn
+                          (setq out (nconc out (nl-llm-vocab--gpt2-chunks
+                                                (substring text start end))))
+                          (setq i end)
+                          (while (< i digits)
+                            (let ((limit (min digits (+ i 3))))
+                              (setq out (nconc out (list (substring text i limit))))
+                              (setq i limit))))
+                      (setq i digits)
+                      (setq out (nconc out (nl-llm-vocab--gpt2-chunks
+                                            (substring text start i))))))
                 (setq i (1+ i))
                 (while (and (< i n) (not (nl-llm-unicode-digit-p (aref text i)))
                             (/= (aref text i) ?\n) (/= (aref text i) ?\r))
