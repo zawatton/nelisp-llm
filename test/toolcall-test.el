@@ -47,6 +47,17 @@
            (eq 'success (plist-get
                          (nl-llm-peg-parse (nl-llm-peg-token-set '("red") t)
                                           "blue") :status))))
+    (nl-llm-toolcall-test-check "PEG token ID consumes one token piece"
+      (and (eq 'success (plist-get
+                         (nl-llm-peg-parse (nl-llm-peg-token-id 42) "abc xyz" nil nil
+                                           [42 nil nil nil 8 nil nil]) :status))
+           (= 4 (plist-get
+                 (nl-llm-peg-parse (nl-llm-peg-token-id 42) "abc xyz" nil nil
+                                   [42 nil nil nil 8 nil nil]) :end))))
+    (nl-llm-toolcall-test-check "PEG token ID rejects another ID"
+      (eq 'fail (plist-get
+                 (nl-llm-peg-parse (nl-llm-peg-token-id 42) "abc" nil nil [7 nil nil])
+                 :status)))
     (nl-llm-toolcall-test-check "PEG tagged node"
       (equal "word" (plist-get (car (plist-get (nl-llm-peg-parse tagged "hello!") :nodes)) :tag)))
     (nl-llm-toolcall-test-check "PEG through delimiter"

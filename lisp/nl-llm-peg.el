@@ -11,12 +11,18 @@
 (cl-defstruct (nl-llm-peg-parser (:constructor nl-llm-peg--parser (kind args)))
   kind args)
 
+(defvar nl-llm-peg--token-ids nil
+  "Dynamically bound per-character token IDs for one PEG parse.")
+
 (defun nl-llm-peg-eps () "Match the empty string." (nl-llm-peg--parser 'eps nil))
 (defun nl-llm-peg-literal (string) "Match STRING literally." (nl-llm-peg--parser 'literal string))
 (defun nl-llm-peg-any () "Match one character." (nl-llm-peg--parser 'any nil))
 (defun nl-llm-peg-start () "Match the start of the input." (nl-llm-peg--parser 'start nil))
 (defun nl-llm-peg-end () "Match the end of the input." (nl-llm-peg--parser 'end nil))
 (defun nl-llm-peg-token (string) "Match token text STRING, like `literal'." (nl-llm-peg-literal string))
+(defun nl-llm-peg-token-id (id)
+  "Match token ID ID at the current offset using `nl-llm-peg-parse' input."
+  (nl-llm-peg--parser 'token-id id))
 (defun nl-llm-peg-token-set (strings &optional negate)
   "Match one of STRINGS, or any other character when NEGATE is non-nil."
   (nl-llm-peg--parser 'token-set (list strings negate)))
@@ -102,6 +108,25 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                        (string= (substring wanted 0 available) (substring text pos length)))
                   (nl-llm-peg--result 'need-more pos length nil t))
                  (t (nl-llm-peg--result 'fail pos pos)))))
+        ('token-id
+         (let ((token (and nl-llm-peg--token-ids
+                           (< pos (length nl-llm-peg--token-ids))
+                           (if (vectorp nl-llm-peg--token-ids)
+                               (aref nl-llm-peg--token-ids pos)
+                             (nth pos nl-llm-peg--token-ids)))))
+           (cond
+            ((>= pos length)
+             (nl-llm-peg--result (if partial 'need-more 'fail) pos pos nil partial))
+            ((not (equal token args)) (nl-llm-peg--result 'fail pos pos))
+            (t (let ((end (1+ pos)))
+                 (while (and (< end length)
+                             (let ((next (if (vectorp nl-llm-peg--token-ids)
+                                             (and (< end (length nl-llm-peg--token-ids))
+                                                  (aref nl-llm-peg--token-ids end))
+                                           (nth end nl-llm-peg--token-ids))))
+                               (or (null next) (eql next -1))))
+                   (setq end (1+ end)))
+                 (nl-llm-peg--result 'success pos end))))))
         ('rule-ref
          (let ((body (cdr args)))
            (if body (nl-llm-peg--run body text pos partial (1+ depth))
@@ -234,13 +259,16 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
              (nl-llm-peg--result (plist-get r :status) pos end (list node) (plist-get r :partial)))))
         (_ (error "Unknown PEG parser kind: %S" kind))))))
 
-(defun nl-llm-peg-parse (parser text &optional partial start)
+(defun nl-llm-peg-parse (parser text &optional partial start token-ids)
   "Parse TEXT with PARSER, returning a status plist.
 PARTIAL enables NEED-MORE results at an unfinished input boundary; START is
-the initial character offset.  The result has :status, :start, :end, :nodes."
+the initial character offset. TOKEN-IDS is a per-character list or vector,
+with nil or -1 for ordinary characters. The result has :status, :start, :end,
+:nodes."
   (unless (and (nl-llm-peg-parser-p parser) (stringp text))
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
-  (nl-llm-peg--run parser text (or start 0) partial 0))
+  (let ((nl-llm-peg--token-ids token-ids))
+    (nl-llm-peg--run parser text (or start 0) partial 0)))
 
 (defun nl-llm-peg--json-end (text start)
   "Return the end of a balanced JSON container in TEXT, from START."

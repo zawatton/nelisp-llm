@@ -65,7 +65,7 @@ than writing expected output by hand.
 | 20 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
 | 21 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references |
 | 22 | PEG trigger rule and lazy grammar generation | Pass | Open: full PEG trigger metadata and lazy parser-grammar generation are absent; tool-call format GBNF is implemented |
-| 23 | PEG token ID registered in the builder | Pass | Open: token strings currently act as literals |
+| 23 | PEG token ID registered in the builder | Pass | Open: explicit IDs and per-character streams are implemented; builder text-to-vocabulary-ID lookup needs a host vocab |
 | 24 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
 | 25 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
 | 26 | PEG JSON array with nested object | Pass | Match for complete JSON values |
@@ -145,7 +145,7 @@ family grammar builders or a 150,000-entry tool-name lookup.
 
 ## Hooks wanted
 
-No existing Lisp file was changed. Completing tokenizer-aware PEG matching
-would need a caller to supply the generated-token ID stream and token-piece
-mapping; the current API receives text only. A tool schema validator would
+Automatic tokenizer lookup for `nl-llm-peg-token` needs a caller-provided
+vocabulary text-to-ID mapping; `nl-llm-peg-token-id` accepts explicit IDs and
+the parse call accepts a per-character token stream. A tool schema validator would
 need the caller's normalized tool-choice and parallel-call options in PLIST.
