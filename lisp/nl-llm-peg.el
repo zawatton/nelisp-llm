@@ -139,6 +139,21 @@ Define it with `nl-llm-peg-define-rule'."
 When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
   (when (stringp delimiter) (setq delimiter (nl-llm-peg-literal delimiter)))
   (nl-llm-peg--parser 'through (list content delimiter optional)))
+(defun nl-llm-peg-through-branches (content branches &optional optional)
+  "Match CONTENT followed by the first matching BRANCH.
+Each BRANCH is a two-element list (DELIMITER REST); either parser may be nil.
+OPTIONAL accepts CONTENT at final input when no branch matches."
+  (unless (and (nl-llm-peg-parser-p content)
+               (listp branches) branches
+               (cl-every (lambda (branch)
+                           (and (listp branch) (= (length branch) 2)
+                                (or (null (car branch))
+                                    (nl-llm-peg-parser-p (car branch)))
+                                (or (null (cadr branch))
+                                    (nl-llm-peg-parser-p (cadr branch)))))
+                         branches))
+    (signal 'wrong-type-argument (list 'nl-llm-peg-through-branches content branches)))
+  (nl-llm-peg--parser 'through-branches (list content branches optional)))
 (defun nl-llm-peg-atomic (parser)
   "Return PARSER, suppressing NEED-MORE if it cannot finish at the input end."
   (nl-llm-peg--parser 'atomic parser))
@@ -190,6 +205,17 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
                  (concat "[^" (apply #'string chars) "]"))
              (error "Negated multi-character token-set cannot be represented as GBNF"))
          (concat "(" (mapconcat #'nl-llm-peg--grammar-quote (car args) " | ") ")")))
+      ('through-branches
+       (let* ((content (nl-llm-peg--grammar-expression (nth 0 args)))
+              (alternatives
+               (mapcar (lambda (branch)
+                         (mapconcat #'nl-llm-peg--grammar-expression
+                                    (delq nil (copy-sequence branch)) " "))
+                       (nth 1 args)))
+              (suffix (concat "(" (mapconcat (lambda (item)
+                                                (if (equal item "") "\"\"" item))
+                                              alternatives " | ") ")")))
+         (concat content " " (if (nth 2 args) (concat suffix "?") suffix))))
       ('token-id (concat "<[" (number-to-string args) "]>"))
       ('until
        (let* ((delimiters (if (stringp args) (list args) args))
@@ -496,6 +522,43 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                  (nl-llm-peg--result (if partial 'need-more 'success) pos length
                                      (plist-get content :nodes) partial))
                 (t (nl-llm-peg--result 'fail pos (plist-get delimiter :end))))))))
+        ('through-branches
+         (let* ((content (nl-llm-peg--run (nth 0 args) text pos partial (1+ depth)))
+                (branches (nth 1 args)) (optional (nth 2 args))
+                (content-end (plist-get content :end)) (answer nil))
+           (if (not (eq (plist-get content :status) 'success))
+               content
+             (dolist (branch branches)
+               (unless answer
+                 (let* ((delimiter-parser (car branch)) (rest-parser (cadr branch))
+                        (delimiter (if delimiter-parser
+                                       (nl-llm-peg--run delimiter-parser text content-end
+                                                        partial (1+ depth))
+                                     (nl-llm-peg--result 'success content-end content-end)))
+                        (delimiter-status (plist-get delimiter :status)))
+                   (unless (eq delimiter-status 'fail)
+                     (let* ((rest (if (and rest-parser
+                                           (eq delimiter-status 'success))
+                                      (nl-llm-peg--run rest-parser text
+                                                       (plist-get delimiter :end)
+                                                       partial (1+ depth))
+                                    (nl-llm-peg--result delimiter-status
+                                                        (plist-get delimiter :end)
+                                                        (plist-get delimiter :end))))
+                            (status (plist-get rest :status)))
+                       (unless (eq status 'fail)
+                         (setq answer
+                               (nl-llm-peg--result
+                                status pos (plist-get rest :end)
+                                (append (plist-get content :nodes)
+                                        (plist-get delimiter :nodes)
+                                        (plist-get rest :nodes))
+                                (eq status 'need-more)))))))))
+             (or answer
+                 (if (and optional (= content-end length))
+                     (nl-llm-peg--result (if partial 'need-more 'success) pos content-end
+                                         (plist-get content :nodes) partial)
+                   (nl-llm-peg--result 'fail pos content-end))))))
         ('atomic
          (let ((r (nl-llm-peg--run args text pos partial (1+ depth))))
            (if (eq (plist-get r :status) 'need-more)

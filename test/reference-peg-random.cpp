@@ -33,11 +33,11 @@ int main() {
     const std::string alphabet = "abxyz12 <>";
     std::cout << "# seeds=";
     for (size_t i = 0; i < seeds.size(); ++i) std::cout << (i ? "," : "") << seeds[i];
-    std::cout << " cases-per-seed=188 shapes=23\n";
+    std::cout << " cases-per-seed=188 shapes=24\n";
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int i = 0; i < 188; ++i) {
-            const int shape = rng() % 23;
+            const int shape = rng() % 24;
             const std::string a = words[rng() % words.size()];
             const std::string b = words[rng() % words.size()];
             const int mode = rng() % 5;
@@ -117,7 +117,7 @@ int main() {
                     target = first + (twice ? second : "") + "#";
                     break;
                 }
-                default: {
+                case 22: {
                     root = builder.sequence({
                         builder.tag("outer", builder.sequence({
                             builder.literal(a), builder.tag("inner", builder.literal(b))
@@ -125,6 +125,19 @@ int main() {
                         builder.end()
                     });
                     target = a + b;
+                    break;
+                }
+                default: {
+                    const bool first_branch = (rng() % 2) == 0;
+                    auto delimiter_a = builder.literal("!");
+                    auto rest_a = builder.literal(b);
+                    auto delimiter_b = builder.literal("?");
+                    auto rest_b = builder.literal(a);
+                    root = builder.through(builder.literal(a), {
+                        {delimiter_a.id(), rest_a.id()},
+                        {delimiter_b.id(), rest_b.id()}
+                    }, true);
+                    target = a + (first_branch ? "!" + b : "?" + a);
                     break;
                 }
             }

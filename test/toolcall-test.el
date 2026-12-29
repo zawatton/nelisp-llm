@@ -77,7 +77,12 @@
                          (nl-llm-peg-sequence
                           (nl-llm-peg-literal first)
                           (nl-llm-peg-tag "inner" (nl-llm-peg-literal second))))
-         (nl-llm-peg-end)))))
+         (nl-llm-peg-end)))
+    (23 (nl-llm-peg-through-branches
+         (nl-llm-peg-literal first)
+         (list (list (nl-llm-peg-literal "!") (nl-llm-peg-literal second))
+               (list (nl-llm-peg-literal "?") (nl-llm-peg-literal first)))
+         t))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -177,6 +182,15 @@
       (string-match-p "until-[a-f0-9]+-0"
                       (nl-llm-peg-grammar
                        (nl-llm-peg-through (nl-llm-peg-until "!") "!"))))
+    (nl-llm-toolcall-test-check "PEG through branches parse and serialize"
+      (let ((rule (nl-llm-peg-through-branches
+                   (nl-llm-peg-literal "a")
+                   (list (list (nl-llm-peg-literal "!") (nl-llm-peg-literal "b"))
+                         (list (nl-llm-peg-literal "?") (nl-llm-peg-literal "c"))))))
+        (and (eq (plist-get (nl-llm-peg-parse rule "a!b") :status) 'success)
+             (eq (plist-get (nl-llm-peg-parse rule "a?c") :status) 'success)
+             (string-match-p "!" (nl-llm-peg-grammar rule))
+             (string-match-p "?" (nl-llm-peg-grammar rule)))))
     (nl-llm-toolcall-test-check "PEG grammar serializes negated character token set"
       (string-match-p "\\[\\^xy\\]"
                       (nl-llm-peg-grammar (nl-llm-peg-token-set '("x" "y") t))))
