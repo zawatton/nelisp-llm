@@ -1037,8 +1037,14 @@ config families with a SentencePiece tokenizer.model."
       (setq records (nl-llm-gguf-cli--hf-add records "llama.vocab_size" 4
                                              (or (gethash "vocab_size" config) (length tokens)))
             records (nl-llm-gguf-cli--hf-add records "llama.rope.dimension_count" 4 head-dim)))
-    (setq records (nl-llm-gguf-cli--hf-add records "general.quantization_version" 4 2)
-          records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.model" 8 "llama")
+    (setq records (nl-llm-gguf-cli--hf-add records "general.quantization_version" 4 2))
+    (when (member family '("llama" "mistral"))
+      (let ((value (gethash "add_prefix_space" tokenizer-config :missing)))
+        (unless (eq value :missing)
+          (setq records
+                (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7
+                                         (not (eq value :false)))))))
+    (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.model" 8 "llama")
           records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.pre" 8 "default")
           records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.tokens" 9 (cons 8 tokens))
           records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.scores" 9 (cons 6 scores))

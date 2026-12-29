@@ -20,6 +20,7 @@
                    "llama-linear" "llama-longrope" "llama-norms"
                    "llama-special-flags" "llama-special-ids"
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"
+                   "llama-prefix-space"
                    "mistral" "qwen2" "qwen3" "gemma" "gemma2" "gemma3"
                    "gemma3-defaults" "qwen3-mrope"))
     (let* ((directory (expand-file-name family root))
