@@ -1335,6 +1335,32 @@
       (nl-llm-toolcall-test-check "Gemma 4 trigger and call grammar"
         (and (member "<|tool_call>" (nl-llm-toolcall-trigger-words gemma))
              (string-match-p "gemma4-dict" (nl-llm-toolcall-grammar gemma)))))
+    (let ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
+          (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
+                 (actual (nl-llm-toolcall-parse gemma input nil))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (call (car (plist-get actual :tool-calls))))
+            (setq count (1+ count))
+            (unless (and (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (if (= (length fields) 4) (null call)
+                           (and (equal (nth 4 fields) (plist-get call :name))
+                                (equal (json-parse-string (nth 5 fields) :object-type 'plist :array-type 'list
+                                                          :null-object nil :false-object :false)
+                                       (plist-get call :arguments)))))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Gemma 4 b13726 dictionary fixture (%d cases)" count)
+       (and (= count 3) (= mismatches 0))))
     (let* ((functionary (nl-llm-toolcall-parser ">>>all >>>${recipient}"
                                                   '(:tools ((:name "special_function")))))
            (content (nl-llm-toolcall-parse functionary (concat "all" "\n" "Hello") nil))
