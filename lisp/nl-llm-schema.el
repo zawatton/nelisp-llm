@@ -15,6 +15,13 @@
     (cdr (assoc-string key schema)))
    (t nil)))
 
+(defun nl-llm-schema--literal (value)
+  "Return VALUE encoded as a JSON string inside a GBNF literal."
+  (let ((json-text (json-encode value)))
+    (concat "\"" (replace-regexp-in-string
+                    "[\\\"]" (lambda (match) (concat "\\" match))
+                    json-text t t) "\"")))
+
 (defun nl-llm-schema--digit-range (from to)
   "Format inclusive digit range FROM through TO."
   (if (= from to) (format "[%c]" from) (format "[%c-%c]" from to)))
@@ -228,6 +235,14 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
   "Convert supported SCHEMA to a production in RULES under NAME."
   (let ((type (nl-llm-schema--get schema "type")))
     (cond
+     ((and (listp schema) (assoc-string "const" schema))
+      (nl-llm-schema--add-rule rules name
+                               (nl-llm-schema--literal
+                                (nl-llm-schema--get schema "const"))))
+     ((nl-llm-schema--get schema "enum")
+      (let ((values (nl-llm-schema--get schema "enum")))
+        (nl-llm-schema--add-rule
+         rules name (concat "(" (mapconcat #'nl-llm-schema--literal values " | ") ")"))))
      ((equal type "integer")
       (let ((minimum (nl-llm-schema--get schema "minimum"))
             (maximum (nl-llm-schema--get schema "maximum")))
