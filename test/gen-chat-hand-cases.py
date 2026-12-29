@@ -60,6 +60,7 @@ CASES = [
     ("string and array are distinct", "{{ 'a' == [97] }},{{ [97] == 'a' }}", {}),
     ("sameas boolean", "{{ 'yes' if x is sameas(false) }}", {"x": False}),
     ("sameas integer", "{{ 'yes' if x is sameas(1) }}", {"x": 1}),
+    ("sameas outside small integer cache", "{{ 'yes' if 257 is sameas(257) else 'no' }}", {}),
     ("sameas object", "{{ 'yes' if x is sameas(x) }}", {"x": {"y": False}}),
     ("sameas undefined", "{{ 'yes' if x is sameas(x) else 'no' }}", {}),
     ("is ne on none", "{{ 'yes' if none is ne(1) }}", {}),
