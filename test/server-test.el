@@ -260,7 +260,8 @@
          (fixture (json-parse-string (with-temp-buffer
                                        (insert-file-contents fixture-path)
                                        (buffer-string))
-                                     :object-type 'plist :array-type 'list))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object :json-null))
          (nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-api-key "fixture-key"))
     (dolist (case (plist-get fixture :cases))
@@ -278,7 +279,7 @@
          (fixture (json-parse-string (with-temp-buffer
                                        (insert-file-contents fixture-path)
                                        (buffer-string))
-                                     :object-type 'plist :array-type 'list))
+                                     :object-type 'plist :array-type 'list :null-object :json-null))
          (nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-api-key "fixture-key"))
     (dolist (case (plist-get fixture :cases))

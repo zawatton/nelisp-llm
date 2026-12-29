@@ -6,6 +6,9 @@ import urllib.request
 from pathlib import Path
 
 CASES = [("/tokenize", {"content": 1}),
+         ("/tokenize", {"content": None}),
+         ("/tokenize", {"content": []}),
+         ("/detokenize", {"tokens": None}),
          ("/detokenize", {"tokens": "abc"}),
          ("/detokenize", {"tokens": [1, "2"]})]
 records = []

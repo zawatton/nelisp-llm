@@ -17,6 +17,47 @@
     },
     {
       "method": "POST",
+      "path": "/tokenize",
+      "request": {
+        "content": null
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.type_error.302] type must be string, but is null",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/tokenize",
+      "request": {
+        "content": []
+      },
+      "status": 200,
+      "body": {
+        "tokens": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": null
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.type_error.302] type must be array, but is null",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
       "path": "/detokenize",
       "request": {
         "tokens": "abc"

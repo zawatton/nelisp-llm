@@ -75,6 +75,24 @@
   (cons status (list :error (list :message message :type (or type "invalid_request_error")
                                  :code code))))
 
+(defun nl-llm-server--json-type (value)
+  "Return the JSON type name of VALUE as parsed by the server."
+  (cond ((eq value :json-null) "null")
+        ((stringp value) "string")
+        ((numberp value) "number")
+        ((or (null value) (listp value) (vectorp value)) "array")
+        ((eq value t) "boolean")
+        (t "object")))
+
+(defun nl-llm-server--type-error (expected value)
+  "Build a 400 response saying VALUE must be JSON type EXPECTED."
+  (list 400
+        (list :error
+              (list :code 400
+                    :message (format "[json.exception.type_error.302] type must be %s, but is %s"
+                                     expected (nl-llm-server--json-type value))
+                    :type "invalid_request_error")) nil))
+
 (defun nl-llm-server--auth-p (headers)
   "Return non-nil when HEADERS satisfy the configured API key."
   (or (null nl-llm-server-api-key)
@@ -268,51 +286,27 @@
                                              "middle token is missing. ")
                             :type "not_supported_error")) nil))))
      ((and (equal method "POST") (equal path "/tokenize")
-           (plist-member body :content) (numberp (plist-get body :content)))
-      (list 400 (list :error (list :code 400
-                                   :message "[json.exception.type_error.302] type must be string, but is number"
-                                   :type "invalid_request_error")) nil))
+           (plist-member body :content)
+           (not (or (null (plist-get body :content))
+                    (stringp (plist-get body :content)))))
+      (nl-llm-server--type-error "string" (plist-get body :content)))
      ((and (equal method "POST") (equal path "/detokenize")
-           (stringp (plist-get body :tokens)))
-      (list 400 (list :error (list :code 400
-                                   :message "[json.exception.type_error.302] type must be array, but is string"
-                                   :type "invalid_request_error")) nil))
+           (eq (plist-get body :tokens) :json-null))
+      (nl-llm-server--type-error "array" :json-null))
      ((and (equal method "POST") (equal path "/detokenize")
-           (listp (plist-get body :tokens))
-           (cl-some (lambda (token) (not (numberp token))) (plist-get body :tokens)))
-      (let* ((token (cl-find-if (lambda (item) (not (numberp item)))
-                                (plist-get body :tokens)))
-             (kind (cond ((stringp token) "string")
-                         ((eq token t) "boolean")
-                         ((listp token) "array")
-                         (t "object"))))
-        (list 400 (list :error
-                        (list :code 400
-                              :message (format "[json.exception.type_error.302] type must be number, but is %s" kind)
-                              :type "invalid_request_error")) nil)))
-     ((and (equal method "POST") (equal path "/tokenize")
-           (plist-member body :content) (numberp (plist-get body :content)))
-      (list 400 (list :error (list :code 400
-                                   :message "[json.exception.type_error.302] type must be string, but is number"
-                                   :type "invalid_request_error")) nil))
+           (eq (plist-get body :tokens) :json-null))
+      (nl-llm-server--type-error "array" :json-null))
      ((and (equal method "POST") (equal path "/detokenize")
-           (stringp (plist-get body :tokens)))
-      (list 400 (list :error (list :code 400
-                                   :message "[json.exception.type_error.302] type must be array, but is string"
-                                   :type "invalid_request_error")) nil))
+           (plist-member body :tokens)
+           (not (or (eq (plist-get body :tokens) :json-null)
+                    (listp (plist-get body :tokens)))))
+      (nl-llm-server--type-error "array" (plist-get body :tokens)))
      ((and (equal method "POST") (equal path "/detokenize")
            (listp (plist-get body :tokens))
            (cl-some (lambda (token) (not (numberp token))) (plist-get body :tokens)))
-      (let* ((token (cl-find-if (lambda (item) (not (numberp item)))
-                                (plist-get body :tokens)))
-             (kind (cond ((stringp token) "string")
-                         ((eq token t) "boolean")
-                         ((listp token) "array")
-                         (t "object"))))
-        (list 400 (list :error
-                        (list :code 400
-                              :message (format "[json.exception.type_error.302] type must be number, but is %s" kind)
-                              :type "invalid_request_error")) nil)))
+      (nl-llm-server--type-error "number"
+                                 (cl-find-if (lambda (item) (not (numberp item)))
+                                             (plist-get body :tokens))))
      ((equal path "/tokenize")
       (let* ((tokens (funcall (plist-get nl-llm-server-backend :tokenize)
                               (or (plist-get body :content) "")))
@@ -384,7 +378,7 @@
       (setq buffer (substring buffer (nth 5 request)))
       (cl-incf nl-llm-server-requests)
       (let* ((body (if (string-empty-p (nth 4 request)) nil
-                     (json-parse-string (nth 4 request) :object-type 'plist :array-type 'list :null-object nil :false-object nil)))
+                     (json-parse-string (nth 4 request) :object-type 'plist :array-type 'list :null-object :json-null :false-object nil)))
              (route (nl-llm-server--route (nth 0 request) (car (split-string (nth 1 request) "?")) body (nth 3 request)))
              (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
              (origin (nl-llm-http--header-value (nth 3 request) "origin"))
