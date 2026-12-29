@@ -89,6 +89,50 @@
   (nl-llm-grammar-test--check "token terminal consumes its ID atomically"
                               (nl-llm-grammar-done-p accepted)))
 
+(let* ((grammar (nl-llm-grammar-parse "root ::= \"OK\"\n"))
+       (lazy (nl-llm-grammar-lazy-start grammar '("OK") nil nil))
+       (all-allowed (nl-llm-grammar-lazy-allowed
+                     lazy (vector (cons 1 (string-make-unibyte "x")))))
+       (waiting (nl-llm-grammar-lazy-accept
+                 lazy 1 (string-make-unibyte "prefix ")))
+       (active (nl-llm-grammar-lazy-accept
+                waiting 2 (string-make-unibyte "OK"))))
+  (nl-llm-grammar-test--check "lazy matcher allows candidates before trigger"
+                              (aref all-allowed 0))
+  (nl-llm-grammar-test--check "lazy word trigger replays trigger bytes"
+                              (and (not (nl-llm-grammar-lazy-active-p waiting))
+                                   (nl-llm-grammar-lazy-active-p active)
+                                   (nl-llm-grammar-done-p
+                                    (nl-llm-grammar--lazy-state-state active)))))
+
+(let* ((grammar (nl-llm-grammar-parse "root ::= \"open\"\n"))
+       (lazy (nl-llm-grammar-lazy-start grammar nil '("tool:([a-z]+)") nil))
+       (before (nl-llm-grammar-lazy-accept
+                lazy 3 (string-make-unibyte "call tool:")))
+       (after (nl-llm-grammar-lazy-accept
+               before 4 (string-make-unibyte "open"))))
+  (nl-llm-grammar-test--check "lazy regexp capture starts constrained text"
+                              (and (nl-llm-grammar-lazy-active-p after)
+                                   (nl-llm-grammar-done-p
+                                    (nl-llm-grammar--lazy-state-state after)))))
+
+(let* ((grammar (nl-llm-grammar-parse "root ::= <[42]>\n"))
+       (lazy (nl-llm-grammar-lazy-start grammar nil nil '(42)))
+       (active (nl-llm-grammar-lazy-accept
+                lazy 42 (string-make-unibyte "x"))))
+  (nl-llm-grammar-test--check "lazy token trigger is included in grammar"
+                              (and (nl-llm-grammar-lazy-active-p active)
+                                   (nl-llm-grammar-done-p
+                                    (nl-llm-grammar--lazy-state-state active)))))
+
+(let* ((grammar (nl-llm-grammar-parse "root ::= \"日\"\n"))
+       (state (nl-llm-grammar-start grammar))
+       (first (nl-llm-grammar-accept-token state 7 (unibyte-string #xe6)))
+       (second (nl-llm-grammar-accept-token first 8 (unibyte-string #x97)))
+       (third (nl-llm-grammar-accept-token second 9 (unibyte-string #xa5))))
+  (nl-llm-grammar-test--check "token pieces complete partial UTF-8 characters"
+                              (nl-llm-grammar-done-p third)))
+
 (let* ((grammar (nl-llm-grammar-parse
                  "root ::= \"a\"? \"b\"{2,3} .\n"))
        (empty (nl-llm-grammar-start grammar))

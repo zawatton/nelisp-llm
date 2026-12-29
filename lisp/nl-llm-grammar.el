@@ -18,6 +18,10 @@
                (:constructor nl-llm-grammar--make-state))
   grammar stacks pending first-bytes)
 
+(cl-defstruct (nl-llm-grammar--lazy-state
+               (:constructor nl-llm-grammar--make-lazy-state))
+  state words patterns tokens buffer buffered active)
+
 (defun nl-llm-grammar--peek (parser &optional offset)
   "Return current character in PARSER, shifted by OFFSET."
   (let ((index (+ (nl-llm-grammar--parser-position parser) (or offset 0)))
@@ -598,21 +602,21 @@ TOKEN is an integer ID.  Token terminals consume IDs; other terminals
 consume the token's PIECE using `nl-llm-grammar-accept'."
   (unless (and (integerp token) (<= 0 token) (<= token #xffffffff))
     (error "Invalid grammar token ID"))
-  (unless (and (nl-llm-grammar--state-p state)
-               (equal (nl-llm-grammar--state-pending state) ""))
-    (error "Token acceptance requires a grammar state at a character boundary"))
-  (let* ((grammar (nl-llm-grammar--state-grammar state))
-         (stacks (nl-llm-grammar--state-stacks state))
-         next)
-    (dolist (stack stacks)
-      (setq next (nconc next
-                        (nl-llm-grammar--stack-accepts-token
-                         grammar stack token))))
-    (if next
-        (nl-llm-grammar--make-state
-         :grammar grammar :stacks (delete-dups next) :pending ""
-         :first-bytes (nl-llm-grammar--first-byte-map grammar next))
-      (nl-llm-grammar-accept state piece))))
+  (unless (nl-llm-grammar--state-p state) (error "Not a grammar state"))
+  (if (> (length (nl-llm-grammar--state-pending state)) 0)
+      (nl-llm-grammar-accept state piece)
+    (let* ((grammar (nl-llm-grammar--state-grammar state))
+           (stacks (nl-llm-grammar--state-stacks state))
+           next)
+      (dolist (stack stacks)
+        (setq next (nconc next
+                          (nl-llm-grammar--stack-accepts-token
+                           grammar stack token))))
+      (if next
+          (nl-llm-grammar--make-state
+           :grammar grammar :stacks (delete-dups next) :pending ""
+           :first-bytes (nl-llm-grammar--first-byte-map grammar next))
+        (nl-llm-grammar-accept state piece)))))
 
 (defun nl-llm-grammar-allowed-tokens (state tokens)
   "Return a bool-vector for candidate TOKENS in STATE.
@@ -631,6 +635,140 @@ Each candidate is a cons of integer token ID and unibyte UTF-8 piece."
             (error nil))))
       (setq index (1+ index)))
     allowed))
+
+(defun nl-llm-grammar-lazy-start (grammar &optional trigger-words
+                                          trigger-patterns trigger-tokens)
+  "Create a lazy matcher for GRAMMAR.
+TRIGGER-WORDS are literal strings, TRIGGER-PATTERNS are Emacs regexps,
+and TRIGGER-TOKENS are integer token IDs.  Trigger-token pieces are
+included in the constrained grammar, as in llama.cpp b13726."
+  (unless (nl-llm-grammar--grammar-p grammar)
+    (error "Not a grammar"))
+  (dolist (value (append trigger-words trigger-patterns))
+    (unless (stringp value) (error "Grammar triggers must be strings")))
+  (dolist (token trigger-tokens)
+    (unless (and (integerp token) (<= 0 token) (<= token #xffffffff))
+      (error "Invalid grammar trigger token ID")))
+  (nl-llm-grammar--make-lazy-state
+   :state (nl-llm-grammar-start grammar)
+   :words (copy-sequence trigger-words)
+   :patterns (copy-sequence trigger-patterns)
+   :tokens (copy-sequence trigger-tokens)
+   :buffer "" :buffered nil :active nil))
+
+(defun nl-llm-grammar-lazy-active-p (state)
+  "Return non-nil when lazy grammar STATE has triggered."
+  (and (nl-llm-grammar--lazy-state-p state)
+       (nl-llm-grammar--lazy-state-active state)))
+
+(defun nl-llm-grammar-lazy-allowed (state tokens)
+  "Return candidate mask for lazy STATE and (TOKEN-ID . PIECE) TOKENS.
+All candidates remain allowed while STATE awaits a trigger."
+  (unless (nl-llm-grammar--lazy-state-p state)
+    (error "Not a lazy grammar state"))
+  (if (nl-llm-grammar-lazy-active-p state)
+      (nl-llm-grammar-allowed-tokens
+       (nl-llm-grammar--lazy-state-state state) tokens)
+    (make-bool-vector (length tokens) t)))
+
+(defun nl-llm-grammar--lazy-trigger-start (state)
+  "Return byte position of the earliest trigger in lazy STATE, or nil."
+  (let ((buffer (nl-llm-grammar--lazy-state-buffer state)) best)
+    (dolist (word (nl-llm-grammar--lazy-state-words state))
+      (when (> (length word) 0)
+        (let ((position (string-match (regexp-quote word) buffer)))
+          (when (and position (or (null best) (< position best)))
+            (setq best position)))))
+    (dolist (pattern (nl-llm-grammar--lazy-state-patterns state))
+      (when (string-match (nl-llm-grammar--ecmascript-regexp pattern) buffer)
+        (let ((position (match-beginning 0)) (group 1))
+          (while (and (< group (/ (length (match-data)) 2))
+                      (or (null (match-beginning group))
+                          (= (match-beginning group)
+                             (match-end group))))
+            (setq group (1+ group)))
+          (when (< group (/ (length (match-data)) 2))
+            (setq position (match-beginning group)))
+          (when (and position (or (null best) (< position best)))
+            (setq best position)))))
+    best))
+
+(defun nl-llm-grammar--ecmascript-regexp (pattern)
+  "Translate common ECMAScript grouping in PATTERN to Emacs regexp syntax."
+  (let ((index 0) (in-class nil) (escaped nil) (result ""))
+    (while (< index (length pattern))
+      (let ((char (aref pattern index)))
+        (cond
+         (escaped
+          (setq result (concat result (string char)) escaped nil))
+         ((= char ?\\)
+          (setq result (concat result (string char)) escaped t))
+         ((= char ?\[)
+          (setq in-class t result (concat result (string char))))
+         ((= char ?\])
+          (setq in-class nil result (concat result (string char))))
+         ((and (not in-class) (memq char '(?\( ?\))))
+          (setq result (concat result (string ?\\ char))))
+         ((and (not in-class) (= char ?|))
+          (setq result (concat result "\\|")))
+         (t (setq result (concat result (string char))))))
+      (setq index (1+ index)))
+    result))
+
+(defun nl-llm-grammar-lazy-accept (state token piece)
+  "Return a new lazy STATE after accepting token ID TOKEN with PIECE.
+PIECE must be unibyte UTF-8.  Trigger matches replay only bytes from
+the first trigger match onward through the underlying grammar."
+  (unless (and (nl-llm-grammar--lazy-state-p state)
+               (integerp token) (<= 0 token) (<= token #xffffffff)
+               (stringp piece) (not (multibyte-string-p piece)))
+    (error "Invalid lazy grammar token"))
+  (if (nl-llm-grammar-lazy-active-p state)
+      (nl-llm-grammar--make-lazy-state
+       :state (nl-llm-grammar-accept-token
+               (nl-llm-grammar--lazy-state-state state) token piece)
+       :words (nl-llm-grammar--lazy-state-words state)
+       :patterns (nl-llm-grammar--lazy-state-patterns state)
+       :tokens (nl-llm-grammar--lazy-state-tokens state)
+       :buffer "" :buffered nil :active t)
+    (if (memq token (nl-llm-grammar--lazy-state-tokens state))
+        (nl-llm-grammar--make-lazy-state
+         :state (nl-llm-grammar-accept-token
+                 (nl-llm-grammar--lazy-state-state state) token piece)
+         :words (nl-llm-grammar--lazy-state-words state)
+         :patterns (nl-llm-grammar--lazy-state-patterns state)
+         :tokens (nl-llm-grammar--lazy-state-tokens state)
+         :buffer "" :buffered nil :active t)
+      (let* ((buffer (concat (nl-llm-grammar--lazy-state-buffer state) piece))
+             (item (vector token piece
+                           (length (nl-llm-grammar--lazy-state-buffer state))
+                           (length buffer)))
+             (buffered (append (nl-llm-grammar--lazy-state-buffered state)
+                               (list item)))
+             (next (nl-llm-grammar--make-lazy-state
+                    :state (nl-llm-grammar--lazy-state-state state)
+                    :words (nl-llm-grammar--lazy-state-words state)
+                    :patterns (nl-llm-grammar--lazy-state-patterns state)
+                    :tokens (nl-llm-grammar--lazy-state-tokens state)
+                    :buffer buffer :buffered buffered :active nil))
+             (start (nl-llm-grammar--lazy-trigger-start next)))
+        (if (null start)
+            next
+          (let ((grammar-state (nl-llm-grammar--lazy-state-state next)))
+            (dolist (entry buffered)
+              (let* ((begin (aref entry 2)) (end (aref entry 3)))
+                (when (> end start)
+                  (let* ((offset (max 0 (- start begin)))
+                         (suffix (substring (aref entry 1) offset)))
+                    (setq grammar-state
+                          (nl-llm-grammar-accept-token
+                           grammar-state (aref entry 0) suffix))))))
+            (nl-llm-grammar--make-lazy-state
+             :state grammar-state
+             :words (nl-llm-grammar--lazy-state-words next)
+             :patterns (nl-llm-grammar--lazy-state-patterns next)
+             :tokens (nl-llm-grammar--lazy-state-tokens next)
+             :buffer "" :buffered nil :active t)))))))
 
 
 (defun nl-llm-grammar--class-lead-p (ranges byte)

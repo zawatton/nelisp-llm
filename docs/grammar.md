@@ -37,15 +37,12 @@ Candidates for the latter are cons cells `(TOKEN-ID . PIECE)`. A token
 terminal consumes its ID atomically; ordinary grammar terminals consume the
 candidate's UTF-8 piece. The specified text-only API remains unchanged.
 
-Lazy grammar activation remains unimplemented. The b13726 reference exposes
-lazy activation through `llama_sampler_init_grammar_lazy_patterns`, which
-accepts trigger patterns and token IDs and carries a trigger buffer across
-sampling calls. The requested Lisp API has no lazy constructor or trigger
-configuration argument, and its state cannot distinguish output before and
-after a trigger. Adding this behavior without an API contract would invent
-incompatible call semantics. The named failing scope is the reference
-sampler's trigger-pattern capture-group buffering and trigger-token inclusion;
-the exact requested API cannot represent either input or output state.
+Lazy matching is available through `nl-llm-grammar-lazy-start`,
+`nl-llm-grammar-lazy-allowed`, and `nl-llm-grammar-lazy-accept`. The constructor
+takes literal trigger words, ECMAScript-style trigger patterns, and token IDs.
+Candidate masks allow all pieces before activation. Pattern capture groups
+select the text replayed into the grammar; a trigger token itself is included.
+The original text-only functions remain unchanged.
 
 ## Hooks wanted
 
