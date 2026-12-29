@@ -139,16 +139,21 @@ both runtimes; the socket path is removed by `nl-llm-server-stop`.
 
 ## Python server test status
 
-None of `tools/server/tests/unit` was run against this implementation. The
-suite's `ServerProcess.start()` launches a `llama-server` executable and
-`ServerPreset.load_all()` loads model presets before the tests run; there is no
-adapter to launch or target the Elisp deterministic backend. `test_basic.py`
-therefore does not test this listener even for its health/props checks: its
-fixture starts the external executable. Model inference, sampling, SSE,
-embeddings, tools, audio, router, slot cache, metrics, and lifecycle assertions
-also depend on that executable and/or real model state. The runnable local
-protocol comparisons are the ERT suite and its 80 HTTP header/path cases, 60
-hand-picked tokenizer option cases, and 1,000 seeded tokenizer cases above.
+The reference Python suite now runs through `test/nelisp-server-test-launcher`,
+which ignores model-loading flags and starts the deterministic backend. These
+cases passed:
+
+- `unit/test_basic.py::test_server_start_simple` (HTTP health startup)
+- `unit/test_security.py::test_access_public_endpoint` (public health with API key configured)
+
+The remaining Python tests were not run. Generation, sampling, streaming,
+embeddings, tools, audio, model props, router, LoRA, metrics, real slot cache,
+and lifecycle tests need model state, assets, CLI controls, or service behavior
+that the test backend does not provide. The Python harness otherwise launches
+an external `llama-server`, so the test launcher is needed to target this
+implementation. ERT remains the detailed protocol suite, including the 80
+HTTP header/path cases, 60 tokenizer option cases, and 1,000 seeded tokenizer
+cases above.
 
 ## Hooks wanted
 
