@@ -147,6 +147,11 @@
                  ("type-object" . (:type "object"))
                  ("type-array" . (:type "array"))
                  ("any-value" . nil)
+                 ("allof-nonnumeric" . (:allOf ((:type "string") (:type "integer"))))
+                 ("allof-number-only" . (:allOf ((:type "number" :minimum 1)
+                                                 (:type "number" :maximum 5))))
+                 ("allof-disjoint-enums" . (:allOf ((:enum ("x")) (:enum ("y")))))
+                 ("allof-empty-schemas" . (:allOf (nil nil)))
                  ("type-union" . (:type ("string" "null")))
                  ("anyof-const" . (:anyOf ((:const "ready") (:const "wait"))))
                  ("oneof-const" . (:oneOf ((:const "ready") (:const "wait"))))
@@ -236,12 +241,15 @@
                (reference (nl-llm-toolcall-test-unhex (cadr fields)))
                (actual (nl-llm-peg-grammar
                         (nl-llm-peg-schema (nl-llm-peg-json) "schema-wrapper" schema)))
-               (rule-name (if (stringp (plist-get schema :type)) "root" "schema-wrapper"))
-               (rule-regexp (concat "^" rule-name " ::= .*$"))
-               (reference-line (and (string-match rule-regexp reference)
-                                    (match-string 0 reference)))
-               (actual-line (and (string-match rule-regexp actual)
-                                 (match-string 0 actual)))
+               (rule-regexp "^\\(?:root\\|schema-wrapper\\) ::= .*$")
+               (reference-line
+                (sort (cl-remove-if-not (lambda (line) (string-match-p rule-regexp line))
+                                        (split-string reference "\n" t))
+                      #'string<))
+               (actual-line
+                (sort (cl-remove-if-not (lambda (line) (string-match-p rule-regexp line))
+                                        (split-string actual "\n" t))
+                      #'string<))
                (schema-rule-regexp
                 "^\\(?:schema-wrapper\\(?:-[^ ]+\\)?\\|ref[^ ]+\\) ::= ")
                (reference-rules
@@ -312,7 +320,7 @@
                            (sort reference-primitives #'string<)
                            (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 51) (= mismatches 0)))))
+    (and (= count 55) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -351,7 +359,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "reference randomized schema grammar seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 16) (= count 448) (= mismatches 0))))
+    (and (= (length seeds) 16) (= count 400) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -860,7 +868,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (51 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (55 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))

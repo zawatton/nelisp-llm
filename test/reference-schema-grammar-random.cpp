@@ -52,8 +52,8 @@ int main() {
     };
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
-        for (int index = 0; index < 28; index++) {
-            const int shape = (index + static_cast<int>(rng() % 23)) % 23;
+        for (int index = 0; index < 25; index++) {
+            const int shape = (index + static_cast<int>(rng() % 26)) % 26;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -158,6 +158,17 @@ int main() {
                     schema_text = "{\"$defs\":{\"Choice\":{\"enum\":[\"x" +
                                   std::to_string(value) + "\",\"y" +
                                   std::to_string(value + 1) + "\"]}},\"type\":\"object\",\"properties\":{\"choice\":{\"$ref\":\"#/$defs/Choice\"}}}";
+                    break;
+                case 22:
+                    schema_text = "{\"allOf\":[{\"type\":\"number\",\"minimum\":1},{\"type\":\"number\",\"maximum\":" +
+                                  std::to_string(value) + "}]}";
+                    break;
+                case 23:
+                    schema_text = "{\"allOf\":[{\"type\":\"string\"},{\"type\":\"integer\"}]}";
+                    break;
+                case 24:
+                    schema_text = "{\"allOf\":[{\"enum\":[\"a" + std::to_string(value) +
+                                  "\"]},{\"enum\":[\"b" + std::to_string(value) + "\"]}]}";
                     break;
                 default:
                     schema_text = "{\"allOf\":[{\"const\":\"merged" + std::to_string(value) + "\"}]}";

@@ -901,15 +901,13 @@ Return the rule name."
                (and (listp all-of)
                     (cl-some
                      (lambda (part)
-                       (or (plist-member part :properties)
-                           (equal (plist-get part :type) "object")))
+                       (plist-get part :properties))
                      all-of)))
               (merged-all-of-object
                (when all-of-objects
                  (let ((properties nil) (required nil))
                    (dolist (part all-of)
-                     (when (or (plist-member part :properties)
-                               (equal (plist-get part :type) "object"))
+                     (when (plist-get part :properties)
                        (let ((part-properties (plist-get part :properties)))
                        (setq properties (append properties part-properties))
                        (cl-loop for (key _value) on part-properties by #'cddr
@@ -949,6 +947,11 @@ Return the rule name."
                     (cl-some (lambda (part)
                                (equal (plist-get part :type) "integer"))
                              all-of)))
+              (all-of-numbers
+               (and (listp all-of) (> (length all-of) 1)
+                    (cl-every (lambda (part)
+                                (equal (plist-get part :type) "number"))
+                              all-of)))
               (merged-integer-minimum
                (when all-of-integers
                  (let ((minimum -9223372036854775808))
@@ -971,6 +974,12 @@ Return the rule name."
                                       (floor (plist-get part :maximum))
                                     9223372036854775807)))))
                    maximum)))
+              (all-of-generic
+               (and (listp all-of) (> (length all-of) 1)
+                    (not all-of-objects)
+                    (not (and all-of-enums merged-all-of-enum))
+                    (not all-of-integers)
+                    (not all-of-numbers)))
               (constant (plist-member schema :const))
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
@@ -1033,6 +1042,11 @@ Return the rule name."
                 (all-of-integers
                  (nl-llm-peg--grammar-bounded-integer
                   merged-integer-minimum merged-integer-maximum))
+                (all-of-numbers
+                 (nl-llm-peg--grammar-expression
+                  (nl-llm-peg-schema (car args) name (car all-of)
+                                     nil root-schema)))
+                (all-of-generic "\"{\" space \"}\"")
                 (single-all-of
                  (nl-llm-peg--grammar-expression
                   (nl-llm-peg-schema (car args) name (car all-of)
@@ -1100,10 +1114,18 @@ Return the rule name."
              (push (cons name (cons :raw expression))
                    nl-llm-peg--grammar-definitions)
              name))
+          (all-of-generic
+           (unless (member name nl-llm-peg--grammar-seen)
+             (push name nl-llm-peg--grammar-seen)
+             (push (cons name (cons :raw expression))
+                   nl-llm-peg--grammar-definitions)
+             name))
+          (all-of-numbers expression)
           (single-all-of name)
           ((or alternatives all-of-objects
                (and all-of-enums merged-all-of-enum)
                all-of-integers
+               all-of-generic
                constant enum-present type-list string-bounds integer-bounds
                format-expression ref-present
                object-schema array-schema any-schema)
