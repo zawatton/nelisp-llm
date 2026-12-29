@@ -384,15 +384,19 @@
     ("abs" (if (numberp value) (abs value)
               (error "Jinja abs filter requires a number")))
     ("int"
-     (cond ((numberp value) (truncate value))
-           ((eq value t) 1)
-           ((or (null value) (eq value :false)) 0)
-           ((stringp value)
-            (if (string-match
-                 "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?"
-                 value)
-                (truncate (string-to-number (match-string 0 value))) 0))
-           (t 0)))
+     (let* ((keyword-default (assoc-string "default" arguments))
+            (default (if keyword-default (cdr keyword-default)
+                       (if (consp (car-safe arguments)) 0
+                         (or (car arguments) 0)))))
+       (cond ((numberp value) (truncate value))
+             ((eq value t) 1)
+             ((or (null value) (eq value :false)) 0)
+             ((stringp value)
+              (if (string-match
+                   "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?[[:space:]]*\\'"
+                   value)
+                  (truncate (string-to-number (match-string 0 value))) default))
+             (t default))))
     ("float"
      (cond ((numberp value) (float value))
            ((eq value t) 1.0)
