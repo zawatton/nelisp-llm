@@ -49,7 +49,9 @@ Lazy matching is available through `nl-llm-grammar-lazy-start`,
 takes literal trigger words, ECMAScript-style trigger patterns, and token IDs.
 Candidate masks allow all pieces before activation. Pattern capture groups
 select the text replayed into the grammar; a trigger token itself is included.
-The original text-only functions remain unchanged.
+Token IDs named anywhere in a grammar are treated as opaque, so a rejected
+opaque token cannot fall back to matching its visible piece as text. The
+original text-only functions remain unchanged.
 
 ## Hooks wanted
 

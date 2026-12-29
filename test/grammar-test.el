@@ -162,6 +162,19 @@
                                               nl-llm-grammar-lazy-token-reference-fixture)))))
 
 (let* ((grammar (nl-llm-grammar-parse
+                 "root ::= \"p\"\nunused ::= <[42]>\n"))
+       (state (nl-llm-grammar-start grammar))
+       (reference-accepted
+        (cadr (assoc "opaque" nl-llm-grammar-lazy-token-reference-fixture)))
+       (accepted
+        (condition-case nil
+            (progn (nl-llm-grammar-accept-token
+                    state 42 (string-make-unibyte "p")) 1)
+          (error 0))))
+  (nl-llm-grammar-test--check "reference opaque token blocks character fallback"
+                              (= accepted reference-accepted)))
+
+(let* ((grammar (nl-llm-grammar-parse
                  "root ::= \"a\"? \"b\"{2,3} .\n"))
        (empty (nl-llm-grammar-start grammar))
        (after-bb (nl-llm-grammar-accept empty

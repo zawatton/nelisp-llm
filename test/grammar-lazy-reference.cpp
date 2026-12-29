@@ -13,6 +13,22 @@ static std::string decode_hex(const std::string & encoded) {
     return result;
 }
 
+static bool accepts_token(const char * grammar_text, int token, const std::string & piece) {
+    llama_grammar * grammar = llama_grammar_init_impl(
+        nullptr, grammar_text, "root", false, nullptr, 0, nullptr, 0);
+    if (grammar == nullptr) {
+        return false;
+    }
+    bool accepted = true;
+    try {
+        llama_grammar_accept_token(*grammar, token, piece);
+    } catch (const std::exception &) {
+        accepted = false;
+    }
+    llama_grammar_free_impl(grammar);
+    return accepted;
+}
+
 int main() {
     std::string pattern_hex;
     std::string input_hex;
@@ -55,4 +71,8 @@ int main() {
     }
     std::cout << "utf8 " << (utf8_done ? 1 : 0) << "\n";
     llama_grammar_free_impl(utf8_grammar);
+
+    std::cout << "opaque "
+              << (accepts_token("root ::= \"p\"\nunused ::= <[42]>\n", 42, "p") ? 1 : 0)
+              << "\n";
 }

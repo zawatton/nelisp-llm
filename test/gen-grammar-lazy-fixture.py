@@ -39,7 +39,7 @@ def main():
                           for pattern, text in CASES)
         output = subprocess.run([str(executable)], input=payload, text=True,
                                 capture_output=True, check=True).stdout.splitlines()
-    if len(output) != len(CASES) + 2:
+    if len(output) != len(CASES) + 3:
         raise RuntimeError("reference returned the wrong number of trigger rows")
     target = Path(args.fixture)
     target.parent.mkdir(parents=True, exist_ok=True)

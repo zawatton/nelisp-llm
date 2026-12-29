@@ -463,7 +463,26 @@ ROOT selects the start rule and defaults to `root'."
           (error "Undefined grammar rule identifier %d" rule-id)))
       (nl-llm-grammar--check-left-recursion rules)
       (nl-llm-grammar--make-grammar
-       :rules rules :root root-id :token-rules nil))))
+       :rules rules :root root-id
+       :token-rules (nl-llm-grammar--collect-token-ranges rules)))))
+
+(defun nl-llm-grammar--collect-token-ranges (rules)
+  "Return merged opaque token ranges found in compiled RULES."
+  (let (ranges)
+    (dotimes (rule-id (length rules))
+      (let ((alternatives (aref rules rule-id)))
+        (dotimes (alternative-id (length alternatives))
+          (dolist (symbol (append (aref alternatives alternative-id) nil))
+            (when (eq (car-safe symbol) :token)
+              (dolist (range (cadr symbol))
+                (push (cons (car range) (cdr range)) ranges)))))))
+    (let ((sorted (sort ranges (lambda (left right) (< (car left) (car right)))))
+          merged)
+      (dolist (range sorted)
+        (if (and merged (<= (car range) (1+ (cdar merged))))
+            (setcdr (car merged) (max (cdar merged) (cdr range)))
+          (push (cons (car range) (cdr range)) merged)))
+      (nreverse merged))))
 
 (defun nl-llm-grammar--position (rule alt index)
   "Create an immutable grammar position."
@@ -616,7 +635,10 @@ consume the token's PIECE using `nl-llm-grammar-accept'."
           (nl-llm-grammar--make-state
            :grammar grammar :stacks (delete-dups next) :pending ""
            :first-bytes (nl-llm-grammar--first-byte-map grammar next))
-        (nl-llm-grammar-accept state piece)))))
+        (if (nl-llm-grammar--range-match-p
+             (nl-llm-grammar--grammar-token-rules grammar) token)
+            (error "Opaque token ID is not accepted by grammar")
+          (nl-llm-grammar-accept state piece))))))
 
 (defun nl-llm-grammar-allowed-tokens (state tokens)
   "Return a bool-vector for candidate TOKENS in STATE.
