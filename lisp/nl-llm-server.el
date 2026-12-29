@@ -246,6 +246,14 @@
       (let* ((prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages)))
              (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt)))
         (list 200 (list :input_tokens (length ids)) nil)))
+     ((and (equal method "POST") (equal path "/v1/messages")
+           (not (plist-member body :messages)))
+      (list 500 (list :error (list :code 500 :message "'messages' is required"
+                                   :type "server_error")) nil))
+     ((and (equal method "POST") (equal path "/v1/messages")
+           (not (plist-member body :messages)))
+      (list 500 (list :error (list :code 500 :message "'messages' is required"
+                                   :type "server_error")) nil))
      ((equal path "/v1/messages") (list 200 (list :id "msg-test" :type "message" :role "assistant" :model "test-model" :content [] :stop_reason "end_turn" :usage (list :input_tokens 0 :output_tokens 0)) nil))
      ((equal path "/infill")
       (let ((infill (plist-get nl-llm-server-backend :infill)))

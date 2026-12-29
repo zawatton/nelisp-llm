@@ -25,6 +25,19 @@
           "type": "invalid_request_error"
         }
       }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages",
+      "request": {},
+      "status": 500,
+      "body": {
+        "error": {
+          "code": 500,
+          "message": "'messages' is required",
+          "type": "server_error"
+        }
+      }
     }
   ]
 }

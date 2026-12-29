@@ -6,7 +6,7 @@ import urllib.request
 from pathlib import Path
 
 cases = []
-for path in ("/v1/messages/count_tokens", "/apply-template"):
+for path in ("/v1/messages/count_tokens", "/apply-template", "/v1/messages"):
     request = urllib.request.Request(
         "http://127.0.0.1:18082" + path, data=b"{}",
         headers={"Authorization": "Bearer fixture-key", "Content-Type": "application/json"})
