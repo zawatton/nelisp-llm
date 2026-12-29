@@ -17,12 +17,22 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
-    if (argc != 3) return 2;
-    enum ggml_type type = (enum ggml_type)strtol(argv[1], NULL, 10);
-    int64_t n = strtoll(argv[2], NULL, 10);
+    int encode = argc == 4 && strcmp(argv[1], "--encode") == 0;
+    if ((!encode && argc != 3) || (encode && argc != 4)) return 2;
+    enum ggml_type type = (enum ggml_type)strtol(argv[encode ? 2 : 1], NULL, 10);
+    int64_t n = strtoll(argv[encode ? 3 : 2], NULL, 10);
     const struct ggml_type_traits *traits = ggml_get_type_traits(type);
-    if (!traits || !traits->to_float || n < 0 || n % traits->blck_size) return 3;
+    if (!traits || (encode ? !traits->from_float_ref : !traits->to_float) || n < 0 || n % traits->blck_size) return 3;
     size_t bytes = (size_t)(n / traits->blck_size) * traits->type_size;
+    if (encode) {
+        float *src = malloc((size_t)n * sizeof(float));
+        void *dst = malloc(bytes ? bytes : 1);
+        if (!src || !dst || fread(src, sizeof(float), (size_t)n, stdin) != (size_t)n) return 4;
+        traits->from_float_ref(src, dst, n);
+        if (fwrite(dst, 1, bytes, stdout) != bytes) return 5;
+        free(src); free(dst);
+        return 0;
+    }
     void *src = malloc(bytes ? bytes : 1);
     float *dst = malloc((size_t)n * sizeof(float));
     if (!src || !dst || fread(src, 1, bytes, stdin) != bytes) return 4;

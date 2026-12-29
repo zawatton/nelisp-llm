@@ -439,6 +439,72 @@ Decodes implemented scalar and block GGML types to a float vector."
        (nl-llm-ggml-decode type string n)))
      (t (error "Decoder not implemented for GGML type %s" name)))))
 
+(defun nl-llm-ggml--f32-bits-to-half (bits)
+  "Round IEEE binary32 BITS to binary16 using round-to-nearest-even."
+  (let* ((sign (ash (logand bits #x80000000) -16))
+         (exp (logand (ash bits -23) 255))
+         (frac (logand bits #x7fffff)))
+    (cond
+     ((= exp 255) (logior sign #x7c00 (if (= frac 0) 0 #x0200)))
+     ((> exp 142) (logior sign #x7c00))
+     ((< exp 103) sign)
+     ((< exp 113)
+      (let* ((mant (logior frac #x800000))
+             (shift (- 126 exp))
+             (result (ash mant (- shift)))
+             (remainder (logand mant (1- (ash 1 shift))))
+             (half (ash 1 (1- shift))))
+        (when (or (> remainder half) (and (= remainder half) (= (% result 2) 1)))
+          (setq result (1+ result)))
+        (logior sign result)))
+     (t
+      (let* ((he (- exp 112))
+             (result (+ (ash he 10) (ash frac -13)))
+             (remainder (logand frac #x1fff)))
+        (when (or (> remainder #x1000)
+                  (and (= remainder #x1000) (= (% result 2) 1)))
+          (setq result (1+ result)))
+        (logior sign result))))))
+
+(defun nl-llm-ggml-encode (type floats &optional imatrix)
+  "Encode FLOATS using GGML TYPE; IMATRIX is reserved for weighted codecs."
+  (when imatrix (error "IMATRIX encoding is not implemented for %s"
+                       (nl-llm-ggml--type-name type)))
+  (let* ((name (nl-llm-ggml--type-name type))
+         (count (length floats)))
+    (unless (string= name "q8_0")
+      (error "Encoder not implemented for GGML type %s" name))
+    (unless (= (% count 32) 0)
+      (error "Q8_0 input length must be a multiple of 32"))
+    (let ((result (make-string (* (/ count 32) 34) 0)) (src 0) (dst 0))
+      (while (< src count)
+        (let ((amax 0.0) (j 0))
+          (while (< j 32)
+            (setq amax (max amax (abs (aref floats (+ src j))))
+                  j (1+ j)))
+          (let* ((scale (/ amax 127.0))
+                 (bits (nl-llm-ggml--float-to-f32-bits scale))
+                 (half (nl-llm-ggml--f32-bits-to-half bits))
+                 (decoded-scale (nl-llm-ggml--ieee-to-float half 5 10 15))
+                 (inverse (if (= decoded-scale 0.0) 0.0
+                            (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits
+                              (/ 1.0 decoded-scale)) 8 23 127))))
+            (aset result dst (logand half 255))
+            (aset result (1+ dst) (ash half -8))
+            (setq j 0)
+            (while (< j 32)
+              (let* ((q (nl-llm-ggml--ieee-to-float
+                         (nl-llm-ggml--float-to-f32-bits
+                          (* (aref floats (+ src j)) inverse)) 8 23 127))
+                     (rounded (if (< q 0) (- (floor (+ (- q) 0.5)))
+                                (floor (+ q 0.5))))
+                     (byte (logand rounded 255)))
+                (aset result (+ dst 2 j) byte))
+              (setq j (1+ j))))
+          (setq src (+ src 32) dst (+ dst 34))))
+      (encode-coding-string result 'binary))))
+
 (defun nl-llm-ggml--half-to-f32-bits (bits)
   "Expand IEEE binary16 BITS to the exact IEEE binary32 representation."
   (let* ((sign (logand bits #x8000))
