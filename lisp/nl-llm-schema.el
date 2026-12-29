@@ -327,7 +327,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
               (let ((bounded (or (nl-llm-schema--get item "minimum")
                                  (nl-llm-schema--get item "maximum"))))
                 (when bounded (setq item-name "item"))
-                (nl-llm-schema--visit item item-name rules)))
+                (nl-llm-schema--visit item item-name rules))))
           (nl-llm-schema--add-rule
            rules name
            (if (equal item-name "value")
@@ -335,7 +335,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (concat "\"[\" space "
                      (nl-llm-schema--repetition
                       item-name minimum maximum "\",\" space")
-                     " space \"]\""))))))))
+                     " space \"]\"")))))))
      ((or (equal type "object") (nl-llm-schema--get schema "properties"))
       (let* ((properties (nl-llm-schema--get schema "properties"))
              (required (nl-llm-schema--get schema "required"))
