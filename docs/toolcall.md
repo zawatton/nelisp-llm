@@ -68,7 +68,7 @@ than writing expected output by hand.
 | 19 | PEG `through(content, branches, optional)` | Pass | Match for ordered delimiter/rest branches and optional end-of-input |
 | 20 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
 | 21 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references and rule AST nodes |
-| 22 | PEG trigger rule and lazy grammar generation | Pass | Literal starts and one token-ID followed by one literal character use generated scanners; token-only, longer, overlapping, and multi-trigger token patterns remain open |
+| 22 | PEG trigger rule and lazy grammar generation | Pass | Literal starts, token-only starts, and one token-ID followed by one literal character use generated scanners; longer, overlapping, and multi-trigger token patterns remain open |
 | 23 | PEG token ID registered in the builder | Pass | Match: host alist/hash table resolves special token strings; unmatched text stays literal |
 | 24 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
 | 25 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
@@ -119,6 +119,7 @@ than writing expected output by hand.
 | 70 | Kimi K2 output streamed at every character prefix | Pass | Match: section content is withheld until complete; accumulated content and raw argument deltas equal the reference fixture parse |
 | 71 | Kimi K2 partial unclosed reasoning with `{"arg1": ` arguments (`test-chat.cpp`, partial tool call) | Pass | Match: call ID and raw JSON prefix are returned while reasoning is extracted and marker text is withheld |
 | 72 | Token-ID then literal-character lazy trigger scanner (`test-gbnf-generation.cpp`, “scanning grammar lets other named tokens through”) | Pass | Match: generated `trigger`, `trigger-01`, and `tool-rest` rules are compared with a b13726 GBNF fixture |
+| 73 | Token-only lazy trigger scanner | Pass | Match: generated `trigger` and `tool-rest` rules are compared with a b13726 library experiment fixture |
 | 72 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -173,7 +174,7 @@ host vocabulary lookup is supplied through `nl-llm-peg-token-id-map`;
 per-character token stream. Invalid byte ranges are available on parse results
 and tagged nodes. The PEG GBNF serializer rejects lookahead, delimiters with
 GBNF character-class metacharacters and multi-character negated sets. Full
-scanning lazy generation still needs token-only starts, longer or overlapping
-token sequences, and multiple token-bearing trigger rules. The current single
-token-plus-one-character scanner is checked against the named b13726 case.
+scanning lazy generation still needs longer or overlapping token sequences and
+multiple token-bearing trigger rules. Token-only and single token-plus-one-
+character scanners are checked against b13726 fixtures.
 Lookahead GBNF remains outside the current serializer.

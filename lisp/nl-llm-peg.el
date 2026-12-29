@@ -408,7 +408,7 @@ Symbols are character integers or (:token . ID) pairs."
       (_ nil))))
 
 (defun nl-llm-peg--grammar-scan-root (parser triggers names starts)
-  "Build the b13726 scanner for a token followed by one literal character."
+  "Build a b13726 scanner for token-only or token-plus-character starts."
   (unless (= (length triggers) 1)
     (error "Token scanner currently requires one trigger rule"))
   (let* ((rule (car triggers))
@@ -416,12 +416,11 @@ Symbols are character integers or (:token . ID) pairs."
          (name (car names))
          (pattern (car (nl-llm-peg--grammar-start-patterns start)))
          (rest (nl-llm-peg--grammar-trigger-rest rule start)))
-    (unless (and (= (length pattern) 2)
+    (unless (and (memq (length pattern) '(1 2))
                  (consp (car pattern)) (eq (caar pattern) :token)
-                 (integerp (cadr pattern)) rest)
-      (error "Token scanner requires token-ID plus one literal character"))
+                 (or (= (length pattern) 1) (integerp (cadr pattern))) rest)
+      (error "Token scanner requires one token ID and optionally one character"))
     (let* ((token-id (cdar pattern))
-           (character (cadr pattern))
            (rest-name (concat name "-rest"))
            (other-token-ids
             (cl-remove-if (lambda (id) (= id token-id))
@@ -438,30 +437,43 @@ Symbols are character integers or (:token . ID) pairs."
       (setq nl-llm-peg--grammar-definitions
             (cl-remove-if (lambda (definition) (member (car definition) names))
                           nl-llm-peg--grammar-definitions))
-      (push (cons "trigger-01"
-                  (cons :raw
-                        (concat "| [" (char-to-string character) "] " rest-name
-                                " | <[" (number-to-string token-id) "]> trigger-01"
-                                " | ([^" (char-to-string character) "]"
-                                (if other-token-ids
-                                    (concat " | " (mapconcat
-                                                     (lambda (id)
-                                                       (concat "<[" (number-to-string id) "]>"))
-                                                     other-token-ids " | "))
-                                  "") ") trigger")))
-            nl-llm-peg--grammar-definitions)
-      (push (cons "trigger"
-                  (cons :raw (concat "| <[" (number-to-string token-id)
-                                     "]> trigger-01 | (" fallback ") trigger")))
-            nl-llm-peg--grammar-definitions)
-      (let ((rest-definition (assoc rest-name nl-llm-peg--grammar-definitions))
-            (scan-definition (assoc "trigger" nl-llm-peg--grammar-definitions))
-            (partial-definition (assoc "trigger-01" nl-llm-peg--grammar-definitions)))
+      (if (= (length pattern) 1)
+          (push (cons "trigger"
+                      (cons :raw (concat "| <[" (number-to-string token-id)
+                                         "]> " rest-name " | !<["
+                                         (number-to-string token-id) "]> trigger")))
+                nl-llm-peg--grammar-definitions)
+        (let ((character (cadr pattern)))
+          (push (cons "trigger-01"
+                      (cons :raw
+                            (concat "| [" (char-to-string character) "] " rest-name
+                                    " | <[" (number-to-string token-id) "]> trigger-01"
+                                    " | ([^" (char-to-string character) "]"
+                                    (if other-token-ids
+                                        (concat " | " (mapconcat
+                                                         (lambda (id)
+                                                           (concat "<[" (number-to-string id) "]>"))
+                                                         other-token-ids " | "))
+                                      "") ") trigger")))
+                nl-llm-peg--grammar-definitions)
+          (push (cons "trigger"
+                      (cons :raw (concat "| <[" (number-to-string token-id)
+                                         "]> trigger-01 | (" fallback ") trigger")))
+                nl-llm-peg--grammar-definitions)))
+      (let ((ordered (if (= (length pattern) 1)
+                         (list (assoc rest-name nl-llm-peg--grammar-definitions)
+                               (assoc "trigger" nl-llm-peg--grammar-definitions))
+                       (list (assoc rest-name nl-llm-peg--grammar-definitions)
+                             (assoc "trigger" nl-llm-peg--grammar-definitions)
+                             (assoc "trigger-01" nl-llm-peg--grammar-definitions)))))
         (setq nl-llm-peg--grammar-definitions
-              (append (list rest-definition scan-definition partial-definition)
+              (append ordered
                       (cl-remove-if
                        (lambda (definition)
-                         (member (car definition) (list rest-name "trigger" "trigger-01")))
+                         (member (car definition)
+                                 (if (= (length pattern) 1)
+                                     (list rest-name "trigger")
+                                   (list rest-name "trigger" "trigger-01"))))
                        nl-llm-peg--grammar-definitions))))
       "trigger")))
 
