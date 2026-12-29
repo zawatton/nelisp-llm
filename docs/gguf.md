@@ -191,7 +191,7 @@ This conversion slice currently covers SentencePiece tokenizers and metadata
 for five family configs. `added_tokens.json`, tokenizer-config decoder entries,
 and vocabulary padding/truncation match the reference on the Gemma fixture
 (ids 4, 5, 32, and 33; configured size 34). tokenizer.json-only exports, other
-family-specific config variants, and converter remapping of weights remain open. Other task scope still includes
+family-specific config variants, and converter remapping of weights remain open. A generated tokenizer.json/BPE experiment was rejected by b13726 with `NotImplementedError: BPE pre-tokenizer was not recognized - update get_vocab_base_pre()`; the random tokenizer does not match a registered pre-tokenizer hash, so that case has no reference output to compare. Other task scope still includes
 the broader LoRA/PEFT cases described above and llama2c reference behavior.
 
 ## 63 hand-picked header cases
