@@ -198,13 +198,26 @@
             (progn
               (push (cons 'text (substring template position)) tokens)
               (setq position length))
-          (when (> open position)
-            (push (cons 'text (substring template position open)) tokens))
           (let* ((statement (eq (aref template (1+ open)) ?%))
                  (delimiter (if statement "%}" "}}"))
-                 (content-start (+ open 2))
-                 (close (string-match (regexp-quote delimiter)
-                                      template content-start)))
+                 (trim-left (and (< (+ open 2) length)
+                                 (eq (aref template (+ open 2)) ?-)))
+                 (content-start (+ open (if trim-left 3 2)))
+                 (close-trim (string-match
+                              (regexp-quote (concat "-" delimiter))
+                              template content-start))
+                 (close-normal (string-match (regexp-quote delimiter)
+                                             template content-start))
+                 (close (cond ((null close-normal) close-trim)
+                              ((null close-trim) close-normal)
+                              ((< close-trim close-normal) close-trim)
+                              (t close-normal)))
+                 (trim-right (and close-trim (= close close-trim))))
+            (when (> open position)
+              (let ((text (substring template position open)))
+                (push (cons 'text (if trim-left
+                                      (string-trim-right text)
+                                    text)) tokens)))
             (unless close
               (error "Unclosed Jinja %s at byte %d"
                      (if statement "statement" "expression") open))
@@ -212,7 +225,11 @@
                             (substring template content-start close))))
               (push (if statement (cons 'stmt content)
                       (nl-llm-jinja--expression content)) tokens))
-            (setq position (+ close 2))))))
+            (setq position (+ close (if trim-right 3 2)))
+            (when trim-right
+              (while (and (< position length)
+                          (memq (aref template position) '(32 9 10 13)))
+                (setq position (1+ position))))))))
     (nreverse tokens)))
 
 (defun nl-llm-jinja--tag-name (tag)
