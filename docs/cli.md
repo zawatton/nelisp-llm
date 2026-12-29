@@ -106,8 +106,11 @@ applied by this entry point.
 The :logits path accepts rows as vectors/lists or packed little-endian f32
 strings. It implements stable log-softmax, perplexity, continuation likelihood,
 multiple choice, HellaSwag and WinoGrande mean-token likelihood selection, and
-KL(base || test). Compact reference-layout readers now parse HellaSwag six-line
-records and WinoGrande CSV rows.
+KL(base || test). Perplexity retains the sum of squared token losses and formats
+the reference final estimate line. `test/generate-perplexity-report.py` extracts
+that formula from `tools/perplexity/perplexity.cpp` and writes the fixture.
+Compact reference-layout readers now parse HellaSwag six-line records and
+WinoGrande CSV rows.
 The WinoGrande CSV scanner follows the `parse_csv_row` state machine from
 `common/arg.cpp` (including quotes in unquoted fields and unterminated quotes).
 `test/random-csv-reference.py` extracts that source function into a small C++
@@ -119,8 +122,9 @@ deterministic numeric tests; they do not yet match all reference output lines.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, WinoGrande context-prefix token handling in scoring,
-quantized base-log-prob KL path and summary statistics, llama-perplexity output
-lines, llama-bench's full parameter matrix and exact formatter schemas, and
+quantized base-log-prob KL path and summary statistics, llama-perplexity's
+strided/chunk output lines and model-backed integration, llama-bench's full
+parameter matrix and exact formatter schemas, and
 batched-bench's concurrent sequence execution. Current benchmark generation
 calls :generate serially; there is no batch function in the specified backend
 object.

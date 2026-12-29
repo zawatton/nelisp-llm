@@ -242,6 +242,20 @@
   (nl-llm-cli-front--check "reference perplexity formula" (= (plist-get ppl :perplexity)
                                                               (exp (- (nl-llm-cli-log-softmax
                                                                        [2.0 0.0] 1)))))
+  (nl-llm-cli-front--check "reference perplexity report lines"
+                           (equal
+                            (concat
+                             (nl-llm-cli-perplexity-report
+                              '(:tokens 3 :perplexity 1.0
+                                :negative-log-likelihood 6.0
+                                :negative-log-likelihood-square-sum 14.0))
+                             (nl-llm-cli-perplexity-report
+                              '(:tokens 3 :perplexity 1.0
+                                :negative-log-likelihood 3.0
+                                :negative-log-likelihood-square-sum 3.0)))
+                            (nl-llm-cli-front--read-file
+                             (expand-file-name "fixtures/perplexity-report.txt"
+                                               nl-llm-cli-front--test-directory))))
   (nl-llm-cli-front--check "multiple choice continuation score"
                            (and (plist-get choice :correct)
                                 (= (plist-get choice :selected) 0)))
@@ -560,4 +574,4 @@
                                       nil)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=49 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=50 failures=%d\n" nl-llm-cli-front--failures))

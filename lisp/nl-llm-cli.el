@@ -321,13 +321,37 @@ token i+1, matching `tools/perplexity/perplexity.cpp'."
          (rows (if (vectorp rows) rows (vconcat rows)))
          (ids (if (vectorp token-ids) token-ids (vconcat token-ids)))
          (count (1- (length ids)))
-         (nll 0.0))
+         (nll 0.0)
+         (nll2 0.0))
     (when (< count 1) (error "Perplexity requires at least two token ids"))
     (when (< (length rows) count) (error "Backend returned too few logits rows"))
     (dotimes (position count)
-      (setq nll (- nll (nl-llm-cli-log-softmax
-                        (aref rows position) (aref ids (1+ position))))))
-    (list :perplexity (exp (/ nll count)) :tokens count :negative-log-likelihood nll)))
+      (let ((loss (- (nl-llm-cli-log-softmax
+                      (aref rows position) (aref ids (1+ position))))))
+        (setq nll (+ nll loss)
+              nll2 (+ nll2 (* loss loss)))))
+    (let* ((mean (/ nll count))
+           (variance (- (/ nll2 count) (* mean mean)))
+           (log-ppl-error (and (> variance 0)
+                               (sqrt (/ variance (1- count)))))
+           (perplexity (exp mean)))
+      (list :perplexity perplexity :tokens count
+            :negative-log-likelihood nll
+            :negative-log-likelihood-square-sum nll2
+            :log-perplexity-error log-ppl-error
+            :perplexity-error (and log-ppl-error (* perplexity log-ppl-error))))))
+
+(defun nl-llm-cli-perplexity-report (result)
+  "Format the reference final estimate line from aggregate perplexity RESULT."
+  (let* ((count (plist-get result :tokens))
+         (mean (/ (plist-get result :negative-log-likelihood) count))
+         (variance (- (/ (plist-get result :negative-log-likelihood-square-sum)
+                         count)
+                      (* mean mean))))
+    (if (> variance 0)
+        (format "Final estimate: PPL = %.4f +/- %.5f\n"
+                (exp mean) (* (sqrt (/ variance (1- count))) (exp mean)))
+      "Unexpected negative standard deviation of log(prob)\n")))
 
 (defun nl-llm-cli-score-continuation (backend prompt continuation)
   "Return log likelihood and token count of CONTINUATION after PROMPT."

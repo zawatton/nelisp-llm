@@ -1,0 +1,2 @@
+Final estimate: PPL = 7.3891 +/- 4.26607
+Unexpected negative standard deviation of log(prob)
