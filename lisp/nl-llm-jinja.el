@@ -256,7 +256,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (when (string-match "\\`not(\\(.*\\))\\'" expression)
       (setq expression (concat "not (" (match-string 1 expression) ")")))
     (when (string-match
-           "\\`not[[:space:]]+\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
+           "\\`not[[:space:]]+\\(.+?\\)[[:space:]]+is[[:space:]]+\\(callable\\|escaped\\|filter\\|test\\|defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
            expression)
       (setq expression (concat "not (" (match-string 1 expression)
                                " is " (match-string 2 expression) ")")))
@@ -264,7 +264,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            (when (and (not (nl-llm-jinja--find-operator
                             expression '(" and " " or ")))
                       (string-match
-                  "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
+                  "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(callable\\|escaped\\|filter\\|test\\|defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
                        expression))
              (cons (match-string 1 expression) (match-string 2 expression)))))
       (when negative-test
@@ -339,7 +339,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                       (nl-llm-jinja--parse-expression left)
                       (nl-llm-jinja--parse-expression argument)))
           (if (string-match
-             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(callable\\|escaped\\|filter\\|test\\|defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
              expression)
             (list 'test (match-string 2 expression)
                   (nl-llm-jinja--parse-expression (match-string 1 expression)))
@@ -1976,6 +1976,26 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                  "range" "strftime_now")))))
              ("undefined" (eq value nl-llm-jinja--missing))
              ("none" (null value))
+             ("callable"
+              (or (and (consp value)
+                       (memq (car value)
+                             '(nl-llm-jinja-macro nl-llm-jinja-caller)))
+                  (and (eq (car-safe (nth 2 expression)) 'var)
+                       (member (cadr (nth 2 expression))
+                               '("dict" "namespace" "raise_exception"
+                                 "range" "strftime_now")))))
+             ("test"
+              (and (stringp value)
+                   (member value
+                           '("boolean" "callable" "odd" "even" "false"
+                             "true" "divisibleby" "string" "integer"
+                             "float" "number" "iterable" "sequence"
+                             "mapping" "lower" "upper" "none" "defined"
+                             "undefined" "eq" "equalto" "ge" "gt"
+                             "greaterthan" "lt" "lessthan" "ne" "in"
+                             "test" "escaped" "filter"))))
+             ("escaped" (error "NotImplemented: escaped test not implemented"))
+             ("filter" (error "NotImplemented: filter test not implemented"))
              ("number" (numberp value))
              ("integer" (integerp value))
              ("float" (floatp value))

@@ -19,6 +19,12 @@
   (unless result
     (setq nl-llm-chat-test-failures (1+ nl-llm-chat-test-failures))))
 
+(defun nl-llm-chat-test-render-error (template)
+  "Return the render error for TEMPLATE, or nil when it succeeds."
+  (condition-case problem
+      (nl-llm-jinja-render (nl-llm-jinja-compile template) nil)
+    (error (error-message-string problem))))
+
 (let* ((root (file-name-directory
               (directory-file-name
                (file-name-directory
@@ -58,6 +64,19 @@
               nil)
      (error (equal (error-message-string error-data) expected)))))
 
+(dolist (name '("filter" "escaped"))
+  (let ((template (with-temp-buffer
+                    (insert-file-contents
+                     (format "test/chat-test-%s-error.jinja" name))
+                    (buffer-string)))
+        (expected (with-temp-buffer
+                    (insert-file-contents
+                     (format "test/fixtures/chat-test-%s-error.expected" name))
+                    (string-trim (buffer-string)))))
+    (nl-llm-chat-test-check
+     (format "is %s matches b13726 error" name)
+     (equal (nl-llm-chat-test-render-error template) expected))))
+
 (let ((root (file-name-directory
              (directory-file-name
               (file-name-directory (or load-file-name buffer-file-name
@@ -70,6 +89,7 @@
                   "reverse" "first" "last"
                   "first-empty" "last-empty" "not-defined"
                   "comment-whitespace" "global-defined" "python-literals"
+                  "test-tests"
                   "call-block"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name

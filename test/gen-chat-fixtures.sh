@@ -67,11 +67,27 @@ mkdir -p test/fixtures
   --json test/chat-tools.json \
   --output test/fixtures/chat-tools.expected test/chat-tools.jinja \
   >/dev/null 2>&1
-for case in default join undefined-filters pipe-literal is-not negative-index generation conditional not-call conditional-member computed-member loop-control for-filter-not-in set-block set-multiline test-bare-args multiline-calls trailing-comma nested-slice delimiter-literal comment-whitespace global-defined python-literals call-block for-else-empty for-else-values for-filter for-unpack; do
+for case in default join undefined-filters pipe-literal is-not negative-index generation conditional not-call conditional-member computed-member loop-control for-filter-not-in set-block set-multiline test-bare-args multiline-calls trailing-comma nested-slice delimiter-literal comment-whitespace global-defined python-literals call-block test-tests for-else-empty for-else-values for-filter for-unpack; do
   "$REF/build/bin/test-chat-template" --no-common \
     --json "test/chat-$case.json" \
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \
     >/dev/null 2>&1
+done
+for case in filter escaped; do
+  test_case="test-$case-error"
+  error_log=$(mktemp)
+  if "$REF/build/bin/test-chat-template" --no-common \
+    --json test/chat-test-errors.json \
+    --output /tmp/nelisp-test-error.out "test/chat-$test_case.jinja" \
+    >"$error_log" 2>&1; then
+    rm -f "$error_log"
+    echo "reference unexpectedly accepted Jinja $case test" >&2
+    exit 1
+  else
+    sed -n 's/.*NotImplemented: /NotImplemented: /p' "$error_log" | tail -n 1 \
+      > "test/fixtures/chat-$test_case.expected"
+    rm -f "$error_log"
+  fi
 done
 raise_log=$(mktemp)
 ulimit -c 0
