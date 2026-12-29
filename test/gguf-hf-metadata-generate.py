@@ -504,9 +504,10 @@ gemma3n_defaults.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
     (gemma3n_defaults / filename).write_bytes((gemma3n / filename).read_bytes())
 gemma3n_defaults_text = json.loads(json.dumps(gemma3n_text))
-for key in ("altup_active_idx", "altup_num_inputs", "hidden_size_per_layer_input",
-            "num_kv_shared_layers", "activation_sparsity_pattern", "layer_types"):
+for key in ("num_hidden_layers", "altup_active_idx", "altup_num_inputs",
+            "hidden_size_per_layer_input", "num_kv_shared_layers", "layer_types"):
     gemma3n_defaults_text.pop(key)
+gemma3n_defaults_text["activation_sparsity_pattern"] = [0.5] * 35
 (gemma3n_defaults / "config.json").write_text(json.dumps({
     "model_type": "gemma3n", "architectures": ["Gemma3nForCausalLM"],
     "text_config": gemma3n_defaults_text}))
