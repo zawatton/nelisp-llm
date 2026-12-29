@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "request": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"input\" or \"content\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "request": {
+        "input": "hello",
+        "encoding_format": "bad"
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "The format to return the embeddings in. Can be either float or base64",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "request": {
+        "input": "hello",
+        "encoding_format": 4
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.type_error.302] type must be string, but is number",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "request": {
+        "input": ""
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Input content cannot be empty",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "request": {
+        "input": []
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"input\" must not be empty",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "request": {
+        "input": null
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "request": {
+        "input": 3
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

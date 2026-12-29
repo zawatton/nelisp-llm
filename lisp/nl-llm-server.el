@@ -328,6 +328,12 @@ This exercises the save file protocol without pretending to contain KV data."
                 messages)))
       (nreverse messages))))
 
+(defun nl-llm-server--embedding-input-valid-p (input)
+  "Return non-nil when INPUT has a supported top-level embedding shape."
+  (or (stringp input)
+      (nl-llm-server--json-object-p input)
+      (and (listp input) (not (nl-llm-server--json-object-p input)))))
+
 (defun nl-llm-server--query-value (query name)
   "Return parameter NAME from QUERY, or nil when it is absent."
   (when query
@@ -914,6 +920,54 @@ This exercises the save file protocol without pretending to contain KV data."
      ((equal path "/apply-template")
       (list 200 (list :prompt (funcall (plist-get nl-llm-server-backend :render)
                                        (plist-get body :messages))) nil))
+     ((and (equal method "POST")
+           (member path '("/embeddings" "/v1/embeddings"))
+           (plist-get nl-llm-server-backend :embeddings-enabled)
+           (not (or (plist-member body :input) (plist-member body :content))))
+      (list 400 (list :error (list :code 400
+                                   :message "\"input\" or \"content\" must be provided"
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST")
+           (member path '("/embeddings" "/v1/embeddings"))
+           (plist-get nl-llm-server-backend :embeddings-enabled)
+           (plist-member body :encoding_format)
+           (not (stringp (plist-get body :encoding_format))))
+      (nl-llm-server--type-error "string" (plist-get body :encoding_format)))
+     ((and (equal method "POST")
+           (member path '("/embeddings" "/v1/embeddings"))
+           (plist-get nl-llm-server-backend :embeddings-enabled)
+           (plist-member body :encoding_format)
+           (not (member (plist-get body :encoding_format) '("float" "base64"))))
+      (list 400 (list :error (list :code 400
+                                   :message (concat "The format to return the embeddings in. "
+                                                    "Can be either float or base64")
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST")
+           (member path '("/embeddings" "/v1/embeddings"))
+           (plist-get nl-llm-server-backend :embeddings-enabled)
+           (or (equal (plist-get body :input) "")
+               (equal (plist-get body :content) "")))
+      (list 400 (list :error (list :code 400 :message "Input content cannot be empty"
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST")
+           (member path '("/embeddings" "/v1/embeddings"))
+           (plist-get nl-llm-server-backend :embeddings-enabled)
+           (listp (plist-get body :input))
+           (null (plist-get body :input)))
+      (list 400 (list :error (list :code 400 :message "\"input\" must not be empty"
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST")
+           (member path '("/embeddings" "/v1/embeddings"))
+           (plist-get nl-llm-server-backend :embeddings-enabled)
+           (plist-member body :input)
+           (not (nl-llm-server--embedding-input-valid-p
+                 (plist-get body :input))))
+      (list 400 (list :error
+                      (list :code 400
+                            :message (concat "\"prompt\" elements must be a string, a list "
+                                             "of tokens, a JSON object containing a prompt "
+                                             "string, or a list of mixed strings & tokens.")
+                            :type "invalid_request_error")) nil))
      ((or (equal path "/embeddings") (equal path "/v1/embeddings"))
       (if (not (plist-get nl-llm-server-backend :embeddings-enabled))
           (list 501 (list :error (list :code 501
