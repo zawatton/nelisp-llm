@@ -1,1 +1,1 @@
-{% for key, value in data.items() %}{{ key }}={{ value }} {% endfor %}
+{% for key, value in data.items() %}{{ key }}={{ value }};{% endfor %}|{% for (key, value) in data.items() %}{{ key }}={{ value }};{% endfor %}

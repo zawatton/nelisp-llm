@@ -415,6 +415,12 @@
               (unless matched (error "Invalid Jinja for statement: %s" header))
               (let* ((target-source (match-string 1 header))
                      (source-expression (match-string 2 header))
+                     (target-source
+                      (if (and (> (length target-source) 1)
+                               (eq (aref target-source 0) ?\()
+                               (eq (aref target-source (1- (length target-source))) ?\)))
+                          (substring target-source 1 -1)
+                        target-source))
                      (targets (mapcar #'string-trim
                                       (split-string target-source "," t)))
                      (name (if (= (length targets) 1) (car targets) targets))
