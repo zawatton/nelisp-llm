@@ -2571,6 +2571,81 @@
     (should (string-match-p "finished" (cadr replay)))
     (should (string-match-p (regexp-quote "[DONE]") (cadr replay)))))
 
+(ert-deftest nl-llm-server-http-attached-stream-reader-follows-generation ()
+  (let* ((get-client nil)
+         (get-reply "")
+         (post-reply "")
+         (poll-count 0)
+         (conversation-id "http-follow::model/with/slash")
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params callback) (vector callback))))
+         (backend (plist-put backend :generate-poll
+                             (lambda (job)
+                               (setq poll-count (1+ poll-count))
+                               (if (= poll-count 1)
+                                   (progn
+                                     (funcall (aref job 0) 120 "partial" nil)
+                                     (setq get-client
+                                           (make-network-process
+                                            :name "nl-llm-server-stream-reader"
+                                            :host "127.0.0.1"
+                                            :service (process-contact
+                                                      nl-llm-server-process :service)
+                                            :coding 'binary :noquery t))
+                                     (set-process-filter
+                                      get-client
+                                      (lambda (_process data)
+                                        (setq get-reply (concat get-reply data))))
+                                     (process-send-string
+                                      get-client
+                                      (format (concat "GET /v1/stream?conv_id=%s&from=0 HTTP/1.1\r\n"
+                                                      "Host: 127.0.0.1:%s\r\n\r\n")
+                                              "http-follow%3A%3Amodel%2Fwith%2Fslash"
+                                              (process-contact
+                                               nl-llm-server-process :service)))
+                                     (let ((deadline (+ (float-time) 1)))
+                                       (while (and (< (float-time) deadline)
+                                                   (not (string-match-p "partial" get-reply)))
+                                         (accept-process-output nil 0.02)))
+                                     nil)
+                                 (funcall (aref job 0) 121 "finished" nil)
+                                 (list :stop-reason "limit" :predicted-ms 0.0)))))
+         (server (nl-llm-server-start 0 backend))
+         (post-client (make-network-process :name "nl-llm-server-stream-poster"
+                                            :host "127.0.0.1"
+                                            :service (process-contact server :service)
+                                            :coding 'binary :noquery t))
+         (body "{\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}") )
+    (unwind-protect
+        (progn
+          (set-process-filter post-client
+                              (lambda (_process data)
+                                (setq post-reply (concat post-reply data))))
+          (process-send-string
+           post-client
+           (format (concat "POST /v1/chat/completions HTTP/1.1\r\n"
+                           "Host: 127.0.0.1:%s\r\n"
+                           "X-Conversation-Id: %s\r\n"
+                           "Content-Type: application/json\r\n"
+                           "Content-Length: %d\r\n\r\n%s")
+                   (process-contact server :service) conversation-id
+                   (string-bytes body) body))
+          (let ((deadline (+ (float-time) 2)))
+            (while (and (< (float-time) deadline)
+                        (not (string-match-p (regexp-quote "[DONE]") post-reply)))
+              (accept-process-output nil 0.02)))
+          (should (string-match-p "transfer-encoding: chunked" (downcase get-reply)))
+          (should (string-match-p "partial" get-reply))
+          (unless (string-match-p "finished" get-reply)
+            (error "Attached reader missed later frames: %S" get-reply))
+          (should (string-match-p "finished" get-reply))
+          (should (string-match-p (regexp-quote "[DONE]") get-reply))
+          (should (string-match-p "0\r\n\r\n" get-reply))
+          (should (string-match-p (regexp-quote "[DONE]") post-reply)))
+      (when (process-live-p get-client) (delete-process get-client))
+      (when (process-live-p post-client) (delete-process post-client))
+      (nl-llm-server-stop))))
+
 (ert-deftest nl-llm-server-http-stream-id-is-bound-to-async-job ()
   (let* ((poll-count 0)
          (conversation-id "http::model/with/slash")

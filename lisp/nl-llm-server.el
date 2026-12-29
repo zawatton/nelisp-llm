@@ -1311,8 +1311,10 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                        :total-bytes total-bytes
                        :started-at (or (plist-get previous :started-at)
                                        (floor (float-time)))
+                       :readers (plist-get previous :readers)
                        :completed-at (floor (float-time)))
-                 nl-llm-server-stream-sessions)))))
+                 nl-llm-server-stream-sessions)
+        (nl-llm-server--stream-finish-readers conversation-id)))))
 
 (defun nl-llm-server--stream-append (conversation-id data)
   "Append UTF-8 SSE DATA to the active CONVERSATION-ID replay buffer."
@@ -1331,8 +1333,66 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                                      (string-bytes chunk))
                      :started-at (or (plist-get previous :started-at)
                                      (floor (float-time)))
+                     :readers (plist-get previous :readers)
                      :completed-at nil)
-               nl-llm-server-stream-sessions))))
+               nl-llm-server-stream-sessions)
+      (dolist (reader (plist-get (gethash conversation-id
+                                         nl-llm-server-stream-sessions) :readers))
+        (nl-llm-server--stream-reader-write reader
+                                            (gethash conversation-id
+                                                     nl-llm-server-stream-sessions))))))
+
+(defun nl-llm-server--stream-chunk (data)
+  "Return DATA in HTTP/1.1 chunk framing."
+  (if (string-empty-p data) ""
+    (format "%X\r\n%s\r\n" (string-bytes data) data)))
+
+(defun nl-llm-server--stream-reader-write (process session)
+  "Send available bytes in SESSION to attached PROCESS."
+  (let* ((reader (process-get process 'nl-llm-stream-reader))
+         (offset (and reader (aref reader 1)))
+         (dropped (plist-get session :dropped-prefix))
+         (total (plist-get session :total-bytes))
+         (data (plist-get session :data)))
+    (when (and offset (process-live-p process))
+      (if (< offset dropped)
+          (nl-llm-server--stream-reader-finish process)
+        (when (< offset total)
+          (let* ((start (- offset dropped))
+                 (piece (substring data start)))
+            (process-send-string process (nl-llm-server--stream-chunk piece))
+            (aset reader 1 total)))))))
+
+(defun nl-llm-server--stream-reader-finish (process)
+  "Terminate the chunked response for attached reader PROCESS."
+  (when (process-live-p process)
+    (process-send-string process "0\r\n\r\n"))
+  (process-put process 'nl-llm-stream-reader nil))
+
+(defun nl-llm-server--stream-finish-readers (conversation-id)
+  "Finish every attached reader for CONVERSATION-ID."
+  (let ((session (gethash conversation-id nl-llm-server-stream-sessions)))
+    (dolist (reader (plist-get session :readers))
+      (nl-llm-server--stream-reader-finish reader))
+    (when session
+      (setq session (plist-put session :readers nil))
+      (puthash conversation-id session nl-llm-server-stream-sessions))))
+
+(defun nl-llm-server--stream-reader-open (process conversation-id offset data headers)
+  "Start a chunked stream on PROCESS at absolute OFFSET for CONVERSATION-ID."
+  (let* ((session (gethash conversation-id nl-llm-server-stream-sessions))
+         (response (nl-llm-http-response 200 "" "text/event-stream" headers))
+         (separator (string-match "\r\n\r\n" response))
+         (head (substring response 0 separator)))
+    (setq head (replace-regexp-in-string
+                "Content-Length: 0\r\n" "Transfer-Encoding: chunked\r\n" head))
+    (process-put process 'nl-llm-stream-reader (vector conversation-id offset))
+    (setq session (plist-put session :readers
+                             (cons process (plist-get session :readers))))
+    (puthash conversation-id session nl-llm-server-stream-sessions)
+    (process-send-string process
+                         (concat head "\r\n\r\n"
+                                 (nl-llm-server--stream-chunk data)))))
 
 (defun nl-llm-server--stream-gc ()
   "Expire completed stream sessions older than b13726's 300 second TTL."
@@ -1353,6 +1413,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
       (aset state 1 t)
       (puthash conversation-id t nl-llm-server-stream-cancelled)
       (when cancel (funcall cancel (aref state 0))))
+    (nl-llm-server--stream-finish-readers conversation-id)
     (remhash conversation-id nl-llm-server-stream-jobs)
     (remhash conversation-id nl-llm-server-stream-sessions)))
 
@@ -2351,8 +2412,16 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
           (let* ((data (plist-get session :data))
                  (offset (- (if from-text (string-to-number from-text) 0)
                             (plist-get session :dropped-prefix)))
-                 (offset (max 0 (min (string-bytes data) offset))))
-            (list 200 (substring data offset) "text/event-stream"))))))
+                 (offset (max 0 (min (string-bytes data) offset)))
+                 (payload (substring data offset))
+                 (route (list 200 payload "text/event-stream")))
+            (if (plist-get session :completed-at)
+                route
+              (append route
+                      (list nil
+                            (list :stream-follow conversation-id
+                                  :offset (+ (plist-get session :dropped-prefix)
+                                             offset (string-bytes payload)))))))))))
      ((and (equal method "DELETE") (equal path "/v1/stream"))
       (let ((conversation-id (nl-llm-server--query-value query "conv_id")))
         (if (or (null conversation-id) (string-empty-p conversation-id))
@@ -3045,11 +3114,16 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                            ("Access-Control-Allow-Methods" . ,nl-llm-server-cors-methods)))))
                      (nth 3 route))))
         (when (process-live-p process)
-          (process-send-string process
-                               (nl-llm-http-response (nth 0 route) encoded
-                                                    (nth 2 route) extra))
-          (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
-            (delete-process process))))
+          (let ((follow (nth 4 route)))
+            (if follow
+                (nl-llm-server--stream-reader-open
+                 process (plist-get follow :stream-follow)
+                 (plist-get follow :offset) encoded extra)
+              (process-send-string process
+                                   (nl-llm-http-response (nth 0 route) encoded
+                                                        (nth 2 route) extra))
+              (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
+                (delete-process process))))))
         (process-put process 'nl-llm-busy nil)
         (setq buffer (or (process-get process 'nl-llm-buffer) ""))))
     (process-put process 'nl-llm-buffer buffer)))
@@ -3062,6 +3136,14 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
   "Cancel PROCESS timers after its connection closes."
   (let ((timer (process-get process 'nl-llm-timeout-timer)))
     (when (timerp timer) (cancel-timer timer)))
+  (let* ((reader (process-get process 'nl-llm-stream-reader))
+         (session (and reader
+                       (gethash (aref reader 0)
+                                nl-llm-server-stream-sessions))))
+    (when session
+      (setq session (plist-put session :readers
+                               (delq process (plist-get session :readers))))
+      (puthash (aref reader 0) session nl-llm-server-stream-sessions)))
   (process-put process 'nl-llm-timeout-timer nil))
 
 (defun nl-llm-server--filter (process data)
@@ -3074,9 +3156,11 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                  (run-at-time nl-llm-server-connection-timeout nil
                               #'nl-llm-server--timeout process))
     (set-process-sentinel process #'nl-llm-server--sentinel))
-  (process-put process 'nl-llm-buffer (concat (or (process-get process 'nl-llm-buffer) "") data))
-  (unless (process-get process 'nl-llm-busy)
-    (nl-llm-server--serve process)))
+  (unless (process-get process 'nl-llm-stream-reader)
+    (process-put process 'nl-llm-buffer
+                 (concat (or (process-get process 'nl-llm-buffer) "") data))
+    (unless (process-get process 'nl-llm-busy)
+      (nl-llm-server--serve process))))
 
 (defun nl-llm-server-start (&optional port backend socket-path)
   "Start the HTTP server on PORT using BACKEND and return its process.
@@ -3112,6 +3196,9 @@ When SOCKET-PATH is non-nil, listen on that local socket instead."
   (when (timerp nl-llm-server-stream-gc-timer)
     (cancel-timer nl-llm-server-stream-gc-timer))
   (setq nl-llm-server-stream-gc-timer nil)
+  (maphash (lambda (id _session)
+             (nl-llm-server--stream-finish-readers id))
+           nl-llm-server-stream-sessions)
   (when (and nl-llm-server-socket-path (file-exists-p nl-llm-server-socket-path))
     (delete-file nl-llm-server-socket-path))
   (setq nl-llm-server-process nil nl-llm-server-socket-path nil))

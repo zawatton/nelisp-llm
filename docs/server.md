@@ -190,8 +190,7 @@ Completion streaming usage appears only when
 `stream_options.include_usage` is true for chat completions; text completions
 include per-choice usage in their final stream frame regardless of that flag.
 Non-streaming generation parity, stop
-sequences, exact usage accounting, tool execution, and resumable streams remain
-open.
+sequences, exact usage accounting, and tool execution remain open.
 `/v1/completions` accepts b13726 prompt strings, batches of subprompts, flat
 integer token lists, mixed string/token lists, and objects with `prompt_string`.
 Batch choices and streaming choice indices follow the reference order. The
@@ -251,9 +250,8 @@ session and expire after the reference's 300 second TTL.
 and cancels a registered async backend job, and `POST /v1/streams/lookup`
 reports active and completed sessions. Async generation can finish and retain
 the replay after its original client disconnects. Active `GET /v1/stream`
-returns the SSE bytes buffered at request time. A reattached reader gets the
-current prefix, but its connection does not stay open to receive later chunks;
-matching the reference's live follow behavior remains open.
+starts a chunked response with the buffered prefix and follows later SSE bytes
+until generation finishes or the session is deleted.
 Non-stream Responses now returns the reference envelope,
 output text item, usage, and incomplete reason from backend generation. Its
 reference fixture test checks the item/content shape and output token count;
@@ -413,11 +411,10 @@ cases above.
   `:generate-cancel`; the server yields while polling, handles other socket
   events, and cancels a job when its HTTP client disconnects. ERT covers normal
   completion and disconnect cancellation. The named remaining cases are slot
-  saturation and queue fairness with a real backend, live SSE delivery to an
-  already attached reader, and model-side cancellation latency. Conversation
-  replay buffers append token frames while generation runs, but readers receive
-  a snapshot rather than a live follow. The backend must supply the scheduler
-  and cancellation implementation.
+  saturation and queue fairness with a real backend, and model-side
+  cancellation latency. Conversation replay buffers append token frames while
+  generation runs, and attached readers receive the live chunked response. The
+  backend must supply the scheduler and cancellation implementation.
 - Match non-empty completion generation and response behavior. The 63-case
   option table compares the b13726 `generation_settings` projection at
   `n_predict: 0`; it does not prove sampled token output.
@@ -436,11 +433,6 @@ cases above.
   `test_rerank_skips_prompt_cache`'s KV-cache log assertions remain unverified:
   the test backend has no model template or KV cache. The real-score assertions
   in `test_rerank` and `test_rerank_tei_format` also need the model ranker.
-- Finish live resumable streaming: generation with a conversation ID now
-  continues after its client disconnects, and `DELETE` cancels the async job.
-  Completed streams replay, and completed sessions expire at the reference
-  TTL. The remaining failing case is attaching with `GET /v1/stream` before
-  generation completes: it must stay open and relay newly appended bytes.
 - Match the remaining OpenAI and Anthropic SSE fields byte-for-byte, including
   generated IDs, tool and stop metadata, and model-derived usage/timings.
 - Implement real KV cache serialization and live queue state in the model
