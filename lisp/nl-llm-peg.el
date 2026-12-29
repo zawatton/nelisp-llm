@@ -567,6 +567,8 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                     (or (and (plist-member schema :oneOf)
                              (plist-get schema :oneOf))
                         (plist-get schema :anyOf))))
+              (all-of (plist-get schema :allOf))
+              (single-all-of (and (listp all-of) (= (length all-of) 1)))
               (constant (plist-member schema :const))
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
@@ -602,6 +604,9 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                                   (car args) (format "%s-%d" (cadr args) index) branch))
                                 branch-names))
                    (mapconcat #'identity branch-names " | ")))
+                (single-all-of
+                 (nl-llm-peg--grammar-expression
+                  (nl-llm-peg-schema (car args) name (car all-of))))
                 (constant
                  (nl-llm-peg--grammar-quote (json-serialize (plist-get schema :const))))
                 (enum-present
@@ -651,6 +656,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                  type)
                 (t child))))
          (cond
+          (single-all-of name)
           ((or alternatives constant enum-present type-list string-bounds
                object-schema array-schema)
            (unless (member name nl-llm-peg--grammar-seen)

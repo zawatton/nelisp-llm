@@ -166,7 +166,8 @@
                  ("tuple-two" . (:type "array" :items ((:const "x") (:const 2))))
                  ("tuple-empty" . (:type "array" :items []))
                  ("prefix-items" . (:type "array" :prefixItems
-                                      [(:const "x") (:const 2)]))))
+                                      [(:const "x") (:const 2)]))
+                 ("allof-single" . (:allOf ((:const "x"))))))
         (count 0)
         (mismatches 0))
     (with-temp-buffer
@@ -216,7 +217,7 @@
                            (car fields) reference-line actual-line
                            reference-rules actual-rules))))
         (forward-line 1))
-    (and (= count 25) (= mismatches 0)))))
+    (and (= count 26) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -255,7 +256,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "reference randomized schema grammar seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 16) (= count 192) (= mismatches 0))))
+    (and (= (length seeds) 16) (= count 208) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -764,7 +765,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (25 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (26 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))

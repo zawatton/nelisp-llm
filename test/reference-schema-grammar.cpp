@@ -40,6 +40,7 @@ int main() {
         {"tuple-two", R"({"type":"array","items":[{"const":"x"},{"const":2}]})"},
         {"tuple-empty", R"({"type":"array","items":[]})"},
         {"prefix-items", R"({"type":"array","prefixItems":[{"const":"x"},{"const":2}]})"},
+        {"allof-single", R"({"allOf":[{"const":"x"}]})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);
