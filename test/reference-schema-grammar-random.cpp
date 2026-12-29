@@ -53,7 +53,7 @@ int main() {
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int index = 0; index < 25; index++) {
-            const int shape = (index + static_cast<int>(rng() % 28)) % 28;
+            const int shape = (index + static_cast<int>(rng() % 29)) % 29;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -183,7 +183,7 @@ int main() {
                     schema_text = "{\"type\":\"string\",\"pattern\":\"" + pattern + "\"}";
                     break;
                 }
-                default: {
+                case 27: {
                     static constexpr std::array<const char *, 5> selectors = {
                         "0tail", "1tail", " +1tail", "-0tail",
                         "-18446744073709551615",
@@ -194,6 +194,11 @@ int main() {
                                   std::to_string(value) + "}]}";
                     break;
                 }
+                default:
+                    schema_text = "{\"type\":[\"string\",\"null\"],\"oneOf\":[{\"const\":\"union" +
+                                  std::to_string(value) + "\"},{\"const\":" +
+                                  std::to_string(value) + "}]}";
+                    break;
             }
             const common_json schema = common_json::parse(schema_text);
             const std::string name = std::to_string(seed) + "-" + std::to_string(index);
