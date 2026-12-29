@@ -2014,6 +2014,14 @@
                                            '(:tools ((:name "lookup") (:name "search"))
                                              :parallel-tool-calls t)))
            (grammar (nl-llm-toolcall-grammar olala))
+           (single (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
+                                           '(:tools ((:name "lookup") (:name "search"))
+                                             :parallel-tool-calls nil)))
+           (single-grammar (nl-llm-toolcall-grammar single))
+           (selected (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
+                                             '(:tools ((:name "lookup") (:name "search"))
+                                               :tool-choice "search")))
+           (selected-grammar (nl-llm-toolcall-grammar selected))
            (none (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
                                          '(:tools ((:name "lookup")) :tool-choice :none))))
       (nl-llm-toolcall-test-check "Olala grammar forces a declared tool in the tools channel"
@@ -2021,6 +2029,10 @@
              (string-match-p (regexp-quote "olala-call+") grammar)
              (string-match-p (regexp-quote "lookup") grammar)
              (string-match-p (regexp-quote "search") grammar)
+             (string-match-p (regexp-quote "olala-call ") single-grammar)
+             (not (string-match-p (regexp-quote "olala-call+") single-grammar))
+             (string-match-p (regexp-quote "name ::= \"search\"") selected-grammar)
+             (not (string-match-p (regexp-quote "\"lookup\"") selected-grammar))
              (string-empty-p (nl-llm-toolcall-grammar none)))))
     (let ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
                                           '(:tools ((:name "lookup") (:name "search"))
