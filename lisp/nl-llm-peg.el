@@ -93,6 +93,10 @@ The return value is (DECODED INVALID-RUNS), where each invalid run is a
 (defun nl-llm-peg-token-id (id)
   "Match token ID ID at the current offset using `nl-llm-peg-parse' input."
   (nl-llm-peg--parser 'token-id id))
+(defun nl-llm-peg-token-not (ids)
+  "Match one token whose ID is not in IDS.
+TOKEN IDs come from the per-character mapping passed to `nl-llm-peg-parse'."
+  (nl-llm-peg--parser 'token-not (copy-sequence ids)))
 (defun nl-llm-peg-token-set (strings &optional negate)
   "Match one of STRINGS, or any other character when NEGATE is non-nil."
   (nl-llm-peg--parser 'token-set (list strings negate)))
@@ -155,9 +159,13 @@ Define it with `nl-llm-peg-define-rule'."
                    ((nl-llm-peg-parser-p node)
                     (unless (memq node seen)
                       (push node seen)
-                      (if (eq (nl-llm-peg-parser-kind node) 'token-id)
-                          (cl-pushnew (nl-llm-peg-parser-args node) ids :test #'eql)
-                        (visit (nl-llm-peg-parser-args node)))))
+                      (pcase (nl-llm-peg-parser-kind node)
+                        ('token-id
+                         (cl-pushnew (nl-llm-peg-parser-args node) ids :test #'eql))
+                        ('token-not
+                         (dolist (id (nl-llm-peg-parser-args node))
+                           (cl-pushnew id ids :test #'eql)))
+                        (_ (visit (nl-llm-peg-parser-args node))))))
                    ((consp node) (visit (car node)) (visit (cdr node))))))
       (visit parser))
     (nreverse ids)))
@@ -299,6 +307,7 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
                 (mapcar (lambda (text) (aref text 0)) (car args)) t)
              (error "Negated multi-character token-set cannot be represented as GBNF"))
          (concat "(" (mapconcat #'nl-llm-peg--grammar-quote (car args) " | ") ")")))
+      ('token-not (nl-llm-peg--grammar-token-set args t))
       ('through-branches
        (let* ((content (nl-llm-peg--grammar-expression (nth 0 args)))
               (alternatives
@@ -732,6 +741,26 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
             ((>= pos length)
              (nl-llm-peg--result (if partial 'need-more 'fail) pos pos nil partial))
             ((not (equal token args)) (nl-llm-peg--result 'fail pos pos))
+            (t (let ((end (1+ pos)))
+                 (while (and (< end length)
+                             (let ((next (if (vectorp nl-llm-peg--token-ids)
+                                             (and (< end (length nl-llm-peg--token-ids))
+                                                  (aref nl-llm-peg--token-ids end))
+                                           (nth end nl-llm-peg--token-ids))))
+                               (or (null next) (eql next -1))))
+                   (setq end (1+ end)))
+                 (nl-llm-peg--result 'success pos end))))))
+        ('token-not
+         (let ((token (and nl-llm-peg--token-ids
+                           (< pos (length nl-llm-peg--token-ids))
+                           (if (vectorp nl-llm-peg--token-ids)
+                               (aref nl-llm-peg--token-ids pos)
+                             (nth pos nl-llm-peg--token-ids)))))
+           (cond
+            ((>= pos length)
+             (nl-llm-peg--result (if partial 'need-more 'fail) pos pos nil partial))
+            ((or (null token) (eql token -1) (memq token args))
+             (nl-llm-peg--result 'fail pos pos))
             (t (let ((end (1+ pos)))
                  (while (and (< end length)
                              (let ((next (if (vectorp nl-llm-peg--token-ids)

@@ -74,7 +74,7 @@ than writing expected output by hand.
 | 24 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references and rule AST nodes |
 | 25 | PEG trigger rule and lazy grammar generation | Pass | Literal, token, and mixed starts use generated Aho-Corasick scanners; duplicate starts with different rest rules remain open |
 | 26 | PEG token ID registered in the builder | Pass | Match: host alist/hash table resolves special token strings; unmatched text stays literal |
-| 27 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
+| 27 | PEG negated token set | Pass | Character sets and explicit token-ID negation; grammar matches b13726 |
 | 28 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
 | 29 | PEG JSON array with nested object | Pass | Match for complete JSON values |
 | 30 | PEG incomplete JSON object prefix | Pass | Match for nested JSON rule nodes, repaired root value and reference AST counts across all 17 generated complete/partial JSON cases |
@@ -212,7 +212,7 @@ scan the vocabulary. It does not measure family grammar construction or a
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 202 checks.
+check fails against stale bytecode. The source run then passes all 204 checks.
 
 ## Hooks wanted
 
@@ -222,8 +222,10 @@ host vocabulary lookup is supplied through `nl-llm-peg-token-id-map`;
 per-character token stream. Invalid byte ranges are available on parse results
 and tagged nodes. The PEG GBNF serializer drops positive and negative lookahead,
 matching b13726's serializer. GBNF character-class escaping covers delimiter
-metacharacters, including a closing bracket. Multi-character negated text sets
-remain outside the serializer because their matcher is not a token-ID set. Full
+metacharacters, including a closing bracket. `nl-llm-peg-token-not` ports
+b13726's token-ID exclusion parser and `!<[...]>` grammar form. Multi-character
+negated text sets remain outside the serializer because their matcher is not a
+token-ID set. Full
 scanning lazy generation still needs duplicate starts mapped to different rest
 rules. Multiple token-bearing rules, token sequences, and token-plus-literal
 suffixes are checked against b13726 fixtures.

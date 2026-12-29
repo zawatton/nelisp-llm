@@ -280,7 +280,12 @@
                            ("lookahead-choice"
                             (nl-llm-peg-choice (nl-llm-peg-peek (nl-llm-peg-literal "x"))
                                                (nl-llm-peg-literal "a")))
-                           ("until-close-bracket" (nl-llm-peg-until "]")))))
+                           ("until-close-bracket" (nl-llm-peg-until "]"))
+                           ("token-not-set"
+                            (nl-llm-peg-sequence
+                             (nl-llm-peg-choice (nl-llm-peg-token-id 1)
+                                                (nl-llm-peg-token-id 2))
+                             (nl-llm-peg-token-not '(1 2)))))))
             (setq count (1+ count))
             (let ((expected (decode-coding-string
                              (nl-llm-toolcall-test-unhex (cadr row)) 'utf-8))
@@ -294,7 +299,19 @@
           (forward-line 1))))
       (nl-llm-toolcall-test-check
        (format "PEG b13726 lookahead grammar fixture (%d cases)" count)
-       (and (= count 4) (= mismatches 0))))
+       (and (= count 5) (= mismatches 0))))
+    (nl-llm-toolcall-test-check "PEG token-not accepts another registered token"
+      (and (eq 'success
+               (plist-get (nl-llm-peg-parse (nl-llm-peg-token-not '(1 2)) "xy" nil 0
+                                            [7 -1]) :status))
+           (= 2 (plist-get (nl-llm-peg-parse (nl-llm-peg-token-not '(1 2)) "xy" nil 0
+                                             [7 -1]) :end))))
+    (nl-llm-toolcall-test-check "PEG token-not rejects excluded and ordinary text"
+      (and (eq 'fail
+               (plist-get (nl-llm-peg-parse (nl-llm-peg-token-not '(1 2)) "xy" nil 0
+                                            [1 -1]) :status))
+           (eq 'fail
+               (plist-get (nl-llm-peg-parse (nl-llm-peg-token-not '(1 2)) "xy") :status))))
     (let* ((rule (nl-llm-peg-rule-ref "letters"))
            (_ (nl-llm-peg-define-rule
                rule (nl-llm-peg-choice
