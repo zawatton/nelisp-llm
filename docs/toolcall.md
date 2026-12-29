@@ -63,7 +63,7 @@ than writing expected output by hand.
 | 18 | PEG `until` with multiple delimiters | Pass | Match |
 | 19 | PEG `through(content, branches, optional)` | Pass | Match for ordered delimiter/rest branches and optional end-of-input |
 | 20 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
-| 21 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references |
+| 21 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references and rule AST nodes |
 | 22 | PEG trigger rule and lazy grammar generation | Pass | Partial: core PEG combinators, literal `until`/`until-one-of`/`through` delimiters and simple negated character sets serialize to GBNF; automatic trigger metadata, lazy generation and lookahead remain unsupported |
 | 23 | PEG token ID registered in the builder | Pass | Match: host alist/hash table resolves special token strings; unmatched text stays literal |
 | 24 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
@@ -126,7 +126,7 @@ Run `make test-toolcall` under Emacs and `make test-toolcall-nelisp` under
 NeLisp. Run `test/generate-toolcall-reference-fixture.sh` to regenerate the
 small (< 300 KB combined) outputs from the four b13726 reference test programs
 and the 3,008-case PEG differential fixture. The randomized probe uses sixteen
-printed seeds with 188 cases each and 24 parser shapes spanning literals, sequences, choices,
+printed seeds with 188 cases each and 25 parser shapes spanning literals, sequences, choices,
 repetition, character classes, lookahead, `until`, `through`, tags, atomic
 parsers, nested sequence/choice/repetition/tag trees, single/double quoted strings,
 valid and invalid escapes, incomplete

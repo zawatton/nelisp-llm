@@ -27,7 +27,7 @@
                   (let ((bytes (encode-coding-string (or (plist-get node :text) "")
                                                      'utf-8 t)))
                     (push (format "%s|%d|%d|%d|%s"
-                                  (or (plist-get node :tag) "")
+                                  (or (plist-get node :tag) (plist-get node :rule) "")
                                   (plist-get node :start) (plist-get node :end)
                                   (if (plist-get node :partial) 1 0)
                                   (mapconcat (lambda (byte) (format "%02x" byte))
@@ -82,7 +82,9 @@
          (nl-llm-peg-literal first)
          (list (list (nl-llm-peg-literal "!") (nl-llm-peg-literal second))
                (list (nl-llm-peg-literal "?") (nl-llm-peg-literal first)))
-         t))))
+         t))
+    (24 (let ((rule (nl-llm-peg-rule-ref "sample-rule")))
+          (nl-llm-peg-define-rule rule (nl-llm-peg-literal first))))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -201,8 +203,8 @@
                      (nl-llm-peg-sequence (nl-llm-peg-literal "a") rule))))
            (grammar (nl-llm-peg-grammar rule)))
       (nl-llm-toolcall-test-check "PEG grammar resolves recursive rule references"
-        (and (string-match-p "^root ::= rule-letters" grammar)
-             (string-match-p "^rule-letters ::= " grammar))))
+        (and (string-match-p "^root ::= letters" grammar)
+             (string-match-p "^letters ::= " grammar))))
     (let ((rule (nl-llm-peg-rule-ref "letters")))
       (nl-llm-peg-define-rule
        rule (nl-llm-peg-choice

@@ -33,11 +33,11 @@ int main() {
     const std::string alphabet = "abxyz12 <>";
     std::cout << "# seeds=";
     for (size_t i = 0; i < seeds.size(); ++i) std::cout << (i ? "," : "") << seeds[i];
-    std::cout << " cases-per-seed=188 shapes=24\n";
+    std::cout << " cases-per-seed=188 shapes=25\n";
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int i = 0; i < 188; ++i) {
-            const int shape = rng() % 24;
+            const int shape = rng() % 25;
             const std::string a = words[rng() % words.size()];
             const std::string b = words[rng() % words.size()];
             const int mode = rng() % 5;
@@ -127,7 +127,7 @@ int main() {
                     target = a + b;
                     break;
                 }
-                default: {
+                case 23: {
                     const bool first_branch = (rng() % 2) == 0;
                     auto delimiter_a = builder.literal("!");
                     auto rest_a = builder.literal(b);
@@ -138,6 +138,11 @@ int main() {
                         {delimiter_b.id(), rest_b.id()}
                     }, true);
                     target = a + (first_branch ? "!" + b : "?" + a);
+                    break;
+                }
+                default: {
+                    root = builder.rule("sample-rule", builder.literal(a));
+                    target = a;
                     break;
                 }
             }

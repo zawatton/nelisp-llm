@@ -94,7 +94,8 @@ The return value is (DECODED INVALID-RUNS), where each invalid run is a
 (defun nl-llm-peg-rule-ref (name)
   "Create a recursive parser reference named NAME.
 Define it with `nl-llm-peg-define-rule'."
-  (nl-llm-peg--parser 'rule-ref (cons name nil)))
+  (nl-llm-peg--parser 'rule-ref
+                      (cons (nl-llm-peg--grammar-rule-name name) nil)))
 (defun nl-llm-peg-define-rule (reference parser)
   "Set REFERENCE's parser body to PARSER and return REFERENCE."
   (unless (and (nl-llm-peg-parser-p reference)
@@ -168,7 +169,7 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
 
 (defun nl-llm-peg--grammar-rule-name (name)
   "Return a safe GBNF rule name for NAME."
-  (concat "rule-" (replace-regexp-in-string "[^a-zA-Z0-9_-]" "-" name)))
+  (replace-regexp-in-string "[^a-zA-Z0-9-]+" "-" name))
 
 (defun nl-llm-peg--grammar-expression (parser)
   "Serialize PARSER as a GBNF expression, registering referenced rules."
@@ -402,9 +403,26 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                    (setq end (1+ end)))
                  (nl-llm-peg--result 'success pos end))))))
         ('rule-ref
-         (let ((body (cdr args)))
-           (if body (nl-llm-peg--run body text pos partial (1+ depth))
-             (error "Undefined PEG rule: %s" (car args)))))
+         (let* ((body (cdr args))
+                (result (if body
+                            (nl-llm-peg--run body text pos partial (1+ depth))
+                          (error "Undefined PEG rule: %s" (car args))))
+                (end (plist-get result :end)))
+           (if (eq (plist-get result :status) 'fail)
+               result
+             (nl-llm-peg--result
+              (plist-get result :status) pos end
+              (list (list :rule (car args) :start pos :end end
+                          :text (substring text pos end)
+                          :children (plist-get result :nodes)
+                          :invalid-utf8
+                          (cl-loop for range in nl-llm-peg--invalid-utf8-ranges
+                                   when (and (>= (plist-get range :char-pos) pos)
+                                             (< (plist-get range :char-pos) end))
+                                   collect (list :pos (plist-get range :pos)
+                                                 :length (plist-get range :length)))
+                          :partial (eq (plist-get result :status) 'need-more)))
+              (eq (plist-get result :status) 'need-more)))))
         ('token-set
          (let ((rest (car args)) (negate (cadr args)) (matched nil) matched-end pending)
            (while (and rest (not matched) (not pending))
