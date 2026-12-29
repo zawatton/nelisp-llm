@@ -2929,9 +2929,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
          (setq value
                (nl-llm-jinja--filter
                 value (car filter)
-                (mapcar (lambda (argument)
-                          (nl-llm-jinja--eval argument vars))
-                        (cadr filter)))))
+                (nl-llm-jinja--eval-call-arguments
+                 (cadr filter) vars))))
        value))
     ('not
      (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (cadr expression) vars))
