@@ -36,6 +36,12 @@ that adapter.
 - Encoder comparisons use one generated raw little-endian f32 input file shared
   by the C reference and both Lisp runtimes; each format checks at least 1,000
   random blocks over input scales from 1e-6 to 1e3; mismatches report block and byte.
+- The encoder harness reports aggregate differential throughput in MiB/s for
+  each runtime, counting one full input traversal per tested type; the number
+  includes Lisp startup and reference byte comparison.
+- Observed on 2026-12-29 for 16 encoder types and a 256,000-float shared input:
+  Emacs 1.88 MiB/s (8.32 s); NeLisp 0.22 MiB/s (70.53 s). These are end-to-end
+  differential harness measurements, not isolated kernel rates.
 - 220 hand-selected edge comparisons generated from the GGML layouts and
   compared byte-for-byte by `test/quant-edge-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large

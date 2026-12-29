@@ -7,6 +7,7 @@ import random
 import struct
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
@@ -61,7 +62,15 @@ with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
         )
     script = temp / "encode.el"
     script.write_text("\n".join(forms) + "\n")
-    for runtime in ([os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp")],
-                    [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
-                     "-Q", "--batch", "-L", str(ROOT / "lisp")]):
+    runtimes = (
+        ("Emacs", [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp")]),
+        ("NeLisp", [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
+                    "-Q", "--batch", "-L", str(ROOT / "lisp")]),
+    )
+    for label, runtime in runtimes:
+        started = time.perf_counter()
         subprocess.run(runtime + ["-l", str(script)], check=True)
+        elapsed = time.perf_counter() - started
+        mib = len(raw) * len(types) / (1024.0 * 1024.0)
+        print(f"{label} differential encoder throughput={mib / elapsed:.2f} MiB/s "
+              f"elapsed={elapsed:.2f}s types={len(types)} seed={SEED}")
