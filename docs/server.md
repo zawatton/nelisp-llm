@@ -218,6 +218,9 @@ both runtimes; the socket path is removed by `nl-llm-server-stop`. `/lora-adapte
 matches the b13726 empty-list GET, successful POST result, and non-array error.
 The backend hooks expose and accept adapter state, but the deterministic backend
 has no loaded adapter files and its scale update is a no-op.
+When metrics are disabled, `/metrics` returns the exact b13726 501 error. An
+enabled metrics response delegates to the backend `:metrics` hook; the real
+counter and gauge producer is still needed from the model backend.
 
 ## Python server test status
 
@@ -231,6 +234,7 @@ cases passed:
 - `unit/test_security.py::test_correct_api_key` (legacy `/completions` alias)
 - `unit/test_security.py::test_correct_api_key_anthropic_header` (`X-Api-Key`)
 - `unit/test_security.py::test_openai_library_correct_api_key` (legacy `/chat/completions` alias)
+- `unit/test_metrics.py::test_metrics_disabled` (disabled metrics error)
 
 The remaining Python tests were not run. Generation, sampling, streaming,
 embeddings, tools, audio, model props, router, LoRA, metrics, real slot cache,
@@ -265,6 +269,8 @@ cases above.
   null, and non-string filenames return their exact reference errors.
 - Connect `:lora-get` and `:lora-set` to loaded adapter metadata, global scale
   changes, and KV cache clearing. Implement router presets and load/unload.
+- Connect the enabled `:metrics` hook to model counters, gauges, and the
+  `Process-Start-Time-Unix` response header.
 - Router model presets and load/unload have no backend lifecycle hooks in the
   specified contract. The named missing cases are listing multiple presets,
   loading a preset, unloading the active preset, and routing a request by model

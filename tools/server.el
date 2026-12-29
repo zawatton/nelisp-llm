@@ -6,11 +6,15 @@
 (let* ((port-text (getenv "LLM_PORT"))
        (socket-path (getenv "LLM_SOCKET_PATH"))
        (timeout-text (getenv "LLM_CONNECTION_TIMEOUT"))
-       (cors-origin (getenv "LLM_CORS_ORIGIN")))
+       (cors-origin (getenv "LLM_CORS_ORIGIN"))
+       (metrics-text (getenv "LLM_METRICS")))
   (setq nl-llm-server-api-key (getenv "LLM_API_KEY")
         nl-llm-server-path-prefix (or (getenv "LLM_PATH_PREFIX") "")
         nl-llm-server-static-directory (getenv "LLM_STATIC_DIRECTORY")
         nl-llm-server-slot-save-directory (getenv "LLM_SLOT_SAVE_DIRECTORY"))
+  (when metrics-text
+    (setq nl-llm-server-metrics-enabled
+          (member (downcase metrics-text) '("1" "true" "yes" "on"))))
   (when cors-origin
     (setq nl-llm-server-cors (unless (string-empty-p cors-origin) cors-origin)))
   (when timeout-text

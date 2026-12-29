@@ -509,6 +509,24 @@
       (should (equal (plist-get (cadr route) :object) "chat.completion"))
       (should (= (length (plist-get (cadr route) :choices)) 1)))))
 
+(ert-deftest nl-llm-server-reference-metrics-disabled ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-metrics-disabled.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object nil :false-object nil))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-metrics-enabled nil)
+         (nl-llm-server-api-key "fixture-key")
+         (route (nl-llm-server--route
+                 "GET" "/metrics" nil
+                 '(("Authorization" . "Bearer fixture-key")))))
+    (should (= (car route) (plist-get fixture :status)))
+    (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                   (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
+
 (ert-deftest nl-llm-server-idle-connection-timeout ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-connection-timeout 0.05)

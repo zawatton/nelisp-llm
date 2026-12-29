@@ -21,7 +21,11 @@ while [ "$#" -gt 0 ]; do
 done
 
 export LLM_PORT="$port"
-export LLM_API_KEY="$api_key"
+if [ -n "$api_key" ]; then
+    export LLM_API_KEY="$api_key"
+else
+    unset LLM_API_KEY
+fi
 exec "${NELISP_BIN:-nelisp}" --batch -L "$test_root/lisp" \
     -l "$test_root/tools/server.el" \
     --eval '(while t (accept-process-output nil 0.25))'

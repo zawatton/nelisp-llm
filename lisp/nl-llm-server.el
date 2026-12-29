@@ -14,6 +14,7 @@
 (defvar nl-llm-server-process nil "Listening network process.")
 (defvar nl-llm-server-path-prefix "" "Prefix stripped from request paths.")
 (defvar nl-llm-server-api-key nil "Optional bearer API key.")
+(defvar nl-llm-server-metrics-enabled nil "Whether the metrics endpoint is enabled.")
 (defvar nl-llm-server-cors "*" "CORS allow-origin value, or nil.")
 (defvar nl-llm-server-socket-path nil "Local socket path used by the listener, or nil.")
 (defvar nl-llm-server-connection-timeout 3600
@@ -1525,7 +1526,19 @@ This exercises the save file protocol without pretending to contain KV data."
      ((and (equal path "/lora-adapters") (equal method "GET"))
       (let ((get-adapters (plist-get nl-llm-server-backend :lora-get)))
         (list 200 (if get-adapters (funcall get-adapters) []) nil)))
-     ((equal path "/metrics") (list 200 (format "# TYPE requests_total counter\nrequests_total %d\n" nl-llm-server-requests) "text/plain; version=0.0.4"))
+     ((equal path "/metrics")
+      (let ((metrics (plist-get nl-llm-server-backend :metrics)))
+        (cond
+         ((not nl-llm-server-metrics-enabled)
+          (list 501 (list :error
+                          (list :code 501
+                                :message (concat "This server does not support metrics endpoint. "
+                                                 "Start it with `--metrics`")
+                                :type "not_supported_error")) nil))
+         (metrics (list 200 (funcall metrics) "text/plain; version=0.0.4"))
+         (t (list 501 (cdr (nl-llm-server--error
+                            501 "This backend does not implement metrics"
+                            501 "not_supported_error")) nil)))))
      ((and nl-llm-server-static-directory (equal method "GET"))
       (let* ((name (if (equal path "/") "index.html" (substring path 1)))
              (file (expand-file-name name nl-llm-server-static-directory)))
