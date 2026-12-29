@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import zipfile
 import torch
 from safetensors.torch import save_file
 
@@ -305,6 +306,21 @@ torch.save({
 subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                 str(bin_adapter), "--base", str(phi2_base),
                 "--outfile", str(root / "reference-phi2-bin-f32.gguf"),
+                "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
+               stderr=subprocess.DEVNULL)
+compressed_bin_adapter = root / "lora-phi2-bin-compressed"
+compressed_bin_adapter.mkdir(exist_ok=True)
+(compressed_bin_adapter / "adapter_config.json").write_text(
+    (root / "lora-phi2-q" / "adapter_config.json").read_text())
+with zipfile.ZipFile(bin_adapter / "adapter_model.bin") as source:
+    with zipfile.ZipFile(compressed_bin_adapter / "adapter_model.bin", "w",
+                         compression=zipfile.ZIP_DEFLATED) as target:
+        for item in source.infolist():
+            target.writestr(item.filename, source.read(item.filename),
+                            compress_type=zipfile.ZIP_DEFLATED)
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                str(compressed_bin_adapter), "--base", str(phi2_base),
+                "--outfile", str(root / "reference-phi2-bin-compressed-f32.gguf"),
                 "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
                stderr=subprocess.DEVNULL)
 for source_name, source_dtype in (("f16", torch.float16),
