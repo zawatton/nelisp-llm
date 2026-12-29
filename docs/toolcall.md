@@ -147,6 +147,7 @@ than writing expected output by hand.
 | 97 | DeepSeek V3.2 forced-open thinking, content and DSML blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments; every-prefix deltas match |
 | 98 | DeepSeek V4 DSML `tool_calls`, content, reasoning and parallel invokes (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder plus the non-thinking content path compare content, reasoning and typed arguments |
 | 99 | DeepSeek V4.1 leading-space `calls`/`invoke`/`parameter` tags (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments |
+| 100 | Gemma 4 `<|channel>thought` and `<|tool_call>` dictionary syntax (`common/parsers/gemma4.cpp`) | In progress | Emacs and NeLisp check thought plus one dictionary call locally. Oracle fixtures are still missing: nested/quoted keys, arrays, booleans/null, declared schema filtering, required/none choice, parallel calls and every-prefix deltas have not been compared to b13726 |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -221,3 +222,4 @@ scanning lazy generation still needs duplicate starts mapped to different rest
 rules. Multiple token-bearing rules, token sequences, and token-plus-literal
 suffixes are checked against b13726 fixtures.
 Lookahead GBNF remains outside the current serializer.
+Gemma 4 remains open pending a b13726 builder fixture. Current local checks cover only one scalar dictionary call and a thought channel; the listed nested/quoted, schema, choice, parallel and prefix cases are the failing coverage gap, not claimed passes.

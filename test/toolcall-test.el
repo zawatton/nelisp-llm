@@ -1322,6 +1322,19 @@
             (= count 5) (= mismatches 0)
             (member "<｜DSML｜ calls>" (nl-llm-toolcall-trigger-words deepseek-v41))
             (string-match-p "dsml-invoke" (nl-llm-toolcall-grammar deepseek-v41)))))
+    (let* ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
+           (input "<|channel>thoughtThinking<|tool_call>call:get_time{city:<|\"|>London<|\"|>, n:2}<tool_call|>")
+           (result (nl-llm-toolcall-parse gemma input nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "Gemma 4 tagged dict call and thought channel"
+        (and (eq 'gemma4 (nl-llm-toolcall-parser-format gemma))
+             (equal "Thinking" (plist-get result :reasoning))
+             (equal "get_time" (plist-get call :name))
+             (equal '(:city "London" :n 2) (plist-get call :arguments))
+             (equal "" (plist-get result :content))))
+      (nl-llm-toolcall-test-check "Gemma 4 trigger and call grammar"
+        (and (member "<|tool_call>" (nl-llm-toolcall-trigger-words gemma))
+             (string-match-p "gemma4-dict" (nl-llm-toolcall-grammar gemma)))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
