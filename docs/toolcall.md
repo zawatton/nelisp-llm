@@ -182,8 +182,7 @@ used as a passing oracle.
 
 Run `make test-toolcall` under Emacs and `make test-toolcall-nelisp` under
 NeLisp. Run `test/generate-toolcall-reference-fixture.sh` to regenerate the
-small (< 300 KB combined) outputs from the four b13726 reference test programs
-and the 3,008-case PEG differential fixture. The randomized probe uses sixteen
+b13726 PEG/chat parser outputs and differential fixtures. The randomized probe uses sixteen
 printed seeds with 188 cases each and 27 parser shapes spanning literals, sequences, choices,
 repetition, character classes, lookahead, `until`, `through`, tags, atomic
 parsers, nested sequence/choice/repetition/tag trees, named and recursive rules,
@@ -222,7 +221,7 @@ scan the vocabulary. It does not measure family grammar construction or a
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 209 checks.
+check fails against stale bytecode. The source run then passes all 218 checks.
 
 ## Hooks wanted
 
