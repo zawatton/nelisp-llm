@@ -16,7 +16,9 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("strftime-buffer", "strftime_now: failed to format time"),
                       ("int-base-range", "int() base must be 0 or between 2 and 36"),
                       ("int-base-type", "String is not an int value"),
-                      ("int-default-type", "String is not an int value")):
+                      ("int-default-type", "String is not an int value"),
+                      ("float-default-type", "String is not a float value"),
+                      ("float-default-none", "None is not a float value")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],

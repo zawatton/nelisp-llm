@@ -142,7 +142,8 @@ def make_cases(seed):
                                                "0x10", "0x1.8", "0x", "1e-308",
                                                "1e-320", "1e309", "0x1p-2000",
                                                "0x1p2000"]),
-                          "default": rng.choice([-1.5, 0.0, 7.0])})
+                          "default": rng.choice([-1.5, 0, 0.0, 7.0, 2,
+                                                 True, False])})
         else:
             cases.append({"kind": kind})
     return cases

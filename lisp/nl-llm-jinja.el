@@ -1069,16 +1069,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (t default))))
     ("float"
      (let* ((keyword-default (assoc-string "default" arguments))
+            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (default (if keyword-default (cdr keyword-default)
-                       (if (nl-llm-jinja--keyword-argument-p
-                            (car-safe arguments)) 0.0
-                         (or (car arguments) 0.0)))))
+                       (if positional (car positional) 0.0))))
        (cond ((numberp value) (float value))
              ((eq value t) 1.0)
              ((or (null value) (eq value :false)) 0.0)
              ((stringp value)
-              (or (nl-llm-jinja--parse-float-prefix value) default))
-             (t default))))
+              (or (nl-llm-jinja--parse-float-prefix value)
+                  (nl-llm-jinja--as-float-argument default)))
+             (t (nl-llm-jinja--as-float-argument default)))))
     ((or "upper" "lower" "trim" "strip")
      (let ((string (nl-llm-jinja--string value)))
        (pcase name
@@ -1550,6 +1550,18 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         ((eq value t) 1)
         ((eq value :false) 0)
         (t (error "%s is not an int value"
+                  (nl-llm-jinja--value-type-name value)))))
+
+(defun nl-llm-jinja--as-float-argument (value)
+  "Convert numeric VALUE as b13726 `value::as_float' does."
+  (cond ((floatp value) value)
+        ((integerp value)
+         (let ((converted (float value)))
+           (if (= (nl-llm-jinja--float-to-int converted) value) converted
+             (read (if (< value 0) "-1.0e+INF" "1.0e+INF")))))
+        ((eq value t) 1.0)
+        ((eq value :false) 0.0)
+        (t (error "%s is not a float value"
                   (nl-llm-jinja--value-type-name value)))))
 
 (defun nl-llm-jinja--parse-float-prefix (string)
