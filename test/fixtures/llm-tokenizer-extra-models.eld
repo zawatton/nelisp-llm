@@ -251,4 +251,5 @@
  ("ggml-vocab-nomic-bert-moe.gguf" 59 (#x20 #x74 #x72 #x61 #x69 #x6c #x69 #x6e #x67) (141037 214))
  ("ggml-vocab-nomic-bert-moe.gguf" 60 (#x6c #x65 #x61 #x64 #x69 #x6e #x67 #x20) (105207))
  ("ggml-vocab-nomic-bert-moe.gguf" 61 (#x0) (6 3))
- ("ggml-vocab-nomic-bert-moe.gguf" 62 (#x1 #x7f) ()))
+ ("ggml-vocab-nomic-bert-moe.gguf" 62 (#x1 #x7f) ())
+ ("test/fixtures/ggml-vocab-gemma4-nobytes.gguf" 0 (#x1f642) ()))
