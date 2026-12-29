@@ -53,8 +53,8 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 ## Open parity work
 
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
-every BPE pre-tokenizer. Remaining open cases include BailingMoE whitespace
-cases, the Spark2.5 rows below, and full parity for Flint/Kimi K2, YouTu, Raon, Tekken and
+every BPE pre-tokenizer. Remaining open cases include the Spark2.5 rows below
+and full parity for Flint/Kimi K2, YouTu, Raon, Tekken and
 Tekken-num3, GPT-4o, Tiny Aya, Seed Coder,
 AFMOE, Laguna, ExaOne MoE, MiniCPM5, K2 Horizon, Soprano,
 Zonos3, whitespace, and custom tokenizers. The `deepseek-v3` path ports the source callback order for
@@ -176,16 +176,14 @@ setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
 split followed by right-aligned three-digit boundaries; 127 generated
 `superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
 latest full and filtered alias runs plus the SuperBPE and BailingMoE runs,
-6,771 distinct model cases were compared; 6,761 match. UFAKZEKA's
+6,771 distinct model cases were compared; 6,764 match. UFAKZEKA's
 contraction-free Qwen callback matches all 127 generated inputs in both
-runtimes. Seed Coder's case-insensitive contractions and one-digit numeric
+runtimes. BailingMoE's case-insensitive contractions, one-digit numbers,
+punctuation linebreak tail, and newline-aware whitespace boundary now match
+all 127 generated inputs in both runtimes. Seed Coder's case-insensitive contractions and one-digit numeric
 matches are ported; both runtimes have four remaining mismatches:
 `random-4e454c495350-0000`, `random-00c0ffee-0050`,
-`random-5eed1234-0051`, and `random-deadbeef-0054`. BailingMoE's
-case-insensitive contractions, one-digit number matches, and punctuation
-linebreak tail are ported; both runtimes have the same three whitespace-only failures:
-`random-00c0ffee-0050`, `random-5eed1234-0051`, and
-`random-deadbeef-0054`. Spark2.5 has three failures:
+`random-5eed1234-0051`, and `random-deadbeef-0054`. Spark2.5 has three failures:
 `random-00b13726-0049`, `random-00c0ffee-0050`, and
 `random-deadbeef-0054`.
 

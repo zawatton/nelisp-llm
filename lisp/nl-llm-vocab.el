@@ -524,10 +524,17 @@
                              (t 4))))
             (when (and space-prefix (/= kind 2) (/= kind 3)) (setq i (1+ i)))
             (if (= kind 3)
-                (let ((j i))
+                (let ((j i) (newline-end nil))
                   (while (and (< j n) (nl-llm-unicode-space-p (aref text j)))
                     (setq j (1+ j)))
-                  (setq i (if (and (< j n) (> (- j i) 1)) (1- j) j)))
+                  (when bailing
+                    (let ((k j))
+                      (while (and (> k i)
+                                  (not (memq (aref text (1- k)) '(?\r ?\n))))
+                        (setq k (1- k)))
+                      (when (> k i) (setq newline-end k))))
+                  (setq i (or newline-end
+                              (if (and (< j n) (> (- j i) 1)) (1- j) j))))
               (setq i (1+ i))
               (while (and (not (and (or bailing seed) (= kind 2))) (< i n)
                           (pcase kind
