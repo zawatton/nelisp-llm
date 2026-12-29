@@ -1,0 +1,132 @@
+# Tool-call parser port
+
+This work targets llama.cpp b13726. New Lisp files carry the requested MIT
+port notice. The public entry points are `nl-llm-toolcall-parser`,
+`nl-llm-toolcall-parse`, `nl-llm-toolcall-trigger-words`,
+`nl-llm-toolcall-grammar`, and `nl-llm-toolcall-delta`; PEG primitives live in
+`nl-llm-peg.el`.
+
+## Current implementation
+
+The PEG core has literal/token, sequence, ordered choice, repetition,
+optional, positive/negative lookahead, any character, character classes,
+space, until delimiters, start/end, tags, atomic parsing, quoted strings and
+JSON values. Results distinguish `success`, `fail`, and `need-more`, and tagged
+nodes carry source offsets, text and child nodes. It does not yet port the full
+reference builder/arena API (notably rule references, grammar generation,
+schema parsers, token IDs, `through`, `permute`, Python/JSON grammar builders,
+and complete AST invalid UTF-8 handling).
+
+Tool parsing currently recognizes ordinary JSON calls, OpenAI `tool_calls`,
+function-name keys in JSON, `<tool_call>` / `<function=name>` wrappers with
+`<parameter=...>` arguments, Harmony `to=...` headers, `[TOOL_CALLS]` markers,
+Python keyword calls, and common think/channel wrappers. JSON arguments are
+decoded when complete. Incomplete marker suffixes are withheld from partial
+content; the test checks every character prefix of a tagged call and verifies
+that concatenated content, reasoning and argument deltas reproduce the final
+parse.
+
+This is a first slice, not complete parity with common/chat. The table below
+records the reference outcome and the current local outcome. `Match` means the
+named behavior is exercised locally. `Open` names a concrete remaining
+difference. The reference status comes from the generated b13726 test outputs
+in `test/fixtures/`; the fixture generator runs the reference binaries rather
+than writing expected output by hand.
+
+| # | Hand-chosen case from b13726 tests/options/headers | Reference | Local |
+|---:|---|---|---|
+| 01 | Plain assistant content, no markers (`test-chat-peg-parser`, native) | Pass | Match |
+| 02 | `<think>...</think>` reasoning and following content | Pass | Match |
+| 03 | Reasoning format disabled preserves tags | Pass | Match |
+| 04 | Empty closed reasoning block | Pass | Match |
+| 05 | Content after an open reasoning block | Pass | Match |
+| 06 | JSON `{name, arguments}` function call | Pass | Match |
+| 07 | OpenAI `tool_calls` array with call id | Pass | Match |
+| 08 | JSON function-name-as-key object | Pass | Match |
+| 09 | `<tool_call>name {JSON}</tool_call>` | Pass | Match |
+| 10 | Nested `<function=name>` inside `<tool_call>` | Pass | Match |
+| 11 | `<parameter=key>value</parameter>` values | Pass | Match |
+| 12 | Harmony `assistant to=python` plus `<|call|>` | Pass | Match |
+| 13 | `[TOOL_CALLS]name[CALL_ID]id[ARGS]{...}` | Pass | Match |
+| 14 | Python `name(query='cats', page=2)` arguments | Pass | Match |
+| 15 | Every prefix of a tagged call, streamed deltas | Pass | Match |
+| 16 | PEG literal prefix ending before the full literal | Pass | Match |
+| 17 | PEG choice backtracking after a partial first branch | Pass | Open: current choice reports the first pending branch even when a later branch may match after more input |
+| 18 | PEG `until` with multiple delimiters | Pass | Match |
+| 19 | PEG `through(content, delimiter, rest)` | Pass | Open: no `through` combinator yet |
+| 20 | PEG `permute` parser fields in any order | Pass | Open: no permutation combinator yet |
+| 21 | PEG named recursive rule reference | Pass | Open: no rule table or recursive refs yet |
+| 22 | PEG trigger rule and lazy grammar generation | Pass | Open: trigger metadata/GBNF generation is absent |
+| 23 | PEG token ID registered in the builder | Pass | Open: token strings currently act as literals |
+| 24 | PEG negated token set | Pass | Open: no token-set parser |
+| 25 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
+| 26 | PEG JSON array with nested object | Pass | Match for complete JSON values |
+| 27 | PEG incomplete JSON object prefix | Pass | Open: JSON PEG reports need-more but does not expose repaired AST nodes |
+| 28 | PEG partial number at end of stream | Pass | Open: numeric token completion is not delayed at an ambiguous prefix |
+| 29 | PEG single-quoted Python string | Pass | Match for Python keyword-call argument values |
+| 30 | PEG Python `True`, `False`, and `None` | Pass | Match for keyword-call values; full Python grammar is absent |
+| 31 | PEG schema-required object property | Pass | Open: no schema-aware parser |
+| 32 | PEG schema enum and numeric bounds | Pass | Open: no schema-aware parser |
+| 33 | PEG invalid UTF-8 consumed and recorded | Pass | Open: Lisp strings cannot preserve the reference byte-run AST metadata |
+| 34 | Qwen3 coder tool call with declared parameters | Pass | Open: declared-tool schema filtering is not implemented |
+| 35 | Qwen3 non-coder tool call | Pass | Open: family-specific grammar construction is not implemented |
+| 36 | Command7 parser output comparison | Pass | Open: no tokenizer-aware parser entry point |
+| 37 | Prefix-colliding tool names | Pass | Open: tool-name trie/longest-prefix selection is absent |
+| 38 | Tagged arguments containing a quote | Pass | Open: string preservation is currently lexical, not reference-normalized |
+| 39 | Tagged argument containing embedded `</think>` text | Pass | Open: schema-delimited content disambiguation is absent |
+| 40 | Tagged argument containing embedded `<tool_call>` text | Pass | Open: nested marker escaping is absent |
+| 41 | Multiple tool calls in one `<tool_call>` block | Pass | Open: direct XML block parallel-call grammar is absent |
+| 42 | Calls with required/optional parameters | Pass | Open: required/optional tool schema enforcement is absent |
+| 43 | Empty-argument call | Pass | Match for JSON/tagged wrappers with empty body |
+| 44 | Unknown tool name | Pass | Open: unknown-name rejection/allowance is not configured by tool choice |
+| 45 | Required tool choice | Pass | Open: `:tool-choice` is not enforced |
+| 46 | No tool choice | Pass | Open: parser does not suppress calls based on `:tool-choice` |
+| 47 | Parallel tool calls disabled | Pass | Open: `:parallel-tool-calls` is not enforced |
+| 48 | Parallel JSON calls in an array | Pass | Match for a JSON array of named call objects |
+| 49 | Parallel `[TOOL_CALLS]` markers | Pass | Match for repeated marker sections |
+| 50 | `<arg_key>...</arg_key><arg_value>...</arg_value>` | Pass | Match |
+| 51 | XML `<invoke name=...>` tool syntax | Pass | Match for child-tag arguments |
+| 52 | XML typed arguments and arrays | Pass | Open: typed XML value coercion is not implemented |
+| 53 | MiniMax `</mm:think>` reasoning close | Pass | Match for paired `<mm:think>` tags |
+| 54 | `<|START_THINKING|>...<|END_THINKING|>` | Pass | Match |
+| 55 | `<|START_TEXT|>...<|END_TEXT|>` | Pass | Match |
+| 56 | `<|channel|>analysis<|message|>...<|end|>` | Pass | Match |
+| 57 | Content channel followed by final channel | Pass | Match for final channel wrapper |
+| 58 | Mistral `[TOOL_CALLS][{...}]` array wrapper | Pass | Match through JSON array scanning |
+| 59 | Mistral call ID with leading zeroes | Pass | Match: explicit ID text is preserved |
+| 60 | Partial Python call and arguments streamed token by token | Pass | Match |
+
+The b13726 `test-chat-peg-parser` run passed 42 tests and 215 assertions;
+`test-chat-auto-parser` passed 113 tests and 531 assertions; `test-chat` and
+`test-chat-template` also passed. These are reference-suite results, not a claim
+that all 60 rows match locally. Rows marked `Open` are the known current
+differences. `test-chat-analysis` is a CLI analyzer rather than a fixture test;
+its default sweep includes templates that report analyzer failures and is not
+used as a passing oracle.
+
+## Tests and fixture generation
+
+Run `make test-toolcall` under Emacs and `make test-toolcall-nelisp` under
+NeLisp. Run `test/generate-toolcall-reference-fixture.sh` to regenerate the
+small (< 300 KB combined) outputs from the four b13726 reference test programs
+and the 1,000-case PEG differential fixture. The randomized probe uses seed
+`833697574`; the Lisp test runs each literal, input prefix/mismatch and partial
+flag against the expected status produced by the reference PEG library.
+The test binary output was generated from the tag b13726 source archive. The
+initial CMake build needed `LLAMA_BUILD_SERVER=ON` for `test-chat`, which also
+built its `mtmd` dependency.
+
+## Timing
+
+On the provided GNU Emacs 31.1 runtime, 20 parses of 150,000 plain characters
+took 0.089 seconds (about 4.47 ms per parse, 33.5 MB/s). This measures the
+generic non-partial parser path; tool definitions are currently not scanned,
+so cost does not grow with vocabulary size. It does not measure the missing
+family grammar builders or a 150,000-entry tool-name lookup.
+
+## Hooks wanted
+
+No existing Lisp file was changed. Completing tokenizer-aware PEG matching
+would need a caller to supply the generated-token ID stream and token-piece
+mapping; the current API receives text only. A tool schema validator would
+need the caller's normalized tool-choice and parallel-call options in PLIST.
