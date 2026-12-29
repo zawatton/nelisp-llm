@@ -355,12 +355,13 @@
                 (setq index (1+ (nth 1 body-result))))))
            ((equal tag "set")
             (unless (string-match
-                     "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
+                     "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
                      (cdr token))
               (error "Invalid Jinja set statement: %s" (cdr token)))
-            (push (list 'set (match-string 1 (cdr token))
-                        (nl-llm-jinja--expression (match-string 2 (cdr token))))
-                  nodes)
+            (let ((target (match-string 1 (cdr token)))
+                  (source (match-string 2 (cdr token))))
+              (push (list 'set (nl-llm-jinja--parse-path target)
+                          (nl-llm-jinja--expression source)) nodes))
             (setq index (1+ index)))
            (t (error "Unsupported Jinja statement: %s" (cdr token)))))))
     (list (nreverse nodes) index done)))
@@ -1192,6 +1193,28 @@
       (plist-put copy (intern (concat ":" name)) value)))
    (t (cons (cons name value) vars))))
 
+(defun nl-llm-jinja--set-member (object path value)
+  "Return OBJECT with nested PATH assigned VALUE."
+  (if (null path)
+      value
+    (let* ((key (car path))
+           (old (nl-llm-jinja--member object key))
+           (updated (nl-llm-jinja--set-member
+                     (if (eq old nl-llm-jinja--missing) nil old)
+                     (cdr path) value)))
+      (cond
+       ((hash-table-p object)
+        (let ((copy (copy-hash-table object)))
+          (puthash key updated copy)
+          copy))
+       ((listp object)
+        (let* ((copy (copy-tree object))
+               (pair (assoc-string key copy)))
+          (if pair (setcdr pair updated)
+            (push (cons key updated) copy))
+          copy))
+       (t (list (cons key updated)))))))
+
 (defun nl-llm-jinja--hash-keys (table)
   "Return the keys of hash TABLE in iteration order."
   (let (keys)
@@ -1212,8 +1235,15 @@
          (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 1 node) vars))
              (nth 2 node) (nth 3 node)) vars))
        ('set
-        (setq vars (nl-llm-jinja--bind vars (nth 1 node)
-                                       (nl-llm-jinja--eval (nth 2 node) vars)))
+        (let* ((path (nth 1 node))
+               (value (nl-llm-jinja--eval (nth 2 node) vars)))
+          (if (cdr path)
+              (let ((root (nl-llm-jinja--lookup (car path) vars)))
+                (setq vars
+                      (nl-llm-jinja--bind
+                       vars (car path)
+                       (nl-llm-jinja--set-member root (cdr path) value))))
+            (setq vars (nl-llm-jinja--bind vars (car path) value))))
         "")
        ('for
         (let* ((items (nl-llm-jinja--eval (nth 2 node) vars))
