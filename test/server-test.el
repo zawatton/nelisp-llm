@@ -1492,12 +1492,17 @@
          (seen-top-n nil)
          (backend (plist-put (nl-llm-server-test-backend) :rerank
                              (lambda (body)
-                               (setq called t)
-                               (setq seen-top-n (plist-get body :top_n))
-                               (list (list :index 0 :score 0.4
-                                           :tokens_evaluated 7)
-                                     (list :index 1 :score 0.9
-                                           :tokens_evaluated 11))))))
+                               (let* ((documents (if (plist-member body :documents)
+                                                     (plist-get body :documents)
+                                                   (plist-get body :texts)))
+                                      (items (if (vectorp documents)
+                                                 (append documents nil) documents)))
+                                 (setq called t
+                                       seen-top-n (plist-get body :top_n))
+                                 (cl-loop for index below (length items)
+                                          collect (list :index index
+                                                        :score (- 1.0 (* index 0.1))
+                                                        :tokens_evaluated 7)))))))
     (let ((nl-llm-server-backend backend))
       (dolist (case (plist-get fixture :cases))
         (setq called nil)
@@ -1514,8 +1519,10 @@
               (unless called
                 (error "rerank callback was skipped for %s (status %s)"
                        (plist-get case :name) (car route)))
-              (should (= seen-top-n (plist-get case :result_count)))
-              (should (= (length (plist-get (cadr route) :results))
+              (should (= seen-top-n (plist-get case :normalized_top_n)))
+              (should (= (if (vectorp (cadr route))
+                             (length (cadr route))
+                           (length (plist-get (cadr route) :results)))
                          (plist-get case :result_count))))))))))
 
 (ert-deftest nl-llm-server-rerank-formats-and-sorts-reference-ranks ()

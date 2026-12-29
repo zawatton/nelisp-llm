@@ -92,7 +92,11 @@ def random_item(rng):
 for seed in seeds:
     rng = random.Random(seed)
     for index in range(24):
-        body = {"top_n": -1}
+        body = {}
+        top_n = rng.choice(["omitted", None, -1, -0.5, 0, 1, 2, 4,
+                            1.5, 2.5, True, False, "2", [], {}])
+        if top_n != "omitted":
+            body["top_n"] = top_n
         if rng.randrange(5) != 0:
             body["query"] = random_item(rng)
         key = "documents" if rng.randrange(2) else "texts"
@@ -109,8 +113,48 @@ for seed in seeds:
             body["documents"] = []
             body["texts"] = ["ignored"]
         cases.append((f"seed-{seed}-case-{index}", body))
+    for index in range(5):
+        count = rng.randrange(1, 6)
+        key = rng.choice(["documents", "texts"])
+        query = rng.choice([
+            f"query-{seed}-{index}",
+            {"text": f"query-{seed}-{index}"},
+            {"text": ["query-", str(index)]},
+        ])
+        documents = []
+        for doc_index in range(count):
+            text = f"document-{seed}-{index}-{doc_index}"
+            documents.append(rng.choice([
+                text,
+                {"text": text},
+                {"text": ["document-", str(doc_index)]},
+            ]))
+        body = {"query": query, key: documents}
+        top_n = rng.choice(["omitted", None, -1, 0, 1, 2, 4, 7,
+                            1.5, 2.5, True, False, "2", [], {}])
+        if top_n != "omitted":
+            body["top_n"] = top_n
+        cases.append((f"seed-{seed}-valid-{index}", body))
 
 records = []
+
+
+def normalized_top_n(body):
+    documents = body.get("documents")
+    if documents is None:
+        documents = body.get("texts")
+    if documents is None:
+        documents = []
+    value = body.get("top_n")
+    if value is None:
+        return len(documents) if isinstance(documents, list) else 0
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, (int, float)) and -2147483648 <= value <= 2147483647:
+        return int(value)
+    return len(documents) if isinstance(documents, list) else 0
+
+
 for name, body in cases:
     request = urllib.request.Request(
         args.base_url.rstrip("/") + "/rerank",
@@ -123,8 +167,11 @@ for name, body in cases:
     except urllib.error.HTTPError as response:
         status = response.code
         result = json.loads(response.read())
+    result_count = (len(result.get("results", [])) if isinstance(result, dict)
+                    else len(result) if isinstance(result, list) else 0)
     records.append({"name": name, "request": body,
                     "status": status, "expected": result,
-                    "result_count": len(result.get("results", []))})
+                    "result_count": result_count,
+                    "normalized_top_n": normalized_top_n(body)})
 Path(args.output).write_text(json.dumps({"cases": records}, indent=2) + "\n")
 print(f"captured {len(records)} b13726 rerank validation cases: {args.output}")
