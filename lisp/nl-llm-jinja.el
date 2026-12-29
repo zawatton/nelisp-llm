@@ -367,6 +367,22 @@
                             (car body-result))
                       nodes)
                 (setq index (1+ (nth 1 body-result))))))
+           ((equal tag "macro")
+            (unless (string-match
+                     "\\`macro[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))[[:space:]]*\\'"
+                     (cdr token))
+              (error "Invalid Jinja macro statement: %s" (cdr token)))
+            (let* ((name (match-string 1 (cdr token)))
+                   (source (match-string 2 (cdr token)))
+                   (params (if (string-empty-p (string-trim source)) nil
+                             (mapcar #'nl-llm-jinja--parse-macro-parameter
+                                     (nl-llm-jinja--split-arguments source))))
+                   (body-result (nl-llm-jinja--parse-sequence
+                                 tokens (1+ index) '("endmacro"))))
+              (unless (equal (nth 2 body-result) "endmacro")
+                (error "Jinja macro block has no endmacro"))
+              (push (list 'macro name params (car body-result)) nodes)
+              (setq index (1+ (nth 1 body-result)))) )
            ((equal tag "set")
             (unless (string-match
                      "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
@@ -379,6 +395,17 @@
             (setq index (1+ index)))
            (t (error "Unsupported Jinja statement: %s" (cdr token)))))))
     (list (nreverse nodes) index done)))
+
+(defun nl-llm-jinja--parse-macro-parameter (source)
+  "Compile macro parameter SOURCE as a name and optional default."
+  (if (string-match
+       "\\`[[:space:]]*\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
+       source)
+      (cons (match-string 1 source)
+            (nl-llm-jinja--parse-expression (match-string 2 source)))
+    (if (string-match-p "\\`[[:space:]]*[[:alpha:]_][[:alnum:]_]*[[:space:]]*\\'" source)
+        (cons (string-trim source) nl-llm-jinja--missing)
+      (error "Invalid Jinja macro parameter: %s" source))))
 
 (defun nl-llm-jinja-compile (template)
   "Compile TEMPLATE to a reusable vector of literal and expression nodes."
@@ -1054,6 +1081,32 @@
       (setq position (1+ position)))
     (apply #'concat (nreverse output))))
 
+(defun nl-llm-jinja--apply-macro (macro arguments)
+  "Apply compiled MACRO to evaluated ARGUMENTS and return its output."
+  (let* ((params (nth 1 macro))
+         (body (nth 2 macro))
+         (captured (nth 3 macro))
+         (positionals (cl-remove-if #'consp arguments))
+         (keywords (cl-remove-if-not #'consp arguments))
+         (vars captured)
+         (index 0))
+    (dolist (parameter params)
+      (let* ((name (car parameter))
+             (keyword (assoc-string name keywords))
+             (value (cond (keyword (cdr keyword))
+                          ((< index (length positionals)) (nth index positionals))
+                          ((not (eq (cdr parameter) nl-llm-jinja--missing))
+                           (nl-llm-jinja--eval (cdr parameter) vars))
+                          (t (error "Jinja macro missing argument: %s" name)))))
+        (unless keyword
+          (when (< index (length positionals))
+            (setq index (1+ index))))
+        (setq vars (nl-llm-jinja--bind vars name value))))
+    (when (or (< index (length positionals))
+              (> (length keywords) (length params)))
+      (error "Jinja macro received too many arguments"))
+    (nl-llm-jinja--render-nodes body vars)))
+
 (defun nl-llm-jinja--eval (expression vars)
   "Evaluate compiled EXPRESSION in VARS."
   (pcase (car-safe expression)
@@ -1116,10 +1169,13 @@
                                      (if (vectorp value) (aref value index)
                                        (nth index value))) indices)))))))
     ('call
-     (let ((arguments (mapcar (lambda (argument)
-                                (nl-llm-jinja--eval argument vars))
-                              (nth 2 expression))))
-       (pcase (cadr expression)
+     (let* ((arguments (mapcar (lambda (argument)
+                                 (nl-llm-jinja--eval argument vars))
+                               (nth 2 expression)))
+            (callee (nl-llm-jinja--lookup (cadr expression) vars)))
+       (if (and (consp callee) (eq (car callee) 'nl-llm-jinja-macro))
+           (nl-llm-jinja--apply-macro callee arguments)
+         (pcase (cadr expression)
          ("range"
           (unless (<= 1 (length arguments) 3)
             (error "Jinja range expects one to three arguments"))
@@ -1148,7 +1204,7 @@
               (unless (stringp (car field))
                 (error "Jinja %s keys must be strings" (cadr expression))))
             fields))
-         (_ (error "Unknown Jinja function: %s" (cadr expression))))))
+         (_ (error "Unknown Jinja function: %s" (cadr expression)))))))
     ('method
      (let* ((value (nl-llm-jinja--eval (nth 1 expression) vars))
             (name (nth 2 expression))
@@ -1489,6 +1545,12 @@
         (nl-llm-jinja--render-nodes
          (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 1 node) vars))
              (nth 2 node) (nth 3 node)) vars))
+       ('macro
+        (setq vars
+              (nl-llm-jinja--bind
+               vars (nth 1 node)
+               (list 'nl-llm-jinja-macro (nth 2 node) (nth 3 node) vars)))
+        "")
        ('set
         (let* ((path (nth 1 node))
                (value (nl-llm-jinja--eval (nth 2 node) vars)))

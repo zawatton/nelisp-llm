@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
          7, 99, 65537, 1234567, 9876543, 0xBAD5EED, 0x5EED, 0xDEADBEEF]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 
@@ -38,13 +38,16 @@ def make_cases(seed):
                      "rank": rng.randint(-30, 30)}
                     for _ in range(rng.randint(1, 7))]
             cases.append({"kind": kind, "rows": rows})
-        else:
+        elif kind == "slice":
             value = rng.choice(["abcdefghijk", "0123456789", "alpha_beta"])
             start = rng.choice([-len(value) - 2, -5, -2, 0, 1, 3, len(value)])
             stop = rng.choice([-len(value) - 2, -4, -1, 0, 2, 5, len(value) + 2])
             step = rng.choice([-3, -2, -1, 1, 2, 3])
             cases.append({"kind": kind, "value": value, "start": start,
                           "stop": stop, "step": step})
+        else:
+            cases.append({"kind": kind, "name": rng.choice(NAMES),
+                          "suffix": rng.choice(["!", "?", "...", "-"])})
     return cases
 
 
