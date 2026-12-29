@@ -868,26 +868,33 @@ The result is a cons of offset in the joined text and stop string."
             (t ""))))
    (t "")))
 
+(defun nl-llm-server--test-rerank-words (text)
+  "Return distinct lowercase words in TEXT in their original order."
+  (let ((seen (make-hash-table :test #'equal))
+        (words nil))
+    (dolist (word (split-string (downcase text) "[^[:alnum:]]+" t))
+      (unless (gethash word seen)
+        (puthash word t seen)
+        (push word words)))
+    (nreverse words)))
+
 (defun nl-llm-server--test-rerank (body)
   "Return deterministic lexical ranks for the protocol test backend BODY."
   (let* ((documents (if (plist-member body :documents)
                         (plist-get body :documents)
                       (plist-get body :texts)))
          (items (if (vectorp documents) (append documents nil) documents))
-         (query-words
-          (delete-dups
-           (split-string (downcase (nl-llm-server--rerank-item-text
-                                    (plist-get body :query)))
-                         "[^[:alnum:]]+" t))))
+         (query-words (nl-llm-server--test-rerank-words
+                       (nl-llm-server--rerank-item-text
+                        (plist-get body :query))))
+         (query-set (make-hash-table :test #'equal)))
+    (dolist (word query-words) (puthash word t query-set))
     (cl-loop for item in items
              for index from 0
-             for words = (delete-dups
-                          (split-string (downcase
-                                         (nl-llm-server--rerank-item-text item))
-                                        "[^[:alnum:]]+" t))
-             for overlap = (cl-count-if (lambda (word)
-                                          (member word words))
-                                        query-words)
+             for words = (nl-llm-server--test-rerank-words
+                          (nl-llm-server--rerank-item-text item))
+             for overlap = (cl-loop for word in words
+                                    count (gethash word query-set))
              collect (list :index index
                            :score (if query-words
                                       (/ (float overlap) (length query-words))
