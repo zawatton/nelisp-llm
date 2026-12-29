@@ -1951,7 +1951,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
-       (and (= count 3) (= mismatches 0))))
+       (and (= count 4) (= mismatches 0))))
     (let* ((ns "]<]minimax[>[")
            (parser (nl-llm-toolcall-parser
                     (concat ns "<tool_call> <invoke name=")

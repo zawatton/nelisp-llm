@@ -29,6 +29,7 @@ int main() {
     });
     const std::string inputs[] = {
         "</mm:think>Hello, world!\nWhat's up?",
+        "<mm:think>I'm\nthinking</mm:think>Hello, world!\nWhat's up?",
         "<mm:think>Let me check the time</mm:think>"
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"get_time\">"
