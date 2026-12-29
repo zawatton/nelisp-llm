@@ -845,7 +845,7 @@ config families with a SentencePiece tokenizer.model."
     (nl-llm-gguf-write-new output records nil 3 32)))
 
 (defun nl-llm-gguf-cli-lora-f32 (directory base-directory output)
-  "Convert one supported Llama q/k/v projection F32 LoRA pair to OUTPUT.
+  "Convert one supported Llama q/k/v/o projection F32 LoRA pair to OUTPUT.
 BASE-DIRECTORY supplies the Llama config used for architecture validation."
   (let* ((adapter (nl-llm-gguf-cli--hf-json (expand-file-name "adapter_config.json" directory)))
          (base (nl-llm-gguf-cli--hf-json (expand-file-name "config.json" base-directory)))
@@ -860,13 +860,14 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
     (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
     (dolist (name (nl-llm-gguf-safetensors-keys file))
       (unless (string-match
-               "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.self_attn\\.\\([qkv]\\)_proj\\.lora_\\([AB]\\)\\.weight\\'"
+               "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.self_attn\\.\\([qkvo]\\)_proj\\.lora_\\([AB]\\)\\.weight\\'"
                name)
         (error "gguf-lora: unsupported adapter tensor name %s" name))
       (let* ((block (match-string 1 name))
              (projection (match-string 2 name))
              (which (downcase (match-string 3 name)))
-             (destination (concat "blk." block ".attn_" projection ".weight.lora_" which))
+             (target (if (equal projection "o") "attn_output" (concat "attn_" projection)))
+             (destination (concat "blk." block "." target ".weight.lora_" which))
              (source (nl-llm-gguf-safetensors-tensor file name))
              (shape (plist-get source :shape)))
         (unless (equal (plist-get source :dtype) "F32")
@@ -890,7 +891,7 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
           (push (list :name destination :type 0 :dims (vector (aref shape 1) (aref shape 0))
                       :data data) tensors)))))
     (setq tensors (sort tensors (lambda (a b) (string< (plist-get a :name) (plist-get b :name)))))
-    (unless (= (length tensors) 2) (error "gguf-lora: expected exactly one Llama q/k/v A/B pair"))
+    (unless (= (length tensors) 2) (error "gguf-lora: expected exactly one Llama q/k/v/o A/B pair"))
     (unless (and (string-suffix-p ".lora_a" (plist-get (nth 0 tensors) :name))
                  (string-suffix-p ".lora_b" (plist-get (nth 1 tensors) :name))
                  (equal (aref (plist-get (nth 0 tensors) :dims) 1)

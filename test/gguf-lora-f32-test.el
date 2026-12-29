@@ -6,12 +6,13 @@
 
 (let* ((root (getenv "GGUF_LORA_CASE_DIR"))
        (base (expand-file-name "base" root)))
-  (dolist (projection '("q" "k" "v"))
+  (dolist (projection '("q" "k" "v" "o"))
     (let* ((adapter (expand-file-name (concat "lora-" projection) root))
            (reference (nl-llm-gguf-open
                        (expand-file-name (concat "reference-" projection ".gguf") root)))
            (output (expand-file-name (concat "actual-" projection ".gguf") root))
-           (prefix (concat "blk.0.attn_" projection ".weight.lora_")))
+           (target (if (equal projection "o") "attn_output" (concat "attn_" projection)))
+           (prefix (concat "blk.0." target ".weight.lora_")))
       (nl-llm-gguf-cli-lora-f32 adapter base output)
       (let ((actual (nl-llm-gguf-open output)))
         (unless (equal (nl-llm-gguf-keys reference) (nl-llm-gguf-keys actual))
@@ -27,6 +28,6 @@
                          (equal (nl-llm-gguf-tensor-string reference name)
                                 (nl-llm-gguf-tensor-string actual name)))
               (error "GGUF LoRA tensor mismatch: %s" name)))))))
-  (princ "GGUF Llama F32 LoRA q/k/v parity passed\n"))
+  (princ "GGUF Llama F32 LoRA q/k/v/o parity passed\n"))
 
 ;;; gguf-lora-f32-test.el ends here

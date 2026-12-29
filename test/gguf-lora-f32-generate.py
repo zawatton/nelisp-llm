@@ -17,7 +17,7 @@ config = {
     "max_position_embeddings": 64, "vocab_size": 32,
 }
 (base / "config.json").write_text(json.dumps(config))
-for seed, projection in enumerate(("q", "k", "v")):
+for seed, projection in enumerate(("q", "k", "v", "o")):
     adapter = root / f"lora-{projection}"
     adapter.mkdir(parents=True, exist_ok=True)
     (adapter / "adapter_config.json").write_text(json.dumps({
@@ -35,4 +35,4 @@ for seed, projection in enumerate(("q", "k", "v")):
                     "--outfile", str(root / f"reference-{projection}.gguf"),
                     "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
-print("generated pinned Llama F32 LoRA q/k/v cases")
+print("generated pinned Llama F32 LoRA q/k/v/o cases")
