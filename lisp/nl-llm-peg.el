@@ -21,6 +21,9 @@ This may be an alist or hash table and is consulted by `nl-llm-peg-token'.")
 (defvar nl-llm-peg--invalid-utf8-ranges nil
   "Invalid UTF-8 byte ranges for the active normalized parse.")
 
+(defvar nl-llm-peg--grammar-definitions nil)
+(defvar nl-llm-peg--grammar-seen nil)
+
 (defun nl-llm-peg--normalize-utf8 (text partial)
   "Return decoded TEXT and invalid byte runs, withholding a partial tail.
 The return value is (DECODED INVALID-RUNS), where each invalid run is a
@@ -140,6 +143,113 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
   "Return PARSER, suppressing NEED-MORE if it cannot finish at the input end."
   (nl-llm-peg--parser 'atomic parser))
 (defun nl-llm-peg-json () "Match one JSON value." (nl-llm-peg--parser 'json nil))
+
+(defun nl-llm-peg--grammar-quote (text)
+  "Quote TEXT as a GBNF string literal."
+  (json-serialize text))
+
+(defun nl-llm-peg--grammar-rule-name (name)
+  "Return a safe GBNF rule name for NAME."
+  (concat "rule-" (replace-regexp-in-string "[^a-zA-Z0-9_-]" "-" name)))
+
+(defun nl-llm-peg--grammar-expression (parser)
+  "Serialize PARSER as a GBNF expression, registering referenced rules."
+  (let ((kind (nl-llm-peg-parser-kind parser))
+        (args (nl-llm-peg-parser-args parser)))
+    (pcase kind
+      ('eps "\"\"")
+      ('start "\"\"")
+      ('end "\"\"")
+      ('literal (nl-llm-peg--grammar-quote args))
+      ('any ".")
+      ('space "[ \\t\\n\\r]*")
+      ('chars
+       (let ((body (concat "[" (car args) "]"))
+             (minimum (nth 1 args)) (maximum (nth 2 args)))
+         (cond ((and (= minimum 0) (null maximum)) (concat body "*"))
+               ((and (= minimum 1) (null maximum)) (concat body "+"))
+               ((and (= minimum 0) (equal maximum 1)) (concat body "?"))
+               (t (nl-llm-peg--grammar-bounded
+                   body minimum (or maximum minimum))))))
+      ('token-set
+       (if (cadr args)
+           (error "Negated token-set cannot be represented as GBNF")
+         (concat "(" (mapconcat #'nl-llm-peg--grammar-quote (car args) " | ") ")")))
+      ('token-id (error "Token ID GBNF needs a reverse vocabulary map"))
+      ('sequence
+       (if args (mapconcat #'nl-llm-peg--grammar-expression args " ") "\"\""))
+      ('choice
+       (if args (concat "(" (mapconcat #'nl-llm-peg--grammar-expression args " | ") ")")
+         "\"\""))
+      ('repeat
+       (let ((child (nl-llm-peg--grammar-expression (car args)))
+             (minimum (cadr args)) (maximum (nth 2 args)))
+         (cond ((and (= minimum 0) (null maximum)) (concat "(" child ")*"))
+               ((and (= minimum 1) (null maximum)) (concat "(" child ")+"))
+               ((and (= minimum 0) (equal maximum 1)) (concat "(" child ")?"))
+               ((and maximum (> maximum 32)) (error "Bounded GBNF repeat exceeds 32"))
+               (t (nl-llm-peg--grammar-bounded child minimum (or maximum minimum))))))
+      ('tag (nl-llm-peg--grammar-expression (cdr args)))
+      ('atomic (nl-llm-peg--grammar-expression args))
+      ('rule-ref
+       (let* ((name (nl-llm-peg--grammar-rule-name (car args)))
+              (body (cdr args)))
+         (unless body (error "Undefined PEG rule: %s" (car args)))
+         (unless (member name nl-llm-peg--grammar-seen)
+           (push name nl-llm-peg--grammar-seen)
+           (push (cons name body) nl-llm-peg--grammar-definitions))
+         name))
+      ('json
+       (unless (member "json-value" nl-llm-peg--grammar-seen)
+         (push "json-value" nl-llm-peg--grammar-seen)
+         (setq nl-llm-peg--grammar-definitions
+               (append nl-llm-peg--grammar-definitions
+                       (list (cons "json-value" 'json-value)
+                             (cons "json-object" 'json-object)
+                             (cons "json-array" 'json-array)))))
+       "json-value")
+      (_ (error "PEG kind %S has no GBNF representation" kind)))))
+
+(defun nl-llm-peg--grammar-bounded (expression minimum maximum)
+  "Return a bounded repetition expression for EXPRESSION."
+  (when (> maximum 32) (error "Bounded GBNF repeat exceeds 32"))
+  (let (alternatives)
+    (cl-loop for count from minimum to maximum do
+             (push (if (= count 0) "\"\""
+                     (mapconcat (lambda (_) expression) (number-sequence 1 count) " "))
+                   alternatives))
+    (if (= (length alternatives) 1) (car alternatives)
+      (concat "(" (mapconcat #'identity (nreverse alternatives) " | ") ")"))))
+
+(defun nl-llm-peg--grammar-definition (name body)
+  "Return the GBNF definition for NAME and parser BODY."
+  (pcase body
+    ('json-value
+     (concat name " ::= json-object | json-array | string | number | \"true\" | \"false\" | \"null\"\n"))
+    ('json-object
+     (concat name " ::= \"{\" ws (string ws \":\" ws json-value (ws \",\" ws string ws \":\" ws json-value)*)? ws \"}\"\n"))
+    ('json-array
+     (concat name " ::= \"[\" ws (json-value (ws \",\" ws json-value)*)? ws \"]\"\n"))
+    (_ (concat name " ::= " (nl-llm-peg--grammar-expression body) "\n"))))
+
+(defun nl-llm-peg-grammar (parser)
+  "Return GBNF for supported PARSER combinators.
+Tags and atomic nodes are erased.  `until', lookahead and negated sets are
+rejected because a plain GBNF expression cannot preserve their PEG behavior."
+  (unless (nl-llm-peg-parser-p parser)
+    (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
+  (let* ((nl-llm-peg--grammar-definitions nil)
+         (nl-llm-peg--grammar-seen nil)
+         (root (nl-llm-peg--grammar-expression parser))
+         (rules nil))
+    (while nl-llm-peg--grammar-definitions
+      (let ((definition (pop nl-llm-peg--grammar-definitions)))
+        (push (nl-llm-peg--grammar-definition (car definition) (cdr definition)) rules)))
+    (concat "root ::= " root "\n"
+            (apply #'concat (nreverse rules))
+            "string ::= \"\\\"\" ([^\"\\\\] | \"\\\\\" [\"\\\\/bfnrt\"] | \"\\\\u\" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])* \"\\\"\"\n"
+            "number ::= \"-\"? [0-9]+ (\".\" [0-9]+)? ([eE] [+-]? [0-9]+)?\n"
+            "ws ::= [ \\t\\n\\r]*\n")))
 (defun nl-llm-peg-quoted-string () "Match a single or double quoted string." (nl-llm-peg--parser 'quoted-string nil))
 (defun nl-llm-peg-chars (classes &optional min max)
   "Match characters in CLASSES, MIN to MAX times.

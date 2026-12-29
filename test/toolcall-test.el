@@ -82,6 +82,22 @@
                      (nl-llm-peg-permute (nl-llm-peg-literal "a=")
                                          (nl-llm-peg-literal "b="))
                      "b=a=") :status)))
+    (let ((grammar (nl-llm-peg-grammar
+                    (nl-llm-peg-permute (nl-llm-peg-literal "a")
+                                        (nl-llm-peg-literal "b")))))
+      (nl-llm-toolcall-test-check "PEG grammar emits permutation language"
+        (and (string-match-p "^root ::= " grammar)
+             (string-match-p "\\\"a\\\" \\\"b\\\"" grammar)
+             (string-match-p "\\\"b\\\" \\\"a\\\"" grammar))))
+    (let* ((rule (nl-llm-peg-rule-ref "letters"))
+           (_ (nl-llm-peg-define-rule
+               rule (nl-llm-peg-choice
+                     (nl-llm-peg-literal "a")
+                     (nl-llm-peg-sequence (nl-llm-peg-literal "a") rule))))
+           (grammar (nl-llm-peg-grammar rule)))
+      (nl-llm-toolcall-test-check "PEG grammar resolves recursive rule references"
+        (and (string-match-p "^root ::= rule-letters" grammar)
+             (string-match-p "^rule-letters ::= " grammar))))
     (let ((rule (nl-llm-peg-rule-ref "letters")))
       (nl-llm-peg-define-rule
        rule (nl-llm-peg-choice
