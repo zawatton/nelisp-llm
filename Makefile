@@ -38,11 +38,15 @@ test-cli:
 	$(EMACS) -Q --batch -L lisp -l test/cli-args-test.el
 	$(EMACS) -Q --batch -L lisp -l test/cli-front-test.el
 	python3 test/random-cli-help.py
+	python3 test/random-cli-options.py --runner $(EMACS)
+	python3 test/random-cli-bench-md.py --runner $(EMACS)
 	python3 test/cli-edge-cases.py
 
 test-cli-nelisp:
 	$(NELISP) --load test/cli-args-test.el
 	$(NELISP) --load test/cli-front-test.el
+	python3 test/random-cli-options.py --runner $(NELISP)
+	python3 test/random-cli-bench-md.py --runner $(NELISP)
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the
 # .el is newer and only warns about it.  A test run after an edit but before a
