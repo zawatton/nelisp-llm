@@ -32,7 +32,7 @@
   [#x21 #x2f #x3a #x7e #xff01 #xff0f #xff1a #xff5e #x2018 #x201f #x3000 #x3002])
 
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
-  model pre pieces scores attrs ids merges byte-ids eog special special-trie special-ids
+  model pre pieces scores attrs ids merges pair-ranks byte-ids eog special special-trie special-ids
   trie add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
   byte-symbols symbol-bytes precompiled-charsmap ugm-user-trie special-rstrip
   ugm-add-space ugm-merge-spaces ugm-escape-spaces ugm-space-suffix)
@@ -271,6 +271,7 @@
          (merges0 (nl-llm-vocab--get getter "merges"))
          (ids (make-hash-table :test 'equal :size (max 1 (length pieces))))
          (merges (make-hash-table :test 'equal :size (max 1 (length merges0))))
+         (pair-ranks (make-hash-table :test 'eql :size (max 1 (length merges0))))
          (byte-ids (make-vector 256 nil))
          (byte-symbols (make-vector 256 nil))
          (symbol-bytes (make-hash-table :test 'eql :size 256))
@@ -306,7 +307,17 @@
     (when (vectorp merges0)
       (dotimes (i (length merges0))
         (let ((m (aref merges0 i)))
-          (when (stringp m) (puthash m i merges)))))
+          (when (stringp m)
+            (puthash m i merges)
+            (let ((split (string-match " " m)))
+              (when split
+                (let* ((left (gethash (substring m 0 split) ids))
+                       (right (gethash (substring m (1+ split)) ids))
+                       (merged (and left right
+                                    (gethash (concat (substring m 0 split)
+                                                     (substring m (1+ split))) ids))))
+                  (when (and left right merged)
+                    (puthash (+ (* left n) right) (cons i merged) pair-ranks)))))))))
     (let ((get-id (lambda (key default)
                     (let ((v (nl-llm-vocab--get getter key default)))
                       (if (and (integerp v) (<= 0 v) (< v n)) v default)))))
@@ -349,6 +360,7 @@
       (nl-llm-vocab--make
        :model model :pre pre :pieces pieces :scores scores :attrs attrs
        :ids ids :merges merges :byte-ids byte-ids :eog eog :special special
+       :pair-ranks pair-ranks
        :special-trie (nl-llm-vocab--build-special-trie special)
        :special-rstrip (nl-llm-vocab--build-special-rstrip model-name special)
        :special-ids special-ids
@@ -852,54 +864,52 @@
                       (nreverse out))
                   (mapcar #'char-to-string (string-to-list text))))
          (n (length parts)) (nodes (vconcat parts))
+         (node-ids (make-vector n nil))
          (prev (make-vector n nil)) (next (make-vector n nil))
          (version (make-vector n 0)) (heap (make-vector (+ 4 (* 3 n)) nil))
          (hsize 0) (i 0) (out nil))
     (while (< i n)
+      (aset node-ids i (nl-llm-vocab--id v (aref nodes i)))
       (when (> i 0) (aset prev i (1- i)))
       (when (< (1+ i) n) (aset next i (1+ i)))
       (setq i (1+ i)))
-    (setq i 0)
-    (while (< (1+ i) n)
-      (let ((rank (gethash (concat (aref nodes i) " " (aref nodes (1+ i)))
-                           (nl-llm-vocab-merges v))))
-        (when rank
-          (setq hsize
-                (nl-llm-vocab--heap-put
-                 heap hsize (vector rank i (1+ i) 0 0)))))
-      (setq i (1+ i)))
-    (while (> hsize 0)
-      (let* ((pair-size (nl-llm-vocab--heap-take heap hsize))
-             (pair (car pair-size)) (left (aref pair 1)) (right (aref pair 2)))
-        (setq hsize (cdr pair-size))
-        (when (and (eq (aref next left) right)
-                   (= (aref pair 3) (aref version left))
-                   (= (aref pair 4) (aref version right)))
-          (aset nodes left (concat (aref nodes left) (aref nodes right)))
-          (aset next left (aref next right))
-          (when (aref next right) (aset prev (aref next right) left))
-          (aset next right nil)
-          (aset version left (1+ (aref version left)))
-          (aset version right (1+ (aref version right)))
-          (let ((before (aref prev left)) (after (aref next left)))
-            (when before
-              (let ((rank (gethash (concat (aref nodes before) " " (aref nodes left))
-                                   (nl-llm-vocab-merges v))))
-                (when rank
-                  (setq hsize (nl-llm-vocab--heap-put
-                               heap hsize (vector rank before left
-                                                  (aref version before) (aref version left)))))))
-            (when after
-              (let ((rank (gethash (concat (aref nodes left) " " (aref nodes after))
-                                   (nl-llm-vocab-merges v))))
-                (when rank
-                  (setq hsize (nl-llm-vocab--heap-put
-                               heap hsize (vector rank left after
-                                                  (aref version left) (aref version after)))))))))))
+    (cl-labels
+        ((add-pair (left right)
+           (when (and left right)
+             (let* ((left-id (aref node-ids left))
+                    (right-id (aref node-ids right))
+                    (entry (and left-id right-id
+                                (gethash (+ (* left-id (length (nl-llm-vocab-pieces v)))
+                                            right-id)
+                                         (nl-llm-vocab-pair-ranks v)))))
+               (when entry
+                 (setq hsize
+                       (nl-llm-vocab--heap-put
+                        heap hsize
+                        (vector (car entry) left right (aref version left)
+                                (aref version right) (cdr entry)))))))))
+      (setq i 0)
+      (while (< (1+ i) n) (add-pair i (1+ i)) (setq i (1+ i)))
+      (while (> hsize 0)
+        (let* ((pair-size (nl-llm-vocab--heap-take heap hsize))
+               (pair (car pair-size)) (left (aref pair 1)) (right (aref pair 2)))
+          (setq hsize (cdr pair-size))
+          (when (and (eq (aref next left) right)
+                     (= (aref pair 3) (aref version left))
+                     (= (aref pair 4) (aref version right)))
+            (aset node-ids left (aref pair 5))
+            (aset nodes left (aref (nl-llm-vocab-pieces v) (aref pair 5)))
+            (aset next left (aref next right))
+            (when (aref next right) (aset prev (aref next right) left))
+            (aset next right nil)
+            (aset version left (1+ (aref version left)))
+            (aset version right (1+ (aref version right)))
+            (add-pair (aref prev left) left)
+            (add-pair left (aref next left))))))
     (setq i 0)
     (while (and (< i n) (aref prev i)) (setq i (1+ i)))
     (while (and i (< i n))
-      (let* ((p (aref nodes i)) (id (nl-llm-vocab--id v p)))
+      (let* ((p (aref nodes i)) (id (aref node-ids i)))
         (if id
             (push id out)
           (let ((b (nl-llm-vocab--bytes p)))

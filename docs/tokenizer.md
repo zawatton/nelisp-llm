@@ -10,8 +10,10 @@ a small metadata-only GGUF reader until the project reader is available.
 ## Decision
 
 Tokenizer metadata is indexed once at vocabulary construction. Encoding does
-not scan the vocabulary to find pieces or merges; special token spellings use
-a trie so parsing follows the matched input prefix. The implementation keeps
+not scan the vocabulary to find pieces. BPE merge pairs are compiled into an
+integer-keyed rank table, avoiding string construction and vocabulary scans
+during queue updates; special token spellings use a trie so parsing follows
+the matched input prefix. The implementation keeps
 token bytes unibyte and builds the GPT-2 byte-to-Unicode map for the byte-level
 BPE families.  Generated Unicode tables keep character classification stable
 between Emacs and NeLisp.  New runtime code is limited to the two requested
@@ -129,9 +131,8 @@ still differs on `random-00-0`, `random-00-16`, and `random-00-32` by an extra
 unknown token ID.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
-the GPT-2 vocabulary took 9.23 seconds in GNU Emacs 31.1 and 7.21 seconds in
-NeLisp. These are single-run measurements and exceed the few-seconds target.
-The current fixture set totals
+the GPT-2 vocabulary took 1.44 seconds in GNU Emacs 31.1 and 1.22 seconds in
+NeLisp. These are single-run measurements. The current fixture set totals
 284,165 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
 parity probes.
@@ -144,6 +145,8 @@ I also generated 1,000 additional SPM inputs from b13726 `llama-tokenize`
 using all eight printed seeds and all eight generator shapes (1,063 inputs
 with the 63 edge cases). Both Emacs and NeLisp matched every reference ID
 vector. The temporary 469,461-byte corpus was kept under `/tmp`, not checked in.
+After the BPE pair-rank index change, a fresh 1,063-case GPT-2 reference corpus
+across those seeds and shapes also matched exactly in both runtimes.
 
 For the required larger random probe, the generator accepts a fourth argument
 for the random case count. I ran 1,000 cases across the eight seeds listed in
