@@ -742,6 +742,62 @@ The reference selects by mean log likelihood per token."
           (setq result (+ result (* p (- log-p log-q)))))))
     result))
 
+(defun nl-llm-cli-kl-decode-base-row (packed)
+  "Decode one b13726 quantized base log-probability row from PACKED bytes.
+The first two little-endian f32 values are scale and minimum; following
+little-endian u16 codes expand to `scale * code + minimum'."
+  (when (< (length packed) 10)
+    (error "Truncated quantized KL base row"))
+  (when (/= (% (- (length packed) 8) 2) 0)
+    (error "Malformed quantized KL base row size"))
+  (let* ((scale (nl-llm-cli--f32-le-at packed 0))
+         (minimum (nl-llm-cli--f32-le-at packed 4))
+         (count (/ (- (length packed) 8) 2))
+         (values (make-vector count 0.0)))
+    (dotimes (index count)
+      (let* ((offset (+ 8 (* index 2)))
+             (code (+ (aref packed offset)
+                      (ash (aref packed (1+ offset)) 8))))
+        (aset values index
+              (nl-llm-cli--float32-round
+               (+ (nl-llm-cli--float32-round (* scale code)) minimum)))))
+    values))
+
+(defun nl-llm-cli-kl-divergence-from-base-logprobs (base-packed test-row)
+  "Return b13726 KL(base || test) for quantized BASE-PACKED and TEST-ROW.
+BASE-PACKED contains normalized base log probabilities in the reference's
+scale/minimum/u16 representation."
+  (let* ((base (nl-llm-cli-kl-decode-base-row base-packed))
+         (test (nl-llm-cli--logit-row-values test-row))
+         (count (length base))
+         (maximum nil) (sum 0.0) (result 0.0))
+    (unless (= count (length test))
+      (error "KL rows have different vocabularies"))
+    (when (= count 0) (error "KL rows are empty"))
+    (dotimes (index count)
+      (let ((value (nl-llm-cli--float32-round (aref test index))))
+        (setq maximum (if maximum (max maximum value) value))))
+    (dotimes (index count)
+      (setq sum (+ sum (nl-llm-cli--float32-round
+                        (exp (nl-llm-cli--float32-round
+                              (- (nl-llm-cli--float32-round (aref test index))
+                                 maximum)))))))
+    (let* ((log-sum-exp (nl-llm-cli--float32-round (log sum)))
+           (max-log-z (nl-llm-cli--float32-round (+ maximum log-sum-exp))))
+      (dotimes (index count)
+        (let ((base-log-prob (aref base index)))
+          (when (> base-log-prob -16.0)
+            (let* ((probability (nl-llm-cli--float32-round (exp base-log-prob)))
+                   (log-ratio
+                    (nl-llm-cli--float32-round
+                     (+ (nl-llm-cli--float32-round
+                         (- base-log-prob
+                            (nl-llm-cli--float32-round (aref test index))))
+                        max-log-z)))
+                   (term (nl-llm-cli--float32-round (* probability log-ratio))))
+              (setq result (+ result term)))))))
+    result))
+
 (defun nl-llm-cli-wilson-interval (correct total &optional z)
   "Return the reference Wilson score interval for CORRECT of TOTAL cases.
 Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
@@ -760,11 +816,17 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
   "Round finite NUMBER to the nearest IEEE-754 binary32 value."
   (if (= number 0.0) number
     (let* ((magnitude (abs number))
-           (step (if (< magnitude 1.1754943508222875e-38)
-                     (expt 2.0 -149)
-                   (expt 2.0 (- (floor (/ (log magnitude) (log 2.0))) 23))))
-           (rounded (* (float (round (/ magnitude step))) step)))
-      (if (< number 0) (- rounded) rounded))))
+           (exponent (floor (/ (log magnitude) (log 2.0))))
+           (power (expt 2.0 exponent)))
+      (while (>= magnitude (* 2.0 power))
+        (setq exponent (1+ exponent) power (* power 2.0)))
+      (while (< magnitude power)
+        (setq exponent (1- exponent) power (/ power 2.0)))
+      (let* ((step (if (< magnitude 1.1754943508222875e-38)
+                       (expt 2.0 -149)
+                     (expt 2.0 (- exponent 23))))
+             (rounded (* (float (round (/ magnitude step))) step)))
+        (if (< number 0) (- rounded) rounded)))))
 
 (defun nl-llm-cli--multiple-choice-error-percent (proportion sample-size)
   "Return b13726's binary32 standard error percentage."

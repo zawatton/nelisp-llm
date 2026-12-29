@@ -293,6 +293,24 @@ The current backend contract only defines one prompt-id sequence per
 
 None identified in the existing Lisp files so far.
 
+## Quantized KL differential status
+
+The quantized base-row decoder and `KL(base || test)` path are implemented
+from `tools/imatrix/imatrix.cpp::kl_divergence`. The focused test and
+`test/random-cli-kl-base.py` use a C++ arithmetic oracle. The random corpus
+currently finds an exact binary32 mismatch and the item remains open: seed
+104729, case 2 (128 logits, scale `0.007572208996862173`, minimum
+`-496.24472045898438`) yields `2.3857124634087086` in the reference and
+`2.385712344199419` in Lisp. This is a one-term float difference; no
+tolerance was applied. The generator also covers tiny, medium, and large
+vocabularies, zero scales, threshold-adjacent base log probabilities, and
+several logit distributions. The source path still needs exact `expf`
+arithmetic parity before this function is accepted as reference-equal.
+
+The quantized row layout is 8 bytes of little-endian scale/minimum followed
+by one little-endian u16 code per vocabulary entry. The implementation checks
+truncation, odd code payloads, empty rows, and mismatched vocabulary sizes.
+
 ## Reference option edge cases
 
 | # | Option | Reference help | Lisp table | Case |

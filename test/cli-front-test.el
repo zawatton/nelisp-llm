@@ -321,6 +321,18 @@
                                 (eq (plist-get wino :task) 'winogrande)))
   (nl-llm-cli-front--check "KL reference direction" (= kld expected-kld))
   (nl-llm-cli-front--check
+   "quantized KL base-logprob decode and score"
+   (let* ((packed (unibyte-string 0 0 128 62 0 0 128 191
+                                  0 0 2 0 4 0))
+          (base (nl-llm-cli-kl-decode-base-row packed)))
+     (and (= (aref base 0) -1.0)
+          (= (aref base 1) -0.5)
+          (= (aref base 2) 0.0)
+          (< (abs (- (nl-llm-cli-kl-divergence-from-base-logprobs
+                      packed [1.0 0.0 -1.0])
+                     2.740167409181595))
+             1e-12))))
+  (nl-llm-cli-front--check
    "llama-eval Wilson interval reference formula"
    (let ((zero (nl-llm-cli-wilson-interval 0 0))
          (half (nl-llm-cli-wilson-interval 5 10))
