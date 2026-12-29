@@ -944,8 +944,11 @@ The rational approximation and two Newton corrections match ATen's
               (list (nth 3 b) (nth 2 b) (nth 1 b) (nth 0 b) 1.0) z)))
            (t
             (setq z (nl-llm-gguf-cli--hf-f32
-                     (sqrt (- (log (nl-llm-gguf-cli--hf-f32/
-                                   (nl-llm-gguf-cli--hf-f32- 1.0 absolute) 2.0))))))
+                     (sqrt
+                      (- (nl-llm-gguf-cli--hf-f32
+                          (log (nl-llm-gguf-cli--hf-f32/
+                                (nl-llm-gguf-cli--hf-f32- 1.0 absolute)
+                                2.0)))))))
             (nl-llm-gguf-cli--hf-f32/
              (* (if (< y 0) -1.0 1.0)
                 (nl-llm-gguf-cli--hf-polynomial-f32
@@ -994,6 +997,8 @@ config families with a SentencePiece tokenizer.model."
                        ((equal family "qwen3_moe") "qwen3moe")
                        ((member family '("qwen2" "qwen3" "gemma" "gemma2" "gemma3" "gemma3n")) family)
                        (t (error "gguf-hf: unsupported model_type %s" family))))
+         (blocks (or (gethash "num_hidden_layers" config)
+                     (and (equal family "gemma3n") 35)))
          (sp (nl-llm-gguf-cli--hf-sentencepiece (expand-file-name "tokenizer.model" directory)))
          (vocab-size (gethash "vocab_size" config))
          (added (nl-llm-gguf-cli--hf-added-vocabulary
@@ -1034,11 +1039,27 @@ config families with a SentencePiece tokenizer.model."
                        (and (listp value) (= (length value) blocks)
                             (cl-every #'numberp value))))
           ;; Transformers' Gemma3nTextConfig expands scalar intermediate_size
-          ;; to one entry per layer. The pinned b13726 converter receives this
-          ;; normalized list from AutoConfig; unrecognized raw JSON keys such
-          ;; as use_double_wide_mlp are not present in its hparams.
-          (setq value (cons 4 (if (numberp value)
-                                  (make-list blocks value) value))))
+          ;; to one entry per layer when AutoConfig accepts the model's layer
+          ;; shapes. A rejected AutoConfig leaves b13726 with raw JSON hparams.
+          (let ((pattern (gethash "activation_sparsity_pattern" config :missing))
+                (layers (gethash "layer_types" config :missing)))
+            (setq value
+                  (cond
+                   ((and (numberp value)
+                         (or (memq pattern '(:missing :null))
+                             (and (listp pattern) (= (length pattern) blocks)))
+                         (or (memq layers '(:missing :null))
+                             (and (listp layers) (= (length layers) blocks)
+                                  (cl-every (lambda (layer)
+                                              (member layer
+                                                      '("full_attention"
+                                                        "sliding_attention"
+                                                        "chunked_attention"
+                                                        "linear_attention")))
+                                            layers))))
+                    (cons 4 (make-list blocks value)))
+                   ((listp value) (cons 4 value))
+                   (t value)))))
         (when (or (numberp value) (and (consp value) (integerp (car value))))
           (setq records
                 (nl-llm-gguf-cli--hf-add
@@ -1271,9 +1292,20 @@ config families with a SentencePiece tokenizer.model."
             (shared (gethash "num_kv_shared_layers" config :missing))
             (sparsity (gethash "activation_sparsity_pattern" config :missing))
             (layers (gethash "layer_types" config :missing)))
-        (dolist (field (list active inputs per-layer shared sparsity layers))
-          (when (memq field '(:missing :null))
-            (error "gguf-hf: Gemma3n config is missing a required parameter")))
+        (when (eq active :missing) (setq active 0))
+        (when (eq inputs :missing) (setq inputs 4))
+        (when (eq per-layer :missing) (setq per-layer 256))
+        (when (eq shared :missing) (setq shared 15))
+        (when (memq sparsity '(:missing :null))
+          (let ((sparse-count (if (> blocks 10) 10 0)))
+            (setq sparsity
+                  (append (make-list sparse-count 0.95)
+                          (make-list (- blocks sparse-count) 0.0)))))
+        (when (memq layers '(:missing :null))
+          (setq layers
+                (cl-loop for index below blocks
+                         collect (if (zerop (% (1+ index) 5))
+                                     "full_attention" "sliding_attention"))))
         (unless (and (integerp active) (integerp inputs) (integerp per-layer)
                      (integerp shared) (listp sparsity) (listp layers)
                      (cl-every #'numberp sparsity) (cl-every #'stringp layers))

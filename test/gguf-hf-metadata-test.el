@@ -38,7 +38,8 @@
                    "gemma3-defaults" "gemma3-rope-default"
                    "gemma3-window-missing-pattern" "gemma3-window-pattern-one"
                    "gemma3n" "gemma3n-unknown-wide-scalar"
-                   "gemma3n-unknown-wide-vector"
+                   "gemma3n-unknown-wide-vector" "gemma3n-config-defaults"
+                   "gemma3n-invalid-pattern-fallback"
                    "qwen3-mrope" "qwen3-mrope-empty"))
     (let* ((directory (expand-file-name family root))
            (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))

@@ -499,6 +499,39 @@ for case_name, intermediate_size, shared_layers in (
                     "--outfile", str(ROOT / (case_name + ".reference.gguf"))], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+gemma3n_defaults = ROOT / "gemma3n-config-defaults"
+gemma3n_defaults.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (gemma3n_defaults / filename).write_bytes((gemma3n / filename).read_bytes())
+gemma3n_defaults_text = json.loads(json.dumps(gemma3n_text))
+for key in ("altup_active_idx", "altup_num_inputs", "hidden_size_per_layer_input",
+            "num_kv_shared_layers", "activation_sparsity_pattern", "layer_types"):
+    gemma3n_defaults_text.pop(key)
+(gemma3n_defaults / "config.json").write_text(json.dumps({
+    "model_type": "gemma3n", "architectures": ["Gemma3nForCausalLM"],
+    "text_config": gemma3n_defaults_text}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(gemma3n_defaults), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "gemma3n-config-defaults.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+gemma3n_fallback = ROOT / "gemma3n-invalid-pattern-fallback"
+gemma3n_fallback.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (gemma3n_fallback / filename).write_bytes((gemma3n / filename).read_bytes())
+gemma3n_fallback_text = json.loads(json.dumps(gemma3n_text))
+gemma3n_fallback_text.update({
+    "intermediate_size": 24,
+    "activation_sparsity_pattern": [0.5],
+})
+(gemma3n_fallback / "config.json").write_text(json.dumps({
+    "model_type": "gemma3n", "architectures": ["Gemma3nForCausalLM"],
+    "text_config": gemma3n_fallback_text}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(gemma3n_fallback), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "gemma3n-invalid-pattern-fallback.reference.gguf")],
+               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 gemma3_defaults = ROOT / "gemma3-defaults"
 gemma3_defaults.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):

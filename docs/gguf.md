@@ -91,15 +91,14 @@ own repeated-option handling remains the responsibility of the caller.
 
 Remaining unfinished scope: tokenizer.json/BPE paths (including Qwen2/Qwen3),
 broader Llama/Mistral/Gemma tokenizer variants, other LoRA/PEFT tensor names
-and dtypes. Gemma3n nested `text_config` and its scalar metadata fields are
-ported, and reference-backed scalar and vector `intermediate_size` cases pass
-on both runtimes. The converter's `AutoConfig` normalizes scalar Gemma3n
-`intermediate_size` to a vector with one entry per layer and drops an unknown
-`use_double_wide_mlp` config key; these behaviors are covered by generated
-reference cases. A 24-seed reference experiment (`570000` through `570023`)
-still has activation-sparsity differences at seeds 570001, 570016, 570019,
-570021, and 570022 (one or more outputs differ by one binary32 ULP). Exact
-PyTorch normal-ICDF parity for those inputs remains open. The generated random
+and dtypes. Gemma3n nested `text_config`, default values, and scalar/vector
+`intermediate_size` handling are ported. Reference cases cover valid
+`AutoConfig` normalization and its raw-JSON fallback after invalid per-layer
+shapes. A 24-seed reference comparison (`570000` through `570023`) matches
+Gemma3n feed-forward widths exactly; activation-sparsity values still differ
+at seeds 570001, 570016, 570019, 570021, and 570022 (one or more outputs differ
+by one binary32 ULP). Exact PyTorch normal-ICDF parity for those inputs remains
+open. The generated random
 tokenizer.json has an unrecognized pre-tokenizer hash, so b13726 raises
 `NotImplementedError`; it has no expected GGUF metadata.
 The `.bin` reader handles stored and deflated PyTorch ZIP archives and
