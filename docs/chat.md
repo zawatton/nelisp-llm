@@ -22,10 +22,12 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | `abs`, integer conversion with base and defaults, float conversion with defaults and exponent strings, sequence `min`/`max` with `attribute` and `case_sensitive`, sequence `sort` with `reverse`, `case_sensitive`, and `attribute`, `unique` with `case_sensitive` and `attribute`, `list` and `items` on mappings, `map` with attribute extraction or a named filter, `select`/`reject` and `selectattr`/`rejectattr` with truthiness or the implemented named tests, and `sum` with `attribute` and `start`, `string`/`safe`, `upper`, `lower`, `capitalize`, `title`, `trim` with character arguments, `length`/`count` (including undefined values), undefined `wordcount`, `default` with positional or keyword `boolean`, `join` with `d` and `attribute`, `first`, `last`, sequence `reverse`, `replace` with count, the string `indent` filter with width/first/blank options, and `tojson` with `ensure_ascii`, `sort_keys`, `indent`, and positional or keyword `separators` work; remaining filters/tests/functions remain open; general function calls for `dict`, `namespace`, `raise_exception`, and `strftime_now` are implemented, along with macros with positional and keyword arguments, default values, and `*`/`**` argument expansion, plus single-filter blocks with arguments. Macro `{% call %}` caller blocks remain open. A reference probe of `macro f(a, b=a + 1)` aborts with an undefined-value error, so parameter-dependent defaults use the reference error behavior; global defaults are supported. The direct `raise_exception` CLI probe aborts, so its fixture generator captures the final reference diagnostic line. A b13726 direct CLI probe of `join(attribute="user.name")` aborts, so no fixture is available for nested join attributes. |
 | Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, tools, kwargs, BOS/EOS, and generation-prompt options; the 54 built-in names match, but built-in rendering and tool-call normalization remain open. Assistant prefill is passed through for continuation. |
 | Whitespace and JSON | Partial | Final newline normalization, `{{-`/`-}}` and `{%-`/`-%}` whitespace trimming, and `tojson` separators, key sorting, ASCII escaping, and indentation match; remaining whitespace options remain open. The direct b13726 CLI aborts with `Unexpected token: }}` for the tested `{{+ name +}}` form, so it cannot produce a fixture for `+` expression controls. |
-| Runtime parity and performance | Partial | 62 hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; 65 of 89 model templates still fail local compilation |
+| Runtime parity and performance | Partial | 62 hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; 63 of 89 model templates still fail local compilation |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
+The b13726 `generation`/`endgeneration` wrapper is ignored while its body is
+compiled and rendered; this made two additional model templates compile.
 Negated Jinja tests cover both bare tests and parameterized `divisibleby`,
 `equalto`, and `sameas`; `is not in` is normalized to the reference's
 membership operator form.
@@ -123,7 +125,7 @@ renders in the selected cloud environment.
 
 The b13726 reference direct-engine test ran 89 model templates with the default
 conversation and reported 6 failures. The Lisp compiler currently rejects
-65 at compile time. The table records each source file and its first
+63 at compile time. The table records each source file and its first
 local compile error. These are the concrete open cases for full model-template
 parity; templates not listed here compiled during this scan.
 
@@ -143,8 +145,6 @@ parity; templates not listed here compiled during this scan.
 | `IFM-K2-Horizon.jinja` | Invalid Jinja expression: spec is sameas false |
 | `KRAFTON-Raon-1-mini-preview.jinja` | Invalid Jinja expression: truncate_history_thinking if truncate_history_thinking is defined else false |
 | `Kimi-K3.jinja` | Invalid Jinja expression: render_content(message |
-| `LFM2.5-8B-A1B.jinja` | Unsupported Jinja statement: generation |
-| `LFM2.5-VL.jinja` | Unsupported Jinja statement: generation |
 | `LFM3.jinja` | Invalid Jinja expression: raise_exception("Tool call arguments must be a mapping, got a JSON-encoded string: parse arguments with json |
 | `MiMo-VL.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
 | `MiniMax-M2.jinja` | Invalid Jinja expression: tr.output if tr.output is defined else (tr.text if tr.type == 'text' and tr.text is defined else tr) |
@@ -155,7 +155,7 @@ parity; templates not listed here compiled during this scan.
 | `NVIDIA-Nemotron-Nano-v2.jinja` | Invalid Jinja expression: tool.function if tool.function is defined else tool |
 | `NousResearch-Hermes-2-Pro-Llama-3-8B-tool_use.jinja` | Unsupported Jinja expression: 'Use the following pydantic model json schema for each tool call you will make: {"properties": {"name": {"title": "Name", "type": "string"}, "arguments": {"title": "Arguments", "type": "object" |
 | `NousResearch-Hermes-3-Llama-3.1-8B-tool_use.jinja` | Unsupported Jinja expression: 'Use the following pydantic model json schema for each tool call you will make: {"properties": {"name": {"title": "Name", "type": "string"}, "arguments": {"title": "Arguments", "type": "object" |
-| `OVHaiLLM-Olala-v1.0-mini.jinja` | Invalid Jinja expression: message.content if message.content is not none else "" |
+| `OVHaiLLM-Olala-v1.0-mini.jinja` | Invalid Jinja expression: message.content if message.content is none else "" |
 | `Qwen-QwQ-32B.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
 | `Qwen-Qwen2.5-7B-Instruct.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
 | `Qwen-Qwen3-0.6B.jinja` | Invalid Jinja expression: not(message.content.startswith('<tool_response>') and message.content |

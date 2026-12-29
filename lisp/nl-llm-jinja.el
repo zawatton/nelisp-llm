@@ -563,6 +563,13 @@
                 (error "Jinja filter block has no endfilter"))
               (push (list 'filter-block filter-spec (car body-result)) nodes)
               (setq index (1+ (nth 1 body-result)))) )
+           ((equal tag "generation")
+            (let ((body-result (nl-llm-jinja--parse-sequence
+                                tokens (1+ index) '("endgeneration"))))
+              (unless (equal (nth 2 body-result) "endgeneration")
+                (error "Jinja generation block has no endgeneration"))
+              (setq nodes (append (reverse (car body-result)) nodes)
+                    index (1+ (nth 1 body-result)))))
            ((equal tag "macro")
             (unless (string-match
                      "\\`macro[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))[[:space:]]*\\'"
