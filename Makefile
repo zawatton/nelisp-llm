@@ -40,6 +40,7 @@ TOKENIZER_EXTRA_MODEL_FIXTURE := test/fixtures/llm-tokenizer-extra-models.eld
 TOKENIZER_PLAMO_FIXTURE := test/fixtures/llm-tokenizer-plamo.eld
 TOKENIZER_RWKV_FIXTURE := test/fixtures/llm-tokenizer-rwkv.eld
 TOKENIZER_PRE_FIXTURE := /tmp/llm-tokenizer-pre-alias.eld
+TOKENIZER_PRE_DEFAULT_FIXTURE := /tmp/llm-tokenizer-pre-default.eld
 TOKENIZER_SPEED_FIXTURE := test/fixtures/llm-tokenizer-speed.eld
 TOKENIZER_SPEED_AB_FIXTURE := test/fixtures/llm-tokenizer-speed-ab.eld
 LLAMA_BERT_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-bert-bge.gguf
@@ -73,16 +74,19 @@ $(TOKENIZER_RWKV_FIXTURE): test/llm-tokenizer-rwkv-fixtures.py test/llm-tokenize
 $(TOKENIZER_PRE_FIXTURE): test/llm-tokenizer-pre-fixtures.py test/llm-tokenizer-fixtures.py $(LLAMA_GPT2_VOCAB) $(LLAMA_NOMIC_VOCAB)
 	python3 $< $(LLAMA_TOKENIZE) $(LLAMA_GPT2_VOCAB) $(LLAMA_NOMIC_VOCAB) $@
 
+$(TOKENIZER_PRE_DEFAULT_FIXTURE): test/llm-tokenizer-pre-fixtures.py test/llm-tokenizer-fixtures.py $(LLAMA_GPT2_VOCAB)
+	LLM_TOKENIZER_PRE_ALIAS_FILTER=llama3,llama-v3,llama-bpe,falcon3,falcon-h1,midm-2.0,jina-v5-nano,lfm2,nemotron-3.5-embed,jina-v1-en,jina-v2-code,roberta-bpe LLM_TOKENIZER_PRE_ALIAS_DEFAULT_ONLY=1 python3 test/llm-tokenizer-pre-fixtures.py $(LLAMA_TOKENIZE) $(LLAMA_GPT2_VOCAB) $(LLAMA_NOMIC_VOCAB) $@
+
 $(TOKENIZER_SPEED_FIXTURE): test/llm-tokenizer-speed-fixtures.py $(LLAMA_GPT2_VOCAB)
 	python3 $< $(LLAMA_TOKENIZE) $(LLAMA_GPT2_VOCAB) $@
 
 $(TOKENIZER_SPEED_AB_FIXTURE): test/llm-tokenizer-speed-ab-fixtures.py $(LLAMA_GPT2_VOCAB)
 	python3 $< $(LLAMA_TOKENIZE) $(LLAMA_GPT2_VOCAB) $@
 
-test-tokenizer: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE) $(TOKENIZER_RWKV_FIXTURE) $(TOKENIZER_PRE_FIXTURE) $(TOKENIZER_SPEED_FIXTURE) $(TOKENIZER_SPEED_AB_FIXTURE)
+test-tokenizer: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE) $(TOKENIZER_RWKV_FIXTURE) $(TOKENIZER_PRE_FIXTURE) $(TOKENIZER_PRE_DEFAULT_FIXTURE) $(TOKENIZER_SPEED_FIXTURE) $(TOKENIZER_SPEED_AB_FIXTURE)
 	$(EMACS) -Q --batch --eval '(setq load-prefer-newer t)' -L lisp -l test/llm-tokenizer-test.el
 
-test-tokenizer-nelisp: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE) $(TOKENIZER_RWKV_FIXTURE) $(TOKENIZER_PRE_FIXTURE) $(TOKENIZER_SPEED_FIXTURE) $(TOKENIZER_SPEED_AB_FIXTURE)
+test-tokenizer-nelisp: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE) $(TOKENIZER_RWKV_FIXTURE) $(TOKENIZER_PRE_FIXTURE) $(TOKENIZER_PRE_DEFAULT_FIXTURE) $(TOKENIZER_SPEED_FIXTURE) $(TOKENIZER_SPEED_AB_FIXTURE)
 	$(NELISP) -L lisp -L $(PHOTON) --eval '(setq load-prefer-newer t)' --load test/llm-tokenizer-test.el
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the

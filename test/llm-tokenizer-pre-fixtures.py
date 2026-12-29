@@ -41,6 +41,7 @@ def main():
                "default", "gpt-2", "glm5", "olmo", "qwen2",
                "llama-bpe", "llama-v3", "qwen35", "whitespace")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
+    default_only = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_DEFAULT_ONLY") == "1"
     if selected:
         wanted = set(selected.split(","))
         unknown = wanted.difference(aliases)
@@ -65,9 +66,9 @@ def main():
         model = models_dir / (alias + ".gguf")
         model.write_bytes(data[:length_at] + struct.pack("<Q", len(alias)) +
                           alias.encode() + data[length_at + 8 + old_length:])
-        cases = [("edge-%02d" % i, text)
-                 for i, text in enumerate(generator.EDGE)]
-        if alias == "chameleon":
+        cases = [] if default_only else [("edge-%02d" % i, text)
+                                         for i, text in enumerate(generator.EDGE)]
+        if alias == "chameleon" and not default_only:
             cases.extend(("chameleon-special-%02d" % i, text)
                           for i, text in enumerate((
                               "<sentinel:1>", "<sentinel:>",
@@ -76,7 +77,7 @@ def main():
                               "IMGIMGAZ", "IMGIMGAAAAZ", "IMGIMGAAAAAZ",
                               "aIMGIMGX", "aIMGIMGAZ")))
         rngs = {seed: generator.random.Random(seed) for seed in generator.SEEDS}
-        for i in range(64):
+        for i in range(0 if default_only else 64):
             seed = generator.SEEDS[i % len(generator.SEEDS)]
             shape = (i // len(generator.SEEDS)) % len(generator.SHAPES)
             cases.append(("random-%08x-%04d" % (seed, i),
@@ -100,7 +101,18 @@ def main():
             records.append("(%s %s (%s) (%s))" %
                            (json.dumps(str(model)), json.dumps(name), cps,
                             " ".join(map(str, ids))))
-    for case_index in range(53):
+        text = "a"
+        run = subprocess.run(
+            [str(binary), "-m", str(model), "--stdin", "--ids", "--no-escape"],
+            input=text.encode("utf-8"), stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, check=True)
+        vectors = re.findall(r"\[(.*?)\]", run.stdout.decode("utf-8", "replace"), re.S)
+        if not vectors:
+            raise RuntimeError("reference emitted no default-add IDs for " + alias)
+        ids = [int(x) for x in vectors[-1].split(",") if x.strip()]
+        records.append('(%s "default-add-special" (#x61) (%s) t)' %
+                       (json.dumps(str(model)), " ".join(map(str, ids))))
+    for case_index in range(0 if default_only else 53):
         seed = generator.SEEDS[case_index % len(generator.SEEDS)]
         round_index = case_index // len(generator.SEEDS)
         shape = case_index % len(generator.SHAPES)
