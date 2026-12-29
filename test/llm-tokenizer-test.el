@@ -150,6 +150,9 @@
        (spm (nl-llm-vocab-from-gguf-metadata
              (llm-tok--gguf-metadata
               "/tmp/llama-ref/src/models/ggml-vocab-llama-spm.gguf")))
+       (phi3 (nl-llm-vocab-from-gguf-metadata
+              (llm-tok--gguf-metadata
+               "/tmp/llama-ref/src/models/ggml-vocab-phi-3.gguf")))
        (cases (llm-tok--fixture "test/fixtures/llm-tokenizer-special.eld"))
        (bad 0))
   (dolist (case cases)
@@ -157,7 +160,9 @@
            (parse (nth 2 case))
            (text (apply #'string (nth 3 case)))
            (expected (vconcat (nth 4 case)))
-           (v (if (string-prefix-p "bert-" name) bert spm))
+           (v (cond ((string-prefix-p "bert-" name) bert)
+                    ((string-prefix-p "phi3-" name) phi3)
+                    (t spm)))
            (actual (nl-llm-vocab-encode v text add parse)))
       (unless (equal expected actual)
         (setq bad (1+ bad))

@@ -44,6 +44,14 @@ when that vocab contains the corresponding escaped byte token, so those inputs
 are not counted as passing coverage. A mismatch is a failure; tests do not
 relax their comparisons.
 
+Phi-3's b13726 `RSTRIP` token attribute is carried into special-token
+partitioning. Eight generated Phi-3 cases cover control tokens followed by
+spaces, tabs, and newlines, adjacent control tokens, `</s>`, and the three
+special spellings whose `RSTRIP` flag b13726 clears. The special fixture
+generator accepts the Phi-3 GGUF as its fifth argument. Reference-defined EOG
+spellings are also added to the EOG ID set, so control-class EOGs stay literal
+when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
+
 ## Open parity work
 
 The synthetic RWKV fixture establishes ASCII, control-byte, whitespace, and
@@ -94,7 +102,7 @@ I also ran an ephemeral 1,007-case cross-vocabulary probe (53 cases per model)
 through both runtimes. The first comparison found 37 differences. After
 porting DeepSeek LLM's ordered callbacks and BERT BGE's NFD mapping, those
 seven failures disappeared; the same 53 indexed cases for each vocab now match
-in both runtimes. The remaining 30 cases are:
+in both runtimes. The remaining 24 cases are:
 
 - Aquila: `random-00-16`, `random-00-32`.
 - GPT-NeoX: `random-09-23`.
@@ -112,17 +120,16 @@ were compared.
 UGM now reads the b13726 precompiled charsmap as an XCDA byte trie, applies
 longest-prefix replacement and user-defined-token matching, then applies the
 metadata whitespace rules before score-priority Viterbi segmentation. The
-checked-in eight Nomic BERT MoE rows match in both runtimes. A separate
-reference-generated 53-row Nomic run (eight input shapes, eight seeds plus
-five additional rounds) matched 50 rows in Emacs. The remaining mismatches are
-`random-00-0`, `random-00-16`, and `random-00-32`; each has an extra unknown
-token ID in the Lisp output. This run used a one-model directory, so its local
-case names use model index `00`.
+checked-in eight Nomic BERT MoE rows match in both runtimes. Its canonical
+53-row indexed sample also matches all rows in Emacs. A separate one-model
+53-row probe, whose changed model index produces different generated inputs,
+still differs on `random-00-0`, `random-00-16`, and `random-00-32` by an extra
+unknown token ID.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
-the GPT-2 vocabulary took 1.35 seconds in GNU Emacs 31.1 and 1.32 seconds in
+the GPT-2 vocabulary took 1.17 seconds in GNU Emacs 31.1 and 1.93 seconds in
 NeLisp. These are single-run measurements. The current fixture set totals
-299,962 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
+284,165 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
 parity probes.
 
@@ -159,7 +166,7 @@ was generated under `/tmp` and removed after comparison.
 `test/llm-tokenizer-nfd-fixtures.py` call the b13726 `llama-tokenize`
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
-setup. All checked-in tokenizer fixtures total 299,962 bytes, below the
+setup. All checked-in tokenizer fixtures total 284,165 bytes, below the
 300 KB task limit.
 
 ## NeLisp notes

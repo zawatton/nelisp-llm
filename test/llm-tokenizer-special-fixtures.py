@@ -17,6 +17,18 @@ def main():
              ("spm-empty", spm, "", False, False),
              ("spm-hello", spm, "hello", False, False),
              ("spm-special", spm, "<s>hello", True, False)]
+    if len(sys.argv) > 5:
+        phi3 = Path(sys.argv[5])
+        cases.extend([
+            ("phi3-rstrip-space", phi3, "<|assistant|>  x", True, False),
+            ("phi3-rstrip-tabs", phi3, "<|user|>\t\n x", True, False),
+            ("phi3-rstrip-between", phi3, "<|assistant|>  <|user|>  x", True, False),
+            ("phi3-rstrip-eos", phi3, "x </s>  y", True, False),
+            ("phi3-user-defined-no-parse", phi3, "x</s>  y", True, True),
+            ("phi3-keep-unk-space", phi3, "<unk>  x", True, False),
+            ("phi3-keep-bos-space", phi3, "<s>  x", True, False),
+            ("phi3-keep-eot-space", phi3, "<|endoftext|>  x", True, False),
+        ])
     records = []
     for name, model, text, no_bos, no_parse in cases:
         args = [str(binary), "-m", str(model), "--stdin", "--ids", "--no-escape"]

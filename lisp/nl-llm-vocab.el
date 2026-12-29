@@ -34,7 +34,7 @@
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
   model pre pieces scores attrs ids merges byte-ids eog special special-trie special-ids
   trie add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
-  byte-symbols symbol-bytes precompiled-charsmap ugm-user-trie
+  byte-symbols symbol-bytes precompiled-charsmap ugm-user-trie special-rstrip
   ugm-add-space ugm-merge-spaces ugm-escape-spaces ugm-space-suffix)
 
 (defun nl-llm-vocab--get (getter name &optional default)
@@ -88,6 +88,39 @@
          (puthash :id id node)))
      special)
     root))
+
+(defun nl-llm-vocab--build-special-rstrip (model-name special)
+  "Build the Phi-3 right-strip token set from MODEL-NAME and SPECIAL."
+  (let ((result (make-hash-table :test 'eql)))
+    (when (member (downcase (or model-name "")) '("phi3" "phi-3"))
+      (maphash
+       (lambda (text id)
+         (unless (member text '("<unk>" "<s>" "<|endoftext|>"))
+           (puthash id t result)))
+       special))
+    result))
+
+(defun nl-llm-vocab--ascii-whitespace-p (char)
+  "Return non-nil when CHAR is whitespace for b13726's C isspace path."
+  (memq char '(32 9 10 11 12 13)))
+
+(defun nl-llm-vocab--add-reference-eog (pieces special-ids eog pre)
+  "Add b13726 text-defined EOG tokens from PIECES to EOG."
+  (let ((spellings '("<|eot_id|>" "<|eot|>" "<|im_end|>" "<|end|>"
+                     "<|return|>" "<|call|>" "<|flush|>" "<|calls|>"
+                     "<end_of_turn>" "<|endoftext|>" "</s>" "<|eom_id|>"
+                     "<EOT>" "_<EOT>" "[EOT]" "[EOS]" "<|end_of_text|>"
+                     "<end_of_utterance>" "<eos>" "<turn|>"
+                     "<|tool_response>" "<｜end▁of▁sentence｜>"
+                     "[e~[" "<|ifm|im_end|>")))
+    (dotimes (id (length pieces))
+      (when (or (member (aref pieces id) spellings)
+                (and (equal pre "flint")
+                     (member (aref pieces id) '("<|user|>" "<|observation|>"))))
+        (puthash id t eog)))
+    (dolist (key '("fim_pad_token_id" "fim_rep_token_id" "fim_sep_token_id"))
+      (let ((id (gethash key special-ids)))
+        (when id (puthash id t eog))))))
 
 (defun nl-llm-vocab--rwkv-unescape (text)
   "Decode the b13726 RWKV escaped byte spelling TEXT."
@@ -230,6 +263,7 @@
 (defun nl-llm-vocab-from-gguf-metadata (getter)
   "Build a vocabulary from GGUF metadata via GETTER (KEY -> value)."
   (let* ((model (nl-llm-vocab--get getter "model"))
+         (model-name (funcall getter "general.name"))
          (pre (or (nl-llm-vocab--get getter "pre") "default"))
          (pieces (nl-llm-vocab--get getter "tokens"))
          (scores (nl-llm-vocab--get getter "scores"))
@@ -309,12 +343,14 @@
           (puthash "add_sep" t special-ids)))
       (when (equal model "llama")
         (unless (gethash "bos_token_id" special-ids) (puthash "bos_token_id" 1 special-ids)))
+      (nl-llm-vocab--add-reference-eog pieces special-ids eog pre)
       (let ((eos (gethash "eos_token_id" special-ids)))
         (when eos (puthash eos t eog)))
       (nl-llm-vocab--make
        :model model :pre pre :pieces pieces :scores scores :attrs attrs
        :ids ids :merges merges :byte-ids byte-ids :eog eog :special special
        :special-trie (nl-llm-vocab--build-special-trie special)
+       :special-rstrip (nl-llm-vocab--build-special-rstrip model-name special)
        :special-ids special-ids
        :trie (cond ((equal model "bert") (nl-llm-vocab--build-trie pieces))
                    ((equal model "t5") (nl-llm-vocab--build-ugm-trie pieces attrs))
@@ -1294,12 +1330,26 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
     (when (and add-special (nl-llm-vocab-add-bos v))
       (let ((id (gethash "bos_token_id" (nl-llm-vocab-special-ids v)))) (when id (push id out))))
     (while (< i n)
-      (let ((found (and parse-special (nl-llm-vocab--special-at v string i))))
+      (let* ((candidate (nl-llm-vocab--special-at v string i))
+             (candidate-id (cdr-safe candidate))
+             (attrs (nl-llm-vocab-attrs v))
+             (user-defined (and candidate-id attrs (< candidate-id (length attrs))
+                                (eql (aref attrs candidate-id) 4)
+                                (not (gethash candidate-id (nl-llm-vocab-eog v)))))
+             (found (and (or parse-special user-defined) candidate)))
         (if found
             (progn
-              (when (> i start) (setq out (nconc out (nl-llm-vocab--encode-gap v (substring string start i)))))
-              (setq out (nconc out (list (cdr found))))
-              (setq i (car found) start i))
+              (let* ((end (car found)) (id (cdr found))
+                     (rstrip (gethash id (nl-llm-vocab-special-rstrip v))))
+                (when (> i start)
+                  (setq out (nconc out (nl-llm-vocab--encode-gap
+                                        v (substring string start i)))))
+                (setq out (nconc out (list id)) i end)
+                (when rstrip
+                  (while (and (< i n)
+                              (nl-llm-vocab--ascii-whitespace-p (aref string i)))
+                    (setq i (1+ i))))
+                (setq start i)))
           (setq i (1+ i)))))
     (when (< start n) (setq out (nconc out (nl-llm-vocab--encode-gap v (substring string start n)))))
     (when (and add-special (nl-llm-vocab-add-eos v))
