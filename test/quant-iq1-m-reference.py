@@ -13,6 +13,8 @@ llama = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 lib = llama / "build/bin"
 seeds = tuple(map(int, os.environ.get("IQ1M_SEEDS", "11,7851").split(",")))
 shapes = tuple(map(int, os.environ.get("IQ1M_SHAPES", "1,2").split(",")))
+weight_mode = os.environ.get("IQ1M_WEIGHT_MODE", "random")
+modes = tuple(os.environ.get("IQ1M_MODES", "plain,weighted").split(","))
 
 with tempfile.TemporaryDirectory(prefix="nl-iq1-m-reference-") as directory:
     temp = Path(directory)
@@ -40,7 +42,12 @@ with tempfile.TemporaryDirectory(prefix="nl-iq1-m-reference-") as directory:
                 else:
                     value = rng.uniform(-3, 3) if rng.randrange(6) == 0 else 0.0
                 values.append(struct.unpack("<f", struct.pack("<f", value))[0])
-                weight = 0.0 if rng.randrange(8) == 0 else 10 ** rng.uniform(-2, 2)
+                if weight_mode == "ones":
+                    weight = 1.0
+                elif weight_mode == "zeros":
+                    weight = 0.0
+                else:
+                    weight = 0.0 if rng.randrange(8) == 0 else 10 ** rng.uniform(-2, 2)
                 weights.append(struct.unpack("<f", struct.pack("<f", weight))[0])
             cases += 1
         count = len(values)
@@ -49,7 +56,8 @@ with tempfile.TemporaryDirectory(prefix="nl-iq1-m-reference-") as directory:
         input_path, weights_path = temp / f"input-{seed}.f32le", temp / f"weights-{seed}.f32le"
         input_path.write_bytes(raw)
         weights_path.write_bytes(wraw)
-        for weighted, mode in ((False, "plain"), (True, "weighted")):
+        for mode in modes:
+            weighted = mode == "weighted"
             expected_path = temp / f"expected-{seed}-{mode}.bin"
             expected = subprocess.run(
                 [str(helper), "--encode-imatrix" if weighted else "--encode", "29", str(count)],
@@ -67,10 +75,10 @@ with tempfile.TemporaryDirectory(prefix="nl-iq1-m-reference-") as directory:
                 f"(actual (nl-llm-ggml-encode 'iq1_m (nl-llm-ggml-decode 'f32 raw {count}) {wexpr})) "
                 f"(i 0)) (while (and (< i (length expected)) (= (aref actual i) (aref expected i))) "
                 f"(setq i (1+ i))) (unless (= i (length expected)) "
-                f"(error \"IQ1_M {mode} seed={seed} byte=%d got=%d want=%d actual=%S expected=%S\" "
-                f"i (aref actual i) (aref expected i) "
-                f"(string-to-list (substring actual 0 56)) "
-                f"(string-to-list (substring expected 0 56)))))")
+                f"(error \"IQ1_M {mode} seed={seed} block=%d byte=%d got=%d want=%d actual=%S expected=%S\" "
+                f"(/ i 56) (% i 56) (aref actual i) (aref expected i) "
+                f"(string-to-list (substring actual (* (/ i 56) 56) (* (1+ (/ i 56)) 56))) "
+                f"(string-to-list (substring expected (* (/ i 56) 56) (* (1+ (/ i 56)) 56))))))")
     forms.append(f'(princ "IQ1_M PASS cases={cases * 2} seeds={len(seeds)} shapes={len(shapes)}\\n")')
     script = temp / "iq1-m.el"
     script.write_text("\n".join(forms) + "\n")

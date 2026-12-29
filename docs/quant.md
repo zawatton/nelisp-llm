@@ -166,11 +166,14 @@ that adapter.
   layout. The zero-row case still passes in plain and weighted modes on both
   runtimes via `test/quant-iq1-m-zero-reference.py`. Nonzero parity remains
   open: `test/quant-iq1-m-reference.py` compares shared raw f32 rows and
-  currently fails on seed 11, one 256-value Gaussian row, plain mode, byte 0
-  (`got=19`, `want=29`); it prints both complete blocks for diagnosis.
-  The remaining discrepancy is in the split-search arithmetic: this Lisp
-  version evaluates candidate levels directly, while b13726 uses per-half
-  float32 prefix sums and a different accumulation order.
+  the 256-value Gaussian row passes after porting b13726's per-half float32
+  prefix sums and candidate order. Broader parity remains open: the plain
+  mixed-shape run fails on seed 11, block 1, byte 19 (`got=54`, `want=235`);
+  default randomized weights fail on seed 11, block 0, byte 10
+  (`got=163`, `want=255`); and an all-one matrix fails on seed 11, block 0,
+  byte 7 (`got=72`, `want=131`). The test reports the first differing block
+  in full. The next discrepancy is in split selection or off-grid neighbor
+  choice.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.
