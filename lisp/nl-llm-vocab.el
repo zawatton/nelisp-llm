@@ -947,14 +947,22 @@
               (setq matched t))))
         (unless matched
           (when (nl-llm-unicode-space-p c)
-            (setq j (1+ i))
-            (while (and (< j n) (nl-llm-unicode-space-p (aref text j)))
-              (setq j (1+ j)))
+            (let ((end (1+ i)) line-end)
+              (while (and (< end n) (nl-llm-unicode-space-p (aref text end)))
+                (setq end (1+ end)))
+              (let ((k i))
+                (while (< k end)
+                  (when (memq (aref text k) '(?\r ?\n))
+                    (setq line-end (1+ k)))
+                  (setq k (1+ k))))
+              (setq j (or line-end end)))
             ;; Let the one-character optional prefix attach to a following
             ;; letter when a whitespace run has a final space before it.
             (unless (and (> (- j i) 1) (< j n)
                          (or (nl-llm-unicode-letter-p (aref text j))
-                             (nl-llm-unicode-mark-p (aref text j))))
+                             (nl-llm-unicode-mark-p (aref text j))
+                             (nl-llm-unicode-punct-p (aref text j))
+                             (nl-llm-unicode-symbol-p (aref text j))))
               (setq matched t))))
         (if matched
             (progn
