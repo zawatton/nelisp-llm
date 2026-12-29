@@ -65,6 +65,24 @@ for case in default join; do
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \
     >/dev/null 2>&1
 done
+raise_log=$(mktemp)
+ulimit -c 0
+if "$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-raise-exception.json \
+  --output /tmp/nelisp-raise-exception.out test/chat-raise-exception.jinja \
+  >"$raise_log" 2>&1; then
+  rm -f "$raise_log"
+  echo "reference unexpectedly accepted raise_exception" >&2
+  exit 1
+else
+  sed -n 's/^Error: //p' "$raise_log" | tail -n 1 \
+    > test/fixtures/chat-raise-exception.expected
+  rm -f "$raise_log"
+fi
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-strftime-now.json \
+  --output test/fixtures/chat-strftime-now.expected test/chat-strftime-now.jinja \
+  >/dev/null 2>&1
 "$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-tojson.json \
   --output test/fixtures/chat-tojson.expected test/chat-tojson.jinja \

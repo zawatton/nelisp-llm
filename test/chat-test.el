@@ -35,12 +35,29 @@
    "non-string template is rejected"
    (condition-case nil (progn (nl-llm-jinja-compile nil) nil) (error t))))
 
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
+       (expected (with-temp-buffer
+                   (insert-file-contents
+                    (expand-file-name
+                     "test/fixtures/chat-raise-exception.expected" root))
+                   (string-trim (buffer-string)))))
+  (nl-llm-chat-test-check
+   "raise_exception matches b13726 diagnostic"
+   (condition-case error-data
+       (progn (nl-llm-jinja-render
+               (nl-llm-jinja-compile "{{ raise_exception(\"halt\") }}") nil)
+              nil)
+     (error (equal (error-message-string error-data) expected)))))
+
 (let ((root (file-name-directory
              (directory-file-name
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length" "count"
-                  "if" "elif" "for" "range" "slice" "set" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
+                  "if" "elif" "for" "range" "slice" "set" "strftime-now" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "selectattr" "rejectattr" "select-odd" "reject-odd" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"

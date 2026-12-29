@@ -126,6 +126,14 @@
                             (mapcar #'nl-llm-jinja--parse-argument
                                     (nl-llm-jinja--split-arguments
                                      (match-string 1 base))))))
+                   ((string-match
+                     "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))\\'"
+                     base)
+                    (list 'call (match-string 1 base)
+                          (unless (string-empty-p (string-trim (match-string 2 base)))
+                            (mapcar #'nl-llm-jinja--parse-argument
+                                    (nl-llm-jinja--split-arguments
+                                     (match-string 2 base))))))
                    ((and (>= (length base) 2) (eq (aref base 0) ?\[)
                          (eq (aref base (1- (length base))) ?\]))
                     (cons 'list
@@ -1048,19 +1056,30 @@
      (let ((arguments (mapcar (lambda (argument)
                                 (nl-llm-jinja--eval argument vars))
                               (nth 2 expression))))
-       (unless (equal (cadr expression) "range")
-         (error "Unknown Jinja function: %s" (cadr expression)))
-       (unless (<= 1 (length arguments) 3)
-         (error "Jinja range expects one to three arguments"))
-       (unless (cl-every #'integerp arguments)
-         (error "Jinja range arguments must be integers"))
-       (let* ((start (if (= (length arguments) 1) 0 (car arguments)))
-              (stop (if (= (length arguments) 1) (car arguments) (cadr arguments)))
-              (step (if (= (length arguments) 3) (nth 2 arguments) 1)))
-         (when (= step 0) (error "Jinja range step cannot be zero"))
-         (vconcat (if (> step 0)
-                      (cl-loop for index from start below stop by step collect index)
-                    (cl-loop for index from start above stop by (- step) collect index))))))
+       (pcase (cadr expression)
+         ("range"
+          (unless (<= 1 (length arguments) 3)
+            (error "Jinja range expects one to three arguments"))
+          (unless (cl-every #'integerp arguments)
+            (error "Jinja range arguments must be integers"))
+          (let* ((start (if (= (length arguments) 1) 0 (car arguments)))
+                 (stop (if (= (length arguments) 1) (car arguments) (cadr arguments)))
+                 (step (if (= (length arguments) 3) (nth 2 arguments) 1)))
+            (when (= step 0) (error "Jinja range step cannot be zero"))
+            (vconcat (if (> step 0)
+                         (cl-loop for index from start below stop by step collect index)
+                       (cl-loop for index from start above stop by (- step) collect index)))))
+         ("raise_exception"
+          (let ((positional (cl-remove-if #'consp arguments)))
+            (unless (stringp (car positional))
+              (error "Jinja raise_exception requires a string"))
+            (error "Jinja Exception: %s" (car positional))))
+         ("strftime_now"
+          (let ((positional (cl-remove-if #'consp arguments)))
+            (unless (stringp (car positional))
+              (error "Jinja strftime_now requires a format string"))
+            (format-time-string (car positional))))
+         (_ (error "Unknown Jinja function: %s" (cadr expression))))))
     ('kw (cons (cadr expression)
                (nl-llm-jinja--eval (nth 2 expression) vars)))
     ('test
