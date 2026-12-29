@@ -45,7 +45,10 @@ unsupported-model error
 when the backend exposes no infill hook; FIM-capable generation is not wired yet. Request data is passed to the backend as a plist.
 `/v1/responses` now matches the missing, null, and numeric `input` validation
 errors, and the reference error for arrays with unrecognized items; valid
-response generation remains scaffolding.
+response generation remains scaffolding. Recognized input messages are rendered
+through the backend, and `max_output_tokens` and `tools` reach the generation
+callback. Response item errors cover input text/image/file and output text or
+refusal shapes captured from b13726.
 GET requests to all documented POST-only routes now return the captured
 reference 404 body, including detokenize, templates, messages, responses,
 infill, embeddings, rerank, and slot actions.
@@ -155,7 +158,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 49 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 50 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

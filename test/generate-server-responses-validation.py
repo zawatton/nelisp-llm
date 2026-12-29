@@ -6,11 +6,15 @@ import urllib.request
 from pathlib import Path
 
 CASES = [{}, {"input": None}, {"input": 4},
-         {"input": ["hello"]}, {"input": [{}]}]
+         {"input": ["hello"]}, {"input": [{}]},
+         {"input": [{"role": "user", "content":
+                     [{"type": "input_text"}]}]},
+         {"input": [{"type": "function_call", "name": "f",
+                     "arguments": "{}"}]}]
 records = []
 for body in CASES:
     request = urllib.request.Request(
-        "http://127.0.0.1:18083/v1/responses", data=json.dumps(body).encode(),
+        "http://127.0.0.1:18083/api/v1/responses", data=json.dumps(body).encode(),
         headers={"Authorization": "Bearer fixture-key", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=10) as response:

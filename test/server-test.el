@@ -731,6 +731,31 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
+(ert-deftest nl-llm-server-responses-passes-rendered-input-and-options ()
+  (let* ((backend (nl-llm-server-test-backend 1))
+         (generate (plist-get backend :generate))
+         (tokenize (plist-get backend :tokenize))
+         seen-prompt seen-tools seen-limit
+         (nl-llm-server-backend
+          (plist-put
+           (plist-put backend :tokenize
+                      (lambda (prompt &optional special)
+                        (setq seen-prompt prompt)
+                        (funcall tokenize prompt special)))
+           :generate
+           (lambda (prompt parameters callback)
+             (setq seen-tools (plist-get parameters :tools)
+                   seen-limit (plist-get parameters :n_predict))
+             (funcall generate prompt parameters callback))))
+         (route (nl-llm-server--route
+                 "POST" "/v1/responses"
+                 '(:input ((:role "user" :content "hello"))
+                   :max_output_tokens 1 :tools ((:type "function" :name "lookup"))) nil)))
+    (should (= (car route) 200))
+    (should (string-match-p "hello" seen-prompt))
+    (should (equal seen-tools '((:type "function" :name "lookup"))))
+    (should (= seen-limit 1))))
+
 (ert-deftest nl-llm-server-reference-token-type-errors ()
   (let* ((fixture-path (expand-file-name "fixtures/server-token-type-errors.json"
                                          nl-llm-server-test--directory))

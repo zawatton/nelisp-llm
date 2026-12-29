@@ -265,6 +265,48 @@ This exercises the save file protocol without pretending to contain KV data."
                                      expected (nl-llm-server--json-type value))
                     :type "invalid_request_error")) nil))
 
+(defun nl-llm-server--responses-item-error (item)
+  "Return the b13726 validation error for Responses input ITEM, or nil."
+  (let ((role (plist-get item :role))
+        (type (plist-get item :type))
+        (content (plist-get item :content)))
+    (cond
+     ((stringp content) nil)
+     ((and (member role '("user" "system" "developer"))
+           (listp content) (not (nl-llm-server--json-object-p content)))
+      (catch 'invalid
+        (dolist (part content)
+          (let ((part-type (plist-get part :type)))
+            (cond
+             ((and (equal part-type "input_text")
+                   (not (stringp (plist-get part :text))))
+              (throw 'invalid "'Input text' requires 'text'"))
+             ((and (equal part-type "input_image")
+                   (not (plist-member part :image_url)))
+              (throw 'invalid "'image_url' is required"))
+             ((equal part-type "input_file")
+              (throw 'invalid "'input_file' is not supported")))))
+        nil))
+     ((and (equal role "assistant") (equal type "message")
+           (listp content) (not (nl-llm-server--json-object-p content)))
+      (catch 'invalid
+        (dolist (part content)
+          (let ((part-type (plist-get part :type)))
+            (cond
+             ((member part-type '("output_text" "input_text"))
+              (unless (stringp (plist-get part :text))
+                (throw 'invalid "'Output text' requires 'text'")))
+             ((equal part-type "refusal")
+              (unless (stringp (plist-get part :refusal))
+                (throw 'invalid "'Refusal' requires 'refusal'")))
+             (t (throw 'invalid "'type' must be one of 'output_text' or 'refusal'")))))
+        nil))
+     ((and (equal type "function_call")
+           (cl-every #'stringp (list (plist-get item :arguments)
+                                    (plist-get item :call_id)
+                                    (plist-get item :name)))) nil)
+     (t "Cannot determine type of 'item'"))))
+
 (defun nl-llm-server--query-value (query name)
   "Return parameter NAME from QUERY, or nil when it is absent."
   (when query
@@ -699,10 +741,20 @@ This exercises the save file protocol without pretending to contain KV data."
                                    :type "invalid_request_error")) nil))
      ((and (equal method "POST") (equal path "/v1/responses")
            (listp (plist-get body :input))
-           (cl-some (lambda (item) (not (and (listp item) (keywordp (car item)))))
+           (cl-some (lambda (item)
+                      (or (not (nl-llm-server--json-object-p item))
+                          (nl-llm-server--responses-item-error item)))
                     (plist-get body :input)))
-      (list 400 (list :error (list :code 400 :message "Cannot determine type of 'item'"
-                                   :type "invalid_request_error")) nil))
+      (let* ((item (cl-find-if
+                    (lambda (value)
+                      (or (not (nl-llm-server--json-object-p value))
+                          (nl-llm-server--responses-item-error value)))
+                    (plist-get body :input)))
+             (message (if (nl-llm-server--json-object-p item)
+                          (nl-llm-server--responses-item-error item)
+                        "Cannot determine type of 'item'")))
+        (list 400 (list :error (list :code 400 :message message
+                                   :type "invalid_request_error")) nil)))
      ((or (equal path "/completion") (equal path "/v1/completions")
           (equal path "/v1/chat/completions"))
       (if (and (equal path "/v1/chat/completions")
@@ -710,7 +762,20 @@ This exercises the save file protocol without pretending to contain KV data."
           (list 200 (nl-llm-server--chat-stream body) "text/event-stream")
         (list 200 (nl-llm-server--completion body path) nil)))
      ((equal path "/v1/responses")
-      (let ((answer (nl-llm-server--completion (list :prompt (or (plist-get body :input) "")) "/v1/chat/completions")))
+      (let* ((input (plist-get body :input))
+             (messages (if (stringp input)
+                           (list (list :role "user" :content input))
+                         (cl-loop for item in input
+                                  when (plist-member item :content)
+                                  collect (list :role (or (plist-get item :role) "user")
+                                                :content (plist-get item :content)))))
+             (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
+             (params (copy-sequence body))
+             (_ (setq params (plist-put params :prompt prompt)))
+             (_ (when (plist-member params :max_output_tokens)
+                  (setq params (plist-put params :max_tokens
+                                          (plist-get params :max_output_tokens)))))
+             (answer (nl-llm-server--completion params "/v1/chat/completions")))
         (list 200 (list :id "resp-test" :object "response" :status "completed"
                         :output (vector (list :type "message" :role "assistant"
                                               :content (vector (list :type "output_text"
