@@ -344,6 +344,13 @@
       (nl-llm-toolcall-test-check "partial UTF-8 tail is withheld"
         (and (equal "x" (plist-get result :reasoning))
              (equal (concat "a" (string 65533) "b") (plist-get result :content)))))
+    (let* ((bad (unibyte-string 97 255 98 33))
+           (result (nl-llm-peg-parse
+                    (nl-llm-peg-tag "body" (nl-llm-peg-until "!")) bad nil))
+           (node (car (plist-get result :nodes))))
+      (nl-llm-toolcall-test-check "invalid UTF-8 ranges reach tagged AST nodes"
+        (and (equal "a�b" (plist-get node :text))
+             (equal '((:pos 1 :length 1)) (plist-get node :invalid-utf8)))))
     (let* ((none-parser (nl-llm-toolcall-parser "<think>" '(:reasoning-format none)))
            (result (nl-llm-toolcall-parse none-parser "<think>literal</think>" nil)))
       (nl-llm-toolcall-test-check "reasoning disabled preserves tags"

@@ -621,7 +621,7 @@ markers remain in content until their call can be parsed."
                    (nl-llm-toolcall--reasoning without-tools))))
     (ignore partial)
     (list :content (car reason) :reasoning (cadr reason) :tool-calls calls
-          :invalid-utf8 (cadr decoded))))
+          :invalid-utf8 (nl-llm-peg--public-invalid-utf8 (cadr decoded)))))
 
 (defun nl-llm-toolcall-trigger-words (parser)
   "Return trigger strings for PARSER's inferred chat format."

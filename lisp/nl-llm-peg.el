@@ -18,16 +18,21 @@
   "Host vocabulary mapping token text to token IDs.
 This may be an alist or hash table and is consulted by `nl-llm-peg-token'.")
 
+(defvar nl-llm-peg--invalid-utf8-ranges nil
+  "Invalid UTF-8 byte ranges for the active normalized parse.")
+
 (defun nl-llm-peg--normalize-utf8 (text partial)
   "Return decoded TEXT and invalid byte runs, withholding a partial tail.
 The return value is (DECODED INVALID-RUNS), where each invalid run is a
 (:pos BYTE-OFFSET :length BYTE-LENGTH) plist."
   (if (multibyte-string-p text) (list text nil)
-    (let ((limit (length text)) (i 0) pieces invalid run-start run-length)
+    (let ((limit (length text)) (i 0) (char-pos 0) pieces invalid
+          run-start run-length run-char-pos)
       (cl-labels ((flush-run ()
                     (when run-start
-                      (push (list :pos run-start :length run-length) invalid)
-                      (setq run-start nil run-length 0))))
+                      (push (list :pos run-start :length run-length
+                                  :char-pos run-char-pos) invalid)
+                      (setq run-start nil run-length 0 run-char-pos nil))))
         (while (< i limit)
           (let* ((b0 (aref text i)) (need (cond ((< b0 128) 1)
                                                 ((and (>= b0 194) (<= b0 223)) 2)
@@ -35,7 +40,8 @@ The return value is (DECODED INVALID-RUNS), where each invalid run is a
                                                 ((and (>= b0 240) (<= b0 244)) 4)
                                                 (t 0))))
             (if (= need 1)
-                (progn (flush-run) (push (char-to-string b0) pieces) (setq i (1+ i)))
+                (progn (flush-run) (push (char-to-string b0) pieces)
+                       (setq i (1+ i) char-pos (1+ char-pos)))
               (let ((complete (and (> need 0) (<= (+ i need) limit)))
                     (valid (> need 0)) (cp 0))
                 (when (and (> need 1) complete)
@@ -55,10 +61,13 @@ The return value is (DECODED INVALID-RUNS), where each invalid run is a
                 (cond
                  ((and (> need 1) (not complete) partial)
                   (setq i limit))
-                 (valid (flush-run) (push (char-to-string cp) pieces) (setq i (+ i need)))
-                 (t (unless run-start (setq run-start i run-length 0))
+                 (valid (flush-run) (push (char-to-string cp) pieces)
+                        (setq i (+ i need) char-pos (1+ char-pos)))
+                 (t (unless run-start
+                      (setq run-start i run-length 0 run-char-pos char-pos))
                     (push (char-to-string 65533) pieces)
-                    (setq run-length (1+ run-length) i (1+ i)))))))
+                    (setq run-length (1+ run-length) i (1+ i)
+                          char-pos (1+ char-pos)))))))
         (flush-run))
       (list (apply #'concat (nreverse pieces)) (nreverse invalid))))))
 
@@ -307,10 +316,22 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
          (let* ((tag (car args)) (r (nl-llm-peg--run (cdr args) text pos partial (1+ depth)))
                 (end (plist-get r :end))
                 (node (list :tag tag :start pos :end end :text (substring text pos end)
-                            :children (plist-get r :nodes) :partial (eq (plist-get r :status) 'need-more))))
+                            :children (plist-get r :nodes)
+                            :invalid-utf8
+                            (cl-loop for range in nl-llm-peg--invalid-utf8-ranges
+                                     when (and (>= (plist-get range :char-pos) pos)
+                                               (< (plist-get range :char-pos) end))
+                                     collect (list :pos (plist-get range :pos)
+                                                   :length (plist-get range :length)))
+                            :partial (eq (plist-get r :status) 'need-more))))
            (if (eq (plist-get r :status) 'fail) r
              (nl-llm-peg--result (plist-get r :status) pos end (list node) (plist-get r :partial)))))
         (_ (error "Unknown PEG parser kind: %S" kind))))))
+
+(defun nl-llm-peg--public-invalid-utf8 (ranges)
+  "Return public byte offset and length plists from normalized RANGES."
+  (mapcar (lambda (range) (list :pos (plist-get range :pos)
+                                :length (plist-get range :length))) ranges))
 
 (defun nl-llm-peg-parse (parser text &optional partial start token-ids)
   "Parse TEXT with PARSER, returning a status plist.
@@ -322,9 +343,11 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
   (let* ((normalized (nl-llm-peg--normalize-utf8 text partial))
          (text (car normalized))
+         (nl-llm-peg--invalid-utf8-ranges (cadr normalized))
          (result (let ((nl-llm-peg--token-ids token-ids))
                    (nl-llm-peg--run parser text (or start 0) partial 0))))
-    (plist-put result :invalid-utf8 (cadr normalized))))
+    (plist-put result :invalid-utf8
+               (nl-llm-peg--public-invalid-utf8 nl-llm-peg--invalid-utf8-ranges))))
 
 (defun nl-llm-peg--json-end (text start)
   "Return the end of a balanced JSON container in TEXT, from START."
