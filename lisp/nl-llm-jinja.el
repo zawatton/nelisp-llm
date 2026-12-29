@@ -545,11 +545,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                  (trim-left (and (< (+ open 2) length)
                                  (eq (aref template (+ open 2)) ?-)))
                  (content-start (+ open (if trim-left 3 2)))
-                 (close-trim (string-match
-                              (regexp-quote (concat "-" delimiter))
-                              template content-start))
-                 (close-normal (string-match (regexp-quote delimiter)
-                                             template content-start))
+                 (close-trim (nl-llm-jinja--find-template-close
+                              template content-start (concat "-" delimiter)))
+                 (close-normal (nl-llm-jinja--find-template-close
+                                template content-start delimiter))
                  (close (cond ((null close-normal) close-trim)
                               ((null close-trim) close-normal)
                               ((< close-trim close-normal) close-trim)
@@ -577,6 +576,25 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 (defun nl-llm-jinja--tag-name (tag)
   "Return the statement name at the beginning of TAG."
   (car (split-string tag "[[:space:]]+" t)))
+
+(defun nl-llm-jinja--find-template-close (template start delimiter)
+  "Find DELIMITER in TEMPLATE from START, skipping quoted occurrences."
+  (let ((position start) (length (length template)) (quote-char nil)
+        (found nil))
+    (while (and (< position length) (not found))
+      (let ((character (aref template position)))
+        (cond
+         (quote-char
+          (cond ((= character 92) (setq position (1+ position)))
+                ((= character quote-char) (setq quote-char nil))))
+         ((memq character '(39 34)) (setq quote-char character))
+         ((and (<= (+ position (length delimiter)) length)
+               (equal (substring template position
+                                 (+ position (length delimiter)))
+                      delimiter))
+          (setq found position))))
+      (unless found (setq position (1+ position))))
+    found))
 
 (defun nl-llm-jinja--parse-if-branches (tokens index)
   "Parse an if or elif branch beginning at TOKENS INDEX."
