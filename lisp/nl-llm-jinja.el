@@ -1156,24 +1156,28 @@
                                  (nl-llm-jinja--eval argument vars))
                                (nth 3 expression))))
        (if (not (stringp value))
-           (if (or (vectorp value) (listp value))
-               (pcase name
-                 ("length" (length value))
-                 ("list" (vconcat (if (vectorp value) (append value nil) value)))
-                 ("first" (if (and (vectorp value) (> (length value) 0))
-                              (aref value 0)
-                            (if (consp value) (car value)
-                              nl-llm-jinja--missing)))
-                 ("last" (if (and (vectorp value) (> (length value) 0))
-                             (aref value (1- (length value)))
-                           (if (consp value) (car (last value))
-                             nl-llm-jinja--missing)))
-                 ((or "reverse" "sort" "min" "max" "unique" "sum"
-                      "join" "map" "select" "reject" "selectattr"
-                      "rejectattr")
-                  (nl-llm-jinja--filter value name arguments))
-                 (_ (error "Unknown Jinja sequence method: %s" name)))
-             (error "Jinja method %s requires a string or sequence" name))
+           (cond
+            ((or (hash-table-p value)
+                 (and (consp value) (consp (car value))))
+             (nl-llm-jinja--mapping-method value name arguments))
+            ((or (vectorp value) (listp value))
+             (pcase name
+               ("length" (length value))
+               ("list" (vconcat (if (vectorp value) (append value nil) value)))
+               ("first" (if (and (vectorp value) (> (length value) 0))
+                            (aref value 0)
+                          (if (consp value) (car value)
+                            nl-llm-jinja--missing)))
+               ("last" (if (and (vectorp value) (> (length value) 0))
+                           (aref value (1- (length value)))
+                         (if (consp value) (car (last value))
+                           nl-llm-jinja--missing)))
+               ((or "reverse" "sort" "min" "max" "unique" "sum"
+                    "join" "map" "select" "reject" "selectattr"
+                    "rejectattr")
+                (nl-llm-jinja--filter value name arguments))
+               (_ (error "Unknown Jinja sequence method: %s" name))))
+            (t (error "Jinja method %s requires a string or sequence" name)))
          (pcase name
          ("length" (string-bytes value))
          ((or "upper" "lower" "title" "capitalize")
@@ -1399,6 +1403,59 @@
   (let (keys)
     (maphash (lambda (key _value) (push key keys)) table)
     (nreverse keys)))
+
+(defun nl-llm-jinja--mapping-method (mapping name arguments)
+  "Apply object method NAME to MAPPING using ARGUMENTS."
+  (let* ((pairs (if (hash-table-p mapping)
+                    (let (result)
+                      (maphash (lambda (key value)
+                                 (push (cons key value) result)) mapping)
+                      (nreverse result))
+                  mapping))
+         (positional (cl-remove-if #'consp arguments))
+         (case-arg (or (assoc-string "case_sensitive" arguments)
+                       (nth 1 positional)))
+         (by-arg (or (assoc-string "by" arguments) (nth 2 positional)))
+         (reverse-arg (or (assoc-string "reverse" arguments)
+                          (nth 3 positional)))
+         (case-sensitive (nl-llm-jinja--truthy-p
+                          (if (consp case-arg) (cdr case-arg) case-arg)))
+         (by (if (consp by-arg) (cdr by-arg) by-arg))
+         (reverse (nl-llm-jinja--truthy-p
+                   (if (consp reverse-arg) (cdr reverse-arg) reverse-arg))))
+    (pcase name
+      ((or "keys" "list" "items" "values")
+       (nl-llm-jinja--filter mapping name arguments))
+      ("length" (length pairs))
+      ("get"
+       (let* ((key (car positional))
+              (default (or (cadr positional) nl-llm-jinja--missing))
+              (pair (assoc key pairs)))
+         (if pair (cdr pair)
+           (if (eq default nl-llm-jinja--missing) nil default))))
+      ("string" (nl-llm-jinja--string mapping))
+      ("dictsort"
+       (let ((index (if (equal by "value") 1 0)))
+         (vconcat
+          (mapcar (lambda (pair) (vector (car pair) (cdr pair)))
+                  (cl-stable-sort
+                   (copy-sequence pairs)
+                   (lambda (left right)
+                     (let ((a (if (= index 0) (car left) (cdr left)))
+                           (b (if (= index 0) (car right) (cdr right))))
+                       (when (and (stringp a) (stringp b) (not case-sensitive))
+                         (setq a (nl-llm-jinja--ascii-case a nil)
+                               b (nl-llm-jinja--ascii-case b nil)))
+                       (if reverse
+                           (nl-llm-jinja--value-less-p b a)
+                         (nl-llm-jinja--value-less-p a b)))))))))
+      (_ (error "Unknown Jinja object method: %s" name)))))
+
+(defun nl-llm-jinja--value-less-p (left right)
+  "Return whether LEFT sorts before RIGHT as a Jinja value."
+  (cond ((and (numberp left) (numberp right)) (< left right))
+        ((and (stringp left) (stringp right)) (string< left right))
+        (t (error "Jinja object dictsort values are not comparable"))))
 
 (defun nl-llm-jinja--render-nodes (nodes vars)
   "Render compiled NODES in VARS."
