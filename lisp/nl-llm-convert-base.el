@@ -67,6 +67,61 @@ are included because that method only examines names."
                           (concat (string 39) string (string 39)))
                          strings ", ") "]"))
 
+(defvar nl-llm-convert-hparams-loaders nil
+  "Ordered (MATCHER . LOADER) pairs for non-HF checkpoint configs.")
+
+(defun nl-llm-convert-register-hparams-loader (matcher loader)
+  "Register LOADER after MATCHER, following b13726 registration order."
+  (setq nl-llm-convert-hparams-loaders
+        (append nl-llm-convert-hparams-loaders (list (cons matcher loader))))
+  loader)
+
+(defun nl-llm-convert-load-hparams-guess (directory)
+  "Run the first registered non-HF hparams loader matching DIRECTORY."
+  (catch 'nl-llm-convert-loader-result
+    (dolist (entry nl-llm-convert-hparams-loaders)
+      (when (funcall (car entry) directory)
+        (throw 'nl-llm-convert-loader-result
+               (funcall (cdr entry) directory))))
+    nil))
+
+(defun nl-llm-convert--json-object-file (file)
+  "Read JSON FILE to a hash table with arrays as lists."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (json-parse-buffer :object-type 'hash-table :array-type 'list)))
+
+(cl-defun nl-llm-convert-load-hparams
+    (directory &optional mistral-format (guess t))
+  "Load and normalize model hparams from DIRECTORY.
+
+MISTRAL-FORMAT selects `params.json'.  GUESS enables registered custom
+loaders before the standard local `config.json' JSON fallback.  This mirrors
+the fallback path of b13726 `ModelBase.load_hparams'."
+  (if mistral-format
+      (nl-llm-convert--json-object-file
+       (expand-file-name "params.json" directory))
+    (let* ((guessed (and guess
+                         (file-directory-p directory)
+                         (nl-llm-convert-load-hparams-guess directory)))
+           (config (or guessed
+                       (nl-llm-convert--json-object-file
+                        (expand-file-name "config.json" directory)))))
+      (dolist (mapping '(("llm_config" . "text_config")
+                         ("lm_config" . "text_config")
+                         ("thinker_config" . "text_config")
+                         ("language_config" . "text_config")
+                         ("lfm" . "text_config")))
+        (let* ((missing (make-symbol "missing"))
+               (value (gethash (car mapping) config missing)))
+          (unless (eq value missing)
+            (puthash (cdr mapping)
+                     (if (equal (car mapping) "thinker_config")
+                         (gethash "text_config" value)
+                       value)
+                     config))))
+      config)))
+
 (defun nl-llm-convert-index-local-safetensors
     (directory prefix &optional mistral-format tensor-filter)
   "Index local safetensors under DIRECTORY using PREFIX.
