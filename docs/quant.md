@@ -108,6 +108,11 @@ that adapter.
   attention-v, attention-K, FFN-down, and attention-output tensors. It applies
   GQA, expert-count, and FFN-down position branches across all six ftypes;
   18,492 source-guarded reference cases pass on both runtimes.
+- The RAON1 Mini type floor is ported for the Q4/Q5_K and low-bit IQ/K ftype
+  families. It checks category and exact tensor-name substring floors using
+  b13726 GGML type bit rates; its differential suite covers every GGML type,
+  every listed ftype/category pair, seven special names, and seeded cases;
+  19,317 cases pass on both runtimes.
 - Q4_K_M's attention-v and FFN-down layer adjustments are ported, including
   the Falcon first-sixteenth rule and eight-expert attention-K override.
   Source-extracted predicate and branch checks cover 35,788 boundary and
@@ -653,6 +658,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |
 | Unused K/V tensor name and layer cutoff | exact results for 3,672 names and cutoffs on Emacs and NeLisp |
 | IQ1/IQ2 low-bit category mix | exact results for 18,492 cases on Emacs and NeLisp |
+| RAON1 Mini quantization floor | exact results for 19,317 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down layer adjustments | exact results for 35,788 cases on Emacs and NeLisp |
 | Q5_K_M attention-v and FFN-down layer adjustments | exact results for 14,104 cases on Emacs and NeLisp |
 | Q4_K_S attention-v and FFN-down layer adjustments | exact results for 32,096 cases on Emacs and NeLisp |

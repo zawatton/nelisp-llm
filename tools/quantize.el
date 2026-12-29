@@ -319,6 +319,55 @@ model and ordered FFN-down context used by `llama-quant.cpp'."
           (t type)))
    (t type)))
 
+(defvar nl-llm-quantize--quantized-types)
+
+(defun nl-llm-quantize-raon1-mini-floor-adjustment
+    (type ftype category tensor-name &optional architecture)
+  "Return b13726 RAON1 Mini quantization floor for one tensor.
+TYPE is the candidate GGML type; FTYPE is the original llama quantization
+mode, CATEGORY is its tensor category, and TENSOR-NAME is the exact name.
+ARCHITECTURE defaults to `raon1_mini'."
+  (unless (and (stringp tensor-name)
+               (memq category nl-llm-quantize--tensor-categories)
+               (or (symbolp ftype) (stringp ftype))
+               (or (null architecture) (symbolp architecture) (stringp architecture)))
+    (error "Invalid RAON1 Mini floor arguments"))
+  (let* ((info (nl-llm-ggml-type type))
+         (candidate (intern (plist-get info :name)))
+         (mode (downcase (if (symbolp ftype) (symbol-name ftype) ftype)))
+         (arch (downcase (if (symbolp (or architecture 'raon1_mini))
+                             (symbol-name (or architecture 'raon1_mini))
+                           (or architecture 'raon1_mini))))
+         (floor nil))
+    (when (and (string= arch "raon1_mini")
+               (memq candidate nl-llm-quantize--quantized-types))
+      (let* ((k-4-5 (member mode '("q4_k_s" "q4_k_m" "q5_k_s" "q5_k_m")))
+             (low (member mode '("iq4_xs" "iq4_nl" "q3_k_s" "q3_k_m" "q3_k_l"
+                                 "iq3_xxs" "iq3_xs" "iq3_s" "iq3_m" "q2_k"
+                                 "q2_k_s" "iq2_xxs" "iq2_xs" "iq2_s" "iq2_m"
+                                 "iq1_s" "iq1_m")))
+             (raised-name
+              (let ((case-fold-search nil))
+                (cl-some (lambda (part) (string-match-p (regexp-quote part) tensor-name))
+                         '("attn_q_a.weight" "attn_q_b.weight" "attn_k_b.weight"
+                           "attn_kv_a_mqa.weight" "attn_v_b.weight" "_shexp.weight"))))
+             (ssm-name
+              (let ((case-fold-search nil))
+                (string-match-p (regexp-quote "ssm_g.weight") tensor-name))))
+        (cond
+         ((memq category '(attention_output attention_gate))
+          (setq floor (cond (k-4-5 'q8_0) (low 'q6_K))))
+         (raised-name
+          (when (or k-4-5 low) (setq floor 'q6_K)))
+         ((or ssm-name (memq category '(attention_q attention_k attention_v)))
+          (when k-4-5 (setq floor 'q6_K))))
+        (when (and floor
+                   (< (* 8.0 (/ (plist-get info :bytes) (float (plist-get info :block))))
+                      (* 8.0 (/ (plist-get (nl-llm-ggml-type floor) :bytes)
+                                (float (plist-get (nl-llm-ggml-type floor) :block))))))
+          (setq candidate floor))))
+    candidate))
+
 (defun nl-llm-quantize-q3-k-m-layer-adjustment
     (category layer layer-count attention-index falcon expert-count &optional model-70b)
   "Return b13726 Q3_K_M adjustment for CATEGORY and model context.
