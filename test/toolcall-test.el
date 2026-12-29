@@ -144,7 +144,8 @@
                  ("type-boolean" . (:type "boolean"))
                  ("type-null" . (:type "null"))
                  ("type-object" . (:type "object"))
-                 ("type-array" . (:type "array"))))
+                 ("type-array" . (:type "array"))
+                 ("type-union" . (:type ("string" "null")))))
         (count 0) (mismatches 0))
     (with-temp-buffer
       (insert-file-contents "test/fixtures/llama-b13726-schema-grammar.tsv")
@@ -156,7 +157,7 @@
                (expected (nl-llm-toolcall-test-unhex (cadr fields)))
                (actual (nl-llm-peg-grammar
                         (nl-llm-peg-schema (nl-llm-peg-json) "schema-wrapper" schema)))
-               (rule-name (if (plist-member schema :type) "root" "schema-wrapper"))
+               (rule-name (if (stringp (plist-get schema :type)) "root" "schema-wrapper"))
                (rule-regexp (concat "^" rule-name " ::= .*$"))
                (reference-line (and (string-match rule-regexp expected)
                                     (match-string 0 expected)))
@@ -168,7 +169,7 @@
             (princ (format "schema GBNF mismatch %s: %s / %s\n"
                            (car fields) reference-line actual-line))))
         (forward-line 1)))
-    (and (= count 9) (= mismatches 0))))
+    (and (= count 10) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -677,7 +678,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type GBNF fixture (9 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type GBNF fixture (10 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))

@@ -24,6 +24,7 @@ int main() {
         {"type-null", R"({"type":"null"})"},
         {"type-object", R"({"type":"object"})"},
         {"type-array", R"({"type":"array"})"},
+        {"type-union", R"({"type":["string","null"]})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);
