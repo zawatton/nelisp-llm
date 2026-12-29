@@ -60,7 +60,16 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("values-none", "Unknown (built-in) filter 'values' for type None"),
                       ("values-undefined", "Unknown (built-in) filter 'values' for type Undefined (hint: 'absent')"),
                       ("items-array", "Unknown (built-in) filter 'items' for type Array"),
-                      ("object-join", "NotImplemented: object join not implemented")):
+                      ("object-join", "NotImplemented: object join not implemented"),
+                      ("join-string", "NotImplemented: String join builtin not implemented"),
+                      ("join-none", "Unknown (built-in) filter 'join' for type None"),
+                      ("join-number", "Unknown (built-in) filter 'join' for type Integer"),
+                      ("join-bad-item", "join() can only join arrays of strings or numerics"),
+                      ("join-too-many", "Function 'join' expected between 1 and 3 arguments, got 4"),
+                      ("join-unknown-keyword", "Function 'join' got an unexpected keyword argument 'unexpected'"),
+                      ("join-undefined-keyword", "Function 'join' got an unexpected keyword argument 'unexpected'"),
+                      ("join-undefined-too-many", "Function 'join' expected between 1 and 3 arguments, got 4"),
+                      ("join-object-filter", "NotImplemented: object join not implemented")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],

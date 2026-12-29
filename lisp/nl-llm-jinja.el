@@ -1165,6 +1165,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter '%s' for type String"
                           name))))
+  (when (and (equal name "join") (stringp value))
+    (signal 'error (list "NotImplemented: String join builtin not implemented")))
   (when (and (equal name "sum")
              (not (eq value nl-llm-jinja--missing))
              (not (or (and (vectorp value) (not (stringp value)))
@@ -1257,6 +1259,37 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (format " (hint: '%s')"
                                       nl-llm-jinja--undefined-hint)
                             "")))))
+  (when (equal name "join")
+    (cond
+     ((or (hash-table-p value)
+          (and (consp value) (consp (car value))))
+      (signal 'error (list "NotImplemented: object join not implemented")))
+     ((or (eq value nl-llm-jinja--missing)
+          (and (vectorp value) (not (stringp value)))
+          (and (consp value) (listp value) (not (consp (car value)))))
+      (let ((positionals
+             (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
+        (dolist (argument arguments)
+          (when (and (nl-llm-jinja--keyword-argument-p argument)
+                     (not (member (car argument) '("d" "attribute"))))
+            (signal 'error
+                    (list (format "Function 'join' got an unexpected keyword argument '%s'"
+                                  (car argument))))))
+        (unless (<= (length positionals) 2)
+          (signal 'error
+                  (list (format "Function 'join' expected between 1 and 3 arguments, got %d"
+                                (1+ (length positionals))))))))
+     ((not (or (and (vectorp value) (not (stringp value)))
+               (and (consp value) (listp value)
+                    (not (consp (car value))))))
+      (signal 'error
+              (list (format "Unknown (built-in) filter 'join' for type %s%s"
+                            (nl-llm-jinja--value-type-name value)
+                            (if (and (eq value nl-llm-jinja--missing)
+                                     nl-llm-jinja--undefined-hint)
+                                (format " (hint: '%s')"
+                                        nl-llm-jinja--undefined-hint)
+                              "")))))))
   (when (and (member name '("select" "reject" "selectattr" "rejectattr"))
              (not (eq value nl-llm-jinja--missing))
              (not (null value))
@@ -1389,23 +1422,33 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (or (eq value nl-llm-jinja--missing) (null value)))
            fallback value)))
     ("join"
-     (let* ((positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
-            (keyword-delimiter (assoc-string "d" arguments))
-            (keyword-attribute (assoc-string "attribute" arguments))
-            (separator (if keyword-delimiter (cdr keyword-delimiter)
-                         (or (car positional) "")))
-            (attribute (if keyword-attribute (cdr keyword-attribute)
-                         (cadr positional)))
-            (sequence (cond ((vectorp value) (append value nil))
-                            ((listp value) value)
-                            (t (error "Jinja join filter requires a sequence")))))
-       (mapconcat (lambda (item)
-                    (nl-llm-jinja--string
-                     (if attribute
-                         (nl-llm-jinja--member item attribute)
-                       item)))
-                  sequence
-                  (nl-llm-jinja--string separator))))
+     (if (eq value nl-llm-jinja--missing)
+         ""
+       (let* ((positional
+               (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
+              (keyword-delimiter (assoc-string "d" arguments))
+              (keyword-attribute (assoc-string "attribute" arguments))
+              (separator (if keyword-delimiter (cdr keyword-delimiter)
+                           (or (car positional) "")))
+              (attribute-present (or keyword-attribute (> (length positional) 1)))
+              (attribute (if keyword-attribute (cdr keyword-attribute)
+                           (cadr positional)))
+              (sequence (cond ((and (vectorp value) (not (stringp value)))
+                               (append value nil))
+                              ((and (consp value) (listp value)
+                                    (not (consp (car value)))) value)
+                              (t [])))
+              (result nil))
+         (dolist (item sequence)
+           (let ((item (if attribute-present
+                           (nl-llm-jinja--member item attribute)
+                         item)))
+             (unless (or (stringp item) (integerp item) (floatp item))
+               (signal 'error
+                       (list "join() can only join arrays of strings or numerics")))
+             (push (nl-llm-jinja--string item) result)))
+         (mapconcat #'identity (nreverse result)
+                    (nl-llm-jinja--string separator)))))
     ("replace"
      (let* ((old-text (nl-llm-jinja--string (or (car arguments) "")))
             (new-text (nl-llm-jinja--string (or (cadr arguments) "")))
