@@ -13,7 +13,7 @@
 (defconst nl-llm-jinja--missing (make-symbol "nl-llm-jinja-missing"))
 (defconst nl-llm-jinja--not-handled (make-symbol "nl-llm-jinja-not-handled"))
 
-(defun nl-llm-jinja--find-operator (expression operators &optional rightmost)
+(defun nl-llm-jinja--find-operator (expression operators &optional direction)
   "Find a top-level operator in EXPRESSION from OPERATORS.
 Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (let ((position 0) (length (length expression)) (quote-char nil)
@@ -50,7 +50,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                           (and (< end length)
                                                (= (aref expression end) 47)))))
                      (better (or (null found)
-                                 (if rightmost (> position (cdr found))
+                                 (if (not (eq direction :first))
+                                     (> position (cdr found))
                                    (< position (cdr found)))
                                  (and (= position (cdr found))
                                       (> op-length (length (car found)))))))
@@ -180,7 +181,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (groups '(("or") ("and") ("==" "!=" ">=" "<=" ">" "<"
                    " not in " " in ")
                   ("~") ("+" "-") ("*" "//" "/" "%")))
-        (match (nl-llm-jinja--find-operator expression '(" if ") nil)))
+        (match (nl-llm-jinja--find-operator expression '(" if ") :first)))
     (when (string-match
            "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
            expression)
@@ -195,6 +196,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (cons (match-string 1 expression) (match-string 2 expression)))))
       (when (and negative-test
                  (not (string-match-p "\\`in[[:space:]]" (cdr negative-test)))
+                 (not (string-match-p "[[:space:]]else[[:space:]]"
+                                      (cdr negative-test)))
                  (not (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*[[:space:]]*("
                                       (cdr negative-test))))
         (setq expression
@@ -205,7 +208,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (unless (> (length (nl-llm-jinja--split-arguments inside)) 1)
           (setq expression inside))))
     (unless match
-      (setq match (nl-llm-jinja--find-operator expression '(" if ") nil)))
+      (setq match (nl-llm-jinja--find-operator expression '(" if ") :first)))
     (when (string-match " not in " expression)
       (setq match (cons "not in" (1+ (match-beginning 0)))))
     (dolist (operators groups)
@@ -220,16 +223,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                                 (+ position (length operator))))))
             (if (equal operator " if ")
                 (let* ((else-match
-                        (nl-llm-jinja--find-operator right '(" else ") nil)))
-                  (unless else-match
-                    (error "Jinja conditional expression has no else"))
-                  (list 'conditional
-                        (nl-llm-jinja--parse-expression
-                         (substring right 0 (cdr else-match)))
-                        (nl-llm-jinja--parse-expression left)
-                        (nl-llm-jinja--parse-expression
-                         (substring right (+ (cdr else-match)
-                                             (length (car else-match)))))))
+                        (nl-llm-jinja--find-operator right '(" else ") :first)))
+                  (if else-match
+                      (list 'conditional
+                            (nl-llm-jinja--parse-expression
+                             (substring right 0 (cdr else-match)))
+                            (nl-llm-jinja--parse-expression left)
+                            (nl-llm-jinja--parse-expression
+                             (substring right (+ (cdr else-match)
+                                                 (length (car else-match))))))
+                    (list 'select (nl-llm-jinja--parse-expression left)
+                          (nl-llm-jinja--parse-expression right))))
               (list 'binary (string-trim operator)
                     (nl-llm-jinja--parse-expression left)
                     (nl-llm-jinja--parse-expression right))))
@@ -1410,6 +1414,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 1 expression) vars))
          (nl-llm-jinja--eval (nth 2 expression) vars)
        (nl-llm-jinja--eval (nth 3 expression) vars)))
+    ('select
+     (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 2 expression) vars))
+         (nl-llm-jinja--eval (nth 1 expression) vars)
+       nl-llm-jinja--missing))
     ('tuple (vconcat (mapcar (lambda (item)
                                (nl-llm-jinja--eval item vars))
                              (cdr expression))))
@@ -1910,7 +1918,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'index 'unary 'conditional 'filters 'binary 'not 'test 'call 'method
+       ((or 'var 'literal 'index 'unary 'conditional 'select 'filters 'binary 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if
