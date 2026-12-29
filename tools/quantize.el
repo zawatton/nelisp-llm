@@ -630,6 +630,35 @@ Otherwise apply llama.cpp's token embedding rules for low-bit ftypes."
          ((member mode '("tq1_0" "tq2_0" "q2_0" "ptq1_0")) 'q4_K)
          (t type)))))
 
+(defun nl-llm-quantize-output-tensor-adjustment
+    (type ftype architecture &optional columns)
+  "Return b13726's automatic type for an OUTPUT tensor.
+TYPE is the ftype default; COLUMNS is `tensor->ne[0]' when known.
+This applies only when there is no explicit output-type pin.
+ARCHITECTURE accepts a symbol or string such as `falcon'."
+  (unless (and (nl-llm-ggml-type type)
+               (or (symbolp ftype) (stringp ftype))
+               (or (symbolp architecture) (stringp architecture) (null architecture))
+               (or (null columns) (and (integerp columns) (>= columns 0))))
+    (error "Invalid output tensor adjustment arguments"))
+  (let* ((mode (downcase (if (symbolp ftype) (symbol-name ftype) ftype)))
+         (arch (downcase (if (symbolp architecture)
+                             (symbol-name architecture)
+                           (or architecture ""))))
+         (descriptor (nl-llm-ggml-type type))
+         (type-name (intern (plist-get descriptor :name)))
+         (block (plist-get descriptor :block)))
+    (cond
+     ((string= mode "mxfp4_moe") 'q8_0)
+     ((or (string= arch "falcon")
+          (and columns (> block 1) (/= (% columns block) 0)))
+      'q8_0)
+     ((member mode '("iq2_xxs" "iq2_xs" "iq3_xxs" "iq1_s" "iq2_s"
+                     "iq2_m" "iq1_m"))
+      'q5_K)
+     ((eq type-name 'q8_0) 'q8_0)
+     (t 'q6_K))))
+
 (defun nl-llm-quantize-mxfp4-moe-adjustment (type ftype tensor-name)
   "Return b13726 MXFP4_MOE mix type for TENSOR-NAME.
 Expert tensors use `mxfp4'; other tensors use `q8_0'. Preserve TYPE for
@@ -1166,8 +1195,21 @@ that callback preserves DEFAULT outside the reference's output rules."
          (architecture (and architecture-name
                             (nl-llm-quantize-architecture-mix-function context))))
     (lambda (default tensor-name category)
-      (let* ((type (if base (funcall base default tensor-name category) default))
-             (type (funcall output type tensor-name category))
+      (let* ((output-or-tied
+              (or (eq category 'output)
+                  (and (eq category 'token_embd)
+                       (plist-get context :tied-embeddings))))
+             (type
+              (cond
+               (output-or-tied
+                (nl-llm-quantize-output-tensor-adjustment
+                 default name architecture-name (plist-get context :columns)))
+               ((eq category 'token_embd)
+                (nl-llm-quantize-token-embedding-adjustment default name))
+               (base (funcall base default tensor-name category))
+               (t default)))
+             (type (if output-or-tied type
+                     (funcall output type tensor-name category)))
              (type (if floor (funcall floor type tensor-name category) type)))
         (if architecture
             (funcall architecture type tensor-name category)
@@ -1185,21 +1227,37 @@ that callback preserves DEFAULT outside the reference's output rules."
 CATEGORY is `token_embd', `output', or another category symbol. OVERRIDES
 is an ordered tensor type regex list. OPTIONS is a plist supporting
 :target-active, :target-bpw, :target-size, :allows-quantization, :pure,
-:token-embedding-type, :output-tensor-type, :columns, :ftype, and
-:mix-context. MIX-FUNCTION, when supplied, takes precedence over the callback
-built from OPTIONS. A callback receives default type, tensor name, and
-category when automatic mix adjustment is enabled."
+:token-embedding-type, :output-tensor-type, :columns, :ftype,
+:mix-context, and :tied-embeddings. MIX-FUNCTION, when supplied, takes
+precedence over the callback built from OPTIONS. A callback receives default
+type, tensor name, and category when automatic mix adjustment is enabled."
   (let* ((allows (if (plist-member options :allows-quantization)
                      (plist-get options :allows-quantization) t))
          (token-type (plist-get options :token-embedding-type))
          (output-type (plist-get options :output-tensor-type))
          (target-bpw (plist-get options :target-bpw))
          (target-size (plist-get options :target-size))
+         (columns (plist-get options :columns))
+         (tied-embeddings
+          (if (plist-member options :tied-embeddings)
+              (plist-get options :tied-embeddings)
+            (plist-get (plist-get options :mix-context) :tied-embeddings)))
          (target-active (or (plist-get options :target-active)
                             (and (numberp target-bpw) (/= target-bpw -1.0))
                             (and (numberp target-size) (/= target-size -1))))
          (ftype (plist-get options :ftype))
-         (mix-context (plist-get options :mix-context))
+         (mix-context (copy-sequence (plist-get options :mix-context)))
+         (_context-columns (when (plist-member options :columns)
+                             (setq mix-context
+                                   (plist-put mix-context :columns columns))))
+         (_context-tied (when (plist-member options :tied-embeddings)
+                          (setq mix-context
+                                (plist-put mix-context :tied-embeddings
+                                           tied-embeddings))))
+         (_context-ftype (when ftype
+                           (setq mix-context (plist-put mix-context :ftype ftype))))
+         (_context-source-type (setq mix-context
+                                     (plist-put mix-context :source-type source-type)))
          (effective-mix (or mix-function
                             (and ftype (not target-active) allows
                                  (not (plist-get options :pure))
@@ -1212,15 +1270,17 @@ category when automatic mix adjustment is enabled."
     (cond
      ((or target-active (not allows)) source-type)
      ((and (eq category 'token_embd) token-type (not named-layer)) token-type)
-     ((and (eq category 'output) output-type) output-type)
+     ((and output-type
+           (or (eq category 'output)
+               (and (eq category 'token_embd) tied-embeddings)))
+      output-type)
      (t
       (let* ((quantized (memq default-type nl-llm-quantize--quantized-types))
              (chosen (cond
                       ((and quantized manual) manual)
                       ((and quantized (not (plist-get options :pure)) effective-mix)
                        (funcall effective-mix default-type tensor-name category))
-                      (t default-type)))
-             (columns (plist-get options :columns)))
+                      (t default-type))))
         (if (and quantized columns)
             (nl-llm-quantize-compatible-type-for chosen columns)
           chosen))))))

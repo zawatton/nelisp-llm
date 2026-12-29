@@ -86,7 +86,8 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-low-iq-mix-") as directory:
         "                    \"weight\" category 'f32 (if (eq type 'iq2_m) 'q2_K type) nil\n"
         "                    (list :ftype type :mix-context context))))\n"
         "    (unless (eq actual (nth 6 case)) (error \"low-IQ mix mismatch: %S got=%S\" case actual))\n"
-        "    (unless (eq resolved (nth 6 case)) (error \"low-IQ resolver mismatch: %S got=%S\" case resolved))))\n"
+        "    (unless (memq category '(token_embd output))\n"
+        "      (unless (eq resolved (nth 6 case)) (error \"low-IQ resolver mismatch: %S got=%S\" case resolved)))))\n"
         f'(princ "low-IQ mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (

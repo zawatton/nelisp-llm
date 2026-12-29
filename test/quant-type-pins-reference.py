@@ -41,6 +41,8 @@ cases = [
      "'((\"token_embd\\.weight\" . q5_0))", "'(:target-size 1024 :token-embedding-type q8_0)", "bf16"),
     ("unset target sentinels preserve output pin", '"output.weight"', "output", "f16", "q4_K",
      "nil", "'(:target-bpw -1.0 :target-size -1 :output-tensor-type q8_0)", "q8_0"),
+    ("tied token follows output type pin", '"token_embd.weight"', "token_embd", "f16", "q4_K",
+     "nil", "'(:tied-embeddings t :output-tensor-type q8_0)", "q8_0"),
     ("unquantizable tensor retains source", '"position_embd.weight"', "other", "f32", "q4_K",
      "nil", "'(:allows-quantization nil)", "f32"),
     ("block fallback applied after mix", '"blk.0.attn_q.weight"', "attention", "f16", "q4_K",
@@ -56,7 +58,7 @@ for label, tensor, category, source, default, overrides, options, expected in ca
 forms.extend([
     "(unless (eq (nl-llm-quantize-resolve-tensor-type \"attn_q.weight\" 'attention 'f16 'q4_K nil '(:target-active t :ftype 7)) 'f16) (error \"target mode skips unused ftype\"))",
     "(unless (eq (nl-llm-quantize-resolve-tensor-type \"attn_q.weight\" 'attention 'f16 'q4_K nil '(:pure t :ftype 7)) 'q4_K) (error \"pure mode skips unused ftype\"))",
-    '(princ "tensor pin precedence PASS cases=15; reference type_flags=20 assertions\\n")',
+    '(princ "tensor pin precedence PASS cases=16; reference type_flags=20 assertions\\n")',
 ])
 
 with tempfile.TemporaryDirectory(prefix="nl-quant-pins-") as directory:

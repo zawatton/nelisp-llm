@@ -95,8 +95,9 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-iq3xxs-") as directory:
         "                    (list :ftype 'iq3_xxs :mix-context context))))\n"
         "    (unless (eq actual (nth 7 case))\n"
         "      (error \"IQ3_XXS adjustment mismatch: %S got=%S\" case actual))\n"
-        "    (unless (eq resolved (nth 7 case))\n"
-        "      (error \"IQ3_XXS resolver mismatch: %S got=%S\" case resolved))))\n"
+        "    (unless (memq category '(token_embd output))\n"
+        "      (unless (eq resolved (nth 7 case))\n"
+        "        (error \"IQ3_XXS resolver mismatch: %S got=%S\" case resolved)))))\n"
         f'(princ "IQ3_XXS mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (

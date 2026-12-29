@@ -98,8 +98,13 @@ that adapter.
   callback; pure mode skips the callback; shape fallback runs last. Resolver
   options `:ftype` and `:mix-context` construct the family callback, while an
   explicitly supplied callback keeps precedence. Unused ftype metadata is
-  skipped in target and pure modes. Fifteen Lisp cases pass on both runtimes
-  alongside b13726 `type_flags` (20 assertions).
+  skipped in target and pure modes. Automatic token embedding, output, and
+  tied-embedding choices now use the same option path; `:columns` and
+  `:tied-embeddings` join the mix context before shape fallback. A tied token
+  uses the explicit output-type pin unless an earlier token pin applies.
+  Sixteen pin
+  cases and the type/ftype matrices pass on both runtimes alongside b13726
+  `type_flags` (20 assertions).
 - The b13726 automatic-mix layer predicate is ported as
   `nl-llm-quantize-use-more-bits-p`. A test extracts the exact lambda from
   `llama-quant.cpp`, compiles it as a reference helper, and compares all
@@ -743,7 +748,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | b13726 `test-quantize-target` baseline | pass, 32 test groups / 228 assertions |
 | Tensor-type-file parsing acceptance, 16 valid/malformed and whitespace cases (including form-feed and vertical-tab separators) | pass on Emacs and NeLisp against b13726 `llama-quantize` |
 | `--target-bpw`, `--target-size`, and `--target-scoring` parsing, option interactions, and `get_ftype` selection, 1,404 edge/random inputs | pass on Emacs and NeLisp against b13726 |
-| Model-dependent automatic quantization mixes and full tensor category selection | not implemented |
+| Mix-context assembly from a loaded model and quantize CLI integration | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -752,7 +757,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q2_K, Q4_K, Q5_K imatrix encoding, six seeds / 30 varied cases per type | exact bytes on Emacs and NeLisp |
 | Q6_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
-| Pin, override, pure, target-sizing, sentinel, ftype-option, and fallback precedence | 15 Lisp cases and b13726 `type_flags` pass |
+| Pin, override, pure, target-sizing, sentinel, ftype-option, tied-token, and fallback precedence | 16 Lisp cases and b13726 `type_flags` pass |
 | Automatic-mix `use_more_bits` layer predicate | exact boolean results for 32,896 pairs on Emacs and NeLisp |
 | Tensor category precedence, expert predicate, and attention-v grouping | exact results for 1,034 names on Emacs and NeLisp |
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture rules plus resolver callback | exact direct results for 11,880 reference cases and exact resolver dispatch for quantized candidates on Emacs and NeLisp |
@@ -764,6 +769,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | RAON1 Mini quantization floor and resolver callback | exact direct results for 19,317 cases and resolver results for eligible quantized candidates on Emacs and NeLisp |
 | Attention-output ftype mix | exact results for 8,216 cases on Emacs and NeLisp |
 | Attention-output ftype mix through resolver | exact resolver results for quantized candidates across the same 8,216 b13726 cases on Emacs and NeLisp |
+| Token, output, and tied-embedding ftype selection, all quantized defaults × 40 registered ftypes × Falcon flag × five widths | exact direct and resolver results for 11,200 input combinations on Emacs and NeLisp |
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
 | Tensor quantization eligibility | exact results for 5,576 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 35,788 cases per path on Emacs and NeLisp |

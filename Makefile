@@ -644,6 +644,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-architecture-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-allows-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-token-embedding-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-output-tensor-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-mxfp4-moe-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-q5-0-imatrix-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xs-mix-reference.py
@@ -710,6 +711,7 @@ test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-architecture-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-allows-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-token-embedding-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-output-tensor-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-mxfp4-moe-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-q5-0-imatrix-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xs-mix-reference.py
