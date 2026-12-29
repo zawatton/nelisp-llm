@@ -131,6 +131,20 @@ int main(int argc, char ** argv) {
     } else if (mode.rfind("dist:", 0) == 0) {
         const uint32_t seed = (uint32_t) std::stoul(mode.substr(5));
         llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
+    } else if (mode.rfind("chain:", 0) == 0) {
+        const uint32_t seed = (uint32_t) std::stoul(mode.substr(6));
+        const int variant = seed % 4;
+        const int top_k[] = {2, 3, 4, 99};
+        const float typical[] = {0.7f, 1.0f, 0.8f, 0.9f};
+        const float top_p[] = {0.7f, 0.85f, 0.95f, 0.8f};
+        const float min_p[] = {0.05f, 0.1f, 0.01f, 0.2f};
+        const float temp[] = {0.7f, 0.8f, 0.6f, 1.2f};
+        llama_sampler_chain_add(chain, llama_sampler_init_top_k(top_k[variant]));
+        llama_sampler_chain_add(chain, llama_sampler_init_typical(typical[variant], 1));
+        llama_sampler_chain_add(chain, llama_sampler_init_top_p(top_p[variant], 1));
+        llama_sampler_chain_add(chain, llama_sampler_init_min_p(min_p[variant], 1));
+        llama_sampler_chain_add(chain, llama_sampler_init_temp(temp[variant]));
+        llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
     } else if (mode.rfind("default:", 0) == 0) {
         const uint32_t seed = (uint32_t) std::stoul(mode.substr(8));
         llama_sampler_chain_add(chain, llama_sampler_init_penalties(

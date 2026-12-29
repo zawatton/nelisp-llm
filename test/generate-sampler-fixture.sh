@@ -106,6 +106,20 @@ for seed in $(seq 0 999); do
   expected=$("$tmp" "$mode" "$logits")
   printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
 done
+for seed in $(seq 0 999); do
+  values=""
+  for token in 0 1 2 3 4 5 6; do
+    value=$(( (seed * 1103515245 + token * 1664525 + token * token * 22695477 + 12345) % 2001 - 1000 ))
+    while case ",$values," in *",$value,"*) true;; *) false;; esac; do
+      value=$((value + 1))
+    done
+    values="${values:+$values,}$value"
+  done
+  logits="$values"
+  mode="chain:$seed"
+  expected=$("$tmp" "$mode" "$logits")
+  printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
+done
 for seed in $(seq 0 99); do
   a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))
   b=$(( (seed * 1664525 + 1013904223) % 2001 - 1000 ))

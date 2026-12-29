@@ -7,6 +7,7 @@
 (defvar sampler-test-dyn-count 0)
 (defvar sampler-test-adaptive-count 0)
 (defvar sampler-test-mirostat-count 0)
+(defvar sampler-test-chain-count 0)
 (defun sampler-test-check (name ok &optional extra)
   (unless ok (setq sampler-test-failures (1+ sampler-test-failures)))
   (princ (format "%-42s %s  %s\n" name (if ok "PASS" "FAIL") (or extra ""))))
@@ -87,6 +88,9 @@
              (reasoning-case (member mode '("reasoning-basic" "reasoning-count"
                                             "reasoning-end")))
              (penalty-case (member mode '("penalty-off" "penalty-active")))
+             (chain-fields (and (string-prefix-p "chain:" mode) (split-string mode ":")))
+             (chain-seed (and chain-fields (string-to-number (nth 1 chain-fields))))
+             (chain-variant (and chain-seed (% chain-seed 4)))
              (samplers (cond (infill-fields "top-k; infill; greedy")
                              (default-fields (plist-get nl-llm-sampler--defaults :samplers))
                              ((string= mode "mirostat-mask") "mirostat")
@@ -95,6 +99,7 @@
                              (top-k "top-k; greedy")
                              (dry-case "dry; greedy")
                              ((string-prefix-p "dist:" mode) "dist")
+                             (chain-fields "top-k; typical; top-p; min-p; temp; dist")
                              ((string-prefix-p "dyn:" mode) "temp-ext; dist")
                              ((string-prefix-p "adaptive:" mode) "adaptive-p")
                              ((string-prefix-p "mirostat:" mode) "mirostat")
@@ -160,6 +165,13 @@
                              (when top-k (list :top-k top-k))
                              (when (string-prefix-p "dist:" mode)
                                (list :seed (string-to-number (substring mode 5))))
+                             (when chain-fields
+                               (list :seed chain-seed :top-k (aref [2 3 4 99] chain-variant)
+                                     :typical-p (aref [0.7 1.0 0.8 0.9] chain-variant)
+                                     :top-p (aref [0.7 0.85 0.95 0.8] chain-variant)
+                                     :min-p (aref [0.05 0.1 0.01 0.2] chain-variant)
+                                     :min-keep 1
+                                     :temperature (aref [0.7 0.8 0.6 1.2] chain-variant)))
                              (when dyn-fields
                                (list :temperature (string-to-number (nth 1 dyn-fields))
                                      :dynamic-temperature-range (string-to-number (nth 2 dyn-fields))
@@ -229,14 +241,15 @@
                            (if (string-empty-p (nth 2 columns)) nil
                              (mapcar #'string-to-number (split-string (nth 2 columns) ",")))
                          (string-to-number (nth 2 columns)))))
-          (let ((ok (cond ((or adaptive-fields mirostat-fields) (equal actual expected))
+          (let ((ok (cond ((or adaptive-fields mirostat-fields chain-fields) (equal actual expected))
                           (support-p (equal (sort actual #'<) (sort expected #'<)))
                           (t (= actual expected)))))
-          (if (or (string-prefix-p "dist:" mode) dyn-fields adaptive-fields mirostat-fields)
+          (if (or (string-prefix-p "dist:" mode) dyn-fields adaptive-fields mirostat-fields chain-fields)
               (progn
                 (cond (dyn-fields (setq sampler-test-dyn-count (1+ sampler-test-dyn-count)))
                       (adaptive-fields (setq sampler-test-adaptive-count (1+ sampler-test-adaptive-count)))
                       (mirostat-fields (setq sampler-test-mirostat-count (1+ sampler-test-mirostat-count)))
+                      (chain-fields (setq sampler-test-chain-count (1+ sampler-test-chain-count)))
                       (t (setq sampler-test-dist-count (1+ sampler-test-dist-count))))
                 (unless ok (sampler-test-check (format "b13726 %s %s" mode (nth 1 columns)) nil
                                                (format "got %S expected %S" actual expected))))
@@ -250,6 +263,8 @@
                sampler-test-adaptive-count))
 (princ (format "b13726 mirostat cases: %d; seeds: 0..99; 8 tokens each\n"
                sampler-test-mirostat-count))
+(princ (format "b13726 full-chain cases: %d; seeds: 0..999; varied filters\n"
+               sampler-test-chain-count))
 
 (when (> sampler-test-failures 0) (error "%d sampler checks failed" sampler-test-failures))
 (princ "sampler checks complete\n")
