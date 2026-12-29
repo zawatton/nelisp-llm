@@ -93,6 +93,11 @@ retained.
 including quoted CSV fields, repeated entries, malformed pairs, NaN, hex
 floats, trailing suffixes, and float overflow/underflow. All cases matched.
 The five-seed run took about 4 seconds on Emacs and 24 seconds on NeLisp here.
+`--device` and `--spec-draft-device` retain b13726's resolved device order as
+names and a trailing `nil` for the null backend handle; `none` maps to `(nil)`.
+`--mmproj-device` maps to its `mmproj_use_gpu` boolean, with `none` false, and
+rejects multiple devices as the source handler does. Backend pointers cannot
+be represented by plain Lisp values; the parser preserves their names.
 Priority ranges are read from their handlers and the `ggml_sched_priority`
 enum in `ggml.h`: `--prio` accepts `-1..3`, while the batch and draft forms
 accept `0..3`. Single-sided nonnegative checks are generated from handlers

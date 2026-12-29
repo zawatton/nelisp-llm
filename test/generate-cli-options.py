@@ -231,6 +231,13 @@ def reference_value_transforms():
         if "params.system_prompt = read_file(value)" in block:
             for name in names:
                 result[name] = "system-prompt-file"
+        elif ("params.devices = parse_device_list(value)" in block or
+              "params.speculative.draft.devices = parse_device_list(value)" in block):
+            for name in names:
+                result[name] = "device-list"
+        elif "params.mmproj_device  = devices.front()" in block:
+            for name in names:
+                result[name] = "mmproj-device"
         elif re.search(r"params\.lora_adapters\.push_back\(\{\s*parts\[0\],\s*std::stof\(parts\[1\]\)", block):
             for name in names:
                 result[name] = "scaled-lora"
@@ -796,9 +803,14 @@ def main():
                           bias-text label))))
         (vector token (if (= sign ?-) (- bias) bias))))))
 
-(defun nl-llm-args--scaled-vector-values (text label kind)
-  "Parse adapter/vector CSV TEXT like b13726 for transformation KIND."
-  (mapcar
+(defun nl-llm-args--handler-values (text label kind)
+  "Parse TEXT as the b13726 handler value transformation KIND."
+  (cond
+   ((equal kind "device-list")
+    (if (equal text "none") '(nil)
+      (append (nl-llm-args--csv-fields text) '(nil))))
+   ((equal kind "mmproj-device") (not (equal text "none")))
+   (t (mapcar
    (lambda (item)
      (cond
       ((equal kind "lora-list") (vector item 1.0))
@@ -813,7 +825,7 @@ def main():
            (if (equal kind "scaled-lora")
                (vector (car parts) scale)
              (vector scale (car parts))))))))
-   (nl-llm-args--csv-fields text)))
+   (nl-llm-args--csv-fields text)))))
 
 (defun nl-llm-args--kv-override-valid-p (item)
   "Return whether ITEM follows b13726 string_parse_kv_override syntax."
@@ -841,6 +853,10 @@ def main():
                                   (cl-every (lambda (item) (member item allowed))
                                             items)))))))
       (user-error "Invalid device list for %s: %s" label value))
+    (when (and (equal (plist-get row :value-transform) "mmproj-device")
+               (not (equal value "none"))
+               (/= (length (nl-llm-args--csv-fields value)) 1))
+      (user-error "Only one device is allowed for %s: %s" label value))
     (when (and (equal validator "tensor-buffer")
                (not (and (not (string-empty-p value))
                          (cl-every
@@ -935,8 +951,9 @@ def main():
         (nl-llm-args--token-bias-value validated label))
        ((member (plist-get row :value-transform)
                 '("scaled-lora" "scaled-control-vector"
-                  "lora-list" "control-vector-list"))
-        (nl-llm-args--scaled-vector-values
+                  "lora-list" "control-vector-list"
+                  "device-list" "mmproj-device"))
+        (nl-llm-args--handler-values
          validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")
         (with-temp-buffer

@@ -584,6 +584,32 @@
         '(:lora_adapters (["a" 1.5] ["b" 2.0])
           :control_vectors ([-0.25 "c"]))))
 (nl-llm-cli-test--check
+ "device list parser preserves reference none sentinels"
+ (equal (nl-llm-args-parse
+         '("--device" "none" "--spec-draft-device" "none"
+           "--mmproj-device" "none"))
+        '(:devices (nil) :speculative_draft_devices (nil)
+          :mmproj_use_gpu nil)))
+(nl-llm-cli-test--check
+ "multimodal projector rejects multiple resolved devices"
+ (condition-case nil
+     (progn
+       (nl-llm-args--validate-value
+        '(:validator "device-list" :allowed-values ("GPU")
+          :value-transform "mmproj-device") "GPU,GPU" "--mmproj-device")
+       nil)
+   (error t)))
+(nl-llm-cli-test--check
+ "device handler keeps names in order before null sentinel"
+ (equal (nl-llm-args--handler-values "GPU,ACCEL" "--device" "device-list")
+        '("GPU" "ACCEL" nil)))
+(nl-llm-cli-test--check
+ "multimodal projector enables GPU for one resolved device"
+ (equal (nl-llm-args--validate-value
+         '(:validator "device-list" :allowed-values ("GPU")
+           :value-transform "mmproj-device") "GPU" "--mmproj-device")
+        t))
+(nl-llm-cli-test--check
  "unscaled adapter handlers supply reference default scales"
  (equal (nl-llm-args-parse
          '("--lora" "a,b" "--control-vector" "x,y"))
@@ -598,4 +624,4 @@
           :control_vectors ([4.0 "x"] [5.0 "y"] [6.0 "z"]))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=38 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=42 failures=%d\n" nl-llm-cli-test--failures))
