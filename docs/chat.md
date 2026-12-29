@@ -20,7 +20,7 @@ program's output bytes rather than the terminal display.
 | Expressions | Partial | Variables, paths, indexes, literals, boolean operators, comparisons, arithmetic, and `~` concatenation work; calls, tuples, list/dict literals, slices, and Jinja tests remain open |
 | Statements and control flow | Partial | Nested `if`/`else`, simple `for` loops, and `loop.index`, `index0`, `first`, `last`, and `length` work; `elif`, loop `else`, reverse metadata, assignments, blocks, macros, and namespaces remain open |
 | Filters, tests, functions, errors | Partial | `upper`, `lower`, `trim`, `length`, `default`, `join`, and default `tojson` work; other filter arguments/options, remaining filters/tests/functions, exception text, `raise_exception`, and `strftime_now` remain open |
-| Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, tools, kwargs, BOS/EOS, and generation-prompt options; the 55 built-in names match, but built-in rendering and tool-call normalization remain open. Assistant prefill is passed through for continuation. |
+| Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, tools, kwargs, BOS/EOS, and generation-prompt options; the 54 built-in names match, but built-in rendering and tool-call normalization remain open. Assistant prefill is passed through for continuation. |
 | Whitespace and JSON | Partial | Final newline normalization and default `tojson` separators match; trim markers, whitespace options, and `tojson` options remain open |
 | Runtime parity and performance | Partial | 62 hand cases and 1,000 seeded cases pass on both runtimes; all 89 model templates still fail local compilation |
 
