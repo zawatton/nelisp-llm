@@ -12,6 +12,8 @@
 
 (defconst nl-llm-jinja--missing (make-symbol "nl-llm-jinja-missing"))
 (defconst nl-llm-jinja--not-handled (make-symbol "nl-llm-jinja-not-handled"))
+(defvar nl-llm-jinja--loop-control nil)
+(defvar nl-llm-jinja--loop-depth 0)
 
 (defun nl-llm-jinja--find-operator (expression operators &optional direction)
   "Find a top-level operator in EXPRESSION from OPERATORS.
@@ -609,6 +611,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                 (error "Jinja generation block has no endgeneration"))
               (setq nodes (append (reverse (car body-result)) nodes)
                     index (1+ (nth 1 body-result)))))
+           ((member tag '("break" "continue"))
+            (push (list (intern tag)) nodes)
+            (setq index (1+ index)))
            ((equal tag "macro")
             (unless (string-match
                      "\\`macro[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))[[:space:]]*\\'"
@@ -1935,15 +1940,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   "Render compiled NODES in VARS."
   (mapconcat
    (lambda (node)
-     (pcase (car node)
+     (if nl-llm-jinja--loop-control
+         ""
+       (pcase (car node)
        ('text (cdr node))
        ((or 'var 'literal 'index 'member 'unary 'conditional 'select 'filters 'binary 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if
-        (nl-llm-jinja--render-nodes
-         (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 1 node) vars))
-             (nth 2 node) (nth 3 node)) vars))
+        (let ((output
+               (nl-llm-jinja--render-nodes
+                (if (nl-llm-jinja--truthy-p
+                     (nl-llm-jinja--eval (nth 1 node) vars))
+                    (nth 2 node) (nth 3 node)) vars)))
+          (if nl-llm-jinja--loop-control "" output)))
        ('filter-block
         (let* ((spec (nth 1 node))
                (arguments (nl-llm-jinja--eval-call-arguments
@@ -1956,6 +1966,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (nl-llm-jinja--bind
                vars (nth 1 node)
                (list 'nl-llm-jinja-macro (nth 2 node) (nth 3 node) vars)))
+        "")
+       ('break
+        (unless (> nl-llm-jinja--loop-depth 0)
+          (error "Jinja break outside loop"))
+        (setq nl-llm-jinja--loop-control 'break)
+        "")
+       ('continue
+        (unless (> nl-llm-jinja--loop-depth 0)
+          (error "Jinja continue outside loop"))
+        (setq nl-llm-jinja--loop-control 'continue)
         "")
        ('set
         (let* ((path (nth 1 node))
@@ -1988,31 +2008,37 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                   source-sequence)))
           (if (null sequence)
               (nl-llm-jinja--render-nodes (nth 4 node) vars)
-            (let ((length (length sequence)))
-              (mapconcat
-               #'identity
-               (cl-loop for item in sequence
-                      for index from 0
-                      collect
-                      (let* ((loop-info
-                              `(("index" . ,(1+ index))
-                                ("index0" . ,index)
-                                ("first" . ,(if (= index 0) t :false))
-                                ("last" . ,(if (= index (1- length)) t :false))
-                                ("length" . ,length)
-                                ("revindex" . ,(- length index))
-                                ("revindex0" . ,(- length index 1))
-                                ("previtem" . ,(if (= index 0)
-                                                   nl-llm-jinja--missing
-                                                 (nth (1- index) sequence)))
-                                ("nextitem" . ,(if (= index (1- length))
-                                                   nl-llm-jinja--missing
-                                                 (nth (1+ index) sequence)))) )
-                             (local (nl-llm-jinja--bind-loop-target vars (nth 1 node) item)))
-                        (nl-llm-jinja--render-nodes
-                         (nth 3 node) (nl-llm-jinja--bind local "loop" loop-info))))
-               "")))))
-       (_ (error "Invalid compiled Jinja node"))))
+            (let ((length (length sequence)) (index 0) (parts nil))
+              (catch 'nl-llm-jinja--loop-break
+                (dolist (item sequence)
+                  (let* ((loop-info
+                          `(("index" . ,(1+ index))
+                            ("index0" . ,index)
+                            ("first" . ,(if (= index 0) t :false))
+                            ("last" . ,(if (= index (1- length)) t :false))
+                            ("length" . ,length)
+                            ("revindex" . ,(- length index))
+                            ("revindex0" . ,(- length index 1))
+                            ("previtem" . ,(if (= index 0)
+                                               nl-llm-jinja--missing
+                                             (nth (1- index) sequence)))
+                            ("nextitem" . ,(if (= index (1- length))
+                                               nl-llm-jinja--missing
+                                             (nth (1+ index) sequence)))) )
+                         (local (nl-llm-jinja--bind-loop-target
+                                 vars (nth 1 node) item))
+                         (nl-llm-jinja--loop-control nil)
+                         (nl-llm-jinja--loop-depth (1+ nl-llm-jinja--loop-depth))
+                         (output
+                          (nl-llm-jinja--render-nodes
+                           (nth 3 node)
+                           (nl-llm-jinja--bind local "loop" loop-info))))
+                    (push output parts)
+                    (when (eq nl-llm-jinja--loop-control 'break)
+                      (throw 'nl-llm-jinja--loop-break nil)))
+                  (setq index (1+ index))))
+              (mapconcat #'identity (nreverse parts) "")))))
+       (_ (error "Invalid compiled Jinja node")))))
    nodes ""))
 
 (defun nl-llm-jinja--string (value)
