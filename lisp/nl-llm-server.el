@@ -122,7 +122,7 @@
                       :stop (vconcat (or (plist-get params :stop) nil))
                       :max_tokens (or (plist-get params :n_predict) 128)
                       :n_predict (or (plist-get params :n_predict) 128)
-                      :n_keep 0 :n_discard 0 :ignore_eos nil
+                      :n_keep 0 :n_discard 0 :ignore_eos (and (plist-get params :ignore_eos) t)
                       :stream (and (plist-get params :stream) t)
                       :logit_bias [] :n_probs (or (plist-get params :n_probs) 0)
                       :min_keep 0 :grammar (or (plist-get params :grammar) "")

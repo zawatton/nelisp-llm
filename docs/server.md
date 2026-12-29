@@ -41,7 +41,9 @@ the generated test model, including all captured metadata fields.
 `/tokenize` and `/detokenize` match the b13726 test vocabulary for the small
 captured cases and the random suite below. `/completion` matches the complete
 reference response for a zero-token request, including the normalized default
-generation settings and zero timing fields (`server-completion-zero.json`).
+generation settings and zero timing fields (`server-completion-zero.json`). A second exact zero-token
+fixture covers seed, stop, top-k, top-p, min-p, n_probs, and ignore_eos options. A second exact zero-token
+fixture covers seed, stop, top-k, top-p, min-p, n_probs, and ignore_eos options.
 The backend timing contract supplies the values for requests that generate
 tokens; no tolerance is used in this fixture comparison.
 Completion endpoints do not yet implement non-empty generation parity, stop sequences, `n`, logprobs,
