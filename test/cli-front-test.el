@@ -719,6 +719,12 @@
                            (setq encoded file)
                            '(:fixture-image t))))
         (setq backend
+              (plist-put backend :encode-audio
+                         (lambda (_file) '(:fixture-audio t))))
+        (setq backend
+              (plist-put backend :encode-video
+                         (lambda (_file) '(:fixture-video t))))
+        (setq backend
               (plist-put backend :render
                          (lambda (messages)
                            (setq observed messages)
@@ -726,6 +732,8 @@
         (let ((session (nl-llm-cli-session-new backend)))
           (nl-llm-cli--command session (concat "/image " path)
                                (lambda (text) (setq output text)))
+          (nl-llm-cli--command session (concat "/audio " path) #'ignore)
+          (nl-llm-cli--command session (concat "/video " path) #'ignore)
           (nl-llm-cli-session-turn session "describe")
           (let ((user (car (last observed))))
             (nl-llm-cli-front--check "image command delegates to fake encoder hook"
@@ -736,6 +744,10 @@
                                           (equal (plist-get (car (plist-get user :media))
                                                             :encoded)
                                                  '(:fixture-image t))
+                                          (equal (mapcar (lambda (media)
+                                                           (plist-get media :type))
+                                                         (plist-get user :media))
+                                                 '("image" "audio" "video"))
                                           (null (nl-llm-cli-session-pending-media
                                                  session)))))))
     (delete-file path)))

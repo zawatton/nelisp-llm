@@ -231,9 +231,8 @@ CALLBACK, when non-nil, receives each generated token id."
                           (list (append (list :role "user" :content user)
                                         (and (nl-llm-cli-session-pending-media session)
                                              (list :media
-                                                   (nreverse
-                                                    (nl-llm-cli-session-pending-media
-                                                     session))))))))
+                                                   (nl-llm-cli-session-pending-media
+                                                    session)))))))
          (prompt (nl-llm-cli--call backend :render history))
          (prompt-ids (nl-llm-cli--call backend :tokenize prompt))
          (marker-value (plist-get options :reverse-prompt))
