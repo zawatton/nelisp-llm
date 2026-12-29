@@ -10,7 +10,7 @@
 (require 'ucs-normalize)
 
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
-  model pre pieces scores attrs ids merges byte-ids eog special special-ids
+  model pre pieces scores attrs ids merges byte-ids eog special special-trie special-ids
   trie add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
   byte-symbols symbol-bytes)
 
@@ -48,6 +48,22 @@
                 (puthash c child node))
               (setq node child)))
           (puthash :id id node))))
+    root))
+
+(defun nl-llm-vocab--build-special-trie (special)
+  "Build a spelling trie from SPECIAL, an equal-tested spelling to ID table."
+  (let ((root (make-hash-table :test 'eql)))
+    (maphash
+     (lambda (text id)
+       (let ((node root))
+         (dotimes (i (length text))
+           (let* ((char (aref text i)) (child (gethash char node)))
+             (unless child
+               (setq child (make-hash-table :test 'eql))
+               (puthash char child node))
+             (setq node child)))
+         (puthash :id id node)))
+     special)
     root))
 
 (defun nl-llm-vocab--rwkv-unescape (text)
@@ -204,6 +220,7 @@
       (nl-llm-vocab--make
        :model model :pre pre :pieces pieces :scores scores :attrs attrs
        :ids ids :merges merges :byte-ids byte-ids :eog eog :special special
+       :special-trie (nl-llm-vocab--build-special-trie special)
        :special-ids special-ids
        :trie (cond ((equal model "bert") (nl-llm-vocab--build-trie pieces))
                    ((equal model "t5") (nl-llm-vocab--build-ugm-trie pieces attrs))
@@ -289,13 +306,11 @@
 
 (defun nl-llm-vocab--special-at (v text pos)
   "Return (END . ID) for the longest special token at POS, or nil."
-  (let ((best nil))
-    (maphash (lambda (s id)
-               (when (and (<= (+ pos (length s)) (length text))
-                          (equal s (substring text pos (+ pos (length s)))))
-                 (when (or (null best) (> (length s) (- (car best) pos)))
-                   (setq best (cons (+ pos (length s)) id)))))
-             (nl-llm-vocab-special v))
+  (let ((node (nl-llm-vocab-special-trie v)) (i pos) (n (length text)) best)
+    (while (and node (< i n) (setq node (gethash (aref text i) node)))
+      (setq i (1+ i))
+      (let ((id (gethash :id node)))
+        (when id (setq best (cons i id)))))
     best))
 
 (defun nl-llm-vocab--word-chunks (text)

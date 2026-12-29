@@ -9,8 +9,9 @@ a small metadata-only GGUF reader until the project reader is available.
 
 ## Decision
 
-Tokenizer metadata is indexed once at vocabulary construction.  Encoding does
-not scan the vocabulary to find pieces or merges.  The implementation keeps
+Tokenizer metadata is indexed once at vocabulary construction. Encoding does
+not scan the vocabulary to find pieces or merges; special token spellings use
+a trie so parsing follows the matched input prefix. The implementation keeps
 token bytes unibyte and builds the GPT-2 byte-to-Unicode map for the byte-level
 BPE families.  Generated Unicode tables keep character classification stable
 between Emacs and NeLisp.  New runtime code is limited to the two requested
@@ -138,7 +139,7 @@ were produced by GNU Emacs 31.1.
 
 | Case | Input code points | Reference IDs | Lisp IDs | Match |
 |---|---|---|---|---|
-| edge-00 | `—` | `[]` | `[]` | yes |
+| edge-00 | `∅` (empty input) | `[]` | `[]` | yes |
 | edge-01 | `U+0061` | `[64]` | `[64]` | yes |
 | edge-02 | `U+0041` | `[32]` | `[32]` | yes |
 | edge-03 | `U+0030` | `[15]` | `[15]` | yes |
