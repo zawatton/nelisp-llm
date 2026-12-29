@@ -146,7 +146,9 @@ before path selection. The fixture is 206,701 bytes. `make test-sampler` and
 `make test-sampler-nelisp` pass all fixture and
 random checks, including 1,000 dist seeds, 200 dynamic-temperature cases, 200
 adaptive-p cases, and 200 Mirostat cases. No differential mismatch remains in
-the tested matrix.
+the checked-in matrix. An additional holdout run generated seeds 1200–2199
+across the same five logit shapes and twelve chain orders; both runtimes passed
+all 1,000 holdout cases. The holdout rows were discarded after comparison.
 
 The sampler uses b13726 float32 softmax arithmetic, including underflow, and
 its exact candidate ordering for both the direct partial-sort and bucketed
