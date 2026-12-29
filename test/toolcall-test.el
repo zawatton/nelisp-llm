@@ -15,6 +15,11 @@
                           (1+ nl-llm-toolcall-test-failures)))
   (princ (format "%-48s %s\n" name (if condition "PASS" "FAIL"))))
 
+(defun nl-llm-toolcall-test-node-count (nodes)
+  "Count NODES and their recursive children."
+  (cl-loop for node in nodes sum
+           (1+ (nl-llm-toolcall-test-node-count (plist-get node :children)))))
+
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
   (let* ((literal (nl-llm-peg-literal "abc"))
@@ -510,7 +515,9 @@
                                  (= (plist-get actual :end)
                                     (string-to-number (nth 3 fields)))
                                  (= (length nodes)
-                                    (string-to-number (nth 4 fields))))
+                                    (string-to-number (nth 4 fields)))
+                                 (= (nl-llm-toolcall-test-node-count nodes)
+                                    (string-to-number (nth 5 fields))))
                       (setq mismatches (1+ mismatches))))))
               (forward-line 1))))
         (nl-llm-toolcall-test-check

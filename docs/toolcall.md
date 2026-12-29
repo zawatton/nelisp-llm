@@ -69,7 +69,7 @@ than writing expected output by hand.
 | 24 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
 | 25 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
 | 26 | PEG JSON array with nested object | Pass | Match for complete JSON values |
-| 27 | PEG incomplete JSON object prefix | Pass | Partial: a repaired `json-value` root with decoded value is exposed; nested reference AST rule nodes are not |
+| 27 | PEG incomplete JSON object prefix | Pass | Match for nested JSON rule nodes, repaired root value and reference AST counts across all 17 generated complete/partial JSON cases |
 | 28 | PEG partial number at end of stream | Pass | Match: 17 generated JSON cases pin ambiguous number prefixes to `need-more` |
 | 29 | PEG single-quoted Python string | Pass | Match for Python keyword-call argument values |
 | 30 | PEG Python `True`, `False`, and `None` | Pass | Match for keyword-call values; full Python grammar is absent |
