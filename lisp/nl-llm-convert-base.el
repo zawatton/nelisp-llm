@@ -503,6 +503,14 @@ ADDED-TOKENS is tokenizer.json's list.  Return `(:ok OPERATIONS)' or
             (list :ok
                   (append operations (list (list 'add_eom_token_id eom))))))))))
 
+(defun nl-llm-convert-arctic-gguf-operations (hparams)
+  "Return the b13726 ArcticModel.set_gguf_parameters writer calls.
+HPARAMS supplies vocab_size, hidden_size, and num_attention_heads."
+  (list (list 'add_vocab_size (gethash "vocab_size" hparams))
+        (list 'add_rope_dimension_count
+              (floor (gethash "hidden_size" hparams)
+                     (gethash "num_attention_heads" hparams)))))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 
