@@ -3,6 +3,7 @@
 import argparse
 import base64
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -31,28 +32,36 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--reference', required=True)
     parser.add_argument('--fixture', default='test/fixtures/schema-reference-fixture.el')
+    parser.add_argument('--test-source')
     args = parser.parse_args()
+    cases = CASES
+    if args.test_source:
+        source = Path(args.test_source).read_text(encoding='utf-8')
+        pattern = (r'test\(\{\s*(SUCCESS|FAILURE),\s*"([^"]+)",\s*'
+                   r'R"""\((.*?)\)""",\s*R"""\((.*?)\)"""\s*\}\);')
+        cases = [(name, schema) for _, name, schema, _ in
+                 re.findall(pattern, source, re.S)]
     payload = ''.join(base64.b64encode(schema.encode()).decode() + '\n'
-                      for _, schema in CASES)
+                      for _, schema in cases)
     process = subprocess.run([args.reference], input=payload, text=True,
                              capture_output=True, check=True)
     rows = process.stdout.splitlines()
-    if len(rows) != len(CASES):
+    if len(rows) != len(cases):
         raise RuntimeError('reference returned the wrong number of rows')
     path = Path(args.fixture)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('w', encoding='utf-8') as output:
         output.write(';;; schema-reference-fixture.el --- generated reference data -*- lexical-binding: t; -*-\n')
         output.write('(setq nl-llm-schema-reference-fixture\n  \'(\n')
-        for (name, schema), line in zip(CASES, rows):
+        for (name, schema), line in zip(cases, rows):
             if line == 'ERR':
-                output.write(f'    ({json.dumps(name)} {json.dumps(schema)} nil)\n')
+                output.write(f'    ({json.dumps(name)} {json.dumps(schema)} nil nil)\n')
             else:
                 status, encoded = line.split('\t', 1)
                 grammar = base64.b64decode(encoded).decode()
-                output.write(f'    ({json.dumps(name)} {json.dumps(schema)} {json.dumps(grammar, ensure_ascii=False)})\n')
+                output.write(f'    ({json.dumps(name)} {json.dumps(schema)} t {json.dumps(grammar, ensure_ascii=False)})\n')
         output.write('    ))\n')
-    print(f'schema reference cases: {len(CASES)}; fixture bytes: {path.stat().st_size}')
+    print(f'schema reference cases: {len(cases)}; fixture bytes: {path.stat().st_size}')
 
 
 if __name__ == '__main__':
