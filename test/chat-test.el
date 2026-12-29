@@ -43,7 +43,8 @@
                   "if" "for" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "join" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "replace" "capitalize"
-                  "title" "abs" "int" "float" "safe" "reverse" "first" "last"
+                  "title" "abs" "int" "float" "safe" "min" "max"
+                  "reverse" "first" "last"
                   "first-empty" "last-empty"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
@@ -80,6 +81,8 @@
                        ((equal case "int") '(("value" . "-2.6")))
                        ((equal case "float") '(("value" . "-2.625")))
                        ((equal case "safe") '(("value" . t)))
+                       ((or (equal case "min") (equal case "max"))
+                        '(("values" . [5 2 8])))
                        ((equal case "reverse")
                         '(("items" . ["a" "b" "c"])))
                        ((or (equal case "first") (equal case "last"))
