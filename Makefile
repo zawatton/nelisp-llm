@@ -751,18 +751,22 @@ test-gguf-hf-metadata-nelisp: test/gguf-hf-metadata-generate.py
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-hf-metadata-generate.py /tmp/gguf-hf-cases
 	GGUF_HF_CASE_DIR=/tmp/gguf-hf-cases $(NELISP) -L lisp -L tools --load test/gguf-hf-metadata-test.el
 
-test-convert: lisp/nl-llm-convert-base.elc test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-models-generate.py
+test-convert: lisp/nl-llm-convert-base.elc test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-models-generate.py
 	python3 test/convert-architecture-generate.py /tmp/convert-architecture-cases/architecture-cases.json
 	CONVERT_ARCH_CASE_DIR=/tmp/convert-architecture-cases $(EMACS) -Q --batch -L lisp -l test/convert-architecture-test.el
 	python3 test/convert-hparam-generate.py /tmp/convert-hparam-cases/hparam-cases.json
 	CONVERT_HPARAM_CASE_DIR=/tmp/convert-hparam-cases $(EMACS) -Q --batch -L lisp -l test/convert-hparam-test.el
+	python3 test/convert-parts-generate.py /tmp/convert-parts-cases
+	CONVERT_PARTS_CASE_DIR=/tmp/convert-parts-cases $(EMACS) -Q --batch -L lisp -l test/convert-parts-test.el
 	python3 test/convert-models-generate.py --check
 
-test-convert-nelisp: test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-models-generate.py
+test-convert-nelisp: test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-models-generate.py
 	python3 test/convert-architecture-generate.py /tmp/convert-architecture-cases/architecture-cases.json
 	CONVERT_ARCH_CASE_DIR=/tmp/convert-architecture-cases $(NELISP) -L lisp --load test/convert-architecture-test.el
 	python3 test/convert-hparam-generate.py /tmp/convert-hparam-cases/hparam-cases.json
 	CONVERT_HPARAM_CASE_DIR=/tmp/convert-hparam-cases $(NELISP) -L lisp --load test/convert-hparam-test.el
+	python3 test/convert-parts-generate.py /tmp/convert-parts-cases
+	CONVERT_PARTS_CASE_DIR=/tmp/convert-parts-cases $(NELISP) -L lisp --load test/convert-parts-test.el
 	python3 test/convert-models-generate.py --check
 
 test-gguf-lora-f32: test/gguf-lora-f32-generate.py test/gguf-lora-f32-test.el lisp/nl-llm-gguf.elc lisp/nl-llm-gguf-write.elc

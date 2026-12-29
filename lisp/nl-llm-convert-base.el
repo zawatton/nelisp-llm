@@ -42,6 +42,19 @@ the b13726 `find_hparam' missing-key message."
             (error "%s%s%s" quote-char message quote-char)))
       value)))
 
+(defun nl-llm-convert-model-part-names (directory prefix suffix)
+  "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
+
+This follows b13726 `ModelBase.get_model_part_names'; matching directories
+are included because that method only examines names."
+  (sort (cl-remove-if-not
+         (lambda (name)
+           (and (not (member name '("." "..")))
+                (string-prefix-p prefix name)
+                (string-suffix-p suffix name)))
+         (directory-files directory nil))
+        #'string<))
+
 (defun nl-llm-convert-get-model-architecture (hparams model-type)
   "Return the b13726 model architecture in HPARAMS for MODEL-TYPE.
 
