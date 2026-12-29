@@ -1071,8 +1071,8 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
                  (string-match-p "\\(?:-\\|[eE][+-]?\\)\\'" (match-string 0 trimmed)))
         (setq fixed (concat trimmed "0")))
       (when (and (eq (car stack) ?}) quote-start
-                 (or quoted (and (> trim-end quote-start)
-                                 (= (aref trimmed (1- trim-end)) ?\")))
+                 (or quoted (and (> (length trimmed) quote-start)
+                                 (= (aref trimmed (1- (length trimmed))) ?\")))
                  (let ((before (string-trim-right (substring tail 0 quote-start))))
                    (and (> (length before) 0)
                         (memq (aref before (1- (length before))) '(?{ ?,)))))
@@ -1081,7 +1081,9 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
       (or (condition-case nil
               (progn
                 (ignore (json-parse-string
-                         (concat fixed (if quoted "\"" "") (apply #'string stack))))
+                         (concat fixed (if escaped "\"\""
+                                         (if quoted "\"" ""))
+                                 (apply #'string stack))))
                 t)
             (error nil))
           (and (not quoted)
@@ -1124,9 +1126,9 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
       (setq trim-end (1- trim-end)))
     (let ((fixed (substring text 0 trim-end)))
       (when (and (eq (car stack) ?}) quote-start
-                 (or quoted (let ((trimmed (string-trim-right fixed)))
-                              (and (> (length trimmed) 0)
-                                   (= (aref trimmed (1- (length trimmed))) ?\"))))
+                 (or quoted
+                     (and (> (length fixed) quote-start)
+                          (= (aref fixed (1- (length fixed))) ?\")))
                  (let ((before (string-trim-right (substring text 0 quote-start))))
                    (and (> (length before) 0)
                         (memq (aref before (1- (length before))) '(?{ ?,)))))
@@ -1144,11 +1146,24 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
                  (= (aref fixed (1- (length fixed))) ?.))
         (setq fixed (concat fixed "0")))
       (when (and (not quoted)
-                 (string-match "[^][{},: \t\n\r]*\\'" fixed)
+                 (string-match "[^][{},: \t\n\r]*\\\\'" fixed)
                  (nl-llm-peg--json-number-prefix-p (match-string 0 fixed))
-                 (string-match-p "\\(?:-\\|[eE][+-]?\\)\\'" (match-string 0 fixed)))
+                 (string-match-p "\\\\(?:-\\\\|[eE][+-]?\\\\)\\\\'" (match-string 0 fixed)))
         (setq fixed (concat fixed "0")))
-      (concat fixed (if quoted "\"" "") (apply #'string stack)))))
+      (when (and (not quoted) (string-match "[[:alpha:]]+\\\\'" fixed))
+        (let* ((token (match-string 0 fixed))
+               (begin (match-beginning 0))
+               (boundary (or (= begin 0)
+                             (memq (aref fixed (1- begin))
+                                   '(32 9 10 13 ?: ?, ?\[ ?{))))
+               (word (cl-find-if (lambda (candidate)
+                                   (and (< (length token) (length candidate))
+                                        (string-prefix-p token candidate)))
+                                 '("true" "false" "null"))))
+          (when (and boundary word)
+            (setq fixed (concat (substring fixed 0 begin) word)))))
+      (concat fixed (if escaped "\"\"" (if quoted "\"" ""))
+              (apply #'string stack)))))
 
 (defun nl-llm-peg--json-tree-node (state rule begin end children incomplete)
   "Build one JSON rule node in STATE from BEGIN through END."
@@ -1296,7 +1311,7 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
                     (t (when (string-match "\\`\\(?:true\\|false\\|null\\|-?[0-9]+\\(?:\\.[0-9]+\\)?\\(?:[eE][+-]?[0-9]+\\)?\\)"
                                            (substring text pos))
                          (+ pos (match-end 0)))))))
-    (let* ((status (cond
+    (let* ((candidate-status (cond
                     ((and end partial
                           (nl-llm-peg--json-number-prefix-p (substring text pos))) 'need-more)
                     (end 'success)
@@ -1304,20 +1319,33 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
                           (or (= pos length) (nl-llm-peg--json-prefix-valid-p text pos)))
                      'need-more)
                     (t 'fail)))
-           (finish (if (eq status 'success) end
-                     (if (eq status 'need-more) length pos)))
-           (raw (substring text pos finish))
-           (value (and (memq status '(success need-more))
-                       (condition-case nil
-                           (json-parse-string
-                            (if (eq status 'success) raw
-                              (nl-llm-peg--repair-json-prefix raw))
-                            :object-type 'plist :array-type 'list
-                            :null-object nil :false-object :false)
-                         (error nil))))
-           (repaired (and (memq status '(success need-more))
-                          (if (eq status 'success) raw
+           (candidate-finish
+            (if (eq candidate-status 'success) end
+              (if (eq candidate-status 'need-more)
+                  (let ((slash-count 0) (cursor length))
+                    (while (and (> cursor pos) (= (aref text (1- cursor)) ?\\))
+                      (setq slash-count (1+ slash-count)
+                            cursor (1- cursor)))
+                    (if (= (% slash-count 2) 1) (1- length) length))
+                pos)))
+           (raw (substring text pos candidate-finish))
+           (repaired (and (memq candidate-status '(success need-more))
+                          (if (eq candidate-status 'success) raw
                             (nl-llm-peg--repair-json-prefix raw))))
+           (decoded (and repaired
+                         (condition-case nil
+                             (list (json-parse-string
+                                    repaired :object-type 'plist :array-type 'list
+                                    :null-object nil :false-object :false))
+                           (error nil))))
+           (status (if (and (memq candidate-status '(success need-more))
+                            (null decoded)
+                            (not (and (eq candidate-status 'need-more)
+                                      (or (= pos length)
+                                          (nl-llm-peg--json-prefix-valid-p text pos)))))
+                       'fail candidate-status))
+           (finish (if (eq status 'fail) pos candidate-finish))
+           (value (car decoded))
            (node (and (memq status '(success need-more))
                       (let ((root (nl-llm-peg--json-rule-tree
                                    repaired pos (eq status 'need-more) (length raw))))

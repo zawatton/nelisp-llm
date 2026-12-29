@@ -20,6 +20,16 @@
   (cl-loop for node in nodes sum
            (1+ (nl-llm-toolcall-test-node-count (plist-get node :children)))))
 
+(defun nl-llm-toolcall-test-unhex (hex)
+  "Decode byte hex string HEX into an unibyte string."
+  (let ((index 0) (bytes ""))
+    (while (< index (length hex))
+      (setq bytes (concat bytes
+                          (unibyte-string
+                           (string-to-number (substring hex index (+ index 2)) 16)))
+            index (+ index 2)))
+    bytes))
+
 (defun nl-llm-toolcall-test-node-signature (nodes)
   "Return a pre-order signature for NODES, including text and spans."
   (let (items)
@@ -949,11 +959,50 @@
                                     (string-to-number (nth 4 fields)))
                                  (= (nl-llm-toolcall-test-node-count nodes)
                                     (string-to-number (nth 5 fields))))
+                      (when (< mismatches 12)
+                        (princ (format "JSON mismatch input=%S expected=%S/%s/%s actual=%S/%S/%s\n"
+                                       input (nth 2 fields) (nth 3 fields) (nth 5 fields)
+                                       (plist-get actual :status) (plist-get actual :end)
+                                       (nl-llm-toolcall-test-node-count nodes))))
                       (setq mismatches (1+ mismatches))))))
               (forward-line 1))))
         (nl-llm-toolcall-test-check
          (format "reference partial JSON cases (%d cases)" count)
          (and (= count 17) (= mismatches 0)))))
+    (let ((path (expand-file-name "fixtures/llama-b13726-peg-json-random.tsv"
+                                  (file-name-directory (or load-file-name buffer-file-name))))
+          (parser (nl-llm-peg-json)) (count 0) (mismatches 0) seeds)
+      (when (file-readable-p path)
+        (with-temp-buffer
+          (insert-file-contents path)
+          (goto-char (point-min))
+          (when (looking-at "# seeds=\\([^ ]+\\)") (setq seeds (match-string 1)))
+          (forward-line 1)
+          (while (not (eobp))
+            (let ((fields (split-string (buffer-substring-no-properties
+                                         (line-beginning-position) (line-end-position)) "\t")))
+              (when (= (length fields) 6)
+                (let* ((input (nl-llm-toolcall-test-unhex (nth 0 fields)))
+                       (partial (equal (nth 1 fields) "1"))
+                       (actual (nl-llm-peg-parse parser input partial))
+                       (nodes (plist-get actual :nodes)))
+                  (setq count (1+ count))
+                  (unless (and (equal (symbol-name (plist-get actual :status))
+                                      (nth 2 fields))
+                               (= (plist-get actual :end) (string-to-number (nth 3 fields)))
+                               (= (length nodes) (string-to-number (nth 4 fields)))
+                               (= (nl-llm-toolcall-test-node-count nodes)
+                                  (string-to-number (nth 5 fields))))
+                    (when (< mismatches 12)
+                      (princ (format "Random JSON mismatch input=%S expected=%S/%s/%s actual=%S/%S/%s\n"
+                                     input (nth 2 fields) (nth 3 fields) (nth 5 fields)
+                                     (plist-get actual :status) (plist-get actual :end)
+                                     (nl-llm-toolcall-test-node-count nodes))))
+                    (setq mismatches (1+ mismatches))))))
+            (forward-line 1))))
+      (nl-llm-toolcall-test-check
+       (format "random JSON differential seeds %s (%d cases)" (or seeds "missing") count)
+       (and (= count 1024) (= mismatches 0))))
     (princ (format "NL-LLM-TOOLCALL %s (%d checks; %d failures)\n"
                    (if (= nl-llm-toolcall-test-failures 0) "ALL-PASS" "FAIL")
                    nl-llm-toolcall-test-count nl-llm-toolcall-test-failures))
