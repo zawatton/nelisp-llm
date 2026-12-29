@@ -1607,6 +1607,86 @@ plist with :values, :counts, and :activations vectors."
           (setq activations []))))
     (list :values values :counts counts :activations activations)))
 
+(defun nl-llm-quantize-imatrix-vector-statistics (entry)
+  "Compute b13726 `imatrix.cpp' vector statistics for loaded ENTRY.
+Return nil for empty, malformed, or entirely non-finite entries. The result
+contains :legacy, :sum, :mean, :elements, :std-deviation, :skewness,
+:kurtosis, and :entropy."
+  (let* ((counts (plist-get entry :counts))
+         (values (plist-get entry :values))
+         (activations (plist-get entry :activations))
+         (legacy (= (length activations) 0))
+         (n-mat (length counts))
+         (len (if legacy (length values) (length activations))))
+    (when (and (> n-mat 0) (> len 0) (= (% len n-mat) 0)
+               (or legacy (= (length values) len)))
+      (let* ((row-size (/ len n-mat)) (sum 0.0) (mean 0.0)
+             (sum-sq-diff 0.0) (sum-cu-diff 0.0) (sum-qd-diff 0.0)
+             (sum-energy 0.0) (valid-n 0) (entropy 0.0))
+        (dotimes (mat n-mat)
+          (let ((count (nl-llm-ggml--round-f32 (float (aref counts mat)))))
+            (when (> count 0.0)
+              (let ((inv-c (/ 1.0 (float count)))
+                    (offset (* mat row-size)))
+                (dotimes (j row-size)
+                  (let* ((index (+ offset j))
+                         (v-val (* (float (aref values index)) inv-c))
+                         (v (if legacy v-val
+                              (* (float (aref activations index)) inv-c))))
+                    (when (and (= v v) (= v-val v-val)
+                               (<= (abs v) 3.402823466e38)
+                               (<= (abs v-val) 3.402823466e38))
+                      (setq sum (+ sum v-val)
+                            valid-n (1+ valid-n))
+                      (let ((delta (- v mean)))
+                        (setq mean (+ mean (/ delta (float valid-n)))))
+                      (when (> v-val 0.0)
+                        (setq sum-energy (+ sum-energy v-val))))))))))
+        (when (> valid-n 0)
+          (let* ((inv-sum-energy (if (> sum-energy 0.0) (/ 1.0 sum-energy) 0.0))
+                 (log2-inv (/ 1.0 (log 2.0))))
+            (dotimes (mat n-mat)
+              (let ((count (nl-llm-ggml--round-f32 (float (aref counts mat)))))
+                (when (> count 0.0)
+                  (let ((inv-c (/ 1.0 (float count)))
+                        (offset (* mat row-size)))
+                    (dotimes (j row-size)
+                      (let* ((index (+ offset j))
+                             (v-val (* (float (aref values index)) inv-c))
+                             (v (if legacy v-val
+                                  (* (float (aref activations index)) inv-c))))
+                        (when (and (= v v) (= v-val v-val)
+                                   (<= (abs v) 3.402823466e38)
+                                   (<= (abs v-val) 3.402823466e38))
+                          (let* ((diff (- v mean))
+                                 (diff2 (* diff diff)))
+                            (setq sum-sq-diff (+ sum-sq-diff diff2)
+                                  sum-cu-diff (+ sum-cu-diff (* diff2 diff))
+                                  sum-qd-diff (+ sum-qd-diff (* diff2 diff2)))
+                            (when (> inv-sum-energy 0.0)
+                              (let ((p (* (max 0.0 v-val) inv-sum-energy)))
+                                (when (> p 1e-10)
+                                  (setq entropy
+                                        (- entropy (* p (log p) log2-inv)))))))))))))))
+          (let* ((variance (if (> valid-n 1) (/ sum-sq-diff (float valid-n)) 0.0))
+                 (std-deviation
+                  (sqrt (nl-llm-ggml--round-f32 (max variance 0.0))))
+                 (skewness 0.0) (kurtosis 0.0))
+            (when (> std-deviation 1e-10)
+              (let ((m2 (/ sum-sq-diff (float valid-n))))
+                (setq skewness
+                      (nl-llm-ggml--round-f32
+                       (/ (/ sum-cu-diff (float valid-n)) (* m2 (sqrt m2))))
+                      kurtosis
+                      (nl-llm-ggml--round-f32
+                       (- (/ (/ sum-qd-diff (float valid-n)) (* m2 m2)) 3.0)))))
+            (list :legacy legacy :sum sum
+                  :mean (nl-llm-ggml--round-f32 mean)
+                  :elements valid-n
+                  :std-deviation (nl-llm-ggml--round-f32 std-deviation)
+                  :skewness skewness :kurtosis kurtosis
+                  :entropy (nl-llm-ggml--round-f32 entropy))))))))
+
 (defun nl-llm-ggml-decode-to-f32-string (type string n)
   "Return N decoded TYPE values as a little-endian f32 unibyte STRING."
   (let ((name (nl-llm-ggml--type-name type)))

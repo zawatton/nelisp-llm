@@ -203,7 +203,8 @@ that adapter.
 - Encoders for remaining IQ1/IQ2/IQ3 kinds and several importance-matrix paths
   remain open, along with quantize tensor mixes and full command-line
   execution. The legacy imatrix reader and legacy sum normalization are
-  implemented; GGUF imatrix loading, merge, and statistics handling remain open.
+  implemented. Legacy and modern entry merging plus b13726 vector statistics are
+  implemented; full GGUF imatrix loading and quantizer integration remain open.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
@@ -540,15 +541,15 @@ imatrix file handling, and llama-quantize execution are still open.
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
-| Imatrix merge/statistics | not implemented |
+| Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Option parser timing | not measured |
 
 ## Hooks wanted
 
 - The existing GGUF model read/write path needs a quantize command entry point
   that can apply these options while choosing tensor types and writing output.
-- The type descriptors and codecs need an imatrix reader/merge/statistics
-  surface before the quantizer can reproduce `llama-quantize` weighted flows.
+- The complete quantizer still needs GGUF imatrix loading and integration with
+  the model read/write path before it can reproduce all weighted flows.
 
 ## Hand-picked type option cases
 
