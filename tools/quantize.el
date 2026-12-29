@@ -281,6 +281,38 @@ the first eighth become `q5_K' except on Falcon; all others remain `q4_K'."
    ((and (eq category 'ffn_down) (not falcon) (< layer (/ layer-count 8))) 'q5_K)
    (t 'q4_K)))
 
+(defun nl-llm-quantize-q3-k-m-layer-adjustment
+    (category layer layer-count attention-index falcon expert-count &optional model-70b)
+  "Return b13726 Q3_K_M adjustment for CATEGORY and model context.
+LAYER and LAYER-COUNT address FFN-down. ATTENTION-INDEX is the attention-v
+counter. FALCON, EXPERT-COUNT, and MODEL-70B apply the reference special cases."
+  (unless (and (memq category nl-llm-quantize--tensor-categories)
+               (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0)
+               (integerp attention-index) (>= attention-index 0)
+               (integerp expert-count) (>= expert-count 0))
+    (error "Invalid Q3_K_M layer adjustment arguments"))
+  (let ((type
+         (cond
+          ((nl-llm-quantize-attention-v-category-p category)
+           (if (< attention-index 2) 'q5_K 'q4_K))
+          ((eq category 'ffn_down)
+           (cond ((< layer (/ layer-count 16)) 'q5_K)
+                 ((or (not falcon)
+                      (nl-llm-quantize-use-more-bits-p layer layer-count)) 'q4_K)
+                 (t 'q3_K)))
+          ((eq category 'attention_output)
+           (cond (falcon 'q3_K)
+                 ((= expert-count 8) 'q5_K)
+                 (t 'q4_K)))
+          ((eq category 'attention_qkv) 'q4_K)
+          (t 'q3_K))))
+    (cond
+     ((and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8)) 'q8_0)
+     ((and (nl-llm-quantize-attention-v-category-p category) model-70b
+           (memq type '(q3_K q4_K))) 'q5_K)
+     (t type))))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
