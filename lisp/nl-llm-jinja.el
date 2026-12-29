@@ -1361,8 +1361,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ("abs" (if (and (integerp value)
                     (= value -9223372036854775808))
                value
-             (if (numberp value) (abs value)
-              (error "Jinja abs filter requires a number"))))
+             (cond ((and (floatp value) (= value 0.0)) value)
+                   ((numberp value) (abs value))
+                   (t (error "Jinja abs filter requires a number")))))
     ("int"
      (let* ((keyword-default (assoc-string "default" arguments))
             (keyword-base (assoc-string "base" arguments))

@@ -245,6 +245,8 @@ CASES = [
      {"data": {"a": 1, "b": 2}}),
     ("abs signed int64 minimum",
      "{{ value|abs }}", {"value": -9223372036854775808}),
+    ("abs preserves negative float zero",
+     "{{ value|abs|tojson }}", {"value": -0.0}),
 ]
 
 
