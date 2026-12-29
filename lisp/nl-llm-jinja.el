@@ -345,6 +345,15 @@
                             (car body-result))
                       nodes)
                 (setq index (1+ (nth 1 body-result))))))
+           ((equal tag "set")
+            (unless (string-match
+                     "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
+                     (cdr token))
+              (error "Invalid Jinja set statement: %s" (cdr token)))
+            (push (list 'set (match-string 1 (cdr token))
+                        (nl-llm-jinja--expression (match-string 2 (cdr token))))
+                  nodes)
+            (setq index (1+ index)))
            (t (error "Unsupported Jinja statement: %s" (cdr token)))))))
     (list (nreverse nodes) index done)))
 
@@ -1090,6 +1099,10 @@
         (nl-llm-jinja--render-nodes
          (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 1 node) vars))
              (nth 2 node) (nth 3 node)) vars))
+       ('set
+        (setq vars (nl-llm-jinja--bind vars (nth 1 node)
+                                       (nl-llm-jinja--eval (nth 2 node) vars)))
+        "")
        ('for
         (let* ((items (nl-llm-jinja--eval (nth 2 node) vars))
                (sequence (cond ((stringp items)

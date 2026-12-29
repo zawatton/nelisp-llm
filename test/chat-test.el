@@ -40,7 +40,7 @@
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length" "count"
-                  "if" "elif" "for" "range" "slice" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
+                  "if" "elif" "for" "range" "slice" "set" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
@@ -114,6 +114,7 @@
                             (equal case "mapping-literal")
                             (equal case "tuple-literal")) nil)
                        ((equal case "slice") nil)
+                       ((equal case "set") nil)
                        ((or (equal case "min") (equal case "max"))
                         '(("values" . [5 2 8])))
                        ((equal case "min-attribute")
