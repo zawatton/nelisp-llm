@@ -94,16 +94,17 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run six tests: content-length
-parsing, chunked parsing, deterministic completion, health/auth/model/detokenize fixtures,
-and 80 real HTTP comparisons against the reference. The 80 rows vary the
+`make test-server` and `make test-server-nelisp` run 29 tests covering HTTP
+framing and connection behavior, deterministic backend behavior, and reference
+fixtures for endpoint validation. The tests also replay 80 real HTTP
+comparisons against the reference. The 80 rows vary the
 health routes, query strings, and Accept, User-Agent, Origin, Authorization,
-Connection, and Host headers. The latest test bodies took about 1.7 seconds
+Connection, and Host headers. The latest full test runs took about 2.1 seconds
 on each runtime. A seeded 1,000-case tokenizer differential suite also runs:
 `test/generate-server-token-random.py` printed seed `13726`, captured all
 responses from b13726 in `test/fixtures/server-token-random.json` (214 KiB),
-and both runtimes passed every case. The suite took about 81 ms on Emacs and
-205 ms on NeLisp. These timings cover the 8-token test vocabulary, not
+and both runtimes passed every case. The suite took about 90 ms on Emacs and
+215 ms on NeLisp. These timings cover the 8-token test vocabulary, not
 throughput, large bodies, or a 150,000-entry production vocabulary. Production
 token lookup has not been implemented or timed.
 
