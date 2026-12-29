@@ -183,7 +183,12 @@ completion endpoint. It accepts a root, `/v1`, or complete endpoint URL, optiona
 bearer key, request timeout, and an injectable request function. Item 5 remains
 partial: the request path now retries transport errors, invalid/null replies,
 server errors, and HTTP 408/409/425/429 with exponential delay; it stops after
-other 4xx responses. The full `llama-eval` dataset/task harness, concurrent
+other 4xx responses. Before each resend it prints the reference URL/reason/
+retry-count/wait line to stderr; on NeLisp it uses the message channel because
+that runtime does not bind `external-debugging-output`. `:retry-writer` can
+capture the line in tests. HTTP status retry reasons and null-reply reasons
+follow the reference.
+The full `llama-eval` dataset/task harness, concurrent
 workers, session routing, progress lines, and state/report output are not
 implemented. Requests include the reference `n_predict` field and optional
 temperature, top-k, top-p, min-p, and reasoning-effort sampling values. Null

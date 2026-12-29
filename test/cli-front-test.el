@@ -587,6 +587,21 @@
   (nl-llm-cli-front--check "OpenAI benchmark retries server errors"
                            ok))
 
+(let ((messages nil) (calls 0))
+  (nl-llm-openai-benchmark
+   "https://example.test" "model" '("prompt") nil
+   (list :retries 1 :retry-delay 0
+         :retry-writer (lambda (line) (push line messages)))
+   (lambda (&rest _arguments)
+     (setq calls (1+ calls))
+     (if (= calls 1)
+         (signal 'nl-llm-openai-http-error '(500 "temporary"))
+       '((choices . (((message . ((content . "ok"))))))))))
+  (nl-llm-cli-front--check
+   "llama-eval retry progress line"
+   (equal (nreverse messages)
+          '("  [https://example.test/v1/chat/completions] HTTP 500: temporary; retry 1/1 in 0s"))))
+
 (let (headers)
   (nl-llm-openai-benchmark
    "https://opencode.example/v1" "model" '("one") nil
@@ -723,4 +738,4 @@
     (delete-directory directory t)))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=56 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=57 failures=%d\n" nl-llm-cli-front--failures))

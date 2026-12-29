@@ -15,6 +15,12 @@
 
 (define-error 'nl-llm-openai-http-error "OpenAI-compatible HTTP error")
 
+(defun nl-llm-openai--write-retry-line (line)
+  "Write retry LINE to stderr on Emacs or the NeLisp message channel."
+  (if (and (boundp 'external-debugging-output) external-debugging-output)
+      (princ (concat line "\n") external-debugging-output)
+    (message "%s" line)))
+
 (defun nl-llm-openai--endpoint (base-url)
   "Return chat completions endpoint for BASE-URL."
   (let ((base (replace-regexp-in-string "/+$" "" base-url)))
@@ -77,21 +83,26 @@
                       (nl-llm-openai--field message 'reasoning_content)))
              "reply is empty")))))
 
-(defun nl-llm-openai--post-with-retry (post url headers body timeout retries delay)
+(defun nl-llm-openai--post-with-retry (post url headers body timeout retries delay
+                                            retry-writer)
   "Call POST with reference retry behavior and return a usable response.
 RETRIES is the number of resends. DELAY is the initial exponential delay."
   (let ((attempt 0) result reason stop)
     (while (and (<= attempt retries) (not result) (not stop))
       (when (> attempt 0)
+        (funcall retry-writer
+                 (format "  [%s] %s; retry %d/%d in %.0fs"
+                         url reason attempt retries
+                         (* delay (expt 2 (1- attempt)))))
         (when (> delay 0) (sleep-for (* delay (expt 2 (1- attempt))))))
       (condition-case err
           (let ((response (funcall post url headers body timeout)))
             (if (nl-llm-openai--valid-reply-p response)
                 (setq result response)
-              (setq reason "reply has no usable choices")))
+              (setq reason (nl-llm-openai--null-reply-reason response))))
         (nl-llm-openai-http-error
          (let ((status (car (cdr err))))
-           (setq reason (error-message-string err))
+           (setq reason (format "HTTP %d: %s" status (or (cadr (cdr err)) "")))
            (when (and (< status 500) (not (memq status '(408 409 425 429))))
              (setq stop t))))
         (error (setq reason (error-message-string err))))
@@ -119,6 +130,8 @@ default performs an HTTP POST."
          (timeout (or (plist-get options :timeout) 120))
          (retries (or (plist-get options :retries) 5))
          (retry-delay (or (plist-get options :retry-delay) 10.0))
+         (retry-writer (or (plist-get options :retry-writer)
+                           #'nl-llm-openai--write-retry-line))
          (post (or request #'nl-llm-openai--post))
          (headers (append '(("Content-Type" . "application/json"))
                           (and api-key
@@ -147,7 +160,8 @@ default performs an HTTP POST."
                                              (plist-get options (car mapping))))))))
         (setq body (json-encode fields)
               response (nl-llm-openai--post-with-retry
-                        post endpoint headers body timeout retries retry-delay)
+                        post endpoint headers body timeout retries retry-delay
+                        retry-writer)
               elapsed (- (float-time) start)
               choices (nl-llm-openai--field response 'choices)
               choice (car choices)
