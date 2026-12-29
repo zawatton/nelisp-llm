@@ -16,7 +16,7 @@
     (if (and (numberp left) (numberp right)) (= left right) (equal left right))))
 
 (let ((root (getenv "GGUF_HF_CASE_DIR")))
-  (dolist (family '("llama" "llama-derived-rope-dim" "llama-experts" "llama-experts-softmax" "llama-experts-sqrtsoftplus" "llama-no-rope" "llama-no-rope-index" "llama-no-rope-mask" "llama-no-rope-mixed" "llama-bidirectional" "llama-yarn" "llama-yarn-nested"
+  (dolist (family '("llama" "llama-derived-rope-dim" "llama-experts" "llama-experts-softmax" "llama-experts-sqrtsoftplus" "llama-no-rope" "llama-no-rope-index" "llama-no-rope-index-float" "llama-no-rope-mask" "llama-no-rope-mixed" "llama-bidirectional" "llama-yarn" "llama-yarn-nested"
                    "llama-linear" "llama-longrope" "llama-norms"
                    "llama-special-flags" "llama-special-flags-nonbool" "llama-special-ids"
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"

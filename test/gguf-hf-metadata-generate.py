@@ -459,6 +459,7 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 for family, no_rope in (("llama-no-rope-index", [1]),
+                       ("llama-no-rope-index-float", [1.0]),
                        ("llama-no-rope-mask", [0, 1, 0])):
     case = ROOT / family
     case.mkdir(exist_ok=True)
@@ -561,4 +562,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated forty-five reference metadata cases and seven reference verdicts")
+print("generated forty-six reference metadata cases and seven reference verdicts")

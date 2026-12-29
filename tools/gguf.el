@@ -766,6 +766,15 @@ REPLACEMENTS is an alist of metadata key to string value."
            (and (hash-table-p value) (= (hash-table-count value) 0))
            (and (vectorp value) (= (length value) 0)))))
 
+(defun nl-llm-gguf-cli--hf-equal (left right)
+  "Return Python-style equality for JSON values LEFT and RIGHT."
+  (let ((left-number (cond ((eq left :false) 0) ((eq left t) 1)
+                           ((numberp left) left)))
+        (right-number (cond ((eq right :false) 0) ((eq right t) 1)
+                            ((numberp right) right))))
+    (if (and left-number right-number) (= left-number right-number)
+      (equal left right))))
+
 (defun nl-llm-gguf-cli--hf-pooling-type (directory)
   "Return b13726 pooling enum for the first Pooling module in DIRECTORY."
   (let* ((modules-file (expand-file-name "modules.json" directory))
@@ -1011,7 +1020,10 @@ config families with a SentencePiece tokenizer.model."
         (let ((pattern (if (= (length no-rope) blocks)
                            (mapcar #'nl-llm-gguf-cli--hf-truthy no-rope)
                          (cl-loop for index below blocks
-                                  collect (not (member index no-rope))))))
+                                  collect (not (cl-some
+                                                (lambda (value)
+                                                  (nl-llm-gguf-cli--hf-equal index value))
+                                                no-rope))))))
           (setq records
                 (nl-llm-gguf-cli--hf-add
                  records (concat prefix ".attention.rope_pattern") 9
