@@ -106,6 +106,12 @@
       (nl-llm-toolcall-test-check "parameter tags become arguments"
         (and (equal "Oslo" (plist-get (plist-get call :arguments) :city))
              (= 2 (plist-get (plist-get call :arguments) :days)))))
+    (let* ((result (nl-llm-toolcall-parse
+                    parser "<tool_call>typed<parameter=count>3</parameter><parameter=items>[1,2]</parameter></tool_call>" nil))
+           (args (plist-get (car (plist-get result :tool-calls)) :arguments)))
+      (nl-llm-toolcall-test-check "tagged integer and array argument types"
+        (and (= 3 (plist-get args :count))
+             (equal '(1 2) (plist-get args :items)))))
     (let* ((tool-spec '((:type "function" :function (:name "run" :parameters (:type "object")))
                         (:type "function" :function (:name "runtime" :parameters (:type "object")))))
            (collision-parser (nl-llm-toolcall-parser
