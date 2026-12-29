@@ -198,16 +198,10 @@ The AFMOE grouped-script and digit-run callback matches all 127 generated
 cases on both runtimes. Numeric runs are divided into the reference's leading
 1-to-3 digit group followed by groups of three, and the callback accumulates
 chunks linearly for long input.
-The Soprano lowercase and whitespace-normalization path matches 100/127
-generated cases on both runtimes. Remaining failures are `edge-35`, `edge-40`,
-`edge-41`, `edge-42`, `edge-43`, `edge-44`, `edge-46`, `edge-47`, `edge-48`,
-`edge-49`, `edge-50`, `edge-51`, `edge-62`, `random-4e454c495350-0000`,
-`random-00b13726-0001`, `random-00c0ffee-0002`, `random-5eed1234-0003`,
-`random-0a11ce55-0004`, `random-7f00c0de-0007`,
-`random-4e454c495350-0032`, `random-31415926-0037`,
-`random-7f00c0de-0039`, `random-4e454c495350-0040`,
-`random-00c0ffee-0042`, `random-5eed1234-0043`,
-`random-31415926-0045`, and `random-7f00c0de-0047`.
+The Soprano lowercase and whitespace-normalization path matches all 127
+generated cases on both runtimes. It retains one unknown token for each
+unrecognized final BPE symbol and splits digits before underscore word runs,
+matching the source regex priority.
 The whitespace-only pre-tokenizer path is implemented but unverified: b13726's
 `llama-tokenize` aborts (SIGABRT) when the fixture generator changes the GPT-2
 vocab pre-type to `whitespace`, and `/tmp/llama-ref/src/models` has no

@@ -1115,7 +1115,6 @@
                       (1 nil)
                       (2 (nl-llm-unicode-space-p (aref text i)))
                       (3 (or (nl-llm-unicode-letter-p (aref text i))
-                             (nl-llm-unicode-digit-p (aref text i))
                              (= (aref text i) ?_)))
                       (4 (and (not (nl-llm-unicode-space-p (aref text i)))
                               (not (nl-llm-unicode-letter-p (aref text i)))
@@ -1459,8 +1458,9 @@ When VIKING is non-nil, apply its final single-digit callback too."
               (push (substring text start i) out))))))
       (nreverse out))))
 
-(defun nl-llm-vocab--bpe (v text)
-  "Apply ranked adjacent merges to TEXT and return ids."
+(defun nl-llm-vocab--bpe (v text &optional unknown-token)
+  "Apply ranked adjacent merges to TEXT and return ids.
+When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol."
   (let* ((bytes (nl-llm-vocab--bytes text))
          (parts (if (nl-llm-vocab-byte-encode v)
                     (let (out)
@@ -1517,15 +1517,17 @@ When VIKING is non-nil, apply its final single-digit callback too."
       (let* ((p (aref nodes i)) (id (aref node-ids i)))
         (if id
             (push id out)
-          (let ((b (nl-llm-vocab--bytes p)))
-            (dotimes (j (length b))
-              (let ((byte-id
-                     (if (nl-llm-vocab-byte-encode v)
-                         (aref (nl-llm-vocab-byte-ids v) (aref b j))
-                       (nl-llm-vocab--id
-                        v (format "<0x%02X>" (aref b j))))))
-                ;; b13726 skips bytes absent from the model's fallback table.
-                (when byte-id (push byte-id out))))))
+          (if unknown-token
+              (push -1 out)
+            (let ((b (nl-llm-vocab--bytes p)))
+              (dotimes (j (length b))
+                (let ((byte-id
+                       (if (nl-llm-vocab-byte-encode v)
+                           (aref (nl-llm-vocab-byte-ids v) (aref b j))
+                         (nl-llm-vocab--id
+                          v (format "<0x%02X>" (aref b j))))))
+                  ;; b13726 skips bytes absent from the model's fallback table.
+                  (when byte-id (push byte-id out)))))))
         (setq i (aref next i))))
     (nreverse out)))
 
@@ -1885,8 +1887,10 @@ When VIKING is non-nil, apply its final single-digit callback too."
           (dolist (chunk (if (equal (nl-llm-vocab-pre v) "soprano")
                              (nl-llm-vocab--soprano-chunks text)
                            (nl-llm-vocab--whitespace-chunks text)))
-            (let ((ids (nl-llm-vocab--bpe v chunk)))
-              (setq out (nconc out (or ids (list -1))))))
+            (setq out (nconc out
+                             (if (equal (nl-llm-vocab-pre v) "soprano")
+                                 (nl-llm-vocab--bpe v chunk t)
+                               (or (nl-llm-vocab--bpe v chunk) (list -1))))))
           out)
     (if (equal (nl-llm-vocab-pre v) "falcon")
         (let (out)
