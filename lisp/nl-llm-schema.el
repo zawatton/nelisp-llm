@@ -248,7 +248,8 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
       (let* ((items (nl-llm-schema--get schema "items"))
              (prefix (nl-llm-schema--get schema "prefixItems"))
              (tuple (and (listp prefix) (consp prefix)
-                         (consp (car-safe prefix)) prefix))
+                         (consp (car-safe prefix))
+                         (consp (caar prefix)) prefix))
              (item (or items prefix))
              (item-name (nl-llm-schema--get item "type"))
              (minimum (or (nl-llm-schema--get schema "minItems") 0))
@@ -268,8 +269,19 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                rules name (concat "\"[\" space " (mapconcat #'identity (nreverse parts) " ")
                                    " space \"]\"")))
           (unless (member item-name '("string" "boolean" "number" "integer" "null"))
-            (error "Unsupported array item schema"))
-          (nl-llm-schema--visit item item-name rules)
+            (unless (and (listp item-name) item-name
+                         (cl-every (lambda (type)
+                                     (member type '("string" "boolean" "number"
+                                                    "integer" "null"))) item-name))
+              (error "Unsupported array item schema")))
+          (if (listp item-name)
+              (progn
+                (dolist (union-type item-name)
+                  (nl-llm-schema--add-primitive rules union-type))
+                (nl-llm-schema--add-rule
+                 rules "item" (mapconcat #'identity item-name " | "))
+                (setq item-name "item"))
+            (nl-llm-schema--visit item item-name rules))
           (nl-llm-schema--add-rule
            rules name
            (concat "\"[\" space "
