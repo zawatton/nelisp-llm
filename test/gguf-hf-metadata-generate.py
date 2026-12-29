@@ -208,6 +208,19 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "gemma3.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+qwen3_mrope = ROOT / "qwen3-mrope"
+qwen3_mrope.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (qwen3_mrope / filename).write_bytes((ROOT / "qwen3" / filename).read_bytes())
+qwen3_mrope_config = json.loads((ROOT / "qwen3" / "config.json").read_text())
+qwen3_mrope_config["rope_parameters"] = {"rope_type": "default", "rope_theta": 10000.0,
+                                         "mrope_section": [2, 3]}
+(qwen3_mrope / "config.json").write_text(json.dumps(qwen3_mrope_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(qwen3_mrope), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "qwen3-mrope.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -230,4 +243,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated eighteen reference metadata cases and one BPE reference verdict")
+print("generated nineteen reference metadata cases and one BPE reference verdict")

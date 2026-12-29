@@ -907,6 +907,15 @@ config families with a SentencePiece tokenizer.model."
                              ((and (equal family "gemma3") (hash-table-p raw-rope))
                               (gethash "rope_theta" raw-rope))
                              (t (gethash "rope_theta" config)))))
+      (let ((sections (and (hash-table-p raw-rope)
+                           (gethash "mrope_section" raw-rope))))
+        (when (and sections (listp sections))
+          (setq sections (append (cl-subseq sections 0 (min 4 (length sections)))
+                                 (make-list (max 0 (- 4 (length sections))) 0)))
+          (setq records
+                (nl-llm-gguf-cli--hf-add
+                 records (concat prefix ".rope.dimension_sections") 9
+                 (cons 4 (cl-subseq sections 0 4))))))
       (when (and (numberp rope-theta) (not (equal family "gemma"))
                  (member family '("llama" "mistral" "qwen2" "qwen3" "gemma3")))
         (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base")

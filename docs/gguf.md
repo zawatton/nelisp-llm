@@ -201,7 +201,7 @@ about 15 seconds per runtime. The product implementation has no Python runtime
 dependency.
 
 This conversion slice currently covers SentencePiece tokenizers and metadata
-for five family configs plus Gemma 2 sliding-window/soft-cap fields and Gemma 3 nested text configuration, plus reference-generated Llama linear, longrope, direct and nested YaRN
+for five family configs plus Gemma 2 sliding-window/soft-cap fields and Gemma 3 nested text configuration, and padded Qwen 3 mRoPE sections, plus reference-generated Llama linear, longrope, direct and nested YaRN
 configurations, separate RMS and layer norm epsilon fields, and explicit BOS/EOS/separator
 addition flags, special token IDs for unknown, separator, padding, and mask, clean-space flags, and
 multiple chat-template metadata from tokenizer config, `chat_template.json`, and Jinja files with additional templates.
