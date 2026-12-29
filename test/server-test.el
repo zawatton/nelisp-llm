@@ -3296,6 +3296,24 @@
                    (concat "Failed to parse tools: Missing tool type: null; tools = "
                            "[\n  null\n]")))))
 
+(ert-deftest nl-llm-server-n-probs-overrides-logprobs-alias-type-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/completion"
+                 '(:prompt "hello" :n_predict 1 :n_probs 100000
+                   :logprobs (:a 1)) nil)))
+    (should (= (car route) 200))))
+
+(ert-deftest nl-llm-server-template-rejects-schema-and-grammar-together ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/apply-template"
+                 '(:messages ((:role "user" :content "hi"))
+                   :json_schema (:a 1) :grammar "abc") nil)))
+    (should (= (car route) 500))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Cannot use both json_schema and grammar"))))
+
 (ert-deftest nl-llm-server-completions-ignore-json-schema-extra-field ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

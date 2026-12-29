@@ -547,6 +547,7 @@
 (defun nl-llm-server--schema-alias-overridden-p (body key)
   "Return non-nil when BODY supplies the primary alias for KEY."
   (pcase key
+    (:logprobs (plist-member body :n_probs))
     (:max_completion_tokens (plist-member body :n_predict))
     (:max_tokens (or (plist-member body :n_predict)
                      (plist-member body :max_completion_tokens)))
@@ -801,6 +802,12 @@
           (tools (plist-get body :tools))
           (choice (plist-get body :tool_choice)))
       (cond
+       ((and (plist-member body :json_schema)
+             (not (eq (plist-get body :json_schema) :json-null))
+             (stringp (plist-get body :grammar))
+             (not (string-empty-p (plist-get body :grammar))))
+        (nl-llm-server--server-error-route
+         "Cannot use both json_schema and grammar"))
        ((not (plist-member body :messages))
         (nl-llm-server--invalid-request-route "'messages' is required"))
        ((nl-llm-server--messages-validation-error messages)
