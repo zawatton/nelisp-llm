@@ -421,6 +421,16 @@ def reference_device_names(program):
     return ["none", *names]
 
 
+def reference_builtin_chat_templates(help_text):
+    """Read the compiled template names displayed by common/arg.cpp."""
+    match = re.search(
+        r"list of built-in templates:\s*(.*?)\n\s*--chat-template-file\b",
+        help_text, re.S)
+    if not match:
+        raise SystemExit("could not extract built-in chat templates from reference help")
+    return re.findall(r"[A-Za-z0-9_-]+", match.group(1))
+
+
 def reference_tensor_buffer_types(program):
     """Ask the source handler for the buffer names compiled into its build."""
     result = subprocess.run(
@@ -868,6 +878,7 @@ def main():
                         default=ROOT / "test/fixtures/llama-cli-help.txt")
     args = parser.parse_args()
     help_text = reference_output(args.ref, "--help")
+    builtin_chat_templates = reference_builtin_chat_templates(help_text)
     version_text = reference_output(args.ref, "--version")
     completion_text = reference_output(args.ref, "--completion-bash")
     options = options_from_help(help_text)
@@ -1807,6 +1818,9 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         f"(defconst nl-llm-args--reference-version {lisp_string(version_text)}",
         '  "Exact `llama-cli --version` text from the pinned reference build.")',
         "",
+        f"(defconst nl-llm-args--builtin-chat-templates '({' '.join(lisp_string(name) for name in builtin_chat_templates)})",
+        '  "Built-in chat template names reported by the pinned llama.cpp build.")',
+        "",
         f"(defconst nl-llm-args--reference-completion {lisp_string(completion_text)}",
         '  "Exact `llama-cli --completion-bash` output from the reference.")',
         "",
@@ -1968,6 +1982,11 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '      (when (and repo (not (string-empty-p repo))',
         '                 (not (string-match-p "\\\\`[^/]+/[^/:]+\\\\(:[^/]+\\\\)?" repo)))',
         '        (user-error "error: invalid HF repo format, expected <user>/<model>[:quant]\\n"))))',
+        '  (let ((template (plist-get result :chat_template)))',
+        '    (when (and template (not (string-empty-p template))',
+        '               (not (plist-get result :use_jinja))',
+        '               (not (member template nl-llm-args--builtin-chat-templates)))',
+        '      (user-error "error: the supplied chat template is not supported: %s\\n\\nnote: llama.cpp was started without --jinja, we only support commonly used templates" template)))',
         "  (dolist (key '(:model_url :mmproj_url))",
         '    (let ((url (plist-get result key)))',
         '      (when (and url (not (string-empty-p url)))',

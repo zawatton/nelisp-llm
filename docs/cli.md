@@ -162,7 +162,7 @@ The current cross-tool sample has these named acceptance differences:
 | Tool | Cases | Mismatches | Failing spellings |
 |---|---:|---:|---|
 | `llama-cli` | 1,000 | 0 | — |
-| `llama-completion` | 100 | 0 | — |
+| `llama-completion` | 10,000 | 0 | — |
 | `llama-perplexity` | 100 | 0 | — |
 | `llama-imatrix` | 100 | 0 | — |
 | `llama-bench` | 10,000 | 0 | — |
@@ -183,6 +183,16 @@ range parser and `stoi`/`stoul`/`stof` conversions. Ten seeds of 1,000 varied
 benchmark option argv cases each matched reference acceptance on Emacs and
 NeLisp (20,000 cases, zero differences). The generator test checks each
 visible benchmark alias against these source-derived fields and validators.
+
+`--chat-template` is validated after parsing, as it is in
+`common_params_parse_ex`. The generator captures the built-in template names
+printed by the pinned help output, and the final check accepts those names
+without `--jinja` while reporting the reference diagnostic for unknown names.
+Ten seeds of 1,000 completion argv cases each matched acceptance on Emacs and
+NeLisp (20,000 cases, zero differences); this includes the previously missed
+invalid `0x` and `a=b` template values. The same test covers the `--jinja`
+bypass. The 60-plus hand-case inventory below remains the option-name/help
+presence comparison; it is not a substitute for a resulting-parameter oracle.
 
 `test/generate-cli-options.py` now reads `tools/gguf-split/gguf-split.cpp`'s
 `split_params_parse_ex` branches to generate local option arities. It also

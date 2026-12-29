@@ -155,6 +155,27 @@
                                              '("--hf-repo" "invalid")) nil)
                                    (user-error (error-message-string error-data)))
                                  "error: invalid HF repo format, expected <user>/<model>[:quant]\n"))
+  (nl-llm-cli-test--check "chat template final validation matches reference"
+                          (and (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--chat-template" "gemma")
+                                        "llama-completion")
+                                       :chat_template)
+                                      "gemma")
+                               (equal (condition-case error-data
+                                          (progn
+                                            (nl-llm-args-parse
+                                             '("--chat-template" "0x")
+                                             "llama-completion") nil)
+                                        (user-error (error-message-string error-data)))
+                                      (concat
+                                       "error: the supplied chat template is not supported: 0x\n"
+                                       "\nnote: llama.cpp was started without --jinja, "
+                                       "we only support commonly used templates"))
+                               (plist-get (nl-llm-args-parse
+                                           '("--chat-template" "0x" "--jinja")
+                                           "llama-completion")
+                                          :use_jinja)))
   (nl-llm-cli-test--check "integer value options"
                           (and (equal (nl-llm-args-parse '("--threads" "4"))
                                       '(:cpuparams_n_threads 4))
@@ -685,4 +706,4 @@
           :batched_bench_output_jsonl t)))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=46 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=47 failures=%d\n" nl-llm-cli-test--failures))

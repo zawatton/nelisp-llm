@@ -13,7 +13,13 @@ spec.loader.exec_module(generator)
 
 source = generator.reference_source_options()
 expected = generator.source_option_lisp_rows(source)
+templates = generator.reference_builtin_chat_templates(
+    generator.reference_output(generator.DEFAULT_REF, "--help"))
 text = (ROOT / "lisp/nl-llm-args.el").read_text(encoding="utf-8")
+template_line = next((line for line in text.splitlines()
+                      if line.startswith("(defconst nl-llm-args--builtin-chat-templates ")), None)
+if template_line is None or not all(f'"{name}"' in template_line for name in templates):
+    raise SystemExit("compiled built-in chat template list differs from reference help")
 begin = text.index("(defconst nl-llm-args-source-option-table\n")
 begin = text.index("  '(\n", begin) + len("  '(\n")
 end = text.index("  )\n  \"Every common_arg row", begin)
