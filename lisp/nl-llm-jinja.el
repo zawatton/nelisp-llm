@@ -127,6 +127,17 @@
                                     (nl-llm-jinja--split-arguments
                                      (match-string 1 base))))))
                    ((string-match
+                     "\\`\\(.+\\)\\.\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))\\'"
+                     base)
+                    (let ((object (match-string 1 base))
+                          (method (match-string 2 base))
+                          (arguments (match-string 3 base)))
+                      (list 'method (nl-llm-jinja--parse-expression object)
+                            method
+                            (unless (string-empty-p (string-trim arguments))
+                              (mapcar #'nl-llm-jinja--parse-argument
+                                      (nl-llm-jinja--split-arguments arguments))))))
+                   ((string-match
                      "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))\\'"
                      base)
                     (list 'call (match-string 1 base)
@@ -1138,6 +1149,64 @@
                 (error "Jinja %s keys must be strings" (cadr expression))))
             fields))
          (_ (error "Unknown Jinja function: %s" (cadr expression))))))
+    ('method
+     (let* ((value (nl-llm-jinja--eval (nth 1 expression) vars))
+            (name (nth 2 expression))
+            (arguments (mapcar (lambda (argument)
+                                 (nl-llm-jinja--eval argument vars))
+                               (nth 3 expression))))
+       (unless (stringp value)
+         (error "Jinja string method %s requires a string" name))
+       (pcase name
+         ("length" (string-bytes value))
+         ("startswith"
+          (unless (= (length arguments) 1)
+            (error "Jinja startswith expects one argument"))
+          (if (and (stringp (car arguments))
+                   (string-prefix-p (car arguments) value)) t :false))
+         ("endswith"
+          (unless (= (length arguments) 1)
+            (error "Jinja endswith expects one argument"))
+          (if (and (stringp (car arguments))
+                   (string-suffix-p (car arguments) value)) t :false))
+         ((or "split" "rsplit")
+          (let* ((delimiter (or (car arguments) " "))
+                 (maxsplit (or (cadr arguments) -1))
+                 (position 0)
+                 (splits 0)
+                 (parts nil)
+                 (case-fold-search nil))
+            (unless (stringp delimiter)
+              (error "Jinja %s delimiter must be a string" name))
+            (when (string-empty-p delimiter)
+              (error "Jinja %s separator cannot be empty" name))
+            (unless (integerp maxsplit)
+              (error "Jinja %s maxsplit must be an integer" name))
+            (if (equal name "split")
+                (progn
+                  (while (and (or (< maxsplit 0) (< splits maxsplit))
+                              (string-match (regexp-quote delimiter) value position))
+                    (push (substring value position (match-beginning 0)) parts)
+                    (setq position (match-end 0) splits (1+ splits)))
+                  (push (substring value position) parts)
+                  (vconcat (nreverse parts)))
+              (let ((remaining value) (done nil))
+                (while (and (or (< maxsplit 0) (< splits maxsplit))
+                            (not done))
+                  (let ((search 0) (match-start nil) (match-end nil))
+                    (while (string-match (regexp-quote delimiter) remaining search)
+                      (setq match-start (match-beginning 0)
+                            match-end (match-end 0)
+                            search (match-end 0)))
+                    (if match-start
+                        (progn
+                          (push (substring remaining match-end) parts)
+                          (setq remaining (substring remaining 0 match-start)
+                                splits (1+ splits)))
+                      (setq done t))))
+                (push remaining parts)
+                (vconcat parts)))))
+         (_ (error "Unknown Jinja string method: %s" name)))))
     ('kw (cons (cadr expression)
                (nl-llm-jinja--eval (nth 2 expression) vars)))
     ('test
@@ -1280,7 +1349,7 @@
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'filters 'binary 'not 'test 'call
+       ((or 'var 'literal 'filters 'binary 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if
