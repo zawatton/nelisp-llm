@@ -42,6 +42,211 @@ PARAMETER_OVERRIDES = {
 INVERTED_BOOLEAN_OPTIONS = {"--kv-offload"}
 
 
+def cpp_matching_delimiter(source, opening):
+    """Return the close for a C++ delimiter, skipping comments and literals."""
+    pairs = {"(": ")", "{": "}", "[": "]"}
+    first = source[opening]
+    if first not in pairs:
+        raise ValueError("not a C++ opening delimiter")
+    stack = [pairs[first]]
+    quote = None
+    escaped = line_comment = block_comment = False
+    index = opening + 1
+    while index < len(source):
+        char = source[index]
+        following = source[index + 1] if index + 1 < len(source) else ""
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+        elif block_comment:
+            if char == "*" and following == "/":
+                block_comment = False
+                index += 1
+        elif quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+        elif char == "/" and following == "/":
+            line_comment = True
+            index += 1
+        elif char == "/" and following == "*":
+            block_comment = True
+            index += 1
+        elif char in "\"'":
+            quote = char
+        elif char in pairs:
+            stack.append(pairs[char])
+        elif char == stack[-1]:
+            stack.pop()
+            if not stack:
+                return index
+        index += 1
+    raise ValueError("unclosed C++ delimiter")
+
+
+def cpp_split_top_level(text):
+    """Split a C++ argument list at commas outside nested expressions."""
+    delimiters = {"(": ")", "{": "}", "[": "]"}
+    stack = []
+    quote = None
+    escaped = line_comment = block_comment = False
+    parts, start, index = [], 0, 0
+    while index < len(text):
+        char = text[index]
+        following = text[index + 1] if index + 1 < len(text) else ""
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+        elif block_comment:
+            if char == "*" and following == "/":
+                block_comment = False
+                index += 1
+        elif quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+        elif char == "/" and following == "/":
+            line_comment = True
+            index += 1
+        elif char == "/" and following == "*":
+            block_comment = True
+            index += 1
+        elif char in "\"'":
+            quote = char
+        elif char in delimiters:
+            stack.append(delimiters[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+        elif char == "," and not stack:
+            parts.append(text[start:index].strip())
+            start = index + 1
+        index += 1
+    parts.append(text[start:].strip())
+    return parts
+
+
+def cpp_without_comments(text):
+    """Remove C++ comments while preserving all quoted literal contents."""
+    result = []
+    quote = None
+    escaped = line_comment = block_comment = False
+    index = 0
+    while index < len(text):
+        char = text[index]
+        following = text[index + 1] if index + 1 < len(text) else ""
+        if line_comment:
+            if char == "\n":
+                result.append(char)
+                line_comment = False
+        elif block_comment:
+            if char == "*" and following == "/":
+                block_comment = False
+                index += 1
+        elif quote:
+            result.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+        elif char == "/" and following == "/":
+            line_comment = True
+            index += 1
+        elif char == "/" and following == "*":
+            block_comment = True
+            index += 1
+        elif char in "\"'":
+            quote = char
+            result.append(char)
+        else:
+            result.append(char)
+        index += 1
+    return "".join(result)
+
+
+def cpp_string_literals(text):
+    """Decode adjacent ordinary C++ string literals in TEXT."""
+    literals = re.findall(r'"(?:\\.|[^"\\])*"', cpp_without_comments(text))
+    return [json.loads(literal) for literal in literals]
+
+
+def reference_source_options():
+    """Read every add_opt(common_arg(...)) row and its source-owned flags."""
+    source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
+    aliases = {}
+    for match in re.finditer(
+            r"std::initializer_list<enum llama_example>\s+(\w+)\s*=\s*\{([^}]*)\}",
+            source, re.S):
+        aliases[match.group(1)] = re.findall(r"LLAMA_EXAMPLE_[A-Z0-9_]+", match.group(2))
+    result = []
+    for found in re.finditer(r"add_opt\s*\(\s*common_arg\s*\(", source):
+        start = found.end() - 1
+        end = cpp_matching_delimiter(source, start)
+        construct = source[start + 1:end]
+        args = cpp_split_top_level(construct)
+        if not args:
+            continue
+        names = cpp_string_literals(args[0])
+        if not names:
+            continue
+        block_end = source.find("));", end)
+        block_end = len(source) if block_end < 0 else block_end + 3
+        block = source[found.start():block_end]
+        lambda_match = re.search(r"\[[^\]]*\]\s*\(\s*common_params", construct)
+        argument_kind = "unknown"
+        if lambda_match:
+            paren = construct.find("(", lambda_match.start())
+            signature_end = cpp_matching_delimiter(construct, paren)
+            parameters = cpp_split_top_level(construct[paren + 1:signature_end])
+            parameters = [re.sub(r"/\*.*?\*/", "", item, flags=re.S).strip()
+                          for item in parameters]
+            if parameters and re.search(r"common_params\s*&", parameters[0]):
+                values = parameters[1:]
+                if not values:
+                    argument_kind = "void"
+                elif len(values) == 2 and all("std::string" in value for value in values):
+                    argument_kind = "two-strings"
+                elif len(values) == 1:
+                    value = values[0]
+                    if re.search(r"\bbool\b", value):
+                        argument_kind = "bool"
+                    elif re.search(r"\b(?:u?int(?:8|16|32|64)?_t|int)\b", value):
+                        argument_kind = "int"
+                    elif "std::string" in value:
+                        argument_kind = "string"
+        source_examples = ["LLAMA_EXAMPLE_COMMON"]
+        example_match = re.search(r"\.set_examples\s*\(\s*(\w+|\{[^}]*\})", block)
+        if example_match:
+            selection = example_match.group(1)
+            source_examples = (aliases.get(selection, []) if not selection.startswith("{")
+                               else re.findall(r"LLAMA_EXAMPLE_[A-Z0-9_]+", selection))
+        excludes_match = re.search(r"\.set_excludes\s*\(\s*(\{[^}]*\})", block)
+        excludes = (re.findall(r"LLAMA_EXAMPLE_[A-Z0-9_]+", excludes_match.group(1))
+                    if excludes_match else [])
+        env_match = re.search(r"\.set_env\s*\(\s*\"([^\"]+)\"", block)
+        result.append({
+            "names": names,
+            "negated": cpp_string_literals(args[1]) if len(args) > 1 and args[1].lstrip().startswith("{") else [],
+            "argument_kind": argument_kind,
+            "environment": env_match.group(1) if env_match else None,
+            "examples": source_examples,
+            "excludes": excludes,
+            "sampling": bool(re.search(r"\.set_sampling\s*\(\s*\)", block)),
+            "spec": bool(re.search(r"\.set_spec\s*\(\s*\)", block)),
+            "preset_only": bool(re.search(r"\.set_preset_only\s*\(\s*\)", block)),
+        })
+    if not result:
+        raise SystemExit("could not read add_opt rows from common/arg.cpp")
+    return result
+
+
 def reference_numeric_kinds():
     """Read numeric handler types from the pinned common/arg.cpp option list."""
     source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
@@ -506,6 +711,28 @@ def lisp_string(value):
     return json.dumps(value, ensure_ascii=False)
 
 
+def source_option_lisp_rows(source_options):
+    """Format every common_arg declaration, preserving its source position."""
+    rows = []
+    for source_order, option in enumerate(source_options):
+        names = " ".join(lisp_string(name) for name in option["names"])
+        negated = " ".join(lisp_string(name) for name in option["negated"])
+        examples = " ".join(":" + name.removeprefix("LLAMA_EXAMPLE_").lower()
+                            for name in option["examples"])
+        excludes = " ".join(":" + name.removeprefix("LLAMA_EXAMPLE_").lower()
+                            for name in option["excludes"])
+        environment = (lisp_string(option["environment"])
+                       if option["environment"] else "nil")
+        rows.append(
+            f"   (:source-order {source_order} :names ({names}) :negated ({negated}) "
+            f":environment {environment} :argument-kind {lisp_string(option['argument_kind'])} "
+            f":examples ({examples}) :excludes ({excludes}) "
+            f":sampling {'t' if option['sampling'] else 'nil'} "
+            f":spec {'t' if option['spec'] else 'nil'} "
+            f":preset-only {'t' if option['preset_only'] else 'nil'})")
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ref", type=Path,
@@ -517,6 +744,12 @@ def main():
     version_text = reference_output(args.ref, "--version")
     completion_text = reference_output(args.ref, "--completion-bash")
     options = options_from_help(help_text)
+    source_options = reference_source_options()
+    source_rows = source_option_lisp_rows(source_options)
+    source_candidates = {}
+    for source_order, source_option in enumerate(source_options):
+        key = frozenset(source_option["names"] + source_option["negated"])
+        source_candidates.setdefault(key, []).append((source_order, source_option))
     numeric_kinds = reference_numeric_kinds()
     custom_validators = reference_custom_validators()
     device_names = reference_device_names(args.ref)
@@ -560,6 +793,14 @@ def main():
     rows = []
     program_sets = {program: set(names) for program, names in program_names.items()}
     for names, syntax, description in options:
+        candidates = source_candidates.get(frozenset(names), [])
+        if not candidates:
+            raise SystemExit(f"help option has no common_arg source declaration: {names}")
+        source_order, source_option = next(
+            ((order, row) for order, row in candidates
+             if "LLAMA_EXAMPLE_CLI" in row["examples"]),
+            next(((order, row) for order, row in candidates
+                  if "LLAMA_EXAMPLE_COMMON" in row["examples"]), candidates[0]))
         numeric_kind = next((numeric_kinds[name] for name in names
                              if name in numeric_kinds), None)
         validator = next((custom_validators[name] for name in names
@@ -569,8 +810,8 @@ def main():
         if validator == "rpc-capability" and not rpc_supported:
             validator = "unsupported-rpc"
         names_lisp = " ".join(lisp_string(name) for name in names)
-        env_match = re.search(r"\(env: ([A-Z][A-Z0-9_]*)\)", description)
-        environment = lisp_string(env_match.group(1)) if env_match else "nil"
+        environment = (lisp_string(source_option["environment"])
+                       if source_option["environment"] else "nil")
         default_match = re.search(r"\(default:\s*([^)]*)\)", description, re.S)
         default_text = (" ".join(default_match.group(1).split())
                         if default_match else None)
@@ -662,6 +903,7 @@ def main():
                        value_transform == "tensor-split" else "nil")
         rows.append(
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
+            f":source-order {source_order} :argument-kind {lisp_string(source_option['argument_kind'])} "
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
             f"{append_flag}"
             f":programs {programs_lisp} "
@@ -1198,16 +1440,18 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
 '''.splitlines()
     environment_defaults_source = r'''(defun nl-llm-args--environment-defaults (result)
   "Apply environment values for generated option rows to RESULT."
-  (dolist (entry process-environment result)
-    (let ((separator (string-match "=" entry)))
-      (when separator
-        (let* ((environment (substring entry 0 separator))
-               (row (gethash environment nl-llm-args--environment-index)))
-          (when row
-            (setq result
-                  (plist-put result (plist-get row :parameter)
-                             (nl-llm-args--environment-value
-                              row (substring entry (1+ separator)))))))))))
+  (dolist (row (sort (copy-sequence nl-llm-args-option-table)
+                     (lambda (left right)
+                       (< (plist-get left :source-order)
+                          (plist-get right :source-order))))
+                     )
+    (let* ((environment (plist-get row :environment))
+           (value (and environment (getenv environment))))
+      (when value
+        (setq result
+              (plist-put result (plist-get row :parameter)
+                         (nl-llm-args--environment-value row value))))))
+  result)
 '''.splitlines()
     generated = "\n".join([
         ";;; nl-llm-args.el --- llama.cpp command-line argument metadata  -*- lexical-binding: t; -*-",
@@ -1245,6 +1489,12 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
           for program, names in program_names.items()),
         "  )",
         '  "Option spellings extracted from each reference program help output.")',
+        "",
+        "(defconst nl-llm-args-source-option-table",
+        "  '(",
+        *source_rows,
+        "  )",
+        '  "Every common_arg row generated from common/arg.cpp in source order.")',
         "",
         "(defconst nl-llm-args--option-index",
         "  (let ((index (make-hash-table :test 'equal)))",
