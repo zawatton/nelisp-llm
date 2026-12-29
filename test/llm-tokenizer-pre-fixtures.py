@@ -18,7 +18,8 @@ def main():
     aliases = ("llama3", "dbrx", "glm4", "mpt", "deepseek-v3",
                "hunyuan-dense", "hy_v4", "joyai-llm", "spark2_5",
                "smollm", "codeshell", "exaone", "minerva-7b", "mellum2",
-               "trillion", "granite-docling")
+               "trillion", "granite-docling", "stablelm2", "hunyuan",
+               "solar-open", "grok-2")
     data = base.read_bytes()
     key = b"tokenizer.ggml.pre"
     pos = data.find(key)

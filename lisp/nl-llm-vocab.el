@@ -1426,7 +1426,9 @@
           (dolist (chunk (nl-llm-vocab--llama3-chunks text))
             (setq out (nconc out (nl-llm-vocab--bpe v chunk))))
           out)
-    (if (member (nl-llm-vocab-pre v) '("qwen2" "qwen35"))
+    (if (member (nl-llm-vocab-pre v)
+                '("qwen2" "qwen35" "stablelm2" "hunyuan"
+                  "solar-open" "grok-2"))
         (let (out)
           (dolist (chunk (nl-llm-vocab--qwen-chunks
                           text (equal (nl-llm-vocab-pre v) "qwen35")))
@@ -1458,7 +1460,8 @@
               ((member (nl-llm-vocab-pre v)
                        '("starcoder" "refact" "command-r" "smollm"
                          "codeshell" "exaone" "minerva-7b" "mellum2"
-                         "qwen2" "qwen35" "llama-bpe"))
+                         "qwen2" "qwen35" "stablelm2" "hunyuan"
+                         "solar-open" "grok-2" "llama-bpe"))
                (nl-llm-vocab--num1-chunks
                 text nil (if (equal (nl-llm-vocab-pre v) "llama-bpe") 3 1)))
               ((equal (nl-llm-vocab-model v) "gpt2")
