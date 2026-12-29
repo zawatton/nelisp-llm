@@ -34,7 +34,8 @@
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
   model pre pieces scores attrs ids merges byte-ids eog special special-trie special-ids
   trie add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
-  byte-symbols symbol-bytes)
+  byte-symbols symbol-bytes precompiled-charsmap ugm-user-trie
+  ugm-add-space ugm-merge-spaces ugm-escape-spaces ugm-space-suffix)
 
 (defun nl-llm-vocab--get (getter name &optional default)
   "Read NAME from metadata GETTER, returning DEFAULT when absent."
@@ -126,6 +127,77 @@
                 (setq node child)))
             (puthash :id id node)))))
     root))
+
+(defun nl-llm-vocab--build-ugm-user-trie (pieces attrs)
+  "Build UGM's longest-prefix trie for user-defined token PIECES."
+  (let ((root (make-hash-table :test 'eql)))
+    (dotimes (id (length pieces))
+      (when (and (< id (length attrs)) (eql (aref attrs id) 4))
+        (let ((text (aref pieces id)) (node root))
+          (when (stringp text)
+            (dotimes (i (length text))
+              (let* ((c (aref text i)) (child (gethash c node)))
+                (unless child
+                  (setq child (make-hash-table :test 'eql))
+                  (puthash c child node))
+                (setq node child)))
+            (puthash :id id node)))))
+    root))
+
+(defun nl-llm-vocab--ugm-u32 (bytes at)
+  "Read a little-endian uint32 from unibyte BYTES at AT."
+  (+ (aref bytes at) (ash (aref bytes (+ at 1)) 8)
+     (ash (aref bytes (+ at 2)) 16) (ash (aref bytes (+ at 3)) 24)))
+
+(defun nl-llm-vocab--ugm-user-prefix (v text pos)
+  "Return the longest user-defined token end in TEXT at POS, or nil."
+  (let ((node (nl-llm-vocab-ugm-user-trie v)) (i pos) best)
+    (while (and node (< i (length text))
+                (setq node (gethash (aref text i) node)))
+      (setq i (1+ i))
+      (when (gethash :id node) (setq best i)))
+    best))
+
+(defun nl-llm-vocab--ugm-map-prefix (v bytes pos)
+  "Return charsmap replacement and consumed bytes at POS, or nil."
+  (let* ((map (nl-llm-vocab-precompiled-charsmap v))
+         (blob-size (and (vectorp map) (>= (length map) 4)
+                         (nl-llm-vocab--ugm-u32 map 0)))
+         (array-size (/ (or blob-size 0) 4))
+         (blob-end (+ 4 (or blob-size 0)))
+         (i pos) (node nil) best-length best-offset)
+    (when (and (> array-size 0) (= (% blob-size 4) 0)
+               (<= blob-end (length map)))
+      (cl-labels
+          ((word (index)
+             (when (and (<= 0 index) (< index array-size))
+               (nl-llm-vocab--ugm-u32 map (+ 4 (* index 4)))))
+           (base (packed)
+             (logand #xffffffff
+                     (ash (ash packed -10)
+                          (if (/= 0 (logand packed #x200)) 8 0)))))
+        (setq node (base (word 0)))
+        (while (and (< i (length bytes)) (/= 0 (aref bytes i)))
+          (let* ((byte (aref bytes i)) (index (logxor node byte))
+                 (packed (word index)))
+            (if (or (null packed) (/= (logand packed #x800000ff) byte))
+                (setq i (length bytes))
+              (when (/= 0 (logand packed #x100))
+                (setq best-length (1+ (- i pos))))
+              (setq node (logxor index (base packed)))
+              (when (/= 0 (logand packed #x100))
+                (let ((leaf (word node)))
+                  (when leaf (setq best-offset (logand leaf #x7fffffff)))))
+              (setq i (1+ i)))))
+        (when (and best-length best-offset)
+          (let ((start (+ blob-end best-offset)) (end (+ blob-end best-offset)))
+            (while (and (< end (length map)) (/= 0 (aref map end)))
+              (setq end (1+ end)))
+            (when (< end (length map))
+              (cons (decode-coding-string
+                     (apply #'unibyte-string
+                            (append (cl-subseq map start end) nil)) 'utf-8 t)
+                    best-length))))))))
 
 (defun nl-llm-vocab--build-plamo-trie (pieces attrs)
   "Build a PLaMo suffix matcher from non-byte PIECES."
@@ -250,6 +322,13 @@
                     (nl-llm-vocab--build-plamo-trie pieces attrs))
                    ((equal model "rwkv") (nl-llm-vocab--build-rwkv-trie pieces)))
        :byte-encode byte-encode :byte-symbols byte-symbols :symbol-bytes symbol-bytes
+       :precompiled-charsmap (nl-llm-vocab--get getter "precompiled_charsmap")
+       :ugm-user-trie (and (equal model "t5")
+                           (nl-llm-vocab--build-ugm-user-trie pieces attrs))
+       :ugm-add-space (nl-llm-vocab--bool getter "add_prefix")
+       :ugm-merge-spaces (nl-llm-vocab--bool getter "remove_extra_whitespaces")
+       :ugm-escape-spaces (nl-llm-vocab--bool-default getter "escape_whitespaces" t)
+       :ugm-space-suffix (nl-llm-vocab--bool getter "treat_whitespace_as_suffix")
        :add-bos (nl-llm-vocab--bool-default getter "add_bos"
                                                (or (member model '("llama" "bert"))
                                                    (member pre '("llama3" "llama-v3" "llama-bpe"
@@ -947,26 +1026,48 @@
         out))))
 
 (defun nl-llm-vocab--ugm-normalize (v text)
-  "Apply UGM normalization and dummy-prefix behavior to TEXT."
-  (let* ((text (ucs-normalize-NFC-string text))
-         (text (replace-regexp-in-string "…" "..." text t t))
-         (text (replace-regexp-in-string (char-to-string #x200d) " " text t t))
-         (text (replace-regexp-in-string (char-to-string #x200b) "" text t t))
-         (text (apply #'string
-                      (cl-remove-if (lambda (c) (or (= c #x7f)
-                                                    (and (> c 0) (< c #x20)
-                                                         (not (nl-llm-unicode-space-p c)))))
-                                    (string-to-list text))))
-         (i 0) (n (length text)) (out "▁") pending seen)
-    (ignore v)
+  "Apply b13726 UGM charsmap and whitespace normalization to TEXT."
+  (let* ((input (if (nl-llm-vocab-nfc v) (ucs-normalize-NFC-string text) text))
+         (bytes (nl-llm-vocab--bytes input)) (i 0) (char-pos 0)
+         (n (length bytes)) mapped-parts)
     (while (< i n)
-      (let ((c (aref text i)))
-        (if (nl-llm-unicode-space-p c)
-            (when seen (setq pending t))
-          (when pending (setq out (concat out "▁") pending nil))
-          (setq out (concat out (char-to-string c)) seen t)))
-      (setq i (1+ i)))
-    (if seen out "")))
+      (let* ((user-end (nl-llm-vocab--ugm-user-prefix v input char-pos))
+             (mapped (unless user-end (nl-llm-vocab--ugm-map-prefix v bytes i)))
+             (first (aref bytes i))
+             (count (if user-end
+                        (length (nl-llm-vocab--bytes
+                                 (substring input char-pos user-end)))
+                      (if mapped (cdr mapped)
+                        (cond ((< first #x80) 1) ((< first #xe0) 2)
+                              ((< first #xf0) 3) (t 4)))))
+             (piece (if user-end (substring input char-pos user-end)
+                      (if mapped (car mapped)
+                        (decode-coding-string (substring bytes i (+ i count)) 'utf-8 t)))))
+        (push piece mapped-parts)
+        (setq char-pos (+ char-pos (if user-end (- user-end char-pos)
+                                    (length (decode-coding-string
+                                             (substring bytes i (+ i count)) 'utf-8 t)))))
+        (setq i (+ i count))))
+    (let* ((mapped-text (apply #'concat (nreverse mapped-parts)))
+           (space (if (nl-llm-vocab-ugm-escape-spaces v) "▁" " "))
+           (prepend (and (nl-llm-vocab-ugm-add-space v)
+                         (not (nl-llm-vocab-ugm-space-suffix v))))
+           (append (and (nl-llm-vocab-ugm-add-space v)
+                        (nl-llm-vocab-ugm-space-suffix v)))
+           (merge (nl-llm-vocab-ugm-merge-spaces v))
+           (processing nil) (space-prepended nil) (out "") (j 0))
+      (while (< j (length mapped-text))
+        (let ((c (aref mapped-text j)))
+          (if (= c ?\s)
+              (progn
+                (setq processing nil)
+                (unless merge (setq out (concat out space))))
+            (when (and (not processing) (or (and prepend (not space-prepended)) merge))
+              (setq out (concat out space) space-prepended t))
+            (setq processing t out (concat out (char-to-string c)))))
+        (setq j (1+ j)))
+      (when append (setq out (concat out space)))
+      out)))
 
 (defun nl-llm-vocab--ugm (v text)
   "Encode normalized TEXT using UGM score-priority Viterbi segmentation."
