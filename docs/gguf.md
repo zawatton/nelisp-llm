@@ -90,9 +90,9 @@ own repeated-option handling remains the responsibility of the caller.
 
 ## Remaining scope
 
-Remaining unfinished scope: HF config variants and tokenizer.json/BPE paths
-(including Qwen2/Qwen3), added tokens, broader Llama/Mistral/Gemma tokenizer
-variants, other LoRA/PEFT tensor names and dtypes, and sharded adapter weights.
+Remaining unfinished scope: tokenizer.json/BPE paths (including Qwen2/Qwen3),
+broader Llama/Mistral/Gemma tokenizer variants, other LoRA/PEFT tensor names
+and dtypes, and sharded adapter weights.
 The b13726 llama2c command writes GGML and has no GGUF parity target. Scalar
 metadata updates match reference behavior: b13726 rejects array fields.
 Model-scale hashing and writer throughput are not measured.
@@ -187,10 +187,11 @@ b13726 reference converter. Both passed here; generation plus comparison took
 about 15 seconds per runtime. The product implementation has no Python runtime
 dependency.
 
-This conversion slice currently covers SentencePiece tokenizers and the
-metadata exercised by these five family configs. Added-token vocabularies,
-tokenizer.json-only exports, other family-specific config variants, and
-converter remapping of weights remain open. Other task scope still includes
+This conversion slice currently covers SentencePiece tokenizers and metadata
+for five family configs. `added_tokens.json`, tokenizer-config decoder entries,
+and vocabulary padding/truncation match the reference on the Gemma fixture
+(ids 4, 5, 32, and 33; configured size 34). tokenizer.json-only exports, other
+family-specific config variants, and converter remapping of weights remain open. Other task scope still includes
 the broader LoRA/PEFT cases described above and llama2c reference behavior.
 
 ## 63 hand-picked header cases

@@ -28,14 +28,21 @@ with tempfile.TemporaryDirectory(prefix="gguf-hf-") as temporary:
     for family, cls in CLASSES.items():
         directory = ROOT / family
         directory.mkdir(exist_ok=True)
-        config = cls(vocab_size=32, hidden_size=16, intermediate_size=32,
+        config = cls(vocab_size=34 if family == "gemma" else 32, hidden_size=16, intermediate_size=32,
                      num_hidden_layers=1, num_attention_heads=2,
                      num_key_value_heads=2, max_position_embeddings=64)
         config.architectures = [cls.__name__.removesuffix("Config") + "ForCausalLM"]
         AutoModelForCausalLM.from_config(config).save_pretrained(directory, safe_serialization=True)
         (directory / "tokenizer.model").write_bytes(model.read_bytes())
-        (directory / "tokenizer_config.json").write_text(json.dumps({
-            "bos_token": "<s>", "eos_token": "</s>"}))
+        tokenizer_config = {"bos_token": "<s>", "eos_token": "</s>"}
+        if family == "gemma":
+            tokenizer_config["added_tokens_decoder"] = {
+                "4": {"content": "▁user_added", "special": False},
+                "5": {"content": "<|extra_token|>", "special": True},
+                "32": {"content": "▁tail_added", "special": False},
+            }
+            (directory / "added_tokens.json").write_text(json.dumps({"<extra_user>": 33}))
+        (directory / "tokenizer_config.json").write_text(json.dumps(tokenizer_config))
         (directory / "special_tokens_map.json").write_text(json.dumps({
             "bos_token": "<s>", "eos_token": "</s>"}))
         expected = ROOT / (family + ".reference.gguf")
