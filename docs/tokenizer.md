@@ -81,15 +81,15 @@ PLaMo2/PLaMo3 score segmentation are implemented.
 
 The reference-generated seeded sweep adds 152 cases across all 19 available
 vocab-only GGUFs, using eight distinct shapes and eight seeds. Both runtimes
-report five differences: `ggml-vocab-deepseek-coder.gguf/random-04-4`,
-`ggml-vocab-falcon.gguf/random-06-2`,
+report four differences: `ggml-vocab-deepseek-coder.gguf/random-04-4`,
 `ggml-vocab-llama-spm.gguf/random-11-3`, and
 `ggml-vocab-phi-3.gguf/random-14-0` plus `random-14-2`. The failures expose
-remaining pre-tokenizer and SPM behavior gaps; comparisons stay exact.
+remaining pre-tokenizer and SPM behavior gaps; the Falcon mismatch was fixed
+by following the source callback order. Comparisons stay exact.
 Together the fixed and random model tests contain 1,242 cases.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
-the GPT-2 vocabulary took 0.96 seconds in GNU Emacs 31.1 and 1.66 seconds in
+the GPT-2 vocabulary took 0.99 seconds in GNU Emacs 31.1 and 1.45 seconds in
 NeLisp. These are single-run measurements. The current fixture set totals
 297,637 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
