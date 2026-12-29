@@ -99,7 +99,8 @@ for filename in ("tokenizer.model", "special_tokens_map.json"):
 flags_config = json.loads((ROOT / "llama" / "config.json").read_text())
 (special_flags / "config.json").write_text(json.dumps(flags_config))
 tokenizer_config = json.loads((ROOT / "llama" / "tokenizer_config.json").read_text())
-tokenizer_config.update({"add_bos_token": False, "add_eos_token": True})
+tokenizer_config.update({"add_bos_token": False, "add_eos_token": True,
+                         "clean_up_tokenization_spaces": False})
 (special_flags / "tokenizer_config.json").write_text(json.dumps(tokenizer_config))
 subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 str(special_flags), "--vocab-only", "--model-name", "Test",

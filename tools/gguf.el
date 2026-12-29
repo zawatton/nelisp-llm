@@ -969,6 +969,12 @@ config families with a SentencePiece tokenizer.model."
                       ("tokenizer.ggml.padding_token_id" 0) ("tokenizer.ggml.eot_token_id" 107)))
         (setq records (nl-llm-gguf-cli--hf-add records (car item) 4 (cadr item))))
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
+    (let ((value (gethash "clean_up_tokenization_spaces" tokenizer-config :missing)))
+      (when (or (eq value t) (null value) (eq value :false))
+        (unless (eq value :missing)
+          (setq records
+                (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.clean_spaces" 7
+                                         (if (eq value :false) nil value))))))
     (let* ((jinja (expand-file-name "chat_template.jinja" directory))
            (chat-json (expand-file-name "chat_template.json" directory))
            (template (gethash "chat_template" tokenizer-config)))

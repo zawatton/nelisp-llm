@@ -203,7 +203,7 @@ dependency.
 This conversion slice currently covers SentencePiece tokenizers and metadata
 for five family configs, plus reference-generated Llama linear, longrope, direct and nested YaRN
 configurations, separate RMS and layer norm epsilon fields, and explicit BOS/EOS
-addition flags, special token IDs for unknown, separator, padding, and mask, and
+addition flags, special token IDs for unknown, separator, padding, and mask, clean-space flags, and
 multiple chat-template metadata from tokenizer config, `chat_template.json`, and Jinja files with additional templates.
 Those cases check scaling type, factor, original context, truncation, extrapolation,
 attention, and beta fields. They also exercise signed-zero tokenizer scores and the vocab-only
