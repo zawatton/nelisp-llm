@@ -127,7 +127,7 @@ still differs on `random-00-0`, `random-00-16`, and `random-00-32` by an extra
 unknown token ID.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
-the GPT-2 vocabulary took 1.17 seconds in GNU Emacs 31.1 and 1.93 seconds in
+the GPT-2 vocabulary took 1.22 seconds in GNU Emacs 31.1 and 1.49 seconds in
 NeLisp. These are single-run measurements. The current fixture set totals
 284,165 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
