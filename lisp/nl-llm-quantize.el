@@ -490,6 +490,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "q1_0")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q1-0-reference floats)))
+    (when (string= name "f8_e4m3")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-f8-e4m3-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -873,6 +876,41 @@ Decodes implemented scalar and block GGML types to a float vector."
               (let* ((offset (+ dst 2 (/ j 8)))
                      (bit (ash 1 (% j 8))))
                 (aset result offset (logior (aref result offset) bit))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-f8-e4m3-reference (floats)
+  "Encode FLOATS as saturating OCP E4M3 bytes following llama.cpp b13726."
+  (let ((result (make-string (length floats) 0)))
+    (dotimes (i (length floats))
+      (let* ((bits (nl-llm-ggml--float-to-f32-bits (aref floats i)))
+             (sign (if (/= 0 (logand bits #x80000000)) #x80 0))
+             (absolute (abs (nl-llm-ggml--ieee-to-float bits 8 23 127)))
+             (encoded
+              (cond
+               ((not (= absolute absolute)) #x7f)
+               ((= absolute 0.0) sign)
+               ((>= absolute 448.0) (logior sign #x7e))
+               ((< absolute 0.015625)
+                (logior sign (round
+                              (nl-llm-ggml--ieee-to-float
+                               (nl-llm-ggml--float-to-f32-bits (* absolute 512.0))
+                               8 23 127))))
+               (t
+                (let* ((abs-bits (logand bits #x7fffffff))
+                       (exponent (- (ash abs-bits -23) 127))
+                       (mantissa (+ 1.0 (/ (logand abs-bits #x7fffff) 8388608.0)))
+                       (encoded-exp (+ exponent 7))
+                       (encoded-man (round
+                                     (nl-llm-ggml--ieee-to-float
+                                      (nl-llm-ggml--float-to-f32-bits
+                                       (* (- mantissa 1.0) 8.0)) 8 23 127))))
+                  (when (= encoded-man 8)
+                    (setq encoded-man 0 encoded-exp (1+ encoded-exp)))
+                  (when (or (> encoded-exp 15)
+                            (and (= encoded-exp 15) (> encoded-man 6)))
+                    (setq encoded-exp 15 encoded-man 6))
+                  (logior sign (ash encoded-exp 3) encoded-man))))))
+        (aset result i encoded)))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
