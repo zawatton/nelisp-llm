@@ -180,7 +180,7 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
                  (concat "[^" (apply #'string chars) "]"))
              (error "Negated multi-character token-set cannot be represented as GBNF"))
          (concat "(" (mapconcat #'nl-llm-peg--grammar-quote (car args) " | ") ")")))
-      ('token-id (error "Token ID GBNF needs a reverse vocabulary map"))
+      ('token-id (concat "<[" (number-to-string args) "]>"))
       ('until
        (let* ((delimiters (if (stringp args) (list args) args))
               (key (mapconcat #'identity (sort (copy-sequence delimiters) #'string<) "|"))

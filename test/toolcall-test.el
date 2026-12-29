@@ -141,6 +141,9 @@
     (nl-llm-toolcall-test-check "PEG grammar serializes until delimiter"
       (string-match-p "^until-[a-f0-9]+ ::= "
                       (nl-llm-peg-grammar (nl-llm-peg-until "</x>"))))
+    (nl-llm-toolcall-test-check "PEG grammar preserves token IDs"
+      (string-match-p "^root ::= <\\[42\\]>$"
+                      (nl-llm-peg-grammar (nl-llm-peg-token-id 42))))
     (let* ((grammar (nl-llm-peg-grammar
                      (nl-llm-peg-until-one-of '("END" "STOP"))))
            (rules (mapcar #'car

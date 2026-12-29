@@ -152,6 +152,5 @@ host vocabulary lookup is supplied through `nl-llm-peg-token-id-map`;
 `nl-llm-peg-token-id` accepts explicit IDs and the parse call accepts a
 per-character token stream. Invalid byte ranges are available on parse results
 and tagged nodes. The PEG GBNF serializer rejects lookahead, delimiters with
-GBNF character-class metacharacters, multi-character negated sets and token IDs
-without reverse vocabulary text. Full
+GBNF character-class metacharacters and multi-character negated sets. Full
 lazy generation still needs trigger metadata tied to parser rules.
