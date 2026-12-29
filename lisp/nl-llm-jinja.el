@@ -665,6 +665,27 @@
              (puthash key t seen)
              (push item result))))
        (vconcat (nreverse result))))
+    ("map"
+     (let* ((sequence (cond ((vectorp value) (append value nil))
+                            ((listp value) value)
+                            (t (error "Jinja map filter requires a sequence"))))
+            (positional (cl-remove-if #'consp arguments))
+            (attribute-keyword (assoc-string "attribute" arguments))
+            (default-keyword (assoc-string "default" arguments))
+            (attribute (if attribute-keyword (cdr attribute-keyword) nil))
+            (default (if default-keyword (cdr default-keyword)
+                       nl-llm-jinja--missing))
+            (filter-name (car positional))
+            (filter-arguments (cdr positional)))
+       (vconcat
+        (mapcar (lambda (item)
+                  (if attribute
+                      (let ((member (nl-llm-jinja--member item attribute)))
+                        (if (eq member nl-llm-jinja--missing) default member))
+                    (unless (stringp filter-name)
+                      (error "Jinja map requires an attribute or filter name"))
+                    (nl-llm-jinja--filter item filter-name filter-arguments)))
+                sequence))))
     ("sum"
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
