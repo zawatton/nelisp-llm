@@ -1,0 +1,43 @@
+{
+  "cases": [
+    {
+      "method": "POST",
+      "path": "/completion",
+      "request": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.out_of_range.403] key 'prompt' not found",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/completions",
+      "request": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.out_of_range.403] key 'prompt' not found",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "request": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "'messages' is required",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

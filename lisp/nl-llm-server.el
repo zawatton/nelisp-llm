@@ -197,6 +197,30 @@
                                           :families [""] :parameter_size ""
                                           :quantization_level ""))))
         (list 200 (list :object "list" :models (vector cached) :data (vector model)) nil)))
+     ((and (equal method "POST")
+           (member path '("/completion" "/v1/completions"))
+           (not (plist-member body :prompt)))
+      (list 400 (list :error
+                      (list :code 400
+                            :message "[json.exception.out_of_range.403] key 'prompt' not found"
+                            :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/v1/chat/completions")
+           (not (plist-member body :messages)))
+      (list 400 (list :error
+                      (list :code 400 :message "'messages' is required"
+                            :type "invalid_request_error")) nil))
+     ((and (equal method "POST")
+           (member path '("/completion" "/v1/completions"))
+           (not (plist-member body :prompt)))
+      (list 400 (list :error
+                      (list :code 400
+                            :message "[json.exception.out_of_range.403] key 'prompt' not found"
+                            :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/v1/chat/completions")
+           (not (plist-member body :messages)))
+      (list 400 (list :error
+                      (list :code 400 :message "'messages' is required"
+                            :type "invalid_request_error")) nil))
      ((or (equal path "/completion") (equal path "/v1/completions")
           (equal path "/v1/chat/completions"))
       (list 200 (nl-llm-server--completion body path) nil))
