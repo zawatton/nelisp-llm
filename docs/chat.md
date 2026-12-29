@@ -22,7 +22,7 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; `default` preserves b13726's argument-slot behavior with keywords; string method filters cover split/rsplit, strip sides with `chars` keywords, slicing, alphanumeric and prefix/suffix checks, and formatting; `strftime_now` matches empty-argument, non-string, keyword-only, and formatting cases; `int`/`float` reject unsupported value types; float formatting, `replace` count semantics, and `tojson` exponent, shortest-digit, nonfinite spellings, keyword/position slots, and argument count are covered; string rejection diagnostics match for first/last, `safe` on arrays, and 16 sequence/mapping filters; remaining option combinations and errors in `common/jinja/value.cpp` need differential coverage |
 | Chat API and built-in templates | Partial | Message plist/alist forms, JSON array indexing/slicing, tools, kwargs, BOS/EOS, thinking, prefill, and continuation are tested; `:add-generation-prompt` defaults to b13726's `true` and explicit nil disables it; all 54 built-in names match; all-template sweeps include `image_url`, `image` blocks, reasoning, empty content, and prefill; additional image and reasoning representations remain open |
 | Model template rendering | Partial | All 89 compile; the default two-message sweep matches 83 successful outputs; direct-Jinja sweeps match 82 multi-turn, 80 tool-cycle, 78 multimodal/reasoning/prefill, and 78 image-block outputs byte for byte, plus exact diagnostics for all 38 reference errors |
-| Runtime parity and performance | Partial | 101 reference hand cases, 1,000 seeded arithmetic cases, 384 Jinja cases across 16 seeds and thirteen random shapes, and 384 random chat messages across 16 seeds and sixteen message shapes pass on both runtimes; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, and int64 arithmetic and float formatting have boundary-focused shapes; measured compiled 50-message rendering is under one millisecond |
+| Runtime parity and performance | Partial | 102 reference hand cases, 1,000 seeded arithmetic cases, 384 Jinja cases across 16 seeds and thirteen random shapes, and 384 random chat messages across 16 seeds and sixteen message shapes pass on both runtimes; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, and int64 arithmetic and float formatting have boundary-focused shapes; measured compiled 50-message rendering is under one millisecond |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -184,13 +184,14 @@ output string byte for byte.
 | `chat-hand-99` | string slice filter arities | Byte-identical |
 | `chat-hand-100` | strip keyword chars | Byte-identical |
 | `chat-hand-101` | attribute sort option keywords | Byte-identical |
+| `chat-hand-102` | join delimiter and attribute keywords | Byte-identical |
 
 The seeded arithmetic check uses seed `20260608` and compares 1,000 random
 integer additions against b13726. A second differential corpus covers 384 inputs
 across 16 printed seeds and thirteen shapes: numeric scalars; Unicode and
 whitespace text; string-filter arguments for split, casing, replace counts,
 slicing, format, `chars`, and prefix/suffix methods; sequences; mappings with
-member access and `dictsort`; records with attribute sort/min/max options; stepped slices; macros; caller closures;
+member access and `dictsort`; records with attribute sort/min/max and join options; stepped slices; macros; caller closures;
 mixed-type equality; float boundaries; int64 arithmetic; and undefined values.
 Its expected output is rendered by b13726 and compared byte for byte on Emacs
 and NeLisp.

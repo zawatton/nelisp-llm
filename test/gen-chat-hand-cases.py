@@ -136,6 +136,11 @@ CASES = [
      "{{ rows|unique(case_sensitive=false, attribute='name')|tojson }}",
      {"rows": [{"name": "b", "rank": 2}, {"name": "A", "rank": 1},
                 {"name": "a", "rank": 3}, {"name": "B", "rank": 4}]}),
+    ("join delimiter and attribute keywords",
+     "{{ values|join(d=';') }}|{{ rows|join('|', attribute='name') }}|"
+     "{{ rows|join(attribute='rank', d=':') }}",
+     {"values": ["Ada", 3, "Lin"],
+      "rows": [{"name": "Ada", "rank": 3}, {"name": "Lin", "rank": 7}]}),
 ]
 
 
