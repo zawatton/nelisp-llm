@@ -648,3 +648,11 @@ two blocks, byte 88 (`got=126`, `want=0`). The current code includes the
 reference's nearest-two-distance-band neighbor restriction and final grid
 projection/refit, but still needs exact float32 fitting parity. IQ2_XXS
 remains open; this failure is retained as a named case for the next pass.
+
+### IQ2_XS encoder status
+
+The weighted IQ2_XS encoder is present and its shared-raw-f32 comparison is
+wired into both quant test targets. The b13726 reference adapter uses type ID
+17 and 74 bytes per 256-value block. The current test fails under Emacs at
+seed 7851, one block, byte 4 (`got=7`, `want=0`). IQ2_XS remains open with this
+case recorded; no parity claim is made for it.
