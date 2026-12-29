@@ -189,6 +189,12 @@ CASES = [
      {"rows": [{"name": "A"}, {"name": "a"}, {"name": "A"}]}),
     ("unique none receiver uses the empty array builtin",
      "{{ none|unique|tojson }}", {}),
+    ("map filter arguments attributes and defaults",
+     "{{ ['2', 'bad']|map('int', default=7)|tojson }}|"
+     "{{ rows|map(attribute='rank', default=9)|tojson }}|"
+     "{{ [1, 2]|map(default=9)|tojson }}|"
+     "{{ none|map|tojson }}",
+     {"rows": [{"rank": 2}, {}, {"rank": 5}]}),
 ]
 
 

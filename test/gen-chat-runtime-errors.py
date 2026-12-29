@@ -32,7 +32,10 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("min-none", "Unknown (built-in) filter 'min' for type None"),
                       ("min-too-many", "Function 'min' expected between 1 and 4 arguments, got 5"),
                       ("min-boolean", "Unsupported comparison operator for bool type"),
-                      ("unique-too-many", "Function 'unique' expected between 1 and 3 arguments, got 4")):
+                      ("unique-too-many", "Function 'unique' expected between 1 and 3 arguments, got 4"),
+                      ("map-no-arg", "Function 'map' expected between 2 and 999 arguments, got 1"),
+                      ("map-bad-filter", "map: filter name must be a string"),
+                      ("map-type", "Unknown (built-in) filter 'map' for type Boolean")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],

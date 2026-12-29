@@ -262,3 +262,9 @@ classes for numeric, string, Boolean, and nested values so it does not scan all
 previous items for every token. Fixtures include integer/float and number/string
 equivalence, Boolean separation, nested arrays, attribute cases, and errors;
 the seeded corpus varies heterogeneous scalar and record arrays.
+
+The `map` filter distinguishes a filter name from keyword-driven attribute
+lookup, forwards trailing filter arguments, applies `default` to missing
+attributes, and matches the reference's empty `None` result and type/count
+errors. Hand fixtures and randomized cases cover filter mapping, attribute
+mapping, missing keys, explicit `None`, and defaults.

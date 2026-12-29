@@ -1,0 +1,1 @@
+{{ ['2', 'bad']|map('int', default=7)|tojson }}|{{ rows|map(attribute='rank', default=9)|tojson }}|{{ [1, 2]|map(default=9)|tojson }}|{{ none|map|tojson }}

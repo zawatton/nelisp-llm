@@ -1055,6 +1055,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter 'unique' for type %s"
                           (nl-llm-jinja--value-type-name value)))))
+  (when (and (equal name "map")
+             (not (eq value nl-llm-jinja--missing))
+             (not (null value))
+             (not (or (and (vectorp value) (not (stringp value)))
+                      (and (consp value) (listp value)
+                           (not (consp (car value)))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'map' for type %s"
+                          (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "safe")
              (or (vectorp value) (hash-table-p value)
                  (and (consp value) (consp (car value)))))
@@ -1074,6 +1083,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                             "")))))
   (let ((undefined-result
          (cond ((and (equal name "unique") (null value)) [])
+               ((and (equal name "map") (null value)) [])
                ((eq value nl-llm-jinja--missing)
                 (nl-llm-jinja--undefined-filter name)))))
     (if (and undefined-result
@@ -1364,25 +1374,41 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                (push item result)))))
        (vconcat (nreverse result))))
     ("map"
-     (let* ((sequence (cond ((vectorp value) (append value nil))
-                            ((listp value) value)
-                            (t (error "Jinja map filter requires a sequence"))))
+     (when (null arguments)
+       (signal 'error
+               (list "Function 'map' expected between 2 and 999 arguments, got 1")))
+     (let* ((sequence (cond ((and (vectorp value) (not (stringp value)))
+                             (append value nil))
+                            ((and (consp value) (listp value)
+                                  (not (consp (car value)))) value)
+                            (t nil)))
+            (filter-mode (not (nl-llm-jinja--keyword-argument-p (car arguments))))
             (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (default-keyword (assoc-string "default" arguments))
-            (attribute (if attribute-keyword (cdr attribute-keyword) nil))
+            (attribute (if attribute-keyword (cdr attribute-keyword)
+                         (if (and (not filter-mode)
+                                  (consp (cdr arguments))
+                                  (not (nl-llm-jinja--keyword-argument-p
+                                        (cadr arguments))))
+                             (cadr arguments)
+                           nl-llm-jinja--missing)))
             (default (if default-keyword (cdr default-keyword)
                        nl-llm-jinja--missing))
             (filter-name (car positional))
-            (filter-arguments (cdr positional)))
+            (filter-arguments (cdr arguments)))
+       (when (and filter-mode (not (stringp filter-name)))
+         (signal 'error (list "map: filter name must be a string")))
        (vconcat
         (mapcar (lambda (item)
-                  (if attribute
-                      (let ((member (nl-llm-jinja--member item attribute)))
-                        (if (eq member nl-llm-jinja--missing) default member))
-                    (unless (stringp filter-name)
-                      (error "Jinja map requires an attribute or filter name"))
-                    (nl-llm-jinja--filter item filter-name filter-arguments)))
+                  (if filter-mode
+                      (nl-llm-jinja--filter item filter-name filter-arguments)
+                    (let ((member (if (and (hash-table-p item)
+                                           (not (or (stringp attribute)
+                                                    (numberp attribute))))
+                                      nl-llm-jinja--missing
+                                    (nl-llm-jinja--member item attribute))))
+                      (if (eq member nl-llm-jinja--missing) default member))))
                 sequence))))
     ((or "select" "reject" "selectattr" "rejectattr")
      (let* ((sequence (cond ((vectorp value) (append value nil))
