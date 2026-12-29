@@ -25,7 +25,7 @@
                    "llama-rope-aliases"
                    "mistral" "qwen2" "qwen2-pooling" "qwen2-pooling-null-path"
                    "qwen3" "qwen3-embedding-config" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
-                   "gemma3-defaults" "gemma3-rope-default" "qwen3-mrope"))
+                   "gemma3-defaults" "gemma3-rope-default" "qwen3-mrope" "qwen3-mrope-empty"))
     (let* ((directory (expand-file-name family root))
            (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))
            (output (expand-file-name (concat family ".actual.gguf") root)))
