@@ -37,12 +37,13 @@ under 0.1 seconds. These timings cover only the implemented argument slice.
 ## Remaining cases for item 1
 
 The option table is complete as an inventory, but parsing is not. Named
-remaining cases are comma-list `--cpu-range` validation, environment precedence for
-options other than `LLAMA_ARG_THREADS`, exact mapping of every option to its
-`common_params` plist key, full metadata and parser behavior for other program-specific options,
-preset selection, and `.ini` loading. Numeric validation currently recognizes
-common `N`, numeric range, and `<0|1>` syntax; enum/string validation and
-per-option constraints remain unimplemented. The reference accepts
+remaining cases are comma-list `--cpu-range` validation, exact mapping of every
+option to its `common_params` plist key, full metadata and parser behavior for
+other program-specific options, preset selection, and `.ini` loading. Values
+from advertised environment variables seed the plist, with command-line values
+taking precedence. Environment value validation currently covers integer `N`
+hints; enum/string validation and other per-option constraints remain
+unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
 for that hint.

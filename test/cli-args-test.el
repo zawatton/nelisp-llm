@@ -125,6 +125,19 @@
                             (condition-case nil
                                 (progn (nl-llm-args-parse '("--threads" "4")) nil)
                               (user-error t))))
+  (nl-llm-cli-test--check "environment defaults and CLI precedence"
+                          (let ((process-environment
+                                 (copy-sequence process-environment)))
+                            (setenv "LLAMA_ARG_THREADS" nil)
+                            (setenv "LLAMA_ARG_CTX_SIZE" "64")
+                            (setenv "LLAMA_ARG_PERF" "0")
+                            (let ((defaults (nl-llm-args-parse nil))
+                                  (overridden (nl-llm-args-parse
+                                               '("--ctx-size" "9"))))
+                              (and (= (plist-get defaults :n_ctx) 64)
+                                   (plist-member defaults :perf)
+                                   (null (plist-get defaults :perf))
+                                   (= (plist-get overridden :n_ctx) 9)))))
   (nl-llm-cli-test--check "missing and invalid values rejected"
                           (and (condition-case nil
                                    (progn (nl-llm-args-parse '("--threads")) nil)
@@ -135,4 +148,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=16 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=17 failures=%d\n" nl-llm-cli-test--failures))

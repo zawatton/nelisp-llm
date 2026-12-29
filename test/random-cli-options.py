@@ -59,7 +59,8 @@ def main():
         "(when (> failures 0) (kill-emacs 1)))"
     )
     environment = os.environ.copy()
-    environment.pop("LLAMA_ARG_THREADS", None)
+    environment = {key: value for key, value in environment.items()
+                   if not key.startswith("LLAMA_ARG_")}
     result = subprocess.run(
         [args.runner, "-Q", "--batch", "-L", str(ROOT / "lisp"),
          "--eval", "(require 'nl-llm-args)", "--eval", expression],
