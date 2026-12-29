@@ -1,0 +1,12 @@
+{
+  "method": "POST",
+  "path": "/slots/0",
+  "status": 501,
+  "body": {
+    "error": {
+      "code": 501,
+      "message": "This server does not support slots action. Start it with `--slot-save-path`",
+      "type": "not_supported_error"
+    }
+  }
+}

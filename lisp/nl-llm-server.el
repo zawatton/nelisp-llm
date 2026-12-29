@@ -229,6 +229,13 @@
                     (list :object "list" :data data :model "test-model"
                           :usage (list :prompt_tokens 0 :total_tokens 0))) nil)))
      ((equal path "/rerank") (list 200 (list :results []) nil))
+     ((and (equal method "POST")
+           (string-match-p "\\`/slots/[0-9]+\\'" path))
+      (list 501
+            (list :error
+                  (list :code 501
+                        :message "This server does not support slots action. Start it with `--slot-save-path`"
+                        :type "not_supported_error")) nil))
      ((and (equal method "GET") (equal path "/slots"))
       (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
              (n-slots (or (plist-get info :n-slots) 1))

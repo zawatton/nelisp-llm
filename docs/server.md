@@ -38,8 +38,9 @@ The backend timing contract supplies the values for requests that generate
 tokens; no tolerance is used in this fixture comparison.
 Completion endpoints do not yet implement non-empty generation parity, stop sequences, `n`, logprobs,
 usage accounting from a real backend, tool execution, streaming, or resumable
-streams. `GET /slots` matches the reference idle response for the test backend. Slot save,
-restore, erase, busy-state reporting, and slot queue behavior remain unimplemented.
+streams. `GET /slots` matches the reference idle response for the test backend. POST slot actions return the exact b13726 501 error when no slot save path is
+configured. Enabled save/restore/erase, busy-state reporting, and slot queue
+behavior remain unimplemented.
 There is no queue, client-disconnect
 cancellation, timeout policy, unix socket, or router/preset management. The
 `/v1/messages` response is placeholder output.
