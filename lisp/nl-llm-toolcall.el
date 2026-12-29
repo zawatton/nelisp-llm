@@ -20,7 +20,9 @@ PLIST may provide :tools and :format.  Format is inferred from the template
 when omitted.  The returned parser is immutable and safe to reuse."
   (unless (stringp template-text) (signal 'wrong-type-argument (list 'stringp template-text)))
   (let ((format (or (plist-get plist :format)
-                    (cond ((and (string-match-p "<|START_TEXT|>" template-text)
+                    (cond ((and (string-match-p "<atem:function_calls>" template-text)
+                                (string-match-p "<|eom|>" template-text)) 'muse)
+                          ((and (string-match-p "<|START_TEXT|>" template-text)
                                 (string-match-p "<|START_ACTION|>" template-text)) 'cohere2moe)
                           ((string-match-p "<|START_ACTION|>" template-text) 'command7)
                           ((and (string-match-p ">>>all" template-text)
@@ -592,6 +594,69 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                 (cond ((> added 0)
                        (dotimes (_ added) (push (cons start span-end) spans)))
                       ((not partial) (push (cons start span-end) spans)))))
+            (setq cursor span-end)))))
+    (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--muse-parameter-value (raw property root)
+  "Convert Muse XML RAW according to PROPERTY within ROOT."
+  (let* ((value (nl-llm-toolcall--value (string-trim raw)))
+         (types (plist-get property :type)))
+    (cond ((equal types "string") (string-trim raw))
+          ((and (nl-llm-toolcall--schema-valid-p value property) property) value)
+          ((and property (nl-llm-toolcall--minimax-may-be-string-p property root))
+           (string-trim raw))
+          (t value))))
+
+(defun nl-llm-toolcall--scan-muse (parser text partial)
+  "Scan Muse recipient turns and ATEM calls in TEXT."
+  (let ((cursor 0) calls spans)
+    (while (string-match "\\(?:<|start|>assistant\\)? to=\\([^< \t\r\n]+\\)<|message|>"
+                         text cursor)
+      (let* ((start (match-beginning 0))
+             (recipient (match-string 1 text))
+             (header-end (match-end 0))
+             (open (string-match (regexp-quote "<atem:function_calls>") text header-end))
+             (block-close (and open (string-match
+                                     (regexp-quote "</atem:function_calls>") text open))))
+        (if (or (null open) (null block-close)
+                (not (string-match-p "\\`[ \t\r\n]*\\'"
+                                     (substring text header-end open)))
+                (not (member recipient
+                             (delq nil (mapcar #'nl-llm-toolcall--declared-name
+                                               (nl-llm-toolcall-parser-tools parser))))))
+            (setq cursor (if (and partial open (null block-close))
+                             (length text) (max header-end (or open header-end))))
+          (let* ((block-open (+ open (length "<atem:function_calls>")))
+                 (span-end (+ block-close (length "</atem:function_calls>")))
+                 (body (substring text block-open block-close))
+                 (at 0))
+            (while (string-match "<atem:invoke name=\"\\([^\"]+\\)\">" body at)
+              (let* ((name (match-string 1 body))
+                     (args-start (match-end 0))
+                     (invoke-end (string-match (regexp-quote "</atem:invoke>") body args-start)))
+                (if (null invoke-end)
+                    (setq at (length body))
+                  (when (equal name recipient)
+                    (let* ((schema (nl-llm-toolcall--schema-for parser name))
+                           (properties (plist-get schema :properties))
+                           (arguments nil) (param-at args-start))
+                      (while (string-match "<atem:parameter name=\"\\([^\"]+\\)\">"
+                                           body param-at)
+                        (let* ((key (match-string 1 body))
+                               (value-start (match-end 0))
+                               (value-end (string-match
+                                           (regexp-quote "</atem:parameter>") body value-start)))
+                          (if (or (null value-end) (>= value-end invoke-end))
+                              (setq param-at (length body))
+                            (let* ((property (plist-get properties (intern (concat ":" key))))
+                                   (value (nl-llm-toolcall--muse-parameter-value
+                                           (substring body value-start value-end) property schema)))
+                              (setq arguments
+                                    (append arguments (list (intern (concat ":" key)) value)))
+                              (setq param-at (+ value-end (length "</atem:parameter>")))))))
+                      (push (nl-llm-toolcall--call nil name arguments) calls)
+                      (push (cons start span-end) spans)))
+                  (setq at (+ invoke-end (length "</atem:invoke>"))))))
             (setq cursor span-end)))))
     (list (nreverse calls) (nreverse spans))))
 
@@ -1368,6 +1433,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
         (open-regex (pcase format
                       ('command7 "<|START_ACTION|>")
                       ('cohere2moe "<|START_ACTION|>")
+                      ('muse "\\(?:<|start|>assistant\\)? to=[[:alnum:]_.-]+<|message|>")
                       ('functionary-v3-2 ">>>\\(?:all\\|[[:alnum:]_-]+\\)")
                       ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")
                       ('olala "<|channel_start|>tools<|content|><toolcalls>")
@@ -1446,6 +1512,8 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                                                 (match-string 0 text))
                                (string-match (regexp-quote "<|tool_calls_section_end|>") text end)
                              (string-match (regexp-quote "<|tool_call_end|>") text end)))
+                          ((eq format 'muse)
+                           (string-match (regexp-quote "</atem:function_calls>") text end))
                           (t (nl-llm-toolcall--find-end text at (aref text at)
                                                        (if (= (aref text at) ?{) ?} ?\]))))))
         (unless close
@@ -1466,6 +1534,8 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                                        "<|message_sep|>\n\nfunction call<|role_sep|>\n"))
                        ('apertus '("<|assistant_start|>" "<|tools_prefix|>"))
                        ('minimax-m3 '("]<]minimax[>[<tool_call>"))
+                       ('muse '(" to=" "<|start|>assistant" "<|message|>"
+                                "<atem:function_calls>" "<atem:invoke"))
                        ('k2-horizon '("<ifm|tool_calls>" "<ifm|tool_call>" "<ifm|arg_key>"))
                        ('inkling '("<|message_model|>" "<|content_thinking|>" "<|content_text|>"
                                       "<|content_invoke_tool_json|>" "<|end_message|>"))
@@ -1577,6 +1647,12 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
   "Return (CONTENT REASONING) after extracting tag and channel markers."
   (let ((pairs '(("<|channel_start|>analysis<|content|>" "<|channel_end|>" reasoning)
                  ("<|channel_start|>final<|content|>" "<|channel_end|>" content)
+                 ("<|start|>assistant to=self<|message|>" "<|eom|>" reasoning)
+                 (" to=self<|message|>" "<|eom|>" reasoning)
+                 ("<|start|>assistant to=commentary<|message|>" "<|eom|>" content)
+                 (" to=commentary<|message|>" "<|eom|>" content)
+                 ("<|start|>assistant to=user<|message|>" "<|eom|>" content)
+                 (" to=user<|message|>" "<|eom|>" content)
                  ("<|channel>thought" ("<channel|>" "<|tool_call>") reasoning ("<|tool_call>") t)
                  ("<think>" ("</think>" "<｜DSML｜function_calls>" "<｜DSML｜tool_calls>"
                               "<｜DSML｜ calls>") reasoning
@@ -1675,6 +1751,10 @@ markers remain in content until their call can be parsed."
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
                         (nl-llm-toolcall--scan-minimax-m3 parser text))
+                        ((and (eq format 'muse)
+                              (nl-llm-toolcall-parser-tools parser)
+                              (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
+                         (nl-llm-toolcall--scan-muse parser text partial))
                         ((and (eq format 'olala)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
@@ -1840,7 +1920,10 @@ markers remain in content until their call can be parsed."
                               "</｜DSML｜think>" "<｜DSML｜response>"
                               "</｜DSML｜response>" "<|channel|>analysis<|message|>"
                               "<|channel|>reasoning<|message|>" "<|START_TEXT|>"
-                              "<|END_TEXT|>" "<|channel|>final<|message|>" "<|end|>"))
+                              "<|END_TEXT|>" "<|channel|>final<|message|>" "<|end|>"
+                              "<|start|>assistant" " to=self<|message|>"
+                              " to=user<|message|>" " to=commentary<|message|>"
+                              "<|eom|>" "<atem:function_calls>" "</atem:function_calls>"))
          (reasoning-text
           (if partial
               (let ((pending (nl-llm-toolcall--pending-marker-prefix without-tools reasoning-markers)))
@@ -1862,6 +1945,12 @@ markers remain in content until their call can be parsed."
          (reason (if (eq format 'olala)
                      (list (replace-regexp-in-string (regexp-quote "<|channel_end|>") "" (car reason) t t)
                            (replace-regexp-in-string (regexp-quote "<|channel_end|>") "" (cadr reason) t t))
+                   reason))
+         (reason (if (eq format 'muse)
+                     (list (replace-regexp-in-string (regexp-quote "<|eom|>") ""
+                                                     (car reason) t t)
+                           (replace-regexp-in-string (regexp-quote "<|eom|>") ""
+                                                     (cadr reason) t t))
                    reason))
          (reason (if (and (memq format '(deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
                           (not (nl-llm-toolcall-parser-thinking-enabled parser)))
@@ -1888,6 +1977,8 @@ markers remain in content until their call can be parsed."
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
     ('cohere2moe '("<|START_THINKING|>" "<|START_TEXT|>" "<|START_ACTION|>"))
+    ('muse '("<|start|>assistant" "<|message|>" "<|eom|>" "<atem:function_calls>"
+             "<atem:invoke" "<atem:parameter"))
     ('functionary-v3-2 '(">>>all" ">>>"))
     ('olala '("<|channel_start|>analysis" "<|channel_start|>final"
               "<|channel_start|>tools" "<toolcalls>" "<call id=" "<arguments>"))

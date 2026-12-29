@@ -880,6 +880,31 @@
                                            (json-parse-string (gethash at arguments)
                                                               :object-type 'plist
                                                               :array-type 'list))))))))
+    (let* ((muse (nl-llm-toolcall-parser "<atem:function_calls><|eom|>" nil))
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-muse.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (decode-coding-string
+                         (nl-llm-toolcall-test-unhex (nth 0 fields)) 'utf-8))
+                 (actual (nl-llm-toolcall-parse muse input nil)))
+            (setq count (1+ count))
+            (unless (and (equal (nth 1 fields) "success")
+                         (equal (decode-coding-string
+                                 (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)
+                                (plist-get actual :content))
+                         (equal (decode-coding-string
+                                 (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)
+                                (plist-get actual :reasoning)))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Muse content/reasoning matches b13726 (%d cases)" count)
+       (and (eq 'muse (nl-llm-toolcall-parser-format muse))
+            (= count 3) (= mismatches 0))))
     (let* ((tools (list
                    (list :function (list :name "empty_args" :parameters
                                          (list :type "object" :properties nil)))
