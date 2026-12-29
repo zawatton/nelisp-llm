@@ -78,9 +78,54 @@
 (ert-deftest nl-llm-server-http-invalid-framing ()
   (dolist (wire '("POST / HTTP/1.1\r\nContent-Length: nope\r\n\r\n"
                   "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n"
+                  "POST / HTTP/1.1\r\nContent-Length: 0\r\nContent-Length: 2\r\n\r\n{}"
                   "POST / HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n"
                   "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nZZ\r\n"))
     (should-error (nl-llm-http-parse wire) :type 'nl-llm-http-error)))
+
+(ert-deftest nl-llm-server-http-identical-content-lengths ()
+  (let ((request (nl-llm-http-parse
+                  "POST / HTTP/1.1\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\n{}")))
+    (should (equal (nth 4 request) "{}"))))
+
+(ert-deftest nl-llm-server-http-conflicting-lengths-response ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-malformed-http.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (expected (concat (format "HTTP/1.1 %d Bad Request\r\n"
+                                   (plist-get fixture :status))
+                           (let ((headers (plist-get fixture :headers)) parts)
+                             (while headers
+                               (push (format "%s: %s\r\n"
+                                             (substring (symbol-name (car headers)) 1)
+                                             (cadr headers)) parts)
+                               (setq headers (cddr headers)))
+                             (apply #'concat (nreverse parts)))
+                           "\r\n" (plist-get fixture :body)))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (server (nl-llm-server-start 0))
+         (client (make-network-process :name "nl-llm-conflicting-length-test-client"
+                                       :host "127.0.0.1"
+                                       :service (process-contact server :service)
+                                       :coding 'binary :noquery t))
+         (reply ""))
+    (unwind-protect
+        (progn
+          (set-process-filter client (lambda (_process data)
+                                       (setq reply (concat reply data))))
+          (process-send-string
+           client (concat "POST /tokenize HTTP/1.1\r\nHost: local\r\n"
+                          "Content-Length: 0\r\nContent-Length: 2\r\n\r\n{}"))
+          (let ((deadline (+ (float-time) 2)))
+            (while (and (< (float-time) deadline)
+                        (not (string-match-p "Content-Length: 0" reply)))
+              (accept-process-output client 0.02)))
+          (should (equal reply expected)))
+      (when (process-live-p client) (delete-process client))
+      (nl-llm-server-stop))))
 
 (ert-deftest nl-llm-server-http-malformed-request-closes-connection ()
   (let* ((fixture-path (expand-file-name "fixtures/server-malformed-http.json"

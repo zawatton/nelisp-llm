@@ -33,6 +33,13 @@ or signal `nl-llm-http-error' for malformed or oversized requests."
             (push (cons (downcase (substring line 0 colon))
                         (string-trim (substring line (1+ colon)))) headers)))
         (setq headers (nreverse headers))
+        (let ((length-values (cl-loop for header in headers
+                                      when (equal (car header) "content-length")
+                                      collect (cdr header))))
+          (when (and (cdr length-values)
+                     (not (cl-every (lambda (value) (equal value (car length-values)))
+                                    (cdr length-values))))
+            (signal 'nl-llm-http-error '("conflicting content lengths"))))
         (let* ((transfer (nl-llm-http--header-value headers "transfer-encoding"))
                (length-text (nl-llm-http--header-value headers "content-length"))
                (size (string-to-number (or length-text "0"))))

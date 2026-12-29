@@ -60,6 +60,8 @@ and the connection closes. The response is captured by
 Invalid or negative content lengths, unsupported transfer encodings, and bad
 chunk sizes signal the same protocol error instead of being treated as empty
 requests; the b13726 probe returned HTTP 400 for each framing case.
+Repeated identical `Content-Length` values are accepted, while conflicting
+values receive the captured b13726 HTTP 400 close response.
 
 The HTTP keep-alive test sends two sequential requests over one TCP connection;
 both Emacs and NeLisp return two responses (about 1 ms and 14 ms in the latest
@@ -105,7 +107,7 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run 31 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 33 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
