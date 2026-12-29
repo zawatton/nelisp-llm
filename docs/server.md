@@ -213,7 +213,14 @@ case. Backends can provide `:slot-list` for live slot state. POST slot actions
 return the exact b13726 501 error when no slot save path is configured.
 Enabled save/restore/erase and a live slot queue remain unimplemented.
 There is no queue, client-disconnect
-cancellation, timeout policy, unix socket, or router/preset management. The
+cancellation, timeout policy, unix socket, or router/preset management. Idle `/slots` entries now encode `speculative` and `is_processing` as JSON
+`false`, matching b13726 instead of emitting `null`; the fixture test preserves
+boolean typing. The b13726 Python security checks for public health, API-key
+headers, and CORS options passed 14 cases. The metrics disabled/Prometheus
+checks and idle-slot check passed after this correction (17 selected Python
+tests total).
+
+The
 `/v1/messages` non-streaming route now renders the input, calls the injected
 generator, returns generated text blocks, token usage, stop reason, and timing
 fields. Two deterministic tests cover generated and zero-token responses. Its
