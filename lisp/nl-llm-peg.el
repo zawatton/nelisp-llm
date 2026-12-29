@@ -198,6 +198,7 @@ Define it with `nl-llm-peg-define-rule'."
                        ((eq kind 'tag) (visit (cdr args)))
                        ((memq kind '(repeat atomic peek negate))
                         (visit (if (eq kind 'repeat) (car args) args)))
+                       ((eq kind 'schema) (visit (car args)))
                        ((eq kind 'through) (visit (car args)) (visit (cadr args)))
                        ((eq kind 'through-branches)
                         (visit (car args))
@@ -262,6 +263,13 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
   "Match string content up to DELIMITER with JSON-style backslash escapes."
   (nl-llm-peg--parser 'string-content delimiter))
 (defun nl-llm-peg-json () "Match one JSON value." (nl-llm-peg--parser 'json nil))
+(defun nl-llm-peg-schema (parser name schema &optional raw)
+  "Wrap PARSER with schema metadata NAME and SCHEMA.
+RAW records the reference builder's raw mode. Parsing delegates to PARSER,
+as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
+  (unless (nl-llm-peg-parser-p parser)
+    (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
+  (nl-llm-peg--parser 'schema (list parser name schema raw)))
 (defun nl-llm-peg--python-rules ()
   "Build and return b13726's recursive Python value rule references."
   (let* ((value (nl-llm-peg-rule-ref "python-value"))
@@ -430,6 +438,7 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
                (t (nl-llm-peg--grammar-bounded child minimum (or maximum minimum))))))
       ('tag (nl-llm-peg--grammar-expression (cdr args)))
       ('atomic (nl-llm-peg--grammar-expression args))
+      ('schema (nl-llm-peg--grammar-expression (car args)))
       ('rule-ref
        (let* ((name (nl-llm-peg--grammar-rule-name (car args)))
               (body (cdr args)))
@@ -499,6 +508,7 @@ Symbols are character integers or (:token . ID) pairs."
          (delete-dups patterns)))
       ('tag (nl-llm-peg--grammar-start-patterns (cdr args)))
       ('atomic (nl-llm-peg--grammar-start-patterns args))
+      ('schema (nl-llm-peg--grammar-start-patterns (car args)))
       ('rule-ref (and (cdr args) (nl-llm-peg--grammar-start-patterns (cdr args))))
       (_ nil))))
 
@@ -1096,6 +1106,7 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                                   :partial nil)))))
                   (t (nl-llm-peg--result 'fail pos content-end))))))))
         ('json (nl-llm-peg--parse-json text pos partial))
+        ('schema (nl-llm-peg--run (car args) text pos partial (1+ depth)))
         ('tag
          (let* ((tag (car args)) (r (nl-llm-peg--run (cdr args) text pos partial (1+ depth)))
                 (end (plist-get r :end))

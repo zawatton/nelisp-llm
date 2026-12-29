@@ -163,6 +163,7 @@ than writing expected output by hand.
 | 105 | MiniMax M3 namespaced XML calls and `<mm:think>` (`common/parsers/minimax-m3.cpp`, `test-chat.cpp`) | Partial | Twenty-two b13726 PEG-builder fixtures cover every stateless M3 case in `test-chat.cpp`, including content, reasoning, scalar and mixed required/optional arguments, empty calls, negative and decimal numbers, booleans, nested objects and arrays, all union branches, empty reasoning, and parallel calls. Twelve further fixtures compare string eligibility for type, const, enum, union, `allOf`, and local `$ref` schemas directly with b13726 `common_chat_schema::may_be_string()`. Local tests cover trigger/recursive XML grammar rules and every-prefix parallel stream deltas. Content and reasoning continuation prefixes and deltas match b13726 prefill output. Required nonparallel grammar now forces exactly one invoke, matching `tool_calls` in the b13726 builder |
 | 106 | CoHere2 MoE thinking, text and action wrappers (`common/parsers/cohere2moe.cpp`, `test-chat.cpp`) | Pass | Four b13726 PEG-builder cases compare content, reasoning, empty thinking, single and parallel action calls; every-prefix deltas reconstruct the parallel result |
 | 107 | Muse Glimmer/Spark recipient content, reasoning, ATEM calls, and constrained grammar (`common/parsers/muse.cpp`, `test-chat.cpp`) | Pass | Six b13726 PEG-builder outputs compare user content, reasoning, commentary/final content, single and parallel ATEM invokes, and quoted ATEM-looking reasoning text; recipient plus ATEM call grammar uses the reference generation prefix, and every-prefix content/reasoning/argument deltas reconstruct a call |
+| 108 | PEG schema wrapper parse delegation (`common/peg-parser.cpp`, `test-chat-peg-parser.cpp`) | Pass | `nl-llm-peg-schema` stores name/schema/raw metadata and delegates parse results to its child, matching all six b13726 schema-wrapper fixture inputs, including schema-invalid JSON |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -170,8 +171,10 @@ Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:parallel-tool-calls` as a boolean. It filters parsed calls and preserves
 their text when rejected. JSON parameters check `type`, `required`, `enum`,
 `minimum`, `maximum`, and nested `properties`; `pattern`, `oneOf`, formats, and
-other JSON Schema keywords are not implemented. `:required` does not force
-grammar generation yet.
+other JSON Schema keywords are not implemented. The PEG schema wrapper delegates
+parsing as b13726 does, but its grammar serializer still delegates to the child
+instead of generating schema-constrained GBNF. Gemma 4 has its own constrained
+grammar path for required properties and supported schema shapes.
 
 The b13726 `test-chat-peg-parser` run passed 42 tests and 215 assertions;
 `test-chat-auto-parser` passed 113 tests and 531 assertions; `test-chat` and

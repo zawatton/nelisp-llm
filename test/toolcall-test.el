@@ -111,6 +111,7 @@
   (let* ((schema '(:type "object" :required ("count" "mode")
                    :properties (:count (:type "integer" :minimum 1 :maximum 4)
                                :mode (:enum ("fast" "safe")))))
+         (wrapped (nl-llm-peg-schema (nl-llm-peg-json) "schema-wrapper" schema))
          (tools (list (list :name "lookup" :parameters schema)))
          (parser (nl-llm-toolcall-parser "function call"
                                          (list :format 'json :tools tools)))
@@ -126,10 +127,14 @@
                (result (nl-llm-toolcall-parse parser text nil)))
           (setq count (1+ count))
           (unless (and (equal (cadr fields) "success")
+                       (eq 'success (plist-get (nl-llm-peg-parse wrapped (car fields))
+                                               :status))
                        (= 1 (length (plist-get result :tool-calls))))
             (setq mismatches (1+ mismatches))))
         (forward-line 1)))
-    (and (= count 6) (= mismatches 0))))
+    (and (= count 6) (= mismatches 0)
+         (equal (nl-llm-peg-grammar wrapped)
+                (nl-llm-peg-grammar (nl-llm-peg-json))))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
