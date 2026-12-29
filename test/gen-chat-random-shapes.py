@@ -119,12 +119,19 @@ def make_cases(seed):
         elif kind == "json-options":
             cases.append({"kind": kind,
                           "value": json_value(rng),
-                          "ascii": rng.choice([True, False]),
-                          "sorted": rng.choice([True, False]),
-                          "indent": rng.choice([None, -1, 0, 1, 2, 4, "2"]),
-                          "separators": rng.choice([None, [], [","],
-                                                    [",", ": "], [",", ":"],
-                                                    [";", " = "], ["|", "->", "extra"]])})
+                          "ascii": rng.choice([True, False, 0, 1, -2, 0.0,
+                                                2.5, "", "yes", [], [1],
+                                                {}, {"enabled": True}, None]),
+                          "sorted": rng.choice([True, False, 0, 1, -2, 0.0,
+                                                 2.5, "", "yes", [], [1],
+                                                 {}, {"enabled": True}, None]),
+                          "indent": rng.choice([None, -1, 0, 1, 2, 4, "2",
+                                                2147483648, 4294967297]),
+                          "separators": rng.choice([
+                              None, ",", 1, {}, [], [","], [",", ": "],
+                              [",", ":"], [";", " = "], ["|", "->", "extra"],
+                              [None, ":"], [True, ":"], [2.5, ":"],
+                              [[1, "x"], ":"], [{"a": 1}, ":"]])})
         elif kind == "int-string":
             cases.append({"kind": kind,
                           "value": rng.choice(["", " ", "09", "0x0", "0xff",
