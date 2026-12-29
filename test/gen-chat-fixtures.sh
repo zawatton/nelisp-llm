@@ -69,7 +69,7 @@ done
   --json test/chat-tojson.json \
   --output test/fixtures/chat-tojson.expected test/chat-tojson.jinja \
   >/dev/null 2>&1
-for case in arithmetic compare concat boolean tojson-ascii tojson-sort tojson-indent tojson-separators tojson-positional trim-markers trim-chars replace capitalize title abs int int-default float float-default number-exponents safe min max min-attribute min-case reverse first last first-empty last-empty defined tests string-tests parity divisibleby equality-tests type-tests membership range count default-bool join-attribute; do
+for case in arithmetic compare concat boolean tojson-ascii tojson-sort tojson-indent tojson-separators tojson-positional trim-markers trim-chars replace capitalize title abs int int-default int-base float float-default number-exponents safe min max min-attribute min-case reverse first last first-empty last-empty defined tests string-tests parity divisibleby equality-tests type-tests membership range count default-bool join-attribute; do
   "$REF/build/bin/test-chat-template" --no-common \
     --json "test/chat-$case.json" \
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \

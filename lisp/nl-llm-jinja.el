@@ -385,17 +385,21 @@
               (error "Jinja abs filter requires a number")))
     ("int"
      (let* ((keyword-default (assoc-string "default" arguments))
+            (keyword-base (assoc-string "base" arguments))
+            (positional (cl-remove-if #'consp arguments))
             (default (if keyword-default (cdr keyword-default)
-                       (if (consp (car-safe arguments)) 0
-                         (or (car arguments) 0)))))
+                       (or (car positional) 0)))
+            (base (if keyword-base (cdr keyword-base) (nth 1 positional))))
        (cond ((numberp value) (truncate value))
              ((eq value t) 1)
              ((or (null value) (eq value :false)) 0)
              ((stringp value)
-              (if (string-match
-                   "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?\\(?:[eE][-+]?[0-9]+\\)?[[:space:]]*\\'"
-                   value)
-                  (truncate (string-to-number (match-string 0 value))) default))
+              (if base
+                  (or (nl-llm-jinja--parse-integer value base) default)
+                (if (string-match
+                     "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?\\(?:[eE][-+]?[0-9]+\\)?[[:space:]]*\\'"
+                     value)
+                    (truncate (string-to-number (match-string 0 value))) default)))
              (t default))))
     ("float"
      (let* ((keyword-default (assoc-string "default" arguments))
@@ -575,6 +579,40 @@
              (nl-llm-jinja--json-indent json indent)
            json))))
     (_ (error "Unknown Jinja filter: %s" name))))
+
+(defun nl-llm-jinja--parse-integer (string base)
+  "Parse STRING as an integer using Jinja integer BASE semantics."
+  (unless (and (integerp base) (or (= base 0) (<= 2 base 36)))
+    (error "Jinja int base must be 0 or between 2 and 36"))
+  (let* ((string (string-trim string))
+         (sign (if (and (> (length string) 0)
+                        (memq (aref string 0) '(?+ ?-)))
+                   (prog1 (if (= (aref string 0) ?-) -1 1)
+                     (setq string (substring string 1)))
+                 1))
+         (radix base))
+    (when (= radix 0)
+      (setq radix 10)
+      (when (and (> (length string) 2) (= (aref string 0) ?0))
+        (pcase (downcase (substring string 1 2))
+          ("x" (setq radix 16 string (substring string 2)))
+          ("o" (setq radix 8 string (substring string 2)))
+          ("b" (setq radix 2 string (substring string 2))))))
+    (when (and (> (length string) 0) (<= 2 radix 36))
+      (let ((position 0) (number 0) (valid t))
+        (while (and valid (< position (length string)))
+          (let* ((character (aref string position))
+                 (digit (cond ((and (>= character ?0) (<= character ?9))
+                               (- character ?0))
+                              ((and (>= character ?a) (<= character ?z))
+                               (+ 10 (- character ?a)))
+                              ((and (>= character ?A) (<= character ?Z))
+                               (+ 10 (- character ?A))))))
+            (if (and digit (< digit radix))
+                (setq number (+ (* number radix) digit))
+              (setq valid nil)))
+          (setq position (1+ position)))
+        (when valid (* sign number))))))
 
 (defun nl-llm-jinja--json-string (string &optional ensure-ascii)
   "Return STRING as a quoted JSON string, optionally escaping non-ASCII."
