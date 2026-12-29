@@ -2438,4 +2438,57 @@
       (when (process-live-p client) (delete-process client))
       (nl-llm-server-stop))))
 
+(ert-deftest nl-llm-server-async-backend-serves-peer-during-generation ()
+  (let* ((job-id 0)
+         (second-finished nil)
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params callback)
+                               (setq job-id (1+ job-id))
+                               (vector job-id callback))))
+         (backend (plist-put backend :generate-poll
+                             (lambda (job)
+                               (if (or (= (aref job 0) 2) second-finished)
+                                   (progn
+                                     (funcall (aref job 1) 120 "x" nil)
+                                     (when (= (aref job 0) 2)
+                                       (setq second-finished t))
+                                     (list :stop-reason "limit" :predicted-ms 0.0))
+                                 nil))))
+         (server (nl-llm-server-start 0 backend))
+         (port (process-contact server :service))
+         (client-1 (make-network-process :name "nl-llm-server-peer-one"
+                                         :host "127.0.0.1" :service port
+                                         :coding 'binary :noquery t))
+         (client-2 (make-network-process :name "nl-llm-server-peer-two"
+                                         :host "127.0.0.1" :service port
+                                         :coding 'binary :noquery t))
+         (reply-1 "") (reply-2 ""))
+    (unwind-protect
+        (progn
+          (set-process-filter client-1
+                              (lambda (_process data)
+                                (setq reply-1 (concat reply-1 data))))
+          (set-process-filter client-2
+                              (lambda (_process data)
+                                (setq reply-2 (concat reply-2 data))))
+          (let ((request (concat "POST /v1/completions HTTP/1.1\r\n"
+                                 (format "Host: 127.0.0.1:%s\r\n" port)
+                                 "Connection: close\r\n"
+                                 "Content-Type: application/json\r\n"
+                                 "Content-Length: 30\r\n\r\n"
+                                 "{\"prompt\":\"hi\",\"max_tokens\":1}")))
+            (process-send-string client-1 request)
+            (process-send-string client-2 request))
+          (let ((deadline (+ (float-time) 2)))
+            (while (and (< (float-time) deadline)
+                        (or (not (string-match-p "HTTP/1.1 200" reply-1))
+                            (not (string-match-p "HTTP/1.1 200" reply-2))))
+              (accept-process-output nil 0.05)))
+          (should (= job-id 2))
+          (should (string-match-p "HTTP/1.1 200" reply-1))
+          (should (string-match-p "HTTP/1.1 200" reply-2)))
+      (when (process-live-p client-1) (delete-process client-1))
+      (when (process-live-p client-2) (delete-process client-2))
+      (nl-llm-server-stop))))
+
 (ert-run-tests-batch-and-exit)
