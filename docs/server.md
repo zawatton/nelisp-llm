@@ -148,8 +148,14 @@ string/token-array content. Its fixture covers 17 input shapes, including
 boolean and numeric token IDs, invalid array items, and type errors. `/detokenize`
 matches another 17 captured shapes, covering absent/null/non-array inputs,
 numeric/boolean IDs, invalid array items, and out-of-vocabulary IDs.
+Malformed request JSON now returns HTTP 400 with an `invalid_request_error`
+and keeps the connection alive. The response envelope and status match b13726;
+the message is currently generic (`Malformed JSON request body`) and does not
+reproduce nlohmann's syntax-specific parse message. Probed reference shapes
+included empty input, truncated objects/arrays, invalid literals, missing
+separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 48 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 49 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

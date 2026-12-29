@@ -25,6 +25,7 @@
   "Send one FIXTURE request to local PORT and return status and JSON body."
   (let* ((headers (plist-get fixture :headers))
          (host-value (plist-get headers :Host))
+         (body (or (plist-get fixture :raw-body) ""))
          (header-text (mapconcat
                        (lambda (tail)
                          (format "%s: %s\r\n" (substring (symbol-name (car tail)) 1)
@@ -43,11 +44,11 @@
           (set-process-filter client (lambda (_process data)
                                        (setq reply (concat reply data))))
           (process-send-string
-           client (format "%s %s HTTP/1.1\r\n%s%sContent-Length: 0\r\n\r\n"
+           client (format "%s %s HTTP/1.1\r\n%s%sContent-Length: %d\r\n\r\n%s"
                           (plist-get fixture :method) (plist-get fixture :path)
                           (if host-value (format "Host: %s\r\n" host-value)
                             (format "Host: 127.0.0.1:%d\r\n" port))
-                          header-text))
+                          header-text (string-bytes body) body))
           (let ((deadline (+ (float-time) 2)) end size)
             (while (and (< (float-time) deadline)
                         (or (not end) (not size) (< (- (length reply) end) size)))
@@ -78,6 +79,20 @@
 (ert-deftest nl-llm-server-http-unsupported-status-phrase ()
   (should (string-prefix-p "HTTP/1.1 501 Not Implemented\r\n"
                            (nl-llm-http-response 501 "{}"))))
+
+(ert-deftest nl-llm-server-malformed-json-is-a-client-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
+         (server (nl-llm-server-start 0))
+         (port (process-contact server :service)))
+    (unwind-protect
+        (let* ((reply (nl-llm-server-test--http-request
+                       port '(:method "POST" :path "/tokenize"
+                              :raw-body "{\"content\":")))
+               (error-object (plist-get (cadr reply) :error)))
+          (should (= (car reply) 400))
+          (should (equal (plist-get error-object :type)
+                         "invalid_request_error")))
+      (nl-llm-server-stop))))
 
 (ert-deftest nl-llm-server-messages-generates-content-and-usage ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))

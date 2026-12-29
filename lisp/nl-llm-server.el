@@ -929,9 +929,19 @@ This exercises the save file protocol without pretending to contain KV data."
                     nil)))
       (setq buffer (substring buffer (nth 5 request)))
       (cl-incf nl-llm-server-requests)
-      (let* ((body (if (string-empty-p (nth 4 request)) nil
-                     (nl-llm-server--parse-json (nth 4 request))))
-             (route (nl-llm-server--route (nth 0 request) (nth 1 request) body (nth 3 request)))
+      (let* ((parse-failed nil)
+             (body (if (string-empty-p (nth 4 request)) nil
+                     (condition-case nil
+                         (nl-llm-server--parse-json (nth 4 request))
+                       (error (setq parse-failed t) nil))))
+             (route (if parse-failed
+                        (list 400
+                              (list :error
+                                    (list :code 400
+                                          :message "Malformed JSON request body"
+                                          :type "invalid_request_error")) nil)
+                      (nl-llm-server--route (nth 0 request) (nth 1 request)
+                                            body (nth 3 request))))
              (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
              (origin (nl-llm-http--header-value (nth 3 request) "origin"))
              (extra (and nl-llm-server-cors
