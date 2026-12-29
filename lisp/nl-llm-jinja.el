@@ -1758,9 +1758,16 @@ When CALLER is non-nil, bind it as the macro's caller function."
           (pcase (cadr expression)
          ("range"
           (unless (<= 1 (length arguments) 3)
-            (error "Jinja range expects one to three arguments"))
-          (unless (cl-every #'integerp arguments)
-            (error "Jinja range arguments must be integers"))
+            (signal 'error
+                    (list (format "Function 'range' expected between 1 and 3 arguments, got %d"
+                                  (length arguments)))))
+          (unless (integerp (car arguments))
+            (nl-llm-jinja--typed-argument-error
+             "St10shared_ptrIN5jinja11value_int_tEE" (car arguments) "range"))
+          (dolist (argument (cdr arguments))
+            (unless (integerp argument)
+              (error "%s is not an int value"
+                     (nl-llm-jinja--value-type-name argument))))
           (let* ((start (if (= (length arguments) 1) 0 (car arguments)))
                  (stop (if (= (length arguments) 1) (car arguments) (cadr arguments)))
                  (step (if (= (length arguments) 3) (nth 2 arguments) 1)))
@@ -2133,11 +2140,12 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((listp value) "Array")
         (t "Undefined")))
 
-(defun nl-llm-jinja--typed-argument-error (type value)
+(defun nl-llm-jinja--typed-argument-error (type value &optional function)
   "Signal the reference's type error for expected TYPE and VALUE."
   (signal 'error
           (list (format "Function %s expected value of type %s, got %s"
-                        "''" type (nl-llm-jinja--value-type-name value)))))
+                        (if function (concat "'" function "'") "''")
+                        type (nl-llm-jinja--value-type-name value)))))
 
 (defun nl-llm-jinja--bind (vars name value)
   "Return a context like VARS with NAME bound to VALUE."
