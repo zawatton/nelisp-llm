@@ -568,7 +568,7 @@
         (let* ((prob (car x))
                (score (nl-llm-sampler--f32-round
                        (abs (nl-llm-sampler--f32-round
-                             (- (nl-llm-sampler--f32-round (- (log prob) entropy))))))))
+                             (- (nl-llm-sampler--f32-round (- (log prob))) entropy))))))
           (push (list score index x) ranked))
         (setq index (1+ index)))
       (setq ranked (nl-llm-sampler--libstd-sort (nreverse ranked)))
