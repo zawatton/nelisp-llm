@@ -424,7 +424,7 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                      (when (eq (plist-get r :status) 'need-more)
                        (setq state 'need-more stopped t))))))
            (nl-llm-peg--result state pos (if failed failure-end cursor)
-                               nodes (eq state 'need-more))))
+                               (if failed nil nodes) (eq state 'need-more))))
         ('choice
          (let ((rest args) (answer nil))
            (while (and rest (null answer))
@@ -443,7 +443,11 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                  (_ (if (= cursor (plist-get r :end)) (setq stop t)
                       (setq cursor (plist-get r :end) count (1+ count)
                             nodes (append nodes (plist-get r :nodes))))))))
-           (cond ((< count minimum) (or pending (nl-llm-peg--result 'fail pos pos)))
+           (cond ((< count minimum)
+                  (or pending
+                      (nl-llm-peg--result
+                       (if (and partial (= cursor length)) 'need-more 'fail)
+                       pos cursor nil (and partial (= cursor length)))))
                  (pending pending)
                  (t (nl-llm-peg--result 'success pos cursor nodes)))))
         ((or 'peek 'negate)

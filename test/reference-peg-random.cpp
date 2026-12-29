@@ -33,11 +33,11 @@ int main() {
     const std::string alphabet = "abxyz12 <>";
     std::cout << "# seeds=";
     for (size_t i = 0; i < seeds.size(); ++i) std::cout << (i ? "," : "") << seeds[i];
-    std::cout << " cases-per-seed=188 shapes=20\n";
+    std::cout << " cases-per-seed=188 shapes=23\n";
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int i = 0; i < 188; ++i) {
-            const int shape = rng() % 20;
+            const int shape = rng() % 23;
             const std::string a = words[rng() % words.size()];
             const std::string b = words[rng() % words.size()];
             const int mode = rng() % 5;
@@ -87,12 +87,44 @@ int main() {
                     target = quoted[rng() % quoted.size()];
                     break;
                 }
-                default: {
+                case 19: {
                     const std::array<std::string, 6> json_values = {
                         "{\"a\":1}", "[true,null]", "\"x\"", "42", "false", "{\"k\":[1,2]}"
                     };
                     root = builder.json();
                     target = json_values[rng() % json_values.size()];
+                    break;
+                }
+                case 20: {
+                    const bool use_first = (rng() % 2) == 0;
+                    const bool with_suffix = (rng() % 2) == 0;
+                    root = builder.sequence({
+                        builder.choice({builder.literal(a), builder.literal(b)}),
+                        builder.optional(builder.literal("x"))
+                    });
+                    target = use_first ? a : b;
+                    if (with_suffix) target += "x";
+                    break;
+                }
+                case 21: {
+                    const bool twice = (rng() % 2) == 0;
+                    const std::string first = (rng() % 2) ? a : b;
+                    const std::string second = (rng() % 2) ? a : b;
+                    root = builder.sequence({
+                        builder.repeat(builder.choice({builder.literal(a), builder.literal(b)}), 1, 2),
+                        builder.literal("#")
+                    });
+                    target = first + (twice ? second : "") + "#";
+                    break;
+                }
+                default: {
+                    root = builder.sequence({
+                        builder.tag("outer", builder.sequence({
+                            builder.literal(a), builder.tag("inner", builder.literal(b))
+                        })),
+                        builder.end()
+                    });
+                    target = a + b;
                     break;
                 }
             }

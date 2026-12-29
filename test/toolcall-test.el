@@ -62,7 +62,22 @@
     (16 (nl-llm-peg-tag "sample" (nl-llm-peg-literal first)))
     (17 (nl-llm-peg-atomic (nl-llm-peg-literal first)))
     (18 (nl-llm-peg-quoted-string))
-    (19 (nl-llm-peg-json))))
+    (19 (nl-llm-peg-json))
+    (20 (nl-llm-peg-sequence
+         (nl-llm-peg-choice (nl-llm-peg-literal first)
+                            (nl-llm-peg-literal second))
+         (nl-llm-peg-optional (nl-llm-peg-literal "x"))))
+    (21 (nl-llm-peg-sequence
+         (nl-llm-peg-repeat
+          (nl-llm-peg-choice (nl-llm-peg-literal first)
+                             (nl-llm-peg-literal second)) 1 2)
+         (nl-llm-peg-literal "#")))
+    (22 (nl-llm-peg-sequence
+         (nl-llm-peg-tag "outer"
+                         (nl-llm-peg-sequence
+                          (nl-llm-peg-literal first)
+                          (nl-llm-peg-tag "inner" (nl-llm-peg-literal second))))
+         (nl-llm-peg-end)))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
