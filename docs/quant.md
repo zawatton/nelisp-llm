@@ -202,7 +202,9 @@ that adapter.
   remain open, along with quantize tensor mixes and full command-line
   execution. The legacy imatrix reader and legacy sum normalization are
   implemented. Legacy and modern entry merging plus b13726 vector statistics are
-  implemented; full GGUF imatrix loading and quantizer integration remain open.
+  implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
+  with tensor sums, activations, counts, stats, datasets, and chunk metadata;
+  probe metadata and full quantizer integration remain open.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
@@ -541,14 +543,15 @@ imatrix file handling, and llama-quantize execution are still open.
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
+| Modern GGUF imatrix tensor and core metadata reader | exact `common_imatrix_load` values on Emacs and NeLisp for one generated GGUF fixture |
 | Option parser timing | not measured |
 
 ## Hooks wanted
 
 - The existing GGUF model read/write path needs a quantize command entry point
   that can apply these options while choosing tensor types and writing output.
-- The complete quantizer still needs GGUF imatrix loading and integration with
-  the model read/write path before it can reproduce all weighted flows.
+- Probe metadata and the complete quantizer still need integration with the
+  model read/write path before all weighted flows are available.
 
 ## Hand-picked type option cases
 

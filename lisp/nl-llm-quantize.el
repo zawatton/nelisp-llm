@@ -1495,6 +1495,223 @@ Each entry is (NAME . PLIST), with :counts and :sums vectors."
           :entries (sort entries (lambda (a b) (string< (car a) (car b))))
           :datasets datasets :chunk-count chunk-count)))
 
+(defun nl-llm-quantize--gguf-u64 (raw offset)
+  "Read a little-endian unsigned 64-bit value from RAW at OFFSET."
+  (when (> (+ offset 8) (length raw))
+    (error "Truncated GGUF at byte %d" offset))
+  (+ (nl-llm-ggml--read-u32le raw offset)
+     (ash (nl-llm-ggml--read-u32le raw (+ offset 4)) 32)))
+
+(defun nl-llm-quantize--gguf-string (raw offset)
+  "Read a length-prefixed GGUF string from RAW at OFFSET.
+Return (STRING . NEXT-OFFSET)."
+  (let* ((length (nl-llm-quantize--gguf-u64 raw offset))
+         (start (+ offset 8)))
+    (when (> length (- (length raw) start))
+      (error "Truncated GGUF string at byte %d" offset))
+    (cons (decode-coding-string (substring raw start (+ start length)) 'utf-8)
+          (+ start length))))
+
+(defun nl-llm-quantize--gguf-metadata-value (raw offset type)
+  "Read one scalar or array GGUF metadata value of TYPE from RAW.
+Return (VALUE . NEXT-OFFSET)."
+  (unless (and (integerp type) (<= 0 type) (<= type 12))
+    (error "Invalid GGUF metadata type %S" type))
+  (let ((width (aref [1 1 2 2 4 4 4 1 nil nil 8 8 8] type)))
+    (cond
+     ((= type 8) (nl-llm-quantize--gguf-string raw offset))
+     ((= type 9)
+      (let* ((element-type (nl-llm-ggml--read-u32le raw offset))
+             (count (nl-llm-quantize--gguf-u64 raw (+ offset 4)))
+             (cursor (+ offset 12)) (items nil))
+        (unless (and (<= element-type 12) (/= element-type 9))
+          (error "Invalid GGUF array type %d" element-type))
+        (when (> count (length raw)) (error "Invalid GGUF array length %d" count))
+        (dotimes (_ count)
+          (let ((item (nl-llm-quantize--gguf-metadata-value
+                       raw cursor element-type)))
+            (push (car item) items)
+            (setq cursor (cdr item))))
+        (cons (list :array-type element-type :items (nreverse items)) cursor)))
+     (width
+      (when (> (+ offset width) (length raw))
+        (error "Truncated GGUF metadata at byte %d" offset))
+      (let* ((bits (if (= width 8) (nl-llm-quantize--gguf-u64 raw offset)
+                     (let ((v 0))
+                       (dotimes (i width)
+                         (setq v (+ v (ash (aref raw (+ offset i)) (* 8 i)))))
+                       v)))
+             (value
+              (cond
+               ((memq type '(1 3 5 11))
+                (if (>= bits (ash 1 (1- (* width 8))))
+                    (- bits (ash 1 (* width 8))) bits))
+               ((= type 6)
+                (aref (nl-llm-ggml-decode 'f32 (substring raw offset (+ offset 4)) 1) 0))
+               ((= type 12)
+                (aref (nl-llm-ggml-decode 'f64 (substring raw offset (+ offset 8)) 1) 0))
+               ((= type 7) (/= bits 0))
+               (t bits))))
+        (cons value (+ offset width))))
+     (t (error "Invalid GGUF metadata type %d" type)))))
+
+(defun nl-llm-quantize--gguf-get (metadata key)
+  "Return KEY's value from parsed GGUF METADATA."
+  (cdr (assoc key metadata)))
+
+(defun nl-llm-quantize--gguf-f32-tensor (raw tensor-data-start tensor)
+  "Return f32 values for parsed GGUF TENSOR in RAW."
+  (let* ((type (plist-get tensor :type))
+         (ne (plist-get tensor :elements))
+         (offset (+ tensor-data-start (plist-get tensor :offset)))
+         (size (* ne 4)))
+    (unless (= type 0)
+      (error "GGUF imatrix tensor %s must be F32" (plist-get tensor :name)))
+    (when (> (+ offset size) (length raw))
+      (error "Truncated GGUF tensor %s" (plist-get tensor :name)))
+    (nl-llm-ggml-decode 'f32 (substring raw offset (+ offset size)) ne)))
+
+(defun nl-llm-quantize-read-imatrix-gguf (file)
+  "Read a b13726 modern GGUF imatrix FILE without external programs.
+Return :entries and imatrix metadata as in `common_imatrix_load'."
+  (let* ((raw (with-temp-buffer
+                (set-buffer-multibyte nil)
+                (insert-file-contents-literally file)
+                (buffer-string)))
+         (size (length raw)) (metadata nil) (tensors nil) (offset 0)
+         (magic (and (>= size 4) (substring raw 0 4))))
+    (unless (and magic (string= magic "GGUF"))
+      (error "Invalid GGUF magic in %s" file))
+    (let* ((version (nl-llm-ggml--read-u32le raw 4))
+           (n-tensors (nl-llm-quantize--gguf-u64 raw 8))
+           (n-kv (nl-llm-quantize--gguf-u64 raw 16)))
+      (unless (memq version '(2 3)) (error "Unsupported GGUF version %d" version))
+      (when (or (> n-tensors size) (> n-kv size))
+        (error "Invalid GGUF table sizes"))
+      (setq offset 24)
+      (dotimes (_ n-kv)
+        (let* ((key-pair (nl-llm-quantize--gguf-string raw offset))
+               (key (car key-pair)) (type-offset (cdr key-pair)))
+          (when (> (+ type-offset 4) size) (error "Truncated GGUF metadata type"))
+          (let* ((type (nl-llm-ggml--read-u32le raw type-offset))
+                 (value-pair (nl-llm-quantize--gguf-metadata-value
+                              raw (+ type-offset 4) type)))
+            (setq metadata (cons (cons key (car value-pair))
+                                 (assoc-delete-all key metadata))
+                  offset (cdr value-pair)))))
+      (dotimes (_ n-tensors)
+        (let* ((name-pair (nl-llm-quantize--gguf-string raw offset))
+               (name (car name-pair)) (cursor (cdr name-pair)))
+          (when (> (+ cursor 4) size) (error "Truncated GGUF tensor dimensions"))
+          (let* ((n-dims (nl-llm-ggml--read-u32le raw cursor))
+                 (cursor (+ cursor 4)) (elements 1) (dims nil))
+            (when (or (= n-dims 0) (> n-dims 4))
+              (error "Invalid GGUF tensor dimensions for %s" name))
+            (dotimes (_ n-dims)
+              (let ((dim (nl-llm-quantize--gguf-u64 raw cursor)))
+                (setq dims (cons dim dims) elements (* elements dim)
+                      cursor (+ cursor 8))))
+            (when (> (+ cursor 12) size) (error "Truncated GGUF tensor info"))
+            (let* ((type (nl-llm-ggml--read-u32le raw cursor))
+                   (tensor-offset (nl-llm-quantize--gguf-u64 raw (+ cursor 4))))
+              (push (list :name name :dimensions (nreverse dims)
+                          :elements elements :type type :offset tensor-offset)
+                    tensors)
+              (setq offset (+ cursor 12))))))
+      (setq tensors (nreverse tensors))
+      (let* ((alignment (or (nl-llm-quantize--gguf-get metadata "general.alignment") 32))
+             (_check-alignment
+              (unless (and (integerp alignment) (> alignment 0))
+                (error "Invalid GGUF alignment %S" alignment)))
+             (data-start (* (/ (+ offset (1- alignment)) alignment) alignment))
+             (by-name (make-hash-table :test 'equal))
+             (entries nil)
+             (datasets-value (nl-llm-quantize--gguf-get metadata "imatrix.datasets"))
+             (datasets (and datasets-value (listp datasets-value)
+                            (= (plist-get datasets-value :array-type) 8)
+                            (plist-get datasets-value :items)))
+             (count (or (nl-llm-quantize--gguf-get metadata "imatrix.chunk_count") 0))
+             (chunk-size (or (nl-llm-quantize--gguf-get metadata "imatrix.chunk_size") 0))
+             (nextn (or (nl-llm-quantize--gguf-get metadata "imatrix.n_layer_nextn") 0))
+             (schema-value (nl-llm-quantize--gguf-get metadata "imatrix.stats_schema"))
+             (schema (if (and schema-value (listp schema-value)
+                              (= (plist-get schema-value :array-type) 8))
+                          (plist-get schema-value :items)
+                        '("sum_sq" "mean" "elements" "std_deviation" "skewness"
+                          "kurtosis" "gain" "h_norm" "l2_dist" "cossim"
+                          "pearson" "covariance"))))
+        (dotimes (i (length tensors))
+          (puthash (plist-get (nth i tensors) :name) (nth i tensors) by-name))
+        (dotimes (i (length tensors))
+          (let* ((tensor (nth i tensors)) (name (plist-get tensor :name))
+                 (suffix (cond ((string-suffix-p ".in_sum2" name) ".in_sum2")
+                               ((string-suffix-p ".counts" name) ".counts")
+                               ((string-suffix-p ".in_sum" name) ".in_sum")
+                               ((string-suffix-p ".stats" name) ".stats"))))
+            (when suffix
+              (let* ((base (substring name 0 (- (length name) (length suffix))))
+                     (entry (or (assoc base entries)
+                                (car (setq entries
+                                           (cons (cons base
+                                                       (list :sums [] :activations []
+                                                             :counts [] :stats []))
+                                                 entries)))))
+                     (plist (cdr entry)))
+                (cond
+                 ((string= suffix ".in_sum2")
+                  (setq plist
+                        (plist-put plist :sums
+                                   (nl-llm-quantize--gguf-f32-tensor
+                                    raw data-start tensor))))
+                 ((string= suffix ".counts")
+                  (let ((values
+                         (nl-llm-quantize--gguf-f32-tensor raw data-start tensor)))
+                    (setq plist
+                          (plist-put plist :counts
+                                     (vconcat
+                                      (mapcar
+                                       (lambda (x)
+                                         (if (< x 0)
+                                             (ceiling (- x 0.5))
+                                           (floor (+ x 0.5))))
+                                       (append values nil)))))))
+                 ((string= suffix ".in_sum")
+                  (setq plist
+                        (plist-put plist :activations
+                                   (nl-llm-quantize--gguf-f32-tensor
+                                    raw data-start tensor))))
+                 ((and (string= suffix ".stats")
+                       (= (plist-get tensor :type) 0))
+                  (setq plist
+                        (plist-put plist :stats
+                                   (nl-llm-quantize--gguf-f32-tensor
+                                    raw data-start tensor))))
+                 (t nil))
+                (setcdr entry plist)))))
+        (dolist (entry entries)
+          (let ((values (cdr entry)))
+            (unless (and (> (length (plist-get values :sums)) 0)
+                         (> (length (plist-get values :counts)) 0))
+              (error "GGUF imatrix entry %s lacks sums or counts" (car entry)))
+            (when (and (> (length (plist-get values :activations)) 0)
+                       (/= (length (plist-get values :activations))
+                           (length (plist-get values :sums))))
+              (error "Mismatched GGUF imatrix activations for %s" (car entry)))))
+        (setq entries
+              (sort (cl-remove-if-not
+                     (lambda (entry)
+                       (and (> (length (plist-get (cdr entry) :sums)) 0)
+                            (> (length (plist-get (cdr entry) :counts)) 0)))
+                     entries)
+                    (lambda (a b) (string< (car a) (car b)))))
+        (when (= (length entries) 0) (error "No data in GGUF imatrix %s" file))
+        (list :format 'gguf :entries entries :datasets datasets :chunk-count count
+              :chunk-size chunk-size :n-layer-nextn nextn :stats-schema schema
+              :has-metadata (and (assoc "imatrix.datasets" metadata)
+                                 (assoc "imatrix.chunk_count" metadata)
+                                 (assoc "imatrix.chunk_size" metadata))
+              :is-legacy nil)))))
+
 (defun nl-llm-quantize-imatrix-normalize-entry (entry legacy)
   "Normalize loaded imatrix ENTRY as `llama-quantize' does.
 LEGACY selects the single-count legacy branch. Return nil when the entry has
