@@ -414,7 +414,7 @@
            ((and (stringp value) (> (length value) 0))
             (substring value (1- (length value))))
            (t nl-llm-jinja--missing)))
-    ("string" (nl-llm-jinja--string value))
+    ((or "string" "safe") (nl-llm-jinja--string value))
     ("tojson"
      (let ((ensure-ascii nil) (sort-keys nil) (indent nil))
        (dolist (argument arguments)
