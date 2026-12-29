@@ -29,6 +29,15 @@
   (sampler-test-check "reset clears history" (null (nl-llm-sampler-history s))))
 
 (let ((s (nl-llm-sampler-make '(:samplers "greedy"))))
+  (nl-llm-sampler-accept s 4)
+  (nl-llm-sampler-accept s 5)
+  (let ((copy (nl-llm-sampler-clone s)))
+    (nl-llm-sampler-accept copy 6)
+    (sampler-test-check "history append remains ordered and clone independent"
+                        (and (equal (nl-llm-sampler-history s) '(4 5))
+                             (equal (nl-llm-sampler-history copy) '(4 5 6))))))
+
+(let ((s (nl-llm-sampler-make '(:samplers "greedy"))))
   (sampler-test-check "greedy ties choose lowest id" (= (nl-llm-sampler-sample s [2.0 2.0 1.0]) 0)))
 (let ((seen nil)
       (sampler (nl-llm-sampler-make

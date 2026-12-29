@@ -6,7 +6,8 @@
 (require 'cl-lib)
 
 (cl-defstruct (nl-llm-sampler (:constructor nl-llm-sampler--create))
-  params history rng xtc-rng adaptive-rng mirostat-rng
+  params history history-tail history-reverse history-length
+  rng xtc-rng adaptive-rng mirostat-rng
   adaptive-weighted adaptive-total adaptive-pending-id adaptive-pending-index adaptive-original-probs
   mirostat-mu reasoning-state reasoning-remaining reasoning-force-pos)
 
@@ -85,7 +86,8 @@
     (let ((seed (plist-get p :seed)))
       (when (= seed #xffffffff)
         (setq seed (logand (truncate (* 1000000 (float-time))) #xffffffff)))
-      (nl-llm-sampler--create :params p :history nil
+      (nl-llm-sampler--create :params p :history nil :history-tail nil
+                              :history-reverse nil :history-length 0
                               :rng (nl-llm-sampler--mt-seed seed)
                               :xtc-rng (nl-llm-sampler--mt-seed seed)
                               :adaptive-rng (nl-llm-sampler--mt-seed seed)
@@ -231,9 +233,13 @@
          (base (plist-get p :dry-base))
          (allowed (plist-get p :dry-allowed-length))
          (limit (plist-get p :dry-penalty-last-n))
-         (history (nl-llm-sampler-history sampler))
-         (tokens (if (and (> limit 0) (> (length history) limit))
-                     (nthcdr (- (length history) limit) history) history))
+         (recent (nl-llm-sampler-history-reverse sampler))
+         (recent-count (min (max limit 0) (nl-llm-sampler-history-length sampler)))
+         (tokens (let ((out nil) (i 0))
+                   (while (< i recent-count)
+                     (push (car recent) out)
+                     (setq recent (cdr recent) i (1+ i)))
+                   out))
          (breakers (plist-get p :dry-sequence-breakers))
          (n (length tokens)))
     (if (or (= multiplier 0.0) (< base 1.0) (<= limit 0)
@@ -484,13 +490,14 @@
 
 (defun nl-llm-sampler--prepare (sampler logits)
   (let* ((p (nl-llm-sampler-params sampler)) (v (nl-llm-sampler--logits logits))
-         (n (length v)) (hist (nl-llm-sampler-history sampler))
+         (n (length v)) (hist (nl-llm-sampler-history-reverse sampler))
+         (hist-count (nl-llm-sampler-history-length sampler))
          (lastn (plist-get p :repeat-last-n)) (counts (make-hash-table :test 'eql))
-         (pairs nil) (i 0))
-    (dolist (id (if (<= lastn 0) nil
-                  (if (> (length hist) lastn)
-                      (nthcdr (- (length hist) lastn) hist) hist)))
-      (puthash id (1+ (gethash id counts 0)) counts))
+         (pairs nil) (i 0) (remaining (min (max lastn 0) hist-count)))
+    (while (> remaining 0)
+      (let ((id (car hist)))
+        (puthash id (1+ (gethash id counts 0)) counts))
+      (setq hist (cdr hist) remaining (1- remaining)))
     (while (< i n)
       (let ((x (aref v i)))
         (when (and (not (and (plist-get p :ignore-eos) (eql i (plist-get p :eos-id))))
@@ -704,10 +711,16 @@
         id)))
 
 ;;;###autoload
-(defun nl-llm-sampler--sequence-suffix-p (history sequence)
-  "Return non-nil when SEQUENCE is the suffix of HISTORY."
-  (and sequence (<= (length sequence) (length history))
-       (equal sequence (last history (length sequence)))))
+(defun nl-llm-sampler--sequence-suffix-p (sampler sequence)
+  "Return non-nil when SEQUENCE is the suffix of SAMPLER history."
+  (and sequence (<= (length sequence) (nl-llm-sampler-history-length sampler))
+       (let ((wanted (reverse sequence))
+             (recent (nl-llm-sampler-history-reverse sampler))
+             (matches t))
+         (while (and wanted matches)
+           (unless (eql (car wanted) (car recent)) (setq matches nil))
+           (setq wanted (cdr wanted) recent (cdr recent)))
+         matches)))
 
 (defun nl-llm-sampler--reasoning-started (sampler)
   (let* ((p (nl-llm-sampler-params sampler))
@@ -741,14 +754,13 @@
   (let* ((p (nl-llm-sampler-params sampler))
          (start (plist-get p :reasoning-budget-start))
          (ends (plist-get p :reasoning-budget-end))
-         (history (nl-llm-sampler-history sampler))
          (state (nl-llm-sampler-reasoning-state sampler))
          (end-match (cl-some (lambda (sequence)
-                               (nl-llm-sampler--sequence-suffix-p history sequence))
+                               (nl-llm-sampler--sequence-suffix-p sampler sequence))
                              ends)))
     (cond
      ((eq state 'idle)
-      (when (nl-llm-sampler--sequence-suffix-p history start)
+      (when (nl-llm-sampler--sequence-suffix-p sampler start)
         (nl-llm-sampler--reasoning-started sampler)))
      ((memq state '(counting waiting-utf8))
       (if end-match
@@ -772,13 +784,21 @@
                     (length (plist-get p :reasoning-budget-forced))))
         (setf (nl-llm-sampler-reasoning-state sampler) 'done)))
      ((and (eq state 'done)
-           (nl-llm-sampler--sequence-suffix-p history start))
+           (nl-llm-sampler--sequence-suffix-p sampler start))
       (nl-llm-sampler--reasoning-started sampler)))))
 
 ;;;###autoload
 (defun nl-llm-sampler-accept (sampler id)
   "Record accepted token ID in SAMPLER history."
-  (setf (nl-llm-sampler-history sampler) (append (nl-llm-sampler-history sampler) (list id)))
+  (let ((cell (list id)) (tail (nl-llm-sampler-history-tail sampler)))
+    (if tail
+        (setcdr tail cell)
+      (setf (nl-llm-sampler-history sampler) cell))
+    (setf (nl-llm-sampler-history-tail sampler) cell
+          (nl-llm-sampler-history-reverse sampler)
+          (cons id (nl-llm-sampler-history-reverse sampler))
+          (nl-llm-sampler-history-length sampler)
+          (1+ (nl-llm-sampler-history-length sampler))))
   (when (and (plist-get (nl-llm-sampler-params sampler) :reasoning-budget-start)
              (plist-get (nl-llm-sampler-params sampler) :reasoning-budget-end)
              (>= (plist-get (nl-llm-sampler-params sampler) :reasoning-budget-tokens) 0))
@@ -800,6 +820,9 @@
 (defun nl-llm-sampler-reset (sampler)
   "Clear SAMPLER history and reseed its generator."
   (setf (nl-llm-sampler-history sampler) nil
+        (nl-llm-sampler-history-tail sampler) nil
+        (nl-llm-sampler-history-reverse sampler) nil
+        (nl-llm-sampler-history-length sampler) 0
         (nl-llm-sampler-rng sampler)
         (nl-llm-sampler--mt-seed (plist-get (nl-llm-sampler-params sampler) :seed))
         (nl-llm-sampler-xtc-rng sampler)
@@ -827,21 +850,25 @@
 ;;;###autoload
 (defun nl-llm-sampler-clone (sampler)
   "Return an independent copy of SAMPLER, including sampling state."
-  (nl-llm-sampler--create :params (copy-tree (nl-llm-sampler-params sampler))
-                          :history (copy-sequence (nl-llm-sampler-history sampler))
-                          :rng (copy-sequence (nl-llm-sampler-rng sampler))
-                          :xtc-rng (copy-sequence (nl-llm-sampler-xtc-rng sampler))
-                          :adaptive-rng (copy-sequence (nl-llm-sampler-adaptive-rng sampler))
-                          :mirostat-rng (copy-sequence (nl-llm-sampler-mirostat-rng sampler))
-                          :adaptive-weighted (nl-llm-sampler-adaptive-weighted sampler)
-                          :adaptive-total (nl-llm-sampler-adaptive-total sampler)
-                          :adaptive-pending-id (nl-llm-sampler-adaptive-pending-id sampler)
-                          :adaptive-pending-index (nl-llm-sampler-adaptive-pending-index sampler)
-                          :adaptive-original-probs (copy-sequence (nl-llm-sampler-adaptive-original-probs sampler))
-                          :mirostat-mu (nl-llm-sampler-mirostat-mu sampler)
-                          :reasoning-state (nl-llm-sampler-reasoning-state sampler)
-                          :reasoning-remaining (nl-llm-sampler-reasoning-remaining sampler)
-                          :reasoning-force-pos (nl-llm-sampler-reasoning-force-pos sampler)))
+  (let ((history (copy-sequence (nl-llm-sampler-history sampler))))
+    (nl-llm-sampler--create :params (copy-tree (nl-llm-sampler-params sampler))
+                            :history history :history-tail (last history)
+                            :history-reverse (copy-sequence
+                                              (nl-llm-sampler-history-reverse sampler))
+                            :history-length (nl-llm-sampler-history-length sampler)
+                            :rng (copy-sequence (nl-llm-sampler-rng sampler))
+                            :xtc-rng (copy-sequence (nl-llm-sampler-xtc-rng sampler))
+                            :adaptive-rng (copy-sequence (nl-llm-sampler-adaptive-rng sampler))
+                            :mirostat-rng (copy-sequence (nl-llm-sampler-mirostat-rng sampler))
+                            :adaptive-weighted (nl-llm-sampler-adaptive-weighted sampler)
+                            :adaptive-total (nl-llm-sampler-adaptive-total sampler)
+                            :adaptive-pending-id (nl-llm-sampler-adaptive-pending-id sampler)
+                            :adaptive-pending-index (nl-llm-sampler-adaptive-pending-index sampler)
+                            :adaptive-original-probs (copy-sequence (nl-llm-sampler-adaptive-original-probs sampler))
+                            :mirostat-mu (nl-llm-sampler-mirostat-mu sampler)
+                            :reasoning-state (nl-llm-sampler-reasoning-state sampler)
+                            :reasoning-remaining (nl-llm-sampler-reasoning-remaining sampler)
+                            :reasoning-force-pos (nl-llm-sampler-reasoning-force-pos sampler))))
 
 (provide 'nl-llm-sampler)
 ;;; nl-llm-sampler.el ends here
