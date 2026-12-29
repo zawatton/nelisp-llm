@@ -81,11 +81,11 @@ PLaMo2/PLaMo3 score segmentation are implemented.
 
 The reference-generated seeded sweep adds 152 cases across all 19 available
 vocab-only GGUFs, using eight distinct shapes and eight seeds. Both runtimes
-report four differences: `ggml-vocab-deepseek-coder.gguf/random-04-4`,
-`ggml-vocab-llama-spm.gguf/random-11-3`, and
+report three differences:
+`ggml-vocab-llama-spm.gguf/random-11-3`,
 `ggml-vocab-phi-3.gguf/random-14-0` plus `random-14-2`. The failures expose
-remaining pre-tokenizer and SPM behavior gaps; the Falcon mismatch was fixed
-by following the source callback order. Comparisons stay exact.
+remaining SPM behavior gaps. Falcon and DeepSeek Coder mismatches were fixed by
+following the source callback order. Comparisons stay exact.
 Together the fixed and random model tests contain 1,242 cases.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with

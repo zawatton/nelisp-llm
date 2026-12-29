@@ -564,6 +564,56 @@
           (setq out (nconc out (split-three-digits chunk)))))
       out)))
 
+(defun nl-llm-vocab--deepseek-coder-chunks (text)
+  "Split TEXT with the ordered DeepSeek Coder callbacks from b13726."
+  (cl-labels
+      ((cjk (c) (or (and (<= #x0800 c) (<= c #x4e00))
+                    (and (<= #x4e00 c) (<= c #x9fa5))
+                    (and (<= #xac00 c) (<= c #xd7ff))))
+       (split-by (chunks matcher)
+         (let (out)
+           (dolist (chunk chunks)
+             (let ((i 0) (start 0) (n (length chunk)))
+               (while (< i n)
+                 (let ((end (funcall matcher chunk i)))
+                   (if end
+                       (progn
+                         (when (< start i) (push (substring chunk start i) out))
+                         (push (substring chunk i end) out)
+                         (setq i end start end))
+                     (setq i (1+ i)))))
+               (when (< start n) (push (substring chunk start n) out))))
+           (nreverse out)))
+       (run (chunk pos predicate optional-space)
+         (let ((start pos) (n (length chunk)))
+           (when (and optional-space (< start n)
+                      (nl-llm-unicode-space-p (aref chunk start)))
+             (setq start (1+ start)))
+           (when (and (< start n) (funcall predicate (aref chunk start)))
+             (setq start (1+ start))
+             (while (and (< start n) (funcall predicate (aref chunk start)))
+               (setq start (1+ start)))
+             start))))
+    (let ((chunks (list text)))
+      (setq chunks
+            (split-by chunks
+                      (lambda (chunk pos)
+                        (and (memq (aref chunk pos) '(?\r ?\n)) (1+ pos)))))
+      (setq chunks
+            (split-by chunks
+                      (lambda (chunk pos)
+                        (run chunk pos #'nl-llm-unicode-letter-p t))))
+      (setq chunks
+            (split-by chunks
+                      (lambda (chunk pos)
+                        (run chunk pos #'nl-llm-unicode-punct-p t))))
+      (setq chunks
+            (split-by chunks
+                      (lambda (chunk pos) (run chunk pos #'cjk nil))))
+      (split-by chunks
+                (lambda (chunk pos)
+                  (and (nl-llm-unicode-digit-p (aref chunk pos)) (1+ pos)))))))
+
 (defun nl-llm-vocab--gemma4 (v text)
   "Encode Gemma 4 text by whole-line BPE after metaspace escaping."
   (let* ((text (replace-regexp-in-string " " "▁" text t t))
@@ -1013,19 +1063,21 @@
             (setq out (nconc out (nl-llm-vocab--bpe v chunk))))
           out)
     (let (out)
-    (dolist (chunk (if (member (nl-llm-vocab-pre v)
-                               '("deepseek-llm" "deepseek-coder" "starcoder"
-                                 "refact" "command-r" "qwen2" "qwen35"
-                                 "llama-bpe"))
-                       (nl-llm-vocab--num1-chunks
-                        text (member (nl-llm-vocab-pre v)
-                                     '("deepseek-llm" "deepseek-coder"))
-                        (if (equal (nl-llm-vocab-pre v) "llama-bpe") 3 1))
-                     (if (equal (nl-llm-vocab-model v) "gpt2")
-                         (if (equal (nl-llm-vocab-pre v) "default")
-                           (nl-llm-vocab--default-bpe-chunks text)
-                         (nl-llm-vocab--gpt2-chunks text))
-                       (nl-llm-vocab--word-chunks text))))
+    (dolist (chunk
+             (cond
+              ((equal (nl-llm-vocab-pre v) "deepseek-coder")
+               (nl-llm-vocab--deepseek-coder-chunks text))
+              ((member (nl-llm-vocab-pre v)
+                       '("deepseek-llm" "starcoder" "refact" "command-r"
+                         "qwen2" "qwen35" "llama-bpe"))
+               (nl-llm-vocab--num1-chunks
+                text (equal (nl-llm-vocab-pre v) "deepseek-llm")
+                (if (equal (nl-llm-vocab-pre v) "llama-bpe") 3 1)))
+              ((equal (nl-llm-vocab-model v) "gpt2")
+               (if (equal (nl-llm-vocab-pre v) "default")
+                   (nl-llm-vocab--default-bpe-chunks text)
+                 (nl-llm-vocab--gpt2-chunks text)))
+              (t (nl-llm-vocab--word-chunks text))))
       (let ((ids (if (or (member (nl-llm-vocab-model v) '("rwkv" "plamo2" "plamo3"))
                          (member (nl-llm-vocab-pre v)
                                  '("llama3" "llama-v3" "llama-bpe" "falcon3"
