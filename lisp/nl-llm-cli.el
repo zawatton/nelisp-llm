@@ -27,6 +27,35 @@
         (substring text 0 -1)
       text)))
 
+(defun nl-llm-cli--process-escapes (text)
+  "Process the backslash escapes in TEXT like common.cpp string_process_escapes."
+  (let* ((input (encode-coding-string text 'utf-8-unix t))
+         (index 0) (length (length input)) result)
+    (while (< index length)
+      (let ((char (aref input index)))
+        (if (and (= char ?\\) (< (1+ index) length))
+            (let ((next (aref input (1+ index))))
+              (setq index (+ index 2))
+              (cond
+               ((= next ?n) (push ?\n result))
+               ((= next ?r) (push ?\r result))
+               ((= next ?t) (push ?\t result))
+               ((or (= next ?\\) (= next ?') (= next ?\"))
+                (push next result))
+               ((and (= next ?x) (< (+ index 1) length)
+                     (let ((hex (substring input index (+ index 2))))
+                       (and (string-match-p
+                             "\\`\\(?:[ \t\n\r\f\v]*[+-]?[[:xdigit:]]\\|[[:xdigit:]][[:xdigit:]]\\)\\'"
+                             hex)
+                            (let ((value (string-to-number hex 16)))
+                              (push (logand value 255) result)
+                              t))))
+                (setq index (+ index 2)))
+               (t (push ?\\ result) (push next result))))
+          (push char result)
+          (setq index (1+ index)))))
+    (apply #'unibyte-string (nreverse result))))
+
 (defun nl-llm-cli-session-new (backend &optional options)
   "Create a chat session over BACKEND with OPTIONS.
 

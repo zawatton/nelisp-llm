@@ -230,6 +230,11 @@ The prompt may come from `--prompt', `--file', or positional text."
                        (and (plist-get parsed :prompt_file)
                             (nl-llm-cli--read-prompt-file
                              (plist-get parsed :prompt_file)))))
+           (prompt (if (and prompt
+                            (or (not (plist-member parsed :escape))
+                                (plist-get parsed :escape)))
+                       (nl-llm-cli--process-escapes prompt)
+                     prompt))
            (parameters (if conversation-set
                            (plist-put parsed :conversation-mode conversation)
                          parsed)))
@@ -272,6 +277,11 @@ interactive chat loop."
       (let* ((positionals (plist-get parsed :positionals))
              (prompt (or (plist-get parsed :prompt)
                          (and positionals (mapconcat #'identity positionals " "))))
+             (prompt (if (and prompt
+                              (or (not (plist-member parsed :escape))
+                                  (plist-get parsed :escape)))
+                         (nl-llm-cli--process-escapes prompt)
+                       prompt))
              (options (copy-sequence parsed))
             (used nil))
         (when (plist-get parsed :system_prompt)

@@ -142,6 +142,12 @@ reasoning visibility, and terminal color gating. The plain completion path uses
 the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
 chat rendering. Text prompt files remove one final line feed, matching the
 reference `--file` handler. A deterministic test backend covers these paths.
+Prompt escape handling follows `common.cpp` for `\n`, `\r`, `\t`, quotes,
+backslashes, and the exact two-byte `strtol` behavior of `\x`; escaped values
+are inserted as bytes. `--no-escape` preserves the input. A source-extracted
+C++ oracle matched 5,000 varied inputs on each of Emacs and NeLisp (seeds
+104729, 104759, 104761, 104773, 104779), including malformed hex forms and
+non-ASCII input.
 
 Item 2 remains partial. Failing cases are multimodal file commands,
 model-specific reasoning tags beyond `<think>`, session replay formats, and exact tty

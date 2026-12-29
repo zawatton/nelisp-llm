@@ -776,6 +776,28 @@
                                          3)))
         (delete-file system-file))))
 
+(let* ((backend (nl-llm-cli-front--backend))
+       (_session (nl-llm-cli-main backend
+                                 '("--prompt" "one\\ntwo\\x21")
+                                 (lambda (_text) nil)))
+       (messages (funcall (plist-get backend :last-messages))))
+  (nl-llm-cli-front--check "CLI prompt escapes match common.cpp"
+                           (equal (plist-get (car messages) :content)
+                                  "one\ntwo!")))
+
+(let* ((backend (nl-llm-cli-front--backend))
+       (_session (nl-llm-cli-main backend
+                                 '("--prompt" "one\\ntwo\\x21" "--no-escape")
+                                 (lambda (_text) nil)))
+       (messages (funcall (plist-get backend :last-messages))))
+  (nl-llm-cli-front--check "CLI no-escape preserves prompt bytes"
+                           (equal (plist-get (car messages) :content)
+                                  "one\\ntwo\\x21")))
+
+(nl-llm-cli-front--check "CLI escape hex follows strtol byte value"
+                         (= (aref (nl-llm-cli--process-escapes "\\x-1") 0)
+                            255))
+
 (let ((calls nil)
       (response '((choices . (((message . ((content . "ok")))
                                (finish_reason . "stop"))))
