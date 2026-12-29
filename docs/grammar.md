@@ -30,13 +30,6 @@ inputs and stores exact output (or expected error); it is checked strictly by
 
 - Token ID grammar terms parse, but cannot be matched through the specified
   API: `PIECES` carries only UTF-8 bytes and has no token ID or vocabulary
-  parameter. Add a token ID hook to `nl-llm-grammar-allowed` and
-  `nl-llm-grammar-accept` to complete token matching.
-- Lazy grammars need trigger words, trigger patterns, and token IDs, but the
-  requested `parse`, `start`, and `accept` APIs expose no lazy configuration.
-  Add an optional lazy configuration hook to complete this item.
-- Token ID grammar terms parse, but cannot be matched through the specified
-  API: `PIECES` carries only UTF-8 bytes and has no token ID or vocabulary
   parameter. The requested API has no place to provide that data.
 - Lazy grammar triggers require trigger words, trigger patterns, and token IDs;
   none are inputs to the specified `parse`, `start`, or `accept` APIs. The
@@ -49,6 +42,10 @@ targets. The task's file rule permits changes only in the three named Lisp
 files, tests, fixtures, and this page, so I have not edited the existing
 Makefile. Add these targets when the allowed-file rule is expanded or a
 build-file hook is provided.
+The task environment has no `nelisp` launcher in its configured PATH or
+`/tmp/llm/nelisp/target`, so the final schema fixture could only be run on
+Emacs here. Add a NeLisp runner hook or provide the launcher to verify the
+schema suite on that runtime.
 
 ## Reference edge-case comparison
 
