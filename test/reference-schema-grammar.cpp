@@ -25,6 +25,7 @@ int main() {
         {"type-null", R"({"type":"null"})"},
         {"type-object", R"({"type":"object"})"},
         {"type-array", R"({"type":"array"})"},
+        {"any-value", R"({})"},
         {"type-union", R"({"type":["string","null"]})"},
         {"anyof-const", R"({"anyOf":[{"const":"ready"},{"const":"wait"}]})"},
         {"oneof-const", R"({"oneOf":[{"const":"ready"},{"const":"wait"}]})"},

@@ -396,6 +396,13 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
   "Return a safe GBNF rule name for NAME."
   (replace-regexp-in-string "[^a-zA-Z0-9-]+" "-" name))
 
+(defun nl-llm-peg--grammar-schema-add-space ()
+  "Add the b13726 schema whitespace production once."
+  (unless (member "space" nl-llm-peg--grammar-seen)
+    (push "space" nl-llm-peg--grammar-seen)
+    (push (cons "space" (cons :raw "| \" \" | \"\\n\"{1,2} [ \\t]{0,20}"))
+          nl-llm-peg--grammar-definitions)))
+
 (defun nl-llm-peg--grammar-schema-add-primitive (name)
   "Add NAME and the b13726 primitive dependencies to the grammar.
 Return the rule name."
@@ -423,10 +430,6 @@ Return the rule name."
                     (dolist (dependency (cdr (assoc rule deps))) (add dependency))
                     (push (cons rule (cons :raw (cdr (assoc rule contents))))
                           nl-llm-peg--grammar-definitions))))
-      (unless (member "space" nl-llm-peg--grammar-seen)
-        (push "space" nl-llm-peg--grammar-seen)
-        (push (cons "space" (cons :raw "| \" \" | \"\\n\"{1,2} [ \\t]{0,20}"))
-              nl-llm-peg--grammar-definitions))
       (when (member name rules) (add name)))
     name))
 
@@ -489,7 +492,8 @@ Return the rule name."
                           (lambda (pair) (member (car pair) required)) pairs))
          (key-rules nil))
     (when (and (null pairs) (not has-additional))
-      (cl-return-from nl-llm-peg--grammar-schema-object "object"))
+      (cl-return-from nl-llm-peg--grammar-schema-object
+        (nl-llm-peg--grammar-schema-add-primitive "object")))
     (when (and (null pairs) (eq additional t))
       (cl-return-from nl-llm-peg--grammar-schema-object
         (nl-llm-peg--grammar-schema-add-primitive "object")))
@@ -879,9 +883,10 @@ Return the rule name."
       ('tag (nl-llm-peg--grammar-expression (cdr args)))
       ('atomic (nl-llm-peg--grammar-expression args))
       ('schema
-       (let* ((child (nl-llm-peg--grammar-expression (car args)))
-              (name (nl-llm-peg--grammar-rule-name (cadr args)))
+       (nl-llm-peg--grammar-schema-add-space)
+       (let* ((name (nl-llm-peg--grammar-rule-name (cadr args)))
               (schema (nth 2 args))
+              (any-schema (null schema))
               (root-schema (or (nth 4 args) schema))
               (ref-present (plist-member schema :$ref))
               (reference (plist-get schema :$ref))
@@ -1040,12 +1045,8 @@ Return the rule name."
                                 (nl-llm-peg--grammar-quote (json-serialize value)))
                               enum " | ") ")"))
                 (type-list
-                 (when (member "null" type-list)
-                   (unless (member "null" nl-llm-peg--grammar-seen)
-                     (push "null" nl-llm-peg--grammar-seen)
-                     (push (cons "null" (cons :raw "\"null\""))
-                           nl-llm-peg--grammar-definitions)))
-                 (mapconcat #'identity type-list " | "))
+               (mapconcat #'nl-llm-peg--grammar-schema-add-primitive
+                          type-list " | "))
                 (object-schema
                  (nl-llm-peg--grammar-schema-object
                   (car args) name schema root-schema))
@@ -1053,12 +1054,7 @@ Return the rule name."
                  (nl-llm-peg--grammar-schema-array
                   (car args) name schema root-schema))
                 (string-bounds
-                 (unless (member "char" nl-llm-peg--grammar-seen)
-                   (push "char" nl-llm-peg--grammar-seen)
-                   (push (cons "char"
-                               (cons :raw
-                                     "[^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})"))
-                         nl-llm-peg--grammar-definitions))
+                 (nl-llm-peg--grammar-schema-add-primitive "char")
                  (let ((repeat (cond
                                 ((and (= min-length 0) (= max-length 1)) "char?")
                                 ((and (= min-length 1) (< max-length 0)) "char+")
@@ -1082,19 +1078,8 @@ Return the rule name."
                       9223372036854775807))))
                 (format-expression format-expression)
                 ((member type '("string" "number" "integer" "boolean" "null" "array"))
-                 (when (equal type "integer")
-                   (unless (member "integral-part" nl-llm-peg--grammar-seen)
-                     (push "integral-part" nl-llm-peg--grammar-seen)
-                     (push (cons "integral-part"
-                                 (cons :raw "[0] | [1-9] [0-9]{0,15}"))
-                           nl-llm-peg--grammar-definitions))
-                   (unless (member "integer" nl-llm-peg--grammar-seen)
-                     (push "integer" nl-llm-peg--grammar-seen)
-                     (push (cons "integer"
-                                 (cons :raw "(\"-\"? integral-part)"))
-                           nl-llm-peg--grammar-definitions)))
-                 type)
-                (t child))))
+                 (nl-llm-peg--grammar-schema-add-primitive type))
+                (t (nl-llm-peg--grammar-schema-add-primitive "value")))))
          (cond
           ((equal format-expression "uuid") "uuid")
           (all-of-objects
@@ -1121,7 +1106,7 @@ Return the rule name."
                all-of-integers
                constant enum-present type-list string-bounds integer-bounds
                format-expression ref-present
-               object-schema array-schema)
+               object-schema array-schema any-schema)
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)
              (push (cons name (cons :raw expression))
@@ -1129,7 +1114,7 @@ Return the rule name."
              name))
           ((member type '("string" "number" "integer" "boolean" "null" "array"))
            type)
-          (t child))))
+          (t (nl-llm-peg--grammar-schema-add-primitive "value")))))
       ('rule-ref
        (let* ((name (nl-llm-peg--grammar-rule-name (car args)))
               (body (cdr args)))

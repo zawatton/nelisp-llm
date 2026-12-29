@@ -146,6 +146,7 @@
                  ("type-null" . (:type "null"))
                  ("type-object" . (:type "object"))
                  ("type-array" . (:type "array"))
+                 ("any-value" . nil)
                  ("type-union" . (:type ("string" "null")))
                  ("anyof-const" . (:anyOf ((:const "ready") (:const "wait"))))
                  ("oneof-const" . (:oneOf ((:const "ready") (:const "wait"))))
@@ -278,21 +279,40 @@
                     rule))
                  (split-string actual "\n" t)))
                (reference-format-rules (sort reference-format-rules #'string<))
-               (actual-format-rules (sort actual-format-rules #'string<)))
+               (actual-format-rules (sort actual-format-rules #'string<))
+               (primitive-re
+                "^\\(?:space\\|value\\|object\\|array\\|boolean\\|decimal-part\\|integral-part\\|number\\|integer\\|char\\|string\\|null\\|uuid\\|date\\|time\\|date-time\\|date-string\\|time-string\\|date-time-string\\) ::= ")
+               (reference-primitives
+                (cl-remove-if-not (lambda (rule) (string-match-p primitive-re rule))
+                                  (split-string reference "\n" t)))
+               (primitive-names
+                (mapcar (lambda (rule) (car (split-string rule " ::= ")))
+                        reference-primitives))
+               (actual-primitives
+                (cl-remove-if-not
+                 (lambda (rule)
+                   (and (string-match-p primitive-re rule)
+                        (member (car (split-string rule " ::= ")) primitive-names)))
+                 (split-string actual "\n" t))))
           (setq count (1+ count))
-          (unless (and schema reference-line (equal reference-line actual-line)
+          (unless (and (assoc (car fields) cases) reference-line
+                       (equal reference-line actual-line)
                        (equal reference-rules actual-rules)
                        (or (not (plist-get schema :format))
                            (equal reference-format-rules actual-format-rules))
                        (or (not (equal (plist-get schema :type) "integer"))
-                           (equal reference-integer-rules actual-integer-rules)))
+                           (equal reference-integer-rules actual-integer-rules))
+                       (equal (sort reference-primitives #'string<)
+                              (sort actual-primitives #'string<)))
             (setq mismatches (1+ mismatches))
-            (princ (format "schema GBNF mismatch %s: %s / %s\n%S / %S\nformats %S / %S\n"
+            (princ (format "schema GBNF mismatch %s: %s / %s\n%S / %S\nformats %S / %S\nprimitives %S / %S\n"
                            (car fields) reference-line actual-line
                            reference-rules actual-rules
-                           reference-format-rules actual-format-rules))))
+                           reference-format-rules actual-format-rules
+                           (sort reference-primitives #'string<)
+                           (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 50) (= mismatches 0)))))
+    (and (= count 51) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -840,7 +860,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (50 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (51 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))
