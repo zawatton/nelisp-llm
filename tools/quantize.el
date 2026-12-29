@@ -268,6 +268,19 @@ retain `q5_K'."
       'q6_K
     'q5_K))
 
+(defun nl-llm-quantize-q4-k-s-layer-adjustment (category layer layer-count &optional falcon)
+  "Return b13726 Q4_K_S layer adjustment for CATEGORY.
+The first four attention-v-like entries become `q5_K'. FFN-down entries in
+the first eighth become `q5_K' except on Falcon; all others remain `q4_K'."
+  (unless (and (memq category nl-llm-quantize--tensor-categories)
+               (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0))
+    (error "Invalid Q4_K_S layer adjustment arguments"))
+  (cond
+   ((and (nl-llm-quantize-attention-v-category-p category) (< layer 4)) 'q5_K)
+   ((and (eq category 'ffn_down) (not falcon) (< layer (/ layer-count 8))) 'q5_K)
+   (t 'q4_K)))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
