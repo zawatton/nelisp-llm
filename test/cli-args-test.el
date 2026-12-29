@@ -171,6 +171,22 @@
                                         '("--flash-attn" "-1"))
                                        :flash_attn)
                                       "auto")
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--color" "enabled"))
+                                       :color)
+                                      "on")
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--reasoning" "disabled"))
+                                       :reasoning)
+                                      "off")
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--spec-draft-sampling"
+                                          "probabilistic"))
+                                       :spec_draft_sampling)
+                                      "probabilistic")
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse

@@ -49,9 +49,10 @@ taking precedence. Numeric validation supports integer `N`, float `F`/`P`, the
 `<0|1>` and numeric-range hints, and the reference `--moe-cache-cpu-share`
 interval. Boolean environment values use the reference spellings `0`, `1`,
 `true`, `false`, `on`, `off`, `enabled`, and `disabled`. Generated enum syntax
-is checked for the options that advertise a finite set, including the flash
-attention aliases; those aliases normalize to `on`, `off`, or `auto`. Other
-per-option constraints remain unimplemented. The reference accepts
+is checked for the options that advertise a finite set, including flash
+attention, color, reasoning, and speculative sampling; tri state aliases
+normalize to `on`, `off`, or `auto`. Other per-option constraints remain
+unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
 for that hint.

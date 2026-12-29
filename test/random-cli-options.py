@@ -25,7 +25,7 @@ def main():
     randomizer = random.Random(SEED)
     cases = []
     for _ in range(1000):
-        family = randomizer.randrange(8)
+        family = randomizer.randrange(9)
         if family == 0:
             value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
             argv = ["--threads", value]
@@ -51,13 +51,21 @@ def main():
                 ("--spec-draft-p-split", "2.0"),
                 ("--spec-draft-p-split", "bad")])
             argv = [option, value]
-        else:
+        elif family == 7:
             option, value = randomizer.choice([
                 ("--flash-attn", "auto"), ("--flash-attn", "yes"),
                 ("--flash-attn", "enabled"), ("--flash-attn", "-1"),
                 ("--flash-attn", "disabled"),
                 ("--rope-scaling", "yarn"), ("--rope-scaling", "bad"),
                 ("--split-mode", "row"), ("--split-mode", "bad")])
+            argv = [option, value]
+        else:
+            option, value = randomizer.choice([
+                ("--color", "enabled"), ("--color", "yes"),
+                ("--color", "-1"), ("--reasoning", "disabled"),
+                ("--reasoning", "yes"),
+                ("--spec-draft-sampling", "probabilistic"),
+                ("--spec-draft-sampling", "random")])
             argv = [option, value]
         ref = subprocess.run([str(REFERENCE), *argv, "--help"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
