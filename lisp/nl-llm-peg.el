@@ -14,6 +14,10 @@
 (defvar nl-llm-peg--token-ids nil
   "Dynamically bound per-character token IDs for one PEG parse.")
 
+(defvar nl-llm-peg-token-id-map nil
+  "Host vocabulary mapping token text to token IDs.
+This may be an alist or hash table and is consulted by `nl-llm-peg-token'.")
+
 (defun nl-llm-peg--normalize-utf8 (text partial)
   "Return decoded TEXT and invalid byte runs, withholding a partial tail.
 The return value is (DECODED INVALID-RUNS), where each invalid run is a
@@ -63,7 +67,12 @@ The return value is (DECODED INVALID-RUNS), where each invalid run is a
 (defun nl-llm-peg-any () "Match one character." (nl-llm-peg--parser 'any nil))
 (defun nl-llm-peg-start () "Match the start of the input." (nl-llm-peg--parser 'start nil))
 (defun nl-llm-peg-end () "Match the end of the input." (nl-llm-peg--parser 'end nil))
-(defun nl-llm-peg-token (string) "Match token text STRING, like `literal'." (nl-llm-peg-literal string))
+(defun nl-llm-peg-token (string)
+  "Match STRING as a registered special token, or as a literal otherwise."
+  (let ((id (if (hash-table-p nl-llm-peg-token-id-map)
+                (gethash string nl-llm-peg-token-id-map)
+              (cdr (assoc-string string nl-llm-peg-token-id-map t)))))
+    (if (integerp id) (nl-llm-peg-token-id id) (nl-llm-peg-literal string))))
 (defun nl-llm-peg-token-id (id)
   "Match token ID ID at the current offset using `nl-llm-peg-parse' input."
   (nl-llm-peg--parser 'token-id id))

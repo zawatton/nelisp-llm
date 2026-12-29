@@ -58,6 +58,13 @@
       (eq 'fail (plist-get
                  (nl-llm-peg-parse (nl-llm-peg-token-id 42) "abc" nil nil [7 nil nil])
                  :status)))
+    (let ((nl-llm-peg-token-id-map '(("<special>" . 42))))
+      (nl-llm-toolcall-test-check "PEG token text resolves host vocabulary ID"
+        (and (eq 'success (plist-get
+                           (nl-llm-peg-parse (nl-llm-peg-token "<special>") "piece text" nil nil
+                                             [42 nil nil nil nil nil nil nil nil nil]) :status))
+             (eq 'success (plist-get
+                           (nl-llm-peg-parse (nl-llm-peg-token "ordinary") "ordinary") :status)))))
     (nl-llm-toolcall-test-check "PEG tagged node"
       (equal "word" (plist-get (car (plist-get (nl-llm-peg-parse tagged "hello!") :nodes)) :tag)))
     (nl-llm-toolcall-test-check "PEG through delimiter"
