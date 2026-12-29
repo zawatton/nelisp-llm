@@ -2631,7 +2631,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                 (aset aux i q)
                 (setq sum-l (nl-llm-ggml--round-f32 (+ sum-l wl))
                       sum-l2 (nl-llm-ggml--round-f32 (+ sum-l2 wll))
-                      sum-xl (nl-llm-ggml--round-f32 (+ sum-xl wlx))))
+                      sum-xl (nl-llm-ggml--round-f32 (+ sum-xl wlx)))))
             (let* ((det (nl-llm-ggml--round-f32
                          (- (nl-llm-ggml--round-f32 (* sum-w sum-l2))
                             (nl-llm-ggml--round-f32 (* sum-l sum-l)))))
@@ -2662,7 +2662,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                       (setq error-sum (nl-llm-ggml--round-f32 (+ error-sum weighted)))))
                   (when (< error-sum best-error)
                     (setq best-error error-sum scale new-scale minimum new-min)
-                    (dotimes (i n) (aset codes i (aref aux i))))))))))))
+                    (dotimes (i n) (aset codes i (aref aux i)))))))))))
         (vector scale (- minimum) codes)))
 
 (defun nl-llm-ggml--encode-q4-k-reference (floats)

@@ -92,13 +92,11 @@ that adapter.
   seeds 657520, 1, 2, 3, 17, 29, 65537, and 987654321 on both runtimes. It
   still fails at `seed=101`, block 2, byte 48 (`got=35`, `want=47`), in the
   sparse-block quantized payload.
-- Q4_K passed seven varied blocks at seed 657520 after float32 helper updates.
-  The run took 27.86 s in Emacs and 45.99 s in NeLisp; a 1,000-block run
-  remains unverified.
-- Q5_K encoding is present and matches three varied blocks at `seed=657520`
-  on both runtimes. It fails on block 3, byte 0 (`got=137`, `want=138`) of the
-  ramp block; the scale/minimum header fields otherwise match. The reference
-  mismatch is one binary16 step in the super-block scale.
+- The K-quant fitted group helper had candidate evaluation nested in its
+  per-value accumulation loop. Moving it to the loop boundary fixed the Q5_K
+  ramp mismatch at `seed=657520`, block 3, byte 0. Q4_K and Q5_K each pass
+  seven varied blocks on seeds 657520, 1, 2, 3, 4, 5, 17, 29, 101, 65537, and
+  987654321 on both runtimes.
 - Q6_K passed 1,000 varied 256-float blocks at seed 657520 and seven blocks
   per seed for 1, 2, 3, 4, 5, 17, 29, 101, 65537, and 987654321 on both
   runtimes. Each run used identical raw f32 input for the C reference and Lisp.
