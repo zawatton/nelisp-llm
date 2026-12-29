@@ -94,7 +94,11 @@ broader Llama/Mistral/Gemma tokenizer variants, other LoRA/PEFT tensor names
 and dtypes. The generated random tokenizer.json has an unrecognized pre-tokenizer
 hash and b13726 raises `NotImplementedError`; it has no expected GGUF metadata.
 The `.bin` reader handles standard stored and deflated PyTorch ZIP archives and
-rank-two adapter tensors; the legacy pre-ZIP PyTorch serialization remains open.
+rank-two adapter tensors. The generated `lora-phi2-bin-legacy` case uses
+`torch.save(..., _use_new_zipfile_serialization=False)`: b13726 accepts it and
+writes `reference-phi2-bin-legacy.gguf` (608 bytes), while the Lisp ZIP reader
+rejects it because the archive has no ZIP directory. Supporting this legacy
+pickle-based storage is still open.
 The reference rejects `lora_A.default.weight` as an unexpected tensor name. The
 b13726 llama2c command writes GGML and has no GGUF parity target.
 That converter cannot be ported as a GGUF output while matching this tag.
