@@ -1312,6 +1312,14 @@ Return the rule name."
                                           (and (plist-member schema :additionalProperties)
                                                (not (eq (plist-get schema :additionalProperties)
                                                         t)))))))
+              (invalid-properties
+               (and object-schema (plist-member schema :properties)
+                    (not (listp (plist-get schema :properties)))))
+              (invalid-additional
+               (and object-schema (plist-member schema :additionalProperties)
+                    (let ((additional (plist-get schema :additionalProperties)))
+                      (not (or (eq additional t) (eq additional :false)
+                               (listp additional))))))
               (array-schema
                (and (or (equal type "array") (null type))
                     (or (plist-member schema :items)
@@ -1396,6 +1404,10 @@ Return the rule name."
                               enum " | ") ")"))
                 (invalid-type
                  (error "JSON schema error at #: type must be a string or an array of strings"))
+                (invalid-properties
+                 (error "JSON schema error at #: properties must be an object"))
+                (invalid-additional
+                 (error "JSON schema error at #: additionalProperties must be a boolean or a schema"))
                 (type-list
                (mapconcat #'nl-llm-peg--grammar-schema-add-primitive
                           type-list " | "))

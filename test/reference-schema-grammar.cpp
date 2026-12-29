@@ -61,6 +61,8 @@ int main() {
         {"schema-enum-empty", R"({"enum":[]})"},
         {"schema-anyof-empty", R"({"anyOf":[]})"},
         {"schema-oneof-empty-precedence", R"({"oneOf":[],"anyOf":[{"const":"ready"}]})"},
+        {"schema-properties-invalid", R"({"type":"object","properties":5})"},
+        {"schema-additional-invalid", R"({"type":"object","additionalProperties":5})"},
         {"allof-nonnumeric", R"({"allOf":[{"type":"string"},{"type":"integer"}]})"},
         {"allof-number-only", R"({"allOf":[{"type":"number","minimum":1},{"type":"number","maximum":5}]})"},
         {"allof-disjoint-enums", R"({"allOf":[{"enum":["x"]},{"enum":["y"]}]})"},
