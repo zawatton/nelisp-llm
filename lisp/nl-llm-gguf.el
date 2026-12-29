@@ -9,7 +9,82 @@
 
 (cl-defstruct (nl-llm-gguf (:constructor nl-llm-gguf--make))
   file size version alignment metadata metadata-types metadata-raw metadata-order
-  tensor-index tensor-order data-at)
+  tensor-index tensor-order data-at overrides)
+
+(cl-defstruct (nl-llm-gguf-override (:constructor nl-llm-gguf-override--make))
+  key type value)
+
+(defun nl-llm-gguf--csv-fields (string)
+  "Split STRING as common.cpp's quoted CSV row parser does."
+  (let ((i 0) (length (length string)) (quoted nil) (chars nil) (fields nil))
+    (while (< i length)
+      (let ((char (aref string i)))
+        (cond
+         ((= char ?\")
+          (if quoted
+              (if (and (< (1+ i) length) (= (aref string (1+ i)) ?\"))
+                  (progn (push ?\" chars) (setq i (1+ i)))
+                (setq quoted nil))
+            (if chars (push ?\" chars) (setq quoted t))))
+         ((and (= char ?,) (not quoted))
+          (push (apply #'string (nreverse chars)) fields)
+          (setq chars nil))
+         (t (push char chars))))
+      (setq i (1+ i)))
+    (push (apply #'string (nreverse chars)) fields)
+    (nreverse fields)))
+
+(defun nl-llm-gguf--c-atol (string)
+  "Parse STRING with the decimal-prefix behavior of C `atol'."
+  (if (string-match "\\`[ \t\n\r\f\v]*\\([+-]?[0-9]+\\)" string)
+      (let ((number (string-to-number (match-string 1 string))))
+        (max -9223372036854775808 (min 9223372036854775807 number)))
+    0))
+
+(defun nl-llm-gguf--c-atof (string)
+  "Parse STRING with the common finite-prefix behavior of C `atof'."
+  (let ((trimmed (string-trim-left string)))
+    (cond
+     ((string-match "\\`[+-]?\\(?:inf\\|infinity\\)" (downcase trimmed))
+      (if (string-prefix-p "-" trimmed) -1.0e+INF 1.0e+INF))
+     ((string-match "\\`[+-]?nan\\(?:([^)]*)\\)?" (downcase trimmed)) 0.0e+NaN)
+     (t (let ((number (string-to-number trimmed)))
+          (if (numberp number) (float number) 0.0))))))
+
+(defun nl-llm-gguf-parse-override (entry)
+  "Parse one b13726 KEY=TYPE:VALUE override ENTRY, or return nil if invalid."
+  (let ((separator (string-match "=" entry)))
+    (when separator
+      (let* ((key (substring entry 0 separator))
+             (raw (substring entry (1+ separator)))
+             (key-bytes (encode-coding-string key 'utf-8 t)))
+        (when (< (length key-bytes) 128)
+          (cond
+           ((string-prefix-p "int:" raw)
+            (nl-llm-gguf-override--make
+             :key key :type 'int :value (nl-llm-gguf--c-atol (substring raw 4))))
+           ((string-prefix-p "float:" raw)
+            (nl-llm-gguf-override--make
+             :key key :type 'float :value (nl-llm-gguf--c-atof (substring raw 6))))
+           ((string-prefix-p "bool:" raw)
+            (let ((value (substring raw 5)))
+              (cond ((equal value "true")
+                     (nl-llm-gguf-override--make :key key :type 'bool :value t))
+                    ((equal value "false")
+                     (nl-llm-gguf-override--make :key key :type 'bool :value nil)))))
+           ((string-prefix-p "str:" raw)
+            (let* ((value (substring raw 4))
+                   (bytes (encode-coding-string value 'utf-8 t)))
+              (when (<= (length bytes) 127)
+                (nl-llm-gguf-override--make :key key :type 'str :value value))))))))))
+
+(defun nl-llm-gguf-parse-overrides (string)
+  "Parse comma-separated STRING using b13726 `--override-kv' syntax.
+Return a list of `nl-llm-gguf-override' records in input order."
+  (mapcar (lambda (entry)
+            (or (nl-llm-gguf-parse-override entry)
+                (error "Invalid type for KV override: %s" entry)))
+          (nl-llm-gguf--csv-fields string)))
 
 (defun nl-llm-gguf--read (file pos count)
   "Read COUNT literal bytes from FILE at POS, or signal on truncation."
@@ -103,8 +178,9 @@
       (error "nl-llm-gguf: tensor row is not block aligned for %s" name))
     (* (/ elements (nth 1 spec)) (nth 2 spec))))
 
-(defun nl-llm-gguf-open (file)
-  "Open GGUF FILE, parsing its metadata and tensor index without payload reads."
+(defun nl-llm-gguf-open (file &optional override-kv)
+  "Open GGUF FILE without reading tensor data.
+If OVERRIDE-KV is non-nil, parse and retain its `--override-kv' string."
   (let* ((size (file-attribute-size (file-attributes file)))
          (magic (nl-llm-gguf--read file 0 4)))
     (unless (equal magic "GGUF") (error "nl-llm-gguf: wrong magic in %s" file))
@@ -164,15 +240,28 @@
                              :metadata meta :metadata-types meta-types :metadata-raw meta-raw
                              :metadata-order (nreverse meta-order)
                              :tensor-index tensors :tensor-order (nreverse tensor-names)
-                             :data-at data-at))))))
+                             :data-at data-at
+                             :overrides (if (stringp override-kv)
+                                            (nl-llm-gguf-parse-overrides override-kv)
+                                          override-kv)))))))
 
 (defun nl-llm-gguf-keys (gguf)
   "Return metadata keys in GGUF."
   (nl-llm-gguf-metadata-order gguf))
 
-(defun nl-llm-gguf-get (gguf key)
-  "Return metadata KEY from GGUF, decoding arrays when requested."
-  (let ((v (gethash key (nl-llm-gguf-metadata gguf))))
+(defun nl-llm-gguf-get (gguf key &optional expected-type)
+  "Return metadata KEY from GGUF, decoding arrays when requested.
+When GGUF was opened with overrides, return the first matching override.
+If EXPECTED-TYPE is non-nil, it must be `int', `float', `bool', or `str' and
+only an override with that tag applies, matching b13726 model lookups."
+  (let* ((override (cl-find-if
+                    (lambda (item) (equal (nl-llm-gguf-override-key item) key))
+                    (nl-llm-gguf-overrides gguf)))
+         (v (gethash key (nl-llm-gguf-metadata gguf))))
+    (when (and override
+               (or (null expected-type)
+                   (eq expected-type (nl-llm-gguf-override-type override))))
+      (setq v (nl-llm-gguf-override-value override)))
     (if (and (listp v) (eq (car v) :gguf-array))
         (let* ((type (nth 1 v)) (n (nth 2 v)) (p (nth 3 v)) (out (make-vector n nil)))
           (dotimes (i n) (let ((x (nl-llm-gguf--scalar (nl-llm-gguf-file gguf) p type)))

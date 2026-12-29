@@ -694,4 +694,8 @@ tools/gguf.elc: tools/gguf.el lisp/nl-llm-gguf-write.elc
 test-gguf-split: tools/gguf.elc test/fixtures/gguf-tensors.gguf
 	python3 test/gguf-split-test.py
 
-.PHONY: test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split
+test-gguf-override: lisp/nl-llm-gguf.elc test/fixtures/gguf-override-reference.json
+	$(EMACS) -Q --batch -L lisp -l test/gguf-override-test.el
+	$(NELISP) -L lisp --load test/gguf-override-test.el
+
+.PHONY: test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override

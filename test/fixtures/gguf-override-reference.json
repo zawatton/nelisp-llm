@@ -1,0 +1,110 @@
+[
+  {
+    "spec": "x=int:7",
+    "accepted": true
+  },
+  {
+    "spec": "x=int:-7tail",
+    "accepted": true
+  },
+  {
+    "spec": "x=int:  +12z",
+    "accepted": true
+  },
+  {
+    "spec": "x=int:no",
+    "accepted": true
+  },
+  {
+    "spec": "x=float:2.5",
+    "accepted": true
+  },
+  {
+    "spec": "x=float:1.25tail",
+    "accepted": true
+  },
+  {
+    "spec": "x=float:no",
+    "accepted": true
+  },
+  {
+    "spec": "x=float:inf",
+    "accepted": true
+  },
+  {
+    "spec": "x=float:nan",
+    "accepted": true
+  },
+  {
+    "spec": "x=bool:true",
+    "accepted": true
+  },
+  {
+    "spec": "x=bool:false",
+    "accepted": true
+  },
+  {
+    "spec": "x=bool:True",
+    "accepted": false
+  },
+  {
+    "spec": "x=str:",
+    "accepted": true
+  },
+  {
+    "spec": "x=str:hello",
+    "accepted": true
+  },
+  {
+    "spec": "=int:4",
+    "accepted": true
+  },
+  {
+    "spec": "x=int:1=tail",
+    "accepted": true
+  },
+  {
+    "spec": "x=INT:1",
+    "accepted": false
+  },
+  {
+    "spec": "x=wat:1",
+    "accepted": false
+  },
+  {
+    "spec": "x=bool:1",
+    "accepted": false
+  },
+  {
+    "spec": "x=int",
+    "accepted": false
+  },
+  {
+    "spec": "x=",
+    "accepted": false
+  },
+  {
+    "spec": "x=int:11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+    "accepted": true
+  },
+  {
+    "spec": "x=str:sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "accepted": true
+  },
+  {
+    "spec": "x=str:ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "accepted": false
+  },
+  {
+    "spec": "\"x=str:a,b\"",
+    "accepted": true
+  },
+  {
+    "spec": "x=str:a,\"y=int:8\"",
+    "accepted": true
+  },
+  {
+    "spec": "x=str:a\"b",
+    "accepted": true
+  }
+]
