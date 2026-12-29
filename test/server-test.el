@@ -3244,6 +3244,18 @@
                            "[json.exception.type_error.302] "
                            "type must be number, but is array")))))
 
+(ert-deftest nl-llm-server-anthropic-max-tokens-does-not-use-completion-aliases ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/messages"
+                 '(:model "x" :messages ((:role "user" :content "hi"))
+                   :max_tokens "bad" :n_predict 1.5) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "Field 'max_tokens': "
+                           "[json.exception.type_error.302] "
+                           "type must be number, but is string")))))
+
 (ert-deftest nl-llm-server-stop-array-rejects-nested-values ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

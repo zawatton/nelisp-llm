@@ -544,13 +544,14 @@
                (if (eq (nth 2 range) 'float) (format "%.6f" converted)
                  (number-to-string converted)))))))
 
-(defun nl-llm-server--schema-alias-overridden-p (body key)
-  "Return non-nil when BODY supplies the primary alias for KEY."
+(defun nl-llm-server--schema-alias-overridden-p (body key &optional path)
+  "Return non-nil when BODY supplies the primary alias for KEY at PATH."
   (pcase key
     (:logprobs (plist-member body :n_probs))
     (:max_completion_tokens (plist-member body :n_predict))
-    (:max_tokens (or (plist-member body :n_predict)
-                     (plist-member body :max_completion_tokens)))
+    (:max_tokens (and (not (equal path "/v1/messages"))
+                      (or (plist-member body :n_predict)
+                          (plist-member body :max_completion_tokens))))
     (:n (plist-member body :n_cmpl))))
 
 (defun nl-llm-server--json-schema-error (body path)
@@ -695,7 +696,7 @@
         (dolist (field fields)
           (let* ((name (car field)) (key (cadr field)) (expected (caddr field)))
             (when (and (plist-member body key)
-                       (not (nl-llm-server--schema-alias-overridden-p body key))
+                       (not (nl-llm-server--schema-alias-overridden-p body key path))
                        (not (or (memq (plist-get body key) '(:json-null :null))
                                 (and (null (plist-get body key))
                                      (not nl-llm-server--wire-request-p))))
@@ -712,7 +713,7 @@
                               name (symbol-name expected)
                               (nl-llm-server--json-type (plist-get body key))))))
             (when (and (plist-member body key)
-                       (not (nl-llm-server--schema-alias-overridden-p body key))
+                       (not (nl-llm-server--schema-alias-overridden-p body key path))
                        (not (or (memq (plist-get body key) '(:json-null :null))
                                 (and (null (plist-get body key))
                                      (not nl-llm-server--wire-request-p))))
