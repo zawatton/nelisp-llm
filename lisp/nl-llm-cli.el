@@ -831,6 +831,38 @@ TASK-RESULTS are task result plists with a boolean :correct field."
               lines)))
     (list :correct correct :tasks done :lines (nreverse lines))))
 
+(defun nl-llm-cli-winogrande-report (task-results)
+  "Format cumulative WinoGrande rows and the 100-task final result.
+TASK-RESULTS are `nl-llm-cli-winogrande-score-task' result plists."
+  (let ((done 0) (correct 0) lines)
+    (dolist (task task-results)
+      (let* ((scores (plist-get task :scores))
+             (first (nl-llm-cli--float32-round
+                     (plist-get (car scores) :selection-score)))
+             (second (nl-llm-cli--float32-round
+                      (plist-get (cadr scores) :selection-score)))
+             (predicted (if (> first second) 1 2))
+             (answer (plist-get task :answer)))
+        (setq done (1+ done)
+              correct (+ correct (if (plist-get task :correct) 1 0)))
+        (push (format "%d\t%.4f\t%10.6f  %10.6f  %d  %d\n"
+                      done (* 100.0 (/ (float correct) done))
+                      first second predicted answer)
+              lines)))
+    (let ((result (list :correct correct :tasks done :lines (nreverse lines))))
+      (when (>= done 100)
+        (let* ((accuracy (nl-llm-cli--float32-round
+                          (/ (nl-llm-cli--float32-round (* 1.0 correct)) done)))
+               (error-percent
+                (nl-llm-cli--multiple-choice-error-percent accuracy done)))
+          (setq result
+                (plist-put result :final-result
+                           (format "Final Winogrande score(%d tasks): %.4f +/- %.4f\n"
+                                   done
+                                   (nl-llm-cli--float32-round (* 100.0 accuracy))
+                                   error-percent)))))
+      result)))
+
 (defun nl-llm-cli-bench-matrix (dimensions)
   "Expand DIMENSIONS into a Cartesian list of parameter plists.
 

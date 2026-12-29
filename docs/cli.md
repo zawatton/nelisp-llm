@@ -170,6 +170,10 @@ on each runtime over eight seeds with exact output-line matches.
 `nl-llm-cli-hellaswag-report` ports the source's per-task Wilson interval
 lines; another 1,000 varied correctness sequences matched exact output on
 each runtime over eight seeds.
+`nl-llm-cli-winogrande-report` ports the cumulative score rows and the
+reference's 100-task final-result threshold. Its varied score/answer oracle
+matched 1,000 Emacs cases and 200 NeLisp cases across eight seeds; NeLisp
+evaluation of large task lists is slower on this runner.
 `test/random-cli-multiple-choice.py` compares a source-derived C++ scoring
 oracle against random questions and 2–6 answer sequences across eight seeds.
 The Emacs run covered 8,000 cases with zero mismatches; NeLisp covered 200

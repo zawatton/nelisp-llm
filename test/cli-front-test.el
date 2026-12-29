@@ -835,5 +835,25 @@
           "2\t50.00000000%\t[9.4531%, 90.5469%]\n"
           "3\t66.66666667%\t[20.7660%, 93.8508%]\n")))
 
+(let* ((task (lambda (first second answer)
+               (list :scores (list (list :selection-score first)
+                                   (list :selection-score second))
+                     :answer answer :correct (> first second))))
+       (summary (nl-llm-cli-winogrande-report
+                 (list (funcall task 0.125 0.0 1)
+                       (funcall task -1.0 -0.5 1)
+                       (funcall task -0.125 -0.25 1))))
+       (large (nl-llm-cli-winogrande-report
+               (make-list 100 (funcall task 1.0 0.0 1)))))
+  (nl-llm-cli-front--check
+   "WinoGrande cumulative rows and 100-task final threshold"
+   (and (equal (mapconcat #'identity (plist-get summary :lines) "")
+               (concat "1\t100.0000\t  0.125000    0.000000  1  1\n"
+                       "2\t50.0000\t -1.000000   -0.500000  2  1\n"
+                       "3\t66.6667\t -0.125000   -0.250000  1  1\n"))
+        (not (plist-member summary :final-result))
+        (equal (plist-get large :final-result)
+               "Final Winogrande score(100 tasks): 100.0000 +/- 0.0000\n"))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=59 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=60 failures=%d\n" nl-llm-cli-front--failures))
