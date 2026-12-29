@@ -10,7 +10,7 @@ port notice. The public entry points are `nl-llm-toolcall-parser`,
 
 The PEG core has literal/token, sequence, ordered choice, repetition,
 optional, positive/negative lookahead, any character, character classes,
-space, until delimiters, start/end, tags, atomic parsing, quoted strings and
+space, until/through delimiters, start/end, tags, atomic parsing, quoted strings and
 JSON values. Results distinguish `success`, `fail`, and `need-more`, and tagged
 nodes carry source offsets, text and child nodes. It does not yet port the full
 reference builder/arena API (notably rule references, grammar generation,
@@ -53,7 +53,7 @@ than writing expected output by hand.
 | 16 | PEG literal prefix ending before the full literal | Pass | Match |
 | 17 | PEG choice backtracking after a partial first branch | Pass | Open: current choice reports the first pending branch even when a later branch may match after more input |
 | 18 | PEG `until` with multiple delimiters | Pass | Match |
-| 19 | PEG `through(content, delimiter, rest)` | Pass | Open: no `through` combinator yet |
+| 19 | PEG `through(content, delimiter, rest)` | Pass | Match for content through one delimiter |
 | 20 | PEG `permute` parser fields in any order | Pass | Open: no permutation combinator yet |
 | 21 | PEG named recursive rule reference | Pass | Open: no rule table or recursive refs yet |
 | 22 | PEG trigger rule and lazy grammar generation | Pass | Open: trigger metadata/GBNF generation is absent |
