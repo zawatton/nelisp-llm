@@ -78,6 +78,7 @@ penalty-active|10,9|1
 penalty-frequency|1,0|1
 penalty-presence|1,0|1
 logit-bias|10,9|1
+logit-bias-duplicates|10,9|1
 dist:0|-661,525,-999,747,-999,0,0|3
 dist:1|-898,218,-864,653,-540,0,0|3
 dist:2|866,-89,-729,559,-81,0,0|0

@@ -110,7 +110,7 @@
                                             "reasoning-end")))
              (penalty-case (member mode '("penalty-off" "penalty-active"
                                           "penalty-frequency" "penalty-presence")))
-             (bias-case (string= mode "logit-bias"))
+             (bias-case (member mode '("logit-bias" "logit-bias-duplicates")))
              (chain-fields (and (string-prefix-p "chain:" mode) (split-string mode ":")))
              (chain-seed (and chain-fields (string-to-number (nth 1 chain-fields))))
              (chain-variant (and chain-seed (% chain-seed 4)))
@@ -168,7 +168,10 @@
                                                                          "penalty-presence")) 1.0 2.0)
                                      :frequency-penalty (if (string= mode "penalty-frequency") 2.0 0.0)
                                      :presence-penalty (if (string= mode "penalty-presence") 2.0 0.0)))
-                             (when bias-case '(:logit-bias ((0 . -2.0))))
+                             (when (string= mode "logit-bias")
+                               '(:logit-bias ((0 . -2.0))))
+                             (when (string= mode "logit-bias-duplicates")
+                               '(:logit-bias ((0 . -6.0) (0 . -6.0))))
                              (when infill-fields
                                (list :top-k 2
                                      :infill-eog-ids '(2)

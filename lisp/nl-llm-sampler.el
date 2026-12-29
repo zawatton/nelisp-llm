@@ -34,7 +34,7 @@
   "Build a token-id lookup table from BIASES."
   (let ((map (make-hash-table :test 'eql)))
     (dolist (bias biases)
-      (puthash (car bias) (cdr bias) map))
+      (puthash (car bias) (+ (gethash (car bias) map 0.0) (cdr bias)) map))
     map))
 
 (defun nl-llm-sampler--parse-seq (sequence &optional chars)

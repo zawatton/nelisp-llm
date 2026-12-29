@@ -50,6 +50,11 @@ int main(int argc, char ** argv) {
         llama_sampler_chain_add(chain, llama_sampler_init_logit_bias(
             (int32_t) data.size(), 1, bias));
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else if (mode == "logit-bias-duplicates") {
+        const llama_logit_bias bias[] = {{0, -6.0f}, {0, -6.0f}};
+        llama_sampler_chain_add(chain, llama_sampler_init_logit_bias(
+            (int32_t) data.size(), 2, bias));
+        llama_sampler_chain_add(chain, llama_sampler_init_greedy());
     } else if (mode == "penalty-off" || mode == "penalty-active" ||
                mode == "penalty-frequency" || mode == "penalty-presence") {
         const bool frequency = mode == "penalty-frequency";
