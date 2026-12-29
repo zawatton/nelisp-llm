@@ -1036,6 +1036,82 @@ FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
              columns ",\n")
             "\n);\n\n")))
 
+(defun nl-llm-cli--bench-md-width (field)
+  "Return b13726 markdown width and alignment for FIELD."
+  (or (cdr (assoc field
+                  '(("model" . -30) ("t/s" . 20) ("size" . 10)
+                    ("params" . 10) ("n_gpu_layers" . 3)
+                    ("n_threads" . 7) ("n_batch" . 7) ("n_ubatch" . 8)
+                    ("type_k" . 6) ("type_v" . 6) ("split_mode" . 6)
+                    ("load_mode" . 10) ("flash_attn" . 3)
+                    ("devices" . -12) ("test" . 15)
+                    ("no_op_offload" . 4) ("no_host" . 4) ("repack" . 3))))
+      (let ((size (max (length field) 10)))
+        (if (nl-llm-cli--bench-string-field-p field) (- size) size))))
+
+(defun nl-llm-cli--bench-string-field-p (field)
+  "Return non-nil when b13726 classifies FIELD as a string."
+  (not (or (member field nl-llm-cli-bench-json-integer-fields)
+           (member field nl-llm-cli-bench-json-boolean-fields)
+           (member field nl-llm-cli-bench-json-float-fields))))
+
+(defun nl-llm-cli--bench-md-display-name (field)
+  "Return b13726's abbreviated markdown display name for FIELD."
+  (or (cdr (assoc field
+                  '(("n_gpu_layers" . "ngl") ("split_mode" . "sm")
+                    ("n_threads" . "threads") ("no_kv_offload" . "nkvo")
+                    ("flash_attn" . "fa") ("load_mode" . "lm")
+                    ("embeddings" . "embd") ("no_op_offload" . "nopo")
+                    ("no_host" . "noh") ("repack" . "rpk")
+                    ("devices" . "dev") ("tensor_split" . "ts")
+                    ("tensor_buft_overrides" . "ot")
+                    ("fit_target" . "fitt") ("fit_min_ctx" . "fitc"))))
+      field))
+
+(defun nl-llm-cli--bench-md-pad (value width)
+  "Pad VALUE to WIDTH using b13726's signed alignment convention."
+  (let ((padding (make-string (max 0 (- (abs width) (length value))) ?\s)))
+    (if (< width 0) (concat value padding) (concat padding value))))
+
+(defun nl-llm-cli--bench-md-header (fields)
+  "Render markdown header and separator rows for FIELDS."
+  (concat
+   (concat "|"
+           (mapconcat
+            (lambda (field)
+              (let ((width (nl-llm-cli--bench-md-width field)))
+                (concat " "
+                        (nl-llm-cli--bench-md-pad
+                         (nl-llm-cli--bench-md-display-name field)
+                         width) " |"))) fields "")
+           "\n")
+   (concat "|"
+           (mapconcat
+            (lambda (field)
+              (let ((width (nl-llm-cli--bench-md-width field)))
+                (format " %s%s |"
+                        (make-string (1- (abs width)) ?-)
+                        (if (> width 0) ":" "-")))) fields "")
+           "\n")))
+
+(defun nl-llm-cli-bench-md-header (&optional fields)
+  "Return the b13726 default markdown header, or one for FIELDS."
+  (nl-llm-cli--bench-md-header
+   (or fields '("model" "size" "params" "backend" "n_threads" "test" "t/s"))))
+
+(defun nl-llm-cli--bench-md-row (row keys)
+  "Render ROW with b13726 markdown widths for KEYS."
+  (concat "|"
+          (mapconcat
+           (lambda (key)
+             (let* ((field (nl-llm-cli--bench-field-name key))
+                    (width (nl-llm-cli--bench-md-width field))
+                    (value (format "%s" (or (plist-get row key) ""))))
+               (concat " " (nl-llm-cli--bench-md-pad
+                            value (if (equal field "t/s") (1+ width) width)) " |")))
+           keys "")
+          "\n"))
+
 (defun nl-llm-cli--bench-json-array (values)
   "Render VALUES as a b13726 benchmark JSON array."
   (concat "[ " (mapconcat #'nl-llm-cli--json-value values ", ") " ]"))
@@ -1105,14 +1181,9 @@ FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
                        (mapconcat (lambda (key)
                                     (nl-llm-cli--csv-cell (plist-get row key)))
                                   keys ",")) rows "\n") "\n"))
-      ('md (concat "| " (mapconcat #'identity names " | ") " |\n|"
-                   (mapconcat (lambda (_key) "---") keys "|") "|\n"
-                   (mapconcat
-                    (lambda (row)
-                      (concat "| "
-                              (mapconcat (lambda (key)
-                                           (format "%s" (or (plist-get row key) "")))
-                                         keys " | ") " |")) rows "\n") "\n"))
+      ('md (concat (nl-llm-cli--bench-md-header names)
+                   (mapconcat (lambda (row)
+                                (nl-llm-cli--bench-md-row row keys)) rows "")))
       ('sql (concat
              (nl-llm-cli-bench-sql-header names)
              (mapconcat

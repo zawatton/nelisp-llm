@@ -209,6 +209,10 @@ benchmark markdown row schema remains open. The JSON and JSONL
 printers now include separate `samples_ns` and `samples_ts` arrays, preserve
 the reference field typing, and use its indentation and comma layout. Their
 general output still lacks a full benchmark-row fixture.
+Markdown column widths, alignment, abbreviations, and the default CPU header
+now match a reference-captured two-line fixture. Full markdown rows still need
+the source's derived model size, parameter count, task label, throughput value,
+and build footer; the generic backend result plist does not carry those fields.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,

@@ -461,7 +461,7 @@
                                 (equal (car (last matrix))
                                        '(:threads 2 :ctx-size 128))))
   (nl-llm-cli-front--check "benchmark output format set"
-                           (and (string-match-p "^| model | tokens |"
+                           (and (string-match-p "^| model"
                                                 (nl-llm-cli-bench-format rows 'md))
                                 (string-prefix-p "model,tokens\n"
                                                  (nl-llm-cli-bench-format rows 'csv))
@@ -521,6 +521,14 @@
     (expand-file-name "fixtures/llama-bench-sql-header.txt"
                       nl-llm-cli-front--directory))
    (equal (buffer-string) (nl-llm-cli-bench-sql-header))))
+
+(nl-llm-cli-front--check
+ "llama-bench markdown header matches reference"
+ (with-temp-buffer
+   (insert-file-contents
+    (expand-file-name "fixtures/llama-bench-md-header.txt"
+                      nl-llm-cli-front--directory))
+   (equal (buffer-string) (nl-llm-cli-bench-md-header))))
 
 (nl-llm-cli-front--check
  "llama-bench SQL INSERT keeps reference quoting"
