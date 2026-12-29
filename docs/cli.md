@@ -71,7 +71,7 @@ remaining error-text differences:
 | `llama-imatrix` | 11 | JSON parser diagnostics, file quote style, output-format diagnostics |
 | `llama-bench` | 549 | benchmark-specific option and range diagnostics |
 | `llama-gguf-split` | 364 | split-tool parser messages and size validation |
-| `llama-batched-bench` | 8 | JSON parser and empty KV override diagnostics |
+| `llama-batched-bench` | 7 | JSON parser diagnostics |
 
 The same 100-case CLI diagnostic seed `7` has one mismatch on both runtimes:
 the detailed nlohmann JSON parse error for `--chat-template-kwargs on`; random seed `104729` still exposes JSON parser diagnostics and tool-specific error wording listed above.
@@ -80,7 +80,9 @@ generated corpus records each argv and both error lines. The batched
 benchmark integer-list handler now follows the reference
 `string_split<int>` conversion and first-invalid-token text. Ten seeds
 of 1,000 random cases each produced zero integer-list diagnostic
-differences on Emacs and NeLisp; other diagnostic families remain. A separate
+differences on Emacs and NeLisp. Ten further seeds of 1,000 cases each had zero
+empty `--override-kv` diagnostic differences on both runtimes. Other diagnostic
+families remain. A separate
 acceptance-only sweep for the code in `cfbb086` ran ten seeds of 1,000 argv
 cases for each of the seven tools on each runtime (70,000 cases per
 runtime). Emacs and NeLisp both had zero acceptance differences. This

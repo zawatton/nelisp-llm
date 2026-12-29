@@ -1087,7 +1087,8 @@
                           (cl-find-if-not #'nl-llm-args--kv-override-valid-p
                                           items))))
         (when invalid
-          (user-error "error: Invalid type for KV override: %s" invalid))))
+          (user-error "error: Invalid type for KV override:%s"
+                      (if (string-empty-p invalid) "" (concat " " invalid))))))
     (when (equal validator "unsigned-list")
       (let ((items (split-string value "[,/]+" t))
             (limit (plist-get row :value-limit)))
