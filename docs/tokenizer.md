@@ -55,7 +55,14 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
 every BPE pre-tokenizer. Remaining open cases include pre-types with dedicated
 callbacks beyond GPT-2, default, Falcon, Qwen2/Qwen3.5, llama3, and the tested
-llama3 aliases. The 63-row edge table below is the GPT-2 reference table; it
+llama3 aliases. A first `deepseek-v3` callback path is now present and its
+temporary b13726 fixture covers 127 edge and seeded inputs. Both runtimes
+currently report five differences in those cases. The failing rows are
+`random-00c0ffee-0050`, `random-0a11ce55-0004`,
+`random-5eed1234-0051`, `random-7f00c0de-0007`, and
+`random-deadbeef-0054`. The callback still needs
+source-ordered parity for all numeric, CJK, whitespace, and punctuation runs.
+The 63-row edge table below is the GPT-2 reference table; it
 does not claim coverage of every pre-type.
 
 The SPM score-queue path follows b13726's pair queue and direct-token/byte
@@ -151,8 +158,9 @@ was generated under `/tmp` and removed after comparison.
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
 setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
-300 KB task limit. The full test includes 1,765 model cases after the
-temporary pre-tokenizer alias probe is generated.
+300 KB task limit. The latest full test includes 1,945 model cases after the
+temporary pre-tokenizer alias probe is generated; 1,940 match and five
+`deepseek-v3` cases differ in both runtimes.
 
 ## NeLisp notes
 
