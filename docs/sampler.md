@@ -28,6 +28,11 @@ now execute at their configured filter position. The current options are not
 claimed to be equivalent for the remaining cases. The
 random differential run covers distribution seeds, not 1,000 random complete
 chains.
+Mirostat's source chain applies temperature before the Mirostat sampler. The
+current Mirostat path does not yet apply `:temperature` itself: an attempted
+temperature stage disagreed with the reference on seed 15 at token 5 and seed
+31 at token 8 for the generated six-logit cases. Those are known failing
+integration cases, despite the existing 200-sequence Mirostat fixture passing.
 
 ## Top-k timing
 
