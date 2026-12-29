@@ -78,15 +78,15 @@ than writing expected output by hand.
 | 34 | Qwen3 coder tool call with declared parameters | Pass | Open: family-specific Qwen3 coder parsing is not implemented; declared JSON schemas are checked |
 | 35 | Qwen3 non-coder tool call | Pass | Open: family-specific grammar construction is not implemented |
 | 36 | Command7 parser output comparison | Pass | Open: no tokenizer-aware parser entry point |
-| 37 | Prefix-colliding tool names | Pass | Open: tool-name trie/longest-prefix selection is absent |
+| 37 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
 | 38 | Tagged arguments containing a quote | Pass | Open: string preservation is currently lexical, not reference-normalized |
 | 39 | Tagged argument containing embedded `</think>` text | Pass | Match inside quoted JSON arguments |
 | 40 | Tagged argument containing embedded `<tool_call>` text | Pass | Match inside quoted JSON arguments with nested close tags |
-| 41 | Multiple tool calls in one `<tool_call>` block | Pass | Open: direct XML block parallel-call grammar is absent |
+| 41 | Multiple tool calls in one `<tool_call>` block | Pass | Match for repeated nested `<function=...>` blocks |
 | 42 | Calls with required/optional parameters | Pass | Match for required and optional JSON object properties |
 | 43 | Empty-argument call | Pass | Match for JSON/tagged wrappers with empty body |
 | 44 | Unknown tool name | Pass | Match when `:tools` declares the allowed names |
-| 45 | Required tool choice | Pass | Open: `:tool-choice` is not enforced |
+| 45 | Required tool choice | Pass | Match in generated call-forcing grammar; parse results do not require a call |
 | 46 | No tool choice | Pass | Match: calls are parsed by default |
 | 47 | Parallel tool calls disabled | Pass | Match: only the first call is returned when `:parallel-tool-calls` is nil |
 | 48 | Parallel JSON calls in an array | Pass | Match for a JSON array of named call objects |
