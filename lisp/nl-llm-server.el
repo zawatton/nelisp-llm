@@ -382,6 +382,10 @@
               (throw 'bad-part
                      (format "[json.exception.type_error.302] type must be string, but is %s"
                              (nl-llm-server--json-type (plist-get part :name))))))
+           ;; Media parts are consumed by server-common's media loader before
+           ;; common-chat parsing.  Keep them here; the route reports the
+           ;; model-capability error at the same stage as llama-server.
+           ((member type '("image_url" "input_audio" "input_video" "video_url")) nil)
            (t (throw 'bad-part (concat "Unsupported content part type: "
                                        (nl-llm-server--json-dump-reference type)))))))
       nil))))
@@ -555,7 +559,19 @@
              (member path '("/completion" "/v1/completions"
                             "/v1/chat/completions" "/v1/responses"
                             "/v1/messages")))
-    (let* ((body (if (and (equal path "/v1/responses")
+    (let* ((json-schema-error
+            (when (and (not (equal path "/v1/messages"))
+                       (plist-member body :json_schema)
+                       (not (eq (plist-get body :json_schema) :json-null))
+                       (not (eq (plist-get body :json_schema) t))
+                       (not (nl-llm-server--json-object-p
+                             (plist-get body :json_schema))))
+              (nl-llm-server--invalid-request-route
+               (concat "Field 'json_schema': \"json_schema\": JSON schema conversion failed:\n"
+                       (if (eq (plist-get body :json_schema) :json-false)
+                           "JSON schema error at #: false schema is not supported"
+                         "JSON schema error at #: schema must be an object")))))
+           (body (if (and (equal path "/v1/responses")
                          (plist-member body :max_output_tokens)
                          (not (eq (plist-get body :max_output_tokens) :json-null)))
                     (let ((copy (copy-sequence body)))
@@ -605,16 +621,8 @@
              ("adaptive_decay" :adaptive_decay number) ("seed" :seed number)
              ("n_probs" :n_probs number) ("logprobs" :logprobs number)
              ("min_keep" :min_keep number)
-             ("echo" :echo boolean)
-             ("ignore_eos" :ignore_eos boolean)
              ("backend_sampling" :backend_sampling boolean)
-             ("post_sampling_probs" :post_sampling_probs boolean)
-             ("grammar_lazy" :grammar_lazy boolean)
-             ("reasoning_format" :reasoning_format string)
-             ("reasoning_control" :reasoning_control boolean)
-             ("reasoning_budget_tokens" :reasoning_budget_tokens number)
-             ("reasoning_budget_start_tag" :reasoning_budget_start_tag string)
-             ("reasoning_budget_message" :reasoning_budget_message string)))))
+             ("post_sampling_probs" :post_sampling_probs boolean)))))
       (catch 'invalid
         (when (and (plist-member body :prompt)
                    (member path '("/completion" "/v1/completions"))
@@ -622,6 +630,18 @@
           (throw 'invalid
                  (nl-llm-server--invalid-request-route
                   (nl-llm-server--prompt-input-error (plist-get body :prompt)))))
+        (let ((stream-options (plist-get body :stream_options)))
+          (when (and (nl-llm-server--json-object-p stream-options)
+                     (plist-member stream-options :include_usage)
+                     (not (memq (plist-get stream-options :include_usage)
+                                '(nil t :json-false :json-null))))
+            (throw 'invalid
+                   (nl-llm-server--invalid-request-route
+                    (format (concat "Field 'include_usage': "
+                                    "[json.exception.type_error.302] "
+                                    "type must be boolean, but is %s")
+                            (nl-llm-server--json-type
+                             (plist-get stream-options :include_usage)))))))
         (dolist (field fields)
           (let* ((name (car field)) (key (cadr field)) (expected (caddr field)))
             (when (and (plist-member body key)
@@ -652,19 +672,8 @@
                      (nl-llm-server--schema-hard-range-error
                       name key (plist-get body key))))
                 (when range-error (throw 'invalid range-error))))))
-        (let ((stream-options (plist-get body :stream_options)))
-          (when (and (nl-llm-server--json-object-p stream-options)
-                     (plist-member stream-options :include_usage)
-                     (not (memq (plist-get stream-options :include_usage)
-                                '(nil t :json-false :json-null))))
-            (throw 'invalid
-                   (nl-llm-server--invalid-request-route
-                    (format (concat "Field 'include_usage': "
-                                    "[json.exception.type_error.302] "
-                                    "type must be boolean, but is %s")
-                            (nl-llm-server--json-type
-                             (plist-get stream-options :include_usage)))))))
-        (when (and (plist-member body :lora)
+        (when (and (not (equal path "/v1/messages"))
+                   (plist-member body :lora)
                    (not (eq (plist-get body :lora) :json-null))
                    (not (nl-llm-server--json-array-p (plist-get body :lora))))
           (throw 'invalid
@@ -680,24 +689,37 @@
                  (nl-llm-server--invalid-request-route
                   (concat "Field 'dry_sequence_breakers': Error: dry_sequence_breakers "
                           "must be a non-empty array of strings"))))
+        (when json-schema-error (throw 'invalid json-schema-error))
+        (unless (equal path "/v1/messages")
+          (dolist (field '(("grammar_lazy" :grammar_lazy boolean)
+                           ("reasoning_format" :reasoning_format string)
+                           ("echo" :echo boolean)
+                           ("reasoning_control" :reasoning_control boolean)
+                           ("reasoning_budget_tokens" :reasoning_budget_tokens number)
+                           ("reasoning_budget_start_tag" :reasoning_budget_start_tag string)
+                           ("reasoning_budget_message" :reasoning_budget_message string)))
+            (let ((name (car field)) (key (cadr field)) (expected (caddr field)))
+              (when (and (plist-member body key)
+                         (not (or (eq (plist-get body key) :json-null)
+                                  (and (null (plist-get body key))
+                                       (not nl-llm-server--wire-request-p))))
+                         (not (pcase expected
+                                ('number (numberp (plist-get body key)))
+                                ('boolean (memq (plist-get body key)
+                                                '(t :json-false :false)))
+                                ('string (stringp (plist-get body key))))))
+                (throw 'invalid
+                       (nl-llm-server--invalid-request-route
+                        (format "Field '%s': [json.exception.type_error.302] type must be %s, but is %s"
+                                name (symbol-name expected)
+                                (nl-llm-server--json-type (plist-get body key))))))))
         (when (and (plist-member body :prompt)
                    (member path '("/completion" "/v1/completions"))
                    (nl-llm-server--prompt-input-error (plist-get body :prompt)))
           (throw 'invalid
                  (nl-llm-server--invalid-request-route
                   (nl-llm-server--prompt-input-error (plist-get body :prompt)))))
-        (when (and (not (equal path "/v1/messages"))
-                   (plist-member body :json_schema)
-                   (not (eq (plist-get body :json_schema) :json-null))
-                   (not (eq (plist-get body :json_schema) t))
-                   (not (nl-llm-server--json-object-p
-                         (plist-get body :json_schema))))
-          (throw 'invalid
-                 (nl-llm-server--invalid-request-route
-                  (concat "Field 'json_schema': \"json_schema\": JSON schema conversion failed:\n"
-                          (if (eq (plist-get body :json_schema) :json-false)
-                              "JSON schema error at #: false schema is not supported"
-                            "JSON schema error at #: schema must be an object")))))))))
+        nil)))))
 
 (defun nl-llm-server--chat-option-error (body path)
   "Return b13726's chat parameter parsing error for BODY and PATH."
@@ -757,8 +779,37 @@
                (stringp format-value)
                (not (member format-value '("none" "auto" "deepseek"
                                             "deepseek-legacy"))))
-      (nl-llm-server--server-error-route
-       (concat "Unknown reasoning format: " format-value)))))
+      (if (equal path "/v1/responses")
+          (nl-llm-server--server-error-route
+           (concat "Unknown reasoning format: " format-value))
+        (nl-llm-server--invalid-request-route
+         (concat "Field 'reasoning_format': Unknown reasoning format: "
+                 format-value))))))
+
+(defun nl-llm-server--media-input-error (body path)
+  "Return the reference error for media inputs unavailable to this backend."
+  (when (and (equal path "/v1/chat/completions")
+             (nl-llm-server--json-object-p body)
+             (nl-llm-server--json-array-p (plist-get body :messages)))
+    (catch 'unsupported-media
+      (dolist (message (if (vectorp (plist-get body :messages))
+                           (append (plist-get body :messages) nil)
+                         (plist-get body :messages)))
+        (when (nl-llm-server--json-object-p message)
+          (let ((content (plist-get message :content)))
+            (when (nl-llm-server--json-array-p content)
+              (dolist (part (if (vectorp content) (append content nil) content))
+                (when (nl-llm-server--json-object-p part)
+                  (let ((type (plist-get part :type)))
+                    (when (member type '("image_url" "input_audio"
+                                         "input_video" "video_url"))
+                      (throw 'unsupported-media
+                             (nl-llm-server--server-error-route
+                              (format "%s input is not supported - hint: if this is unexpected, you may need to provide the mmproj"
+                                      (if (equal type "image_url") "image"
+                                        (if (equal type "input_audio") "audio"
+                                          "video"))))))))))))
+      nil))))
 
 (defun nl-llm-server--responses-conversion-error (body)
   "Return errors raised while b13726 converts Responses BODY to chat JSON."
@@ -788,7 +839,19 @@
            "Cannot determine type of 'item'"))))
      ((and (plist-member body :tools)
            (not (nl-llm-server--json-array-p (plist-get body :tools))))
-      (nl-llm-server--invalid-request-route "'tools' must be an array of objects"))
+      (nl-llm-server--invalid-request-route
+       "'tools' must be an array of objects"))
+     ((and (plist-member body :tool_choice)
+           (let ((choice (plist-get body :tool_choice)))
+             (and (not (eq choice :json-null))
+                  (not (member choice '("auto" "none" "required")))
+                  (not (and (nl-llm-server--json-object-p choice)
+                            (member (plist-get choice :type)
+                                    '("function" "allowed_tools")))))))
+      (nl-llm-server--invalid-request-route
+       (concat "Invalid tool_choice: "
+               (nl-llm-server--json-dump-reference
+                (plist-get body :tool_choice)))))
      ((and (plist-member body :reasoning_format)
            (not (stringp (plist-get body :reasoning_format))))
       (nl-llm-server--invalid-request-route
@@ -2354,7 +2417,10 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
 
 (defun nl-llm-server--completion (body path)
   "Create a non-streaming completion response for BODY and PATH."
-  (let* ((prompt (or (plist-get body :prompt)
+  (let* ((prompt (or (and (or (not (equal path "/v1/chat/completions"))
+                              (not (plist-member body :messages))
+                              (plist-member body :input))
+                          (plist-get body :prompt))
                      (and (equal path "/v1/chat/completions")
                           (funcall (plist-get nl-llm-server-backend :render)
                                    (plist-get body :messages)))
@@ -2574,8 +2640,13 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                 (aset system-text (+ replace offset) ?f)))))))
     (when system-text
       (push (list :role "system" :content system-text) converted))
-    (dolist (message (when (nl-llm-server--json-array-p messages)
-                       (if (vectorp messages) (append messages nil) messages)))
+    (dolist (message
+             (mapcar (lambda (message)
+                       (if (nl-llm-server--json-object-p message)
+                           message
+                         (list :role "")))
+                     (when (nl-llm-server--json-array-p messages)
+                       (if (vectorp messages) (append messages nil) messages))))
       (let* ((role (or (plist-get message :role) ""))
              (has-content (plist-member message :content))
              (content (plist-get message :content)))
@@ -3212,6 +3283,9 @@ Lifecycle callbacks are responsible for starting and stopping child work."
          (chat-option-error
           (and (equal method "POST")
                (nl-llm-server--chat-option-error body path)))
+         (media-input-error
+          (and (equal method "POST")
+               (nl-llm-server--media-input-error body path)))
          (message-count-error
           (and (equal method "POST")
                (equal path "/v1/messages/count_tokens")
@@ -3330,6 +3404,7 @@ Lifecycle callbacks are responsible for starting and stopping child work."
             "application/json; charset=utf-8"))
      (responses-error responses-error)
      (chat-option-error chat-option-error)
+     (media-input-error media-input-error)
      (anthropic-message-error anthropic-message-error)
      (schema-error schema-error)
      ((and (equal method "POST")
