@@ -27,6 +27,7 @@ for name, type_id, words in (
     ("q5_0", 6, bytes.fromhex("003cffffffff") + bytes(range(16))),
     ("q5_1", 7, bytes.fromhex("003800bcaaaaaaaa") + bytes((i | (i << 4) for i in range(16)))),
     ("q8_0", 8, bytes.fromhex("003c") + bytes((i & 255 for i in range(-16, 16)))),
+    ("q8_1", 9, bytes.fromhex("003c003c") + bytes((i & 255 for i in range(-16, 16)))),
     ("q8_K", 15, bytes.fromhex("0000803f") + bytes((i & 255 for i in range(-128, 128))) + bytes(32)),
     ("q1_0", 41, bytes.fromhex("003c") + bytes.fromhex("55" * 16)),
     ("q2_0", 42, bytes.fromhex("003c") + bytes(range(16))),

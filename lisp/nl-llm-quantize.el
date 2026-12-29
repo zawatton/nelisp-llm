@@ -138,7 +138,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                       ((string= name "i8") 1)
                       ((string= name "f8_e4m3") 1)
                       ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
-                                      "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
+                                      "q5_0" "q5_1" "q8_0" "q8_1" "mxfp4" "nvfp4"
                                       "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K"
                                       "q6_K" "q4_K" "q5_K")) nil)
                       (t (error "Decoder not implemented for GGML type %s" name))))
@@ -182,6 +182,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                                          ((string= name "q4_1") 4)
                                          ((string= name "q5_0") 6)
                                          ((string= name "q5_1") 8)
+                                         ((string= name "q8_1") 4)
                                          ((string= name "mxfp4") 1)
                                          ((string= name "q8_K") 4)
                                          ((string= name "nvfp4") 4)
@@ -359,6 +360,11 @@ Decodes implemented scalar and block GGML types to a float vector."
                   (let ((q (aref string (+ qoff j))))
                     (aset result (+ base j)
                           (* (if (>= q 128) (- q 256) q) d)))))
+               ((string= name "q8_1")
+                (dotimes (j 32)
+                  (let ((q (aref string (+ qoff j))))
+                    (aset result (+ base j)
+                          (* (if (>= q 128) (- q 256) q) d)))))
                ((member name '("q1_0" "q2_0"))
                 (dotimes (j block)
                   (let* ((bits-per (if (string= name "q1_0") 1 2))
@@ -459,7 +465,7 @@ Decodes implemented scalar and block GGML types to a float vector."
             (setq i (1+ i))))
         (encode-coding-string result 'binary)))
      ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
-                     "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
+                     "q5_0" "q5_1" "q8_0" "q8_1" "mxfp4" "nvfp4"
                      "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K" "q6_K"
                      "q4_K" "q5_K"))
       (nl-llm-ggml--vector-to-f32-string

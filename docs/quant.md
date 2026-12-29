@@ -46,8 +46,9 @@ that adapter.
 
 - Decoding remains unimplemented for IQ2_XXS, IQ2_XS, IQ3_XXS, IQ1_S,
   IQ3_S, IQ2_S, and IQ1_M.
-- Q8_1 has no `to_float` callback in the b13726 `ggml_type_traits` table.
-  Q8_K is checked against its public `dequantize_row_q8_K` function.
+- Q8_1 has no `to_float` callback in the b13726 `ggml_type_traits` table; its
+  `d * qs` block interpretation is checked by the C adapter. Q8_K is checked
+  against its public `dequantize_row_q8_K` function.
 - Encoding, importance-matrix quantization, row int8 conversion, quantize
   tensor mixes, command-line overrides, and imatrix parsing/merge/statistics.
 - Runtime benchmarks and optimization on Emacs and NeLisp.

@@ -7,6 +7,7 @@
 
 /* Q8_K has a public dequantizer but no ggml_type_traits to_float callback. */
 extern void dequantize_row_q8_K(const void * x, float * y, int64_t k);
+extern float ggml_fp16_to_fp32(uint16_t x);
 
 int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "--types") == 0) {
@@ -26,7 +27,8 @@ int main(int argc, char **argv) {
     int64_t n = strtoll(argv[encode ? 3 : 2], NULL, 10);
     const struct ggml_type_traits *traits = ggml_get_type_traits(type);
     int q8k_decode = !encode && type == GGML_TYPE_Q8_K;
-    if (!traits || (encode ? !traits->from_float_ref : (!traits->to_float && !q8k_decode)) || n < 0 || n % traits->blck_size) return 3;
+    int q8_1_decode = !encode && type == GGML_TYPE_Q8_1;
+    if (!traits || (encode ? !traits->from_float_ref : (!traits->to_float && !q8k_decode && !q8_1_decode)) || n < 0 || n % traits->blck_size) return 3;
     size_t bytes = (size_t)(n / traits->blck_size) * traits->type_size;
     if (encode) {
         float *src = malloc((size_t)n * sizeof(float));
@@ -41,7 +43,14 @@ int main(int argc, char **argv) {
     float *dst = malloc((size_t)n * sizeof(float));
     if (!src || !dst || fread(src, 1, bytes, stdin) != bytes) return 4;
     if (q8k_decode) dequantize_row_q8_K(src, dst, n);
-    else traits->to_float(src, dst, n);
+    else if (q8_1_decode) {
+        const unsigned char *block = src;
+        for (int64_t base = 0; base < n; base += 32, block += 36) {
+            uint16_t d_bits = (uint16_t)block[0] | ((uint16_t)block[1] << 8);
+            float d = ggml_fp16_to_fp32(d_bits);
+            for (int j = 0; j < 32; ++j) dst[base + j] = d * (int8_t)block[4 + j];
+        }
+    } else traits->to_float(src, dst, n);
     if (fwrite(dst, sizeof(float), (size_t)n, stdout) != (size_t)n) return 5;
     free(src);
     free(dst);
