@@ -198,12 +198,12 @@
       (mapcar (lambda (x) (cons (nl-llm-sampler--f32-round (/ (car x) sum)) (cdr x))) weights))))
 
 (defun nl-llm-sampler--discrete-index (weights state)
-  "Draw from WEIGHTS with std::discrete_distribution using MT STATE."
+  "Draw from WEIGHTS with libstdc++ std::discrete_distribution and MT STATE."
   (let* ((random (nl-llm-sampler--uniform-from-state state))
          (total (apply #'+ (mapcar #'car weights)))
-         (target (* random total)) (sum 0.0) (index 0))
+         (sum 0.0) (index 0))
     (while (and (< index (1- (length weights)))
-                (<= (setq sum (+ sum (car (nth index weights)))) target))
+                (< (setq sum (+ sum (/ (car (nth index weights)) total))) random))
       (setq index (1+ index)))
     index))
 
