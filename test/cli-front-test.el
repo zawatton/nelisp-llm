@@ -633,6 +633,18 @@
                            (equal (cdr (assoc "x-opencode-session" headers))
                                   "task-17")))
 
+(let (headers)
+  (nl-llm-openai-benchmark
+   "https://opencode.example/v1" "model" '("first" "second") nil
+   '(:session-ids ("task-a-unique" "task-b-unique")
+     :retries 0 :retry-delay 0)
+   (lambda (_url request-headers _body _timeout)
+     (push (cdr (assoc "x-opencode-session" request-headers)) headers)
+     '((choices . (((message . ((content . "ok")))))))))
+  (nl-llm-cli-front--check "OpenCode routes one session per prompt"
+                           (equal (nreverse headers)
+                                  '("task-a-unique" "task-b-unique"))))
+
 (let ((calls 0) failed)
   (setq failed
         (condition-case nil

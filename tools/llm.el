@@ -122,8 +122,8 @@ BASE-URL may be a server root, `/v1', or a complete completions endpoint.
 MODEL is sent in each request. API-KEY is optional. OPTIONS may set
   `:n-predict' (or the compatibility alias `:max-tokens'), `:temperature',
   `:top-k', `:top-p', `:min-p', `:reasoning-effort', `:session-id', and
-`:timeout'. REQUEST is injectable and receives URL, HEADERS, and JSON BODY; the
-default performs an HTTP POST."
+`:session-ids' (one per prompt), and `:timeout'. REQUEST is injectable and
+receives URL, HEADERS, and JSON BODY; the default performs an HTTP POST."
   (let* ((endpoint (nl-llm-openai--endpoint base-url))
          (n-predict (or (plist-get options :n-predict)
                         (plist-get options :max-tokens) -1))
@@ -136,14 +136,22 @@ default performs an HTTP POST."
          (headers (append '(("Content-Type" . "application/json"))
                           (and api-key
                                (list (cons "Authorization"
-                                           (concat "Bearer " api-key))))
-                          (and (plist-get options :session-id)
-                               (nl-llm-openai--opencode-url-p endpoint)
-                               (list (cons "x-opencode-session"
-                                           (plist-get options :session-id))))))
-         rows (total-time 0.0) (total-tokens 0))
+                                           (concat "Bearer " api-key))))))
+         rows (total-time 0.0) (total-tokens 0) (prompt-index 0))
     (dolist (prompt prompts)
-      (let* ((fields `((model . ,model)
+      (let* ((session-ids (plist-get options :session-ids))
+             (session-id (or (and (listp session-ids)
+                                  (nth prompt-index session-ids))
+                             (and (vectorp session-ids) (not (stringp session-ids))
+                                  (< prompt-index (length session-ids))
+                                  (aref session-ids prompt-index))
+                             (plist-get options :session-id)))
+             (request-headers
+              (append headers
+                      (and session-id
+                           (nl-llm-openai--opencode-url-p endpoint)
+                           (list (cons "x-opencode-session" session-id)))))
+             (fields `((model . ,model)
                        (messages . [((role . "user") (content . ,prompt))])
                        (n_predict . ,n-predict)))
              (body nil)
@@ -160,7 +168,7 @@ default performs an HTTP POST."
                                              (plist-get options (car mapping))))))))
         (setq body (json-encode fields)
               response (nl-llm-openai--post-with-retry
-                        post endpoint headers body timeout retries retry-delay
+                        post endpoint request-headers body timeout retries retry-delay
                         retry-writer)
               elapsed (- (float-time) start)
               choices (nl-llm-openai--field response 'choices)
@@ -173,7 +181,8 @@ default performs an HTTP POST."
               tokens (or (nl-llm-openai--field usage 'completion_tokens) 0)
               timings (nl-llm-openai--field response 'timings))
         (setq total-time (+ total-time elapsed)
-              total-tokens (+ total-tokens tokens))
+              total-tokens (+ total-tokens tokens)
+              prompt-index (1+ prompt-index))
         (push (list :prompt prompt :text text :latency-ms (* elapsed 1000.0)
                     :completion-tokens tokens
                     :tokens-per-second (if (> elapsed 0) (/ tokens elapsed) 0.0)
