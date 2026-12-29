@@ -111,6 +111,10 @@ fixture also matches output bytes, offsets, alignment padding, and payloads. Ten
 rank, names, GGML type, and payload byte size before writing.
 Duplicate metadata keys replace the earlier value while retaining its first
 position, matching the reference writer byte for byte.
+`make test-gguf-new-writer` also generates 1,000 seeded scalar and array
+metadata records spanning all GGUF value types (seed `125114338`) with the
+b13726 Python writer. The 33,632-byte reference file matches byte for byte in
+Emacs and NeLisp.
 
 The `tools/gguf.el` CLI now supports `--data-offset` and `--data-alignment`
 from the b13726 `gguf_dump.py` options. The 160-byte tensor fixture reports

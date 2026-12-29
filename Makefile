@@ -708,7 +708,8 @@ test/fixtures/gguf-writer-duplicate-reference.gguf: test/gguf-writer-reference.p
 	python3 test/gguf-writer-reference.py
 
 
-test-gguf-new-writer: lisp/nl-llm-gguf-write.elc test/fixtures/gguf-writer-reference.gguf test/fixtures/gguf-writer-tensor-reference.gguf test/fixtures/gguf-writer-duplicate-reference.gguf
+test-gguf-new-writer: lisp/nl-llm-gguf-write.elc test/fixtures/gguf-writer-reference.gguf test/fixtures/gguf-writer-tensor-reference.gguf test/fixtures/gguf-writer-duplicate-reference.gguf test/gguf-writer-reference.py
+	python3 test/gguf-writer-reference.py
 	$(EMACS) -Q --batch -L lisp -l test/gguf-new-writer-test.el
 	$(NELISP) -L lisp --load test/gguf-new-writer-test.el
 

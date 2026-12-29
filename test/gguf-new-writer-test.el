@@ -43,3 +43,34 @@
     (error "duplicate metadata writer bytes differ from b13726 GGUFWriter"))
   (delete-file out)
   (princ "duplicate metadata writer matches b13726 bytes\n"))
+
+(defun gguf-writer-test-json-value (value)
+  "Convert JSON VALUE's false marker and arrays to Lisp values."
+  (cond ((eq value :false) nil)
+        ((stringp value) value)
+        ((vectorp value) (mapcar #'gguf-writer-test-json-value (append value nil)))
+        (t value)))
+
+(let* ((manifest (with-temp-buffer
+                   (insert-file-contents "/tmp/gguf-writer-random-reference.json")
+                   (json-parse-buffer :object-type 'hash-table :array-type 'array)))
+       (records (list (list "general.architecture" 8 "test")))
+       (out "/tmp/gguf-writer-random-actual.gguf")
+       (expected "/tmp/gguf-writer-random-reference.gguf"))
+  (dotimes (index (length (gethash "records" manifest)))
+    (let* ((item (aref (gethash "records" manifest) index))
+           (key (gethash "key" item))
+           (type (gethash "type" item))
+           (value (gguf-writer-test-json-value (gethash "value" item))))
+      (push (if (= type 9)
+                (list key type (cons (gethash "subtype" item) value))
+              (list key type value)) records)))
+  (setq records (nreverse records))
+  (nl-llm-gguf-write-new out records)
+  (unless (equal (nl-llm-gguf--read expected 0 (file-attribute-size (file-attributes expected)))
+                 (nl-llm-gguf--read out 0 (file-attribute-size (file-attributes out))))
+    (error "1,000 seeded metadata records differ from b13726 GGUFWriter (seed %d)"
+           (gethash "seed" manifest)))
+  (delete-file out)
+  (princ (format "1,000 random metadata writer records match b13726 (seed %d)\n"
+                 (gethash "seed" manifest))))
