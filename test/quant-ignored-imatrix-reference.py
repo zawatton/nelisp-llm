@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 LIB = LLAMA / "build/bin"
 TYPES = (("f16", 1), ("bf16", 30), ("q1_0", 41), ("q2_0", 42),
-         ("q8_0", 8), ("q8_1", 9), ("f8_e4m3", 43), ("mxfp4", 39),
+         ("q8_0", 8), ("q8_1", 9), ("q8_K", 15), ("f8_e4m3", 43), ("mxfp4", 39),
          ("nvfp4", 40), ("tq1_0", 34), ("tq2_0", 35), ("ptq1_0", 143))
 SEEDS = (7851, 657520)
 SHAPES = (1, 3, 5)

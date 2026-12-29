@@ -47,10 +47,10 @@ that adapter.
 - Q5_1 importance-matrix encoding through b13726 `quantize_row_q5_1_impl`,
   checked over 24 cases from six seeds, four row shapes, six input families,
   and five weight patterns on both runtimes.
-- Importance matrices are accepted and ignored for the 12 b13726 quantizers
+- Importance matrices are accepted and ignored for the 13 b13726 quantizers
   that do not use the pointer (`f16`, `bf16`, Q1_0/Q2_0/Q8_0/Q8_1, F8_E4M3,
-  MXFP4, NVFP4, TQ1_0/TQ2_0, PTQ1_0). `test/quant-ignored-imatrix-reference.py`
-  compares 72 shared-raw-f32 cases across two seeds and three shapes, on both
+  Q8_K, MXFP4, NVFP4, TQ1_0/TQ2_0, PTQ1_0). `test/quant-ignored-imatrix-reference.py`
+  compares 78 shared-raw-f32 cases across two seeds and three shapes, on both
   runtimes.
 - Tensor compatibility fallbacks from b13726 `fallback_type_for` and
   `compatible_type_for` are ported in `tools/quantize.el`. The differential
