@@ -10,7 +10,7 @@
                (:constructor nl-llm-convert-special-vocab-create (&optional n-vocab)))
   "Mutable special-token subset used while loading tokenizer metadata."
   n-vocab special-token-ids normalizer-nfc normalizer-lowercase
-  normalizer-strip-accents metaspace-prepend-scheme)
+  normalizer-strip-accents metaspace-prepend-scheme special-token-types)
 
 (defun nl-llm-convert-special-vocab-set-token (vocab type token-id)
   "Apply b13726 `SpecialVocab._set_special_token' to TOKEN-ID.
@@ -30,6 +30,25 @@ TYPE is the token category string.  Return VOCAB."
         (unless (gethash type ids)
           (puthash type token-id ids))))
     vocab))
+
+(defun nl-llm-convert-special-vocab-load-config (vocab config)
+  "Apply b13726 `SpecialVocab._try_load_from_config_json' to CONFIG.
+CONFIG is the decoded config object, or `:missing' when config.json is absent.
+Return whether the file existed."
+  (if (eq config :missing)
+      :false
+    (let ((types (or (nl-llm-convert-special-vocab-special-token-types vocab)
+                     '("bos" "eos" "unk" "sep" "pad" "cls" "mask"))))
+      (dolist (type types)
+        (let ((token-id (gethash (concat type "_token_id") config))
+              (missing (make-symbol "missing")))
+          (when (and (or (null token-id) (eq token-id :null))
+                     (not (eq (gethash "text_config" config missing) missing)))
+            (setq token-id
+                  (gethash (concat type "_token_id")
+                           (gethash "text_config" config))))
+          (nl-llm-convert-special-vocab-set-token vocab type token-id)))
+      t)))
 
 (defun nl-llm-convert-special-vocab-parse-normalizer (vocab normalizer)
   "Apply b13726 `SpecialVocab._parse_normalizer' to NORMALIZER."

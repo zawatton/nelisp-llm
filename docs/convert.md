@@ -23,7 +23,8 @@ repository. The model registration inventory is generated separately in
 * b13726 text and mmproj architecture-to-conversion-module registration maps;
 * `ModelBase.add_prefix_to_filename` with pathlib stem and suffix behavior;
 * `SpecialVocab._set_special_token`, including Python bool-as-int and range
-  behavior, plus recursive tokenizer normalizer / pre-tokenizer metadata parsing;
+  behavior, `SpecialVocab._try_load_from_config_json` root / `text_config`
+  fallback, and recursive tokenizer normalizer / pre-tokenizer metadata parsing;
 * b13726 tensor name mapping data and architecture/block lookup;
 * automatic output file type selection and tensor output type selection,
   including Q8_0 row-shape fallback;
@@ -45,7 +46,8 @@ prefix cases (63 hand cases plus 1,024 seeded paths). Other sets include 34
 architecture cases, 1,348
 hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
 safetensors index, order, dtype, shape, and byte-stream cases, 1,148 special
-token ID cases, and 1,043 normalizer / pre-tokenizer cases.
+token ID cases, 1,043 normalizer / pre-tokenizer cases, and 1,038 config token
+loading cases.
 
 ## Not implemented yet
 
