@@ -400,15 +400,14 @@ cases above.
 
 ## Hooks wanted
 
-- Add async request scheduling, bounded slots, client disconnect cancellation,
-  and per-request generation timers. The current backend contract has only a
-  synchronous `:generate` function that returns a result; it has no job handle,
-  polling callback, or cancellation function. The HTTP process filter runs that
-  function inline, so it cannot service a disconnect or a second generation
-  while generation is active. The named failing cases are a client disconnect
-  during `:generate`, concurrent generation requests while one callback blocks,
-  and reconnecting to an active stream. These need `:generate-start`, a
-  completion/poll hook, and `:generate-cancel` in the backend contract.
+- Connect async generation to the real model queue and bounded slots. The
+  backend contract now supports `:generate-start`, `:generate-poll`, and
+  `:generate-cancel`; the server yields while polling, handles other socket
+  events, and cancels a job when its HTTP client disconnects. ERT covers normal
+  completion and disconnect cancellation. The named remaining cases are slot
+  saturation and queue fairness with a real backend, partial SSE delivery while
+  a job is active, and model-side cancellation latency. The backend must supply
+  the scheduler and cancellation implementation.
 - Match non-empty completion generation and response behavior. The 63-case
   option table compares the b13726 `generation_settings` projection at
   `n_predict: 0`; it does not prove sampled token output.

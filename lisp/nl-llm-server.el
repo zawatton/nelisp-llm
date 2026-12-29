@@ -12,6 +12,8 @@
 
 (defvar nl-llm-server-backend nil "Backend plist used by the current service.")
 (defvar nl-llm-server-process nil "Listening network process.")
+(defvar nl-llm-server--active-process nil
+  "HTTP connection currently waiting for an asynchronous backend job.")
 (defvar nl-llm-server-path-prefix "" "Prefix stripped from request paths.")
 (defvar nl-llm-server-api-key nil "Optional bearer API key.")
 (defvar nl-llm-server-metrics-enabled nil "Whether the metrics endpoint is enabled.")
@@ -497,6 +499,26 @@ The result is a cons of offset in the joined text and stop string."
                 best-sequence sequence))))
     (and best-position (cons best-position best-sequence))))
 
+(defun nl-llm-server--backend-generate (ids params callback)
+  "Run generation with async backend hooks when the backend provides them."
+  (let ((start (plist-get nl-llm-server-backend :generate-start))
+        (poll (plist-get nl-llm-server-backend :generate-poll))
+        (cancel (plist-get nl-llm-server-backend :generate-cancel)))
+    (if (and start poll)
+        (let ((job (funcall start ids params callback)) result)
+          (while (and (not result)
+                      (or (null nl-llm-server--active-process)
+                          (process-live-p nl-llm-server--active-process)))
+            (setq result (funcall poll job))
+            (unless result (accept-process-output nil 0.01)))
+          (if result
+              result
+            (when cancel (funcall cancel job))
+            (list :stop-reason "cancelled" :predicted-n 0
+                  :prompt-ms 0.0 :predicted-ms 0.0)))
+      (funcall (plist-get nl-llm-server-backend :generate)
+               ids params callback))))
+
 (defun nl-llm-server--generate (ids params callback)
   "Call the backend generator, apply stop strings, and update metrics for IDS."
   (nl-llm-server--metrics-ensure-state)
@@ -514,7 +536,7 @@ The result is a cons of offset in the joined text and stop string."
     (dolist (sequence sequences)
       (setq max-stop-length (max max-stop-length (length sequence))))
     (setq result
-          (funcall (plist-get nl-llm-server-backend :generate) ids params
+          (nl-llm-server--backend-generate ids params
                    (lambda (id piece probabilities)
                      (unless matched-stop
                        (if (null sequences)
@@ -2884,7 +2906,8 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
 (defun nl-llm-server--serve (process)
   "Process complete requests accumulated on PROCESS."
   (let ((buffer (or (process-get process 'nl-llm-buffer) "")) request)
-    (while (setq request
+    (while (and (process-live-p process)
+                (setq request
                  (condition-case nil
                      (nl-llm-http-parse buffer)
                    (nl-llm-http-error
@@ -2894,10 +2917,14 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                              "Server: llama.cpp\r\nConnection: close\r\n"
                              "Content-Length: 0\r\n\r\n"))
                     (delete-process process)
-                    nil)))
+                    nil))))
       (setq buffer (substring buffer (nth 5 request)))
       (cl-incf nl-llm-server-requests)
-      (let* ((parse-failed nil)
+      (process-put process 'nl-llm-buffer buffer)
+      (process-put process 'nl-llm-busy t)
+      (unwind-protect
+       (let* ((nl-llm-server--active-process process)
+              (parse-failed nil)
              (body (if (string-empty-p (nth 4 request)) nil
                      (condition-case nil
                          (nl-llm-server--parse-json (nth 4 request))
@@ -2929,9 +2956,14 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                            ("Access-Control-Allow-Headers" . ,nl-llm-server-cors-headers)
                            ("Access-Control-Allow-Methods" . ,nl-llm-server-cors-methods)))))
                      (nth 3 route))))
-        (process-send-string process (nl-llm-http-response (nth 0 route) encoded (nth 2 route) extra))
-        (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
-          (delete-process process))))
+        (when (process-live-p process)
+          (process-send-string process
+                               (nl-llm-http-response (nth 0 route) encoded
+                                                    (nth 2 route) extra))
+          (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
+            (delete-process process))))
+        (process-put process 'nl-llm-busy nil)
+        (setq buffer (or (process-get process 'nl-llm-buffer) ""))))
     (process-put process 'nl-llm-buffer buffer)))
 
 (defun nl-llm-server--timeout (process)
@@ -2955,7 +2987,8 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                               #'nl-llm-server--timeout process))
     (set-process-sentinel process #'nl-llm-server--sentinel))
   (process-put process 'nl-llm-buffer (concat (or (process-get process 'nl-llm-buffer) "") data))
-  (nl-llm-server--serve process))
+  (unless (process-get process 'nl-llm-busy)
+    (nl-llm-server--serve process)))
 
 (defun nl-llm-server-start (&optional port backend socket-path)
   "Start the HTTP server on PORT using BACKEND and return its process.

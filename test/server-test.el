@@ -2379,4 +2379,63 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
+(ert-deftest nl-llm-server-async-backend-polls-until-complete ()
+  (let* ((started 0)
+         (polled 0)
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params callback)
+                               (setq started (1+ started))
+                               (vector callback 0))))
+         (backend (plist-put backend :generate-poll
+                             (lambda (job)
+                               (setq polled (1+ polled))
+                               (if (= (aref job 1) 0)
+                                   (progn (aset job 1 1) nil)
+                                 (funcall (aref job 0) 120 "x" nil)
+                                 (list :stop-reason "limit" :predicted-ms 0.0)))))
+         (nl-llm-server-backend backend)
+         (route (nl-llm-server--route "POST" "/v1/completions"
+                                      '(:prompt "hello" :max_tokens 1) nil)))
+    (should (= (car route) 200))
+    (should (= started 1))
+    (should (= polled 2))
+    (should (equal (plist-get (aref (plist-get (cadr route) :choices) 0) :text)
+                   "x"))))
+
+(ert-deftest nl-llm-server-async-backend-cancels-on-client-disconnect ()
+  (let* ((started 0)
+         (cancelled 0)
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params _callback)
+                               (setq started (1+ started))
+                               'pending-job)))
+         (backend (plist-put backend :generate-poll (lambda (_job) nil)))
+         (backend (plist-put backend :generate-cancel
+                             (lambda (_job) (setq cancelled (1+ cancelled)))))
+         (server (nl-llm-server-start 0 backend))
+         (client (make-network-process
+                  :name "nl-llm-server-disconnect-test" :host "127.0.0.1"
+                  :service (process-contact server :service)
+                  :coding 'binary :noquery t))
+         (close-timer nil))
+    (unwind-protect
+        (progn
+          (setq close-timer (run-at-time 0.05 nil #'delete-process client))
+          (process-send-string
+           client
+           (concat "POST /v1/completions HTTP/1.1\r\n"
+                   (format "Host: 127.0.0.1:%s\r\n"
+                           (process-contact server :service))
+                   "Content-Type: application/json\r\n"
+                   "Content-Length: 30\r\n\r\n"
+                   "{\"prompt\":\"hi\",\"max_tokens\":1}"))
+          (let ((deadline (+ (float-time) 2)))
+            (while (and (< (float-time) deadline) (= cancelled 0))
+              (accept-process-output nil 0.05)))
+          (should (= started 1))
+          (should (= cancelled 1)))
+      (when (timerp close-timer) (cancel-timer close-timer))
+      (when (process-live-p client) (delete-process client))
+      (nl-llm-server-stop))))
+
 (ert-run-tests-batch-and-exit)
