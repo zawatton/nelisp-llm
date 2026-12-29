@@ -171,7 +171,8 @@
   (setq llm-tok-special-bad bad))
 
 (let ((cases (append (llm-tok--fixture "test/fixtures/llm-tokenizer-models.eld")
-                     (llm-tok--fixture "test/fixtures/llm-tokenizer-extra-models.eld")))
+                     (llm-tok--fixture "test/fixtures/llm-tokenizer-extra-models.eld")
+                     (llm-tok--fixture "test/fixtures/llm-tokenizer-plamo.eld")))
       (last-model nil) (v nil) (bad 0) (shown (make-hash-table :test 'equal)))
   (dolist (case cases)
     (let* ((model (nth 0 case)) (name (nth 1 case))
@@ -182,7 +183,8 @@
             (unless (equal model last-model)
               (setq v (nl-llm-vocab-from-gguf-metadata
                        (llm-tok--gguf-metadata
-                        (concat "/tmp/llama-ref/src/models/" model)))
+                        (if (file-exists-p model) model
+                          (concat "/tmp/llama-ref/src/models/" model))))
                     last-model model)
               (garbage-collect))
             (let ((actual (nl-llm-vocab-encode v text nil t)))

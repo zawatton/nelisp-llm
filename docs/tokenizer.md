@@ -50,10 +50,11 @@ pairs. The fixture generator re-runs each input through b13726
 `llama-tokenize` and verifies those IDs against the paired `.out` before
 writing expected vectors. Four additional vocabularies without bundled suites
 (Aquila, Baichuan, GPT-NeoX, and Nomic BERT MoE) run the same 63 edge inputs
-through a separate reference-generated fixture. All 946 cases match exactly.
-The Qwen2 and Qwen3.5 split callbacks, the llama3 no-contractions callback,
-Falcon and default BPE chunk rules, and the UGM score segmentation path are
-implemented.
+through a separate reference-generated fixture. Two generated PLaMo2/PLaMo3
+vocab-only GGUFs add 134 further b13726 cases. All 1,080 model cases match
+exactly. The Qwen2 and Qwen3.5 split callbacks, the llama3 no-contractions
+callback, Falcon and default BPE chunk rules, UGM score segmentation, and
+PLaMo2/PLaMo3 score segmentation are implemented.
 
 On this cloud environment, encoding 100 KB of repeated ASCII text with the
 GPT-2 vocabulary took 1.03 seconds in GNU Emacs 31.1 and 1.45 seconds in
@@ -67,10 +68,11 @@ additional parity probes.
 `make test-tokenizer` runs the Emacs parity probe.  The fixture generators
 `test/llm-tokenizer-fixtures.py`, `test/llm-tokenizer-wpm-fixtures.py`,
 `test/llm-tokenizer-model-fixtures.py`, and
-`test/llm-tokenizer-extra-model-fixtures.py` call the b13726
-`llama-tokenize` executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
+`test/llm-tokenizer-extra-model-fixtures.py`, and
+`test/llm-tokenizer-plamo-fixtures.py` call the b13726 `llama-tokenize`
+executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
-setup.  All checked-in tokenizer fixtures total 253,135 bytes, below the
+setup.  All checked-in tokenizer fixtures total 279,128 bytes, below the
 300 KB task limit.
 
 ## NeLisp notes
