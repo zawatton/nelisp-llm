@@ -8,6 +8,7 @@
 (require 'json)
 (require 'subr-x)
 (require 'nl-llm-convert-pretokenizer-data)
+(require 'nl-llm-vocab)
 
 (cl-defstruct (nl-llm-convert-special-vocab
                (:constructor nl-llm-convert-special-vocab-create (&optional n-vocab)))
@@ -237,6 +238,21 @@ TOKEN may be a multibyte string or an unibyte UTF-8 string."
 (defun nl-llm-convert-pretokenizer-from-hash (hash)
   "Look up b13726 `TextModel.get_vocab_base_pre' HASH in generated data."
   (gethash hash nl-llm-convert-pretokenizer-hash-map :null))
+
+(defun nl-llm-convert-vocab-base-pre-hash (vocab)
+  "Return b13726 `TextModel.get_vocab_base_pre' check-text hash for VOCAB."
+  (let* ((ids (nl-llm-vocab-encode vocab nl-llm-convert-pretokenizer-check-text nil t))
+         (id-list (append ids nil))
+         (encoded (format "[%s]" (mapconcat #'number-to-string id-list ", "))))
+    (secure-hash 'sha256 encoded)))
+
+(defun nl-llm-convert-vocab-base-pre (vocab)
+  "Apply b13726 `TextModel.get_vocab_base_pre' using VOCAB's local BPE encoder."
+  (let* ((hash (nl-llm-convert-vocab-base-pre-hash vocab))
+         (result (nl-llm-convert-pretokenizer-from-hash hash)))
+    (if (eq result :null)
+        (error "BPE pre-tokenizer was not recognized - update get_vocab_base_pre()")
+      result)))
 
 (defun nl-llm-convert-special-vocab-apply-template-processing (vocab processor config)
   "Apply b13726 TemplateProcessing's simple BOS/SEP/EOS inference."

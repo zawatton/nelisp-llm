@@ -1,5 +1,7 @@
 ;;; nl-llm-convert-pretokenizer-data.el --- generated from b13726 -*- lexical-binding: t; -*-;
 ;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
+(defconst nl-llm-convert-pretokenizer-check-text "\n \n\n \n\n\n \t \t\t \t\n  \n   \n    \n     \n🚀 (normal) 😶‍🌫️ (multiple emojis concatenated) ✅ 🦙🦙 3 33 333 3333 33333 333333 3333333 33333333 3.3 3..3 3...3 កាន់តែពិសេសអាច😁 ?我想在apple工作1314151天～ ------======= нещо на Български ''''''```````\"\"\"\"......!!!!!!?????? I've been 'told he's there, 'RE you sure? 'M not sure I'll make it, 'D you like some tea? We'Ve a'lL"
+  "Reference check text for `TextModel.get_vocab_base_pre'.")
 (defconst nl-llm-convert-pretokenizer-hash-map
   (let ((table (make-hash-table :test 'equal)))
     (puthash "b6e8e1518dc4305be2fe39c313ed643381c4da5db34a98f6a04c093f8afbe99b" "chatglm-bpe" table)

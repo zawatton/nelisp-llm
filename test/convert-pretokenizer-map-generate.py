@@ -12,6 +12,10 @@ tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
 cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "TextModel")
 method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "get_vocab_base_pre")
 mapping = {}
+check_text = next(node.value.value for node in ast.walk(method)
+                  if isinstance(node, ast.Assign) and
+                  any(isinstance(target, ast.Name) and target.id == "chktxt" for target in node.targets) and
+                  isinstance(node.value, ast.Constant) and isinstance(node.value.value, str))
 for node in ast.walk(method):
     if not isinstance(node, ast.If) or not isinstance(node.test, ast.Compare):
         continue
@@ -28,6 +32,8 @@ for node in ast.walk(method):
 
 data_lines = [";;; nl-llm-convert-pretokenizer-data.el --- generated from b13726 -*- lexical-binding: t; -*-;",
               ";; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.",
+              f"(defconst nl-llm-convert-pretokenizer-check-text {json.dumps(check_text, ensure_ascii=False)}",
+              "  \"Reference check text for `TextModel.get_vocab_base_pre'.\")",
               "(defconst nl-llm-convert-pretokenizer-hash-map",
               "  (let ((table (make-hash-table :test 'equal)))"]
 for key, value in mapping.items():

@@ -56,15 +56,15 @@ safetensors index, order, dtype, shape, and byte-stream cases, 1,148 special
 token ID cases, 1,043 normalizer / pre-tokenizer cases, and 1,038 config token
 loading cases, 1,033 `merges.txt` parser cases, and 1,044 tokenizer JSON merge
 cases, 1,033 tokenizer-config metadata cases, and 1,033 chat-template precedence
-cases, 1,034 post-processor cases, 1,128 special-token shape cases, and 1,139
-pre-tokenizer hash cases.
+cases, 1,034 post-processor cases, 1,128 special-token shape cases, 1,139 pre-tokenizer hash cases, the exact b13726 GPT-2 check-text encoding,
+and 152 hand and seeded GPT-2 BPE encoding cases.
 
 ## Not implemented yet
 
 The current code does not implement the complete conversion pipeline. In
 particular, it does not yet provide `ModelBase` / `TextModel` / `MmprojModel`
-initialization and tensor streaming end to end, BPE and SentencePiece
-vocabularies, chat template and added-token handling, model-specific conversion
+initialization and tensor streaming end to end, HF tokenizer integration (including SentencePiece), full chat template and
+added-token handling, model-specific conversion
 classes, the `tools/gguf.el convert-hf` command, or byte-identical end-to-end
 model fixtures. The local index path also does not yet load PyTorch `.bin`
 weight shards. These are scope gaps, not unsupported-model determinations.
