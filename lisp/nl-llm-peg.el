@@ -408,7 +408,7 @@ Symbols are character integers or (:token . ID) pairs."
       (_ nil))))
 
 (defun nl-llm-peg--grammar-scan-root (parser triggers names starts)
-  "Build a b13726 scanner for token-only or token-plus-character starts."
+  "Build a b13726 scanner for token-only or token-prefixed literal starts."
   (unless (= (length triggers) 1)
     (error "Token scanner currently requires one trigger rule"))
   (let* ((rule (car triggers))
@@ -416,10 +416,9 @@ Symbols are character integers or (:token . ID) pairs."
          (name (car names))
          (pattern (car (nl-llm-peg--grammar-start-patterns start)))
          (rest (nl-llm-peg--grammar-trigger-rest rule start)))
-    (unless (and (memq (length pattern) '(1 2))
-                 (consp (car pattern)) (eq (caar pattern) :token)
-                 (or (= (length pattern) 1) (integerp (cadr pattern))) rest)
-      (error "Token scanner requires one token ID and optionally one character"))
+    (unless (and pattern (consp (car pattern)) (eq (caar pattern) :token)
+                 (cl-every #'integerp (cdr pattern)) rest)
+      (error "Token scanner requires one token ID followed by literal characters"))
     (let* ((token-id (cdar pattern))
            (rest-name (concat name "-rest"))
            (other-token-ids
@@ -437,45 +436,57 @@ Symbols are character integers or (:token . ID) pairs."
       (setq nl-llm-peg--grammar-definitions
             (cl-remove-if (lambda (definition) (member (car definition) names))
                           nl-llm-peg--grammar-definitions))
-      (if (= (length pattern) 1)
-          (push (cons "trigger"
-                      (cons :raw (concat "| <[" (number-to-string token-id)
-                                         "]> " rest-name " | !<["
-                                         (number-to-string token-id) "]> trigger")))
-                nl-llm-peg--grammar-definitions)
-        (let ((character (cadr pattern)))
-          (push (cons "trigger-01"
-                      (cons :raw
-                            (concat "| [" (char-to-string character) "] " rest-name
-                                    " | <[" (number-to-string token-id) "]> trigger-01"
-                                    " | ([^" (char-to-string character) "]"
-                                    (if other-token-ids
-                                        (concat " | " (mapconcat
-                                                         (lambda (id)
-                                                           (concat "<[" (number-to-string id) "]>"))
-                                                         other-token-ids " | "))
-                                      "") ") trigger")))
-                nl-llm-peg--grammar-definitions)
+      (let ((char-count (1- (length pattern))) (ordered nil))
+        (if (= char-count 0)
+            (push (cons "trigger"
+                        (cons :raw (concat "| <[" (number-to-string token-id)
+                                           "]> " rest-name " | !<["
+                                           (number-to-string token-id) "]> trigger")))
+                  nl-llm-peg--grammar-definitions)
           (push (cons "trigger"
                       (cons :raw (concat "| <[" (number-to-string token-id)
                                          "]> trigger-01 | (" fallback ") trigger")))
-                nl-llm-peg--grammar-definitions)))
-      (let ((ordered (if (= (length pattern) 1)
-                         (list (assoc rest-name nl-llm-peg--grammar-definitions)
-                               (assoc "trigger" nl-llm-peg--grammar-definitions))
-                       (list (assoc rest-name nl-llm-peg--grammar-definitions)
-                             (assoc "trigger" nl-llm-peg--grammar-definitions)
-                             (assoc "trigger-01" nl-llm-peg--grammar-definitions)))))
+                nl-llm-peg--grammar-definitions)
+          (cl-loop for state from 1 to char-count do
+                   (let* ((character (nth state pattern))
+                          (next (if (= state char-count) rest-name
+                                  (format "trigger-%02d" (1+ state))))
+                          (other
+                           (if other-token-ids
+                               (concat " | " (mapconcat
+                                               (lambda (id)
+                                                 (concat "<[" (number-to-string id) "]>"))
+                                               other-token-ids " | "))
+                             "")))
+                     (push (cons (format "trigger-%02d" state)
+                                 (cons :raw
+                                       (concat "| "
+                                               (if (= state char-count)
+                                                   (concat "[" (char-to-string character)
+                                                           "] " next " | <["
+                                                           (number-to-string token-id)
+                                                           "]> trigger-01")
+                                                 (concat "<[" (number-to-string token-id)
+                                                         "]> trigger-01 | ["
+                                                         (char-to-string character) "] " next))
+                                               " | ([^" (char-to-string character) "]" other
+                                               ") trigger")))
+                           nl-llm-peg--grammar-definitions))))
+        (setq ordered (cons (assoc rest-name nl-llm-peg--grammar-definitions)
+                            (cons (assoc "trigger" nl-llm-peg--grammar-definitions)
+                                  (cl-loop for state from 1 to char-count
+                                           collect (assoc (format "trigger-%02d" state)
+                                                          nl-llm-peg--grammar-definitions)))))
         (setq nl-llm-peg--grammar-definitions
-              (append ordered
+              (append (delq nil ordered)
                       (cl-remove-if
                        (lambda (definition)
-                         (member (car definition)
-                                 (if (= (length pattern) 1)
-                                     (list rest-name "trigger")
-                                   (list rest-name "trigger" "trigger-01"))))
-                       nl-llm-peg--grammar-definitions))))
-      "trigger")))
+                         (or (equal (car definition) rest-name)
+                             (equal (car definition) "trigger")
+                             (and (string-match-p "\\`trigger-[0-9]+\\'"
+                                                  (car definition)))))
+                       nl-llm-peg--grammar-definitions)))))
+      "trigger"))
 
 (defun nl-llm-peg--grammar-until-definition (name delimiter)
   "Return GBNF rules excluding DELIMITER or DELIMITERS as substrings."

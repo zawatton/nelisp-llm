@@ -783,6 +783,23 @@
                  (split-string text "\n" t)))))
         (nl-llm-toolcall-test-check "PEG token-only scanner matches b13726 GBNF"
           (equal (funcall rule-lines expected) (funcall rule-lines actual))))
+      (let* ((start (nl-llm-peg-sequence (nl-llm-peg-token-id 1)
+                                         (nl-llm-peg-literal "xy")))
+             (parser (nl-llm-peg-trigger-rule-start
+                      "tool" start (nl-llm-peg-token-id 2)))
+             (path (expand-file-name "llama-b13726-token-long-trigger.gbnf" fixture-dir))
+             (expected (with-temp-buffer
+                         (insert-file-contents path)
+                         (buffer-string)))
+             (actual (nl-llm-peg-grammar parser t))
+             (rule-lines
+              (lambda (text)
+                (cl-remove-if-not
+                 (lambda (line)
+                   (string-match-p "\\`\\(?:root\\|tool-rest\\|trigger\\|trigger-[0-9]+\\) ::=" line))
+                 (split-string text "\n" t)))))
+        (nl-llm-toolcall-test-check "PEG long token scanner matches b13726 GBNF"
+          (equal (funcall rule-lines expected) (funcall rule-lines actual))))
       (let ((path (expand-file-name "llama-b13726-peg-random.tsv" fixture-dir))
             (count 0) (mismatches 0) seed (examples nil))
         (when (file-readable-p path)
