@@ -10,6 +10,10 @@ import urllib.request
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
+parser.add_argument("--server", required=True,
+                    help="b13726 llama-server executable.")
+parser.add_argument("--model", required=True,
+                    help="Local GGUF used for the temporary router preset.")
 parser.add_argument("--output", default="test/fixtures/server-router-lifecycle.json")
 args = parser.parse_args()
 port = 18090
@@ -35,10 +39,10 @@ def status():
     return entry["status"]["value"]
 
 with tempfile.NamedTemporaryFile("w", suffix=".ini") as preset:
-    preset.write(f"[{name}]\nmodel = /tmp/llama-ref/tiny-test.gguf\nctx-size = 128\n")
+    preset.write(f"[{name}]\nmodel = {args.model}\nctx-size = 128\n")
     preset.flush()
     server = subprocess.Popen([
-        "/tmp/llama-ref/build/bin/llama-server", "--models-preset", preset.name,
+        args.server, "--models-preset", preset.name,
         "--host", "127.0.0.1", "--port", str(port), "-c", "128", "-np", "1",
         "--api-key", "fixture-key",
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -47,7 +51,7 @@ with tempfile.NamedTemporaryFile("w", suffix=".ini") as preset:
             try:
                 initial = status()
                 break
-            except (urllib.error.URLError, StopIteration):
+            except (urllib.error.URLError, StopIteration, KeyError):
                 time.sleep(0.1)
         else:
             raise RuntimeError("router server did not become ready")
