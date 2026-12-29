@@ -32,6 +32,14 @@ cases = [
     ("negative-top-n", {"query": "q", "documents": ["d"], "top_n": -1}),
     ("documents-precedes-texts", {"query": "q", "documents": [], "texts": ["d"]}),
     ("texts-fallback-bad-item", {"query": "q", "texts": [1]}),
+    ("raw-base64-invalid", {"query": {"image": "x"}, "documents": ["d"], "top_n": -1}),
+    ("raw-base64-valid", {"query": {"image": "YQ=="}, "documents": ["d"], "top_n": -1}),
+    ("data-uri-missing-comma", {"query": {"image": "data:image/png;base64"}, "documents": ["d"], "top_n": -1}),
+    ("data-uri-invalid-type", {"query": {"image": "data:text/plain;base64,YQ=="}, "documents": ["d"], "top_n": -1}),
+    ("data-uri-not-base64", {"query": {"image": "data:image/png,YQ=="}, "documents": ["d"], "top_n": -1}),
+    ("data-uri-empty-data", {"query": {"image": "data:image/png;base64,"}, "documents": ["d"], "top_n": -1}),
+    ("file-url-without-media-path", {"query": {"image": "file:///tmp/image.png"}, "documents": ["d"], "top_n": -1}),
+    ("image-array-media-error", {"query": {"image": ["YQ==", "x"]}, "documents": ["d"], "top_n": -1}),
 ]
 seeds = [3, 17, 29, 42, 81, 127, 313, 512, 1024, 2027, 9001]
 print("rerank validation seeds: " + ", ".join(map(str, seeds)))

@@ -787,7 +787,36 @@ The result is a cons of offset in the joined text and stop string."
         (let ((image (plist-get item :image)))
           (if (nl-llm-server--json-array-p image)
               "\"image\" array elements must be strings"
-            "\"image\" must be a string or an array of strings")))))))
+            "\"image\" must be a string or an array of strings")))
+       ((stringp (plist-get item :image))
+        (nl-llm-server--rerank-media-error (plist-get item :image)))
+       ((nl-llm-server--json-array-p (plist-get item :image))
+        (cl-loop for image in (let ((value (plist-get item :image)))
+                               (if (vectorp value) (append value nil) value))
+                 thereis (nl-llm-server--rerank-media-error image)))))))
+
+(defun nl-llm-server--rerank-media-error (value)
+  "Return b13726's local validation error for rerank media VALUE."
+  (cond
+   ((string-prefix-p "http" value) nil)
+   ((string-prefix-p "file://" value)
+    "file:// URLs are not allowed unless --media-path is specified")
+   ((string-prefix-p "data:" value)
+    (let* ((comma-count (cl-count ?, value))
+           (header (car (split-string value "," nil))))
+      (cond
+       ((/= comma-count 1) "Invalid uri-encoded base64 value")
+       ((not (or (string-prefix-p "data:image/" header)
+                 (string-prefix-p "data:video/" header)
+                 (string-prefix-p "data:audio/" header)))
+        (concat "Invalid uri format: " header))
+       ((not (string-suffix-p "base64" header)) "uri must be base64 encoded")
+       (t nil))))
+   ((condition-case nil
+        (string-empty-p (base64-decode-string value))
+      (error t))
+    "Invalid base64 value")
+   (t nil)))
 
 (defun nl-llm-server--rerank-input-error (body)
   "Return a b13726-compatible HTTP error route for invalid rerank BODY."

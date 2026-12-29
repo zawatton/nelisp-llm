@@ -364,6 +364,169 @@
       }
     },
     {
+      "name": "raw-base64-invalid",
+      "request": {
+        "query": {
+          "image": "x"
+        },
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "Invalid base64 value",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "raw-base64-valid",
+      "request": {
+        "query": {
+          "image": "YQ=="
+        },
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"top_n\" must be >= 0",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "data-uri-missing-comma",
+      "request": {
+        "query": {
+          "image": "data:image/png;base64"
+        },
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "Invalid uri-encoded base64 value",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "data-uri-invalid-type",
+      "request": {
+        "query": {
+          "image": "data:text/plain;base64,YQ=="
+        },
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "Invalid uri format: data:text/plain;base64",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "data-uri-not-base64",
+      "request": {
+        "query": {
+          "image": "data:image/png,YQ=="
+        },
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "uri must be base64 encoded",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "data-uri-empty-data",
+      "request": {
+        "query": {
+          "image": "data:image/png;base64,"
+        },
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"top_n\" must be >= 0",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "file-url-without-media-path",
+      "request": {
+        "query": {
+          "image": "file:///tmp/image.png"
+        },
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "file:// URLs are not allowed unless --media-path is specified",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "image-array-media-error",
+      "request": {
+        "query": {
+          "image": [
+            "YQ==",
+            "x"
+          ]
+        },
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "Invalid base64 value",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
       "name": "seed-3-case-0",
       "request": {
         "top_n": -1,
