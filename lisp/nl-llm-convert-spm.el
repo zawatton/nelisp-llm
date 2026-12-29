@@ -6,6 +6,8 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'json)
+(require 'nl-llm-convert-vocab)
 
 (defun nl-llm-convert-spm--varint (data pos limit)
   "Read a protobuf varint in DATA at POS, bounded by LIMIT.
@@ -118,24 +120,76 @@ Return a plist with :tokens, :scores, and :types vectors."
           :scores (vconcat (nreverse scores))
           :types (vconcat (nreverse types)))))
 
-(defun nl-llm-convert-spm-create-vocab (file &optional vocab-size)
-  "Apply the core b13726 SentencePiece vocabulary loop to FILE.
-VOCAB-SIZE overrides the model's piece count.  Return :tokens, :scores, and
-:types vectors, padding any additional slots with the reference values."
-  (let* ((model (nl-llm-convert-spm-read-model file))
+(defun nl-llm-convert-spm--json-file (file)
+  "Read FILE as a JSON hash table, or return nil when it is absent."
+  (when (file-exists-p file)
+    (with-temp-buffer
+      (insert-file-contents file)
+      (json-parse-buffer :object-type 'hash-table :array-type 'list
+                         :false-object :false :null-object nil))))
+
+(defun nl-llm-convert-spm--python-index (id size)
+  "Return Python list index for ID into SIZE, or nil when it is out of range."
+  (when (< id size)
+    (let ((index (if (< id 0) (+ size id) id)))
+      (when (< index 0) (error "list assignment index out of range"))
+      index)))
+
+(defun nl-llm-convert-spm-create-vocab (path &optional vocab-size)
+  "Apply b13726 TextModel._create_vocab_sentencepiece to PATH.
+PATH is the model directory or tokenizer.model file.  VOCAB-SIZE overrides the
+model's piece count.  Return :tokens, :scores, and :types vectors, padding any
+additional slots with the reference values."
+  (let* ((model-file (if (file-directory-p path)
+                         (expand-file-name "tokenizer.model" path)
+                       path))
+         (directory (file-name-directory model-file))
+         (model (nl-llm-convert-spm-read-model model-file))
          (pieces (plist-get model :tokens))
          (piece-scores (plist-get model :scores))
          (piece-types (plist-get model :types))
          (size (if (and vocab-size (> vocab-size 0)) vocab-size (length pieces)))
          (tokens (make-vector size nil))
          (scores (make-vector size -10000.0))
-         (types (make-vector size 5)))
+         (types (make-vector size 5))
+         (added-file (nl-llm-convert-spm--json-file
+                      (expand-file-name "added_tokens.json" directory)))
+         (config (nl-llm-convert-spm--json-file
+                  (expand-file-name "tokenizer_config.json" directory)))
+         (decoder (and config (gethash "added_tokens_decoder" config))))
     (dotimes (id size)
       (aset tokens id (format "[PAD%d]" id)))
     (dotimes (id (min size (length pieces)))
       (aset tokens id (aref pieces id))
       (aset scores id (aref piece-scores id))
       (aset types id (aref piece-types id)))
+    (when (hash-table-p added-file)
+      (maphash
+       (lambda (token id)
+         (let ((index (nl-llm-convert-spm--python-index id size)))
+           (when index
+             (aset tokens index token)
+             (aset scores index -1000.0)
+             (aset types index 4))))
+       added-file))
+    (when (hash-table-p decoder)
+      (maphash
+       (lambda (id-text token-data)
+         (let* ((id (string-to-number id-text))
+                (index (nl-llm-convert-spm--python-index id size))
+                (token (gethash "content" token-data))
+                (special (gethash "special" token-data)))
+           (when index
+             (unless (stringp token)
+               (error "added token decoder entry %s lacks content" id-text))
+             (if (or (memq special '(t :true))
+                     (nl-llm-convert-token-look-special-p token))
+                 (aset types index 3)
+               (setq token (replace-regexp-in-string "▁" " " token t t))
+               (aset types index 4))
+             (aset scores index -1000.0)
+             (aset tokens index token))))
+       decoder))
     (list :tokens tokens :scores scores :types types)))
 
 (provide 'nl-llm-convert-spm)
