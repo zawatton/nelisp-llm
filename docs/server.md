@@ -62,8 +62,11 @@ fields, tools, tool-choice, thinking/output metadata, and `extra_params` merge;
 backend plist including override precedence. Anthropic message arrays convert
 text, thinking, images, tool calls, tool results, and tool references before
 rendering; a block-shape test checks their b13726 output representation. Tool
-argument JSON uses sorted object keys and preserves empty objects, matching the
-reference's compact JSON dump.
+argument JSON preserves object insertion order and empty objects, matching the
+reference's compact JSON dump. `server-anthropic-conversion.json` is generated
+by calling b13726's exported `server_chat_convert_anthropic_to_oai` function;
+the replay test compares converted messages and generation options across six
+input shapes.
 `/v1/responses` now matches the missing, null, and numeric `input` validation
 errors, and the reference error for arrays with unrecognized items; valid
 response generation remains scaffolding. Recognized input messages are rendered

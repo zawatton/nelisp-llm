@@ -1,0 +1,385 @@
+{
+  "cases": [
+    {
+      "case": "plain-text",
+      "request": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ]
+      },
+      "converted": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "max_tokens": 4096
+      }
+    },
+    {
+      "case": "system-blocks",
+      "request": {
+        "system": [
+          {
+            "type": "text",
+            "text": "Be concise."
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "url",
+              "url": "ignored"
+            }
+          },
+          {
+            "type": "text",
+            "text": " Use plain words."
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain."
+          }
+        ]
+      },
+      "converted": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Be concise. Use plain words."
+          },
+          {
+            "role": "user",
+            "content": "Explain."
+          }
+        ],
+        "max_tokens": 4096
+      }
+    },
+    {
+      "case": "assistant-tool-and-images",
+      "request": {
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Before"
+              },
+              {
+                "type": "thinking",
+                "thinking": "Plan"
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_1",
+                "name": "lookup",
+                "input": {
+                  "z": 1,
+                  "a": "x"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "base64",
+                  "media_type": "image/png",
+                  "data": "YWJj"
+                }
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "url",
+                  "url": "https://example.test/a.png"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_1",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "found"
+                  },
+                  {
+                    "type": "tool_reference",
+                    "tool_name": "lookup"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "converted": {
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "Before",
+            "tool_calls": [
+              {
+                "id": "toolu_1",
+                "type": "function",
+                "function": {
+                  "name": "lookup",
+                  "arguments": "{\"z\":1,\"a\":\"x\"}"
+                }
+              }
+            ],
+            "reasoning_content": "Plan"
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "data:image/png;base64,YWJj"
+                }
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "https://example.test/a.png"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_1",
+            "content": [
+              {
+                "type": "text",
+                "text": "found"
+              },
+              {
+                "type": "tool_reference",
+                "name": "lookup"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 4096
+      }
+    },
+    {
+      "case": "tool-result-text",
+      "request": {
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "t",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "a"
+                  },
+                  {
+                    "type": "text",
+                    "text": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "converted": {
+        "messages": [
+          {
+            "role": "tool",
+            "tool_call_id": "t",
+            "content": "ab"
+          }
+        ],
+        "max_tokens": 4096
+      }
+    },
+    {
+      "case": "empty-tool-input",
+      "request": {
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "empty",
+                "name": "ping"
+              }
+            ]
+          }
+        ],
+        "tool_choice": {
+          "type": "auto"
+        }
+      },
+      "converted": {
+        "messages": [
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "empty",
+                "type": "function",
+                "function": {
+                  "name": "ping",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        ],
+        "tool_choice": "auto",
+        "max_tokens": 4096
+      }
+    },
+    {
+      "case": "all-generation-options",
+      "request": {
+        "system": "x-anthropic-billing-header: cc_version=2; cch=abcde;Prompt.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Go"
+          }
+        ],
+        "max_tokens": 12,
+        "temperature": 0.2,
+        "top_p": 0.8,
+        "top_k": 7,
+        "stop_sequences": [
+          "STOP"
+        ],
+        "stream": true,
+        "chat_template_kwargs": {
+          "reasoning_effort": "low"
+        },
+        "id_slot": 2,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Find a record",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              }
+            },
+            "defer_loading": true
+          }
+        ],
+        "tool_choice": {
+          "type": "tool",
+          "name": "lookup"
+        },
+        "thinking": {
+          "type": "enabled",
+          "budget_tokens": 320
+        },
+        "output_config": {
+          "effort": "high"
+        },
+        "metadata": {
+          "user_id": "caller-1"
+        },
+        "extra_params": {
+          "top_p": 0.6,
+          "seed": 42
+        }
+      },
+      "converted": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "x-anthropic-billing-header: cc_version=2; cch=fffff;Prompt."
+          },
+          {
+            "role": "user",
+            "content": "Go"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "Find a record",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "defer_loading": true
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "function": {
+            "name": "lookup"
+          }
+        },
+        "stop": [
+          "STOP"
+        ],
+        "max_tokens": 12,
+        "temperature": 0.2,
+        "top_p": 0.6,
+        "top_k": 7,
+        "stream": true,
+        "chat_template_kwargs": {
+          "reasoning_effort": "low"
+        },
+        "id_slot": 2,
+        "thinking_budget_tokens": 320,
+        "reasoning_effort": "high",
+        "__metadata_user_id": "caller-1",
+        "seed": 42
+      }
+    },
+    {
+      "case": "empty-array-and-any-tool",
+      "request": {
+        "messages": [],
+        "tools": [],
+        "tool_choice": {
+          "type": "any"
+        }
+      },
+      "converted": {
+        "messages": [],
+        "tools": [],
+        "tool_choice": "required",
+        "max_tokens": 4096
+      }
+    }
+  ]
+}

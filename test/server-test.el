@@ -207,92 +207,38 @@
     (should (equal (plist-get payload :stop_reason) "max_tokens"))
     (should (= (plist-get (plist-get payload :usage) :output_tokens) 0))))
 
-(ert-deftest nl-llm-server-anthropic-generation-parameter-conversion ()
-  (let* ((backend (nl-llm-server-test-backend))
-         (captured nil)
-         (body '(:messages ((:role "user" :content "hello"))
-                 :temperature 0.2 :top_p 0.8 :top_k 7 :max_tokens 12
-                 :stop_sequences ("STOP")
-                 :tools ((:name "lookup" :description "Find a record"
-                          :input_schema (:type "object" :properties (:q (:type "string")))
-                          :defer_loading t))
-                 :tool_choice (:type "tool" :name "lookup")
-                 :thinking (:type "enabled" :budget_tokens 320)
-                 :output_config (:effort "high")
-                 :metadata (:user_id "caller-1")
-                 :chat_template_kwargs (:reasoning_effort "low")
-                 :id_slot 2
-                 :extra_params (:top_p 0.6 :seed 42))))
-    (setq backend
-          (plist-put backend :generate
-                     (lambda (_prompt params _callback)
-                       (setq captured params)
-                       (list :stop-reason "stop" :prompt-n 0 :predicted-n 0
-                             :prompt-ms 0.0 :predicted-ms 0.0))))
-    (let ((nl-llm-server-backend backend))
-      (should (= (car (nl-llm-server--route "POST" "/v1/messages" body nil)) 200)))
-    (should (= (plist-get captured :n_predict) 12))
-    (should (= (plist-get captured :temperature) 0.2))
-    (should (= (plist-get captured :top-p) 0.6))
-    (should (= (plist-get captured :top-k) 7))
-    (should (equal (plist-get captured :stop) '("STOP")))
-    (should (= (plist-get captured :thinking-budget-tokens) 320))
-    (should (equal (plist-get captured :reasoning-effort) "high"))
-    (should (equal (plist-get captured :metadata-user-id) "caller-1"))
-    (should (= (plist-get captured :seed) 42))
-    (should (= (plist-get captured :id-slot) 2))
-    (should (equal (plist-get captured :tool-choice)
-                   '(:type "function" :function (:name "lookup"))))
-    (should (equal (plist-get (car (plist-get captured :tools)) :function)
-                   '(:name "lookup" :description "Find a record"
-                     :parameters (:type "object" :properties (:q (:type "string"))))))
-    (should (= (plist-get (nl-llm-server--anthropic-generation-params nil)
-                          :n_predict) 4096))
-    (should (equal (plist-get
-                    (nl-llm-server--anthropic-generation-params
-                     '(:messages nil :tool_choice (:type "any")))
-                    :tool-choice)
-                   "required"))))
+(defun nl-llm-server-test--reference-json (value)
+  "Normalize VALUE through JSON before comparing its shape."
+  (nl-llm-server-test--canonical-json
+   (nl-llm-server--parse-json (nl-llm-server--json-dump value))))
 
-(ert-deftest nl-llm-server-anthropic-message-block-conversion ()
-  (let* ((input '(:messages
-                  ((:role "assistant"
-                    :content ((:type "text" :text "Before")
-                              (:type "thinking" :thinking "Plan")
-                              (:type "tool_use" :id "toolu_1" :name "lookup"
-                               :input (:json-object t :z 1 :a "x"))))
-                   (:role "user"
-                    :content ((:type "image"
-                               :source (:type "base64" :media_type "image/png"
-                                       :data "YWJj"))))
-                   (:role "user"
-                    :content ((:type "tool_result" :tool_use_id "toolu_1"
-                               :content ((:type "text" :text "found")
-                                         (:type "tool_reference" :tool_name "lookup"))))))))
-         (messages (nl-llm-server--anthropic-messages input))
-         (assistant (car messages))
-         (image (cadr messages))
-         (tool-result (caddr messages)))
-    (should (equal (plist-get assistant :content) "Before"))
-    (should (equal (plist-get assistant :reasoning_content) "Plan"))
-    (should (equal (plist-get (car (plist-get assistant :tool_calls)) :function)
-                   '(:name "lookup" :arguments "{\"a\":\"x\",\"z\":1}")))
-    (should (equal (plist-get image :content)
-                   '((:type "image_url" :image_url
-                      (:url "data:image/png;base64,YWJj")))))
-    (should (equal (plist-get tool-result :role) "tool"))
-    (should (equal (plist-get tool-result :tool_call_id) "toolu_1"))
-    (should (equal (plist-get tool-result :content)
-                   '((:type "text" :text "found")
-                     (:type "tool_reference" :name "lookup"))))))
-
-(ert-deftest nl-llm-server-json-dump-sorts-and-skips-object-marker ()
-  (should (equal (nl-llm-server--json-dump
-                  '(:json-object t :z 2 :nested (:json-object t :b 4 :a 3) :a 1))
-                 "{\"a\":1,\"nested\":{\"a\":3,\"b\":4},\"z\":2}"))
-  (should (equal (nl-llm-server--json-dump '(:json-object t)) "{}"))
-  (should (equal (nl-llm-server--json-dump [1 :json-false :json-null])
-                 "[1,false,null]")))
+(ert-deftest nl-llm-server-reference-anthropic-conversion-fixtures ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-anthropic-conversion.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object :json-null :false-object :json-false)))
+    (dolist (case (plist-get fixture :cases))
+      (let* ((body (plist-get case :request))
+             (reference (plist-get case :converted))
+             (expected-params (list :n_predict 4096))
+             (tail reference))
+        (while tail
+          (unless (eq (car tail) :messages)
+            (setq expected-params
+                  (plist-put expected-params
+                             (nl-llm-server--backend-parameter-key (car tail))
+                             (cadr tail))))
+          (setq tail (cddr tail)))
+        (should (equal (nl-llm-server-test--reference-json
+                        (nl-llm-server--anthropic-messages body))
+                       (nl-llm-server-test--reference-json
+                        (plist-get reference :messages))))
+        (should (equal (nl-llm-server-test--reference-json
+                        (nl-llm-server--anthropic-generation-params body))
+                       (nl-llm-server-test--reference-json expected-params)))))))
 
 (ert-deftest nl-llm-server-messages-sse-event-sequence ()
   (let* ((fixture-path (expand-file-name "fixtures/server-messages-sse.json"
