@@ -1445,7 +1445,8 @@
            (mixed-anyof-schema
             '(:anyOf ((:type "object" :required ("city")
                        :properties (:city (:type "string")))
-                      (:type "string") (:type "integer"))))
+                      (:type "string" :properties (:ignored (:type "integer")))
+                      (:type "string" :properties (:also-ignored (:type "boolean"))))))
            (mixed-anyof-parser
             (nl-llm-toolcall-parser
              "<|channel>thought<|tool_call>"
