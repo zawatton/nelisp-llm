@@ -207,6 +207,31 @@
                                     :help)
                                 (equal output (nl-llm-args-help)))))
 
+(let ((calls nil)
+      (response '((choices . (((message . ((content . "ok"))))))
+                  (usage . ((completion_tokens . 2)))))
+      result)
+  (setq result
+        (nl-llm-openai-benchmark
+         "https://example.test/v1/" "test-model" '("one" "two") "secret"
+         '(:max-tokens 7 :timeout 9)
+         (lambda (url headers body timeout)
+           (push (list url headers body timeout) calls)
+           response)))
+  (nl-llm-cli-front--check "OpenAI endpoint and request body"
+                           (and (= (length calls) 2)
+                                (equal (caar calls)
+                                       "https://example.test/v1/chat/completions")
+                                (string-match-p "test-model" (nth 2 (car calls)))
+                                (string-match-p "max_tokens" (nth 2 (car calls)))
+                                (equal (cdr (assoc "Authorization" (nth 1 (car calls))))
+                                       "Bearer secret")
+                                (= (nth 3 (car calls)) 9)))
+  (nl-llm-cli-front--check "OpenAI response benchmark summary"
+                           (and (= (length (plist-get result :requests)) 2)
+                                (equal (plist-get (car (plist-get result :requests)) :text)
+                                       "ok")
+                                (numberp (plist-get result :tokens-per-second)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=21 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=23 failures=%d\n" nl-llm-cli-front--failures))

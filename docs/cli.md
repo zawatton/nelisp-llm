@@ -50,10 +50,28 @@ autodetection on NeLisp. Item 3 remains partial: the library completion call is
 present, but the command-line completion front end and its exact output formats
 are not implemented.
 
-Items 4 and 5 have no implementation yet. They remain outstanding: logits based
-perplexity, HellaSwag, WinoGrande, multiple choice and KL evaluation; llama-bench
-parameter matrices and md/csv/json/jsonl/sql output; batched-bench; and the
-OpenAI-compatible `llama-eval` benchmark client.
+## Evaluation and benchmark slices
+
+The :logits path accepts rows as vectors/lists or packed little-endian f32
+strings. It implements stable log-softmax, perplexity, continuation likelihood,
+multiple choice, HellaSwag and WinoGrande wrappers, and KL(base || test).
+Benchmark helpers expand parameter dimensions, run repeated completions, and
+serialize generic result plists as md, csv, json, jsonl, or sql. These paths have
+deterministic numeric tests; they do not yet match all reference output lines.
+
+Item 4 remains partial. Failing cases are the reference's exact HellaSwag and
+WinoGrande dataset readers and task sampling, multiple-choice input format,
+quantized base-log-prob KL path and summary statistics, llama-perplexity output
+lines, llama-bench's full parameter matrix and exact formatter schemas, and
+batched-bench's concurrent sequence execution. Current benchmark generation
+calls :generate serially; there is no batch function in the specified backend
+object.
+
+`tools/llm.el` exposes a small HTTP client for an OpenAI-compatible chat
+completion endpoint. It accepts a root, `/v1`, or complete endpoint URL, optional
+bearer key, request timeout, and an injectable request function. Item 5 remains
+partial: the `llama-eval` dataset/task harness, retry policy, concurrent workers,
+session routing, and report output are not implemented.
 
 ## Runtime note
 
@@ -61,6 +79,13 @@ NeLisp rejected `(write-region ... 'append ...)` with `a numeric APPEND (seek
 offset) is not supported by this runtime's file layer`. The CLI logger now
 passes `t`, the documented append value, and the same session-log test passes on
 both runtimes.
+
+## Hooks wanted
+
+The batched-bench path needs a backend `:generate-batch` hook that accepts
+multiple prompt-id sequences and identifies the sequence for each callback.
+The current backend contract only defines one prompt-id sequence per
+`:generate` call, so exact batched-bench behavior cannot be expressed.
 
 ## Hooks wanted
 

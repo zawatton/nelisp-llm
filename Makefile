@@ -34,6 +34,7 @@ test-cli:
 	python3 test/generate-cli-options.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-args.el
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-cli.el
+	$(EMACS) -Q --batch -L lisp -L tools -f batch-byte-compile tools/llm.el
 	$(EMACS) -Q --batch -L lisp -l test/cli-args-test.el
 	$(EMACS) -Q --batch -L lisp -l test/cli-front-test.el
 	python3 test/random-cli-help.py

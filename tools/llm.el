@@ -1,0 +1,120 @@
+;;; llm.el --- NeLisp/Emacs language model command entry point -*- lexical-binding: t; -*-
+;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
+
+(add-to-list 'load-path
+             (expand-file-name "../lisp"
+                               (file-name-directory (or load-file-name buffer-file-name))))
+
+(require 'nl-llm-args)
+(require 'nl-llm-cli)
+(require 'json)
+
+(defvar url-request-method)
+(defvar url-request-extra-headers)
+(defvar url-request-data)
+
+(defun nl-llm-openai--endpoint (base-url)
+  "Return chat completions endpoint for BASE-URL."
+  (let ((base (replace-regexp-in-string "/+$" "" base-url)))
+    (cond ((string-suffix-p "/chat/completions" base) base)
+          ((string-suffix-p "/v1" base) (concat base "/chat/completions"))
+          ((string-suffix-p "/completions" base) base)
+          (t (concat base "/v1/chat/completions")))))
+
+(defun nl-llm-openai--post (url headers body timeout)
+  "POST JSON BODY with HEADERS to URL, returning a decoded object."
+  (require 'url)
+  (let ((url-request-method "POST")
+        (url-request-extra-headers headers)
+        (url-request-data (encode-coding-string body 'utf-8 t))
+        (buffer (url-retrieve-synchronously url t t timeout)))
+    (unless buffer (error "OpenAI-compatible request timed out"))
+    (unwind-protect
+        (with-current-buffer buffer
+          (goto-char (point-min))
+          (unless (re-search-forward "^\r?$" nil t)
+            (error "Response has no HTTP header separator"))
+          (let ((json-object-type 'alist)
+                (json-array-type 'list)
+                (json-key-type 'symbol))
+            (json-read)))
+      (kill-buffer buffer))))
+
+(defun nl-llm-openai--field (object key)
+  "Get KEY from alist or hash table OBJECT."
+  (if (hash-table-p object) (gethash key object) (alist-get key object)))
+
+(defun nl-llm-openai-benchmark (base-url model prompts &optional api-key options request)
+  "Benchmark PROMPTS against an OpenAI-compatible endpoint.
+
+BASE-URL may be a server root, `/v1', or a complete completions endpoint.
+MODEL is sent in each request. API-KEY is optional. OPTIONS may set
+`:max-tokens' and `:timeout'. REQUEST is injectable and receives URL, HEADERS,
+and JSON BODY; the default performs an HTTP POST."
+  (let* ((endpoint (nl-llm-openai--endpoint base-url))
+         (max-tokens (or (plist-get options :max-tokens) 128))
+         (timeout (or (plist-get options :timeout) 120))
+         (post (or request #'nl-llm-openai--post))
+         (headers (append '(("Content-Type" . "application/json"))
+                          (and api-key
+                               (list (cons "Authorization"
+                                           (concat "Bearer " api-key))))))
+         rows (total-time 0.0) (total-tokens 0))
+    (dolist (prompt prompts)
+      (let* ((body (json-encode
+                    `((model . ,model)
+                      (messages . [((role . "user") (content . ,prompt))])
+                      (max_tokens . ,max-tokens))))
+             (start (float-time))
+             (response (funcall post endpoint headers body timeout))
+             (elapsed (- (float-time) start))
+             (choices (nl-llm-openai--field response 'choices))
+             (choice (car choices))
+             (message (nl-llm-openai--field choice 'message))
+             (text (or (nl-llm-openai--field message 'content)
+                       (nl-llm-openai--field choice 'text)))
+             (usage (nl-llm-openai--field response 'usage))
+             (tokens (or (nl-llm-openai--field usage 'completion_tokens) 0)))
+        (unless choice (error "Response has no choices for prompt: %s" prompt))
+        (setq total-time (+ total-time elapsed)
+              total-tokens (+ total-tokens tokens))
+        (push (list :prompt prompt :text text :latency-ms (* elapsed 1000.0)
+                    :completion-tokens tokens
+                    :tokens-per-second (if (> elapsed 0) (/ tokens elapsed) 0.0))
+              rows)))
+    (setq rows (nreverse rows))
+    (list :endpoint endpoint :model model :requests rows
+          :mean-latency-ms (if rows (/ (* 1000.0 total-time) (length rows)) 0.0)
+          :tokens-per-second (if (> total-time 0) (/ total-tokens total-time) 0.0))))
+
+(defun nl-llm-cli-main (&optional backend arguments writer)
+  "Dispatch ARGUMENTS through BACKEND and return the selected command result.
+
+BACKEND is the engine plist used by `nl-llm-cli-run'. WRITER defaults to
+`princ' and is injectable for tests. Without a prompt ARGUMENT, run the
+interactive chat loop."
+  (let* ((args (or arguments command-line-args-left))
+         (parsed (nl-llm-args-parse args))
+         (write-line (or writer #'princ)))
+    (cond
+     ((plist-get parsed :help)
+      (funcall write-line (nl-llm-args-help))
+      :help)
+     ((plist-get parsed :version)
+      (funcall write-line (nl-llm-args-version))
+      :version)
+     ((plist-get parsed :completion-bash)
+      (funcall write-line (nl-llm-args-bash-completion))
+      :completion-bash)
+     ((null backend) (user-error "A model backend is required for generation"))
+     ((plist-get parsed :positionals)
+      (let ((prompt (mapconcat #'identity (plist-get parsed :positionals) " "))
+            (used nil))
+        (nl-llm-cli-run backend '(:single-turn t)
+                        (lambda (_prompt)
+                          (unless used (setq used t) prompt))
+                        write-line)))
+     (t (nl-llm-cli-run backend nil nil write-line)))))
+
+(provide 'llm)
+;;; llm.el ends here
