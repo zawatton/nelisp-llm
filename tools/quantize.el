@@ -810,6 +810,15 @@ attention-v-like tensors are finally raised to `q8_0'."
    ((eq category 'attention_qkv) 'q4_K)
    (t 'q3_K)))
 
+(defun nl-llm-quantize-q3-k-l-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 Q3_K_L using CONTEXT.
+CONTEXT may contain :falcon and :expert-count; the adjustment is category
+based and needs no layer counter."
+  (let ((falcon (plist-get context :falcon))
+        (experts (or (plist-get context :expert-count) 1)))
+    (lambda (_default _tensor-name category)
+      (nl-llm-quantize-q3-k-l-layer-adjustment category falcon experts))))
+
 (defun nl-llm-quantize-q2-k-layer-adjustment
     (category layer layer-count gqa-count expert-count &optional small falcon)
   "Return b13726 Q2_K or Q2_K_S adjustment for CATEGORY.
