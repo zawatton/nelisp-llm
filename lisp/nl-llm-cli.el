@@ -174,7 +174,7 @@ READER defaults to `read-string' and is injectable for tests."
 (defun nl-llm-cli--command (session input writer)
   "Handle slash command INPUT and return non-nil when handled."
   (cond
-   ((or (string-prefix-p "/exit" input) (string-prefix-p "/quit" input)) :quit)
+   ((string-prefix-p "/exit" input) :quit)
    ((string-prefix-p "/clear" input)
     (setf (nl-llm-cli-session-messages session)
           (let ((system (cl-find "system" (nl-llm-cli-session-messages session)
@@ -182,7 +182,7 @@ READER defaults to `read-string' and is injectable for tests."
                                  :test #'equal)))
             (and system (list system)))
           (nl-llm-cli-session-pending-text session) nil)
-    (funcall writer "Conversation cleared.") t)
+    (funcall writer "Chat history cleared.") t)
    ((string-prefix-p "/regen" input)
     (let ((messages (nl-llm-cli-session-messages session)))
       (if (and (consp (cdr messages))
@@ -216,8 +216,6 @@ READER defaults to `read-string' and is injectable for tests."
                 (funcall writer "Maximum number of globbed files allowed (100) reached.")
                 (throw 'limit t))))))
     t))
-   ((string-prefix-p "/help" input)
-    (funcall writer "Commands: /help, /clear, /regen, /exit") t)
    (t nil)))
 
 (defun nl-llm-cli-run (backend &optional options reader writer)

@@ -389,11 +389,22 @@
   (nl-llm-cli--command session "/clear now" (lambda (text) (setq output text)))
   (nl-llm-cli-front--check "clear removes staged text and keeps system prompt"
                            (and (null (nl-llm-cli-session-pending-text session))
-                                (equal output "Conversation cleared.")
+                                (equal output "Chat history cleared.")
                                 (= (length (nl-llm-cli-session-messages session)) 1)
                                 (equal (plist-get
                                         (car (nl-llm-cli-session-messages session)) :role)
                                        "system"))))
+
+(let ((session (nl-llm-cli-session-new
+                (nl-llm-cli-front--backend) nil)))
+  (nl-llm-cli-front--check "slash command dispatch follows reference set"
+                           (and (eq (nl-llm-cli--command session "/exit now"
+                                                         #'ignore)
+                                    :quit)
+                                (null (nl-llm-cli--command session "/quit"
+                                                          #'ignore))
+                                (null (nl-llm-cli--command session "/help"
+                                                          #'ignore)))))
 
 (let ((output ""))
   (nl-llm-cli-front--check "tool dispatch help without a model"

@@ -102,7 +102,7 @@ for that hint.
 ## Chat and completion slices
 
 `lisp/nl-llm-cli.el` now has a backend-plist chat session, one-turn generation,
-interactive loop, slash commands `/help`, `/clear`, `/exit`, multi-line input,
+interactive loop, slash commands `/clear`, `/regen`, `/exit`, `/read`, `/glob`, multi-line input,
 system prompt and prompt-file support, reverse-prompt clipping, session logging,
 reasoning visibility, and terminal color gating. The plain completion path uses
 the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
@@ -110,7 +110,9 @@ chat rendering. A deterministic test backend covers these paths.
 
 Item 2 remains partial. Failing cases are multimodal file commands,
 model-specific reasoning tags, session replay formats, and exact tty
-autodetection on NeLisp. Reverse-prompt detection now stops the backend token
+autodetection on NeLisp. `/clear` prints the exact `Chat history cleared.`
+message; `/quit` and `/help` fall through as prompt text, like the reference.
+Reverse-prompt detection now stops the backend token
 callback as soon as the marker completes, including markers spanning token
 boundaries.
 `/read <file>` stages the reference `--- File: <file> ---` block into the next
