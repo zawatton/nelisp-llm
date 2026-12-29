@@ -92,6 +92,14 @@
       (nl-llm-toolcall-test-check "tagged call content preserved"
         (equal "before  after" (plist-get result :content))))
     (let* ((result (nl-llm-toolcall-parse
+                    parser "<tool_call>search {\"q\":\"</think> <tool_call>literal</tool_call>\"}</tool_call>" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "quoted close markers stay in tagged arguments"
+        (and (equal "search" (plist-get call :name))
+             (equal "</think> <tool_call>literal</tool_call>"
+                    (plist-get (plist-get call :arguments) :q))
+             (equal "" (plist-get result :reasoning)))))
+    (let* ((result (nl-llm-toolcall-parse
                     parser "<tool_call><function=weather><parameter=city>Oslo</parameter><parameter=days>2</parameter></function></tool_call>" nil))
            (call (car (plist-get result :tool-calls))))
       (nl-llm-toolcall-test-check "nested function tag name" (equal "weather" (plist-get call :name)))
