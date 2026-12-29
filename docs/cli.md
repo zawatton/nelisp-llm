@@ -202,8 +202,10 @@ deterministic numeric tests; they do not yet match all reference output lines.
 The CSV header field order is now checked against b13726 by
 `test/generate-cli-bench-csv.py`, which captures the `llama-bench` CSV output;
 the focused Emacs/NeLisp test compares all 42 header fields. CSV headers
-are unquoted and data cells use the reference's quoted escaping. The full
-benchmark markdown and SQL row schemas remain open. The JSON and JSONL
+are unquoted and data cells use the reference's quoted escaping. The SQL
+schema is also captured from b13726 and checked across all 42 columns; its
+INSERT field order and quoted values follow the source printer. The full
+benchmark markdown row schema remains open. The JSON and JSONL
 printers now include separate `samples_ns` and `samples_ts` arrays, preserve
 the reference field typing, and use its indentation and comma layout. Their
 general output still lacks a full benchmark-row fixture.

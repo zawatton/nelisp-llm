@@ -469,7 +469,7 @@
                                                  (nl-llm-cli-bench-format rows 'json))
                                 (string-prefix-p "{\"model\": \"tiny\""
                                                  (nl-llm-cli-bench-format rows 'jsonl))
-                                (string-match-p "INSERT INTO benchmark"
+                                (string-match-p "INSERT INTO llama_bench"
                                                 (nl-llm-cli-bench-format rows 'sql)))))
 
 (nl-llm-cli-front--check
@@ -513,6 +513,20 @@
     (expand-file-name "fixtures/llama-bench-csv-header.txt"
                       nl-llm-cli-front--directory))
    (equal (buffer-string) (nl-llm-cli-bench-csv-header))))
+
+(nl-llm-cli-front--check
+ "llama-bench SQL schema matches reference"
+ (with-temp-buffer
+   (insert-file-contents
+    (expand-file-name "fixtures/llama-bench-sql-header.txt"
+                      nl-llm-cli-front--directory))
+   (equal (buffer-string) (nl-llm-cli-bench-sql-header))))
+
+(nl-llm-cli-front--check
+ "llama-bench SQL INSERT keeps reference quoting"
+ (string-match-p
+  "INSERT INTO llama_bench (model, tokens) VALUES ('tiny', '2');"
+  (nl-llm-cli-bench-format '((:model "tiny" :tokens 2)) 'sql)))
 
 (let* ((backend (nl-llm-cli-front--backend))
        (rows (nl-llm-cli-bench-run backend "prompt" '(:threads (1 2)) 2)))

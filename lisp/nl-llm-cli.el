@@ -1018,6 +1018,24 @@ FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
                      (or fields nl-llm-cli-bench-csv-reference-fields) ",")
           "\n"))
 
+(defun nl-llm-cli--bench-sql-field-type (field)
+  "Return b13726 SQL column type for FIELD."
+  (cond ((or (member field nl-llm-cli-bench-json-integer-fields)
+             (member field nl-llm-cli-bench-json-boolean-fields)) "INTEGER")
+        ((member field nl-llm-cli-bench-json-float-fields) "REAL")
+        (t "TEXT")))
+
+(defun nl-llm-cli-bench-sql-header (&optional fields)
+  "Return a b13726 SQL schema for FIELDS.
+FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
+  (let ((columns (or fields nl-llm-cli-bench-csv-reference-fields)))
+    (concat "CREATE TABLE IF NOT EXISTS llama_bench (\n"
+            (mapconcat
+             (lambda (field)
+               (format "  %s %s" field (nl-llm-cli--bench-sql-field-type field)))
+             columns ",\n")
+            "\n);\n\n")))
+
 (defun nl-llm-cli--bench-json-array (values)
   "Render VALUES as a b13726 benchmark JSON array."
   (concat "[ " (mapconcat #'nl-llm-cli--json-value values ", ") " ]"))
@@ -1063,11 +1081,9 @@ FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
                                            (format "%s" (or value ""))) "\""))
 
 (defun nl-llm-cli--sql-value (value)
-  "Render VALUE as a SQL literal."
-  (cond ((null value) "NULL")
-        ((numberp value) (number-to-string value))
-        ((eq value t) "TRUE")
-        (t (concat "'" (replace-regexp-in-string "'" "''" (format "%s" value)) "'"))))
+  "Render VALUE as a b13726 `llama-bench' quoted SQL value."
+  (concat "'" (if (eq value t) "1"
+                 (if (null value) "0" (format "%s" value))) "'"))
 
 (defun nl-llm-cli-bench-format (rows format)
   "Format benchmark ROWS as md, csv, json, jsonl, or sql."
@@ -1098,13 +1114,14 @@ FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
                                            (format "%s" (or (plist-get row key) "")))
                                          keys " | ") " |")) rows "\n") "\n"))
       ('sql (concat
+             (nl-llm-cli-bench-sql-header names)
              (mapconcat
               (lambda (row)
-                (format "INSERT INTO benchmark (%s) VALUES (%s);"
-                        (mapconcat (lambda (name) (concat "\"" name "\"")) names ",")
+                (format "INSERT INTO llama_bench (%s) VALUES (%s);"
+                        (mapconcat #'identity names ", ")
                         (mapconcat (lambda (key)
                                      (nl-llm-cli--sql-value (plist-get row key)))
-                                   keys ","))) rows "\n") "\n"))
+                                   keys ", "))) rows "\n") "\n"))
       (_ (error "Unsupported benchmark format: %S" format)))))
 
 (defun nl-llm-cli-bench-run (backend prompt dimensions &optional iterations)
