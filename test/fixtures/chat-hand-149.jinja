@@ -1,0 +1,1 @@
+{% macro invoke() %}{{ caller('ignored') }}{% endmacro %}{% call invoke() %}body{% endcall %}

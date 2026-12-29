@@ -2379,18 +2379,31 @@ When CALLER is non-nil, bind it as the macro's caller function."
       (nl-llm-jinja--render-nodes body vars))))
 
 (defun nl-llm-jinja--apply-caller (caller arguments)
-  "Render CALLER's block with evaluated positional ARGUMENTS."
-  (let* ((parameters (nth 1 caller))
-         (body (nth 2 caller))
-         (captured (nth 3 caller))
-         (vars (if (hash-table-p captured)
-                   (copy-hash-table captured)
-                 captured)))
-    (unless (= (length parameters) (length arguments))
-      (error "Jinja caller received the wrong number of arguments"))
-    (cl-loop for name in parameters for value in arguments do
-             (setq vars (nl-llm-jinja--bind vars name value)))
-    (nl-llm-jinja--render-nodes body vars)))
+  "Render CALLER's block with evaluated positional and keyword ARGUMENTS."
+  (when (>= nl-llm-jinja--macro-depth 128)
+    (error "macro calls are nested more than 128 levels deep"))
+  (let ((nl-llm-jinja--macro-depth (1+ nl-llm-jinja--macro-depth))
+        (max-lisp-eval-depth (max max-lisp-eval-depth 10000)))
+    (let* ((parameters (nth 1 caller))
+           (body (nth 2 caller))
+           (captured (nth 3 caller))
+           (vars (if (hash-table-p captured)
+                     (copy-hash-table captured)
+                   captured))
+           (index 0))
+      (dolist (name parameters)
+        (let* ((keyword (assoc-string name arguments))
+               (argument (nth index arguments))
+               (value (cond (keyword (cdr keyword))
+                            ((and argument
+                                  (not (nl-llm-jinja--keyword-argument-p
+                                        argument)))
+                             argument)
+                            (t (signal 'error
+                                       (list "Not enough arguments provided to 'caller'"))))))
+          (setq vars (nl-llm-jinja--bind vars name value))
+          (setq index (1+ index))))
+      (nl-llm-jinja--render-nodes body vars))))
 
 (defun nl-llm-jinja--merge-object-fields (fields)
   "Return ordered object FIELDS with later duplicate keys replacing values."

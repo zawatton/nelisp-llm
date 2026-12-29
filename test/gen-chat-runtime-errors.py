@@ -48,6 +48,7 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("isalnum-extra",
                        "Function 'isalnum' expected between 1 and 1 arguments, got 2"),
                       ("macro-depth", "macro calls are nested more than 128 levels deep"),
+                      ("caller-missing", "Not enough arguments provided to 'caller'"),
                       ("strftime-empty", "strftime_now: failed to format time"),
                       ("strftime-buffer", "strftime_now: failed to format time"),
                       ("int-base-range", "int() base must be 0 or between 2 and 36"),

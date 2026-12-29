@@ -314,6 +314,12 @@ CASES = [
      "{{ data|tojson(**json_options) }}",
      {"xs": [1, 2], "kw": {"c": 5}, "data": {"z": 2, "a": 1},
       "json_options": {"indent": 1, "sort_keys": True}}),
+    ("caller accepts keyword arguments",
+     "{% macro invoke() %}{{ caller(name='Ada') }}{% endmacro %}"
+     "{% call(name) invoke() %}{{ name }}{% endcall %}", {}),
+    ("caller ignores extra arguments",
+     "{% macro invoke() %}{{ caller('ignored') }}{% endmacro %}"
+     "{% call invoke() %}body{% endcall %}", {}),
 ]
 
 
