@@ -571,6 +571,51 @@
     (princ (format "model template differences: %s\n"
                    (mapconcat #'identity (nreverse failures) ", ")))))
 
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
+       (reference (or (getenv "LLAMA_REF") "../llama-ref"))
+       (template-directory
+        (expand-file-name "src/models/templates"
+                          (expand-file-name reference root)))
+       (data-file (expand-file-name
+                   "test/fixtures/chat-model-sweep-data.el" root))
+       (pass 0)
+       (failures nil))
+  (load data-file nil t)
+  (dolist (row nl-llm-chat-model-sweep-errors)
+    (let* ((scenario (nth 0 row))
+           (filename (nth 1 row))
+           (expected (nth 2 row))
+           (fields (cdr (assoc scenario nl-llm-chat-model-sweep-inputs)))
+           (template (with-temp-buffer
+                       (insert-file-contents
+                        (expand-file-name filename template-directory))
+                       (buffer-string)))
+           (actual
+            (condition-case problem
+                (progn
+                  (nl-llm-chat-apply
+                   (cdr (assoc "messages" fields))
+                   `(:template ,template
+                     :tools ,(cdr (assoc "tools" fields))
+                     :bos ,(cdr (assoc "bos_token" fields))
+                     :eos ,(cdr (assoc "eos_token" fields))))
+                  nil)
+              (error (error-message-string problem)))))
+      (if (equal actual expected)
+          (setq pass (1+ pass))
+        (push (format "%s/%s: expected reference error %S, got %S"
+                      scenario filename expected actual)
+              failures))))
+  (nl-llm-chat-test-check
+   (format "model template sweep: %d reference errors match" pass)
+   (null failures))
+  (when failures
+    (princ (format "model template error differences: %s\n"
+                   (mapconcat #'identity (nreverse failures) ", ")))))
+
 (when (> nl-llm-chat-test-failures 0)
   (kill-emacs 1))
 

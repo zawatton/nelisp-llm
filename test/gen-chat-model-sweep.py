@@ -88,7 +88,11 @@ with tempfile.TemporaryDirectory(prefix="llm-chat-sweep-") as temporary:
                 size += len(raw)
             else:
                 failed.append(template.name)
-                errors.append((scenario, template.name))
+                log = proc.stdout.decode("utf-8", errors="replace").splitlines()
+                diagnostic = next((line.removeprefix("Error: ").strip()
+                                   for line in log if line.startswith("Error: ")),
+                                  f"reference exited {proc.returncode} without an Error line")
+                errors.append((scenario, template.name, diagnostic))
             output.unlink(missing_ok=True)
         summary.append((scenario, good, len(failed), size, failed))
 
@@ -100,8 +104,8 @@ manifest += "(setq nl-llm-chat-model-sweep-results\n      '(" + "\n        ".joi
     f"({json.dumps(scenario)} {json.dumps(name)} {json.dumps(encoded)})"
     for scenario, name, encoded in results) + "))\n"
 manifest += "(setq nl-llm-chat-model-sweep-errors\n      '(" + " ".join(
-    f"({json.dumps(scenario)} . {json.dumps(name)})"
-    for scenario, name in errors) + "))\n"
+    f"({json.dumps(scenario)} {json.dumps(name)} {json.dumps(message)})"
+    for scenario, name, message in errors) + "))\n"
 (ROOT / "fixtures/chat-model-sweep-data.el").write_text(manifest, encoding="utf-8")
 for scenario, good, bad, size, failed in summary:
     print(f"model sweep {scenario}: {good} outputs, {bad} reference errors, {size} bytes")

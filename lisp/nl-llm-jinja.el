@@ -1902,7 +1902,12 @@ When CALLER is non-nil, bind it as the macro's caller function."
                     (puthash (car field) (cdr field) table))
                   table)
               fields)))
-         (_ (error "Unknown Jinja function: %s" (cadr expression))))))))
+         (_ (if (eq callee nl-llm-jinja--missing)
+                (signal 'error
+                        (list (format
+                               "Callee is not a function: got Undefined (hint: '%s')"
+                               (cadr expression))))
+              (error "Unknown Jinja function: %s" (cadr expression)))))))))
     ('method
      (let* ((value (nl-llm-jinja--eval (nth 1 expression) vars))
             (name (nth 2 expression))
