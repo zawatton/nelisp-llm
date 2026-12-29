@@ -38,6 +38,12 @@ int main() {
         for (int i = 0; i < n; ++i) sum_exp += expf(logits[i] - max_logit);
         const float log_sum_exp = log(sum_exp);
         max_logit += log_sum_exp;
+        std::printf("D");
+        for (int i = 0; i < n; ++i) {
+            const float p_log_base = scale*codes[i] + minimum;
+            std::printf(" %.9g", p_log_base);
+        }
+        std::printf("\n");
         double sum = 0.0;
         for (int i = 0; i < n; ++i) {
             const float p_log_base = scale * codes[i] + minimum;
@@ -46,7 +52,7 @@ int main() {
                 sum += p_base * (p_log_base - logits[i] + max_logit);
             }
         }
-        std::printf("%.17g\n", sum);
+        std::printf("S %.17g\n", sum);
     }
 }
 """, encoding="utf-8")
@@ -113,8 +119,12 @@ def run_lisp(runner, cases):
         bytes_lisp = " ".join(str(byte) for byte in packed)
         vector_lisp = " ".join(lisp_num(value) for value in logits)
         forms.append(
-            f'(princ (format "%.17g\\n" (nl-llm-cli-kl-divergence-from-base-logprobs '
-            f'(unibyte-string {bytes_lisp}) [{vector_lisp}])))')
+            f'(let ((base (nl-llm-cli-kl-decode-base-row (unibyte-string {bytes_lisp})))) '
+            f'(princ "D") (dotimes (i (length base)) '
+            f'(princ (format " %.9g" (aref base i)))) (princ "\\n") '
+            f'(princ (format "S %.17g\\n" '
+            f'(nl-llm-cli-kl-divergence-from-base-logprobs '
+            f'(unibyte-string {bytes_lisp}) [{vector_lisp}]))))')
     program = (";;; -*- lexical-binding: t; -*-\n(progn\n"
                + f'(load-file "{ROOT / "lisp/nl-llm-cli.el"}")\n'
                + "\n".join(forms) + "\nnil)\n")
@@ -140,19 +150,34 @@ def main():
     with tempfile.TemporaryDirectory(prefix="llm-kl-") as temporary:
         oracle = cxx_oracle(Path(temporary))
         total = 0
+        score_mismatches = []
+        decode_mismatches = []
         for seed in map(int, args.seeds.split(",")):
             cases_for_seed = cases(seed, args.cases)
             input_rows, actual = run_lisp(args.runner, cases_for_seed)
             expected = subprocess.run([str(oracle)], input="\n".join(input_rows) + "\n",
                                       text=True, stdout=subprocess.PIPE, check=True).stdout.splitlines()
-            if expected != actual:
-                for index, (ref, got) in enumerate(zip(expected, actual)):
-                    if ref != got:
-                        raise SystemExit(f"seed={seed} case={index} ref={ref!r} lisp={got!r}")
+            if len(expected) != len(actual):
                 raise SystemExit(f"seed={seed}: expected {len(expected)} values, got {len(actual)}")
+            for index, (ref, got) in enumerate(zip(expected, actual)):
+                if ref != got:
+                    issue = (seed, index // 2, ref, got)
+                    if index % 2:
+                        score_mismatches.append(issue)
+                    else:
+                        decode_mismatches.append(issue)
             total += len(cases_for_seed)
-            print(f"quantized_kl_cases={len(cases_for_seed)} seed={seed} mismatches=0")
-        print(f"quantized_kl_total={total} mismatches=0")
+            print(f"quantized_kl_cases={len(cases_for_seed)} seed={seed} "
+                  f"decode_mismatches={sum(1 for row in decode_mismatches if row[0] == seed)} "
+                  f"score_mismatches={sum(1 for row in score_mismatches if row[0] == seed)}")
+        print(f"quantized_kl_total={total} decode_mismatches={len(decode_mismatches)} "
+              f"score_mismatches={len(score_mismatches)}")
+        for seed, case, ref, got in decode_mismatches[:5]:
+            print(f"decode seed={seed} case={case} reference={ref!r} lisp={got!r}")
+        for seed, case, ref, got in score_mismatches[:5]:
+            print(f"score seed={seed} case={case} reference={ref!r} lisp={got!r}")
+        if decode_mismatches or score_mismatches:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

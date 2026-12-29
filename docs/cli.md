@@ -298,14 +298,19 @@ None identified in the existing Lisp files so far.
 The quantized base-row decoder and `KL(base || test)` path are implemented
 from `tools/imatrix/imatrix.cpp::kl_divergence`. The focused test and
 `test/random-cli-kl-base.py` use a C++ arithmetic oracle. The random corpus
-currently finds an exact binary32 mismatch and the item remains open: seed
+ran 1,000 cases over eight seeds on Emacs. All 1,000 decoded rows matched
+exactly; 52 KL score outputs differed. The item remains open: seed
 104729, case 2 (128 logits, scale `0.007572208996862173`, minimum
 `-496.24472045898438`) yields `2.3857124634087086` in the reference and
 `2.385712344199419` in Lisp. This is a one-term float difference; no
 tolerance was applied. The generator also covers tiny, medium, and large
 vocabularies, zero scales, threshold-adjacent base log probabilities, and
 several logit distributions. The source path still needs exact `expf`
-arithmetic parity before this function is accepted as reference-equal.
+arithmetic parity before this function is accepted as reference-equal. The
+NeLisp full 1,000-case run was stopped after it remained on the first seed
+for over two minutes. A seed-3 NeLisp smoke run over eight input shapes had
+zero decode mismatches and one score mismatch: case 4 returned
+`194.11364179919474` in the reference and `194.11364179174416` in Lisp.
 
 The quantized row layout is 8 bytes of little-endian scale/minimum followed
 by one little-endian u16 code per vocabulary entry. The implementation checks
