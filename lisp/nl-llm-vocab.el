@@ -1114,6 +1114,18 @@
         (push (substring text start i) out)))
     (nreverse out)))
 
+(defun nl-llm-vocab--whitespace-chunks (text)
+  "Split TEXT into `\\S+' runs and intervening whitespace runs."
+  (let ((i 0) (n (length text)) out)
+    (while (< i n)
+      (let* ((start i) (space (nl-llm-unicode-space-p (aref text i))))
+        (setq i (1+ i))
+        (while (and (< i n)
+                    (eq space (nl-llm-unicode-space-p (aref text i))))
+          (setq i (1+ i)))
+        (push (substring text start i) out)))
+    (nreverse out)))
+
 (defun nl-llm-vocab--laguna-chunks (text)
   "Split TEXT with Laguna's newline-merged Qwen2 callbacks."
   (let ((chunks (nl-llm-vocab--qwen-chunks text)) out)
@@ -1735,9 +1747,11 @@ When VIKING is non-nil, apply its final single-digit callback too."
         (nl-llm-vocab--rwkv v text)
     (if (equal (nl-llm-vocab-model v) "gemma4")
         (nl-llm-vocab--gemma4 v text)
-    (if (equal (nl-llm-vocab-pre v) "soprano")
+    (if (member (nl-llm-vocab-pre v) '("soprano" "whitespace"))
         (let (out)
-          (dolist (chunk (nl-llm-vocab--soprano-chunks text))
+          (dolist (chunk (if (equal (nl-llm-vocab-pre v) "soprano")
+                             (nl-llm-vocab--soprano-chunks text)
+                           (nl-llm-vocab--whitespace-chunks text)))
             (let ((ids (nl-llm-vocab--bpe v chunk)))
               (setq out (nconc out (or ids (list -1))))))
           out)

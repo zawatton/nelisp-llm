@@ -210,6 +210,10 @@ generated cases on both runtimes. Remaining failures are `edge-35`, `edge-40`,
 `random-7f00c0de-0039`, `random-4e454c495350-0040`,
 `random-00c0ffee-0042`, `random-5eed1234-0043`,
 `random-31415926-0045`, and `random-7f00c0de-0047`.
+The whitespace-only pre-tokenizer path is implemented but unverified: b13726's
+`llama-tokenize` aborts (SIGABRT) when the fixture generator changes the GPT-2
+vocab pre-type to `whitespace`, and `/tmp/llama-ref/src/models` has no
+`ggml-vocab-whitespace.gguf` to provide valid token pieces.
 Laguna's newline-merged Qwen2 path matches 120/127 generated cases on both
 runtimes. Remaining failures are `random-4e454c495350-0048`,
 `random-00b13726-0049`, `random-00c0ffee-0050`, `random-5eed1234-0051`,
