@@ -750,6 +750,23 @@
                               (progn (goto-char (point-min))
                                      (search-forward (if (string-match-p "auto-parser" fixture)
                                                          "assertions : 531" "assertions : 215") nil t))))))))))
+      (let* ((start (nl-llm-peg-sequence (nl-llm-peg-token-id 1)
+                                         (nl-llm-peg-literal "x")))
+             (parser (nl-llm-peg-trigger-rule-start
+                      "tool" start (nl-llm-peg-token-id 2)))
+             (path (expand-file-name "llama-b13726-token-trigger.gbnf" fixture-dir))
+             (expected (with-temp-buffer
+                         (insert-file-contents path)
+                         (buffer-string)))
+             (actual (nl-llm-peg-grammar parser t))
+             (rule-lines
+              (lambda (text)
+                (cl-remove-if-not
+                 (lambda (line)
+                   (string-match-p "\\`\\(?:root\\|tool-rest\\|trigger\\|trigger-01\\) ::=" line))
+                 (split-string text "\n" t)))))
+        (nl-llm-toolcall-test-check "PEG token trigger scanner matches b13726 GBNF"
+          (equal (funcall rule-lines expected) (funcall rule-lines actual))))
       (let ((path (expand-file-name "llama-b13726-peg-random.tsv" fixture-dir))
             (count 0) (mismatches 0) seed (examples nil))
         (when (file-readable-p path)

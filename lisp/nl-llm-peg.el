@@ -140,6 +140,32 @@ Define it with `nl-llm-peg-define-rule'."
       ((or 'tag 'atomic) (nl-llm-peg--literal-language (if (eq kind 'tag) (cdr args) args)))
       ('rule-ref (and (cdr args) (nl-llm-peg--literal-language (cdr args))))
       (_ nil))))
+
+(defun nl-llm-peg--grammar-token-ids (parser)
+  "Return token IDs reachable from PARSER in first-seen order."
+  (let (seen ids)
+    (cl-labels ((visit (node)
+                  (cond
+                   ((nl-llm-peg-parser-p node)
+                    (unless (memq node seen)
+                      (push node seen)
+                      (if (eq (nl-llm-peg-parser-kind node) 'token-id)
+                          (cl-pushnew (nl-llm-peg-parser-args node) ids :test #'eql)
+                        (visit (nl-llm-peg-parser-args node)))))
+                   ((consp node) (visit (car node)) (visit (cdr node))))))
+      (visit parser))
+    (nreverse ids)))
+
+(defun nl-llm-peg--grammar-trigger-rest (rule start)
+  "Return RULE's parser after its START parser, when structurally available."
+  (let ((body (cdr (nl-llm-peg-parser-args rule))))
+    (when (and (nl-llm-peg-parser-p body)
+               (eq (nl-llm-peg-parser-kind body) 'sequence)
+               (eq (car (nl-llm-peg-parser-args body)) start))
+      (let ((rest (cdr (nl-llm-peg-parser-args body))))
+        (cond ((null rest) (nl-llm-peg-eps))
+              ((null (cdr rest)) (car rest))
+              (t (apply #'nl-llm-peg-sequence rest)))))))
 (defun nl-llm-peg-trigger-words (parser)
   "Return literal START strings from trigger rules reachable from PARSER."
   (let ((seen nil) words)
@@ -344,6 +370,8 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
 (defun nl-llm-peg--grammar-definition (name body)
   "Return the GBNF definition for NAME and parser BODY."
   (cond
+   ((and (consp body) (eq (car body) :raw) (stringp (cdr body)))
+    (concat name " ::= " (cdr body) "\n"))
    ((and (consp body) (eq (car body) :until))
     (nl-llm-peg--grammar-until-definition name (cadr body)))
    (t (pcase body
@@ -354,6 +382,88 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
     ('json-array
      (concat name " ::= \"[\" ws (json-value (ws \",\" ws json-value)*)? ws \"]\"\n"))
     (_ (concat name " ::= " (nl-llm-peg--grammar-expression body) "\n"))))))
+
+(defun nl-llm-peg--grammar-start-patterns (parser)
+  "Return symbol sequences matched by scanner START PARSER, or nil.
+Symbols are character integers or (:token . ID) pairs."
+  (let ((kind (nl-llm-peg-parser-kind parser))
+        (args (nl-llm-peg-parser-args parser)))
+    (pcase kind
+      ('literal (list (string-to-list args)))
+      ('token-id (list (list (cons :token args))))
+      ('choice (delete-dups
+                (apply #'append (mapcar #'nl-llm-peg--grammar-start-patterns args))))
+      ('sequence
+       (let ((patterns (list nil)))
+         (dolist (child args)
+           (let ((parts (nl-llm-peg--grammar-start-patterns child)) (next nil))
+             (unless parts (setq patterns nil))
+             (dolist (prefix patterns)
+               (dolist (part parts) (push (append prefix part) next)))
+             (setq patterns (nreverse next))))
+         (delete-dups patterns)))
+      ('tag (nl-llm-peg--grammar-start-patterns (cdr args)))
+      ('atomic (nl-llm-peg--grammar-start-patterns args))
+      ('rule-ref (and (cdr args) (nl-llm-peg--grammar-start-patterns (cdr args))))
+      (_ nil))))
+
+(defun nl-llm-peg--grammar-scan-root (parser triggers names starts)
+  "Build the b13726 scanner for a token followed by one literal character."
+  (unless (= (length triggers) 1)
+    (error "Token scanner currently requires one trigger rule"))
+  (let* ((rule (car triggers))
+         (start (car starts))
+         (name (car names))
+         (pattern (car (nl-llm-peg--grammar-start-patterns start)))
+         (rest (nl-llm-peg--grammar-trigger-rest rule start)))
+    (unless (and (= (length pattern) 2)
+                 (consp (car pattern)) (eq (caar pattern) :token)
+                 (integerp (cadr pattern)) rest)
+      (error "Token scanner requires token-ID plus one literal character"))
+    (let* ((token-id (cdar pattern))
+           (character (cadr pattern))
+           (rest-name (concat name "-rest"))
+           (other-token-ids
+            (cl-remove-if (lambda (id) (= id token-id))
+                          (nl-llm-peg--grammar-token-ids parser)))
+           (fallback (concat "."
+                             (if other-token-ids
+                                 (concat " | " (mapconcat
+                                                  (lambda (id)
+                                                    (concat "<[" (number-to-string id) "]>"))
+                                                  other-token-ids " | "))
+                               ""))))
+      (push (cons rest-name rest) nl-llm-peg--grammar-definitions)
+      (nl-llm-peg--grammar-expression rest)
+      (setq nl-llm-peg--grammar-definitions
+            (cl-remove-if (lambda (definition) (member (car definition) names))
+                          nl-llm-peg--grammar-definitions))
+      (push (cons "trigger-01"
+                  (cons :raw
+                        (concat "| [" (char-to-string character) "] " rest-name
+                                " | <[" (number-to-string token-id) "]> trigger-01"
+                                " | ([^" (char-to-string character) "]"
+                                (if other-token-ids
+                                    (concat " | " (mapconcat
+                                                     (lambda (id)
+                                                       (concat "<[" (number-to-string id) "]>"))
+                                                     other-token-ids " | "))
+                                  "") ") trigger")))
+            nl-llm-peg--grammar-definitions)
+      (push (cons "trigger"
+                  (cons :raw (concat "| <[" (number-to-string token-id)
+                                     "]> trigger-01 | (" fallback ") trigger")))
+            nl-llm-peg--grammar-definitions)
+      (let ((rest-definition (assoc rest-name nl-llm-peg--grammar-definitions))
+            (scan-definition (assoc "trigger" nl-llm-peg--grammar-definitions))
+            (partial-definition (assoc "trigger-01" nl-llm-peg--grammar-definitions)))
+        (setq nl-llm-peg--grammar-definitions
+              (append (list rest-definition scan-definition partial-definition)
+                      (cl-remove-if
+                       (lambda (definition)
+                         (member (car definition) (list rest-name "trigger" "trigger-01")))
+                       nl-llm-peg--grammar-definitions))))
+      "trigger")))
 
 (defun nl-llm-peg--grammar-until-definition (name delimiter)
   "Return GBNF rules excluding DELIMITER or DELIMITERS as substrings."
@@ -414,18 +524,22 @@ plain GBNF cannot preserve that PEG behavior. LAZY uses trigger rules as root."
                               (nl-llm-peg--grammar-rule-name
                                (car (nl-llm-peg-parser-args rule)))) triggers))
              (starts (mapcar #'nl-llm-peg-parser-trigger triggers)))
-        (if (cl-some #'nl-llm-peg-parser-p starts)
-            (progn
-              (let* ((words (delete-dups
-                             (apply #'append (mapcar #'nl-llm-peg--literal-language starts))))
-                     (prefix (and words
-                                  (nl-llm-peg--grammar-expression
-                                   (nl-llm-peg-until-one-of words)))))
-                (setq root (if prefix
-                               (concat prefix " (" (mapconcat #'identity names " | ")
-                                       " | \"\")")
-                             (mapconcat #'identity names " | ")))))
-          (setq root (mapconcat #'identity names " | ")))))
+        (cond
+         ((cl-some (lambda (start)
+                     (nl-llm-peg--grammar-token-ids start)) starts)
+          (setq root (nl-llm-peg--grammar-scan-root
+                      parser triggers names starts)))
+         ((cl-some #'nl-llm-peg-parser-p starts)
+          (let* ((words (delete-dups
+                         (apply #'append (mapcar #'nl-llm-peg--literal-language starts))))
+                 (prefix (and words
+                              (nl-llm-peg--grammar-expression
+                               (nl-llm-peg-until-one-of words)))))
+            (setq root (if prefix
+                           (concat prefix " (" (mapconcat #'identity names " | ")
+                                   " | \"\")")
+                         (mapconcat #'identity names " | ")))))
+         (t (setq root (mapconcat #'identity names " | "))))))
     (while nl-llm-peg--grammar-definitions
       (let ((definition (pop nl-llm-peg--grammar-definitions)))
         (push (nl-llm-peg--grammar-definition (car definition) (cdr definition)) rules)))
