@@ -1452,6 +1452,15 @@
              (list :tools (list (list :name "pair" :parameters tuple-schema))
                    :tool-choice "pair")))
            (tuple-grammar (nl-llm-toolcall-grammar tuple-parser))
+           (optional-schema
+            '(:type "object" :required ("must")
+              :properties (:must (:type "string") :maybe (:type "integer"))))
+           (optional-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "optional" :parameters optional-schema))
+                   :tool-choice "optional")))
+           (optional-grammar (nl-llm-toolcall-grammar optional-parser))
            (count 0) (mismatches 0))
       (nl-llm-toolcall-test-check "Gemma required object and array grammar keeps nested fields"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" shape-grammar)
@@ -1476,6 +1485,11 @@
         (and (string-match-p "gemma4-required-0 ::=.*gemma4-value.*gemma4-value"
                              tuple-grammar)
              (not (string-match-p "gemma4-value\\*" tuple-grammar))))
+      (nl-llm-toolcall-test-check "Gemma optional property may be omitted before required property"
+        (and (string-match-p (regexp-quote "maybe:") optional-grammar)
+             (string-match-p (regexp-quote "must:") optional-grammar)
+             (string-match-p (regexp-quote "gemma4-required-0-rest-1") optional-grammar)
+             (string-match-p " | " optional-grammar)))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
         (goto-char (point-min))

@@ -1955,50 +1955,70 @@ markers remain in content until their call can be parsed."
                                          (funcall quote "]")))
                          rules)
                    (format "gemma4-required-%d" index))))
-              ((and (equal type "object") properties
-                    (cl-every (lambda (entry)
-                                (member (substring (symbol-name (car entry)) 1) required))
-                              (cl-loop for (key value) on properties by #'cddr
-                                       collect (cons key value)))
-                    (cl-every (lambda (entry)
-                                (string-match-p "\\`[A-Za-z_][A-Za-z0-9_]*\\'"
-                                                (substring (symbol-name (car entry)) 1)))
-                              (cl-loop for (key value) on properties by #'cddr
-                                       collect (cons key value))))
+              ((equal type "object")
                (let* ((name (format "gemma4-required-%d" serial))
                       (index serial))
                  (setq serial (1+ serial))
                  (let* ((fields
                          (cl-loop for (key child) on properties by #'cddr
-                                  collect (cons (substring (symbol-name key) 1)
-                                                (visit child))))
+                                  for property = (substring (symbol-name key) 1)
+                                  collect (list property (visit child)
+                                                (member property required))))
                         (fields (sort fields
                                       (lambda (left right)
                                         (string-lessp (downcase (car left))
                                                       (downcase (car right)))))))
-                   (push (format "%s ::= %s\n" name
-                                 (concat (funcall quote "{") " ws "
-                                         (mapconcat
-                                          (lambda (field)
-                                            (concat
-                                             "( "
-                                             (mapconcat quote
-                                                        (list (concat (car field) ":")
-                                                              (concat "<|\\\"|>" (car field)
-                                                                      "<|\\\"|>:")
-                                                              (concat "\\\"" (car field) "\\\":" )
-                                                              (concat "'" (car field) "':"))
-                                                        " | ")
-                                             " )"
-                                                    " ws " (cdr field)))
-                                          fields
-                                          (concat " ws " (funcall quote ",") " ws "))
-                                         (if (and additional (not (eq additional :false)))
-                                             (concat " (ws " (funcall quote ",")
-                                                     " ws gemma4-dict-kv)*") "")
-                                         " ws " (funcall quote "}")))
-                         rules))
-                 (format "gemma4-required-%d" index)))
+                   (if (null fields)
+                       (if (and additional (not (eq additional :false)))
+                           "gemma4-dict"
+                         (push (format "%s ::= %s\n" name
+                                       (concat (funcall quote "{") " ws "
+                                               (funcall quote "}"))) rules))
+                     (let* ((rest
+                             (and additional (not (eq additional :false))
+                                  (concat " (ws " (funcall quote ",")
+                                          " ws gemma4-dict-kv)*")))
+                            (first
+                             (and rest
+                                  (concat "( gemma4-dict-kv" rest " )?")))
+                            (position (1- (length fields)))
+                            (first-rule nil))
+                       (dolist (field (reverse fields))
+                         (let* ((property (car field))
+                                (value (cadr field))
+                                (required-p (caddr field))
+                                (key (mapconcat
+                                      quote
+                                      (list (concat property ":")
+                                            (concat "<|\\\"|>" property "<|\\\"|>:")
+                                            (concat "\\\"" property "\\\":")
+                                            (concat "'" property "':"))
+                                      " | "))
+                                (member-rule (concat "( " key " ) ws " value))
+                                (tail rest)
+                                (joined (if tail (concat member-rule " " tail)
+                                          member-rule))
+                                (first-next
+                                 (if required-p joined
+                                   (if first
+                                       (concat "( " joined " | " first " )")
+                                     (concat "( " joined " )?"))))
+                                (rest-next
+                                 (if required-p
+                                     (concat "(ws " (funcall quote ",")
+                                             " ws " member-rule ")" (or tail ""))
+                                   (concat "( (ws " (funcall quote ",") " ws "
+                                           member-rule " )? )" (or tail "")))))
+                           (if (> position 0)
+                               (let ((rest-name (format "%s-rest-%d" name position)))
+                                 (push (format "%s ::= %s\n" rest-name rest-next) rules)
+                                 (setq rest rest-name))
+                             (setq first-rule first-next))
+                           (setq first first-next position (1- position))))
+                       (push (format "%s ::= %s\n" name
+                                     (concat (funcall quote "{") " ws " first-rule
+                                             " ws " (funcall quote "}"))) rules)))
+                 (format "gemma4-required-%d" index))))
               ((and (equal type "array") items)
                (let* ((name (format "gemma4-required-%d" serial))
                       (index serial)
