@@ -1296,7 +1296,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('deepseek-dsml "<｜DSML｜function_calls>")
                       ('deepseek-dsml-v4 "<｜DSML｜tool_calls>")
                       ('deepseek-dsml-v41 "<｜DSML｜ calls>")
-                      ('gemma4 "<|tool_call>")
+                      ('gemma4 (regexp-quote "<|tool_call>"))
                       ('inkling "<|content_invoke_tool_json|>")
                       ('k2-horizon "<ifm|tool_calls>")
                       ('ling3 "<tool_call>")
@@ -1335,6 +1335,8 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                            (let ((json-start (string-match "\\[" text end)))
                              (and json-start
                                   (nl-llm-toolcall--find-end text json-start ?\[ ?\]))))
+                          ((eq format 'gemma4)
+                           (string-match (regexp-quote "<tool_call|>") text end))
                           ((eq format 'inkling)
                            (let ((json-start (string-match "{" text end)))
                              (and json-start
@@ -1468,6 +1470,19 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                    (setq search (+ end (length "<|end_message|>"))))
           (setq search (length text)))))
     (nl-llm-toolcall--remove-spans text (nreverse spans))))
+
+(defun nl-llm-toolcall--pending-marker-prefix (text markers)
+  "Return the length of TEXT's suffix that prefixes a member of MARKERS."
+  (let ((limit (min (length text)
+                    (apply #'max 0 (mapcar (lambda (marker) (1- (length marker))) markers))))
+        (found 0))
+    (while (and (> limit found) (= found 0))
+      (let ((suffix (substring text (- (length text) limit))))
+        (if (cl-some (lambda (marker)
+                       (string-prefix-p suffix marker)) markers)
+            (setq found limit)
+          (setq limit (1- limit)))))
+    found))
 
 (defun nl-llm-toolcall--reasoning (text)
   "Return (CONTENT REASONING) after extracting tag and channel markers."
@@ -1734,9 +1749,30 @@ markers remain in content until their call can be parsed."
                               text without-tools calls
                               (not (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none))
                               (nl-llm-toolcall-parser-thinking-enabled parser))))
+         (reasoning-markers '("<|channel>thought" "<channel|>" "<|tool_call>"
+                              "<think>" "</think>" "<｜DSML｜function_calls>"
+                              "<｜DSML｜tool_calls>" "<｜DSML｜ calls>"
+                              "<|inner_prefix|>" "<|inner_suffix|>"
+                              "<|content_thinking|>" "<|end_message|>"
+                              "[THINK]" "[/THINK]" "[TOOL_CALLS]"
+                              "<ifm|think>" "</ifm|think>" "<ifm|tool_calls>"
+                              "<ifm|think_fast>" "</ifm|think_fast>"
+                              "<ifm|think_faster>" "</ifm|think_faster>"
+                              "<analysis>" "</analysis>" "<｜DSML｜analysis>"
+                              "</｜DSML｜analysis>" "<｜DSML｜final>"
+                              "</｜DSML｜final>" "<｜DSML｜think>"
+                              "</｜DSML｜think>" "<｜DSML｜response>"
+                              "</｜DSML｜response>" "<|channel|>analysis<|message|>"
+                              "<|channel|>reasoning<|message|>" "<|START_TEXT|>"
+                              "<|END_TEXT|>" "<|channel|>final<|message|>" "<|end|>"))
+         (reasoning-text
+          (if partial
+              (let ((pending (nl-llm-toolcall--pending-marker-prefix without-tools reasoning-markers)))
+                (substring without-tools 0 (- (length without-tools) pending)))
+            without-tools))
          (reason (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
                      (list without-tools "")
-                   (nl-llm-toolcall--reasoning without-tools)))
+                   (nl-llm-toolcall--reasoning reasoning-text)))
          (reason (if kimi-content kimi-content reason))
          (reason (if ling3-content ling3-content reason))
          (reason (if (eq format 'olala)

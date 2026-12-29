@@ -1370,19 +1370,23 @@
     (let* ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
            (stream "<|channel>thoughtReason<|tool_call>call:get_time{nested:{x:[1,true,null]}, city:<|\"|>Paris<|\"|>}<tool_call|>")
            (old (list :content "" :reasoning "" :tool-calls nil))
-           (call-name "") (arguments "") (i 1))
+           (content "") (reasoning "") (call-name "") (arguments "") (i 1))
       (while (<= i (length stream))
         (let* ((current (nl-llm-toolcall-parse gemma (substring stream 0 i) (< i (length stream))))
                (delta (nl-llm-toolcall-delta old current))
                (calls (plist-get delta :tool-calls)))
+          (setq content (concat content (plist-get delta :content))
+                reasoning (concat reasoning (plist-get delta :reasoning)))
           (when calls
             (setq call-name (concat call-name (or (plist-get (car calls) :name) ""))
                   arguments (concat arguments (plist-get (car calls) :arguments))))
           (setq old current i (1+ i))))
       (let* ((final (nl-llm-toolcall-parse gemma stream nil))
              (call (car (plist-get final :tool-calls))))
-        (nl-llm-toolcall-test-check "Gemma 4 every-prefix argument deltas match final parse"
-          (and (equal call-name (plist-get call :name))
+        (nl-llm-toolcall-test-check "Gemma 4 every-prefix deltas match final parse"
+          (and (equal content (plist-get final :content))
+               (equal reasoning (plist-get final :reasoning))
+               (equal call-name (plist-get call :name))
                (equal (json-parse-string arguments :object-type 'plist :array-type 'list
                                          :null-object nil :false-object :false)
                       (plist-get call :arguments))))))
