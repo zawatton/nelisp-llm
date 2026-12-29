@@ -1001,6 +1001,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 
 (defun nl-llm-jinja--filter (value name arguments)
   "Apply filter NAME with evaluated ARGUMENTS to VALUE."
+  (when (and (stringp value)
+             (member name '("first" "last" "reverse" "sort" "min" "max"
+                            "unique" "select" "reject" "selectattr"
+                            "rejectattr" "sum" "items" "keys" "values"
+                            "list" "map" "dictsort")))
+    (signal 'error
+            (list (format "Unknown (built-in) filter '%s' for type String"
+                          name))))
   (let ((undefined-result
          (and (eq value nl-llm-jinja--missing)
               (nl-llm-jinja--undefined-filter name))))

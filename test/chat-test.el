@@ -81,7 +81,12 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "mixed-comparison" "array-subtraction" "integer-div-zero"
                 "integer-mod-zero" "strftime-zero" "strftime-nonstring"
                 "strftime-keyword" "wordcount" "tojson-count" "raise-object"
-                "default-count"))
+                "default-count" "first-string" "last-string"
+                "string-reverse" "string-sort" "string-min" "string-max"
+                "string-unique" "string-select" "string-reject"
+                "string-selectattr" "string-rejectattr" "string-sum"
+                "string-items" "string-keys" "string-values" "string-list"
+                "string-map" "string-dictsort"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))
