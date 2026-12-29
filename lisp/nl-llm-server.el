@@ -16,6 +16,8 @@
 (defvar nl-llm-server-api-key nil "Optional bearer API key.")
 (defvar nl-llm-server-metrics-enabled nil "Whether the metrics endpoint is enabled.")
 (defvar nl-llm-server-metrics-state nil "Cumulative server metrics and current scrape bucket.")
+(defvar nl-llm-server-prompt-cache nil "Bounded exact-prompt cache used by the deterministic backend.")
+(defvar nl-llm-server-prompt-cache-order nil "Oldest-first keys for bounded prompt cache eviction.")
 (defvar nl-llm-server-cors t "Whether CORS response headers are enabled.")
 (defvar nl-llm-server-cors-origins "*" "Allowed CORS origins, comma separated, or `localhost'.")
 (defvar nl-llm-server-cors-credentials t "Whether CORS credentials are allowed.")
@@ -355,20 +357,34 @@ This exercises the save file protocol without pretending to contain KV data."
 (defun nl-llm-server--generate (ids params callback)
   "Call the backend generator and update cumulative metrics for IDS."
   (nl-llm-server--metrics-ensure-state)
+  (unless (hash-table-p nl-llm-server-prompt-cache)
+    (setq nl-llm-server-prompt-cache (make-hash-table :test #'equal)))
   (let ((generated 0)
+        (cache-n (or (gethash ids nl-llm-server-prompt-cache) 0))
         result)
     (setq result
           (funcall (plist-get nl-llm-server-backend :generate) ids params
                    (lambda (id piece probabilities)
                      (cl-incf generated)
                      (funcall callback id piece probabilities))))
-    (let* ((prompt-n (length ids))
+    (setq result (plist-put result :cache-n cache-n))
+    (unless (gethash ids nl-llm-server-prompt-cache)
+      (let ((key (copy-sequence ids)))
+        (puthash key (length ids) nl-llm-server-prompt-cache)
+        (push key nl-llm-server-prompt-cache-order)
+        (when (> (length nl-llm-server-prompt-cache-order) 1024)
+          (let ((oldest (car (last nl-llm-server-prompt-cache-order))))
+            (remhash oldest nl-llm-server-prompt-cache)
+            (setq nl-llm-server-prompt-cache-order
+                  (butlast nl-llm-server-prompt-cache-order))))))
+    (let* ((prompt-n (- (length ids) cache-n))
            (predicted-n generated)
            (prompt-ms (or (plist-get result :prompt-ms) 0.0))
            (predicted-ms (or (plist-get result :predicted-ms) 0.0))
            (state nl-llm-server-metrics-state)
            (total-n (+ prompt-n predicted-n)))
       (puthash :prompt-tokens (+ (gethash :prompt-tokens state 0) prompt-n) state)
+      (puthash :prompt-cached (+ (gethash :prompt-cached state 0) cache-n) state)
       (puthash :predicted-tokens (+ (gethash :predicted-tokens state 0) predicted-n) state)
       (puthash :prompt-seconds (+ (gethash :prompt-seconds state 0.0) (/ prompt-ms 1000.0)) state)
       (puthash :predicted-seconds (+ (gethash :predicted-seconds state 0.0)
@@ -585,7 +601,9 @@ This exercises the save file protocol without pretending to contain KV data."
          (prompt-ms (or (plist-get result :prompt-ms) 0.0))
          (predicted-ms (or (plist-get result :predicted-ms) 0.0))
          (timings
-          (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+          (list :cache_n (or (plist-get result :cache-n) 0)
+                :prompt_n (- (length ids) (or (plist-get result :cache-n) 0))
+                :prompt_ms prompt-ms
                 :prompt_per_token_ms (if (> (length ids) 0)
                                          (/ prompt-ms (length ids)) 0.0)
                 :prompt_per_second (if (> prompt-ms 0)
@@ -807,7 +825,9 @@ This exercises the save file protocol without pretending to contain KV data."
                           :prompt_tokens_details (list :cached_tokens 0)))
              (prompt-ms (or (plist-get result :prompt-ms) 0.0))
              (predicted-ms (or (plist-get result :predicted-ms) 0.0))
-             (timings (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+             (timings (list :cache_n (or (plist-get result :cache-n) 0)
+                            :prompt_n (- (length ids) (or (plist-get result :cache-n) 0))
+                            :prompt_ms prompt-ms
                             :prompt_per_token_ms (if (> (length ids) 0)
                                                      (/ prompt-ms (length ids)) 0.0)
                             :prompt_per_second (if (> prompt-ms 0)
@@ -903,7 +923,9 @@ This exercises the save file protocol without pretending to contain KV data."
                 :generation_settings settings :prompt prompt :has_new_line nil
                 :truncated nil :stop_type (if (= n 0) "none" (if (equal stop-reason "stop") "eos" stop-reason))
                 :stopping_word "" :tokens_cached (length ids)
-                :timings (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+                :timings (list :cache_n (or (plist-get result :cache-n) 0)
+                               :prompt_n (- (length ids) (or (plist-get result :cache-n) 0))
+                               :prompt_ms prompt-ms
                                :prompt_per_token_ms (if (> (length ids) 0) (/ prompt-ms (length ids)) 0.0)
                                :prompt_per_second (if (> prompt-ms 0) (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
                                :predicted_n n :predicted_ms predicted-ms
@@ -962,11 +984,13 @@ This exercises the save file protocol without pretending to contain KV data."
           :content (if (string-empty-p text) []
                        (vector (list :type "text" :text text)))
           :stop_reason stop-reason :stop_sequence nil
-          :usage (list :cache_read_input_tokens 0
-                       :input_tokens (length ids) :output_tokens count)
+          :usage (list :cache_read_input_tokens (or (plist-get result :cache-n) 0)
+                       :input_tokens (- (length ids) (or (plist-get result :cache-n) 0))
+                       :output_tokens count)
           :timings (let ((prompt-ms (or (plist-get result :prompt-ms) 0.0))
                          (predicted-ms (or (plist-get result :predicted-ms) 0.0)))
-                     (list :cache_n 0 :prompt_n (length ids)
+                     (list :cache_n (or (plist-get result :cache-n) 0)
+                           :prompt_n (- (length ids) (or (plist-get result :cache-n) 0))
                            :prompt_ms prompt-ms
                            :prompt_per_token_ms (if (> (length ids) 0)
                                                     (/ prompt-ms (length ids)) 0.0)
@@ -1003,8 +1027,11 @@ This exercises the save file protocol without pretending to contain KV data."
                                         :role "assistant" :content []
                                         :model (plist-get info :id)
                                         :stop_reason :json-null :stop_sequence :json-null
-                                        :usage (list :cache_read_input_tokens 0
-                                                     :input_tokens (length ids)
+                                        :usage (list :cache_read_input_tokens
+                                                     (or (plist-get result :cache-n) 0)
+                                                     :input_tokens
+                                                     (- (length ids)
+                                                        (or (plist-get result :cache-n) 0))
                                                      :output_tokens 0)))) frames)
       (push (event "content_block_start"
                    (list :type "content_block_start" :index 0
@@ -1022,7 +1049,9 @@ This exercises the save file protocol without pretending to contain KV data."
                      (list :type "message_delta"
                            :delta (list :stop_reason stop :stop_sequence :json-null)
                            :usage (list :output_tokens n)
-                           :timings (list :cache_n 0 :prompt_n (length ids)
+                           :timings (list :cache_n (or (plist-get result :cache-n) 0)
+                                          :prompt_n (- (length ids)
+                                                       (or (plist-get result :cache-n) 0))
                                           :prompt_ms prompt-ms
                                           :prompt_per_token_ms
                                           (if (> (length ids) 0)
@@ -1070,7 +1099,9 @@ This exercises the save file protocol without pretending to contain KV data."
          (predicted-ms (or (plist-get result :predicted-ms) 0.0))
          (finish (if (equal (plist-get result :stop-reason) "stop") "stop" "length"))
          (timings
-          (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+          (list :cache_n (or (plist-get result :cache-n) 0)
+                :prompt_n (- (length ids) (or (plist-get result :cache-n) 0))
+                :prompt_ms prompt-ms
                 :prompt_per_token_ms (if (> (length ids) 0)
                                          (/ prompt-ms (length ids)) 0.0)
                 :prompt_per_second (if (> prompt-ms 0)
@@ -1130,7 +1161,9 @@ This exercises the save file protocol without pretending to contain KV data."
       (let* ((prompt-ms (or (plist-get result :prompt-ms) 0.0))
              (predicted-ms (or (plist-get result :predicted-ms) 0.0))
              (finish (if (equal (plist-get result :stop-reason) "stop") "stop" "length"))
-             (timings (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+             (timings (list :cache_n (or (plist-get result :cache-n) 0)
+                            :prompt_n (- (length ids) (or (plist-get result :cache-n) 0))
+                            :prompt_ms prompt-ms
                             :prompt_per_token_ms (if (> (length ids) 0)
                                                      (/ prompt-ms (length ids)) 0.0)
                             :prompt_per_second (if (> prompt-ms 0)
@@ -1788,7 +1821,9 @@ When SOCKET-PATH is non-nil, listen on that local socket instead."
   (interactive "P")
   (setq nl-llm-server-backend (or backend nl-llm-server-backend (nl-llm-server-test-backend))
         nl-llm-server-start-time (float-time)
-        nl-llm-server-metrics-state (make-hash-table :test #'eq))
+        nl-llm-server-metrics-state (make-hash-table :test #'eq)
+        nl-llm-server-prompt-cache (make-hash-table :test #'equal)
+        nl-llm-server-prompt-cache-order nil)
   (setq nl-llm-server-socket-path socket-path)
   (setq nl-llm-server-process
         (if socket-path

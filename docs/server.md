@@ -225,10 +225,13 @@ enabled metrics response uses the b13726 Prometheus names and help strings,
 tracks prompt and generated token totals plus decode steps through the shared
 backend callback, uses the reference content type, and includes
 `Process-Start-Time-Unix`. A backend can override `:metrics` for model-specific
-cache and slot data. `test_metrics_prometheus_format` passes against the
-deterministic backend. Prompt cache reuse remains unsupported: the named
-reference failure is `test_metrics_prompt_processed_and_cached`, whose second
-identical prompt expects cached tokens and a nonzero cache counter.
+cache and slot data. The deterministic backend tracks exact repeated prompts in
+a bounded 1,024-entry cache. `test_metrics_prometheus_format` and
+`test_metrics_prompt_processed_and_cached` pass. Prefix reuse and actual KV
+cache metrics still require the model backend. The remaining named metrics
+failure is `test_metrics_generation_rate_excludes_first_token`: its second
+request requires 16 generated tokens, while the deterministic backend emits at
+most two.
 
 CORS preflight responses now follow b13726's wildcard, credentials, and
 comma-separated origin-list rules. Ordinary requests also apply the reference
@@ -256,6 +259,7 @@ cases passed:
 - `unit/test_security.py::test_openai_library_correct_api_key` (legacy `/chat/completions` alias)
 - `unit/test_metrics.py::test_metrics_disabled` (disabled metrics error)
 - `unit/test_metrics.py::test_metrics_prometheus_format` (enabled Prometheus names, types, and help)
+- `unit/test_metrics.py::test_metrics_prompt_processed_and_cached` (identical-prompt cache hit)
 - `unit/test_security.py::test_cors_options` (all nine preflight cases)
 - `unit/test_security.py::test_cors_origins_defaults_to_localhost` (tools and MCP proxy)
 - CORS, simple-request, same-origin navigation, and DNS-rebinding cases (36 passed)
