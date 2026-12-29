@@ -41,6 +41,8 @@ for negative and out-of-vocabulary token IDs. The disabled `/props` update and
 `/rerank` errors match the reference. Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.
+The deterministic backend batches string prompts and detokenizes numeric token
+arrays before calling its embedding hook.
 `/apply-template` and `/v1/messages/count_tokens` match the test model
 conversation template and token count. `/infill` returns the exact b13726
 unsupported-model error
@@ -162,7 +164,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 51 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 52 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

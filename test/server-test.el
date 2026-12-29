@@ -659,6 +659,28 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
+(ert-deftest nl-llm-server-embeddings-batches-and-token-prompts ()
+  (let* ((backend (plist-put (nl-llm-server-test-backend)
+                             :embeddings-enabled t))
+         (embed (plist-get backend :embed))
+         seen
+         (nl-llm-server-backend
+          (plist-put backend :embed
+                     (lambda (prompt)
+                       (push prompt seen)
+                       (funcall embed prompt)))))
+    (let ((route (nl-llm-server--route "POST" "/v1/embeddings"
+                                       '(:input ("alpha" "beta")) nil)))
+      (should (= (car route) 200))
+      (should (= (length (plist-get (cadr route) :data)) 2))
+      (should (equal (nreverse seen) '("alpha" "beta"))))
+    (setq seen nil)
+    (let ((route (nl-llm-server--route "POST" "/embeddings"
+                                       '(:input (1 2)) nil)))
+      (should (= (car route) 200))
+      (should (= (length seen) 1))
+      (should (equal (car seen) "12")))))
+
 (ert-deftest nl-llm-server-reference-completion-options-zero-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-completion-options-zero.json"
                                          nl-llm-server-test--directory))

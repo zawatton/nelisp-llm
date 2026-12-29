@@ -346,6 +346,35 @@ This exercises the save file protocol without pretending to contain KV data."
   "Return non-nil when INPUT has a supported top-level embedding shape."
   (nl-llm-server--embedding-subprompt-valid-p input))
 
+(defun nl-llm-server--embedding-text (prompt)
+  "Convert a validated embedding PROMPT into backend text."
+  (cond
+   ((stringp prompt) prompt)
+   ((nl-llm-server--json-object-p prompt)
+    (cond ((plist-member prompt :prompt_string)
+           (nl-llm-server--embedding-text (plist-get prompt :prompt_string)))
+          ((stringp (plist-get prompt :content)) (plist-get prompt :content))
+          ((listp (plist-get prompt :content))
+           (mapconcat (lambda (part) (or (plist-get part :text) ""))
+                      (plist-get prompt :content) ""))
+          (t "")))
+   ((listp prompt)
+    (if (cl-some #'numberp prompt)
+        (mapconcat (lambda (part)
+                     (if (numberp part)
+                         (funcall (plist-get nl-llm-server-backend :detokenize)
+                                  (list (nl-llm-server--token-id part)))
+                       part)) prompt "")
+      (mapconcat #'nl-llm-server--embedding-text prompt "")))
+   (t "")))
+
+(defun nl-llm-server--embedding-items (input)
+  "Return one or more backend prompts represented by INPUT."
+  (if (and (listp input) (not (nl-llm-server--json-object-p input))
+           (not (cl-some #'numberp input)))
+      input
+    (list input)))
+
 (defun nl-llm-server--query-value (query name)
   "Return parameter NAME from QUERY, or nil when it is absent."
   (when query
@@ -994,11 +1023,16 @@ This exercises the save file protocol without pretending to contain KV data."
           (list 501 (list :error (list :code 501
                                        :message "This server does not support embeddings. Start it with `--embeddings`"
                                        :type "not_supported_error")) nil)
-        (let* ((input (or (plist-get body :content) (plist-get body :input) ""))
-               (items (if (listp input) input (list input)))
-               (data (vconcat (cl-loop for text in items for index from 0
+        (let* ((input (if (plist-member body :input)
+                          (plist-get body :input)
+                        (or (plist-get body :content) "")))
+               (items (nl-llm-server--embedding-items input))
+               (data (vconcat (cl-loop for prompt in items for index from 0
                                        collect (list :object "embedding" :index index
-                                                     :embedding (funcall (plist-get nl-llm-server-backend :embed) text))))))
+                                                     :embedding
+                                                     (funcall
+                                                      (plist-get nl-llm-server-backend :embed)
+                                                      (nl-llm-server--embedding-text prompt)))))))
           (list 200 (if (equal path "/embeddings") (list :embedding (plist-get (aref data 0) :embedding))
                       (list :object "list" :data data :model "test-model"
                             :usage (list :prompt_tokens 0 :total_tokens 0))) nil))))
