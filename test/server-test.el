@@ -75,6 +75,13 @@
     (should (equal (nth 0 request) "POST"))
     (should (equal (nth 4 request) "ok"))))
 
+(ert-deftest nl-llm-server-http-invalid-framing ()
+  (dolist (wire '("POST / HTTP/1.1\r\nContent-Length: nope\r\n\r\n"
+                  "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n"
+                  "POST / HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n"
+                  "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nZZ\r\n"))
+    (should-error (nl-llm-http-parse wire) :type 'nl-llm-http-error)))
+
 (ert-deftest nl-llm-server-http-malformed-request-closes-connection ()
   (let* ((fixture-path (expand-file-name "fixtures/server-malformed-http.json"
                                          nl-llm-server-test--directory))

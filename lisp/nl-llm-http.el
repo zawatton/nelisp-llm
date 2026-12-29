@@ -35,19 +35,24 @@ or signal `nl-llm-http-error' for malformed or oversized requests."
         (setq headers (nreverse headers))
         (let* ((transfer (nl-llm-http--header-value headers "transfer-encoding"))
                (length-text (nl-llm-http--header-value headers "content-length"))
-               (size (string-to-number (or length-text "0")))
-               (decoded (if (and transfer (string-match-p "chunked" transfer))
-                            (nl-llm-http--decode-chunks buffer body-start)
-                          (when (<= (+ body-start size) (length buffer))
-                            (cons (substring buffer body-start (+ body-start size))
-                                  (+ body-start size))))))
+               (size (string-to-number (or length-text "0"))))
+          (when (and length-text
+                     (not (string-match-p "\\`[0-9]+\\'" length-text)))
+            (signal 'nl-llm-http-error '("invalid content length")))
+          (when (and transfer (not (string-match-p "chunked" transfer)))
+            (signal 'nl-llm-http-error '("unsupported transfer encoding")))
           (when (and transfer length-text)
             (signal 'nl-llm-http-error '("both transfer-encoding and content-length")))
           (when (> size nl-llm-http-body-limit)
             (signal 'nl-llm-http-error '("body too large")))
-          (when decoded
-            (list (nth 0 parts) (nth 1 parts) (nth 2 parts) headers
-                  (car decoded) (cdr decoded))))))))
+          (let ((decoded (if (and transfer (string-match-p "chunked" transfer))
+                             (nl-llm-http--decode-chunks buffer body-start)
+                           (when (<= (+ body-start size) (length buffer))
+                             (cons (substring buffer body-start (+ body-start size))
+                                   (+ body-start size))))))
+            (when decoded
+              (list (nth 0 parts) (nth 1 parts) (nth 2 parts) headers
+                    (car decoded) (cdr decoded)))))))))
 
 (defun nl-llm-http--decode-chunks (buffer start)
   "Decode chunked body in BUFFER from START; return (BODY . END) when complete."
@@ -56,9 +61,11 @@ or signal `nl-llm-http-error' for malformed or oversized requests."
     (while (and (not done) (< cursor (length buffer)))
       (let ((line-end (string-match "\r?\n" buffer cursor)))
         (when line-end
-          (let* ((count (string-to-number
-                         (car (split-string (substring buffer cursor line-end) ";")) 16))
+          (let* ((chunk-size (car (split-string (substring buffer cursor line-end) ";")))
+                 (count (string-to-number chunk-size 16))
                  (data-start (match-end 0)))
+            (unless (string-match-p "\\`[[:xdigit:]]+\\'" chunk-size)
+              (signal 'nl-llm-http-error '("invalid chunk size")))
             (if (= count 0)
                 (let* ((empty-start (string-match "\r?\n" buffer data-start))
                        (empty-end (and empty-start (match-end 0)))
