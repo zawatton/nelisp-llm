@@ -488,8 +488,8 @@ ROOT selects the start rule and defaults to `root'."
   "Create an immutable grammar position."
   (vector rule alt index))
 
-(defun nl-llm-grammar--advance (grammar stack)
-  "Expand references at the top of STACK and return terminal stacks."
+(defun nl-llm-grammar--advance (grammar stack &optional next-char)
+  "Expand STACK to terminal stacks, optionally retaining only NEXT-CHAR matches."
   (let ((todo (list stack)) (seen (make-hash-table :test 'equal)) result)
     (while todo
       (let* ((candidate (pop todo))
@@ -497,7 +497,7 @@ ROOT selects the start rule and defaults to `root'."
         (unless (gethash key seen)
           (puthash key t seen)
           (if (null candidate)
-              (push nil result)
+              (unless next-char (push nil result))
             (let* ((position (car (last candidate)))
                    (rule (aref (nl-llm-grammar--grammar-rules grammar)
                                (aref position 0)))
@@ -523,7 +523,9 @@ ROOT selects the start rule and defaults to `root'."
                                                 (cadr symbol) alt-index 0)))
                                suffix)))
                         (push next-stack todo))))
-                (push candidate result)))))))
+                (when (or (null next-char)
+                          (nl-llm-grammar--matches-char-p symbol next-char))
+                  (push candidate result))))))))
     (nreverse result)))
 
 (defun nl-llm-grammar--matches-char-p (symbol char)
@@ -596,7 +598,7 @@ ROOT selects the start rule and defaults to `root'."
                  ranges))))
             (_ nil)))))))
 
-(defun nl-llm-grammar--stack-accepts-char (grammar stack char)
+(defun nl-llm-grammar--stack-accepts-char (grammar stack char &optional next-char)
   "Advance GRAMMAR STACK after consuming CHAR, or return nil."
   (if (null stack)
       nil
@@ -614,7 +616,7 @@ ROOT selects the start rule and defaults to `root'."
                                               (aref position 0) (aref position 1)
                                               next-index)))
                              base)))
-          (nl-llm-grammar--advance grammar next-stack))))))
+          (nl-llm-grammar--advance grammar next-stack next-char))))))
 
 (defun nl-llm-grammar--matches-token-p (symbol token)
   "Return non-nil when token terminal SYMBOL accepts TOKEN."
@@ -969,16 +971,19 @@ Signal an error for malformed UTF-8."
          (pending (or (cdr decoded) ""))
          (grammar (nl-llm-grammar--state-grammar state))
          (stacks (nl-llm-grammar--state-stacks state)))
-    (dolist (char chars)
-      (let ((next nil) (seen (make-hash-table :test 'equal)))
+    (let ((remaining chars))
+      (while remaining
+       (let ((char (pop remaining)) (next-char (car remaining))
+             (next nil) (seen (make-hash-table :test 'equal)))
         (dolist (stack stacks)
           (dolist (candidate
-                   (nl-llm-grammar--stack-accepts-char grammar stack char))
+                   (nl-llm-grammar--stack-accepts-char
+                    grammar stack char next-char))
             (unless (gethash candidate seen)
               (puthash candidate t seen)
               (push candidate next))))
         (unless next (error "Piece is not accepted by grammar"))
-        (setq stacks (nreverse next))))
+        (setq stacks (nreverse next)))))
     (nl-llm-grammar--make-state
      :grammar grammar :stacks stacks :pending pending
      :first-bytes (nl-llm-grammar--first-byte-map grammar stacks))))
