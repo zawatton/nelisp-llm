@@ -84,13 +84,15 @@ applied by this entry point.
 
 The :logits path accepts rows as vectors/lists or packed little-endian f32
 strings. It implements stable log-softmax, perplexity, continuation likelihood,
-multiple choice, HellaSwag and WinoGrande wrappers, and KL(base || test).
+multiple choice, HellaSwag and WinoGrande mean-token likelihood selection, and
+KL(base || test).
 Benchmark helpers expand parameter dimensions, run repeated completions, and
 serialize generic result plists as md, csv, json, jsonl, or sql. These paths have
 deterministic numeric tests; they do not yet match all reference output lines.
 
 Item 4 remains partial. Failing cases are the reference's exact HellaSwag and
-WinoGrande dataset readers and task sampling, multiple-choice input format,
+WinoGrande dataset readers and task sampling, WinoGrande context-prefix token
+handling, multiple-choice input format,
 quantized base-log-prob KL path and summary statistics, llama-perplexity output
 lines, llama-bench's full parameter matrix and exact formatter schemas, and
 batched-bench's concurrent sequence execution. Current benchmark generation

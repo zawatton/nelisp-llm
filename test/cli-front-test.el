@@ -250,6 +250,18 @@
                            (= (nl-llm-cli--f32-le-at (unibyte-string 0 0 128 63) 0)
                               1.0)))
 
+(let* ((backend (nl-llm-cli-front--logit-backend))
+       (raw (nl-llm-cli-multiple-choice backend "a" '("b" "aab") 1))
+       (hellaswag (nl-llm-cli-hellaswag backend "a" '("b" "aab") 1))
+       (winogrande (nl-llm-cli-winogrande backend "a" '("b" "aab") 1)))
+  (nl-llm-cli-front--check "normalized choice score changes winner"
+                           (and (= (plist-get raw :selected) 0)
+                                (= (plist-get hellaswag :selected) 1)
+                                (= (plist-get winogrande :selected) 1)
+                                (numberp (plist-get
+                                          (cadr (plist-get hellaswag :scores))
+                                          :selection-score)))))
+
 (let* ((matrix (nl-llm-cli-bench-matrix '(:threads (1 2) :ctx-size (64 128))))
        (rows '((:model "tiny" :tokens 2) (:model "wide" :tokens 3))))
   (nl-llm-cli-front--check "benchmark parameter Cartesian product"
@@ -505,4 +517,4 @@
                                       nil)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=44 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=45 failures=%d\n" nl-llm-cli-front--failures))

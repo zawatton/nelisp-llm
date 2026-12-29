@@ -347,28 +347,32 @@ token i+1, matching `tools/perplexity/perplexity.cpp'."
                               (aref rows position) (aref ids (1+ position)))))))
     (list :log-likelihood score :tokens (length continuation-ids))))
 
-(defun nl-llm-cli-multiple-choice (backend prompt choices answer)
-  "Score CHOICES after PROMPT and return selected index and correctness."
+(defun nl-llm-cli-multiple-choice (backend prompt choices answer &optional normalize)
+  "Score CHOICES after PROMPT and return selected index and correctness.
+When NORMALIZE is non-nil, select by mean log likelihood per token."
   (let ((scores nil) (index 0) (best-index nil) (best-score nil))
     (dolist (choice choices)
       (let* ((score (nl-llm-cli-score-continuation backend prompt choice))
-             (value (plist-get score :log-likelihood)))
-        (push score scores)
-        (when (or (null best-score) (> value best-score))
-          (setq best-score value best-index index))
+             (value (plist-get score :log-likelihood))
+             (selection-score (if normalize
+                                  (/ value (plist-get score :tokens))
+                                value)))
+        (push (append score (list :selection-score selection-score)) scores)
+        (when (or (null best-score) (> selection-score best-score))
+          (setq best-score selection-score best-index index))
         (setq index (1+ index))))
     (list :selected best-index :correct (equal best-index answer)
           :scores (nreverse scores))))
 
 (defun nl-llm-cli-hellaswag (backend prompt endings answer)
-  "Score HellaSwag ENDINGS using the reference continuation likelihood rule."
+  "Score HellaSwag ENDINGS by reference mean log likelihood per token."
   (append (list :task 'hellaswag)
-          (nl-llm-cli-multiple-choice backend prompt endings answer)))
+          (nl-llm-cli-multiple-choice backend prompt endings answer t)))
 
 (defun nl-llm-cli-winogrande (backend prompt choices answer)
-  "Score WinoGrande CHOICES using continuation likelihood."
+  "Score WinoGrande CHOICES by reference mean log likelihood per token."
   (append (list :task 'winogrande)
-          (nl-llm-cli-multiple-choice backend prompt choices answer)))
+          (nl-llm-cli-multiple-choice backend prompt choices answer t)))
 
 (defun nl-llm-cli-kl-divergence (base-row test-row)
   "Return KL(base || test) for two logit rows."
