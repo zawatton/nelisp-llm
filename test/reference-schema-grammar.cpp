@@ -20,6 +20,7 @@ int main() {
         {"enum-string", R"({"enum":["ready","wait"]})"},
         {"type-string", R"({"type":"string"})"},
         {"type-number", R"({"type":"number"})"},
+        {"type-integer", R"({"type":"integer"})"},
         {"type-boolean", R"({"type":"boolean"})"},
         {"type-null", R"({"type":"null"})"},
         {"type-object", R"({"type":"object"})"},

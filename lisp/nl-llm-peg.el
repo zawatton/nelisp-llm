@@ -616,7 +616,18 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                                            (if (< max-length 0) "" max-length))))))
                    (concat (nl-llm-peg--grammar-quote "\"") " " repeat " "
                            (nl-llm-peg--grammar-quote "\""))))
-                ((member type '("string" "number" "boolean" "null" "array"))
+                ((member type '("string" "number" "integer" "boolean" "null" "array"))
+                 (when (equal type "integer")
+                   (unless (member "integral-part" nl-llm-peg--grammar-seen)
+                     (push "integral-part" nl-llm-peg--grammar-seen)
+                     (push (cons "integral-part"
+                                 (cons :raw "[0] | [1-9] [0-9]{0,15}"))
+                           nl-llm-peg--grammar-definitions))
+                   (unless (member "integer" nl-llm-peg--grammar-seen)
+                     (push "integer" nl-llm-peg--grammar-seen)
+                     (push (cons "integer"
+                                 (cons :raw "(\"-\"? integral-part)"))
+                           nl-llm-peg--grammar-definitions)))
                  type)
                 (t child))))
          (cond
@@ -627,7 +638,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
              (push (cons name (cons :raw expression))
                    nl-llm-peg--grammar-definitions)
              name))
-          ((member type '("string" "number" "boolean" "null" "array"))
+          ((member type '("string" "number" "integer" "boolean" "null" "array"))
            type)
           (t child))))
       ('rule-ref

@@ -141,6 +141,7 @@
                  ("enum-string" . (:enum ("ready" "wait")))
                  ("type-string" . (:type "string"))
                  ("type-number" . (:type "number"))
+                 ("type-integer" . (:type "integer"))
                  ("type-boolean" . (:type "boolean"))
                  ("type-null" . (:type "null"))
                  ("type-object" . (:type "object"))
@@ -189,16 +190,28 @@
                (actual-rules
                 (cl-remove-if-not (lambda (rule)
                                     (string-match-p schema-rule-regexp rule))
+                                  (split-string actual "\n" t)))
+               (reference-integer-rules
+                (cl-remove-if-not (lambda (rule)
+                                    (string-match-p "^\\(?:integer\\|integral-part\\) ::= "
+                                                    rule))
+                                  (split-string reference "\n" t)))
+               (actual-integer-rules
+                (cl-remove-if-not (lambda (rule)
+                                    (string-match-p "^\\(?:integer\\|integral-part\\) ::= "
+                                                    rule))
                                   (split-string actual "\n" t))))
           (setq count (1+ count))
           (unless (and schema reference-line (equal reference-line actual-line)
-                       (equal reference-rules actual-rules))
+                       (equal reference-rules actual-rules)
+                       (or (not (equal (plist-get schema :type) "integer"))
+                           (equal reference-integer-rules actual-integer-rules)))
             (setq mismatches (1+ mismatches))
             (princ (format "schema GBNF mismatch %s: %s / %s\n%S / %S\n"
                            (car fields) reference-line actual-line
                            reference-rules actual-rules))))
         (forward-line 1))
-      (and (= count 21) (= mismatches 0)))))
+    (and (= count 22) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -707,7 +720,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (21 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (22 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
