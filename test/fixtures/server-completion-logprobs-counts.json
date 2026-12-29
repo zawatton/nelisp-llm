@@ -1,0 +1,18 @@
+{
+  "cases": [
+    {
+      "requested": 1.5,
+      "status": 200,
+      "top_counts": [
+        1
+      ]
+    },
+    {
+      "requested": 2.9,
+      "status": 200,
+      "top_counts": [
+        2
+      ]
+    }
+  ]
+}

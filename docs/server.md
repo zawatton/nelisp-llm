@@ -157,6 +157,9 @@ completion responses convert these to UTF-8 byte arrays and log probabilities.
 `/v1/completions` also matches b13726's `logprobs` type errors for string,
 array, and object values; numeric and boolean values remain accepted. The
 fixture is captured by `test/generate-server-completion-logprobs-types.py`.
+Fractional numeric values are truncated before limiting top candidates (1.5
+produces one top candidate and 2.9 produces two), verified by
+`test/generate-server-completion-logprobs-counts.py`.
 Non-streaming OpenAI responses also include reference-shaped fingerprint,
 timing, and prompt cache detail fields; the deterministic test checks their
 presence and zero cache count.
