@@ -222,6 +222,17 @@ CONFIG is the decoded tokenizer_config.json object.  Return VOCAB."
   (let ((nested (and (hash-table-p entry) (gethash "Sequence" entry))))
     (and (hash-table-p nested) (gethash "id" nested))))
 
+(defun nl-llm-convert-token-look-special-p (token)
+  "Apply b13726 `ModelBase.does_token_look_special' to UTF-8 TOKEN bytes.
+TOKEN may be a multibyte string or an unibyte UTF-8 string."
+  (let ((text (if (multibyte-string-p token)
+                  token
+                (decode-coding-string token 'utf-8))))
+    (or (member text '("<pad>" "<mask>" "<2mass>" "[@BOS@]"))
+        (and (string-prefix-p "<|" text) (string-suffix-p "|>" text))
+        (and (string-prefix-p "<｜" text) (string-suffix-p "｜>" text))
+        (and (string-prefix-p "<unused" text) (string-suffix-p ">" text)))))
+
 (defun nl-llm-convert-special-vocab-apply-template-processing (vocab processor config)
   "Apply b13726 TemplateProcessing's simple BOS/SEP/EOS inference."
   (let* ((single (or (gethash "single" processor) nil))

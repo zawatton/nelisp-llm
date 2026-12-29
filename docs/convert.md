@@ -22,6 +22,7 @@ repository. The model registration inventory is generated separately in
   architecture hparams, RoPE scaling, expert settings, and no-RoPE patterns;
 * b13726 text and mmproj architecture-to-conversion-module registration maps;
 * `ModelBase.add_prefix_to_filename` with pathlib stem and suffix behavior;
+* `TextModel.does_token_look_special` over string and UTF-8 byte inputs;
 * `SpecialVocab._set_special_token`, including Python bool-as-int and range
   behavior, `SpecialVocab._try_load_from_config_json` root / `text_config`
   fallback, recursive tokenizer normalizer / pre-tokenizer metadata parsing,
@@ -54,7 +55,7 @@ safetensors index, order, dtype, shape, and byte-stream cases, 1,148 special
 token ID cases, 1,043 normalizer / pre-tokenizer cases, and 1,038 config token
 loading cases, 1,033 `merges.txt` parser cases, and 1,044 tokenizer JSON merge
 cases, 1,033 tokenizer-config metadata cases, and 1,033 chat-template precedence
-cases, and 1,034 post-processor cases.
+cases, 1,034 post-processor cases, and 1,128 special-token shape cases.
 
 ## Not implemented yet
 
