@@ -140,6 +140,11 @@ The expanded GPT-2 corpus matches all 127 fixture inputs. The SPM tokenizer
 also matches all 127 inputs, including CR, LF, and CRLF cases from the seeded
 control-character shapes.
 
+I also generated 1,000 additional SPM inputs from b13726 `llama-tokenize`
+using all eight printed seeds and all eight generator shapes (1,063 inputs
+with the 63 edge cases). Both Emacs and NeLisp matched every reference ID
+vector. The temporary 469,461-byte corpus was kept under `/tmp`, not checked in.
+
 For the required larger random probe, the generator accepts a fourth argument
 for the random case count. I ran 1,000 cases across the eight seeds listed in
 the generated fixture header and all eight input shapes, for 1,063 total
