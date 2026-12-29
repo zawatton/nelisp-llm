@@ -484,6 +484,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "q5_1")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q5-1-reference floats)))
+    (when (string= name "q2_0")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-q2-0-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -816,6 +819,34 @@ Decodes implemented scalar and block GGML types to a float vector."
                     (logior (logand q0 15) (ash (logand q1 15) 4)))))
           (dotimes (j 4)
             (aset result (+ dst 4 j) (logand (ash qh (* -8 j)) 255))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-q2-0-reference (floats)
+  "Encode FLOATS as Q2_0 blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 64) 18) 0)))
+    (unless (= (% count 64) 0)
+      (error "Q2_0 input length must be a multiple of 64"))
+    (dotimes (block (/ count 64))
+      (let ((src (* block 64)) (dst (* block 18)) (amax 0.0))
+        (dotimes (j 64) (setq amax (max amax (abs (aref floats (+ src j))))))
+        (let* ((d-bits (nl-llm-ggml--float-to-f32-bits amax))
+               (half (nl-llm-ggml--f32-bits-to-half d-bits))
+               (inverse (if (= amax 0.0) 0.0
+                          (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--float-to-f32-bits (/ 1.0 amax)) 8 23 127))))
+          (aset result dst (logand half 255))
+          (aset result (1+ dst) (ash half -8))
+          (dotimes (j 64)
+            (let* ((w (nl-llm-ggml--ieee-to-float
+                       (nl-llm-ggml--float-to-f32-bits
+                        (* (aref floats (+ src j)) inverse)) 8 23 127))
+                   (q0 (if (< w 0.0) (ceiling (- w 0.5)) (floor (+ w 0.5))))
+                   (q (max 0 (min 3 (1+ q0))))
+                   (offset (+ dst 2 (/ j 4)))
+                   (shift (* (% j 4) 2)))
+              (aset result offset
+                    (logior (aref result offset) (ash q shift))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
