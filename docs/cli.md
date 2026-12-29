@@ -101,7 +101,9 @@ benchmark integer-list handler now follows the reference
 of 1,000 random cases each produced zero integer-list diagnostic
 differences on Emacs and NeLisp. Ten further seeds of 1,000 cases each had zero
 empty `--override-kv` diagnostic differences on both runtimes. The same seed
-set had zero `--seed` diagnostic differences. Other diagnostic families remain.
+set had zero `--seed` diagnostic differences. The ten-seed, all-tool
+diagnostic matrix above covers the broader option corpus; resulting parameter
+plists remain untested.
 The option table now carries direct literal handler errors and the exact
 `std::sto*` conversion name extracted from each source handler. Ten seeds of
 1,000 imatrix cases each had zero `--output-format` and `--in-file` diagnostic
@@ -281,8 +283,8 @@ that `--split-max-size` retains its M/G suffix validation.
 
 `--docker-repo` is tested with a missing value only because a supplied value
 can start a real model download. Huge layer-count values that can exhaust
-memory are excluded. These differences remain open; no diagnostic or resulting
-parameter comparison has been run for this sample.
+memory are excluded. Diagnostic behavior for a supplied `--docker-repo` value
+and resulting-parameter parity remain untested.
 
 ## Chat and completion slices
 
