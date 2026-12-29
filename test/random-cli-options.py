@@ -282,7 +282,7 @@ def main():
         "(let ((cases '(" + entries + ")) (failures 0) (started (float-time))) "
         "(dolist (case cases) "
         "(let ((accepted (condition-case nil "
-        "(progn (nl-llm-args-parse (if (nth 2 case) (append (car case) '(\"--help\")) (car case)) " + elisp_string(args.program) + ") t) (error nil)))) "
+        "(progn (nl-llm-args-parse (if (and (nth 2 case) (not (member \"--help\" (car case)))) (append (car case) '(\"--help\")) (car case)) " + elisp_string(args.program) + ") t) (error nil)))) "
         "(unless (eq accepted (nth 1 case)) "
         "(setq failures (1+ failures)) "
         "(princ (format \"mismatch argv=%S expected=%S actual=%S\\n\" "

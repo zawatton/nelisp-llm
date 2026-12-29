@@ -979,6 +979,7 @@ def main():
                     "value_hint": "VALUE" if arity else None,
                     "value_hint_2": None, "constant_assignments": [],
                     "validator": ("gguf-size" if names[-1] == "--split-max-size" else None),
+                    "local_parser": True,
                     "environment": None, "examples": [example_for_program[program]],
                     "excludes": [], "sampling": False, "spec": False,
                     "preset_only": False,

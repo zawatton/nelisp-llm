@@ -92,6 +92,8 @@ for name, takes_value in gguf_arities.items():
     expected = ":takes-value t" if takes_value else ":takes-value nil"
     if row is None or expected not in row:
         raise SystemExit(f"gguf-split parser arity mismatch for {name}: expected {expected}")
+    if name == "--split-max-size" and ':validator "gguf-size"' not in row:
+        raise SystemExit("gguf-split size handler validation is missing")
 for program in programs:
     reference_program = generator.DEFAULT_REF.with_name(program)
     help_text = generator.reference_output(reference_program, "--help")

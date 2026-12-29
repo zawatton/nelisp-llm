@@ -166,7 +166,7 @@ The current cross-tool sample has these named acceptance differences:
 | `llama-perplexity` | 20,000 | 0 | — |
 | `llama-imatrix` | 20,000 | 0 | — |
 | `llama-bench` | 10,000 | 0 | — |
-| `llama-gguf-split` | 1,000 | 0 | — |
+| `llama-gguf-split` | 10,000 | 0 | — |
 | `llama-batched-bench` | 10,000 | 0 | — |
 
 The common source scan now classifies `string_split<int>` handlers and
@@ -212,9 +212,9 @@ matched acceptance on Emacs and NeLisp (20,000 cases, zero differences).
 `split_params_parse_ex` branches to generate local option arities. It also
 captures the tool's `--split-max-size` unit and positive-value checks, and its
 parser's `--`-only option loop (so its displayed `-h` alias is not accepted).
-A 1,000-case rerun of `llama-gguf-split` seed `104743` matched acceptance on Emacs and NeLisp
-exactly; that seed is now part of `make test-cli` on both runtimes. Seed
-`104729` also matched 1,000 Emacs cases.
+Ten seeds of 1,000 `llama-gguf-split` argv cases matched acceptance on Emacs
+and NeLisp (20,000 cases, zero differences). The source-table test also checks
+that `--split-max-size` retains its M/G suffix validation.
 
 `--docker-repo` is tested with a missing value only because a supplied value
 can start a real model download. Huge layer-count values that can exhaust
