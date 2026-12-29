@@ -1,0 +1,16 @@
+True	0	success	4	1	2
+False	0	success	5	1	2
+None	0	success	4	1	2
+-3.5e2	0	success	6	1	2
+'cats'	0	success	6	1	3
+"cats"	0	success	6	1	3
+[]	0	success	2	1	2
+{}	0	success	2	1	2
+[True, None, 1, 'x']	0	success	20	1	11
+{'items': [1, {'ok': False}], 'name': 'n'}	0	success	42	1	19
+{'items': [1,	1	need-more	13	1	10
+{'x':}	0	fail	0	0	2
+[True False]	0	fail	0	0	2
+1.	1	need-more	2	1	2
+1e+	1	need-more	3	1	2
+None	1	success	4	1	2

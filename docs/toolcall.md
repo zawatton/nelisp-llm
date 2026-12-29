@@ -17,9 +17,9 @@ space, until/through delimiters, start/end, tags, atomic parsing, named rule
 references, token text sets, quoted strings and JSON values. Results distinguish `success`,
 `fail`, and `need-more`, and tagged
 nodes carry source offsets, text and child nodes. It does not yet port the full
-reference builder/arena API (notably schema parsers, automatic tokenizer ID
-lookup, arbitrary parser grammar generation, Python/JSON grammar builders, or
-invalid-byte propagation into child AST nodes).
+reference builder/arena API. It exposes direct parser values rather than C++
+arena IDs, and has no schema-wrapped parser constructor yet. Token ID lookup is
+provided by the caller's `nl-llm-peg-token-id-map`.
 
 Tool parsing currently recognizes ordinary JSON calls, OpenAI `tool_calls`,
 function-name keys in JSON, Command7 action arrays, Cohere `Action:` JSON code
@@ -88,7 +88,7 @@ than writing expected output by hand.
 | 30 | PEG incomplete JSON object prefix | Pass | Match for nested JSON rule nodes, repaired root value and reference AST counts across all 17 generated complete/partial JSON cases |
 | 31 | PEG partial number at end of stream | Pass | Match: 17 generated JSON cases pin ambiguous number prefixes to `need-more` |
 | 32 | PEG single-quoted Python string | Pass | Match for Python keyword-call argument values |
-| 33 | PEG Python `True`, `False`, and `None` | Pass | Match for keyword-call values; full Python grammar is absent |
+| 33 | PEG Python `True`, `False`, and `None` | Pass | Recursive Python dict/list/string/number/bool/None rules match 16 b13726 complete, partial, and invalid cases, including nested values |
 | 34 | PEG schema-required object property | Pass | Match for declared JSON tool schemas |
 | 35 | PEG schema enum and numeric bounds | Pass | Match for declared JSON tool schemas |
 | 36 | PEG invalid UTF-8 consumed and recorded | Pass | Match: unibyte byte runs become replacements and propagate to tagged AST nodes |
@@ -225,7 +225,7 @@ number of calls. This does not measure grammar construction.
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 233 checks.
+check fails against stale bytecode. The source run then passes all 234 checks.
 
 ## Hooks wanted
 

@@ -262,6 +262,74 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
   "Match string content up to DELIMITER with JSON-style backslash escapes."
   (nl-llm-peg--parser 'string-content delimiter))
 (defun nl-llm-peg-json () "Match one JSON value." (nl-llm-peg--parser 'json nil))
+(defun nl-llm-peg--python-rules ()
+  "Build and return b13726's recursive Python value rule references."
+  (let* ((value (nl-llm-peg-rule-ref "python-value"))
+         (dict (nl-llm-peg-rule-ref "python-dict"))
+         (array (nl-llm-peg-rule-ref "python-array"))
+         (string (nl-llm-peg-rule-ref "python-string"))
+         (double-string (nl-llm-peg-rule-ref "double-quoted-string"))
+         (single-string (nl-llm-peg-rule-ref "single-quoted-string"))
+         (number (nl-llm-peg-rule-ref "json-number"))
+         (boolean (nl-llm-peg-rule-ref "python-bool"))
+         (none (nl-llm-peg-rule-ref "python-none"))
+         (ws (nl-llm-peg-space))
+         (digits (nl-llm-peg-chars "0-9" 1 nil))
+         (number-parser
+          (nl-llm-peg-sequence
+           (nl-llm-peg-optional (nl-llm-peg-literal "-")) digits
+           (nl-llm-peg-optional (nl-llm-peg-sequence
+                                 (nl-llm-peg-literal ".") digits))
+           (nl-llm-peg-optional
+            (nl-llm-peg-sequence
+             (nl-llm-peg-choice (nl-llm-peg-literal "e") (nl-llm-peg-literal "E"))
+             (nl-llm-peg-optional
+              (nl-llm-peg-choice (nl-llm-peg-literal "+") (nl-llm-peg-literal "-")))
+             digits))
+           (nl-llm-peg-negate (nl-llm-peg-chars "0-9.eE+-" 1 1))))
+         (member (nl-llm-peg-sequence string ws (nl-llm-peg-literal ":") ws value)))
+    (nl-llm-peg-define-rule double-string
+      (nl-llm-peg-sequence (nl-llm-peg-literal "\"")
+                           (nl-llm-peg-string-content ?\") (nl-llm-peg-literal "\"")))
+    (nl-llm-peg-define-rule single-string
+      (nl-llm-peg-sequence (nl-llm-peg-literal "'")
+                           (nl-llm-peg-string-content ?') (nl-llm-peg-literal "'")))
+    (nl-llm-peg-define-rule string
+      (nl-llm-peg-choice double-string single-string))
+    (nl-llm-peg-define-rule number number-parser)
+    (nl-llm-peg-define-rule boolean
+      (nl-llm-peg-choice (nl-llm-peg-literal "True") (nl-llm-peg-literal "False")))
+    (nl-llm-peg-define-rule none (nl-llm-peg-literal "None"))
+    (nl-llm-peg-define-rule dict
+      (nl-llm-peg-sequence
+       (nl-llm-peg-literal "{") ws
+       (nl-llm-peg-choice
+        (nl-llm-peg-literal "}")
+        (nl-llm-peg-sequence member
+                             (nl-llm-peg-zero-or-more
+                              (nl-llm-peg-sequence ws (nl-llm-peg-literal ",") ws member))
+                             ws (nl-llm-peg-literal "}"))) ws))
+    (nl-llm-peg-define-rule array
+      (nl-llm-peg-sequence
+       (nl-llm-peg-literal "[") ws
+       (nl-llm-peg-choice
+        (nl-llm-peg-literal "]")
+        (nl-llm-peg-sequence value
+                             (nl-llm-peg-zero-or-more
+                              (nl-llm-peg-sequence (nl-llm-peg-literal ",") ws value))
+                             ws (nl-llm-peg-literal "]"))) ws))
+    (nl-llm-peg-define-rule value
+      (nl-llm-peg-choice dict array string number boolean none))
+    (list value dict array string double-string single-string number boolean none)))
+(defun nl-llm-peg-python-value ()
+  "Match a recursive Python value: dicts, arrays, strings, numbers, booleans, None."
+  (car (nl-llm-peg--python-rules)))
+(defun nl-llm-peg-python-dict () "Match a Python dictionary." (nth 1 (nl-llm-peg--python-rules)))
+(defun nl-llm-peg-python-array () "Match a Python list." (nth 2 (nl-llm-peg--python-rules)))
+(defun nl-llm-peg-python-string () "Match a single or double quoted Python string." (nth 3 (nl-llm-peg--python-rules)))
+(defun nl-llm-peg-python-number () "Match a Python number." (nth 6 (nl-llm-peg--python-rules)))
+(defun nl-llm-peg-python-bool () "Match True or False." (nth 7 (nl-llm-peg--python-rules)))
+(defun nl-llm-peg-python-null () "Match Python None." (nth 8 (nl-llm-peg--python-rules)))
 
 (defun nl-llm-peg--grammar-quote (text)
   "Quote TEXT as a GBNF string literal."

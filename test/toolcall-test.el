@@ -3132,6 +3132,28 @@
         (nl-llm-toolcall-test-check
          (format "reference partial JSON cases (%d cases)" count)
          (and (= count 17) (= mismatches 0)))))
+    (let ((parser (nl-llm-peg-python-value)) (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-python-peg.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (actual (nl-llm-peg-parse parser (nth 0 fields)
+                                           (equal (nth 1 fields) "1")))
+                 (nodes (plist-get actual :nodes)))
+            (setq count (1+ count))
+            (unless (and (equal (symbol-name (plist-get actual :status)) (nth 2 fields))
+                         (= (plist-get actual :end) (string-to-number (nth 3 fields)))
+                         (or (equal (nth 2 fields) "fail")
+                             (and (= (length nodes) (string-to-number (nth 4 fields)))
+                                  (= (nl-llm-toolcall-test-node-count nodes)
+                                     (string-to-number (nth 5 fields))))))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "reference recursive Python PEG cases (%d cases)" count)
+       (and (= count 16) (= mismatches 0))))
     (let ((path (expand-file-name "fixtures/llama-b13726-peg-json-random.tsv"
                                   (file-name-directory (or load-file-name buffer-file-name))))
           (parser (nl-llm-peg-json)) (count 0) (mismatches 0) seeds)
