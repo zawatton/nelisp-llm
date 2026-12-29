@@ -86,7 +86,7 @@
                   (nl-llm-jinja--parse-expression left)
                   (nl-llm-jinja--parse-expression right)))
         (if (string-match
-             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|string\\|true\\|false\\)\\'"
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|string\\|true\\|false\\|odd\\|even\\)\\'"
              expression)
             (list 'test (match-string 2 expression)
                   (nl-llm-jinja--parse-expression (match-string 1 expression)))
@@ -575,7 +575,9 @@
              ("number" (numberp value))
              ("string" (stringp value))
              ("true" (eq value t))
-             ("false" (eq value :false)))
+             ("false" (eq value :false))
+             ("odd" (and (integerp value) (/= (% value 2) 0)))
+             ("even" (and (integerp value) (= (% value 2) 0))))
            t :false)))
     ('filters
      (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
