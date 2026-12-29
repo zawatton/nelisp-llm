@@ -45,6 +45,22 @@ Signal an error for a name absent from the b13726 type table."
           (when (< type 144) (or name type))))
       (error "Invalid quant type %S" text)))
 
+(defun nl-llm-quantize-parse-target-exclude (text)
+  "Parse b13726 `--target-exclude' comma-separated TEXT.
+Return the distinct parsed types in their original order.  Numeric values
+follow the enum range accepted by b13726, including reserved enum slots."
+  (unless (stringp text) (error "Target-exclude value must be a string"))
+  (let ((tokens (split-string text "," nil))
+        (result nil)
+        (seen (make-hash-table :test 'equal)))
+    (dolist (token tokens)
+      (when (string= token "") (error "Empty quant type in target exclusion"))
+      (let ((type (nl-llm-quantize-parse-target-type token)))
+        (unless (gethash type seen)
+          (puthash type t seen)
+          (push type result))))
+    (nreverse result)))
+
 (defun nl-llm-quantize-parse-tensor-type (text)
   "Parse TEXT from --tensor-type as (lowercase-regex . GGML-TYPE)."
   (unless (stringp text) (error "Tensor type option must be a string"))

@@ -2,6 +2,7 @@
 """Check quantize type parsing against the b13726 ggml type enumeration."""
 import os
 from pathlib import Path
+import json
 import re
 import subprocess
 import tempfile
@@ -40,6 +41,15 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-options-") as directory:
             f'(unless (condition-case nil '
             f'(progn (nl-llm-quantize-parse-target-type "{ordinal}") nil) '
             f'(error t)) (error "target-exclude ordinal {ordinal} accepted"))')
+    forms.append(
+        "(unless (equal (nl-llm-quantize-parse-target-exclude "
+        "\"Q4_0,2,Q4_1,3,Q4_0\") '(q4_0 q4_1)) "
+        "(error \"target-exclude order/dedup mismatch\"))")
+    for value in ("", ",Q4_0", "Q4_0,", "Q4_0, 2", "Q4_0,144"):
+        forms.append(
+            f'(unless (condition-case nil '
+            f'(progn (nl-llm-quantize-parse-target-exclude {json.dumps(value)}) nil) '
+            f'(error t)) (error "target-exclude value {value} accepted"))')
     quantize = LLAMA / "build/bin/llama-quantize"
     help_text = subprocess.run([str(quantize), "--help"], text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
