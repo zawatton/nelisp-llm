@@ -75,6 +75,18 @@
     (error (setq failed t)))
   (nl-llm-grammar-test--check "left recursion is rejected" failed))
 
+(load-file "test/fixtures/grammar-lazy-reference-fixture.el")
+(let ((count 0))
+  (dolist (row nl-llm-grammar-lazy-reference-fixture)
+    (let* ((state (nl-llm-grammar--make-lazy-state
+                   :patterns (list (nth 0 row)) :buffer (nth 1 row)))
+           (position (nl-llm-grammar--lazy-trigger-start state))
+           (actual (or position -1)))
+      (nl-llm-grammar-test--check
+       (format "reference lazy pattern %d" count) (= actual (nth 2 row)))
+      (setq count (1+ count))))
+  (nl-llm-grammar-test--check "reference lazy pattern fixture count" (= count 5)))
+
 (let* ((grammar (nl-llm-grammar-parse "root ::= <[3,5-7]>\n"))
        (initial (nl-llm-grammar-start grammar))
        (tokens (vector (cons 2 (string-make-unibyte "x"))
@@ -86,8 +98,10 @@
   (nl-llm-grammar-test--check "token IDs are masked by token ranges"
                               (and (not (aref allowed 0)) (aref allowed 1)
                                    (aref allowed 2)))
-  (nl-llm-grammar-test--check "token terminal consumes its ID atomically"
-                              (nl-llm-grammar-done-p accepted)))
+  (nl-llm-grammar-test--check "reference token terminal consumes its ID"
+                              (= (if (nl-llm-grammar-done-p accepted) 1 0)
+                                 (cadr (assoc "token"
+                                              nl-llm-grammar-lazy-token-reference-fixture)))))
 
 (let* ((grammar (nl-llm-grammar-parse "root ::= \"OK\"\n"))
        (lazy (nl-llm-grammar-lazy-start grammar '("OK") nil nil))
@@ -130,8 +144,10 @@
        (first (nl-llm-grammar-accept-token state 7 (unibyte-string #xe6)))
        (second (nl-llm-grammar-accept-token first 8 (unibyte-string #x97)))
        (third (nl-llm-grammar-accept-token second 9 (unibyte-string #xa5))))
-  (nl-llm-grammar-test--check "token pieces complete partial UTF-8 characters"
-                              (nl-llm-grammar-done-p third)))
+  (nl-llm-grammar-test--check "reference token pieces complete partial UTF-8"
+                              (= (if (nl-llm-grammar-done-p third) 1 0)
+                                 (cadr (assoc "utf8"
+                                              nl-llm-grammar-lazy-token-reference-fixture)))))
 
 (let* ((grammar (nl-llm-grammar-parse
                  "root ::= \"a\"? \"b\"{2,3} .\n"))
