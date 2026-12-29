@@ -92,6 +92,20 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-norms.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+special_flags = ROOT / "llama-special-flags"
+special_flags.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "special_tokens_map.json"):
+    (special_flags / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+flags_config = json.loads((ROOT / "llama" / "config.json").read_text())
+(special_flags / "config.json").write_text(json.dumps(flags_config))
+tokenizer_config = json.loads((ROOT / "llama" / "tokenizer_config.json").read_text())
+tokenizer_config.update({"add_bos_token": False, "add_eos_token": True})
+(special_flags / "tokenizer_config.json").write_text(json.dumps(tokenizer_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(special_flags), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-special-flags.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -114,4 +128,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated ten reference metadata cases and one BPE reference verdict")
+print("generated eleven reference metadata cases and one BPE reference verdict")

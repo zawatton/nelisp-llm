@@ -940,6 +940,13 @@ config families with a SentencePiece tokenizer.model."
              (eos-id (and eos (cl-position eos tokens :test #'equal))))
         (when bos-id (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.bos_token_id" 4 bos-id)))
         (when eos-id (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.eos_token_id" 4 eos-id)))))
+    (dolist (item '(("add_bos_token" . "tokenizer.ggml.add_bos_token")
+                    ("add_eos_token" . "tokenizer.ggml.add_eos_token")))
+      (let ((value (gethash (car item) tokenizer-config :missing)))
+        (when (or (eq value t) (null value) (eq value :false))
+          (unless (eq value :missing)
+            (setq records (nl-llm-gguf-cli--hf-add records (cdr item) 7
+                                                   (if (eq value :false) nil value)))))))
     (when (equal family "gemma")
       (dolist (item '(("tokenizer.ggml.bos_token_id" 2) ("tokenizer.ggml.eos_token_id" 1)
                       ("tokenizer.ggml.padding_token_id" 0) ("tokenizer.ggml.eot_token_id" 107)))
