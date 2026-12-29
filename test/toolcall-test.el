@@ -1647,6 +1647,44 @@
        (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
        (and (= count 3) (= mismatches 0))))
     (let* ((ns "]<]minimax[>[")
+           (parser (nl-llm-toolcall-parser
+                    (concat ns "<tool_call> <invoke name=")
+                    '(:tools ((:name "get_time") (:name "get_weather")))))
+           (stream (concat "<mm:think>Calling both</mm:think>"
+                           ns "<tool_call>\n"
+                           ns "<invoke name=\"get_time\">"
+                           ns "<city>Paris" ns "</city>"
+                           ns "</invoke>\n"
+                           ns "<invoke name=\"get_weather\">"
+                           ns "<city>Paris" ns "</city>"
+                           ns "</invoke>\n" ns "</tool_call>"))
+           (old (list :content "" :reasoning "" :tool-calls nil))
+           (content "") (reasoning "") (names "") (arguments "") (i 1))
+      (while (<= i (length stream))
+        (let* ((current (nl-llm-toolcall-parse parser (substring stream 0 i) (< i (length stream))))
+               (delta (nl-llm-toolcall-delta old current)))
+          (setq content (concat content (plist-get delta :content))
+                reasoning (concat reasoning (plist-get delta :reasoning)))
+          (dolist (call (plist-get delta :tool-calls))
+            (setq names (concat names (or (plist-get call :name) ""))
+                  arguments (concat arguments (plist-get call :arguments))))
+          (setq old current i (1+ i))))
+      (let* ((final (nl-llm-toolcall-parse parser stream nil))
+             (calls (plist-get final :tool-calls)))
+        (let ((ok (and (equal content (plist-get final :content))
+                       (equal reasoning (plist-get final :reasoning))
+                       (equal names (mapconcat (lambda (call) (plist-get call :name)) calls ""))
+                       (equal (json-parse-string (concat "[" arguments "]")
+                                                 :object-type 'plist :array-type 'list
+                                                 :null-object nil :false-object :false)
+                              (mapcar (lambda (call)
+                                        (json-parse-string
+                                         (json-serialize (plist-get call :arguments))
+                                         :object-type 'plist :array-type 'list
+                                         :null-object nil :false-object :false))
+                                      calls)))))
+          (nl-llm-toolcall-test-check "MiniMax M3 every-prefix parallel deltas match final parse" ok))))
+    (let* ((ns "]<]minimax[>[")
            (parser (nl-llm-toolcall-parser (concat ns "<tool_call> <invoke name=")
                                           '(:tools ((:name "imaginary_number")))))
            (input (concat ns "<tool_call>" ns "<invoke name=\"imaginary_number\">"

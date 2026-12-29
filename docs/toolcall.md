@@ -152,7 +152,7 @@ than writing expected output by hand.
 | 102 | Olala analysis/final channels and `<toolcalls>` JSON arguments (`common/parsers/olala.cpp`) | Pass | Two b13726 PEG-builder outputs compare reasoning, final content and a call with its reference ID and argument JSON; tool choices and prefix deltas remain untested |
 | 103 | LLM-jp Harmony spaces after special tokens and recipient calls (`common/parsers/llm-jp-harmony.cpp`) | Pass | Two outputs from a b13726 builder compare reasoning, final content and a schema-bound role-header call; channel-header calls, parallel messages and prefix deltas remain untested |
 | 104 | TranslateGemma model-turn content (`common/parsers/translate-gemma.cpp`) | Pass | Two b13726 PEG-builder outputs compare the model-turn text; the dialect has no reasoning or tool-call format |
-| 105 | MiniMax M3 namespaced XML calls and `<mm:think>` (`common/parsers/minimax-m3.cpp`, `test-chat.cpp`) | Partial | Three b13726 PEG-builder fixtures cover content, a `get_time` call and the source’s parallel `get_time`/`get_weather` block. Local tests cover nested objects, arrays, nested array objects, declared scalar types, and trigger/recursive XML grammar rules. Required choice and streaming prefixes remain unverified |
+| 105 | MiniMax M3 namespaced XML calls and `<mm:think>` (`common/parsers/minimax-m3.cpp`, `test-chat.cpp`) | Partial | Three b13726 PEG-builder fixtures cover content, a `get_time` call and the source’s parallel `get_time`/`get_weather` block. Local tests cover nested objects, arrays, nested array objects, declared scalar types, trigger/recursive XML grammar rules, and every-prefix parallel stream deltas. Required choice remains unverified |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -212,7 +212,7 @@ scan the vocabulary. It does not measure family grammar construction or a
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 178 checks.
+check fails against stale bytecode. The source run then passes all 181 checks.
 
 ## Hooks wanted
 

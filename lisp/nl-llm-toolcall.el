@@ -1306,7 +1306,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('functionary-v3-2 ">>>\\(?:all\\|[[:alnum:]_-]+\\)")
                       ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")
                       ('olala "<|channel_start|>tools<|content|><toolcalls>")
-                      ('minimax-m3 "]<]minimax[>[<tool_call>")
+                      ('minimax-m3 (regexp-quote "]<]minimax[>[<tool_call>"))
                       ('cohere-markdown "Action:[ \t\r\n]*```json")
                       ('dsml "<｜DSML｜function_calls>")
                       ('lfm2 "<|tool_call_start|>")
@@ -1400,6 +1400,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                        ('gigachat-v3 '("assistant<|role_sep|>\n"
                                        "<|message_sep|>\n\nfunction call<|role_sep|>\n"))
                        ('apertus '("<|assistant_start|>" "<|tools_prefix|>"))
+                       ('minimax-m3 '("]<]minimax[>[<tool_call>"))
                        ('k2-horizon '("<ifm|tool_calls>" "<ifm|tool_call>" "<ifm|arg_key>"))
                        ('inkling '("<|message_model|>" "<|content_thinking|>" "<|content_text|>"
                                       "<|content_invoke_tool_json|>" "<|end_message|>"))
