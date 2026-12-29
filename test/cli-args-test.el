@@ -161,6 +161,16 @@
                                         '("--split-mode" "row"))
                                        :split_mode)
                                       "row")
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--flash-attn" "enabled"))
+                                       :flash_attn)
+                                      "enabled")
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--flash-attn" "-1"))
+                                       :flash_attn)
+                                      "-1")
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse

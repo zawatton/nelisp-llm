@@ -54,6 +54,8 @@ def main():
         else:
             option, value = randomizer.choice([
                 ("--flash-attn", "auto"), ("--flash-attn", "yes"),
+                ("--flash-attn", "enabled"), ("--flash-attn", "-1"),
+                ("--flash-attn", "disabled"),
                 ("--rope-scaling", "yarn"), ("--rope-scaling", "bad"),
                 ("--split-mode", "row"), ("--split-mode", "bad")])
             argv = [option, value]

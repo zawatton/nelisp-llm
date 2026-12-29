@@ -143,6 +143,9 @@ def main():
         allowed_values = (re.split(r"[| ]+", allowed_match.group(1))
                           if allowed_match and allowed_match.group(1)
                           else (["0", "1"] if value_hint == "<0|1>" else []))
+        if {"on", "off", "auto"}.issubset(allowed_values):
+            allowed_values.extend(["enabled", "disabled", "true", "false",
+                                   "1", "0", "-1"])
         has_positive = any(name.startswith("--") and not name.startswith("--no-")
                            for name in names)
         negated = ([name for name in names
