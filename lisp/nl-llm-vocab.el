@@ -1076,6 +1076,44 @@
                         (substring text start n)))))
     out))
 
+(defun nl-llm-vocab--soprano-normalize (text)
+  "Lowercase TEXT and collapse each whitespace run to one ASCII space."
+  (let ((i 0) (n (length text)) (space nil) out)
+    (while (< i n)
+      (let ((c (aref text i)))
+        (if (nl-llm-unicode-space-p c)
+            (unless space (push " " out) (setq space t))
+          (setq space nil)
+          (push (if (= c #x0130) "i\u0307"
+                  (downcase (char-to-string c))) out)))
+      (setq i (1+ i)))
+    (mapconcat #'identity (nreverse out) "")))
+
+(defun nl-llm-vocab--soprano-chunks (text)
+  "Split normalized TEXT with the Soprano number, space, word, and symbol rules."
+  (let ((i 0) (n (length text)) out)
+    (while (< i n)
+      (let* ((start i) (c (aref text i))
+             (kind (cond ((nl-llm-unicode-digit-p c) 1)
+                         ((nl-llm-unicode-space-p c) 2)
+                         ((or (nl-llm-unicode-letter-p c) (= c ?_)) 3)
+                         (t 4))))
+        (setq i (1+ i))
+        (while (and (< i n)
+                    (pcase kind
+                      (1 nil)
+                      (2 (nl-llm-unicode-space-p (aref text i)))
+                      (3 (or (nl-llm-unicode-letter-p (aref text i))
+                             (nl-llm-unicode-digit-p (aref text i))
+                             (= (aref text i) ?_)))
+                      (4 (and (not (nl-llm-unicode-space-p (aref text i)))
+                              (not (nl-llm-unicode-letter-p (aref text i)))
+                              (not (nl-llm-unicode-digit-p (aref text i)))
+                              (/= (aref text i) ?_)))))
+          (setq i (1+ i)))
+        (push (substring text start i) out)))
+    (nreverse out)))
+
 (defun nl-llm-vocab--spark2-5-chunks (text)
   "Split TEXT with the b13726 Spark2.5 callbacks, including final num1."
   (let (out)
@@ -1671,6 +1709,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
 
 (defun nl-llm-vocab--encode-gap (v text)
   "Encode ordinary, nonspecial TEXT for V."
+  (when (equal (nl-llm-vocab-pre v) "soprano")
+    (setq text (nl-llm-vocab--soprano-normalize text)))
   (when (nl-llm-vocab-escape-whitespaces v)
     (setq text (replace-regexp-in-string " " "▁" text t t)))
   (if (member (nl-llm-vocab-model v) '("llama" "llama-spm"))
@@ -1685,6 +1725,12 @@ When VIKING is non-nil, apply its final single-digit callback too."
         (nl-llm-vocab--rwkv v text)
     (if (equal (nl-llm-vocab-model v) "gemma4")
         (nl-llm-vocab--gemma4 v text)
+    (if (equal (nl-llm-vocab-pre v) "soprano")
+        (let (out)
+          (dolist (chunk (nl-llm-vocab--soprano-chunks text))
+            (let ((ids (nl-llm-vocab--bpe v chunk)))
+              (setq out (nconc out (or ids (list -1))))))
+          out)
     (if (equal (nl-llm-vocab-pre v) "falcon")
         (let (out)
           (dolist (chunk (nl-llm-vocab--falcon-chunks text))
@@ -1801,7 +1847,7 @@ When VIKING is non-nil, apply its final single-digit callback too."
                        (if id (list id) (nl-llm-vocab--bpe v chunk)))
                    (nl-llm-vocab--bpe v chunk))))
         (setq out (nconc out ids))))
-    out)))))))))))))
+    out))))))))))))))
 
 ;;;###autoload
 (defun nl-llm-vocab-encode (v string &optional add-special parse-special)

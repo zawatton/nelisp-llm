@@ -175,7 +175,7 @@ setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
 split followed by right-aligned three-digit boundaries; 127 generated
 `superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
 latest full and filtered alias runs plus the SuperBPE and BailingMoE runs,
-8,803 distinct model cases were compared; 8,791 match. UFAKZEKA's
+8,930 distinct model cases were compared; 8,891 match. UFAKZEKA's
 contraction-free Qwen callback matches all 127 generated inputs in both
 runtimes. BailingMoE's case-insensitive contractions, one-digit numbers,
 punctuation linebreak tail, and newline-aware whitespace boundary now match
@@ -200,6 +200,16 @@ cases on both runtimes. Remaining failures are `edge-23`, `edge-27`,
 `random-00c0ffee-0018`, `random-5eed1234-0019`,
 `random-31415926-0021`, `random-deadbeef-0022`, and
 `random-7f00c0de-0023`.
+The Soprano lowercase and whitespace-normalization path matches 100/127
+generated cases on both runtimes. Remaining failures are `edge-35`, `edge-40`,
+`edge-41`, `edge-42`, `edge-43`, `edge-44`, `edge-46`, `edge-47`, `edge-48`,
+`edge-49`, `edge-50`, `edge-51`, `edge-62`, `random-4e454c495350-0000`,
+`random-00b13726-0001`, `random-00c0ffee-0002`, `random-5eed1234-0003`,
+`random-0a11ce55-0004`, `random-7f00c0de-0007`,
+`random-4e454c495350-0032`, `random-31415926-0037`,
+`random-7f00c0de-0039`, `random-4e454c495350-0040`,
+`random-00c0ffee-0042`, `random-5eed1234-0043`,
+`random-31415926-0045`, and `random-7f00c0de-0047`.
 Spark2.5 has three failures:
 `random-00b13726-0049`, `random-00c0ffee-0050`, and
 `random-deadbeef-0054`.
