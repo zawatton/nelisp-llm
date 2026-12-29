@@ -26,6 +26,9 @@ program's output bytes rather than the terminal display.
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
+Negated Jinja tests cover both bare tests and parameterized `divisibleby`,
+`equalto`, and `sameas`; `is not in` is normalized to the reference's
+membership operator form.
 Variable lookup accepts alist, plist, or hash table contexts; paths support
 dotted object keys and numeric or quoted string bracket keys.
 

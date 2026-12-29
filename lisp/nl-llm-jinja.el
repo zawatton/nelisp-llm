@@ -179,11 +179,22 @@
                   ("~") ("+" "-") ("*" "//" "/" "%")))
         (match nil))
     (when (string-match
-           "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
+           "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
            expression)
-      (setq expression
-            (concat "not (" (match-string 1 expression)
-                    " is " (match-string 2 expression) ")")))
+      (setq expression (concat (match-string 1 expression) " not in "
+                               (match-string 2 expression))))
+    (let ((negative-test
+           (when (string-match
+                  "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(.+\\)\\'"
+                  expression)
+             (cons (match-string 1 expression) (match-string 2 expression)))))
+      (when (and negative-test
+                 (not (string-match-p "\\`in[[:space:]]" (cdr negative-test)))
+                 (not (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*[[:space:]]*("
+                                      (cdr negative-test))))
+        (setq expression
+              (concat "not (" (car negative-test)
+                      " is " (cdr negative-test) ")"))))
     (when (nl-llm-jinja--fully-parenthesized-p expression)
       (let ((inside (substring expression 1 -1)))
         (unless (> (length (nl-llm-jinja--split-arguments inside)) 1)
@@ -204,6 +215,16 @@
                   (nl-llm-jinja--parse-expression left)
                   (nl-llm-jinja--parse-expression right)))
         (if (string-match
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)(\\(.+\\))\\'"
+             expression)
+            (let ((test-name (match-string 2 expression))
+                  (left (match-string 1 expression))
+                  (argument (match-string 3 expression)))
+              (list 'not
+                    (list 'test test-name
+                          (nl-llm-jinja--parse-expression left)
+                          (nl-llm-jinja--parse-expression argument))))
+          (if (string-match
              "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)(\\(.+\\))\\'"
              expression)
             (list 'test (match-string 2 expression)
@@ -313,7 +334,7 @@
             (if (cdr parts)
                 (list 'filters node (mapcar #'nl-llm-jinja--parse-filter
                                             (cdr parts)))
-              node)))))))))
+              node))))))))))
 
 (defun nl-llm-jinja--parse-filter (source)
   "Compile a filter SOURCE with optional simple positional arguments."
