@@ -36,7 +36,8 @@ def main():
                "falcon-h1", "falcon3", "gemma4", "gigachat", "jais",
                "jina-de", "jina-es", "jina-v2-de", "jina-v2-es",
                "jina-v5-nano", "lfm2", "mellum", "midm-2.0", "modern-bert",
-               "phi-2", "refact", "smaug-bpe", "starcoder")
+               "phi-2", "refact", "smaug-bpe", "starcoder", "chameleon",
+               "llama-bpe", "llama-v3", "qwen35")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
         wanted = set(selected.split(","))

@@ -73,10 +73,14 @@ Spark2.5 matches all 127 generated cases in both runtimes, including mixed
 CR/LF and Unicode whitespace sequences.
 Bilge uses the existing contraction-free llama3 callback path; its own 127
 generated reference cases are included in the alias test matrix.
-The expanded reference batch covers 24 additional mapped pre-tokenizer names,
-including Falcon, DeepSeek Coder/LLM, Jina variants, StarCoder, Refact, and
-Command-R. Both runtimes matched all 3,101 generated vectors in this batch;
-the full harness reported zero differences across 4,358 model cases.
+The expanded reference batch covers mapped pre-tokenizer names including
+Falcon, DeepSeek Coder/LLM, Jina variants, StarCoder, Refact, Command-R,
+Chameleon, Llama BPE, Llama v3, and Qwen 3.5. Chameleon's callback follows the
+b13726 ordering for sentinel/IMGIMG forms, tabs/newlines, two- and four-space
+runs, single Unicode numbers, single punctuation characters, and GPT-2
+fallback spans. Both runtimes matched 561 generated cases for the four latest
+aliases; the filtered full harness reported zero differences across 1,818
+model cases.
 The 63-row edge table below is the GPT-2 reference table; it
 does not claim coverage of every pre-type.
 
@@ -132,9 +136,11 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest full harness measured 1.156 seconds in GNU Emacs 31.1 and 1.295
-seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary;
-both runs reported zero differences across 1,437 model cases.
+The latest harness measured 8.110 seconds in GNU Emacs 31.1 and 11.894 seconds
+in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. Both
+runs reported zero differences across 1,818 model cases. These measurements
+exceed the requested few-second target; performance remains open pending
+profiling and optimization.
 The 14 checked-in tokenizer fixtures total 298,954 bytes. Vocabularies beyond
 the 19 shipped GGUF files and pretokenizer types without a corresponding
 reference vocab fixture still need additional parity probes.
