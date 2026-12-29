@@ -758,6 +758,273 @@ Return the rule name."
                 nl-llm-peg--grammar-definitions)))
       (caar (last rules)))))
 
+(defun nl-llm-peg--grammar-pattern-escape-size (text position)
+  "Return the b13726 GBNF escape length at POSITION in TEXT, or zero."
+  (if (or (>= (1+ position) (length text))
+          (/= (aref text position) ?\\))
+      0
+    (let* ((kind (aref text (1+ position)))
+           (digits (pcase kind (?x 2) (?u 4) (?U 8) (_ 0))))
+      (cond
+       ((memq kind '(?t ?r ?n ?\\ ?\" ?\[ ?\] ?-)) 2)
+       ((or (= digits 0) (> (+ position 2 digits) (length text))) 0)
+       ((cl-loop for index from (+ position 2) below (+ position 2 digits)
+                 always (string-match-p
+                         "\\`[0-9a-fA-F]\\'"
+                         (char-to-string (aref text index))))
+        (+ 2 digits))
+       (t 0)))))
+
+(defvar nl-llm-peg--grammar-pattern-text nil)
+(defvar nl-llm-peg--grammar-pattern-position 0)
+(defvar nl-llm-peg--grammar-pattern-length 0)
+(defvar nl-llm-peg--grammar-pattern-unsupported nil)
+(defvar nl-llm-peg--grammar-pattern-invalid nil)
+(defvar nl-llm-peg--grammar-pattern-name nil)
+(defvar nl-llm-peg--grammar-pattern-sub-rule-ids nil)
+
+(defun nl-llm-peg--grammar-pattern-emit (name body)
+  "Add raw pattern production NAME with BODY once."
+  (unless (member name nl-llm-peg--grammar-seen)
+    (push name nl-llm-peg--grammar-seen)
+    (push (cons name (cons :raw body)) nl-llm-peg--grammar-definitions)))
+
+(defun nl-llm-peg--grammar-pattern-render (item)
+  "Render pattern ITEM, a (TEXT . LITERAL-P) pair."
+  (if (cdr item) (nl-llm-peg--grammar-quote (car item)) (car item)))
+
+(defun nl-llm-peg--grammar-pattern-join (items)
+  "Merge adjacent literal ITEMS and render them as GBNF."
+  (let ((literal "") (parts nil))
+    (dolist (item items)
+      (if (cdr item)
+          (setq literal (concat literal (car item)))
+        (unless (string-empty-p literal)
+          (push (nl-llm-peg--grammar-quote literal) parts)
+          (setq literal ""))
+        (push (car item) parts)))
+    (unless (string-empty-p literal)
+      (push (nl-llm-peg--grammar-quote literal) parts))
+    (mapconcat #'identity (nreverse parts) " ")))
+
+(defun nl-llm-peg--grammar-pattern-parse (depth)
+  "Parse the current regex suffix recursively at DEPTH."
+  (let ((items nil) (closed nil))
+    (while (and (< nl-llm-peg--grammar-pattern-position
+                   nl-llm-peg--grammar-pattern-length)
+                (not closed)
+                (not nl-llm-peg--grammar-pattern-unsupported)
+                (not nl-llm-peg--grammar-pattern-invalid))
+      (let ((character (aref nl-llm-peg--grammar-pattern-text
+                             nl-llm-peg--grammar-pattern-position)))
+        (cond
+         ((= character ?.)
+          (nl-llm-peg--grammar-pattern-emit "dot" "[^\\x0A\\x0D]")
+          (push (cons "dot" nil) items)
+          (setq nl-llm-peg--grammar-pattern-position
+                (1+ nl-llm-peg--grammar-pattern-position)))
+         ((= character ?\()
+          (setq nl-llm-peg--grammar-pattern-position
+                (1+ nl-llm-peg--grammar-pattern-position))
+          (when (and (< nl-llm-peg--grammar-pattern-position
+                        nl-llm-peg--grammar-pattern-length)
+                     (= (aref nl-llm-peg--grammar-pattern-text
+                              nl-llm-peg--grammar-pattern-position) ??))
+            (if (and (< (1+ nl-llm-peg--grammar-pattern-position)
+                        nl-llm-peg--grammar-pattern-length)
+                     (= (aref nl-llm-peg--grammar-pattern-text
+                              (1+ nl-llm-peg--grammar-pattern-position)) ?:))
+                (setq nl-llm-peg--grammar-pattern-position
+                      (+ nl-llm-peg--grammar-pattern-position 2))
+              (setq nl-llm-peg--grammar-pattern-unsupported t)))
+          (if (> depth 127)
+              (setq nl-llm-peg--grammar-pattern-unsupported t)
+            (let ((inner (nl-llm-peg--grammar-pattern-parse (1+ depth))))
+              (if (not (cadr inner))
+                  (setq nl-llm-peg--grammar-pattern-invalid t)
+                (push (cons (concat "(" (car inner) ")") nil) items)))))
+         ((= character ?\))
+          (if (= depth 0)
+              (setq nl-llm-peg--grammar-pattern-invalid t)
+            (setq nl-llm-peg--grammar-pattern-position
+                  (1+ nl-llm-peg--grammar-pattern-position)
+                  closed t)))
+         ((memq character '(?^ ?$))
+          (setq nl-llm-peg--grammar-pattern-unsupported t))
+         ((= character ?\[)
+          (let ((start nl-llm-peg--grammar-pattern-position) (class-end nil))
+            (setq nl-llm-peg--grammar-pattern-position
+                  (1+ nl-llm-peg--grammar-pattern-position))
+            (while (and (< nl-llm-peg--grammar-pattern-position
+                           nl-llm-peg--grammar-pattern-length)
+                        (not class-end)
+                        (not nl-llm-peg--grammar-pattern-unsupported))
+              (if (= (aref nl-llm-peg--grammar-pattern-text
+                           nl-llm-peg--grammar-pattern-position) ?\\)
+                  (let ((size (nl-llm-peg--grammar-pattern-escape-size
+                               nl-llm-peg--grammar-pattern-text
+                               nl-llm-peg--grammar-pattern-position)))
+                    (if (= size 0)
+                        (setq nl-llm-peg--grammar-pattern-unsupported t)
+                      (setq nl-llm-peg--grammar-pattern-position
+                            (+ nl-llm-peg--grammar-pattern-position size))))
+                (if (= (aref nl-llm-peg--grammar-pattern-text
+                             nl-llm-peg--grammar-pattern-position) ?\])
+                    (setq nl-llm-peg--grammar-pattern-position
+                          (1+ nl-llm-peg--grammar-pattern-position)
+                          class-end t)
+                  (setq nl-llm-peg--grammar-pattern-position
+                        (1+ nl-llm-peg--grammar-pattern-position)))))
+            (if class-end
+                (push (cons (substring nl-llm-peg--grammar-pattern-text
+                                       start nl-llm-peg--grammar-pattern-position)
+                            nil) items)
+              (unless nl-llm-peg--grammar-pattern-unsupported
+                (setq nl-llm-peg--grammar-pattern-invalid t)))))
+         ((= character ?|)
+          (push (cons "|" nil) items)
+          (setq nl-llm-peg--grammar-pattern-position
+                (1+ nl-llm-peg--grammar-pattern-position)))
+         ((memq character '(?* ?+ ??))
+          (if (null items)
+              (setq nl-llm-peg--grammar-pattern-invalid t)
+            (let ((item (pop items)))
+              (push (cons (concat (nl-llm-peg--grammar-pattern-render item)
+                                  (char-to-string character)) nil) items)))
+          (setq nl-llm-peg--grammar-pattern-position
+                (1+ nl-llm-peg--grammar-pattern-position)))
+         ((= character ?{)
+          (let ((end (string-match "}" nl-llm-peg--grammar-pattern-text
+                                   nl-llm-peg--grammar-pattern-position)))
+            (if (null end)
+                (setq nl-llm-peg--grammar-pattern-unsupported t)
+              (let* ((parts (split-string
+                             (substring nl-llm-peg--grammar-pattern-text
+                                        (1+ nl-llm-peg--grammar-pattern-position) end)
+                             "," nil))
+                     (item (car items)) (minimum 0) (maximum 2147483647))
+                (setq nl-llm-peg--grammar-pattern-position (1+ end))
+                (if (or (> (length parts) 2) (null item)
+                        (cl-some (lambda (part)
+                                   (and (not (string-empty-p part))
+                                        (not (string-match-p "\\`[0-9]+\\'" part))))
+                                 parts))
+                    (if item
+                        (setq nl-llm-peg--grammar-pattern-unsupported t)
+                      (setq nl-llm-peg--grammar-pattern-invalid t))
+                  (if (= (length parts) 1)
+                      (setq minimum (string-to-number (car parts))
+                            maximum minimum)
+                    (unless (string-empty-p (car parts))
+                      (setq minimum (string-to-number (car parts))))
+                    (unless (string-empty-p (cadr parts))
+                      (setq maximum (string-to-number (cadr parts))))
+                    (setq items (cdr items))
+                    (let ((rule (nl-llm-peg--grammar-pattern-render item)))
+                      (unless (cdr item)
+                        (let ((id (cdr (assoc rule nl-llm-peg--grammar-pattern-sub-rule-ids))))
+                          (unless id
+                            (setq id (format "%s-%d" nl-llm-peg--grammar-pattern-name
+                                             (1+ (length nl-llm-peg--grammar-pattern-sub-rule-ids))))
+                            (push (cons rule id) nl-llm-peg--grammar-pattern-sub-rule-ids)
+                            (nl-llm-peg--grammar-pattern-emit id rule))
+                          (setq rule id)))
+                      (setq maximum (max minimum maximum))
+                      (push
+                       (cons (cond
+                              ((= maximum 0) "")
+                              ((and (= minimum 0) (= maximum 1)) (concat rule "?"))
+                              ((and (= minimum 1) (= maximum 2147483647)) (concat rule "+"))
+                              ((and (= minimum 0) (= maximum 2147483647)) (concat rule "*"))
+                              (t (format "%s{%d,%s}" rule minimum
+                                         (if (= maximum 2147483647) "" maximum)))) nil)
+                       items))))))))
+         (t
+          (let ((literal ""))
+            (while (and (< nl-llm-peg--grammar-pattern-position
+                           nl-llm-peg--grammar-pattern-length)
+                        (not nl-llm-peg--grammar-pattern-unsupported)
+                        (not (memq (aref nl-llm-peg--grammar-pattern-text
+                                         nl-llm-peg--grammar-pattern-position)
+                                   '(?| ?. ?\( ?\) ?\[ ?\] ?{ ?} ?* ?+ ?? ?^ ?$)))
+                        (or (= nl-llm-peg--grammar-pattern-position
+                               (1- nl-llm-peg--grammar-pattern-length))
+                            (string-empty-p literal)
+                            (= (aref nl-llm-peg--grammar-pattern-text
+                                     (1+ nl-llm-peg--grammar-pattern-position)) ?.)
+                            (not (memq (aref nl-llm-peg--grammar-pattern-text
+                                             (1+ nl-llm-peg--grammar-pattern-position))
+                                       '(?| ?. ?\( ?\) ?\[ ?\] ?{ ?} ?* ?+ ?? ?^ ?$)))))
+              (let ((current (aref nl-llm-peg--grammar-pattern-text
+                                  nl-llm-peg--grammar-pattern-position)))
+                (cond
+                 ((= current ?\\)
+                  (if (= (1+ nl-llm-peg--grammar-pattern-position)
+                         nl-llm-peg--grammar-pattern-length)
+                      (setq nl-llm-peg--grammar-pattern-invalid t)
+                    (let ((next (aref nl-llm-peg--grammar-pattern-text
+                                      (1+ nl-llm-peg--grammar-pattern-position))))
+                      (if (memq next '(?^ ?$ ?. ?\[ ?\] ?\( ?\) ?| ?{ ?} ?* ?+ ??))
+                          (setq literal (concat literal (char-to-string next))
+                                nl-llm-peg--grammar-pattern-position
+                                (+ nl-llm-peg--grammar-pattern-position 2))
+                        (let ((size (nl-llm-peg--grammar-pattern-escape-size
+                                     nl-llm-peg--grammar-pattern-text
+                                     nl-llm-peg--grammar-pattern-position)))
+                          (if (= size 0)
+                              (setq nl-llm-peg--grammar-pattern-unsupported t)
+                            (setq literal
+                                  (concat literal
+                                          (substring nl-llm-peg--grammar-pattern-text
+                                                     nl-llm-peg--grammar-pattern-position
+                                                     (+ nl-llm-peg--grammar-pattern-position size)))
+                                  nl-llm-peg--grammar-pattern-position
+                                  (+ nl-llm-peg--grammar-pattern-position size))))))))
+                 ((= current ?\")
+                  (setq literal (concat literal "\\\"")
+                        nl-llm-peg--grammar-pattern-position
+                        (1+ nl-llm-peg--grammar-pattern-position)))
+                 (t
+                  (setq literal (concat literal (char-to-string current))
+                        nl-llm-peg--grammar-pattern-position
+                        (1+ nl-llm-peg--grammar-pattern-position))))))
+            (if (not (string-empty-p literal))
+                (push (cons literal t) items)
+              (unless (or nl-llm-peg--grammar-pattern-unsupported
+                          nl-llm-peg--grammar-pattern-invalid)
+                (setq nl-llm-peg--grammar-pattern-unsupported t))))))))
+    (list (nl-llm-peg--grammar-pattern-join (nreverse items)) closed)))
+
+(defun nl-llm-peg--grammar-schema-pattern (pattern name)
+  "Translate anchored regular expression PATTERN to a GBNF string rule NAME."
+  (if (not (and (stringp pattern) (>= (length pattern) 2)
+                (= (aref pattern 0) ?^)
+                (= (aref pattern (1- (length pattern))) ?$)))
+      (progn
+        (nl-llm-peg--grammar-schema-add-primitive "string")
+        "string")
+    (let ((nl-llm-peg--grammar-pattern-text (substring pattern 1 -1))
+          (nl-llm-peg--grammar-pattern-position 0)
+          (nl-llm-peg--grammar-pattern-length (- (length pattern) 2))
+          (nl-llm-peg--grammar-pattern-unsupported nil)
+          (nl-llm-peg--grammar-pattern-invalid nil)
+          (nl-llm-peg--grammar-pattern-name name)
+          (nl-llm-peg--grammar-pattern-sub-rule-ids nil)
+          (rules-before nl-llm-peg--grammar-definitions)
+          (seen-before nl-llm-peg--grammar-seen))
+      (let ((body (nl-llm-peg--grammar-pattern-parse 0)))
+        (cond
+         (nl-llm-peg--grammar-pattern-unsupported
+          (setq nl-llm-peg--grammar-definitions rules-before
+                nl-llm-peg--grammar-seen seen-before)
+          (nl-llm-peg--grammar-schema-add-primitive "string")
+          "string")
+         (nl-llm-peg--grammar-pattern-invalid (error "Invalid pattern %s" pattern))
+         ((< nl-llm-peg--grammar-pattern-position
+             nl-llm-peg--grammar-pattern-length)
+          (error "Invalid pattern %s" pattern))
+         (t (concat "\"\\\"\" (" (car body) ") \"\\\"\"")))))))
+
 (defun nl-llm-peg--grammar-schema-array (child name schema root-schema)
   "Build an array schema rule NAME from CHILD and SCHEMA."
   (let* ((items (if (plist-member schema :items)
@@ -1007,6 +1274,10 @@ Return the rule name."
                     (stringp (plist-get schema :format))
                     (nl-llm-peg--grammar-schema-format
                      (plist-get schema :format))))
+              (pattern-present
+               (and (equal type "string")
+                    (plist-member schema :pattern)
+                    (stringp (plist-get schema :pattern))))
               (type-list
                (and (listp type)
                     (cl-every (lambda (item)
@@ -1078,6 +1349,9 @@ Return the rule name."
                                            (if (< max-length 0) "" max-length))))))
                    (concat (nl-llm-peg--grammar-quote "\"") " " repeat " "
                            (nl-llm-peg--grammar-quote "\""))))
+                (pattern-present
+                 (nl-llm-peg--grammar-schema-pattern
+                  (plist-get schema :pattern) name))
                 (integer-bounds
                  (nl-llm-peg--grammar-bounded-integer
                   (if (plist-member schema :minimum)
@@ -1127,7 +1401,7 @@ Return the rule name."
                all-of-integers
                all-of-generic
                constant enum-present type-list string-bounds integer-bounds
-               format-expression ref-present
+               format-expression pattern-present ref-present
                object-schema array-schema any-schema)
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)

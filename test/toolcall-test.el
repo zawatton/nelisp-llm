@@ -204,6 +204,13 @@
                  ("format-date" . (:type "string" :format "date"))
                  ("format-time" . (:type "string" :format "time"))
                  ("format-date-time" . (:type "string" :format "date-time"))
+                 ("pattern-literal" . (:type "string" :pattern "^hello$"))
+                 ("pattern-digits" . (:type "string" :pattern "^[0-9]+$"))
+                 ("pattern-dot-group" . (:type "string" :pattern "^(?:ab|cd).*$"))
+                 ("pattern-bounded" . (:type "string" :pattern "^x{2,4}$"))
+                 ("pattern-escaped" . (:type "string" :pattern "^a\\.b$"))
+                 ("pattern-unanchored" . (:type "string" :pattern "hello"))
+                 ("pattern-lookahead" . (:type "string" :pattern "^(?=a)a$"))
                  ("object-additional-any" . (:type "object" :required ("name")
                                              :properties (:name (:type "string"))
                                              :additionalProperties t))
@@ -320,7 +327,7 @@
                            (sort reference-primitives #'string<)
                            (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 55) (= mismatches 0)))))
+    (and (= count 62) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -868,7 +875,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (55 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (62 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))
