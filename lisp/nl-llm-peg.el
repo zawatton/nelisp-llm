@@ -348,11 +348,88 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
   "Return a safe GBNF rule name for NAME."
   (replace-regexp-in-string "[^a-zA-Z0-9-]+" "-" name))
 
+(defun nl-llm-peg--grammar-schema-add-primitive (name)
+  "Add NAME and the b13726 primitive dependencies to the grammar.
+Return the rule name."
+  (let ((rules '("value" "object" "array" "boolean" "decimal-part"
+                 "integral-part" "number" "integer" "char" "string" "null"))
+        (contents
+         '(("value" . "object | array | string | number | boolean | null")
+           ("object" . "\"{\" space ( string \":\" space value (\",\" space string \":\" space value)* )? space \"}\"")
+           ("array" . "\"[\" space ( value (\",\" space value)* )? space \"]\"")
+           ("boolean" . "(\"true\" | \"false\")")
+           ("decimal-part" . "[0-9]{1,16}")
+           ("integral-part" . "[0] | [1-9] [0-9]{0,15}")
+           ("number" . "(\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?")
+           ("integer" . "(\"-\"? integral-part)")
+           ("char" . "[^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})")
+           ("string" . "\"\\\"\" char* \"\\\"\"")
+           ("null" . "\"null\"")))
+        (deps '(("value" "object" "array" "string" "number" "boolean" "null")
+                ("object" "string" "value") ("array" "value")
+                ("number" "integral-part" "decimal-part")
+                ("integer" "integral-part") ("string" "char"))))
+    (cl-labels ((add (rule)
+                  (unless (member rule nl-llm-peg--grammar-seen)
+                    (push rule nl-llm-peg--grammar-seen)
+                    (dolist (dependency (cdr (assoc rule deps))) (add dependency))
+                    (push (cons rule (cons :raw (cdr (assoc rule contents))))
+                          nl-llm-peg--grammar-definitions))))
+      (unless (member "space" nl-llm-peg--grammar-seen)
+        (push "space" nl-llm-peg--grammar-seen)
+        (push (cons "space" (cons :raw "| \" \" | \"\\n\"{1,2} [ \\t]{0,20}"))
+              nl-llm-peg--grammar-definitions))
+      (when (member name rules) (add name)))
+    name))
+
+(defun nl-llm-peg--grammar-schema-not-strings (strings name)
+  "Return a b13726 GBNF string rule named NAME excluding STRINGS."
+  (nl-llm-peg--grammar-schema-add-primitive "char")
+  (let ((trie (list nil nil)))
+    (dolist (string strings)
+      (let ((node trie))
+        (dolist (character (string-to-list string))
+          (let ((edge (assq character (car node))))
+            (unless edge
+              (setq edge (cons character (list nil nil)))
+              (setcar node (sort (cons edge (car node))
+                                 (lambda (left right) (< (car left) (car right)))))
+            (setq node (cdr edge))))
+        (setcar (cdr node) t))))
+    (let ((body
+           (concat "[\"] ( "
+                   (cl-labels ((visit
+                                (node depth)
+                                (when (>= depth 128)
+                                  (error "JSON schema property name is longer than 128 chars"))
+                                (let ((edges (car node)) (parts nil) (rejects ""))
+                                  (dolist (edge edges)
+                                    (let* ((character (car edge))
+                                           (child (cdr edge))
+                                           (text (char-to-string character)))
+                                      (setq rejects (concat rejects text))
+                                      (push (concat "[" text "]"
+                                                    (if (car child)
+                                                        (concat " (" (visit child (1+ depth)) ")")
+                                                      " char+"))
+                                            parts)))
+                                  (when edges
+                                    (push (concat "[^\"" rejects "] char*") parts))
+                                  (mapconcat #'identity (nreverse parts) " | "))))
+                     (visit trie 0))
+                   " )" (if (car (cdr trie)) "" "?") " [\"]")))
+      (unless (member name nl-llm-peg--grammar-seen)
+        (push name nl-llm-peg--grammar-seen)
+        (push (cons name (cons :raw body)) nl-llm-peg--grammar-definitions))
+      name)))
+
 (defun nl-llm-peg--grammar-schema-object (child name schema)
   "Build a JSON object rule for schema NAME using CHILD and SCHEMA."
   (cl-block nl-llm-peg--grammar-schema-object
    (let* ((properties (plist-get schema :properties))
          (required (plist-get schema :required))
+         (has-additional (plist-member schema :additionalProperties))
+         (additional (plist-get schema :additionalProperties))
          (pairs (cl-loop for (key value) on properties by #'cddr
                          collect (cons (if (keywordp key)
                                            (substring (symbol-name key) 1)
@@ -363,8 +440,11 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
          (optional-pairs (cl-remove-if
                           (lambda (pair) (member (car pair) required)) pairs))
          (key-rules nil))
-    (when (and (null pairs) (not (plist-member schema :additionalProperties)))
+    (when (and (null pairs) (not has-additional))
       (cl-return-from nl-llm-peg--grammar-schema-object "object"))
+    (when (and (null pairs) (eq additional t))
+      (cl-return-from nl-llm-peg--grammar-schema-object
+        (nl-llm-peg--grammar-schema-add-primitive "object")))
     (dolist (pair pairs)
       (let* ((key (car pair))
              (value-name (nl-llm-peg--grammar-rule-name (concat name "-" key)))
@@ -381,6 +461,26 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
         (push (cons key kv-name) key-rules)
         ))
     (setq key-rules (nreverse key-rules))
+    (when (and has-additional (not (eq additional :false)) (not (null additional)))
+      (let* ((sub-name (concat name (if (string-empty-p name) "" "-") "additional"))
+             (value-name
+              (if (eq additional t)
+                  (nl-llm-peg--grammar-schema-add-primitive "value")
+                (nl-llm-peg--grammar-expression
+                 (nl-llm-peg-schema child (concat sub-name "-value") additional))))
+             (key-name
+              (if pairs
+                  (nl-llm-peg--grammar-schema-not-strings
+                   (mapcar #'car pairs) (concat sub-name "-k"))
+                (nl-llm-peg--grammar-schema-add-primitive "string")))
+             (kv-name (concat sub-name "-kv"))
+             (kv-expression (concat key-name " \":\" space " value-name)))
+        (unless (member kv-name nl-llm-peg--grammar-seen)
+          (push kv-name nl-llm-peg--grammar-seen)
+          (push (cons kv-name (cons :raw kv-expression))
+                nl-llm-peg--grammar-definitions))
+        (setq key-rules (append key-rules (list (cons "*" kv-name))))
+        (setq optional-pairs (append optional-pairs (list (cons "*" kv-name))))))
     (let* ((required-rules
             (mapcar (lambda (pair) (cdr (assoc (car pair) key-rules))) required-pairs))
            (optional-rules
@@ -389,14 +489,19 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
            (optional-text
             (when optional-rules
               (cl-labels
-                  ((recursive (rules first-optional)
+                 ((recursive (rules first-optional)
                      (let* ((key-rule (car rules))
+                            (key (car (rassoc key-rule key-rules)))
                             (part (if first-optional
-                                      (concat "( \",\" space " key-rule " )?")
-                                    key-rule)))
+                                      (concat "( \",\" space " key-rule " )"
+                                              (if (equal key "*") "*" "?"))
+                                    (concat key-rule
+                                            (if (equal key "*")
+                                                (concat " ( \",\" space " key-rule " )*")
+                                              "")))))
                        (if (cdr rules)
                            (let* ((rest-name (concat name "-"
-                                                     (car (rassoc key-rule key-rules))
+                                                     key
                                                      "-rest"))
                                   (rest-body (recursive (cdr rules) t)))
                              (unless (member rest-name nl-llm-peg--grammar-seen)
@@ -1305,8 +1410,10 @@ plain GBNF cannot preserve that PEG behavior. LAZY uses trigger rules as root."
         (push (nl-llm-peg--grammar-definition (car definition) (cdr definition)) rules)))
     (concat "root ::= " root "\n"
             (apply #'concat (nreverse rules))
-            "string ::= \"\\\"\" ([^\"\\\\] | \"\\\\\" [\"\\\\/bfnrt\"] | \"\\\\u\" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])* \"\\\"\"\n"
-            "number ::= \"-\"? [0-9]+ (\".\" [0-9]+)? ([eE] [+-]? [0-9]+)?\n"
+            (if (member "string" nl-llm-peg--grammar-seen) ""
+              "string ::= \"\\\"\" ([^\"\\\\] | \"\\\\\" [\"\\\\/bfnrt\"] | \"\\\\u\" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])* \"\\\"\"\n")
+            (if (member "number" nl-llm-peg--grammar-seen) ""
+              "number ::= \"-\"? [0-9]+ (\".\" [0-9]+)? ([eE] [+-]? [0-9]+)?\n")
             "ws ::= [ \\t\\n\\r]*\n")))
 (defun nl-llm-peg-quoted-string () "Match a single or double quoted string." (nl-llm-peg--parser 'quoted-string nil))
 (defun nl-llm-peg-chars (classes &optional min max)

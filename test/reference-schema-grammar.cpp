@@ -58,6 +58,10 @@ int main() {
         {"format-date", R"({"type":"string","format":"date"})"},
         {"format-time", R"({"type":"string","format":"time"})"},
         {"format-date-time", R"({"type":"string","format":"date-time"})"},
+        {"object-additional-any", R"({"type":"object","required":["name"],"properties":{"name":{"type":"string"}},"additionalProperties":true})"},
+        {"object-additional-schema", R"({"type":"object","properties":{"name":{"type":"string"},"flag":{"type":"boolean"}},"additionalProperties":{"type":"integer"}})"},
+        {"object-additional-empty", R"({"type":"object","additionalProperties":true})"},
+        {"object-additional-false", R"({"type":"object","properties":{"name":{"type":"string"}},"additionalProperties":false})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);
