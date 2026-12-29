@@ -326,6 +326,17 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-special-ids.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+added_collision = ROOT / "llama-added-token-collision"
+added_collision.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json", "config.json"):
+    (added_collision / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+(added_collision / "added_tokens.json").write_text(
+    json.dumps({f"<added-{index:02d}>": 4 for index in range(30)}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(added_collision), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-added-token-collision.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 chat = ROOT / "llama-template-list"
 chat.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "special_tokens_map.json", "config.json"):
@@ -586,4 +597,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated forty-seven reference metadata cases and eight reference verdicts")
+print("generated forty-eight reference metadata cases and eight reference verdicts")
