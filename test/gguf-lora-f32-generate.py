@@ -17,8 +17,12 @@ config = {
     "max_position_embeddings": 64, "vocab_size": 32,
 }
 (base / "config.json").write_text(json.dumps(config))
-for seed, projection in enumerate(("q", "k", "v", "o")):
-    adapter = root / f"lora-{projection}"
+projections = (("q", "self_attn", "q"), ("k", "self_attn", "k"),
+              ("v", "self_attn", "v"), ("o", "self_attn", "o"),
+              ("gate", "mlp", "gate"), ("up", "mlp", "up"),
+              ("down", "mlp", "down"))
+for seed, (label, section, projection) in enumerate(projections):
+    adapter = root / f"lora-{label}"
     adapter.mkdir(parents=True, exist_ok=True)
     (adapter / "adapter_config.json").write_text(json.dumps({
         "base_model_name_or_path": str(base), "r": 2, "lora_alpha": 4,
@@ -26,13 +30,15 @@ for seed, projection in enumerate(("q", "k", "v", "o")):
         "task_type": "CAUSAL_LM",
     }))
     torch.manual_seed(78231 + seed)
+    input_size = 32 if projection == "down" else 16
+    output_size = 32 if section == "mlp" and projection != "down" else 16
     save_file({
-        f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_A.weight": torch.randn(2, 16),
-        f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_B.weight": torch.randn(16, 2),
+        f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_A.weight": torch.randn(2, input_size),
+        f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_B.weight": torch.randn(output_size, 2),
     }, str(adapter / "adapter_model.safetensors"))
     subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                     str(adapter), "--base", str(base),
                     "--outfile", str(root / f"reference-{projection}.gguf"),
                     "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
-print("generated pinned Llama F32 LoRA q/k/v/o cases")
+print("generated pinned Llama F32 LoRA attention/MLP cases")
