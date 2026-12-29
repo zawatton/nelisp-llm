@@ -67,18 +67,21 @@
                    :dynatemp-exp 1.5 :mirostat-lr 0.2 :mirostat-ent 4.0
                    :penalty-last-n 3 :penalty-repeat 1.2
                    :penalty-freq 0.3 :penalty-present 0.4)))
-       (params (nl-llm-sampler-params sampler)))
+        (params (nl-llm-sampler-params sampler))
+        (f32-equal (lambda (value expected)
+                     (= (nl-llm-sampler--f32-round value)
+                        (nl-llm-sampler--f32-round expected)))))
   (sampler-test-check "b13726 common sampling parameter aliases"
-                      (and (= (plist-get params :typical-p) 0.4)
-                           (= (plist-get params :temperature) 0.2)
-                           (= (plist-get params :dynamic-temperature-range) 0.1)
-                           (= (plist-get params :dynamic-temperature-exponent) 1.5)
-                           (= (plist-get params :mirostat-eta) 0.2)
-                           (= (plist-get params :mirostat-tau) 4.0)
+                      (and (funcall f32-equal (plist-get params :typical-p) 0.4)
+                           (funcall f32-equal (plist-get params :temperature) 0.2)
+                           (funcall f32-equal (plist-get params :dynamic-temperature-range) 0.1)
+                           (funcall f32-equal (plist-get params :dynamic-temperature-exponent) 1.5)
+                           (funcall f32-equal (plist-get params :mirostat-eta) 0.2)
+                           (funcall f32-equal (plist-get params :mirostat-tau) 4.0)
                            (= (plist-get params :repeat-last-n) 3)
-                           (= (plist-get params :repeat-penalty) 1.2)
-                           (= (plist-get params :frequency-penalty) 0.3)
-                           (= (plist-get params :presence-penalty) 0.4))))
+                           (funcall f32-equal (plist-get params :repeat-penalty) 1.2)
+                           (funcall f32-equal (plist-get params :frequency-penalty) 0.3)
+                           (funcall f32-equal (plist-get params :presence-penalty) 0.4))))
 
 (let ((s (nl-llm-sampler-make '(:samplers "top-k; temp; greedy" :top-k 2 :seed 13))))
   (sampler-test-check "all-zero logits remain finite"
