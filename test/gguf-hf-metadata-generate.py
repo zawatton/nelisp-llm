@@ -112,6 +112,22 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "qwen3-pooling-mode.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+qwen2_pooling_missing = ROOT / "qwen2-pooling-missing-path"
+qwen2_pooling_missing.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json", "config.json"):
+    (qwen2_pooling_missing / filename).write_bytes((ROOT / "qwen2" / filename).read_bytes())
+(qwen2_pooling_missing / "modules.json").write_text(json.dumps([
+    {"idx": 0, "name": "pool", "type": "sentence_transformers.models.Pooling"}]))
+missing_path_reference = subprocess.run(
+    [sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+     str(qwen2_pooling_missing), "--vocab-only", "--model-name", "Test",
+     "--outfile", str(ROOT / "qwen2-pooling-missing-path.reference.gguf")],
+    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+(ROOT / "qwen2-pooling-missing-path.reference.json").write_text(json.dumps({
+    "accepted": missing_path_reference.returncode == 0,
+    "error": missing_path_reference.stderr.splitlines()[-1]
+    if missing_path_reference.stderr else ""}))
+
 for variant, rope_type, nested in (("llama-yarn", "yarn", False),
                                   ("llama-yarn-nested", "yarn", True),
                                   ("llama-linear", "linear", False),
@@ -430,4 +446,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated thirty-five reference metadata cases and one BPE reference verdict")
+print("generated thirty-five reference metadata cases and two reference verdicts")

@@ -773,12 +773,15 @@ REPLACEMENTS is an alist of metadata key to string value."
                     (with-temp-buffer
                       (insert-file-contents modules-file)
                       (json-parse-buffer :array-type 'list :object-type 'hash-table))))
-         (pooling-path nil))
+         (pooling-path nil) (pooling-found nil))
     (dolist (module modules)
       (let ((type (and (hash-table-p module) (gethash "type" module))))
-        (when (and (null pooling-path) (stringp type)
+        (when (and (not pooling-found) (stringp type)
                    (string-suffix-p "Pooling" type))
-          (setq pooling-path (gethash "path" module)))))
+          (setq pooling-found t
+                pooling-path (gethash "path" module :missing))
+          (when (eq pooling-path :missing)
+            (error "gguf-hf: pooling module is missing its path")))))
     (if (not (null pooling-path))
         (let* ((pooling (nl-llm-gguf-cli--hf-json
                          (expand-file-name "config.json"

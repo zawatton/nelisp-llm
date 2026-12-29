@@ -48,6 +48,19 @@
                      (error nil))))
     (unless (eq (if accepted t :false) (gethash "accepted" expected))
       (error "Qwen2 random BPE acceptance differs from b13726")))
+  (let* ((expected (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "qwen2-pooling-missing-path.reference.json" root))
+                     (goto-char (point-min))
+                     (json-parse-buffer :object-type 'hash-table)))
+         (accepted (condition-case nil
+                       (progn (nl-llm-gguf-cli-hf-metadata
+                               (expand-file-name "qwen2-pooling-missing-path" root)
+                               (expand-file-name "qwen2-pooling-missing-path.actual.gguf" root)
+                               "Test") t)
+                     (error nil))))
+    (unless (eq (if accepted t :false) (gethash "accepted" expected))
+      (error "Qwen2 pooling missing-path acceptance differs from b13726")))
   (princ "GGUF HF metadata parity passed for 7 families and generated config variants\n"))
 
 ;;; gguf-hf-metadata-test.el ends here
