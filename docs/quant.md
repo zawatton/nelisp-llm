@@ -22,7 +22,7 @@ that adapter.
 - TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
 - IQ4_NL lookup-table decoding.
 - IQ4_XS super-block decoding.
-- Q1_0, Q2_0, Q3_K, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q8_1, Q8_K, TQ1_0, TQ2_0, PTQ1_0, IQ4_NL, F8_E4M3, MXFP4, and NVFP4 encoding without an importance matrix.
+- Q1_0, Q2_0, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q8_0, Q8_1, Q8_K, TQ1_0, TQ2_0, PTQ1_0, IQ4_NL, F8_E4M3, MXFP4, and NVFP4 encoding without an importance matrix.
 - F16 encoding with IEEE binary16 round-to-nearest-even.
 - BF16 encoding with exact upper binary32 bits.
 - Per-row int8 conversion with the `nl-llm-wts-v1` exporter’s four-lane
@@ -44,7 +44,11 @@ that adapter.
 - Q3_K passed 1,000 varied blocks on seed 657520 and seven blocks each for the
   same ten seeds, on both runtimes. The 1,000-block run took 14.81 s in Emacs
   and 45.09 s in NeLisp (including startup and byte comparison).
-- All 17 currently passing encoder types passed 7 varied 256-float blocks each
+- Q4_K passed seven varied 256-float blocks on seed 657520 in Emacs and NeLisp.
+  The same type passed one block for seeds 1, 2, 3, 4, 5, 17, 29, 101, 65537,
+  and 987654321. The seven-block run took 7.44 s in Emacs and 29.90 s in
+  NeLisp; a 1,000-block Q4_K run has not been completed.
+- All 18 currently passing encoder types passed 7 varied 256-float blocks each
   on seed 657520 in both runtimes. This set excludes Q2_K, which has its own
   recorded differential failure below.
 - Broader random-shape preflight: Q4_0 passed 10 seeds (1, 2, 3, 4, 5, 17, 29,
@@ -72,11 +76,14 @@ that adapter.
   against its public `dequantize_row_q8_K` function.
 - Q2_K encoding is present but fails the shared raw-f32 random differential at
   `seed=657520`, block 0, byte 6 (`got=206`, `want=222`). The first differing
-  byte is a fitted group-scale field; zero and simple-pattern edge cases can
-  still match. Do not treat Q2_K as reference-correct yet.
-- Encoders for Q3_K through Q6_K, remaining IQ kinds, and every importance
-  matrix path remain open, along with quantize tensor mixes, command-line
-  overrides, and imatrix parsing/merge/statistics.
+  byte is a fitted group-scale field. Do not treat Q2_K as reference-correct
+  yet.
+- Q4_K matches the reference for the recorded 10 seed and seven-shape checks.
+  Its 1,000-block run remains unverified: the seven-block NeLisp run took
+  29.90 s, which projects to over an hour for 1,000 blocks at that rate.
+- Encoders for Q5_K and Q6_K, remaining IQ kinds, and every importance matrix
+  path remain open, along with quantize tensor mixes, command-line overrides,
+  and imatrix parsing/merge/statistics.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
