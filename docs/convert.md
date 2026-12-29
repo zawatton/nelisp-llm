@@ -1,0 +1,40 @@
+# Hugging Face conversion
+
+This page tracks the current b13726 conversion port. The implementation is
+plain Emacs Lisp and uses the GGUF and safetensors code already present in this
+repository. The model registration inventory is generated separately in
+[`convert-models.md`](convert-models.md).
+
+## Implemented reference helpers
+
+`lisp/nl-llm-convert-base.el` currently ports and tests these base operations:
+
+* model architecture detection, including nested text and vision configs;
+* ordered hparam lookup and local `config.json` / Mistral `params.json`
+  fallback loading;
+* local model part name discovery and safetensors shard indexing;
+* b13726 tensor name mapping data and architecture/block lookup;
+* automatic output file type selection and tensor output type selection,
+  including Q8_0 row-shape fallback.
+
+The test generators in `test/convert-*-generate.py` extract or call the pinned
+reference implementation. `make test-convert` runs the Emacs Lisp comparisons.
+`make test-convert-nelisp` runs the same cases with NeLisp. Current generated
+sets include 3,936 automatic file type cases, 596 `prepare_tensors` dtype
+cases, 1,738 tensor-name lookups across 255 maps, 34 architecture cases, 1,348
+hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
+safetensors index cases.
+
+## Not implemented yet
+
+The current code does not implement the complete conversion pipeline. In
+particular, it does not yet provide `ModelBase` / `TextModel` / `MmprojModel`
+initialization and tensor streaming end to end, tokenizer and vocabulary
+conversion, chat template and added-token handling, model-specific conversion
+classes, the `tools/gguf.el convert-hf` command, or byte-identical end-to-end
+model fixtures. The local index path also does not yet load PyTorch `.bin`
+weight shards. These are scope gaps, not unsupported-model determinations.
+
+The per-registration state and required proof test are listed in
+[`convert-models.md`](convert-models.md). No model registration is marked done
+until its conversion path has a reference-generated parity test.
