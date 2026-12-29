@@ -33,8 +33,16 @@ int main() {
             p.tool_open(p.literal(ns + "<invoke name=\"") +
                 p.tool_name(p.literal("empty_args")) + p.literal("\">")) +
             p.tool_close(p.literal(ns + "</invoke>")));
+        auto negative_arg = p.tool_arg(
+            p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("ref")) + p.literal(">")) +
+            p.tool_arg_json_value(p.json_number()) +
+            p.tool_arg_close(p.literal(ns + "</ref>")));
+        auto negative_invoke = p.tool(
+            p.tool_open(p.literal(ns + "<invoke name=\"") +
+                p.tool_name(p.literal("magic_int")) + p.literal("\">")) + p.space() + negative_arg +
+            p.space() + p.tool_close(p.literal(ns + "</invoke>")));
         auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather"),
-                                 special_invoke, empty_invoke });
+                                 special_invoke, empty_invoke, negative_invoke });
         auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke +
             p.zero_or_more(p.space() + invoke) + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
@@ -47,6 +55,12 @@ int main() {
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"special_function\">"
         "]<]minimax[>[<arg1>1]<]minimax[>[</arg1>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Test negative</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"magic_int\">"
+        "]<]minimax[>[<ref>-14]<]minimax[>[</ref>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
         "<mm:think>Let's call a tool:</mm:think>"
