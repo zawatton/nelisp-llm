@@ -961,15 +961,7 @@ config families with a SentencePiece tokenizer.model."
       (when (integerp experts)
         (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".expert_count") 4 experts)))
       (when (integerp used)
-        (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".expert_used_count") 4 used)))
-      (when (integerp (gethash "moe_intermediate_size" config))
-        (setq records (nl-llm-gguf-cli--hf-add records
-                                               (concat prefix ".expert_feed_forward_length") 4
-                                               (gethash "moe_intermediate_size" config))))
-      (when (integerp (gethash "shared_expert_intermediate_size" config))
-        (setq records (nl-llm-gguf-cli--hf-add records
-                                               (concat prefix ".expert_shared_feed_forward_length") 4
-                                               (gethash "shared_expert_intermediate_size" config)))) )
+        (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".expert_used_count") 4 used))))
     (when (and head-dim (member family '("llama" "qwen3" "gemma" "gemma2" "gemma3")))
       (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.key_length") 4 head-dim)
             records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.value_length") 4 head-dim)))

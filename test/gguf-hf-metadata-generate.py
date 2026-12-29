@@ -213,7 +213,9 @@ llama_experts.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
     (llama_experts / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
 llama_experts_config = json.loads((ROOT / "llama" / "config.json").read_text())
-llama_experts_config.update({"num_experts": 4, "num_experts_per_tok": 2})
+llama_experts_config.update({"num_experts": 4, "num_experts_per_tok": 2,
+                              "moe_intermediate_size": 48,
+                              "shared_expert_intermediate_size": 16})
 (llama_experts / "config.json").write_text(json.dumps(llama_experts_config))
 subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 str(llama_experts), "--vocab-only", "--model-name", "Test",
