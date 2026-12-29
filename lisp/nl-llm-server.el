@@ -162,7 +162,14 @@
      ((not (nl-llm-server--auth-p headers))
       (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
      ((and (equal method "OPTIONS")) (list 204 nil "application/json"))
-     ((equal path "/props")
+     ((and (equal path "/props") (equal method "POST"))
+      (let ((update (plist-get nl-llm-server-backend :props-update)))
+        (if update (list 200 (funcall update body) nil)
+          (list 501 (list :error
+                          (list :code 501
+                                :message "This server does not support changing global properties. Start it with `--props`"
+                                :type "not_supported_error")) nil))))
+     ((and (equal path "/props") (equal method "GET"))
       (let ((props (plist-get nl-llm-server-backend :props)))
         (list 200 (if props (funcall props)
                     (funcall (plist-get nl-llm-server-backend :model-info))) nil)))

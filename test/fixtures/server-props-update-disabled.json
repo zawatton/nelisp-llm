@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/props",
+  "request": {
+    "temperature": 0.5
+  },
+  "status": 501,
+  "body": {
+    "error": {
+      "code": 501,
+      "message": "This server does not support changing global properties. Start it with `--props`",
+      "type": "not_supported_error"
+    }
+  }
+}
