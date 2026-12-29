@@ -16,9 +16,10 @@ variable names, help text, inferred value hints, negated aliases, and a
 parameter key. The parser handles aliases, `--`, positionals, `--name=value`,
 numeric values, boolean negations, and unknown-option rejection. Reference
 checks cover `--threads` and `--ctx-size`, including invalid and missing
-values. Parameter keys for options without explicit overrides are derived from
-the primary spelling; that does not prove they match every `common_params`
-member.
+values. Explicit overrides cover established aliases, and the generator reads
+unique direct `common_params` field assignments from the pinned handlers.
+Options assigned through nested parameter structs still use their explicit
+override or primary spelling as a fallback.
 
 `test/cli-args-test.el` checks the generated output, option inventory, aliases,
 and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
@@ -42,8 +43,9 @@ The option table is complete as an inventory, but parsing is not. The parser
 now follows the reference argument loop: each token must name an option,
 long-option underscores normalize to hyphens, and positional tokens, `--`, and
 `--name=value` are rejected. Named
-remaining cases are exact mapping of every option to its `common_params` plist
-key, full metadata and parser behavior for other program-specific options, and
+remaining cases are exact mapping of every nested option to its flattened
+`common_params` plist key, full metadata and parser behavior for other
+program-specific options, and
 Windows config paths and legacy config migration. Float option values use
 `std::stof`-style prefix parsing, binary32 rounding, signed zero, and range
 checks; three seeds of 1,000 inputs across eight shapes matched a compiled

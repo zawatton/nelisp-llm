@@ -22,6 +22,8 @@ PARAMETER_OVERRIDES = {
     "--ubatch-size": "n_ubatch",
     "--kv-offload": "no_kv_offload",
     "--no-host": "no_host",
+    "--help": "help",
+    "--completion-bash": "completion_bash",
 }
 INVERTED_BOOLEAN_OPTIONS = {"--kv-offload"}
 
@@ -92,6 +94,69 @@ def reference_numeric_kinds():
     return result
 
 
+def reference_parameter_names():
+    """Read single-field handler targets from the pinned common/arg.cpp."""
+    source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
+    result = {}
+    for match in re.finditer(r"add_opt\(common_arg\(", source):
+        start = match.start()
+        depth = 0
+        quote = None
+        escaped = False
+        line_comment = block_comment = False
+        end = None
+        index = start
+        while index < len(source):
+            char = source[index]
+            following = source[index + 1] if index + 1 < len(source) else ""
+            if line_comment:
+                if char == "\n":
+                    line_comment = False
+            elif block_comment:
+                if char == "*" and following == "/":
+                    block_comment = False
+                    index += 1
+            elif quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+            elif char == "/" and following == "/":
+                line_comment = True
+                index += 1
+            elif char == "/" and following == "*":
+                block_comment = True
+                index += 1
+            elif char in "\"'":
+                quote = char
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    end = index + 1
+                    break
+            index += 1
+        if end is None:
+            raise SystemExit("unterminated common_arg option in common/arg.cpp")
+        block = source[start:end]
+        names_match = re.search(r"common_arg\s*\(\s*\{([^}]*)\}", block, re.S)
+        if not names_match:
+            continue
+        names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
+        if not re.search(r"\[\]\s*\(\s*common_params\s*&\s*params\b", block):
+            continue
+        targets = set(re.findall(
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*)\s*=", block))
+        if len(targets) == 1:
+            target = next(iter(targets))
+            for name in names:
+                result[name] = target
+    return result
+
+
 def reference_output(program, argument):
     result = subprocess.run([str(program), argument], check=False,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -153,6 +218,7 @@ def main():
     completion_text = reference_output(args.ref, "--completion-bash")
     options = options_from_help(help_text)
     numeric_kinds = reference_numeric_kinds()
+    parameter_names = reference_parameter_names()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
                       "llama-gguf-split", "llama-batched-bench")
     program_names = {}
@@ -198,7 +264,9 @@ def main():
                          if name.startswith("--") and not name.startswith("--no-")), None)
         parameter_override = next((PARAMETER_OVERRIDES[name] for name in names
                                    if name in PARAMETER_OVERRIDES), None)
-        parameter = (parameter_override or
+        handler_parameter = next((parameter_names[name] for name in names
+                                  if name in parameter_names), None)
+        parameter = (parameter_override or handler_parameter or
                      (positive or next((name for name in names
                                         if name.startswith("--no-")), names[0])
                       ).lstrip("-").removeprefix("no-").replace("-", "_"))
@@ -231,7 +299,7 @@ def main():
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
             f":numeric-kind {lisp_string(numeric_kind) if numeric_kind else 'nil'} "
             f":validator {lisp_string('cpu-mask') if any('cpu-mask' in name for name in names) else 'nil'} "
-            f":positive-value {'nil' if inverted else 't'} "
+            f":positive-value {'nil' if inverted or (positive and parameter.startswith('no_')) else 't'} "
             f":takes-value {'t' if value_hint else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
             f":default-text {lisp_string(default_text) if default_text is not None else 'nil'} "
@@ -321,10 +389,10 @@ def main():
         '  "Convert VALUE read from ROW\'s reference environment variable."',
         "  (cond",
         "     ((not (plist-get row :takes-value))",
-        "      (cond ((member value '(\"0\" \"false\" \"off\" \"disabled\")) nil)",
-        "            ((member value '(\"1\" \"true\" \"on\" \"enabled\")) t)",
-        "            (t (user-error \"Invalid %s value: %s\"",
-        "                          (plist-get row :environment) value))))",
+        "      (let ((truth (and (member value '(\"1\" \"true\" \"on\" \"enabled\")) t)))",
+        "        (unless (or truth (member value '(\"0\" \"false\" \"off\" \"disabled\")))",
+        "          (user-error \"Invalid %s value: %s\" (plist-get row :environment) value))",
+        "        (if (plist-get row :positive-value) truth (not truth))))",
         "     ((nl-llm-args--numeric-row-p row)",
         "      (nl-llm-args--number-value",
         "       row (nl-llm-args--validate-value row value (plist-get row :environment))",
@@ -374,7 +442,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
                             (negative (member (concat "--" key)
                                               (plist-get row :negated)))
                             (positive (plist-get row :positive-value))
-                            (truth (member value '("1" "true" "on" "enabled")))
+                            (truth (and (member value '("1" "true" "on" "enabled")) t))
                             (falsehood (member value
                                                '("0" "false" "off" "disabled")))
                             (parsed

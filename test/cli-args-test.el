@@ -63,8 +63,8 @@
                                  (= (plist-get global-default :n_ctx) 64)
                                  (= (plist-get named :n_threads) 2)
                                  (= (plist-get named :n_ctx) 128)
-                                 (plist-member named :perf)
-                                 (null (plist-get named :perf)))))
+                                 (plist-member named :no_perf)
+                                 (eq (plist-get named :no_perf) t))))
   (nl-llm-cli-test--check "system config then environment then CLI precedence"
                           (let ((process-environment
                                  (copy-sequence process-environment)))
@@ -238,7 +238,7 @@
                           (and (equal (plist-get
                                        (nl-llm-args-parse
                                         '("--flash-attn" "auto"))
-                                       :flash_attn)
+                                       :flash_attn_type)
                                       "auto")
                                (equal (plist-get
                                        (nl-llm-args-parse
@@ -248,22 +248,22 @@
                                (equal (plist-get
                                        (nl-llm-args-parse
                                         '("--flash-attn" "enabled"))
-                                       :flash_attn)
+                                       :flash_attn_type)
                                       "on")
                                (equal (plist-get
                                        (nl-llm-args-parse
                                         '("--flash-attn" "-1"))
-                                       :flash_attn)
+                                       :flash_attn_type)
                                       "auto")
                                (equal (plist-get
                                        (nl-llm-args-parse
                                         '("--color" "enabled"))
-                                       :color)
+                                       :use_color)
                                       "on")
                                (equal (plist-get
                                        (nl-llm-args-parse
                                         '("--reasoning" "disabled"))
-                                       :reasoning)
+                                       :enable_reasoning)
                                       "off")
                                (equal (plist-get
                                        (nl-llm-args-parse
@@ -283,7 +283,7 @@
                                   (copy-sequence process-environment)))
                              (setenv "LLAMA_ARG_FLASH_ATTN" "auto")
                              (equal (plist-get (nl-llm-args-parse nil)
-                                               :flash_attn)
+                                               :flash_attn_type)
                                     "auto"))
                            (condition-case nil
                                (let ((process-environment
@@ -294,7 +294,7 @@
                              (user-error t))
                            (equal (nl-llm-args-parse-ini
                                    "[default]\nflash-attn=off\n")
-                                  '(:flash_attn "off"))
+                                  '(:flash_attn_type "off"))
                            (condition-case nil
                                (progn
                                  (nl-llm-args-parse-ini
@@ -302,8 +302,8 @@
                                  nil)
                              (user-error t))))
   (nl-llm-cli-test--check "boolean negation"
-                          (and (equal (nl-llm-args-parse '("--perf")) '(:perf t))
-                               (equal (nl-llm-args-parse '("--no-perf")) '(:perf nil))))
+                          (and (equal (nl-llm-args-parse '("--perf")) '(:no_perf nil))
+                               (equal (nl-llm-args-parse '("--no-perf")) '(:no_perf t))))
   (nl-llm-cli-test--check "inverted KV offload boolean"
                           (and (equal (nl-llm-args-parse '("--kv-offload"))
                                       '(:no_kv_offload nil))
@@ -340,10 +340,10 @@
                                       (overridden (nl-llm-args-parse
                                                    '("--ctx-size" "9"))))
                                   (and (= (plist-get defaults :n_ctx) 64)
-                                       (plist-member defaults :perf)
-                                       (null (plist-get defaults :perf))
-                                       (eq (plist-get enabled :perf) t)
-                                       (null (plist-get disabled :perf))
+                                       (plist-member defaults :no_perf)
+                                       (eq (plist-get defaults :no_perf) t)
+                                       (null (plist-get enabled :no_perf))
+                                       (eq (plist-get disabled :no_perf) t)
                                        (= (plist-get overridden :n_ctx) 9)))))))
   (nl-llm-cli-test--check "invalid boolean environment is rejected"
                           (let ((process-environment
