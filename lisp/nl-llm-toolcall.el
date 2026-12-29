@@ -24,6 +24,8 @@ when omitted.  The returned parser is immutable and safe to reuse."
                           ((and (string-match-p ">>>all" template-text)
                                 (string-match-p (regexp-quote ">>>${recipient}") template-text))
                            'functionary-v3-2)
+                          ((and (string-match-p "<|channel_start|>" template-text)
+                                (string-match-p "<toolcalls>" template-text)) 'olala)
                           ((and (string-match-p "Action:" template-text)
                                 (string-match-p "```json" template-text))
                            'cohere-markdown)
@@ -365,6 +367,30 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                     (setq at end))
                 (setq at (length text))))
           (setq at (if (string= name "all") body (length text))))))
+    (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--scan-olala (text)
+  "Scan Olala `<toolcalls>' sections in TEXT."
+  (let ((at 0) calls spans)
+    (while (string-match "<|channel_start|>tools<|content|>[ \t\r\n]*<toolcalls>" text at)
+      (let* ((start (match-beginning 0))
+             (body (match-end 0))
+             (section-end (string-match "</toolcalls>[ \t\r\n]*<|channel_end|>" text body))
+             (cursor body))
+        (if (null section-end)
+            (setq at (length text))
+          (while (string-match "<call id=\"\\([^\"]+\\)\">[ \t\r\n]*<name>\\([^<]+\\)</name>[ \t\r\n]*<arguments>" text cursor)
+            (let* ((id (match-string 1 text)) (name (match-string 2 text))
+                   (arg-start (match-end 0))
+                   (arg-end (string-match "</arguments>" text arg-start))
+                   (json-end (and arg-end (nl-llm-toolcall--find-end text arg-start ?{ ?})))
+                   (call-end (and arg-end (string-match "</call>" text arg-end)))
+                   (args (and json-end (nl-llm-toolcall--json-read (substring text arg-start json-end)))))
+              (when (and args call-end (<= json-end arg-end))
+                (push (nl-llm-toolcall--call id name args) calls))
+              (setq cursor (or call-end section-end))))
+          (push (cons start (+ section-end (length "</toolcalls>"))) spans)
+          (setq at (+ section-end (length "</toolcalls>"))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--scan-command7 (text partial)
@@ -1166,6 +1192,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
         (open-regex (pcase format
                       ('command7 "<|START_ACTION|>")
                       ('functionary-v3-2 ">>>\\(?:all\\|[[:alnum:]_-]+\\)")
+                      ('olala "<|channel_start|>tools<|content|><toolcalls>")
                       ('cohere-markdown "Action:[ \t\r\n]*```json")
                       ('dsml "<｜DSML｜function_calls>")
                       ('lfm2 "<|tool_call_start|>")
@@ -1353,7 +1380,9 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
 
 (defun nl-llm-toolcall--reasoning (text)
   "Return (CONTENT REASONING) after extracting tag and channel markers."
-  (let ((pairs '(("<|channel>thought" ("<channel|>" "<|tool_call>") reasoning ("<|tool_call>") t)
+  (let ((pairs '(("<|channel_start|>analysis<|content|>" "<|channel_end|>" reasoning)
+                 ("<|channel_start|>final<|content|>" "<|channel_end|>" content)
+                 ("<|channel>thought" ("<channel|>" "<|tool_call>") reasoning ("<|tool_call>") t)
                  ("<think>" ("</think>" "<｜DSML｜function_calls>" "<｜DSML｜tool_calls>"
                               "<｜DSML｜ calls>") reasoning
                  ("<｜DSML｜function_calls>" "<｜DSML｜tool_calls>" "<｜DSML｜ calls>") t)
@@ -1436,7 +1465,9 @@ markers remain in content until their call can be parsed."
                                     (concat "\n" raw)
                                   (string-trim-left raw))))
                        (t raw))))
-         (scanned (cond ((eq format 'functionary-v3-2)
+         (scanned (cond ((eq format 'olala)
+                        (nl-llm-toolcall--scan-olala text))
+                        ((eq format 'functionary-v3-2)
                         (nl-llm-toolcall--scan-functionary-v3-2 text partial))
                         ((eq format 'gemma4)
                         (nl-llm-toolcall--scan-gemma4 text partial))
@@ -1547,6 +1578,11 @@ markers remain in content until their call can be parsed."
                              (regexp-opt '("<|START_RESPONSE|>" "<|END_RESPONSE|>"))
                              "" without-tools t t)
                           without-tools))
+         (without-tools (if (eq format 'olala)
+                            (replace-regexp-in-string
+                            (regexp-opt '("<|im_start|>assistant"))
+                             "" without-tools t t)
+                          without-tools))
          (without-tools (if (and (eq format 'functionary-v3-2)
                                  (string-prefix-p "all\n" without-tools))
                             (substring without-tools 4) without-tools))
@@ -1585,6 +1621,10 @@ markers remain in content until their call can be parsed."
                    (nl-llm-toolcall--reasoning without-tools)))
          (reason (if kimi-content kimi-content reason))
          (reason (if ling3-content ling3-content reason))
+         (reason (if (eq format 'olala)
+                     (list (replace-regexp-in-string (regexp-quote "<|channel_end|>") "" (car reason) t t)
+                           (replace-regexp-in-string (regexp-quote "<|channel_end|>") "" (cadr reason) t t))
+                   reason))
          (reason (if (and (memq format '(deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
                           (not (nl-llm-toolcall-parser-thinking-enabled parser)))
                      (list (replace-regexp-in-string (regexp-opt '("<think>" "</think>")) ""
@@ -1609,6 +1649,8 @@ markers remain in content until their call can be parsed."
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
     ('functionary-v3-2 '(">>>all" ">>>"))
+    ('olala '("<|channel_start|>analysis" "<|channel_start|>final"
+              "<|channel_start|>tools" "<toolcalls>" "<call id=" "<arguments>"))
     ('cohere-markdown '("Action:" "```json"))
     ('dsml '("<｜DSML｜function_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
     ('deepseek-dsml '("<｜DSML｜function_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
@@ -1702,6 +1744,8 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                                     (funcall quote "<|END_ACTION|>")))
                  ('functionary-v3-2 (concat (funcall quote ">>>") " name "
                                             (funcall quote "\\n") " object"))
+                 ('olala (concat (funcall quote "<|channel_start|>tools<|content|><toolcalls>")
+                                 " olala-call+ " (funcall quote "</toolcalls><|channel_end|>")))
                  ('cohere-markdown (concat (funcall quote "Action:") " ws "
                                            (funcall quote "```json") " ws cohere-array ws "
                                            (funcall quote "```")))

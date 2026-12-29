@@ -1372,6 +1372,46 @@
       (nl-llm-toolcall-test-check
        (format "Functionary v3.2 b13726 fixture (%d cases)" count)
        (and (= count 2) (= mismatches 0))))
+    (let* ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
+                                           '(:tools ((:name "lookup")))))
+           (result (nl-llm-toolcall-parse
+                    olala
+                    "<|im_start|>assistant<|channel_start|>analysis<|content|>consider<|channel_end|><|channel_start|>final<|content|>answer<|channel_end|><|channel_start|>tools<|content|><toolcalls><call id=\"c1\"><name>lookup</name><arguments>{\"q\":\"x\"}</arguments></call></toolcalls><|channel_end|>"
+                    nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "Olala analysis, final text and JSON tool section"
+        (and (eq 'olala (nl-llm-toolcall-parser-format olala))
+             (equal "consider" (plist-get result :reasoning))
+             (equal "answer" (plist-get result :content))
+             (equal "c1" (plist-get call :id))
+             (equal "lookup" (plist-get call :name))
+             (equal '(:q "x") (plist-get call :arguments)))))
+    (let ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
+                                          '(:tools ((:name "lookup")))))
+          (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-olala.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
+                 (actual (nl-llm-toolcall-parse olala input nil))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (call (car (plist-get actual :tool-calls))))
+            (setq count (1+ count))
+            (unless (and (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (if (= (length fields) 4) (null call)
+                           (and (equal (nth 4 fields) (plist-get call :name))
+                                (equal (json-parse-string (nth 5 fields) :object-type 'plist)
+                                       (plist-get call :arguments)))))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Olala b13726 fixture (%d cases)" count)
+       (and (= count 2) (= mismatches 0))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
