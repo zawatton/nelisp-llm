@@ -15,6 +15,7 @@
 (defvar nl-llm-server-path-prefix "" "Prefix stripped from request paths.")
 (defvar nl-llm-server-api-key nil "Optional bearer API key.")
 (defvar nl-llm-server-metrics-enabled nil "Whether the metrics endpoint is enabled.")
+(defvar nl-llm-server-metrics-state nil "Cumulative server metrics and current scrape bucket.")
 (defvar nl-llm-server-cors t "Whether CORS response headers are enabled.")
 (defvar nl-llm-server-cors-origins "*" "Allowed CORS origins, comma separated, or `localhost'.")
 (defvar nl-llm-server-cors-credentials t "Whether CORS credentials are allowed.")
@@ -291,6 +292,93 @@ This exercises the save file protocol without pretending to contain KV data."
   "Encode OBJECT as JSON."
   (json-encode object))
 
+(defconst nl-llm-server--metric-items
+  '((counter
+     "prompt_tokens_total" "Number of prompt tokens processed, excluding cached tokens" :prompt-tokens)
+    (counter
+     "prompt_tokens_cached_total" "Number of prompt tokens reused from the cache" :prompt-cached)
+    (counter "prompt_seconds_total" "Total time spent processing prompts" :prompt-seconds)
+    (counter "tokens_predicted_total" "Number of generation tokens processed" :predicted-tokens)
+    (counter "tokens_predicted_seconds_total" "Total time spent generating tokens" :predicted-seconds)
+    (counter "n_decode_total" "Total number of llama_decode() calls, excluding speculative decoding and multimodal decoding" :n-decode)
+    (counter "n_tokens_max" "Largest observed sequence length (prompt + generation)" :n-tokens-max)
+    (counter "kv_preemptions_total" "Requests paused to recompute later because the KV cache was full" :zero)
+    (counter "kv_preempted_tokens_total" "Tokens whose KV cells were freed by preemption and must be recomputed" :zero)
+    (counter "spec_decode_num_draft_tokens_total" "Speculative: Total draft tokens generated" :zero)
+    (counter "spec_decode_num_accepted_tokens_total" "Speculative: Total draft tokens accepted by the target model" :zero)
+    (counter "spec_decode_num_drafts_total" "Speculative: Total speculative decoding verification steps" :zero)
+    (counter "prompt_cache_disk_saves_total" "Disk prompt cache: Number of prompts saved" :zero)
+    (counter "prompt_cache_disk_save_bytes_total" "Disk prompt cache: Number of bytes written" :zero)
+    (counter "prompt_cache_disk_save_seconds_total" "Disk prompt cache: Total time spent saving prompts" :zero)
+    (counter "prompt_cache_disk_loads_total" "Disk prompt cache: Number of prompts loaded" :zero)
+    (counter "prompt_cache_disk_load_bytes_total" "Disk prompt cache: Number of bytes read" :zero)
+    (counter "prompt_cache_disk_load_seconds_total" "Disk prompt cache: Total time spent loading prompts" :zero)
+    (counter "prompt_cache_disk_evictions_total" "Disk prompt cache: Number of files removed to stay under the size limit" :zero)
+    (gauge "prompt_tokens_seconds" "Average prompt throughput in tokens/s" :prompt-rate)
+    (gauge "predicted_tokens_seconds" "Average generation throughput in tokens/s" :predicted-rate)
+    (gauge "requests_processing" "Number of requests processing" :zero)
+    (gauge "requests_deferred" "Number of requests deferred" :zero)
+    (gauge "n_busy_slots_per_decode" "Average number of busy slots per llama_decode() call" :zero)
+    (gauge "prompt_cache_disk_files" "Disk prompt cache: Number of files in the directory" :zero)
+    (gauge "prompt_cache_disk_bytes" "Disk prompt cache: Size of the directory in bytes" :zero)))
+
+(defun nl-llm-server--metrics-ensure-state ()
+  "Create the counters table if it has not been initialized."
+  (unless (hash-table-p nl-llm-server-metrics-state)
+    (setq nl-llm-server-metrics-state (make-hash-table :test #'eq))))
+
+(defun nl-llm-server--metrics-number (key)
+  "Return metrics value for KEY as a Prometheus number."
+  (let ((value (if (eq key :zero) 0
+                 (gethash key nl-llm-server-metrics-state 0))))
+    (if (and (numberp value) (= value (truncate value)))
+        (number-to-string (truncate value))
+      (format "%g" value))))
+
+(defun nl-llm-server--metrics-text ()
+  "Render the b13726 Prometheus metric names, descriptions, and values."
+  (nl-llm-server--metrics-ensure-state)
+  (concat
+   (mapconcat
+    (lambda (item)
+      (let ((kind (nth 0 item)) (name (nth 1 item))
+            (help (nth 2 item)) (key (nth 3 item)))
+        (format "# HELP llamacpp:%s %s\n# TYPE llamacpp:%s %s\nllamacpp:%s %s\n"
+                name help name kind name (nl-llm-server--metrics-number key))))
+    nl-llm-server--metric-items "")
+   "# HELP llamacpp:prompt_cache_disk_skips_total Disk prompt cache: Number of saves skipped by reason\n"
+   "# TYPE llamacpp:prompt_cache_disk_skips_total counter\n"
+   "llamacpp:prompt_cache_disk_skips_total{reason=\"lora\"} 0\n"
+   "llamacpp:prompt_cache_disk_skips_total{reason=\"min_tokens\"} 0\n"
+   "llamacpp:prompt_cache_disk_skips_total{reason=\"quota\"} 0\n"))
+
+(defun nl-llm-server--generate (ids params callback)
+  "Call the backend generator and update cumulative metrics for IDS."
+  (nl-llm-server--metrics-ensure-state)
+  (let ((generated 0)
+        result)
+    (setq result
+          (funcall (plist-get nl-llm-server-backend :generate) ids params
+                   (lambda (id piece probabilities)
+                     (cl-incf generated)
+                     (funcall callback id piece probabilities))))
+    (let* ((prompt-n (length ids))
+           (predicted-n generated)
+           (prompt-ms (or (plist-get result :prompt-ms) 0.0))
+           (predicted-ms (or (plist-get result :predicted-ms) 0.0))
+           (state nl-llm-server-metrics-state)
+           (total-n (+ prompt-n predicted-n)))
+      (puthash :prompt-tokens (+ (gethash :prompt-tokens state 0) prompt-n) state)
+      (puthash :predicted-tokens (+ (gethash :predicted-tokens state 0) predicted-n) state)
+      (puthash :prompt-seconds (+ (gethash :prompt-seconds state 0.0) (/ prompt-ms 1000.0)) state)
+      (puthash :predicted-seconds (+ (gethash :predicted-seconds state 0.0)
+                                     (/ predicted-ms 1000.0)) state)
+      (puthash :n-decode (+ (gethash :n-decode state 0) (max 0 (1- predicted-n))) state)
+      (puthash :n-tokens-max (max (gethash :n-tokens-max state 0) total-n) state)
+      (puthash :prompt-rate 0.0 state)
+      (puthash :predicted-rate 0.0 state))
+    result))
+
 (defun nl-llm-server--get (key object &optional default)
   "Get KEY from plist OBJECT or DEFAULT."
   (if (plist-member object key) (plist-get object key) default))
@@ -480,8 +568,8 @@ This exercises the save file protocol without pretending to contain KV data."
          (token-count 0)
          (delta-frames nil)
          (result
-          (funcall
-           (plist-get nl-llm-server-backend :generate) ids params
+          (nl-llm-server--generate
+           ids params
            (lambda (_id piece _prob)
              (push piece pieces)
              (setq token-count (1+ token-count))
@@ -700,7 +788,7 @@ This exercises the save file protocol without pretending to contain KV data."
       (dotimes (index choice-count)
         (let (pieces token-probabilities (count 0))
           (setq result
-                (funcall (plist-get nl-llm-server-backend :generate) ids params
+                (nl-llm-server--generate ids params
                          (lambda (id piece probabilities)
                            (push piece pieces)
                            (when want-probabilities
@@ -857,7 +945,7 @@ This exercises the save file protocol without pretending to contain KV data."
          (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
          (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
          (pieces nil) (count 0)
-         (result (funcall (plist-get nl-llm-server-backend :generate)
+         (result (nl-llm-server--generate
                           ids
                           (list :n_predict (or (plist-get body :max_tokens) 128)
                                 :temperature (plist-get body :temperature)
@@ -901,7 +989,7 @@ This exercises the save file protocol without pretending to contain KV data."
                        :stop (plist-get body :stop_sequences)))
          (pieces nil) (n 0) result frames)
     (setq result
-          (funcall (plist-get nl-llm-server-backend :generate) ids params
+          (nl-llm-server--generate ids params
                    (lambda (_id piece _prob)
                      (push piece pieces)
                      (setq n (1+ n)))))
@@ -964,8 +1052,8 @@ This exercises the save file protocol without pretending to contain KV data."
          (token-count 0)
          (frames nil)
          (result
-          (funcall
-           (plist-get nl-llm-server-backend :generate) ids params
+          (nl-llm-server--generate
+           ids params
            (lambda (_id piece _prob)
              (setq token-count (1+ token-count))
              (push
@@ -1019,7 +1107,7 @@ This exercises the save file protocol without pretending to contain KV data."
          (id "chatcmpl-test") (created (floor (float-time)))
          (pieces nil) (n 0) result frames)
     (setq result
-          (funcall (plist-get nl-llm-server-backend :generate) ids params
+          (nl-llm-server--generate ids params
                    (lambda (_token piece _prob)
                      (push piece pieces)
                      (setq n (1+ n)))))
@@ -1532,7 +1620,8 @@ This exercises the save file protocol without pretending to contain KV data."
       (let ((get-adapters (plist-get nl-llm-server-backend :lora-get)))
         (list 200 (if get-adapters (funcall get-adapters) []) nil)))
      ((equal path "/metrics")
-      (let ((metrics (plist-get nl-llm-server-backend :metrics)))
+      (let ((metrics (or (plist-get nl-llm-server-backend :metrics)
+                         #'nl-llm-server--metrics-text)))
         (cond
          ((not nl-llm-server-metrics-enabled)
           (list 501 (list :error
@@ -1698,7 +1787,8 @@ This exercises the save file protocol without pretending to contain KV data."
 When SOCKET-PATH is non-nil, listen on that local socket instead."
   (interactive "P")
   (setq nl-llm-server-backend (or backend nl-llm-server-backend (nl-llm-server-test-backend))
-        nl-llm-server-start-time (float-time))
+        nl-llm-server-start-time (float-time)
+        nl-llm-server-metrics-state (make-hash-table :test #'eq))
   (setq nl-llm-server-socket-path socket-path)
   (setq nl-llm-server-process
         (if socket-path

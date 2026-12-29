@@ -537,9 +537,7 @@
                                        (insert-file-contents fixture-path)
                                        (buffer-string))
                                      :object-type 'plist :array-type 'list))
-         (backend (nl-llm-server-test-backend))
-         (nl-llm-server-backend
-          (plist-put backend :metrics (lambda () (plist-get fixture :body))))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-metrics-enabled t)
          (server (nl-llm-server-start 0)))
     (unwind-protect
