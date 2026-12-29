@@ -167,6 +167,9 @@ about 12 seconds on NeLisp on this runner.
 final accuracy deviation, and random-chance lines using the source's
 binary32 rounding. Its random oracle covered 1,000 varied task/choice shapes
 on each runtime over eight seeds with exact output-line matches.
+`nl-llm-cli-hellaswag-report` ports the source's per-task Wilson interval
+lines; another 1,000 varied correctness sequences matched exact output on
+each runtime over eight seeds.
 `test/random-cli-multiple-choice.py` compares a source-derived C++ scoring
 oracle against random questions and 2–6 answer sequences across eight seeds.
 The Emacs run covered 8,000 cases with zero mismatches; NeLisp covered 200

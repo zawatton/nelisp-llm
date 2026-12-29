@@ -811,6 +811,26 @@ Each result plist contains :correct and :scores, matching one scored
             :random-chance (format "Random chance: %s +/- %s\n"
                                    chance-text chance-error)))))
 
+(defun nl-llm-cli-hellaswag-report (task-results)
+  "Format cumulative HellaSwag accuracy and Wilson intervals.
+TASK-RESULTS are task result plists with a boolean :correct field."
+  (let ((done 0) (correct 0) lines)
+    (dolist (result task-results)
+      (setq done (1+ done)
+            correct (+ correct (if (plist-get result :correct) 1 0)))
+      (let* ((frequency (/ (float correct) done))
+             (za 1.95996398454)
+             (z (/ (* za za) done))
+             (confidence (/ (* z (sqrt (* done
+                                         (+ (* 4.0 frequency (- 1.0 frequency)) z))))
+                            (+ za za)))
+             (lower (/ (- (+ frequency (* z 0.5)) confidence) (+ 1.0 z)))
+             (upper (/ (+ (+ frequency (* z 0.5)) confidence) (+ 1.0 z))))
+        (push (format "%d\t%.8f%%\t[%.4f%%, %.4f%%]\n"
+                      done (* frequency 100.0) (* lower 100.0) (* upper 100.0))
+              lines)))
+    (list :correct correct :tasks done :lines (nreverse lines))))
+
 (defun nl-llm-cli-bench-matrix (dimensions)
   "Expand DIMENSIONS into a Cartesian list of parameter plists.
 

@@ -823,5 +823,17 @@
         (equal (plist-get single :final-result)
                "Final result: 100.0000 +/- nan\n"))))
 
+(nl-llm-cli-front--check
+ "HellaSwag cumulative Wilson output lines"
+ (equal
+  (mapconcat #'identity
+             (plist-get
+              (nl-llm-cli-hellaswag-report
+               '((:correct t) (:correct nil) (:correct t)))
+              :lines) "")
+  (concat "1\t100.00000000%\t[20.6549%, 100.0000%]\n"
+          "2\t50.00000000%\t[9.4531%, 90.5469%]\n"
+          "3\t66.66666667%\t[20.7660%, 93.8508%]\n")))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=58 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=59 failures=%d\n" nl-llm-cli-front--failures))
