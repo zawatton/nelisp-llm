@@ -1234,6 +1234,11 @@ Return the rule name."
                (and (vectorp type) (= (length type) 0)))
               (invalid-type
                (and type (not (or (stringp type) (listp type) (vectorp type)))))
+              (invalid-type-name
+               (and (stringp type)
+                    (not (member type
+                                 '("string" "number" "integer" "boolean" "null"
+                                   "array" "object")))))
               (alternatives
                (or (and explicit-alternative-key
                         (not invalid-alternative)
@@ -1510,6 +1515,9 @@ Return the rule name."
                               (lambda (value)
                                 (nl-llm-peg--grammar-quote (json-serialize value)))
                               enum " | ") ")"))
+                (invalid-type-name
+                 (error "JSON schema error at %s: unrecognized type %s"
+                        schema-path type))
                 (invalid-type
                  (error "JSON schema error at %s: type must be a string or an array of strings"
                         schema-path))
