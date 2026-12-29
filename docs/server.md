@@ -179,7 +179,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 58 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 59 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
@@ -207,7 +207,10 @@ at zero; reference timings are measured and therefore differ. Real KV cache
 serialization still belongs in the model backend callback.
 
 The local socket listener was exercised with one complete `/health` request on
-both runtimes; the socket path is removed by `nl-llm-server-stop`.
+both runtimes; the socket path is removed by `nl-llm-server-stop`. `/lora-adapters`
+matches the b13726 empty-list GET, successful POST result, and non-array error.
+The backend hooks expose and accept adapter state, but the deterministic backend
+has no loaded adapter files and its scale update is a no-op.
 
 ## Python server test status
 
@@ -242,8 +245,8 @@ cases above.
   callback. The deterministic callback covers empty slots; query parsing, slot
   ID checks, action checks, and safe filename checks match b13726. Missing,
   null, and non-string filenames return their exact reference errors.
-- Implement LoRA adapter state, router presets, and load/unload using backend
-  hooks.
+- Connect `:lora-get` and `:lora-set` to loaded adapter metadata, global scale
+  changes, and KV cache clearing. Implement router presets and load/unload.
 - Extend random differential coverage to remaining endpoints and run the
   applicable reference Python server tests. Random generators cover tokenizer,
   message validation, and zero-token completion option combinations; sampled

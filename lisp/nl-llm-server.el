@@ -57,6 +57,12 @@
            (and (not (memq (car value) '(:json-null :json-false)))
                 (zerop (% (length value) 2))))))
 
+(defun nl-llm-server--json-array-p (value)
+  "Return non-nil when normalized VALUE is a JSON array."
+  (or (null value)
+      (and (consp value) (not (nl-llm-server--json-object-p value)))
+      (and (vectorp value) (not (stringp value)))))
+
 (defun nl-llm-server--json-true-p (value)
   "Return non-nil when parsed JSON VALUE represents true."
   (and value (not (eq value :json-false)) (not (eq value :json-null))))
@@ -241,7 +247,8 @@ This exercises the save file protocol without pretending to contain KV data."
 
 (defun nl-llm-server-test-backend (&optional created props)
   "Return a deterministic backend suitable for protocol tests."
-  (let ((created (or created (floor (float-time)))))
+  (let ((created (or created (floor (float-time))))
+        (lora-adapters []))
     (list :model-info (lambda () (list :id "test-model" :created created
                                        :vocab_type 7 :n_vocab 8 :n_ctx 128
                                        :n_ctx_train 128 :n_embd 16 :n_params 2864
@@ -270,7 +277,9 @@ This exercises the save file protocol without pretending to contain KV data."
                             :prompt-ms 0.0 :predicted-ms 0.0)))
         :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
         :slot-action #'nl-llm-server-test--slot-action
-          :props (and props (lambda () props)))))
+        :lora-get (lambda () lora-adapters)
+        :lora-set (lambda (_entries) (list :success t))
+        :props (and props (lambda () props)))))
 
 (defun nl-llm-server--json (object)
   "Encode OBJECT as JSON."
@@ -1477,7 +1486,20 @@ This exercises the save file protocol without pretending to contain KV data."
                                               :speculative nil :is_processing nil)))
               nil)))
      ((equal path "/slots") (list 200 [] nil))
-     ((equal path "/lora-adapters") (list 200 []) nil)
+     ((and (equal path "/lora-adapters") (equal method "POST"))
+      (let ((set-adapters (plist-get nl-llm-server-backend :lora-set)))
+        (cond
+         ((not (nl-llm-server--json-array-p body))
+          (list 400 (list :error
+                          (list :code 400 :message "Request body must be an array"
+                                :type "invalid_request_error")) nil))
+         (set-adapters (list 200 (funcall set-adapters body) nil))
+         (t (list 501 (cdr (nl-llm-server--error
+                            501 "This backend does not implement LoRA adapter updates"
+                            501 "not_supported_error")) nil)))))
+     ((and (equal path "/lora-adapters") (equal method "GET"))
+      (let ((get-adapters (plist-get nl-llm-server-backend :lora-get)))
+        (list 200 (if get-adapters (funcall get-adapters) []) nil)))
      ((equal path "/metrics") (list 200 (format "# TYPE requests_total counter\nrequests_total %d\n" nl-llm-server-requests) "text/plain; version=0.0.4"))
      ((and nl-llm-server-static-directory (equal method "GET"))
       (let* ((name (if (equal path "/") "index.html" (substring path 1)))
