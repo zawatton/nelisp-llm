@@ -43,7 +43,14 @@
                                        :size 11456 :ftype "(guessed) all F32" :n-slots 4))
         :tokenize (lambda (text &optional _special) (nl-llm-server-test--tokenize text))
         :detokenize (lambda (ids) (mapconcat #'number-to-string ids ""))
-        :render (lambda (messages) (format "%s" messages))
+        :render (lambda (messages)
+                  (concat
+                   (mapconcat (lambda (message)
+                                (format "<|im_start|>%s\n%s<|im_end|>\n"
+                                        (or (plist-get message :role) "user")
+                                        (or (plist-get message :content) "")))
+                              messages "")
+                   "<|im_start|>assistant\n"))
         :generate (lambda (_prompt params callback)
                     (let ((ids (if (equal (plist-get params :n_predict) 0) nil '(111 107))))
                       (dolist (id ids) (funcall callback id (string id) nil))

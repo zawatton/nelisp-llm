@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {
+      "method": "POST",
+      "path": "/apply-template",
+      "request": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ]
+      },
+      "status": 200,
+      "body": {
+        "prompt": "<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\n"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/messages/count_tokens",
+      "request": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ]
+      },
+      "status": 200,
+      "body": {
+        "input_tokens": 11
+      }
+    }
+  ]
+}

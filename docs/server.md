@@ -23,7 +23,9 @@ small deterministic implementation for health, props, models, completion,
 chat completion (non-streaming), responses, messages token counting,
 tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
 and metrics routes. The disabled `/rerank` and embedding configuration errors
-match the reference. `/infill` returns the exact b13726 unsupported-model error
+match the reference. `/apply-template` and `/v1/messages/count_tokens` match the test model
+conversation template and token count. `/infill` returns the exact b13726
+unsupported-model error
 when the backend exposes no infill hook; FIM-capable generation is not wired yet. Request data is passed to the backend as a plist.
 
 The endpoint payloads beyond health, props, model listing, and test-vocabulary
