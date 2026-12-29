@@ -165,9 +165,24 @@ The current cross-tool sample has these named acceptance differences:
 | `llama-completion` | 100 | 0 | — |
 | `llama-perplexity` | 100 | 0 | — |
 | `llama-imatrix` | 100 | 0 | — |
-| `llama-bench` | 100 | 28 | `--prio`, `-r`, `--lazy-mode`, `-ctk`, `--cpu-strict`, `-ncmoe`, `--n-depth`, `-hf`, `--cache-type-k`, `-pg`, `-lzm`, `--cache-type-v`, `-lm`, `--no-kv-offload`, `--repetitions`, `-mg`, `--poll`, `-p`, `-d`, `-ctv` |
+| `llama-bench` | 10,000 | 0 | — |
 | `llama-gguf-split` | 1,000 | 0 | — |
-| `llama-batched-bench` | 100 | 5 | `-npp`, `-ntg` |
+| `llama-batched-bench` | 10,000 | 0 | — |
+
+The common source scan now classifies `string_split<int>` handlers and
+extracts vector insert targets, so `-npp`, `-ntg`, and `-npl` map to their
+`n_pp`, `n_tg`, and `n_pl` parameters and preserve list order. The batched
+output format maps `md` and `jsonl` to the source boolean field. Ten seeds of
+1,000 `llama-batched-bench` argv cases each matched acceptance on Emacs and
+NeLisp (20,000 cases, zero differences).
+
+The generator also reads `tools/llama-bench/llama-bench.cpp`'s
+`parse_cmd_params` branches for each visible benchmark option, including the
+field name, aliases, value arity, local enum/boolean/device checks, integer
+range parser and `stoi`/`stoul`/`stof` conversions. Ten seeds of 1,000 varied
+benchmark option argv cases each matched reference acceptance on Emacs and
+NeLisp (20,000 cases, zero differences). The generator test checks each
+visible benchmark alias against these source-derived fields and validators.
 
 `test/generate-cli-options.py` now reads `tools/gguf-split/gguf-split.cpp`'s
 `split_params_parse_ex` branches to generate local option arities. It also

@@ -350,11 +350,15 @@ def reference_custom_validators():
             continue
         names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
         validator = None
-        if "arg_removed(" in block:
+        if "params.batched_bench_output_jsonl = true" in block:
+            validator = "csv-enum"
+        elif "arg_removed(" in block:
             validator = "removed"
         elif (re.search(r"const std::string\s*&\s*start,\s*const std::string\s*&\s*end", block)
               and "std::stoi(start)" in block and "std::stoi(end)" in block):
             validator = "integer-pair"
+        elif "string_split<int>(value, ',')" in block:
+            validator = "int-list"
         elif "std::stod(" in block:
             if "string_split<std::string>(value, ',')" in block:
                 validator = "strict-double-list"
@@ -473,7 +477,10 @@ def reference_value_transforms():
         if not names_match:
             continue
         names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
-        if "params.system_prompt = read_file(value)" in block:
+        if "params.batched_bench_output_jsonl = true" in block:
+            for name in names:
+                result[name] = "batched-output-format"
+        elif "params.system_prompt = read_file(value)" in block:
             for name in names:
                 result[name] = "system-prompt-file"
         elif ("params.devices = parse_device_list(value)" in block or
@@ -577,7 +584,7 @@ def reference_parameter_names():
         # A few list options mutate nested common_params fields instead of
         # assigning them. Expose their flattened field as the plist key too.
         targets.extend(path.replace(".", "_") for path in re.findall(
-            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back|clear)\s*\(",
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back|clear|insert)\s*\(",
             block) if path.replace(".", "_") not in targets)
         targets.extend(path.replace(".", "_") for path in re.findall(
             r"parse_tensor_buffer_overrides\s*\(\s*value\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
@@ -610,7 +617,7 @@ def reference_appending_options(parameter_names):
                 block):
             continue
         appended = {path.replace(".", "_") for path in re.findall(
-            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back)\s*\(",
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back|insert)\s*\(",
             block)}
         appended.update(path.replace(".", "_") for path in re.findall(
             r"parse_tensor_buffer_overrides\s*\(\s*value\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
@@ -699,6 +706,78 @@ def reference_gguf_split_argument_kinds():
             result[name] = "++arg_idx" in body
     if not result:
         raise SystemExit("could not read gguf-split option arities from source")
+    return result
+
+
+def reference_llama_bench_options(device_names):
+    """Read option fields and value handlers from llama-bench's parser."""
+    source = (DEFAULT_REF.parents[2] / "tools/llama-bench/llama-bench.cpp").read_text(
+        encoding="utf-8")
+    start = source.index("static cmd_params parse_cmd_params")
+    stop = source.index("static void", start + 32)
+    parser_body = source[start:stop]
+    branch = re.compile(r"(?:if|else if)\s*\(([^{}]*?\barg\s*==[^{}]*?)\)\s*\{")
+    matches = list(branch.finditer(parser_body))
+    if not matches:
+        raise SystemExit("could not read llama-bench option branches from source")
+    result = {}
+    for index, match in enumerate(matches):
+        names = re.findall(r'\barg\s*==\s*"([^"]+)"', match.group(1))
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(parser_body)
+        body = parser_body[match.end():end]
+        parameter_match = re.search(r"params\.([A-Za-z_][A-Za-z0-9_]*)", body)
+        parameter = parameter_match.group(1) if parameter_match else "help"
+        takes_value = "++i" in body
+        if "parse_int_range" in body:
+            validator = "bench-int-range-negative" if "allow_negative" in body else "bench-int-range"
+            allowed = []
+        elif "string_split<bool>" in body:
+            validator, allowed = "bench-bool-csv", ["0", "1"]
+        elif "common_parse_kv_cache_type" in body:
+            validator = "bench-kv-type"
+            declaration = source[:source.index("common_parse_kv_cache_type")]
+            types = re.search(r"kv_cache_types\s*=\s*\{(.*?)\};", declaration, re.S)
+            allowed = ([value.removeprefix("GGML_TYPE_").lower()
+                        for value in re.findall(r"GGML_TYPE_[A-Z0-9_]+", types.group(1))]
+                       if types else [])
+        elif "is_truthy" in body or "is_falsey" in body or "is_autoy" in body:
+            validator, allowed = "bench-truthy-auto", [
+                "on", "enabled", "true", "1", "off", "disabled", "false", "0", "auto", "-1"]
+        elif "output_format_from_str" in body:
+            validator, allowed = None, ["none", "csv", "json", "jsonl", "md", "sql"]
+        elif "parse_devices_arg" in body:
+            validator, allowed = "device-list", ["auto", "none", *device_names]
+        elif "p.size() != 2" in body and "std::stoi" in body:
+            validator, allowed = "bench-pg", []
+        elif "std::stoi" in body:
+            validator, allowed = "bench-stoi", []
+        elif "std::stoull" in body or "std::stoul" in body:
+            validator, allowed = "bench-stoul", []
+        elif "std::stof" in body:
+            validator, allowed = "bench-stof", []
+        elif "std::string value(argv[i])" in body:
+            validator = "bench-enum"
+            allowed = re.findall(r'\bvalue\s*==\s*"([^"]*)"', body)
+        elif re.search(r'\b(?:m|v|type)\s*==\s*"', body):
+            validator = "bench-enum"
+            allowed = re.findall(r'\b(?:m|v|type)\s*==\s*"([^"]+)"', body)
+        else:
+            validator, allowed = None, []
+        append_values = bool(re.search(r"params\.[A-Za-z_][A-Za-z0-9_]*\.(?:insert|push_back)\s*\(", body))
+        row = {"names": names, "argument_kind": "string" if takes_value else "void",
+               "takes_value": takes_value, "value_count": 1,
+               "value_hint": "VALUE" if takes_value else None,
+               "value_hint_2": None, "parameter": parameter,
+               "append_values": append_values, "validator": validator,
+               "allowed_values": allowed, "local_parser": True,
+               "value_range": None, "value_transform": None,
+               "numeric_kind": ("int" if validator == "bench-stoi" else None),
+               "constant_assignments": [],
+               "environment": None, "examples": ["LLAMA_EXAMPLE_BENCH"],
+               "excludes": [], "sampling": False, "spec": False,
+               "preset_only": False}
+        for name in names:
+            result[name] = row
     return result
 
 
@@ -802,6 +881,7 @@ def main():
     numeric_kinds = reference_numeric_kinds()
     custom_validators = reference_custom_validators()
     device_names = reference_device_names(args.ref)
+    llama_bench_options = reference_llama_bench_options(device_names)
     tensor_buffer_types = reference_tensor_buffer_types(args.ref)
     rpc_supported = reference_rpc_supported(args.ref)
     max_devices = reference_max_devices()
@@ -866,7 +946,13 @@ def main():
                 candidates = [(order, option) for order, option in enumerate(source_options)
                               if name_set.issubset(set(option["names"] + option["negated"]))]
             example = example_for_program[program]
-            if program == "llama-gguf-split" and names:
+            if program == "llama-bench" and names:
+                source_option = llama_bench_options.get(names[-1])
+                if source_option is None:
+                    raise SystemExit(f"llama-bench help option missing in parser source: {names}")
+                source_order = tool_option_order
+                tool_option_order += 1
+            elif program == "llama-gguf-split" and names:
                 arity = gguf_split_arguments.get(names[-1])
                 if arity is None:
                     raise SystemExit(f"gguf-split help option missing in parser source: {names}")
@@ -888,7 +974,11 @@ def main():
                     ((order, row) for order, row in candidates
                      if example in row["examples"]),
                     next(((order, row) for order, row in candidates
-                          if "LLAMA_EXAMPLE_COMMON" in row["examples"]), candidates[0]))
+                          if "LLAMA_EXAMPLE_COMMON" in row["examples"]),
+                         next(((order, row) for order, row in candidates
+                               if program == "llama-batched-bench"
+                               and "LLAMA_EXAMPLE_BENCH" in row["examples"]),
+                              candidates[0])))
             else:
                 source_order = tool_option_order
                 tool_option_order += 1
@@ -916,13 +1006,17 @@ def main():
         description = table_option["description"]
         source_order = table_option["source_order"]
         source_option = table_option["source_option"]
-        numeric_kind = next((numeric_kinds[name] for name in names
-                             if name in numeric_kinds), None)
-        validator = (source_option.get("validator") or
+        numeric_kind = (source_option.get("numeric_kind") if source_option.get("local_parser") else
+                        next((numeric_kinds[name] for name in names
+                              if name in numeric_kinds), None))
+        validator = (source_option.get("validator") if source_option.get("local_parser") else
                      next((custom_validators[name] for name in names
                            if name in custom_validators), None))
-        value_transform = next((value_transforms[name] for name in names
-                                if name in value_transforms), None)
+        value_transform = (source_option.get("value_transform") if source_option.get("local_parser") else
+                           next((value_transforms[name] for name in names
+                                 if name in value_transforms), None))
+        if validator == "int-list":
+            value_transform = "int-list"
         if validator == "rpc-capability" and not rpc_supported:
             validator = "unsupported-rpc"
         names_lisp = " ".join(lisp_string(name) for name in names)
@@ -932,8 +1026,9 @@ def main():
         default_text = (" ".join(default_match.group(1).split())
                         if default_match else None)
         value_range_match = re.search(r"from ([0-9.]+) to ([0-9.]+)", description)
-        handler_range = next((value_ranges[name] for name in names
-                              if name in value_ranges), None)
+        handler_range = (source_option.get("value_range") if "value_range" in source_option else
+                         next((value_ranges[name] for name in names
+                               if name in value_ranges), None))
         value_range = (f"({handler_range[0]} . {handler_range[1]})"
                        if handler_range and handler_range[1] is not None else
                        f"({value_range_match.group(1)} . {value_range_match.group(2)})"
@@ -972,8 +1067,9 @@ def main():
         handler_parameter = handler_parameters[0] if handler_parameters else None
         parameter_keys = (handler_parameters if value_count > 1
                           and len(handler_parameters) == value_count else ())
-        append_values = any(name in appending_options for name in names)
-        parameter = (parameter_override or handler_parameter or
+        append_values = source_option.get("append_values", any(
+            name in appending_options for name in names))
+        parameter = (source_option.get("parameter") or parameter_override or handler_parameter or
                      (positive or next((name for name in names
                                         if name.startswith("--no-")), names[0])
                       ).lstrip("-").removeprefix("no-").replace("-", "_"))
@@ -1004,10 +1100,13 @@ def main():
         if not allowed_values:
             allowed_values = re.findall(
                 r"(?:^|\n)-\s+([A-Za-z][A-Za-z0-9_-]*):", description)
+        if "allowed_values" in source_option:
+            allowed_values = source_option["allowed_values"]
         if validator == "csv-enum":
             allowed_values = re.findall(r"[A-Za-z0-9_-]+", value_hint)
         elif validator == "device-list":
-            allowed_values = device_names
+            allowed_values = (source_option["allowed_values"]
+                              if source_option.get("local_parser") else device_names)
         elif validator == "tensor-buffer":
             allowed_values = tensor_buffer_types
         elif validator == "empty-enum":
@@ -1029,7 +1128,7 @@ def main():
                    if has_positive else [])
         negated_lisp = " ".join(lisp_string(name) for name in negated)
         inverted = positive in INVERTED_BOOLEAN_OPTIONS
-        if any("cpu-mask" in name for name in names):
+        if any("cpu-mask" in name for name in names) and not source_option.get("local_parser"):
             validator = "cpu-mask"
         parameter_keys_lisp = ("(" + " ".join(":" + key for key in parameter_keys) + ")"
                                if parameter_keys else "nil")
@@ -1046,6 +1145,7 @@ def main():
             f":constant-assignments ({' '.join(f'(:{key} . {lisp_string(value)})' for key, value in source_option['constant_assignments'])}) "
             f":programs {programs_lisp} "
             f":value-count {value_count} :syntax {lisp_string(syntax)} "
+            f":local-parser {'t' if source_option.get('local_parser') else 'nil'} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
             f":numeric-kind {lisp_string(numeric_kind) if numeric_kind else 'nil'} "
             f":validator {lisp_string(validator) if validator else 'nil'} "
@@ -1239,6 +1339,7 @@ def main():
     (if (equal text "none") '(nil)
       (append (nl-llm-args--csv-fields text) '(nil))))
    ((equal kind "mmproj-device") (not (equal text "none")))
+   ((equal kind "batched-output-format") (equal text "jsonl"))
    ((equal kind "tensor-buffer-overrides")
     (mapcar (lambda (item)
               (let ((equals (string-match "=" item)))
@@ -1339,6 +1440,72 @@ def main():
   "Check string VALUE against ROW's generated allowed values."
   (let ((allowed (plist-get row :allowed-values))
         (validator (plist-get row :validator)))
+    (when (equal validator "int-list")
+      (let ((items (if (string-empty-p value) nil (split-string value "," nil))))
+        (when (and items (string-empty-p (car (last items))))
+          (setq items (butlast items)))
+        (when (or (and (not (string-empty-p value)) (null items))
+                  (cl-some (lambda (item)
+                             (or (string-empty-p item)
+                                 (not (string-match "\\`[ \\t]*[+-]?[0-9]+" item))
+                                 (let ((number (string-to-number (match-string 0 item))))
+                                   (or (< number -2147483648) (> number 2147483647)))))
+                           items))
+          (user-error "invalid integer list"))))
+    (when (member validator '("bench-enum" "bench-kv-type" "bench-truthy-auto"))
+      (let ((items (if (string-empty-p value) nil
+                     (split-string value "," nil))))
+        (when (or (and (string-empty-p value) (not (member "" allowed)))
+                  (cl-find-if-not (lambda (item) (member item allowed)) items))
+          (user-error "invalid benchmark option value"))))
+    (when (equal validator "bench-bool-csv")
+      (let ((items (if (string-empty-p value) nil
+                     (split-string value "," nil))))
+        (when (cl-some (lambda (item)
+                         (not (string-match-p "\\`[ \\t]*[01]" item))) items)
+          (user-error "invalid benchmark boolean value"))))
+    (when (member validator '("bench-int-range" "bench-int-range-negative"))
+      (let ((remaining value)
+            (allow-negative (equal validator "bench-int-range-negative")))
+        (while (not (string-empty-p remaining))
+          (unless (string-match
+                   (if allow-negative
+                       "\\`\\(-?[0-9]+\\)\\(?:-\\([0-9]+\\)\\(?:[+*]\\([0-9]+\\)\\)?\\)?\\(?:,\\|\\'\\)"
+                     "\\`\\([0-9]+\\)\\(?:-\\([0-9]+\\)\\(?:[+*]\\([0-9]+\\)\\)?\\)?\\(?:,\\|\\'\\)")
+                   remaining)
+            (user-error "invalid benchmark range"))
+          (when (cl-some (lambda (part)
+                           (let ((number (string-to-number part)))
+                             (or (< number -2147483648) (> number 2147483647))))
+                         (delq nil (list (match-string 1 remaining)
+                                         (match-string 2 remaining)
+                                         (match-string 3 remaining))))
+            (user-error "invalid benchmark range"))
+          (setq remaining (substring remaining (match-end 0))))))
+    (when (member validator '("bench-stoi" "bench-pg"))
+      (let ((items (if (equal validator "bench-pg")
+                       (split-string value "," nil) (list value))))
+        (when (or (and (equal validator "bench-pg") (/= (length items) 2))
+                  (cl-some (lambda (item)
+                             (or (not (string-match "[ \\t]*[+-]?[0-9]+" item))
+                                 (let ((number (string-to-number (match-string 0 item))))
+                                   (or (< number -2147483648) (> number 2147483647)))))
+                           items))
+          (user-error "invalid benchmark integer"))))
+    (when (equal validator "bench-stoul")
+      (let ((items (if (string-empty-p value) nil (split-string value "," nil))))
+        (when (or (string-empty-p value)
+                  (cl-some (lambda (item)
+                             (or (not (string-match "[ \\t]*[+-]?[0-9]+" item))
+                                 (> (abs (string-to-number (match-string 0 item)))
+                                    (1- (expt 2 64)))))
+                           items))
+          (user-error "invalid benchmark unsigned integer"))))
+    (when (equal validator "bench-stof")
+      (let ((items (if (string-empty-p value) nil (split-string value "," nil))))
+        (when (or (string-empty-p value)
+                  (cl-some (lambda (item) (not (nl-llm-args--stof-valid-p item))) items))
+          (user-error "invalid benchmark float"))))
     (when (equal validator "gguf-size")
       (unless (and (> (length value) 0)
                    (member (substring value -1) '("M" "G")))
@@ -1452,6 +1619,7 @@ def main():
                      (nl-llm-args--csv-fields value))))
       (user-error "Invalid scaled file list for %s: %s" label value))
     (when (and allowed
+               (not (plist-get row :local-parser))
                (not (member validator '("device-list" "tensor-buffer"
                                         "kv-override" "csv-enum" "unsigned-list")))
                (not (member value allowed)))
@@ -1473,6 +1641,17 @@ def main():
       (cond
        ((equal validator "token-bias")
         (nl-llm-args--token-bias-value validated label))
+       ((equal (plist-get row :value-transform) "batched-output-format")
+        (equal validated "jsonl"))
+       ((member (plist-get row :value-transform) '("int-list"))
+        (if (string-empty-p validated) nil
+          (mapcar (lambda (item)
+                    (string-to-number
+                     (progn (string-match "[ \\t]*[+-]?[0-9]+" item)
+                            (match-string 0 item))))
+                  (let ((items (split-string validated "," nil)))
+                    (if (and items (string-empty-p (car (last items))))
+                        (butlast items) items)))))
        ((member (plist-get row :value-transform)
                 '("scaled-lora" "scaled-control-vector"
                   "lora-list" "control-vector-list"
@@ -1520,10 +1699,11 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         (key-index (make-hash-table :test 'equal))
         (section "default"))
     (dolist (row nl-llm-args-option-table)
-      (dolist (name (plist-get row :names))
-        (puthash (replace-regexp-in-string "\\`-+" "" name) row key-index))
-      (let ((environment (plist-get row :environment)))
-        (when environment (puthash environment row key-index))))
+      (unless (plist-get row :local-parser)
+        (dolist (name (plist-get row :names))
+          (puthash (replace-regexp-in-string "\\`-+" "" name) row key-index))
+        (let ((environment (plist-get row :environment)))
+          (when environment (puthash environment row key-index)))))
     (dolist (raw lines)
       (let ((line (string-trim
                    (replace-regexp-in-string "[ \t]+[;#].*\\'" "" raw))))

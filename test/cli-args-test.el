@@ -676,6 +676,13 @@
                     '("--override-kv" "first=int:1,second=bool:maybe")) nil)
           (user-error (error-message-string err)))
         "error: Invalid type for KV override: second=bool:maybe"))
+(nl-llm-cli-test--check
+ "batched-bench integer lists use source fields and vector order"
+ (equal (nl-llm-args-parse
+         '("-npp" "1,2tail" "-npp" "3," "-ntg" "4,5" "-npl" "2"
+           "--output-format" "jsonl") "llama-batched-bench")
+        '(:n_pp (1 2 3) :n_tg (4 5) :n_pl (2)
+          :batched_bench_output_jsonl t)))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=45 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=46 failures=%d\n" nl-llm-cli-test--failures))

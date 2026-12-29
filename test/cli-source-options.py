@@ -41,6 +41,40 @@ for line in main_table.splitlines():
     programs = re.findall(r'"([^\"]+)"', programs_match.group(1))
     for program in programs:
         actual_program_names.setdefault(program, set()).update(names)
+bench_options = generator.reference_llama_bench_options(
+    generator.reference_device_names(generator.DEFAULT_REF))
+bench_rows = [line for line in main_table.splitlines()
+              if '"llama-bench"' in line]
+bench_help_names = {name for names, _syntax, _description in
+                    generator.options_from_help(generator.reference_output(
+                        generator.DEFAULT_REF.with_name("llama-bench"), "--help"))
+                    for name in names}
+for name, row in bench_options.items():
+    if name not in bench_help_names:
+        continue
+    generated = next((line for line in bench_rows
+                      if f'"{name}"' in line), None)
+    takes = ":takes-value t" if row["takes_value"] else ":takes-value nil"
+    parameter = ":parameter :" + row["parameter"]
+    validator = (f':validator "{row["validator"]}"' if row["validator"]
+                 else ":validator nil")
+    if generated is None or takes not in generated or parameter not in generated:
+        raise SystemExit(f"llama-bench source mapping mismatch for {name}")
+    if validator not in generated:
+        raise SystemExit(f"llama-bench source validator mismatch for {name}")
+for name, parameter in (("-npp", "n_pp"), ("-ntg", "n_tg"), ("-npl", "n_pl")):
+    generated = next((line for line in main_table.splitlines()
+                      if f'"{name}"' in line
+                      and '"llama-batched-bench"' in line), None)
+    if generated is None or f":parameter :{parameter}" not in generated:
+        raise SystemExit(f"batched-bench parameter mapping mismatch for {name}")
+output_rows = [line for line in main_table.splitlines()
+               if '"--output-format"' in line
+               and '"llama-batched-bench"' in line]
+if not any(':allowed-values ("md" "jsonl")' in line
+           and ':value-transform "batched-output-format"' in line
+           for line in output_rows):
+    raise SystemExit("batched-bench output format mapping differs from source")
 programs = ("llama-cli", "llama-completion", "llama-perplexity", "llama-imatrix",
             "llama-bench", "llama-gguf-split", "llama-batched-bench")
 # gguf-split options are local to its parser rather than common/arg.cpp.
