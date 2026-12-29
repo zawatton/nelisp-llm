@@ -1481,7 +1481,12 @@ Decodes implemented scalar and block GGML types to a float vector."
 IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
-  (when (and imatrix (not (member name (list "q4_0" "q4_1" "q5_0" "q5_1" "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
+  (when (and imatrix
+             (not (member name
+                          '("f16" "bf16" "q1_0" "q2_0" "q4_0" "q4_1"
+                            "q5_0" "q5_1" "q8_0" "q8_1" "f8_e4m3"
+                            "mxfp4" "nvfp4" "tq1_0" "tq2_0" "ptq1_0"
+                            "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
       (error "IMATRIX encoding is not implemented for %s" name))
     (when (string= name "q4_0")
       (cl-return-from nl-llm-ggml-encode

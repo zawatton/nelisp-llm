@@ -47,6 +47,11 @@ that adapter.
 - Q5_1 importance-matrix encoding through b13726 `quantize_row_q5_1_impl`,
   checked over 24 cases from six seeds, four row shapes, six input families,
   and five weight patterns on both runtimes.
+- Importance matrices are accepted and ignored for the 12 b13726 quantizers
+  that do not use the pointer (`f16`, `bf16`, Q1_0/Q2_0/Q8_0/Q8_1, F8_E4M3,
+  MXFP4, NVFP4, TQ1_0/TQ2_0, PTQ1_0). `test/quant-ignored-imatrix-reference.py`
+  compares 72 shared-raw-f32 cases across two seeds and three shapes, on both
+  runtimes.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -481,6 +486,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Tensor assignment and file parsing against reference executable | not yet compared |
 | Quantization mix and tensor selection | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
+| 12 no-weight quantizers with imatrix supplied, 72 varied cases | exact bytes on Emacs and NeLisp |
 | Imatrix merge/statistics | not implemented |
 | Option parser timing | not measured |
 
