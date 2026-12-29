@@ -219,6 +219,10 @@ CASES = [
      "{{ [1, 2, 3]|last('ignored') }}|"
      "{{ []|first|default('empty') }}|"
      "{{ []|last|default('empty') }}", {}),
+    ("length counts unicode code points and object keys",
+     "{{ 'café😀'|length }}|{{ 'café😀'|count }}|"
+     "{{ data|length }}|{{ []|length }}",
+     {"data": {"a": 1, "é": 2}}),
 ]
 
 

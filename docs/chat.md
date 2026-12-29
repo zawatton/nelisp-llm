@@ -282,3 +282,8 @@ seeded sequence shapes cover its ordering and receiver cases.
 `first` and `last` return the undefined sentinel for empty arrays, ignore extra
 arguments, and reject receivers that are not arrays. Reference fixtures cover
 both non-empty and empty arrays plus `None` and numeric receiver errors.
+
+`length` and its `count` alias now count UTF-8 string bytes and object keys,
+accept arrays, and use b13726's unknown-filter diagnostic for `None` and numeric
+receivers. Reference cases cover non-ASCII strings, mappings, empty arrays, and
+invalid receiver types.

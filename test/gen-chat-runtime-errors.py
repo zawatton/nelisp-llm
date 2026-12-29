@@ -46,7 +46,9 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("reverse-type", "Unknown (built-in) filter 'reverse' for type Integer"),
                       ("reverse-none", "Unknown (built-in) filter 'reverse' for type None"),
                       ("first-none", "Unknown (built-in) filter 'first' for type None"),
-                      ("last-number", "Unknown (built-in) filter 'last' for type Integer")):
+                      ("last-number", "Unknown (built-in) filter 'last' for type Integer"),
+                      ("length-none", "Unknown (built-in) filter 'length' for type None"),
+                      ("length-number", "Unknown (built-in) filter 'length' for type Integer")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],
