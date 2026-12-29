@@ -1767,8 +1767,8 @@ Decodes implemented scalar and block GGML types to a float vector."
                                                gd)))))))
                       (aset lanes (+ (* group 32) i) q)))))
             (dotimes (i 12) (aset result (+ dst 4 i) (aref scales i)))
-            (aset result dst (logand dh 255))
-            (aset result (1+ dst) (ash dh -8))
+            (aset result (+ dst 208) (logand dh 255))
+            (aset result (+ dst 209) (ash dh -8))
             (aset result (+ dst 2) (logand mh 255))
             (aset result (+ dst 3) (ash mh -8))
             (dotimes (chunk 4)
@@ -1861,8 +1861,8 @@ Decodes implemented scalar and block GGML types to a float vector."
                                                gd)))))))
                       (aset lanes (+ (* group 32) i) q)))))
             (dotimes (i 12) (aset result (+ dst 4 i) (aref scales i)))
-            (aset result dst (logand dh 255))
-            (aset result (1+ dst) (ash dh -8))
+            (aset result (+ dst 208) (logand dh 255))
+            (aset result (+ dst 209) (ash dh -8))
             (aset result (+ dst 2) (logand mh 255))
             (aset result (+ dst 3) (ash mh -8))
             (dotimes (chunk 4)
@@ -1884,7 +1884,7 @@ Decodes implemented scalar and block GGML types to a float vector."
 
 (defun nl-llm-ggml--make-qx-quants-q6-reference (floats start)
   "Return b13726 Q6_K group scale and unsigned centered codes."
-  (let ((maximum 0.0) (amax 0.0) (lanes (make-vector 16 32)))
+  (let ((maximum 0.0) (amax 0.0) (lanes (make-vector 16 0)))
     (dotimes (i 16)
       (let ((x (aref floats (+ start i))))
         (when (> (abs x) amax)
@@ -1945,7 +1945,7 @@ Decodes implemented scalar and block GGML types to a float vector."
     (dotimes (block (/ count 256))
       (let ((src (* block 256)) (dst (* block 210))
             (scales (make-vector 16 0)) (group-scales (make-vector 16 0.0))
-            (lanes (make-vector 256 32)) (max-scale 0.0) (max-abs-scale 0.0))
+            (lanes (make-vector 256 0)) (max-scale 0.0) (max-abs-scale 0.0))
         (dotimes (group 16)
           (let* ((solution (nl-llm-ggml--make-qx-quants-q6-reference
                             floats (+ src (* group 16))))
@@ -1962,8 +1962,8 @@ Decodes implemented scalar and block GGML types to a float vector."
                  (dh (nl-llm-ggml--f32-bits-to-half
                       (nl-llm-ggml--float-to-f32-bits d)))
                  (decoded-d (nl-llm-ggml--ieee-to-float dh 5 10 15)))
-            (aset result dst (logand dh 255))
-            (aset result (1+ dst) (ash dh -8))
+            (aset result (+ dst 208) (logand dh 255))
+            (aset result (+ dst 209) (ash dh -8))
             (dotimes (group 16)
               (let ((scale (max -128 (min 127
                                           (nl-llm-ggml--nearest-int-f32
@@ -1982,7 +1982,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                                            (nl-llm-ggml--nearest-int-f32
                                             (nl-llm-ggml--round-f32 (/ x d-group)))))))
                       (aset lanes (+ (* group 16) i) (+ q 32))))))
-            (dotimes (i 16) (aset result (+ dst 194 i) (aref scales i)))
+            (dotimes (i 16) (aset result (+ dst 192 i) (aref scales i)))
             (dotimes (chunk 2)
               (dotimes (j 32)
                 (let* ((base (+ (* chunk 128) j))
@@ -1992,9 +1992,9 @@ Decodes implemented scalar and block GGML types to a float vector."
                        (ql1 (logior (logand q2 15) (ash (logand q4 15) 4)))
                        (qh (logior (ash q1 -4) (ash (ash q2 -4) 2)
                                    (ash (ash q3 -4) 4) (ash (ash q4 -4) 6))))
-                  (aset result (+ dst 2 (* chunk 64) j) ql0)
-                  (aset result (+ dst 2 (* chunk 64) 32 j) ql1)
-                  (aset result (+ dst 130 (* chunk 32) j) qh)))))))))
+                  (aset result (+ dst (* chunk 64) j) ql0)
+                  (aset result (+ dst (* chunk 64) 32 j) ql1)
+                  (aset result (+ dst 128 (* chunk 32) j) qh)))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
