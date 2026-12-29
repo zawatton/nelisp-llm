@@ -190,10 +190,32 @@ output string byte for byte.
 | `chat-hand-105` | int radix prefixes and float fallback | Byte-identical |
 | `chat-hand-106` | float stod string prefixes | Byte-identical |
 | `chat-hand-107` | int nonfinite as_int default | Byte-identical |
+| `chat-hand-108` | sum integer start and mixed numbers | Byte-identical |
+| `chat-hand-109` | sum mapping attribute positional and keyword | Byte-identical |
+| `chat-hand-110` | sum empty and zero start types | Byte-identical |
+| `chat-hand-111` | sort mixed scalar comparison and ignored keyword | Byte-identical |
+| `chat-hand-112` | sort explicit none attribute is missing on records | Byte-identical |
+| `chat-hand-113` | min max mixed number strings and ignored keyword | Byte-identical |
+| `chat-hand-114` | min max explicit none and named attributes | Byte-identical |
+| `chat-hand-115` | unique numeric string boolean equality classes | Byte-identical |
+| `chat-hand-116` | unique missing attribute and case sensitivity | Byte-identical |
+| `chat-hand-117` | unique none receiver uses the empty array builtin | Byte-identical |
+| `chat-hand-118` | map filter arguments attributes and defaults | Byte-identical |
+| `chat-hand-119` | select reject tests and attribute comparisons | Byte-identical |
+| `chat-hand-120` | select type and missing attribute tests | Byte-identical |
+| `chat-hand-121` | select numeric and boolean compare plus sameas | Byte-identical |
+| `chat-hand-122` | reverse ignores extras and none returns empty array | Byte-identical |
+| `chat-hand-123` | first last ignore extras on arrays | Byte-identical |
+| `chat-hand-124` | length counts UTF-8 bytes and object keys | Byte-identical |
+| `chat-hand-125` | list array copy | Byte-identical |
+| `chat-hand-126` | list mapping keys | Byte-identical |
+| `chat-hand-127` | list undefined | Byte-identical |
+| `chat-hand-128` | keys values items mapping | Byte-identical |
+| `chat-hand-129` | items none and undefined | Byte-identical |
 
 The seeded arithmetic check uses seed `20260608` and compares 1,000 random
 integer additions against b13726. A second differential corpus covers 384 inputs
-across 16 printed seeds and fourteen shapes: numeric scalars; Unicode and
+across 16 printed seeds and 27 shapes: numeric scalars; Unicode and
 whitespace text; string-filter arguments for split, casing, replace counts,
 slicing, format, `chars`, and prefix/suffix methods; sequences; mappings with
 member access and `dictsort`; records with attribute sort/min/max and join options; stepped slices; macros; caller closures;
