@@ -75,7 +75,7 @@ than writing expected output by hand.
 | 31 | PEG schema-required object property | Pass | Match for declared JSON tool schemas |
 | 32 | PEG schema enum and numeric bounds | Pass | Match for declared JSON tool schemas |
 | 33 | PEG invalid UTF-8 consumed and recorded | Pass | Open: Lisp strings cannot preserve the reference byte-run AST metadata |
-| 34 | Qwen3 coder tool call with declared parameters | Pass | Open: family-specific Qwen3 coder parsing is not implemented; declared JSON schemas are checked |
+| 34 | Qwen3 coder tool call with declared parameters | Pass | Match for parameter tags, declared parameter-name grammar, and supported schema checks |
 | 35 | Qwen3 non-coder tool call | Pass | Open: family-specific grammar construction is not implemented |
 | 36 | Command7 parser output comparison | Pass | Open: no tokenizer-aware parser entry point |
 | 37 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
