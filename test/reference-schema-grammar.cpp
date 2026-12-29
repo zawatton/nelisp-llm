@@ -43,6 +43,7 @@ int main() {
         {"allof-single", R"({"allOf":[{"const":"x"}]})"},
         {"allof-objects", R"({"allOf":[{"type":"object","properties":{"left":{"type":"string"}},"required":["left"]},{"type":"object","properties":{"right":{"const":2}}}]})"},
         {"allof-enums", R"({"allOf":[{"enum":["z","same","a"]},{"enum":["same","b"]}]})"},
+        {"allof-single-object", R"({"allOf":[{"type":"object","properties":{"optional":{"type":"string"}}}]})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);

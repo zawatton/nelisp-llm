@@ -570,8 +570,8 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
               (all-of (plist-get schema :allOf))
               (single-all-of (and (listp all-of) (= (length all-of) 1)))
               (all-of-objects
-               (and (listp all-of) (> (length all-of) 1)
-                    (cl-every
+               (and (listp all-of)
+                    (cl-some
                      (lambda (part)
                        (or (plist-member part :properties)
                            (equal (plist-get part :type) "object")))
@@ -580,18 +580,20 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                (when all-of-objects
                  (let ((properties nil) (required nil))
                    (dolist (part all-of)
-                     (let ((part-properties (plist-get part :properties)))
+                     (when (or (plist-member part :properties)
+                               (equal (plist-get part :type) "object"))
+                       (let ((part-properties (plist-get part :properties)))
                        (setq properties (append properties part-properties))
                        (cl-loop for (key _value) on part-properties by #'cddr
                                 do (cl-pushnew
                                     (if (keywordp key)
                                         (substring (symbol-name key) 1)
                                       (format "%s" key))
-                                    required :test #'equal))))
+                                    required :test #'equal)))))
                    (list :type "object" :properties properties
                          :required (nreverse required)))))
               (all-of-enums
-               (and (listp all-of) (> (length all-of) 1)
+               (and (listp all-of) all-of
                     (cl-every (lambda (part) (plist-member part :enum)) all-of)))
               (merged-all-of-enum
                (when all-of-enums
@@ -645,9 +647,6 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                                   (car args) (format "%s-%d" (cadr args) index) branch))
                                 branch-names))
                    (mapconcat #'identity branch-names " | ")))
-                (single-all-of
-                 (nl-llm-peg--grammar-expression
-                  (nl-llm-peg-schema (car args) name (car all-of))))
                 (all-of-objects
                  (nl-llm-peg--grammar-schema-object
                   (car args) name merged-all-of-object))
@@ -657,6 +656,9 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                                  (nl-llm-peg--grammar-quote
                                   (json-serialize value)))
                                merged-all-of-enum " | ") ")"))
+                (single-all-of
+                 (nl-llm-peg--grammar-expression
+                  (nl-llm-peg-schema (car args) name (car all-of))))
                 (constant
                  (nl-llm-peg--grammar-quote (json-serialize (plist-get schema :const))))
                 (enum-present
@@ -706,6 +708,18 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                  type)
                 (t child))))
          (cond
+          (all-of-objects
+           (unless (member name nl-llm-peg--grammar-seen)
+             (push name nl-llm-peg--grammar-seen)
+             (push (cons name (cons :raw expression))
+                   nl-llm-peg--grammar-definitions)
+             name))
+          ((and all-of-enums merged-all-of-enum)
+           (unless (member name nl-llm-peg--grammar-seen)
+             (push name nl-llm-peg--grammar-seen)
+             (push (cons name (cons :raw expression))
+                   nl-llm-peg--grammar-definitions)
+             name))
           (single-all-of name)
           ((or alternatives all-of-objects
                (and all-of-enums merged-all-of-enum)
