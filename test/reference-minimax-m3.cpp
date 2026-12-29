@@ -21,7 +21,15 @@ int main() {
                 p.tool_name(p.literal(name)) + p.literal("\">")) + p.space() + arg + p.space() +
                 p.tool_close(p.literal(ns + "</invoke>")));
         };
-        auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather") });
+        auto number_arg = p.tool_arg(
+            p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("arg1")) + p.literal(">")) +
+            p.tool_arg_json_value(p.json_number()) +
+            p.tool_arg_close(p.literal(ns + "</arg1>")));
+        auto special_invoke = p.tool(
+            p.tool_open(p.literal(ns + "<invoke name=\"") +
+                p.tool_name(p.literal("special_function")) + p.literal("\">")) + p.space() + number_arg +
+            p.space() + p.tool_close(p.literal(ns + "</invoke>")));
+        auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather"), special_invoke });
         auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke +
             p.zero_or_more(p.space() + invoke) + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
@@ -30,6 +38,12 @@ int main() {
     const std::string inputs[] = {
         "</mm:think>Hello, world!\nWhat's up?",
         "<mm:think>I'm\nthinking</mm:think>Hello, world!\nWhat's up?",
+        "<mm:think>Thinking about it</mm:think>Let me call the function."
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"special_function\">"
+        "]<]minimax[>[<arg1>1]<]minimax[>[</arg1>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
         "<mm:think>Let me check the time</mm:think>"
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"get_time\">"
