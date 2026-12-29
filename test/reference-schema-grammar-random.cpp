@@ -16,12 +16,16 @@ static void hex_text(const std::string & text) {
 }
 
 static std::string grammar_for(const common_json & schema) {
-    auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
-        return p.schema(p.json(), "schema-wrapper", schema);
-    });
-    return build_grammar([&](const common_grammar_builder & builder) {
-        parser.build_grammar(builder);
-    });
+    try {
+        auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), "schema-wrapper", schema);
+        });
+        return build_grammar([&](const common_grammar_builder & builder) {
+            parser.build_grammar(builder);
+        });
+    } catch (const std::exception & error) {
+        return "ERROR:" + std::string(error.what());
+    }
 }
 
 static std::string relevant_rules(const std::string & grammar) {
@@ -53,7 +57,7 @@ int main() {
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int index = 0; index < 25; index++) {
-            const int shape = (index + static_cast<int>(rng() % 29)) % 29;
+            const int shape = (index + static_cast<int>(rng() % 34)) % 34;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -194,10 +198,28 @@ int main() {
                                   std::to_string(value) + "}]}";
                     break;
                 }
-                default:
+                case 28:
                     schema_text = "{\"type\":[\"string\",\"null\"],\"oneOf\":[{\"const\":\"union" +
                                   std::to_string(value) + "\"},{\"const\":" +
                                   std::to_string(value) + "}]}";
+                    break;
+                case 29:
+                    schema_text = "{\"type\":" + std::to_string(value) + "}";
+                    break;
+                case 30:
+                    schema_text = "{\"type\":\"string\",\"pattern\":" +
+                                  std::to_string(value) + "}";
+                    break;
+                case 31:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"minItems\":-" +
+                                  std::to_string(value % 5 + 1) + "}";
+                    break;
+                case 32:
+                    schema_text = "{\"type\":\"object\",\"properties\":" +
+                                  std::to_string(value) + "}";
+                    break;
+                default:
+                    schema_text = "{\"$ref\":\"#/missing" + std::to_string(value) + "\"}";
                     break;
             }
             const common_json schema = common_json::parse(schema_text);

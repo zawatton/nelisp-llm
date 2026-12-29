@@ -434,8 +434,12 @@
                (schema (json-parse-string schema-json :object-type 'plist
                                           :array-type 'list :null-object nil
                                           :false-object :false))
-               (actual (nl-llm-peg-grammar
-                        (nl-llm-peg-schema (nl-llm-peg-json) "schema-wrapper" schema)))
+               (actual
+                (condition-case error-data
+                    (nl-llm-peg-grammar
+                     (nl-llm-peg-schema (nl-llm-peg-json) "schema-wrapper" schema))
+                  (error (concat "ERROR:" (error-message-string error-data)))))
+               (reference-error (string-prefix-p "ERROR:" reference))
                (reference-rules
                 (sort (cl-remove-if-not (lambda (line) (string-match-p rule-re line))
                                         (split-string reference "\n" t))
@@ -446,7 +450,9 @@
                       #'string<)))
           (cl-pushnew seed seeds :test #'equal)
           (setq count (1+ count))
-          (unless (equal reference-rules actual-rules)
+          (unless (if reference-error
+                      (equal reference actual)
+                    (equal reference-rules actual-rules))
             (setq mismatches (1+ mismatches))
             (princ (format "schema random mismatch %s: %S / %S\n"
                            name reference-rules actual-rules))))
