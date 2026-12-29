@@ -280,6 +280,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                (or (nl-llm-schema--get schema "items")
                    (nl-llm-schema--get schema "prefixItems"))))
       (let* ((items (nl-llm-schema--get schema "items"))
+             (items-present (and (listp schema) (assoc-string "items" schema)))
              (prefix (nl-llm-schema--get schema "prefixItems"))
              (tuple (and (listp prefix) (consp prefix)
                          (consp (car-safe prefix))
@@ -288,7 +289,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (item-name (nl-llm-schema--get item "type"))
              (minimum (or (nl-llm-schema--get schema "minItems") 0))
              (maximum (nl-llm-schema--get schema "maxItems")))
-        (if (and items (null (nl-llm-schema--get items "type")))
+        (if (and items-present (null (nl-llm-schema--get items "type")))
             (progn
               (nl-llm-schema--add-primitive rules "array")
               (nl-llm-schema--add-rule rules name
