@@ -1473,6 +1473,17 @@
              (list :tools (list (list :name "recursive" :parameters ref-schema))
                    :tool-choice "recursive")))
            (ref-grammar (nl-llm-toolcall-grammar ref-parser))
+           (array-ref-schema
+            '(:$ref "#/$defs/pool/0"
+              :$defs (:pool
+                      ((:type "object" :required ("kind")
+                        :properties (:kind (:type "string")))))))
+           (array-ref-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "array_ref" :parameters array-ref-schema))
+                   :tool-choice "array_ref")))
+           (array-ref-grammar (nl-llm-toolcall-grammar array-ref-parser))
            (count 0) (mismatches 0))
       (nl-llm-toolcall-test-check "Gemma required object and array grammar keeps nested fields"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" shape-grammar)
@@ -1505,6 +1516,10 @@
       (nl-llm-toolcall-test-check "Gemma local recursive $ref uses a reusable grammar rule"
         (and (string-match-p (regexp-quote "gemma4-ref-0 ::= gemma4-required-1") ref-grammar)
              (string-match-p (regexp-quote "next:") ref-grammar)))
+      (nl-llm-toolcall-test-check "Gemma local $ref resolves an array index"
+        (and (string-match-p (regexp-quote "kind:") array-ref-grammar)
+             (string-match-p (regexp-quote "gemma4-ref-0 ::= gemma4-required-1")
+                             array-ref-grammar)))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
         (goto-char (point-min))
