@@ -175,6 +175,21 @@ for family, source_name, template_value in (
                     "--outfile", str(ROOT / (family + ".reference.gguf"))], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+gemma2 = ROOT / "gemma2"
+gemma2.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (gemma2 / filename).write_bytes((ROOT / "gemma" / filename).read_bytes())
+gemma2_config = json.loads((ROOT / "gemma" / "config.json").read_text())
+gemma2_config.update({"model_type": "gemma2", "architectures": ["Gemma2ForCausalLM"],
+                      "head_dim": 8, "sliding_window": 16,
+                      "attn_logit_softcapping": 50.0,
+                      "final_logit_softcapping": 30.0})
+(gemma2 / "config.json").write_text(json.dumps(gemma2_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(gemma2), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "gemma2.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -197,4 +212,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated sixteen reference metadata cases and one BPE reference verdict")
+print("generated seventeen reference metadata cases and one BPE reference verdict")
