@@ -17,6 +17,9 @@
 (defun nl-llm-peg-start () "Match the start of the input." (nl-llm-peg--parser 'start nil))
 (defun nl-llm-peg-end () "Match the end of the input." (nl-llm-peg--parser 'end nil))
 (defun nl-llm-peg-token (string) "Match token text STRING, like `literal'." (nl-llm-peg-literal string))
+(defun nl-llm-peg-token-set (strings &optional negate)
+  "Match one of STRINGS, or any other character when NEGATE is non-nil."
+  (nl-llm-peg--parser 'token-set (list strings negate)))
 (defun nl-llm-peg-rule-ref (name)
   "Create a recursive parser reference named NAME.
 Define it with `nl-llm-peg-define-rule'."
@@ -103,6 +106,22 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
          (let ((body (cdr args)))
            (if body (nl-llm-peg--run body text pos partial (1+ depth))
              (error "Undefined PEG rule: %s" (car args)))))
+        ('token-set
+         (let ((rest (car args)) (negate (cadr args)) (matched nil) matched-end pending)
+           (while (and rest (not matched) (not pending))
+             (let ((r (nl-llm-peg--run (nl-llm-peg-literal (pop rest))
+                                       text pos partial (1+ depth))))
+               (when (eq (plist-get r :status) 'success)
+                 (setq matched t matched-end (plist-get r :end)))
+               (when (eq (plist-get r :status) 'need-more) (setq pending t))))
+           (cond
+            ((and negate matched) (nl-llm-peg--result 'fail pos pos))
+            ((and negate pending) (nl-llm-peg--result 'need-more pos length nil t))
+            (negate (if (< pos length) (nl-llm-peg--result 'success pos (1+ pos))
+                      (nl-llm-peg--result (if partial 'need-more 'fail) pos pos nil partial)))
+            (matched (nl-llm-peg--result 'success pos matched-end))
+            (pending (nl-llm-peg--result 'need-more pos length nil t))
+            (t (nl-llm-peg--result 'fail pos pos)))))
         ('any (if (< pos length) (nl-llm-peg--result 'success pos (1+ pos))
                 (nl-llm-peg--result (if partial 'need-more 'fail) pos pos nil partial)))
         ('space

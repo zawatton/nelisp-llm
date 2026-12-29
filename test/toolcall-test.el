@@ -40,6 +40,13 @@
                       :status)))
     (nl-llm-toolcall-test-check "PEG sequence"
       (= 3 (plist-get (nl-llm-peg-parse seq "abc") :end)))
+    (nl-llm-toolcall-test-check "PEG token set and negation"
+      (and (eq 'success (plist-get
+                         (nl-llm-peg-parse (nl-llm-peg-token-set '("red" "blue"))
+                                          "blue") :status))
+           (eq 'success (plist-get
+                         (nl-llm-peg-parse (nl-llm-peg-token-set '("red") t)
+                                          "blue") :status))))
     (nl-llm-toolcall-test-check "PEG tagged node"
       (equal "word" (plist-get (car (plist-get (nl-llm-peg-parse tagged "hello!") :nodes)) :tag)))
     (nl-llm-toolcall-test-check "PEG through delimiter"
