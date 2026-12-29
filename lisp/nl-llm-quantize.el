@@ -114,6 +114,58 @@
                   (logior (ash (+ exponent 120) 23) (ash mantissa 20)))
                 (if (/= 0 (logand value 128)) #x80000000 0))))))
 
+(defconst nl-llm-ggml--iq2-s-search-codes
+  (let* ((hex (concat
+   "0000000200050008000a0011001400160019002000220025002800410044004600490050005200550058006100640066"
+   "006900800082008500880091009400a000a500aa01010104010601090110011201150118012101240140014201450148"
+   "01510154015601590160016501680181018401900192019501a101a40200020202050208021102140220022a02410244"
+   "024602490250025502800285028a029402a2040104040406040904100412041504180421042404260429044004420445"
+   "0448044a0451045404560459046004620465048104840486048904900495049804a104a40500050205050508050a0511"
+   "051405160519052005250528054105440546054905500552055505580561056405800582058505880591059405a00601"
+   "060406060609061006150640064506480651065406600681068406900800080208050808081108140816081908200825"
+   "082a084108440846084908500852085508580861086408800885089408aa090109040910091209150918092109400945"
+   "0948095109540960098109900a000a110a140a220a280a2a0a500a991001100410061009101010121015101810211024"
+   "102610401042104510481051105410561059106010621065106810811084108610901095109810a110a4110011021105"
+   "1108110a1111111411161119112011221125112811411144114611491150115211551158116111641180118211851188"
+   "119111941201120412091210121512211224124012451251125412811284129014001402140514081411141414161419"
+   "142014251428144114441446144914501452145514581461146414801482148514881491149414a01501150415061509"
+   "151015121515151815211524154015421545154815511554156015811584159016001605160816111614162016411644"
+   "1650168016aa180118041806180918101815181818211840184218451848185118541860188118841900190219051908"
+   "191119141920194119441950196919a21a041a101a401a562000200220052008201120142016201920202025202a2041"
+   "204420502052205520642080208a209420aa210121042110211221152121214021422145215121542160218121842190"
+   "2200220a22222228222a224422502288228a22a824012404240624092410241524182421242424402442244524482451"
+   "245424602481248424902500250525082511251425202541254425502566258026012604261026402659280028052811"
+   "2814284128442850288a28aa29012904291029952a0a2a222a642a882a8a40014004400640094010401240154018401a"
+   "4021402440264040404240454048404a40514054405640594060406240654081408440904095409840a140a441004102"
+   "410541084111411441164119412041224125414141444146414941504152415541584161416441804182418541884191"
+   "419441a04201420442104212421542184224424042454248425142544260428142844400440244054408440a44114414"
+   "441644194420442244254428444144444446444944504452445544584461446444804482448544884491449444a04501"
+   "4504450645094510451245154518452145244540454245454548455145544560456a4581458445904600460246054608"
+   "461146144620464146444650468046a54801480448094810481248154818482148244840484248454848485148544860"
+   "488448904900490249054908491149144920494149444950498049964a014a044a104a40500050025005500850115014"
+   "501650195020502250255028504150445046504950505052505550585061506450805082508550885091509451015104"
+   "510651095110511251155118512151245140514251455148515151545160518151845190520052055208521152145220"
+   "524152445250526952805401540454065409541054125415541854215424544054425445544854515454546054815484"
+   "549055005502550555085511551455205541554455505580560156045610562656405800580258055808581158145820"
+   "584158445850585a588059015904591059405a005a195a855aa860016004600660106012601560186021602460406045"
+   "604860516054606060846090610061026105610861116114612061416144615061806199620462106240625662a16400"
+   "6405640864116414642064416444645064806501650465106540654a6568659266006694680168046810686568986900"
+   "692a6a426aa1800080028005800880118014801980208025804180448050805280558058806180808085809180948101"
+   "8104810981108112811581188121812481408142814581488151815481818184819081a982008205820a821182148241"
+   "824482508401840484068409841084128415841884218440844284458448845184548460848184848490850085028505"
+   "85088511851485208541854485508580858a86018604861086298640880088058811881488418844885088a289018904"
+   "894089658a228a588a5a8a828aa290019004900990109012901590189024904090429045904890519054906090819084"
+   "90909100910591119114914191449150915a920192049210924092a69400940294059408941194149420944194449450"
+   "948094969501950495109540959895a19600964696649801980498109826984098a99900994999529a90a000a005a00a"
+   "a014a022a02aa041a044a050a0a2a0aaa140a165a202a20aa222a228a22aa282a288a28aa2a8a401a404a410a440a489"
+   "a4a4a500a519a651a80aa828a8a2a954a986aa08aa0aaa20aa22aa28aa88aaaa"
+   ))
+         (result (make-vector 1024 0)))
+    (dotimes (i 1024)
+      (aset result i (string-to-number (substring hex (* i 4) (+ (* i 4) 4)) 16)))
+    result)
+  "Packed b13726 kgrid_2bit_1024 search patterns for IQ2_S.")
+
 (defconst nl-llm-ggml--iq1-s-code-grid
   (let* ((hex (concat
    "0000000200050008000a00110015002000220028002a00450051005400560065008000820088008a009500a000a200a8"
@@ -2154,6 +2206,7 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
                             "iq2_xxs"
                             "iq2_xs"
                             "iq1_s"
+                            "iq2_s"
                             "mxfp4" "nvfp4" "tq1_0" "tq2_0" "ptq1_0"
                             "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
       (error "IMATRIX encoding is not implemented for %s" name))
@@ -2216,6 +2269,9 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
     (when (string= name "iq1_s")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq1-s-reference floats imatrix)))
+    (when (string= name "iq2_s")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-iq2-s-reference floats imatrix)))
     (when (string= name "iq4_xs")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq4-xs-reference floats imatrix)))
@@ -5727,6 +5783,217 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
                   (aset result (+ dst 34 (* ib 2)) (logand h 255))
                   (aset result (+ dst 35 (* ib 2))
                         (logior (ash h -8) (ash l 4))))))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--iq2-s-neighbours (code grid)
+  "Return IQ2_S grid indexes in the nearest integer distance band."
+  (let ((candidates nil) (near1 nil) (shells 0) (result nil))
+    (dotimes (g 1024)
+      (let ((packed (aref grid g)) (distance 0))
+        (dotimes (i 8)
+          (let ((delta (- (1+ (* 2 (logand 3 (ash packed (- (* i 2))))))
+                          (1+ (* 2 (logand 3 (ash code (- (* i 2)))))))))
+            (setq distance (+ distance (* delta delta)))))
+        (push (cons distance g) candidates)))
+    (setq candidates
+          (cl-stable-sort candidates
+                          (lambda (a b)
+                            (or (< (car a) (car b))
+                                (and (= (car a) (car b)) (< (cdr a) (cdr b)))))))
+    (while (and candidates (< shells 1))
+      (let ((distance (caar candidates)))
+        (unless (equal distance near1)
+          (setq near1 distance shells (1+ shells)))
+        (when (<= shells 1) (push (cdar candidates) result)))
+      (setq candidates (cdr candidates)))
+    (nreverse result)))
+
+(defun nl-llm-ggml--iq2-s-best-neighbour (indices grid xval weight scale)
+  "Return the weighted-distance IQ2_S grid index from INDICES."
+  (let ((best-index nil) (best-distance nil))
+    (dolist (index indices)
+      (let ((distance 0.0) (packed (aref grid index)))
+        (dotimes (i 8)
+          (let* ((q (1+ (* 2 (logand 3 (ash packed (- (* i 2)))))))
+                 (diff (nl-llm-ggml--round-f32
+                        (- (nl-llm-ggml--round-f32 (* scale q)) (aref xval i))))
+                 (term (nl-llm-ggml--round-f32
+                        (* (nl-llm-ggml--round-f32 (* (aref weight i) diff)) diff))))
+            (setq distance (nl-llm-ggml--round-f32 (+ distance term)))))
+        (when (or (null best-distance) (< distance best-distance))
+          (setq best-index index best-distance distance))))
+    best-index))
+
+(defun nl-llm-ggml--encode-iq2-s-reference (floats imatrix)
+  "Encode IQ2_S FLOATS with the b13726 16-value grid search."
+  (let* ((count (length floats)) (result (make-string (* (/ count 256) 82) 0))
+         (grid nl-llm-ggml--iq2-s-search-codes) (map (make-vector 43692 -1))
+         (neighbor-cache (make-vector 43692 nil)))
+    (unless (= (% count 256) 0)
+      (error "IQ2_S requires rows that are multiples of 256 values"))
+    (when (and imatrix (/= count (length imatrix)))
+      (error "IQ2_S imatrix must match the float count"))
+    (dotimes (g 1024)
+      (aset map (aref grid g) g))
+    (dotimes (block (/ count 256))
+      (let* ((src (* block 256)) (dst (* block 82)) (sumx2 0.0)
+             (sigma2 0.0) (scales (make-vector 16 0.0))
+             (grid-indices (make-vector 32 0)) (signs (make-vector 32 0))
+             (max-scale 0.0))
+        (dotimes (i 256)
+          (let ((x (aref floats (+ src i))))
+            (setq sumx2 (nl-llm-ggml--round-f32
+                         (+ sumx2 (nl-llm-ggml--round-f32 (* x x)))))))
+        (setq sigma2 (nl-llm-ggml--round-f32
+                      (/ (nl-llm-ggml--round-f32 (* 2.0 sumx2)) 256.0)))
+        (dotimes (group 16)
+          (let ((xval (make-vector 16 0.0)) (weight (make-vector 16 0.0))
+                (waux (make-vector 16 0.0)) (levels (make-vector 16 0))
+                (sub-signs (make-vector 2 0)) (ongrid [t t])
+                (prev-levels nil) (prev-ongrid nil) (scale 0.0) (best 0.0))
+            (dotimes (i 16)
+              (let* ((idx (+ src (* group 16) i)) (x (aref floats idx))
+                     (root (nl-llm-ggml--round-f32
+                            (sqrt (nl-llm-ggml--round-f32
+                                   (+ sigma2 (nl-llm-ggml--round-f32 (* x x)))))))
+                     (w (if imatrix
+                            (nl-llm-ggml--round-f32 (* (aref imatrix idx) root))
+                          (nl-llm-ggml--round-f32
+                           (+ (nl-llm-ggml--round-f32 (* 0.25 sigma2))
+                              (nl-llm-ggml--round-f32 (* x x)))))))
+                (aset weight i w)
+                (aset waux i (nl-llm-ggml--round-f32 (sqrt w)))))
+            (dotimes (sub 2)
+              (let ((sign 0))
+                (dotimes (i 8)
+                  (let* ((idx (+ (* sub 8) i)) (x (aref floats (+ src (* group 16) idx))))
+                    (if (>= x 0.0) (aset xval idx x)
+                      (aset xval idx (- x))
+                      (setq sign (logior sign (ash 1 i))))))
+                (aset sub-signs sub sign)))
+            (let ((maximum 0.0))
+              (dotimes (i 16) (setq maximum (max maximum (aref xval i))))
+              (if (< maximum 1.0e-15)
+                  (setq scale 0.0)
+                (setq scale (nl-llm-ggml--round-f32 (/ maximum 5.0)))
+                (dotimes (step 19)
+                  (let* ((is (- step 9))
+                         (id (nl-llm-ggml--round-f32
+                              (/ (nl-llm-ggml--round-f32
+                                  (+ 5.0 (nl-llm-ggml--round-f32 (* is 0.1)))) maximum)))
+                         (this-scale (nl-llm-ggml--round-f32 (/ 1.0 id)))
+                         (candidate (make-vector 16 0))
+                         (candidate-ongrid (vector t t)))
+                    (dotimes (sub 2)
+                      (let ((code 0))
+                        (dotimes (i 8)
+                          (let* ((idx (+ (* sub 8) i))
+                                 (level (nl-llm-ggml--iq2-xxs-level id (aref xval idx))))
+                            (aset candidate idx level)
+                            (setq code (logior code (ash level (* 2 i))))))
+                        (let ((grid-index (aref map code)))
+                          (if (>= grid-index 0)
+                              (dotimes (i 8)
+                                (aset candidate (+ (* sub 8) i)
+                                      (logand 3 (ash (aref grid grid-index) (- (* i 2))))))
+                            (aset candidate-ongrid sub nil)
+                            (let ((neighbours (aref neighbor-cache code)))
+                              (unless neighbours
+                                (setq neighbours (nl-llm-ggml--iq2-s-neighbours code grid))
+                                (aset neighbor-cache code neighbours))
+                              (let ((best-grid (nl-llm-ggml--iq2-s-best-neighbour
+                                                neighbours grid
+                                                (cl-subseq xval (* sub 8) (+ (* sub 8) 8))
+                                                (cl-subseq waux (* sub 8) (+ (* sub 8) 8))
+                                                this-scale)))
+                                (dotimes (i 8)
+                                  (aset candidate (+ (* sub 8) i)
+                                        (logand 3 (ash (aref grid best-grid) (- (* i 2))))))))))))
+                    (unless (and (> is -9) (equal candidate prev-levels)
+                                 (equal candidate-ongrid prev-ongrid))
+                      (let* ((sums (nl-llm-ggml--iq2-xxs-fit-sums weight xval candidate))
+                             (sumqx (aref sums 0)) (sumq2 (aref sums 1)))
+                        (when (and (> sumq2 0.0)
+                                   (> (nl-llm-ggml--round-f32 (* sumqx sumqx))
+                                      (nl-llm-ggml--round-f32 (* best sumq2))))
+                          (setq scale (nl-llm-ggml--round-f32 (/ sumqx sumq2))
+                                best (nl-llm-ggml--round-f32 (* scale sumqx))
+                                levels (copy-sequence candidate)
+                                ongrid (copy-sequence candidate-ongrid)))
+                      (setq prev-levels (copy-sequence candidate)
+                            prev-ongrid (copy-sequence candidate-ongrid))))))
+                (when (and (> scale 0.0) (or (not (aref ongrid 0)) (not (aref ongrid 1))))
+                  (let ((id (nl-llm-ggml--round-f32 (/ 1.0 scale))))
+                    (dotimes (sub 2)
+                      (unless (aref ongrid sub)
+                        (let ((code 0))
+                          (dotimes (i 8)
+                            (let* ((idx (+ (* sub 8) i))
+                                   (level (nl-llm-ggml--iq2-xxs-level id (aref xval idx))))
+                              (aset levels idx level)
+                              (setq code (logior code (ash level (* 2 i))))))
+                          (let ((grid-index (aref map code)))
+                            (unless (>= grid-index 0)
+                              (let ((neighbours (aref neighbor-cache code)))
+                                (unless neighbours
+                                  (setq neighbours (nl-llm-ggml--iq2-s-neighbours code grid))
+                                  (aset neighbor-cache code neighbours))
+                                (setq grid-index
+                                      (nl-llm-ggml--iq2-s-best-neighbour
+                                       neighbours grid
+                                       (cl-subseq xval (* sub 8) (+ (* sub 8) 8))
+                                       (cl-subseq waux (* sub 8) (+ (* sub 8) 8)) scale))))
+                            (dotimes (i 8)
+                              (aset levels (+ (* sub 8) i)
+                                    (logand 3 (ash (aref grid grid-index) (- (* i 2)))))))))))
+                  (let* ((sums (nl-llm-ggml--iq2-xxs-fit-sums weight xval levels))
+                         (sumqx (aref sums 0)) (sumq2 (aref sums 1)))
+                    (when (> sumq2 0.0)
+                      (setq scale (nl-llm-ggml--round-f32 (/ sumqx sumq2))))))
+                (when (< scale 0.0)
+                  (setq scale (- scale))
+                  (dotimes (sub 2)
+                    (aset sub-signs sub (logand 255 (lognot (aref sub-signs sub))))))
+                (dotimes (sub 2)
+                  (let ((code 0))
+                    (dotimes (i 8)
+                      (setq code (logior code (ash (aref levels (+ (* sub 8) i)) (* 2 i)))))
+                    (let ((grid-index (aref map code)) (i8 (+ (* group 2) sub)))
+                      (when (< grid-index 0)
+                        (error "IQ2_S selected off-grid code %d" code))
+                      (aset grid-indices i8 grid-index)
+                      (aset signs i8 (aref sub-signs sub)))))
+                (aset scales group scale)
+                (setq max-scale (max max-scale scale))))))
+        (when (> max-scale 0.0)
+          (let* ((d (nl-llm-ggml--round-f32 (/ max-scale 31.0)))
+                 (stored (nl-llm-ggml--round-f32 (* d 0.9875)))
+                 (half (nl-llm-ggml--f32-bits-to-half
+                        (nl-llm-ggml--float-to-f32-bits stored)))
+                 (id (nl-llm-ggml--round-f32 (/ 1.0 d))))
+            (aset result dst (logand half 255))
+            (aset result (1+ dst) (ash half -8))
+            (dotimes (i8 32)
+              (let* ((index (aref grid-indices i8))
+                     (qs (+ dst 2 i8))
+                     (qh (+ dst 66 (/ i8 4)))
+                     (qh-shift (* 2 (% i8 4))))
+                (aset result qs (logand index 255))
+                (aset result qh
+                      (logior (aref result qh) (ash (ash index -8) qh-shift)))
+                (aset result (+ dst 34 i8) (aref signs i8))))
+            (dotimes (group 16)
+              (let* ((l (max 0 (min 15
+                                    (nl-llm-ggml--nearest-int-f32
+                                     (nl-llm-ggml--round-f32
+                                      (* 0.5
+                                         (nl-llm-ggml--round-f32
+                                          (- (nl-llm-ggml--round-f32
+                                              (* id (aref scales group))) 1.0))))))))
+                     (offset (+ dst 74 (/ group 2))))
+                (if (= (% group 2) 0)
+                    (aset result offset l)
+                  (aset result offset (logior (aref result offset) (ash l 4))))))))))
     (encode-coding-string result 'binary)))
 
 (provide 'nl-llm-quantize)

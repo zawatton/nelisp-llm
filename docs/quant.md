@@ -149,6 +149,14 @@ that adapter.
   alternating-sign, discrete-tie, and uniform random blocks. The test groups
   11 blocks into each reference invocation to amortize b13726 IQ grid
   initialization.
+- IQ2_S now has weighted and unweighted 16-value encoders, a source-extracted
+  1024-entry search grid, and a shared-raw-f32 test. Parity remains open:
+  `test/quant-iq2-s-reference.py` currently fails on Emacs at seed 7851,
+  unweighted block 1, byte 11 (`got=0`, `want=13`) with the b13726 one-shell
+  neighbor table. A prior two-shell attempt passed that row but failed the
+  weighted discrete-tie row at seed 657520, block 4, byte 4 (`got=151`,
+  `want=240`). The source initializes IQ2_S with `nwant=1`; the implementation
+  keeps that behavior and both failing cases are retained for the next pass.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.
