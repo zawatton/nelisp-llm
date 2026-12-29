@@ -556,6 +556,36 @@
             (substring value (1- (length value))))
            (t nl-llm-jinja--missing)))
     ((or "string" "safe") (nl-llm-jinja--string value))
+    ("indent"
+     (let* ((width-arg (or (assoc-string "width" arguments) (nth 0 arguments)))
+            (first-arg (or (assoc-string "first" arguments) (nth 1 arguments)))
+            (blank-arg (or (assoc-string "blank" arguments) (nth 2 arguments)))
+            (width (if (consp width-arg) (cdr width-arg) width-arg))
+            (first (and first-arg
+                        (nl-llm-jinja--truthy-p
+                         (if (consp first-arg) (cdr first-arg) first-arg))))
+            (blank (and blank-arg
+                        (nl-llm-jinja--truthy-p
+                         (if (consp blank-arg) (cdr blank-arg) blank-arg))))
+            (indent (cond ((integerp width) (make-string (max 0 width) ?\s))
+                          ((stringp width) width)
+                          (t "    ")))
+            (lines (split-string value "\n" nil))
+            (trailing (and (> (length value) 0)
+                           (eq (aref value (1- (length value))) ?\n)))
+            (index 0))
+       (unless (stringp value)
+         (error "Jinja indent filter requires a string"))
+       (concat
+        (mapconcat (lambda (line)
+                     (prog1
+                         (concat (if (if (= index 0) first
+                                       (or blank (not (string-empty-p line))))
+                                     indent "") line)
+                       (setq index (1+ index))))
+                   (if trailing (butlast lines) lines) "\n")
+        (if trailing
+            (concat "\n" (if blank indent "")) ""))))
     ("tojson"
      (let ((ensure-ascii nil) (sort-keys nil) (indent nil) (separators nil)
            (position 0))
