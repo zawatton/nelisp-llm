@@ -36,26 +36,23 @@ expected error); it is checked strictly by `test/schema-test.el`.
 - Lazy grammars need trigger words, trigger patterns, and token IDs, but the
   requested `parse`, `start`, and `accept` APIs expose no lazy configuration.
   Add an optional lazy configuration hook to complete this item.
-- The strict 80-case schema test reports these 39 mismatches: `array with empty
-  items and prefixItems`; `min + max items with min + max values across zero`;
-  `min + max items with min + max values`; `simple regexp`; `regexp escapes`;
-  `regexp quote`; `regexp with top-level alternation`; `regexp`; `required
-  props in original order`; `1 optional prop`; `N optional props`; `required +
-  optional props each in original order`; `additional props`; `additional
-  props (true)`; `additional props (implicit)`; `empty w/o additional props`;
-  `required + additional props`; `optional + additional props`; `required +
-  optional + additional props`; `optional props with empty name`; `optional
-  props with nested names`; `optional props with common prefix`; `top-level
-  $ref`; `anyOf`; `anyOf $ref`; `mix of allOf, anyOf and $ref`; `allOf with
-  enum schema`; `allOf with multiple enum schemas`; `allOf with a single
-  integer schema`; `allOf with bounded integer and number schemas`; `conflicting
-  names`; `description only (no type) treated as unconstrained`; `literal
-  string with escapes`; `regexp with non-capturing group`; `regexp with nested
-  non-capturing groups`; `unanchored regexp`; `regexp with unsupported
-  shorthand`; `regexp with escaped hyphen in a character class`; `regexp with
-  escaped hyphen outside a character class`.
-- `lisp/nl-llm-regex.el` is still missing; patterns fail the named strict
-  cases above. String formats are also not implemented.
+- The strict 80-case schema comparison currently reports 25 mismatches:
+  `N optional props`; `required + optional props each in original order`;
+  `additional props`; `additional props (true)`; `additional props (implicit)`;
+  `empty w/o additional props`; `required + additional props`; `optional +
+  additional props`; `required + optional + additional props`; `optional props
+  with empty name`; `optional props with nested names`; `optional props with
+  common prefix`; `top-level $ref`; `anyOf`; `anyOf $ref`; `mix of allOf, anyOf
+  and $ref`; `allOf with enum schema`; `allOf with multiple enum schemas`;
+  `allOf with a single integer schema`; `allOf with bounded integer and
+  number schemas`; `conflicting names`; `description only (no type) treated
+  as unconstrained`; `literal string with escapes`; `regexp with escaped
+  hyphen in a character class`; `regexp with escaped hyphen outside a
+  character class`.
+- `nl-llm-regex-` covers the b13726 anchored subset with groups, literals,
+  classes, alternation, repetition, dot, and unsupported-pattern fallback. The
+  `regexp` fixture and named simple cases pass exactly. String formats remain
+  unimplemented.
 
 ## Hooks wanted
 
