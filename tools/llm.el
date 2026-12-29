@@ -184,7 +184,7 @@ The prompt may come from `--prompt', `--file', or positional text."
             ((member argument '("-no-cnv" "--no-conversation"))
              (setq conversation nil conversation-set t))
             (t (push argument filtered))))
-    (let* ((parsed (nl-llm-args-parse (nreverse filtered)))
+    (let* ((parsed (nl-llm-args-parse (nreverse filtered) "llama-completion"))
            (write-text (or writer #'princ))
            (positionals (plist-get parsed :positionals))
            (prompt (or (plist-get parsed :prompt)

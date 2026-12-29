@@ -136,7 +136,9 @@ and exact captured reference output for `--help`, `--version`, and
 `--completion-bash`. Completion-specific options outside that subset remain
 unparsed; notably prompt cache flags, interactive controls, and grouped
 attention options are present in the generated reference inventory but not yet
-applied by this entry point.
+applied by this entry point. Its parser now checks the generated
+`llama-completion` option-name inventory and rejects names outside that
+program's reference set.
 
 ## Evaluation and benchmark slices
 

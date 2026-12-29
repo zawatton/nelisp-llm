@@ -641,5 +641,19 @@
                                                 :conversation-mode)
                                       nil)))))
 
+(let* ((cli (cdr (assoc "llama-cli" nl-llm-args-program-option-names)))
+       (completion (cdr (assoc "llama-completion"
+                               nl-llm-args-program-option-names)))
+       (exclusive (cl-find-if (lambda (name) (not (member name completion))) cli))
+       (rejected (and exclusive
+                      (condition-case err
+                          (progn (nl-llm-args-parse (list exclusive)
+                                                    "llama-completion")
+                                 nil)
+                        (user-error (string-prefix-p "Unknown option:"
+                                                      (error-message-string err)))))))
+  (nl-llm-cli-front--check "completion rejects options absent from reference inventory"
+                           rejected))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=51 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=52 failures=%d\n" nl-llm-cli-front--failures))
