@@ -11,6 +11,7 @@
 (require 'cl-lib)
 
 (defconst nl-llm-jinja--missing (make-symbol "nl-llm-jinja-missing"))
+(defconst nl-llm-jinja--not-handled (make-symbol "nl-llm-jinja-not-handled"))
 
 (defun nl-llm-jinja--find-operator (expression operators)
   "Find the rightmost top-level operator in EXPRESSION from OPERATORS."
@@ -605,9 +606,26 @@
             (t character))))
    (string-to-list string) ""))
 
+(defun nl-llm-jinja--undefined-filter (name)
+  "Return b13726 NAME's result when applied to an undefined value."
+  (cond
+   ((member name '("length" "sum" "wordcount")) 0)
+   ((member name '("first" "last" "max" "min")) nl-llm-jinja--missing)
+   ((member name '("items" "list" "map" "reject" "reverse" "select"
+                   "selectattr" "sort" "unique")) [])
+   ((member name '("capitalize" "join" "lower" "replace" "string"
+                   "strip" "title" "truncate" "upper")) "")
+   (t nl-llm-jinja--not-handled)))
+
 (defun nl-llm-jinja--filter (value name arguments)
   "Apply filter NAME with evaluated ARGUMENTS to VALUE."
-  (pcase name
+  (let ((undefined-result
+         (and (eq value nl-llm-jinja--missing)
+              (nl-llm-jinja--undefined-filter name))))
+    (if (and undefined-result
+             (not (eq undefined-result nl-llm-jinja--not-handled)))
+        undefined-result
+      (pcase name
     ("abs" (if (numberp value) (abs value)
               (error "Jinja abs filter requires a number")))
     ("int"
@@ -1005,7 +1023,7 @@
          (if (and (integerp indent) (>= indent 0))
              (nl-llm-jinja--json-indent json indent)
            json))))
-    (_ (error "Unknown Jinja filter: %s" name))))
+    (_ (error "Unknown Jinja filter: %s" name))))))
 
 (defun nl-llm-jinja--parse-integer (string base)
   "Parse STRING as an integer using Jinja integer BASE semantics."
