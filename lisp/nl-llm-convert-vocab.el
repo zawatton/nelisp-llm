@@ -7,6 +7,7 @@
 (require 'cl-lib)
 (require 'json)
 (require 'subr-x)
+(require 'nl-llm-convert-pretokenizer-data)
 
 (cl-defstruct (nl-llm-convert-special-vocab
                (:constructor nl-llm-convert-special-vocab-create (&optional n-vocab)))
@@ -232,6 +233,10 @@ TOKEN may be a multibyte string or an unibyte UTF-8 string."
         (and (string-prefix-p "<|" text) (string-suffix-p "|>" text))
         (and (string-prefix-p "<｜" text) (string-suffix-p "｜>" text))
         (and (string-prefix-p "<unused" text) (string-suffix-p ">" text)))))
+
+(defun nl-llm-convert-pretokenizer-from-hash (hash)
+  "Look up b13726 `TextModel.get_vocab_base_pre' HASH in generated data."
+  (gethash hash nl-llm-convert-pretokenizer-hash-map :null))
 
 (defun nl-llm-convert-special-vocab-apply-template-processing (vocab processor config)
   "Apply b13726 TemplateProcessing's simple BOS/SEP/EOS inference."
