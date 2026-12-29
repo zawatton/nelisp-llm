@@ -823,9 +823,14 @@ The result is a cons of offset in the joined text and stop string."
   (cond
    ((eq value t) 1)
    ((eq value :json-false) 0)
-   ((and (numberp value)
-         (<= -2147483648 value 2147483647))
-    (truncate value))
+   ((integerp value)
+    (let ((wrapped (logand value #xffffffff)))
+      (if (>= wrapped #x80000000) (- wrapped #x100000000) wrapped)))
+   ((floatp value)
+    (let ((converted (truncate value)))
+      (if (<= -2147483648 converted 2147483647)
+          converted
+        -2147483648)))
    (t document-count)))
 
 (defun nl-llm-server--rerank-input-error (body)

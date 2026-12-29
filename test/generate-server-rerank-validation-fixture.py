@@ -39,6 +39,14 @@ cases = [
     ("top-n-fractional", {"query": "q", "documents": ["d1", "d2"], "top_n": 1.5}),
     ("top-n-fractional-truncate", {"query": "q", "documents": ["d1", "d2"], "top_n": 2.5}),
     ("top-n-negative-fraction", {"query": "q", "documents": ["d1", "d2"], "top_n": -0.5}),
+    ("top-n-int32-max", {"query": "q", "documents": ["d1", "d2"], "top_n": 2147483647}),
+    ("top-n-int32-overflow", {"query": "q", "documents": ["d1", "d2"], "top_n": 2147483648}),
+    ("top-n-int32-wrap-negative", {"query": "q", "documents": ["d1", "d2"], "top_n": 4294967295}),
+    ("top-n-int32-wrap-zero", {"query": "q", "documents": ["d1", "d2"], "top_n": 4294967296}),
+    ("top-n-negative-wrap-positive", {"query": "q", "documents": ["d1", "d2"], "top_n": -2147483649}),
+    ("top-n-negative-wrap-zero", {"query": "q", "documents": ["d1", "d2"], "top_n": -4294967296}),
+    ("top-n-float-int32-overflow", {"query": "q", "documents": ["d1", "d2"], "top_n": 2147483648.0}),
+    ("top-n-float-large", {"query": "q", "documents": ["d1", "d2"], "top_n": 1e20}),
     ("documents-precedes-texts", {"query": "q", "documents": [], "texts": ["d"]}),
     ("texts-fallback-bad-item", {"query": "q", "texts": [1]}),
     ("raw-base64-invalid", {"query": {"image": "x"}, "documents": ["d"], "top_n": -1}),
@@ -94,7 +102,8 @@ for seed in seeds:
     for index in range(24):
         body = {}
         top_n = rng.choice(["omitted", None, -1, -0.5, 0, 1, 2, 4,
-                            1.5, 2.5, True, False, "2", [], {}])
+                            1.5, 2.5, True, False, "2", [], {},
+                            2147483648, 4294967296, -2147483649, 1e20])
         if top_n != "omitted":
             body["top_n"] = top_n
         if rng.randrange(5) != 0:
@@ -131,7 +140,8 @@ for seed in seeds:
             ]))
         body = {"query": query, key: documents}
         top_n = rng.choice(["omitted", None, -1, 0, 1, 2, 4, 7,
-                            1.5, 2.5, True, False, "2", [], {}])
+                            1.5, 2.5, True, False, "2", [], {},
+                            2147483648, 4294967296, -2147483649, 1e20])
         if top_n != "omitted":
             body["top_n"] = top_n
         cases.append((f"seed-{seed}-valid-{index}", body))
@@ -150,8 +160,12 @@ def normalized_top_n(body):
         return len(documents) if isinstance(documents, list) else 0
     if isinstance(value, bool):
         return int(value)
-    if isinstance(value, (int, float)) and -2147483648 <= value <= 2147483647:
-        return int(value)
+    if isinstance(value, int):
+        wrapped = value & 0xffffffff
+        return wrapped - 0x100000000 if wrapped >= 0x80000000 else wrapped
+    if isinstance(value, float):
+        converted = int(value)
+        return converted if -2147483648 <= converted <= 2147483647 else -2147483648
     return len(documents) if isinstance(documents, list) else 0
 
 
