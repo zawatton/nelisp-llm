@@ -1475,10 +1475,11 @@ When VIKING is non-nil, apply its final single-digit callback too."
           out)
     (if (member (nl-llm-vocab-pre v)
                 '("qwen2" "qwen35" "stablelm2" "hunyuan"
-                  "solar-open" "grok-2"))
+                  "solar-open" "grok-2" "deepseek-r1-qwen" "kormo"
+                  "f2llmv2" "domyn-edge" "megrez" "qwen4"))
         (let (out)
           (dolist (chunk (nl-llm-vocab--qwen-chunks
-                          text (equal (nl-llm-vocab-pre v) "qwen35")))
+                        text (member (nl-llm-vocab-pre v) '("qwen35" "qwen4"))))
             (setq out (nconc out (nl-llm-vocab--bpe v chunk))))
           out)
     (let (out)
@@ -1502,7 +1503,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
                          "modern-bert" "mpt" "olmo" "jais" "trillion"
-                         "granite-docling"))
+                         "granite-docling" "jina-v1-en" "jina-v2-code"
+                         "roberta-bpe" "exaone4"))
                (nl-llm-vocab--gpt2-chunks text))
               ((member (nl-llm-vocab-pre v)
                        '("llama3" "llama-v3" "falcon3" "falcon-h1"
@@ -1514,7 +1516,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
                        '("starcoder" "refact" "command-r" "smollm"
                          "codeshell" "exaone" "minerva-7b" "mellum2"
                          "qwen2" "qwen35" "stablelm2" "hunyuan"
-                         "solar-open" "grok-2" "llama-bpe"))
+                         "solar-open" "grok-2" "deepseek-r1-qwen" "kormo"
+                         "f2llmv2" "domyn-edge" "megrez" "qwen4" "llama-bpe"))
                (nl-llm-vocab--num1-chunks
                 text nil (if (equal (nl-llm-vocab-pre v) "llama-bpe") 3 1)))
               ((equal (nl-llm-vocab-model v) "gpt2")

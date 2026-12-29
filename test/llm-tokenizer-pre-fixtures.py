@@ -2,6 +2,7 @@
 """Generate reference cases for b13726 pre-tokenizer aliases."""
 import importlib.util
 import json
+import os
 import re
 import struct
 import subprocess
@@ -20,7 +21,16 @@ def main():
                "smollm", "codeshell", "exaone", "minerva-7b", "mellum2",
                "trillion", "granite-docling", "stablelm2", "hunyuan",
                "solar-open", "grok-2", "jais-2", "poro-chat", "bloom",
-               "gpt3-finnish", "viking")
+               "gpt3-finnish", "viking", "deepseek-r1-qwen", "kormo",
+               "f2llmv2", "domyn-edge", "megrez", "qwen4", "jina-v1-en",
+               "jina-v2-code", "roberta-bpe", "exaone4")
+    selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
+    if selected:
+        wanted = set(selected.split(","))
+        unknown = wanted.difference(aliases)
+        if unknown:
+            raise RuntimeError("unknown pre-tokenizer aliases: " + ", ".join(sorted(unknown)))
+        aliases = tuple(alias for alias in aliases if alias in wanted)
     data = base.read_bytes()
     key = b"tokenizer.ggml.pre"
     pos = data.find(key)

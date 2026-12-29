@@ -53,16 +53,20 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 ## Open parity work
 
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
-every BPE pre-tokenizer. Remaining open cases include pre-types with dedicated
-callbacks beyond GPT-2, default, Falcon, Qwen2/Qwen3.5, llama3, and the tested
-llama3 aliases. The `deepseek-v3` path ports the source callback order for
+every BPE pre-tokenizer. Remaining open cases include the Spark2.5 whitespace
+rows below and full parity for Flint/Kimi K2, YouTu, Raon, Tekken and
+Tekken-num3, GPT-4o, Tiny Aya, SuperBPE, BailingMoE, Seed Coder, UFAKZEKA,
+AFMOE, Laguna, ExaOne MoE, Gemma4 variants, MiniCPM5, K2 Horizon, Soprano,
+Zonos3, whitespace, and custom tokenizers. The `deepseek-v3` path ports the source callback order for
 three-digit numbers, CJK runs, letters and marks, punctuation and symbols,
 optional prefixes, and whitespace. Its temporary b13726 fixture covers 127
 edge and seeded inputs; both runtimes match all of them. The same callback
 passes for `hunyuan-dense`, `hy_v4`, and `joyai-llm`. The `num1 + GPT-2`
 callback passes for SmolLM, CodeShell, ExaOne, Minerva-7B, and Mellum2; the
-plain GPT-2 callback passes for Trillion and Granite Docling. The Qwen2
-callback also passes for StableLM2, Hunyuan, Solar Open, and Grok 2.
+plain GPT-2 callback passes for Trillion, Granite Docling, Jina v1/v2 code,
+RoBERTa BPE, and ExaOne4. The Qwen2 callback also passes for StableLM2,
+Hunyuan, Solar Open, Grok 2, DeepSeek R1 Qwen, Kormo, F2LLMv2, Domyn Edge,
+and Megrez; Qwen4 passes through the Qwen3.5 path.
 Jais-2 passes its 127 generated rows through the llama3 chunk path.
 Poro Chat, Bloom, and GPT-3 Finnish pass the shared restricted-word callback;
 Viking passes the same callback followed by its single-digit split.
@@ -125,8 +129,8 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest full tokenizer run measured 0.984 seconds in GNU Emacs 31.1 and
-1.161 seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2
+The latest tokenizer runs measured 1.065 seconds in GNU Emacs 31.1 and
+1.009 seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2
 vocabulary.
 The 14 checked-in tokenizer fixtures total 298,954 bytes. Vocabularies beyond
 the 19 shipped GGUF files and pretokenizer types without a corresponding
@@ -166,9 +170,9 @@ was generated under `/tmp` and removed after comparison.
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
 setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
-300 KB task limit. The latest full test includes 4,485 model cases after the
-temporary pre-tokenizer alias probe is generated; 4,482 match in each runtime,
-with three `spark2_5` mismatches.
+300 KB task limit. Across the latest full and filtered alias runs, 5,755
+distinct model cases were compared; 5,752 match in both runtimes, with three
+`spark2_5` mismatches.
 
 ## NeLisp notes
 
