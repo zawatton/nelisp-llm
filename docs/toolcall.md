@@ -14,9 +14,9 @@ space, until/through delimiters, start/end, tags, atomic parsing, named rule
 references, token text sets, quoted strings and JSON values. Results distinguish `success`,
 `fail`, and `need-more`, and tagged
 nodes carry source offsets, text and child nodes. It does not yet port the full
-reference builder/arena API (notably schema parsers, tokenizer IDs, trigger
-metadata, full parser grammar generation, Python/JSON grammar builders, and
-complete AST invalid UTF-8 handling).
+reference builder/arena API (notably schema parsers, automatic tokenizer ID
+lookup, full PEG trigger metadata, arbitrary parser grammar generation,
+Python/JSON grammar builders, or invalid-byte propagation into child AST nodes).
 
 Tool parsing currently recognizes ordinary JSON calls, OpenAI `tool_calls`,
 function-name keys in JSON, Command7 action arrays, `<tool_call>` / `<function=name>` wrappers with
@@ -75,7 +75,7 @@ than writing expected output by hand.
 | 30 | PEG Python `True`, `False`, and `None` | Pass | Match for keyword-call values; full Python grammar is absent |
 | 31 | PEG schema-required object property | Pass | Match for declared JSON tool schemas |
 | 32 | PEG schema enum and numeric bounds | Pass | Match for declared JSON tool schemas |
-| 33 | PEG invalid UTF-8 consumed and recorded | Pass | Open: Lisp strings cannot preserve the reference byte-run AST metadata |
+| 33 | PEG invalid UTF-8 consumed and recorded | Pass | Partial: unibyte inputs are decoded with replacement ranges; range propagation into child AST nodes is missing |
 | 34 | Qwen3 coder tool call with declared parameters | Pass | Match for parameter tags, declared parameter-name grammar, and supported schema checks |
 | 35 | Qwen3 non-coder tool call | Pass | Match for the JSON call wrapper and call-forcing grammar |
 | 36 | Command7 parser output comparison | Pass | Match: action array ID, name and parameters are extracted; reasoning and response markers are mapped |
@@ -147,5 +147,7 @@ family grammar builders or a 150,000-entry tool-name lookup.
 
 Automatic tokenizer lookup for `nl-llm-peg-token` needs a caller-provided
 vocabulary text-to-ID mapping; `nl-llm-peg-token-id` accepts explicit IDs and
-the parse call accepts a per-character token stream. A full PEG grammar
-generator needs a public way to serialize arbitrary parser rules.
+the parse call accepts a per-character token stream. Invalid byte ranges are
+available on parse results; tagged child nodes still need those ranges copied
+into their AST metadata. A full PEG grammar generator needs a public way to
+serialize arbitrary parser rules.

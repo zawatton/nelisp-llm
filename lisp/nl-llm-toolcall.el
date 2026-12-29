@@ -560,7 +560,9 @@ PARTIAL is non-nil while the assistant output may continue.  Incomplete tool
 markers remain in content until their call can be parsed."
   (unless (nl-llm-toolcall-parser-p parser)
     (signal 'wrong-type-argument (list 'nl-llm-toolcall-parser-p parser)))
-  (let* ((nl-llm-toolcall--id-counter 0)
+  (let* ((decoded (nl-llm-peg--normalize-utf8 text partial))
+         (text (car decoded))
+         (nl-llm-toolcall--id-counter 0)
          (format (nl-llm-toolcall-parser-format parser))
          (scanned (cond ((memq format '(tagged qwen3 qwen3-coder))
                         (nl-llm-toolcall--scan-tagged text partial))
@@ -618,7 +620,8 @@ markers remain in content until their call can be parsed."
                      (list without-tools "")
                    (nl-llm-toolcall--reasoning without-tools))))
     (ignore partial)
-    (list :content (car reason) :reasoning (cadr reason) :tool-calls calls)))
+    (list :content (car reason) :reasoning (cadr reason) :tool-calls calls
+          :invalid-utf8 (cadr decoded))))
 
 (defun nl-llm-toolcall-trigger-words (parser)
   "Return trigger strings for PARSER's inferred chat format."

@@ -14,6 +14,50 @@
 (defvar nl-llm-peg--token-ids nil
   "Dynamically bound per-character token IDs for one PEG parse.")
 
+(defun nl-llm-peg--normalize-utf8 (text partial)
+  "Return decoded TEXT and invalid byte runs, withholding a partial tail.
+The return value is (DECODED INVALID-RUNS), where each invalid run is a
+(:pos BYTE-OFFSET :length BYTE-LENGTH) plist."
+  (if (multibyte-string-p text) (list text nil)
+    (let ((limit (length text)) (i 0) pieces invalid run-start run-length)
+      (cl-labels ((flush-run ()
+                    (when run-start
+                      (push (list :pos run-start :length run-length) invalid)
+                      (setq run-start nil run-length 0))))
+        (while (< i limit)
+          (let* ((b0 (aref text i)) (need (cond ((< b0 128) 1)
+                                                ((and (>= b0 194) (<= b0 223)) 2)
+                                                ((and (>= b0 224) (<= b0 239)) 3)
+                                                ((and (>= b0 240) (<= b0 244)) 4)
+                                                (t 0))))
+            (if (= need 1)
+                (progn (flush-run) (push (char-to-string b0) pieces) (setq i (1+ i)))
+              (let ((complete (and (> need 0) (<= (+ i need) limit)))
+                    (valid (> need 0)) (cp 0))
+                (when (and (> need 1) complete)
+                  (dotimes (offset (1- need))
+                    (let ((byte (aref text (+ i offset 1))))
+                      (unless (and (>= byte 128) (<= byte 191)) (setq valid nil))))
+                  (let ((b1 (aref text (1+ i))))
+                    (when (or (and (= b0 224) (< b1 160))
+                              (and (= b0 237) (> b1 159))
+                              (and (= b0 240) (< b1 144))
+                              (and (= b0 244) (> b1 143)))
+                      (setq valid nil)))
+                  (when valid
+                    (setq cp (logand b0 (if (= need 2) 31 (if (= need 3) 15 7))))
+                    (dotimes (offset (1- need))
+                      (setq cp (+ (ash cp 6) (logand (aref text (+ i offset 1)) 63))))))
+                (cond
+                 ((and (> need 1) (not complete) partial)
+                  (setq i limit))
+                 (valid (flush-run) (push (char-to-string cp) pieces) (setq i (+ i need)))
+                 (t (unless run-start (setq run-start i run-length 0))
+                    (push (char-to-string 65533) pieces)
+                    (setq run-length (1+ run-length) i (1+ i)))))))
+        (flush-run))
+      (list (apply #'concat (nreverse pieces)) (nreverse invalid))))))
+
 (defun nl-llm-peg-eps () "Match the empty string." (nl-llm-peg--parser 'eps nil))
 (defun nl-llm-peg-literal (string) "Match STRING literally." (nl-llm-peg--parser 'literal string))
 (defun nl-llm-peg-any () "Match one character." (nl-llm-peg--parser 'any nil))
@@ -267,8 +311,11 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
 :nodes."
   (unless (and (nl-llm-peg-parser-p parser) (stringp text))
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
-  (let ((nl-llm-peg--token-ids token-ids))
-    (nl-llm-peg--run parser text (or start 0) partial 0)))
+  (let* ((normalized (nl-llm-peg--normalize-utf8 text partial))
+         (text (car normalized))
+         (result (let ((nl-llm-peg--token-ids token-ids))
+                   (nl-llm-peg--run parser text (or start 0) partial 0))))
+    (plist-put result :invalid-utf8 (cadr normalized))))
 
 (defun nl-llm-peg--json-end (text start)
   "Return the end of a balanced JSON container in TEXT, from START."
