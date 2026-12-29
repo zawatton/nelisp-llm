@@ -29,7 +29,7 @@ that adapter.
 - IQ1_M embedded fp16 scale, packed 3-bit subgroup scales, and grid shifts.
 - IQ4_NL lookup-table decoding.
 - IQ4_XS super-block decoding.
-- Q1_0, Q2_0, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q8_0, Q8_1, Q8_K, TQ1_0, TQ2_0, PTQ1_0, IQ4_NL, F8_E4M3, MXFP4, NVFP4, and Q6_K encoding without an importance
+- Q1_0, Q2_0, Q2_K, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, Q8_0, Q8_1, Q8_K, TQ1_0, TQ2_0, PTQ1_0, IQ4_NL, F8_E4M3, MXFP4, and NVFP4 encoding without an importance
   matrix.
 - F16 encoding with IEEE binary16 round-to-nearest-even.
 - BF16 encoding with exact upper binary32 bits.
@@ -48,11 +48,13 @@ that adapter.
   `QUANT_ENCODER_SEED` selects the
   deterministic seed and `QUANT_ENCODER_BLOCKS` reduces the run for quick
   checks.
-- Q3_K passed 1,000 varied blocks on seed 657520 and seven blocks each for the
-  same ten seeds, on both runtimes. The 1,000-block run took 14.81 s in Emacs
-  and 45.09 s in NeLisp (including startup and byte comparison).
-- Q4_K matched the reference on the recorded seven-block seed 657520 and the
-  same ten additional single-block seeds on both runtimes.
+- Q3_K passed 1,000 varied blocks on seed 657520 on both runtimes. The run took
+  3.86 s in Emacs and 31.15 s in NeLisp (including startup and byte comparison).
+- Q8_K, Q8_0, and Q8_1 each passed 1,000 varied blocks at seed 657520 on both
+  runtimes. Emacs took 0.31–0.33 s; NeLisp took 2.14–3.53 s.
+- Q4_K and Q5_K each passed seven varied blocks on seed 657520 and ten more
+  seven-block seeds (1, 2, 3, 4, 5, 17, 29, 101, 65537, 987654321) on both
+  runtimes.
 - In the earlier seven-block differential, all 18 then-tested encoder types
   matched on seed 657520 in both runtimes; subsequent 1,000-block runs exposed
   the IQ4_NL all-zero-subgroup case below.
@@ -66,7 +68,7 @@ that adapter.
 - Observed on 2026-12-29 for 16 encoder types and a 256,000-float shared input:
   Emacs 1.88 MiB/s (8.32 s); NeLisp 0.22 MiB/s (70.53 s). These are end-to-end
   differential harness measurements, not isolated kernel rates.
-- 220 hand-selected edge comparisons generated from the GGML layouts and
+- 290 hand-selected edge comparisons generated from the GGML layouts and
   compared byte-for-byte by `test/quant-edge-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large
   finite values, and BF16 normal, negative, subnormal, and large finite values.
@@ -76,7 +78,6 @@ that adapter.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.
-  IQ2_S, and IQ1_M.
 - Q8_1 has no `to_float` callback in the b13726 `ggml_type_traits` table; its
   `d * qs` block interpretation is checked by the C adapter. Q8_K is checked
   against its public `dequantize_row_q8_K` function.
@@ -100,8 +101,8 @@ that adapter.
 - Q6_K passed 1,000 varied 256-float blocks at seed 657520 and seven blocks
   per seed for 1, 2, 3, 4, 5, 17, 29, 101, 65537, and 987654321 on both
   runtimes. Each run used identical raw f32 input for the C reference and Lisp.
-  The 1,000-block run took 26.05 s in Emacs (0.04 MiB/s) and 227.68 s in
-  NeLisp (0.004 MiB/s), including startup and byte comparison.
+  The latest 1,000-block run took 27.33 s in Emacs (0.04 MiB/s) and 229.83 s
+  in NeLisp (0.004 MiB/s), including startup and byte comparison.
 - Encoders for remaining IQ kinds and every importance matrix path remain open,
   along with quantize tensor mixes, command-line overrides, and imatrix
   parsing/merge/statistics.
