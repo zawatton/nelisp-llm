@@ -636,6 +636,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q5-imatrix-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-q6-imatrix-reference.py
 	$(EMACS) -Q --batch -L lisp -l test/quant-test.el
 
 test-quant-nelisp:
