@@ -526,6 +526,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "ptq1_0")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-ptq1-0-reference floats)))
+    (when (string= name "iq4_nl")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-iq4-nl-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -1149,6 +1152,64 @@ Decodes implemented scalar and block GGML types to a float vector."
               (aset result (+ dst 24 byte) (/ (+ (* packed 256) 242) 243))))
           (aset result (+ dst 26) (logand half 255))
           (aset result (+ dst 27) (ash half -8))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-iq4-nl-reference (floats)
+  "Encode FLOATS as IQ4_NL blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 32) 18) 0))
+         (mid (make-vector 15 0.0))
+         (values nl-llm-ggml--iq4-nl-values))
+    (unless (= (% count 32) 0)
+      (error "IQ4_NL input length must be a multiple of 32"))
+    (dotimes (i 15)
+      (aset mid i (* 0.5 (+ (aref values i) (aref values (1+ i))))))
+    (dotimes (block (/ count 32))
+      (let ((src (* block 32)) (dst (* block 18)) (maximum 0.0) (amax 0.0)
+            (quantized (make-vector 32 0)) (scale 0.0))
+        (dotimes (j 32)
+          (let ((v (aref floats (+ src j))))
+            (when (> (abs v) amax) (setq amax (abs v) maximum v))))
+        (when (> amax 1e-15)
+          (let* ((initial (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--float-to-f32-bits (/ maximum -127.0))
+                           8 23 127))
+                 (initial-inverse (nl-llm-ggml--ieee-to-float
+                                   (nl-llm-ggml--float-to-f32-bits (/ 1.0 initial))
+                                   8 23 127))
+                (sqx 0.0) (sq2 0.0))
+            (dotimes (j 32)
+              (let* ((x (aref floats (+ src j)))
+                     (scaled (nl-llm-ggml--ieee-to-float
+                              (nl-llm-ggml--float-to-f32-bits (* initial-inverse x))
+                              8 23 127))
+                     (index 15))
+                (dotimes (k 15) (when (< scaled (aref mid k)) (setq index (1- index))))
+                (aset quantized j index)
+                (let* ((weight (nl-llm-ggml--ieee-to-float
+                                (nl-llm-ggml--float-to-f32-bits (* x x)) 8 23 127))
+                       (q (aref values index))
+                       (wq (nl-llm-ggml--ieee-to-float
+                            (nl-llm-ggml--float-to-f32-bits (* weight q)) 8 23 127))
+                       (wq2 (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits (* weight q)) 8 23 127))
+                       (wqq (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits (* wq2 q)) 8 23 127)))
+                  (setq sqx (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits (+ sqx (* wq x)))
+                             8 23 127)
+                        sq2 (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits (+ sq2 wqq)) 8 23 127))))
+            (when (> sq2 0.0)
+              (setq scale (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--float-to-f32-bits (/ sqx sq2)) 8 23 127))))))
+        (let ((half (nl-llm-ggml--f32-bits-to-half
+                     (nl-llm-ggml--float-to-f32-bits scale))))
+          (aset result dst (logand half 255))
+          (aset result (1+ dst) (ash half -8)))
+        (dotimes (j 16)
+          (aset result (+ dst 2 j)
+                (logior (aref quantized j) (ash (aref quantized (+ j 16)) 4))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
