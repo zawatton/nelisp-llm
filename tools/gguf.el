@@ -922,9 +922,46 @@ config families with a SentencePiece tokenizer.model."
         (setq offset (+ offset source-bytes)))
       (apply #'concat (nreverse pieces)))))
 
+(defun nl-llm-gguf-cli--f32-round (number)
+  "Round NUMBER to IEEE binary32 and return its exact Elisp value."
+  (let ((bytes (nl-llm-gguf-write--uint
+                (nl-llm-gguf-write--float-bits number 32) 4)))
+    (car (nl-llm-gguf--scalar-bytes bytes 0 6))))
+
+(defun nl-llm-gguf-cli--quantize-q8-0 (data rows columns)
+  "Quantize row-major F32 DATA to b13726 Q8_0 for ROWS by COLUMNS."
+  (unless (= (% columns 32) 0) (error "gguf-lora: Q8_0 columns must be divisible by 32"))
+  (let ((blocks nil))
+    (dotimes (row rows)
+      (dotimes (block (/ columns 32))
+        (let ((values nil) (maximum 0.0))
+          (dotimes (index 32)
+            (let* ((offset (* (+ (* row columns) (* block 32) index) 4))
+                   (value (car (nl-llm-gguf--scalar-bytes data offset 6))))
+              (push value values)
+              (setq maximum (max maximum (abs value)))))
+          (setq values (nreverse values))
+          (let* ((scale (if (= maximum 0.0) 0.0
+                          (nl-llm-gguf-cli--f32-round (/ maximum 127.0))))
+                 (inverse (if (= scale 0.0) 0.0
+                            (nl-llm-gguf-cli--f32-round (/ 1.0 scale))))
+                 (scale-bits (nl-llm-gguf-write--float-bits scale 32))
+                 (packed (list (nl-llm-gguf-write--uint
+                                (nl-llm-gguf-cli--float32-bits-to-f16 scale-bits) 2))))
+            (dolist (value values)
+              (let* ((product (nl-llm-gguf-cli--f32-round (* value inverse)))
+                     (absolute (abs product))
+                     (rounded (+ (floor absolute)
+                                 (if (>= (- absolute (floor absolute)) 0.5) 1 0)))
+                     (quantized (* (if (< product 0) -1 1) (min rounded 127))))
+                (push (nl-llm-gguf-write--uint quantized 1) packed)))
+            (push (apply #'concat (nreverse packed)) blocks)))))
+    (apply #'concat (nreverse blocks))))
+
 (defun nl-llm-gguf-cli-lora-write (directory base-directory output output-type)
-  "Convert one supported Llama attention/MLP F32 LoRA pair to OUTPUT.
-OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
+  "Convert one supported Llama or Mistral attention/MLP LoRA pair to OUTPUT.
+OUTPUT-TYPE is one of `f32', `f16', `bf16', or `q8_0'. BASE-DIRECTORY
+supplies model config."
   (let* ((adapter (nl-llm-gguf-cli--hf-json (expand-file-name "adapter_config.json" directory)))
          (base (nl-llm-gguf-cli--hf-json (expand-file-name "config.json" base-directory)))
          (file (nl-llm-gguf-safetensors-open (expand-file-name "adapter_model.safetensors" directory)))
@@ -935,8 +972,8 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
          (records nil))
     (unless (member (gethash "model_type" base) '("llama" "mistral"))
       (error "gguf-lora: supported base architectures are Llama and Mistral"))
-    (unless (memq output-type '(f32 f16 bf16))
-      (error "gguf-lora: output type must be f32, f16, or bf16"))
+    (unless (memq output-type '(f32 f16 bf16 q8_0))
+      (error "gguf-lora: output type must be f32, f16, bf16, or q8_0"))
     (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
     (dolist (name (nl-llm-gguf-safetensors-keys file))
       (unless (string-match
@@ -958,10 +995,18 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
         (unless (member (plist-get source :dtype) '("F32" "F16" "BF16"))
           (error "gguf-lora: adapter tensors must be F32, F16, or BF16"))
         (when (/= (length shape) 2) (error "gguf-lora: adapter tensor must have rank two"))
-        (let* ((data (nl-llm-gguf-cli--convert-lora-float-data
-                      (nl-llm-gguf-safetensors-string file name)
-                      (intern (downcase (plist-get source :dtype))) output-type))
-               (element-bytes (if (eq output-type 'f32) 4 2)))
+        (let* ((source-type (intern (downcase (plist-get source :dtype))))
+               (raw (nl-llm-gguf-safetensors-string file name))
+               (tensor-output-type (if (and (eq output-type 'q8_0)
+                                            (= (% (aref shape 1) 32) 0))
+                                         'q8_0 (if (eq output-type 'q8_0) 'f16 output-type)))
+               (data (if (eq tensor-output-type 'q8_0)
+                         (nl-llm-gguf-cli--quantize-q8-0
+                          (nl-llm-gguf-cli--convert-lora-float-data raw source-type 'f32)
+                          (aref shape 0) (aref shape 1))
+                       (nl-llm-gguf-cli--convert-lora-float-data
+                        raw source-type tensor-output-type)))
+               (element-bytes (if (eq tensor-output-type 'f32) 4 2)))
           (let ((permute-heads (and (equal section "self_attn")
                                     (cond ((equal projection "q") heads)
                                           ((equal projection "k") kv-heads)))))
@@ -969,7 +1014,9 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
             (unless (and (integerp permute-heads) (> permute-heads 0)
                          (= (% (aref shape 0) (* permute-heads 2)) 0))
               (error "gguf-lora: projection row count is incompatible with head count"))
-            (let ((row-bytes (* (aref shape 1) element-bytes))
+            (let ((row-bytes (if (eq tensor-output-type 'q8_0)
+                                 (* (/ (aref shape 1) 32) 34)
+                               (* (aref shape 1) element-bytes)))
                   (chunk (/ (aref shape 0) (* permute-heads 2))) (pieces nil))
               (dotimes (head permute-heads)
                 (dotimes (column chunk)
@@ -977,7 +1024,9 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
                     (let ((row (+ (* (+ (* head 2) half) chunk) column)))
                       (push (substring data (* row row-bytes) (* (1+ row) row-bytes)) pieces)))))
               (setq data (apply #'concat (nreverse pieces)))))
-          (push (list :name destination :type (cdr (assq output-type '((f32 . 0) (f16 . 1) (bf16 . 30))))
+          (push (list :name destination
+                      :type (cdr (assq tensor-output-type
+                                      '((f32 . 0) (f16 . 1) (bf16 . 30) (q8_0 . 8))))
                       :dims (vector (aref shape 1) (aref shape 0))
                       :data data) tensors)))))
     (setq tensors (sort tensors (lambda (a b) (string< (plist-get a :name) (plist-get b :name)))))
@@ -1007,6 +1056,10 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
 (defun nl-llm-gguf-cli-lora-bf16 (directory base-directory output)
   "Convert one supported Llama attention/MLP LoRA pair to BF16 OUTPUT."
   (nl-llm-gguf-cli-lora-write directory base-directory output 'bf16))
+
+(defun nl-llm-gguf-cli-lora-q8-0 (directory base-directory output)
+  "Convert one supported Llama/Mistral LoRA pair with Q8_0 policy to OUTPUT."
+  (nl-llm-gguf-cli-lora-write directory base-directory output 'q8_0))
 
 (defun nl-llm-gguf-cli-main (&optional arguments)
   "Run the GGUF split/merge command with ARGUMENTS."
@@ -1061,10 +1114,12 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
          ((equal option "--model-name")
           (unless args (error "gguf-hf: missing value for --model-name"))
           (setq hf-model-name (pop args)))
-         ((member option '("--convert-lora-f32" "--convert-lora-f16" "--convert-lora-bf16"))
+         ((member option '("--convert-lora-f32" "--convert-lora-f16"
+                           "--convert-lora-bf16" "--convert-lora-q8-0"))
           (unless (>= (length args) 3) (error "gguf-lora: expected adapter directory, base directory, output"))
           (setq lora-outtype (cond ((equal option "--convert-lora-f16") 'f16)
                                    ((equal option "--convert-lora-bf16") 'bf16)
+                                   ((equal option "--convert-lora-q8-0") 'q8_0)
                                    (t 'f32))
                 lora-directory (pop args) lora-base (pop args) lora-output (pop args)))
          ((member option '("--general-name" "--general-description" "--pre-tokenizer"))
@@ -1194,6 +1249,7 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
                      "--chat-template-file" "--chat-template-config"
                      "--special-token" "--special-token-by-id" "--convert-hf-metadata"
                      "--convert-lora-f32" "--convert-lora-f16" "--convert-lora-bf16"
+                     "--convert-lora-q8-0"
                      "--model-name" "--force"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))

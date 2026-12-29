@@ -12,7 +12,7 @@ base = root / "base"
 base.mkdir(parents=True, exist_ok=True)
 config = {
     "architectures": ["LlamaForCausalLM"], "model_type": "llama",
-    "hidden_size": 16, "intermediate_size": 32, "num_hidden_layers": 1,
+    "hidden_size": 16, "intermediate_size": 64, "num_hidden_layers": 1,
     "num_attention_heads": 2, "num_key_value_heads": 2,
     "max_position_embeddings": 64, "vocab_size": 32,
 }
@@ -32,13 +32,13 @@ for seed, (label, section, projection) in enumerate(projections):
         "task_type": "CAUSAL_LM",
     }))
     torch.manual_seed(78231 + seed)
-    input_size = 32 if projection == "down" else 16
-    output_size = 32 if section == "mlp" and projection != "down" else 16
+    input_size = 64 if projection == "down" else 16
+    output_size = 64 if section == "mlp" and projection != "down" else 16
     save_file({
         f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_A.weight": torch.randn(rank, input_size),
         f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_B.weight": torch.randn(output_size, rank),
     }, str(adapter / "adapter_model.safetensors"))
-    for output_type in ("f32", "f16", "bf16"):
+    for output_type in ("f32", "f16", "bf16", "q8_0"):
         subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                         str(adapter), "--base", str(base),
                         "--outfile", str(root / f"reference-{projection}-{output_type}.gguf"),
@@ -55,7 +55,7 @@ save_file({
     "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(1, 16).half(),
     "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, 1).half(),
 }, str(adapter / "adapter_model.safetensors"))
-for output_type in ("f32", "f16", "bf16"):
+for output_type in ("f32", "f16", "bf16", "q8_0"):
     subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                     str(adapter), "--base", str(base),
                     "--outfile", str(root / f"reference-half-{output_type}.gguf"),
@@ -72,7 +72,7 @@ save_file({
     "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(1, 16).to(torch.bfloat16),
     "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, 1).to(torch.bfloat16),
 }, str(adapter / "adapter_model.safetensors"))
-for output_type in ("f32", "f16", "bf16"):
+for output_type in ("f32", "f16", "bf16", "q8_0"):
     subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                     str(adapter), "--base", str(base),
                     "--outfile", str(root / f"reference-bfloat-{output_type}.gguf"),
@@ -98,10 +98,10 @@ for seed, projection in enumerate(("q", "k")):
         f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_A.weight": torch.randn(rank, 16),
         f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_B.weight": torch.randn(16, rank),
     }, str(adapter / "adapter_model.safetensors"))
-    for output_type in ("f32", "f16", "bf16"):
+    for output_type in ("f32", "f16", "bf16", "q8_0"):
         subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                         str(adapter), "--base", str(mistral_base),
                         "--outfile", str(root / f"reference-mistral-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
-print("generated pinned Llama/Mistral LoRA attention/MLP F32/F16/BF16 cases")
+print("generated pinned Llama/Mistral LoRA attention/MLP F32/F16/BF16/Q8_0 cases")
