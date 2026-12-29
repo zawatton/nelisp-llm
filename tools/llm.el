@@ -287,6 +287,14 @@ interactive chat loop."
         (when (plist-get parsed :system_prompt)
           (setq options (plist-put options :system-prompt
                                    (plist-get parsed :system_prompt))))
+        (when (plist-get parsed :antiprompt)
+          (setq options
+                (plist-put options :reverse-prompt
+                           (if (and (or (not (plist-member parsed :escape))
+                                        (plist-get parsed :escape)))
+                               (nl-llm-cli--process-escapes
+                                (plist-get parsed :antiprompt))
+                             (plist-get parsed :antiprompt)))))
         (setq options (plist-put options :single-turn t))
         (when prompt (setq options (plist-put options :initial-prompt prompt)))
         (when (plist-get parsed :prompt_file)

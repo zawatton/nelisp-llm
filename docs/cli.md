@@ -147,7 +147,8 @@ backslashes, and the exact two-byte `strtol` behavior of `\x`; escaped values
 are inserted as bytes. `--no-escape` preserves the input. A source-extracted
 C++ oracle matched 5,000 varied inputs on each of Emacs and NeLisp (seeds
 104729, 104759, 104761, 104773, 104779), including malformed hex forms and
-non-ASCII input.
+non-ASCII input. The CLI adapter maps b13726's `antiprompt` parameter into
+the session's reverse-prompt option and applies escape processing to it.
 
 Item 2 remains partial. Failing cases are multimodal file commands,
 model-specific reasoning tags beyond `<think>`, session replay formats, and exact tty
