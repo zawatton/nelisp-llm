@@ -29,6 +29,7 @@ int main() {
     std::cout << "[ " << join(std::vector<double>{4.0, 5.0, 120.346696,
                       0.504647, 0.000000123456789, 1000000000.0}, ", ")
               << " ]\n";
+    std::cout << std::to_string(4.0) << "," << std::to_string(0.5) << "\n";
 }
 '''
 
