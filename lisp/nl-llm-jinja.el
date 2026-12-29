@@ -1993,7 +1993,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                         "true" "divisibleby" "string" "integer" "float"
                         "number" "iterable" "sequence" "mapping" "lower"
                         "upper" "none" "defined" "undefined" "eq"
-                        "equalto" "ge" "gt" "greaterthan" "lt"
+                        "equalto" "sameas" "ge" "gt" "greaterthan" "lt"
                         "lessthan" "ne" "in" "test" "escaped" "filter")))
              ("escaped" (error "NotImplemented: escaped test not implemented"))
              ("filter" (error "NotImplemented: filter test not implemented"))
