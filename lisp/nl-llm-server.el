@@ -779,6 +779,22 @@ This exercises the save file protocol without pretending to contain KV data."
       (list 400 (list :error
                       (list :code 400 :message "'messages' is required"
                             :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/v1/chat/completions")
+           (plist-member body :top_logprobs)
+           (not (eq (plist-get body :top_logprobs) :json-null))
+           (not (nl-llm-server--json-true-p (plist-get body :logprobs))))
+      (list 400 (list :error
+                      (list :code 400
+                            :message "top_logprobs requires logprobs to be set to true"
+                            :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/v1/chat/completions")
+           (nl-llm-server--json-true-p (plist-get body :logprobs))
+           (nl-llm-server--json-true-p (plist-get body :stream))
+           (plist-get body :tools))
+      (list 400 (list :error
+                      (list :code 400
+                            :message "logprobs is not supported with tools + stream"
+                            :type "invalid_request_error")) nil))
      ((and (equal method "POST")
            (member path '("/v1/completions" "/v1/chat/completions"))
            (plist-member body :n)

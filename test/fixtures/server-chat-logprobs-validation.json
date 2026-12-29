@@ -1,0 +1,63 @@
+{
+  "cases": [
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "request": {
+        "messages": [],
+        "top_logprobs": 2
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "top_logprobs requires logprobs to be set to true",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "request": {
+        "messages": [],
+        "logprobs": true,
+        "top_logprobs": 2,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup"
+            }
+          }
+        ],
+        "stream": true
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "logprobs is not supported with tools + stream",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "request": {
+        "messages": [],
+        "logprobs": false,
+        "top_logprobs": 1
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "top_logprobs requires logprobs to be set to true",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

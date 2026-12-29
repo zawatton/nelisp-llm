@@ -109,6 +109,9 @@ stop sequences, logprobs, real usage accounting, tool execution, and resumable
 streams.
 OpenAI `max_tokens` now maps to the backend `n_predict` limit, covered by
 zero and one token deterministic cases.
+Chat logprobs requests match b13726 validation for `top_logprobs` without
+`logprobs: true` and for tools combined with streaming logprobs. The per-token
+logprob response payload and probability-list callback mapping remain open.
 Non-streaming OpenAI responses also include reference-shaped fingerprint,
 timing, and prompt cache detail fields; the deterministic test checks their
 presence and zero cache count.
@@ -166,7 +169,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 52 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 53 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
