@@ -89,13 +89,13 @@ def compare(label, expected, actual, inputs):
             if first is None:
                 first = (index, inputs[index][:96], left[:100], right[:100])
     if first:
-        print(f"  {label}: {differences} differences; first={first}")
+        print(f"  {label}: {differences} differences; first={first}", flush=True)
         print(f"    differing rows: {differing_rows}")
     if aborted:
         print(f"  {label}: reference unavailable on {len(aborted)} rows "
               f"(crash or timeout after {REFERENCE_SINGLE_ROW_TIMEOUT_SECONDS}s "
               "for isolated rows); "
-              f"first row={aborted[0]} input={inputs[aborted[0]][:96]}")
+              f"first row={aborted[0]} input={inputs[aborted[0]][:96]}", flush=True)
     return len(expected) - len(aborted), differences, first, aborted
 
 
@@ -164,13 +164,13 @@ def main():
                 totals[mode]["aborted"] += len(aborted)
                 seed_counts = (compared, differences, len(aborted))
                 print(f"seed {seed} {mode}: compared={seed_counts[0]} "
-                      f"different={seed_counts[1]} reference-aborted={seed_counts[2]}")
+                      f"different={seed_counts[1]} reference-aborted={seed_counts[2]}", flush=True)
     print(f"total grammar: compared={totals['grammar']['compared']} "
           f"different={totals['grammar']['different']} "
-          f"reference-aborted={totals['grammar']['aborted']}")
+          f"reference-aborted={totals['grammar']['aborted']}", flush=True)
     print(f"total schema: compared={totals['schema']['compared']} "
           f"different={totals['schema']['different']} "
-          f"reference-aborted={totals['schema']['aborted']}")
+          f"reference-aborted={totals['schema']['aborted']}", flush=True)
     if totals["grammar"]["different"] or totals["schema"]["different"] or any(reference_aborts.values()):
         return 1
     return 0
