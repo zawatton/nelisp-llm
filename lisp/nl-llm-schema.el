@@ -243,6 +243,22 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
       (let ((values (nl-llm-schema--get schema "enum")))
         (nl-llm-schema--add-rule
          rules name (concat "(" (mapconcat #'nl-llm-schema--literal values " | ") ")"))))
+     ((and (listp type) type)
+      (let ((names nil) (index 0))
+        (dolist (alternative type)
+          (let* ((alt-name (if (equal alternative "null") "null"
+                             (format "alternative-%d" index)))
+                 (alt-schema (cons (cons "type" alternative)
+                                   (cl-remove-if
+                                    (lambda (entry) (equal (car entry) "type"))
+                                    schema))))
+            (if (equal alternative "null")
+                (nl-llm-schema--add-primitive rules "null")
+              (nl-llm-schema--visit alt-schema alt-name rules))
+            (push alt-name names)
+            (setq index (1+ index))))
+        (nl-llm-schema--add-rule rules name
+                                 (mapconcat #'identity (nreverse names) " | "))))
      ((equal type "integer")
       (let ((minimum (nl-llm-schema--get schema "minimum"))
             (maximum (nl-llm-schema--get schema "maximum")))
