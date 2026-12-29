@@ -20,6 +20,9 @@
   "Read the test file at PATH."
   (with-temp-buffer (insert-file-contents path) (buffer-string)))
 
+(defconst nl-llm-cli-front--test-directory
+  (file-name-directory (or load-file-name buffer-file-name default-directory)))
+
 (defun nl-llm-cli-front--logit-backend ()
   "Return a deterministic two-token backend for evaluation tests."
   (list :model-info (lambda () '(:name "two-token"))
@@ -261,6 +264,26 @@
                                 (numberp (plist-get
                                           (cadr (plist-get hellaswag :scores))
                                           :selection-score)))))
+
+(let* ((hella (nl-llm-cli-read-hellaswag
+               (nl-llm-cli-front--read-file
+                (expand-file-name "fixtures/hellaswag-small.txt"
+                                  nl-llm-cli-front--test-directory))))
+       (wino (nl-llm-cli-read-winogrande
+              (nl-llm-cli-front--read-file
+               (expand-file-name "fixtures/winogrande-small.csv"
+                                 nl-llm-cli-front--test-directory))))
+       (task (car wino)))
+  (nl-llm-cli-front--check "reference HellaSwag six-line reader"
+                           (and (= (length hella) 1)
+                                (= (plist-get (car hella) :label) 1)
+                                (= (length (plist-get (car hella) :endings)) 4)))
+  (nl-llm-cli-front--check "reference WinoGrande CSV reader"
+                           (and (= (length wino) 1)
+                                (equal (plist-get task :prefix)
+                                       "Sarah, the surgeon was better than Maria so ")
+                                (equal (plist-get task :choices) '("Sarah" "Maria"))
+                                (= (plist-get task :answer) 1))))
 
 (let* ((matrix (nl-llm-cli-bench-matrix '(:threads (1 2) :ctx-size (64 128))))
        (rows '((:model "tiny" :tokens 2) (:model "wide" :tokens 3))))
@@ -517,4 +540,4 @@
                                       nil)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=45 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=47 failures=%d\n" nl-llm-cli-front--failures))
