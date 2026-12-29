@@ -134,6 +134,11 @@ that adapter.
   grid and scale bytes. The mismatch is present without an importance matrix;
   weighted IQ3_XXS has not been compared. Do not treat IQ3_XXS as supported
   until the broad random-shape differential passes on both runtimes.
+- IQ3_S encodes with b13726's 32-value, 19-trial fitting path and 512-entry
+  grid. Its unweighted shared-raw-f32 test passed five seeds with 1, 2, or 8
+  varied blocks (27 total blocks) on Emacs and NeLisp. Weighted IQ3_S passed
+  24 cases across six seeds and four block counts on both runtimes through
+  `test/quant-iq3-s-imatrix-reference.py`.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.
@@ -205,7 +210,8 @@ that adapter.
   runtimes: six seeds, five row sizes, six value shapes, and five weight
   patterns. This pass followed the float32 arithmetic correction in the shared
   weighted fitting helper.
-- Encoders for remaining IQ1/IQ2/IQ3 kinds and several importance-matrix paths
+- Encoders for remaining IQ1/IQ2 and IQ3_XXS (the current shared-input
+  differential is failing), plus several importance-matrix paths
   remain open, along with quantize tensor mixes and full command-line
   execution. The legacy imatrix reader and legacy sum normalization are
   implemented. Legacy and modern entry merging plus b13726 vector statistics are
@@ -546,6 +552,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
+| IQ3_S imatrix encoding, six seeds / four shapes / 24 cases | exact bytes on Emacs and NeLisp |
 | Q3_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | Q2_K, Q4_K, Q5_K imatrix encoding, six seeds / 30 varied cases per type | exact bytes on Emacs and NeLisp |
 | Q6_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |

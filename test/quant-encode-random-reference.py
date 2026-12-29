@@ -8,7 +8,7 @@ import sys
 root = Path(__file__).resolve().parents[1]
 script = root / "test/quant-encode-reference.py"
 types = ("q4_0 q4_1 q5_0 q5_1 q1_0 q2_0 f8_e4m3 mxfp4 nvfp4 tq2_0 tq1_0 "
-         "ptq1_0 iq3_xxs iq4_nl iq4_xs q8_K q2_K q8_0 q8_1 q3_K q4_K q5_K q6_K").split()
+         "ptq1_0 iq3_xxs iq3_s iq4_nl iq4_xs q8_K q2_K q8_0 q8_1 q3_K q4_K q5_K q6_K").split()
 seeds = (1, 7, 33, 4099, 2581)
 failed = 0
 passed = 0

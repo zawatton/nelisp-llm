@@ -2052,6 +2052,7 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
                           '("f16" "bf16" "q1_0" "q2_0" "q4_0" "q4_1"
                             "q5_0" "q5_1" "q8_0" "q8_1" "f8_e4m3"
                             "q8_K" "iq4_nl" "iq4_xs"
+                            "iq3_s"
                             "mxfp4" "nvfp4" "tq1_0" "tq2_0" "ptq1_0"
                             "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
       (error "IMATRIX encoding is not implemented for %s" name))
@@ -2102,6 +2103,9 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
     (when (string= name "iq3_xxs")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq3-xxs-reference floats imatrix)))
+    (when (string= name "iq3_s")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-iq3-s-reference floats imatrix)))
     (when (string= name "iq4_xs")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq4-xs-reference floats imatrix)))
@@ -2852,6 +2856,13 @@ block variance SIGMA2."
 (defvar nl-llm-ggml--iq3-xxs-neighbor-cache nil
   "Cached IQ3_XXS nearest-grid candidates for off-grid codes.")
 
+(defvar nl-llm-ggml--iq3-s-map nil
+  "Lazy index from IQ3_S four-lane codes to grid entries.")
+(defvar nl-llm-ggml--iq3-s-grid-values nil
+  "Lazy positive four-lane IQ3_S grid values.")
+(defvar nl-llm-ggml--iq3-s-neighbor-cache nil
+  "Cached IQ3_S nearest-grid candidates for off-grid codes.")
+
 (defun nl-llm-ggml--iq3-xxs-ensure-grid ()
   "Initialize the small IQ3_XXS grid lookup tables from b13726."
   (unless nl-llm-ggml--iq3-xxs-map
@@ -2898,6 +2909,250 @@ block variance SIGMA2."
             (let ((result (mapcar #'cdr ordered)))
               (aset nl-llm-ggml--iq3-xxs-neighbor-cache code result)
               result))))))
+
+(defun nl-llm-ggml--iq3-s-ensure-grid ()
+  "Initialize the 512-entry IQ3_S map from the b13726 decoder grid."
+  (unless nl-llm-ggml--iq3-s-map
+    (let ((map (make-vector 4096 -1)) (grid (make-vector 512 nil)))
+      (dotimes (index 512)
+        (let ((code 0) (lanes (make-vector 4 0)))
+          (dotimes (lane 4)
+            (let ((value (aref nl-llm-ggml--iq3-s-grid (+ (* index 4) lane))))
+              (aset lanes lane value)
+              (setq code (logior code (ash (/ (1- value) 2) (* 3 lane))))))
+          (aset grid index lanes)
+          (aset map code index)))
+      (setq nl-llm-ggml--iq3-s-map map
+            nl-llm-ggml--iq3-s-grid-values grid
+            nl-llm-ggml--iq3-s-neighbor-cache (make-vector 4096 nil)))))
+
+(defun nl-llm-ggml--iq3-s-neighbors (code)
+  "Return the three-distance-shell b13726 candidates for off-grid CODE."
+  (nl-llm-ggml--iq3-s-ensure-grid)
+  (let ((cached (aref nl-llm-ggml--iq3-s-neighbor-cache code)))
+    (or cached
+        (let ((position (make-vector 4 0)) (distances (make-vector 512 0))
+              (first most-positive-fixnum) (second most-positive-fixnum)
+              (third most-positive-fixnum))
+          (dotimes (lane 4)
+            (aset position lane (+ 1 (* 2 (logand 7 (ash code (- (* 3 lane))))))))
+          (dotimes (index 512)
+            (let ((distance 0) (grid (aref nl-llm-ggml--iq3-s-grid-values index)))
+              (dotimes (lane 4)
+                (let ((delta (- (aref grid lane) (aref position lane))))
+                  (setq distance (+ distance (* delta delta)))))
+              (aset distances index distance)
+              (cond ((< distance first) (setq third second second first first distance))
+                    ((and (> distance first) (< distance second))
+                     (setq third second second distance))
+                    ((and (> distance second) (< distance third))
+                     (setq third distance)))))
+          (let ((ordered nil))
+            (dotimes (index 512)
+              (when (<= (aref distances index) third)
+                (push (cons (aref distances index) index) ordered)))
+            (setq ordered
+                  (sort ordered
+                        (lambda (left right)
+                          (or (< (car left) (car right))
+                              (and (= (car left) (car right))
+                                   (< (cdr left) (cdr right)))))))
+            (let ((result (mapcar #'cdr ordered)))
+              (aset nl-llm-ggml--iq3-s-neighbor-cache code result)
+              result))))))
+
+(defun nl-llm-ggml--iq3-s-find-neighbor (code xval xstart weights wstart scale lanes lstart)
+  "Choose b13726's weighted nearest IQ3_S grid neighbor for CODE."
+  (let ((best most-positive-fixnum) (best-index -1))
+    (dolist (index (nl-llm-ggml--iq3-s-neighbors code))
+      (let ((error-sum 0.0) (grid (aref nl-llm-ggml--iq3-s-grid-values index)))
+        (dotimes (lane 4)
+          (let* ((q (aref grid lane))
+                 (difference (nl-llm-ggml--round-f32
+                              (- (nl-llm-ggml--round-f32 (* scale q))
+                                 (aref xval (+ xstart lane)))))
+                 (wdiff (nl-llm-ggml--round-f32
+                         (* (aref weights (+ wstart lane)) difference)))
+                 (weighted (nl-llm-ggml--round-f32 (* wdiff difference))))
+            (setq error-sum (nl-llm-ggml--round-f32 (+ error-sum weighted)))))
+        (when (< error-sum best)
+          (setq best error-sum best-index index))))
+    (let ((grid (aref nl-llm-ggml--iq3-s-grid-values best-index)))
+      (dotimes (lane 4)
+        (aset lanes (+ lstart lane) (/ (1- (aref grid lane)) 2))))
+    best-index))
+
+(defun nl-llm-ggml--encode-iq3-s-reference (floats &optional imatrix)
+  "Encode FLOATS as IQ3_S using the b13726 32-value fitting loop."
+  (let* ((count (length floats)) (result (make-string (* (/ count 256) 110) 0)))
+    (unless (and (= (% count 256) 0) (or (null imatrix) (= count (length imatrix))))
+      (error "IQ3_S requires 256-value blocks and matching optional weights"))
+    (nl-llm-ggml--iq3-s-ensure-grid)
+    (dotimes (block (/ count 256))
+      (let* ((src (* block 256)) (dst (* block 110)) (sum-x2 0.0)
+             (sigma2 0.0) (scales (make-vector 8 0.0)) (max-scale 0.0)
+             (indices (make-vector 64 0)) (high (make-vector 8 0))
+             (signs (make-vector 32 0)))
+        (dotimes (i 256)
+          (let ((x (aref floats (+ src i))))
+            (setq sum-x2 (nl-llm-ggml--round-f32
+                          (+ sum-x2 (nl-llm-ggml--round-f32 (* x x)))))))
+        (setq sigma2 (nl-llm-ggml--round-f32
+                      (/ (nl-llm-ggml--round-f32 (* 2.0 sum-x2)) 256.0)))
+        (dotimes (group 8)
+          (let ((weights (make-vector 32 0.0)) (root-weights (make-vector 32 0.0))
+                (xval (make-vector 32 0.0)) (lanes (make-vector 32 0))
+                (best-lanes (make-vector 32 0))
+                (on-grid (make-vector 8 nil)) (on-grid-aux (make-vector 8 nil))
+                (block-signs (make-vector 4 0)) (scale 0.0) (best 0.0))
+            (dotimes (i 32)
+              (let* ((x (aref floats (+ src (* group 32) i)))
+                     (weight (if imatrix
+                                 (nl-llm-ggml--round-f32
+                                  (* (aref imatrix (+ src (* group 32) i))
+                                     (nl-llm-ggml--round-f32
+                                      (sqrt (nl-llm-ggml--round-f32
+                                             (+ sigma2 (nl-llm-ggml--round-f32 (* x x))))))))
+                               (nl-llm-ggml--round-f32 (* x x)))))
+                (aset weights i weight)
+                (aset root-weights i (nl-llm-ggml--round-f32 (sqrt weight)))
+                (aset xval i (abs x))))
+            (dotimes (subgroup 4)
+              (let ((sign 0))
+                (dotimes (i 8)
+                  (let* ((lane (+ (* subgroup 8) i))
+                         (x (aref floats (+ src (* group 32) lane))))
+                    (when (< x 0.0)
+                      (aset xval lane (- x))
+                      (setq sign (logior sign (ash 1 i))))))
+                (aset block-signs subgroup sign)))
+            (let ((maximum (aref xval 0)))
+              (dotimes (i 31) (setq maximum (max maximum (aref xval (1+ i)))))
+              (if (= maximum 0.0)
+                  (setq scale 0.0)
+                (setq scale (nl-llm-ggml--round-f32 (/ maximum 15.0)))
+                (dotimes (trial 19)
+                  (let* ((step (- trial 9))
+                         (id (nl-llm-ggml--round-f32
+                              (/ (nl-llm-ggml--round-f32
+                                  (+ 15.0 (nl-llm-ggml--round-f32
+                                           (* step (nl-llm-ggml--round-f32 0.2)))))
+                                 maximum)))
+                         (this-scale (nl-llm-ggml--round-f32 (/ 1.0 id)))
+                         (sum-qx 0.0) (sum-q2 0.0))
+                    (dotimes (sub 8)
+                      (let ((code 0))
+                        (dotimes (i 4)
+                          (let* ((lane (+ (* sub 4) i))
+                                 (v (nl-llm-ggml--round-f32
+                                     (* 0.5
+                                        (nl-llm-ggml--round-f32
+                                         (- (nl-llm-ggml--round-f32 (* id (aref xval lane))) 1.0)))))
+                                 (q (max 0 (min 7 (nl-llm-ggml--nearest-int-f32 v)))))
+                            (aset lanes lane q)
+                            (setq code (logior code (ash q (* 3 i))))))
+                        (if (>= (aref nl-llm-ggml--iq3-s-map code) 0)
+                            (aset on-grid-aux sub t)
+                          (aset on-grid-aux sub nil)
+                          (nl-llm-ggml--iq3-s-find-neighbor
+                           code xval (* sub 4) root-weights (* sub 4)
+                           this-scale lanes (* sub 4)))))
+                    (dotimes (i 32)
+                      (let* ((q (+ 1 (* 2 (aref lanes i)))) (w (aref weights i))
+                             (wqx (nl-llm-ggml--round-f32
+                                   (* (nl-llm-ggml--round-f32 (* w (aref xval i))) q)))
+                             (wq2 (nl-llm-ggml--round-f32
+                                   (* (nl-llm-ggml--round-f32 (* w q)) q))))
+                        (setq sum-qx (nl-llm-ggml--round-f32 (+ sum-qx wqx))
+                              sum-q2 (nl-llm-ggml--round-f32 (+ sum-q2 wq2)))))
+                    (when (and (> sum-q2 0.0)
+                               (> (nl-llm-ggml--round-f32 (* sum-qx sum-qx))
+                                  (nl-llm-ggml--round-f32 (* best sum-q2))))
+                      (setq scale (nl-llm-ggml--round-f32 (/ sum-qx sum-q2))
+                            best (nl-llm-ggml--round-f32 (* scale sum-qx)))
+                      (dotimes (i 32) (aset best-lanes i (aref lanes i)))
+                      (dotimes (i 8) (aset on-grid i (aref on-grid-aux i))))))
+                (dotimes (i 32) (aset lanes i (aref best-lanes i)))
+                (let ((off-grid nil))
+                  (dotimes (i 8) (unless (aref on-grid i) (setq off-grid t)))
+                  (when (and off-grid (> scale 0.0))
+                    (let ((id (nl-llm-ggml--round-f32 (/ 1.0 scale)))
+                          (sum-qx 0.0) (sum-q2 0.0))
+                      (dotimes (sub 8)
+                        (let ((code 0))
+                          (dotimes (i 4)
+                            (let* ((lane (+ (* sub 4) i))
+                                   (v (nl-llm-ggml--round-f32
+                                       (* 0.5
+                                          (nl-llm-ggml--round-f32
+                                           (- (nl-llm-ggml--round-f32
+                                               (* id (aref xval lane))) 1.0)))))
+                                   (q (max 0 (min 7 (nl-llm-ggml--nearest-int-f32 v)))))
+                              (setq code (logior code (ash q (* 3 i))))))
+                          (let ((index (aref nl-llm-ggml--iq3-s-map code)))
+                            (if (>= index 0)
+                                (let ((grid (aref nl-llm-ggml--iq3-s-grid-values index)))
+                                  (dotimes (i 4)
+                                    (aset lanes (+ (* sub 4) i)
+                                          (/ (1- (aref grid i)) 2))))
+                              (nl-llm-ggml--iq3-s-find-neighbor
+                               code xval (* sub 4) root-weights (* sub 4)
+                               scale lanes (* sub 4))))))
+                      (dotimes (i 32)
+                        (let* ((q (+ 1 (* 2 (aref lanes i)))) (w (aref weights i))
+                               (wqx (nl-llm-ggml--round-f32
+                                     (* (nl-llm-ggml--round-f32 (* w (aref xval i))) q)))
+                               (wq2 (nl-llm-ggml--round-f32
+                                     (* (nl-llm-ggml--round-f32 (* w q)) q))))
+                          (setq sum-qx (nl-llm-ggml--round-f32 (+ sum-qx wqx))
+                                sum-q2 (nl-llm-ggml--round-f32 (+ sum-q2 wq2)))))
+                      (when (> sum-q2 0.0)
+                        (setq scale (nl-llm-ggml--round-f32 (/ sum-qx sum-q2)))))))
+                (when (< scale 0.0)
+                  (setq scale (- scale))
+                  (dotimes (i 4)
+                    (aset block-signs i (logand 255 (lognot (aref block-signs i))))))
+                (dotimes (sub 8)
+                  (let ((code 0))
+                    (dotimes (i 4)
+                      (setq code (logior code (ash (aref lanes (+ (* sub 4) i)) (* 3 i)))))
+                    (let ((index (aref nl-llm-ggml--iq3-s-map code)))
+                      (when (< index 0) (error "IQ3_S final grid code is off grid"))
+                      (aset indices (+ (* group 8) sub) (logand index 255))
+                      (when (/= (logand index 256) 0)
+                        (aset high group (logior (aref high group) (ash 1 sub))))))
+                (dotimes (i 4)
+                  (aset signs (+ (* group 4) i) (aref block-signs i)))
+                (aset scales group scale)
+                (setq max-scale (max max-scale scale)))))))
+        (when (> max-scale 0.0)
+          (let* ((d (nl-llm-ggml--round-f32 (/ max-scale 31.0)))
+                 (dh (nl-llm-ggml--f32-bits-to-half
+                      (nl-llm-ggml--float-to-f32-bits
+                       (nl-llm-ggml--round-f32
+                        (* d (nl-llm-ggml--round-f32 1.033))))))
+                 (id (nl-llm-ggml--round-f32 (/ 1.0 d)))
+                 (scale-codes (make-vector 8 0)))
+            (aset result dst (logand dh 255))
+            (aset result (1+ dst) (ash dh -8))
+            (dotimes (group 8)
+              (aset scale-codes group
+                    (max 0 (min 15
+                               (nl-llm-ggml--nearest-int-f32
+                                (nl-llm-ggml--round-f32
+                                 (* 0.5
+                                    (nl-llm-ggml--round-f32
+                                     (- (nl-llm-ggml--round-f32
+                                         (* id (aref scales group))) 1.0)))))))))
+            (dotimes (i 64) (aset result (+ dst 2 i) (aref indices i)))
+            (dotimes (i 8) (aset result (+ dst 66 i) (aref high i)))
+            (dotimes (i 32) (aset result (+ dst 74 i) (aref signs i)))
+            (dotimes (group 8)
+              (let ((offset (+ dst 106 (/ group 2))))
+                (aset result offset
+                      (logior (aref result offset)
+                              (ash (aref scale-codes group) (* 4 (% group 2)))))))))))
+    (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--iq3-xxs-find-neighbor (code xval xstart weights wstart scale lanes lstart)
   "Choose b13726's weighted nearest grid neighbor for CODE."
