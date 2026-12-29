@@ -171,6 +171,11 @@ for family, architecture in (("qwen2", "Qwen2ForCausalLM"),
                         "--outfile", str(root / f"reference-{family}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
+        subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                        str(lm_head), "--base", str(family_base),
+                        "--outfile", str(root / f"reference-{family}-lm-head-{output_type}.gguf"),
+                        "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
 
 qwen2_moe_base = root / "base-qwen2-moe"
 qwen2_moe_base.mkdir(exist_ok=True)

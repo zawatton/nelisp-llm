@@ -1845,7 +1845,14 @@ supplies model config for Llama, Mistral, Qwen2/3, Gemma, and Phi families."
     (unless (memq output-type '(f32 f16 bf16 q8_0))
       (error "gguf-lora: output type must be f32, f16, bf16, or q8_0"))
     (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
-    (dolist (name (nl-llm-gguf-cli--lora-safetensors-keys file))
+    (dolist (name
+             (cl-remove-if
+              (lambda (tensor-name)
+                (and (member (gethash "model_type" base) '("gemma" "gemma2"))
+                     (string-match-p
+                      "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?lm_head\\.lora_[AB]\\.weight\\'"
+                      tensor-name)))
+              (nl-llm-gguf-cli--lora-safetensors-keys file)))
       (let* ((embedding (string-match
                          "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?\\(?:model\\.\\)?embed_tokens\\.lora_embedding_\\([AB]\\)\\'"
                          name))
