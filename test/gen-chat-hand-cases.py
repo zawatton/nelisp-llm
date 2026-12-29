@@ -226,6 +226,11 @@ CASES = [
     ("list array copy", "{{ items|list|tojson }}", {"items": [1, "x", True]}),
     ("list mapping keys", "{{ data|list|tojson }}", {"data": {"a": 1, "b": 2}}),
     ("list undefined", "{{ absent|list|tojson }}", {}),
+    ("keys values items mapping",
+     "{{ data|keys|tojson }}|{{ data|values|tojson }}|{{ data|items|tojson }}",
+     {"data": {"a": 1, "b": 2}}),
+    ("items none and undefined",
+     "{{ none|items|tojson }}|{{ absent|items|tojson }}", {}),
 ]
 
 

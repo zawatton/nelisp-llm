@@ -292,3 +292,8 @@ The `list` filter copies arrays and returns mapping keys for object receivers;
 undefined produces an empty array, while `None`, strings, numbers, and booleans
 use the reference's unknown-filter error. These return and error cases are
 generated directly from b13726 fixtures and pass on both runtimes.
+
+The `keys`, `values`, and `items` filters are restricted to object mappings.
+`items` also returns an empty array for `None` and undefined, following the
+reference's per-type built-ins. Arrays and other invalid receivers use the
+reference error, including undefined hints for `keys` and `values`.

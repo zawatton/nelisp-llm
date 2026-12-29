@@ -1243,6 +1243,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter 'list' for type %s"
                           (nl-llm-jinja--value-type-name value)))))
+  (when (and (member name '("keys" "values" "items"))
+             (not (and (equal name "items")
+                       (or (null value)
+                           (eq value nl-llm-jinja--missing))))
+             (not (or (hash-table-p value)
+                      (and (consp value) (consp (car value))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter '%s' for type %s%s"
+                          name (nl-llm-jinja--value-type-name value)
+                          (if (and (eq value nl-llm-jinja--missing)
+                                   nl-llm-jinja--undefined-hint)
+                              (format " (hint: '%s')"
+                                      nl-llm-jinja--undefined-hint)
+                            "")))))
   (when (and (member name '("select" "reject" "selectattr" "rejectattr"))
              (not (eq value nl-llm-jinja--missing))
              (not (null value))
@@ -1684,7 +1698,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                              (string-to-list value))))
            (t (error "Jinja %s filter requires an iterable" name))))
     ((or "values" "items")
-     (let ((pairs (cond ((hash-table-p value)
+     (if (and (equal name "items") (null value))
+         []
+       (let ((pairs (cond ((hash-table-p value)
                          (let (result)
                            (maphash (lambda (key item)
                                       (push (cons key item) result)) value)
@@ -1694,7 +1710,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        (vconcat (mapcar (lambda (pair)
                           (if (equal name "items")
                               (vector (car pair) (cdr pair))
-                            (cdr pair))) pairs))))
+                            (cdr pair))) pairs)))))
     ("indent"
      (let* ((width-arg (nl-llm-jinja--filter-argument arguments "width" 0))
             (first-arg (nl-llm-jinja--filter-argument arguments "first" 1))
