@@ -23,7 +23,7 @@
                    "llama-prefix-space-true" "llama-prefix-space-false"
                    "llama-rope-aliases"
                    "mistral" "qwen2" "qwen3" "gemma" "gemma2" "gemma3"
-                   "gemma3-defaults" "qwen3-mrope"))
+                   "gemma3-defaults" "gemma3-rope-default" "qwen3-mrope"))
     (let* ((directory (expand-file-name family root))
            (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))
            (output (expand-file-name (concat family ".actual.gguf") root)))

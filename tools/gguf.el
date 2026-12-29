@@ -1017,6 +1017,13 @@ config families with a SentencePiece tokenizer.model."
     (when (equal family "gemma2")
       (setq records (nl-llm-gguf-cli--hf-add records "gemma2.rope.freq_base" 6
                                              (or (gethash "rope_theta" config) 10000.0))))
+    (when (and (equal family "gemma3")
+               (hash-table-p (gethash "rope_parameters" config))
+               (hash-table-p (gethash "full_attention" (gethash "rope_parameters" config)))
+               (not (numberp (gethash "rope_theta"
+                                      (gethash "full_attention"
+                                               (gethash "rope_parameters" config))))))
+      (setq records (nl-llm-gguf-cli--hf-add records "gemma3.rope.freq_base" 6 1000000.0)))
     (when (equal family "gemma2")
       (dolist (item '(("attn_logit_softcapping" . "gemma2.attn_logit_softcapping")
                       ("final_logit_softcapping" . "gemma2.final_logit_softcapping")
