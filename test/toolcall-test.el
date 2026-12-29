@@ -1452,6 +1452,22 @@
              (list :tools (list (list :name "mixed" :parameters mixed-anyof-schema))
                    :tool-choice "mixed")))
            (mixed-anyof-grammar (nl-llm-toolcall-grammar mixed-anyof-parser))
+           (nested-anyof-schema
+            '(:anyOf ((:allOf ((:type "object" :required ("city")
+                                :properties (:city (:type "string")))))
+                      (:type "array"))))
+           (nested-anyof-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "nested" :parameters nested-anyof-schema))
+                   :tool-choice "nested")))
+           (nested-anyof-grammar (nl-llm-toolcall-grammar nested-anyof-parser))
+           (generic-array-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "items" :parameters '(:type "array")))
+                   :tool-choice "items")))
+           (generic-array-grammar (nl-llm-toolcall-grammar generic-array-parser))
            (allof-schema
             '(:allOf ((:type "object" :required ("result")
                        :properties (:result (:type "string"))))))
@@ -1547,6 +1563,16 @@
         (string-match-p
          (regexp-quote "gemma4-required-0 ::= ( gemma4-required-1 | gemma4-value )")
          mixed-anyof-grammar))
+      (nl-llm-toolcall-test-check "Gemma nested allOf and array alternatives stay shaped"
+        (and (string-match-p
+              (regexp-quote "gemma4-required-0 ::= ( gemma4-required-1 | gemma4-required-2 )")
+              nested-anyof-grammar)
+             (string-match-p (regexp-quote "city:") nested-anyof-grammar)))
+      (nl-llm-toolcall-test-check "Gemma array without items keeps generic array shape"
+        (and (string-match-p "gemma4-required-0 ::=.*gemma4-value.*gemma4-value"
+                             generic-array-grammar)
+             (not (string-match-p "gemma4-arguments ::= gemma4-value"
+                                  generic-array-grammar))))
       (nl-llm-toolcall-test-check "Gemma single-child allOf grammar uses its child shape"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" allof-grammar)
              (string-match-p (regexp-quote "result:") allof-grammar)))
