@@ -117,8 +117,7 @@ that adapter.
 - Q6_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. It currently fails at seed 7851, three blocks, sparse
-  values, random positive weights, byte 18 (got 10, expected 0), in the scale
-  array. The test is `test/quant-q6-imatrix-reference.py`.
+  values, random positive weights, byte 18 (got 10, expected 0), in the low-bit quant payload. The test is `test/quant-q6-imatrix-reference.py`.
 - Q3_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. It currently fails at seed 7851, one block, uniform
@@ -128,12 +127,12 @@ that adapter.
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. After correcting the 32-value helper length, it first
   fails at seed 7851, five blocks, ramp values, random positive weights, byte
-  178 (got 226, expected 214). The test is `test/quant-q5-imatrix-reference.py`.
+  178 (got 226, expected 214), in the second block's header. The test is `test/quant-q5-imatrix-reference.py`.
 - Q4_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. After correcting the 32-value helper length, it first
   fails at seed 7851, three blocks, sparse values, random positive weights,
-  byte 17 (got 107, expected 111), in packed group scales. The test is
+  byte 17 (got 107, expected 111), in packed quantized values. The test is
   `test/quant-q4-imatrix-reference.py`.
 - Q2_K importance-matrix encoding is ported, and `test/quant-q2-imatrix-reference.py`
   compares the exact shared raw-f32 values against b13726 across varied shapes,
