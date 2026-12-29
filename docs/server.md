@@ -15,7 +15,7 @@ llama.cpp server compatibility.
 
 `tools/server.el` accepts `LLM_PORT`, `LLM_SOCKET_PATH`, `LLM_API_KEY`,
 `LLM_PATH_PREFIX`, `LLM_CORS_ORIGINS`, `LLM_CORS_CREDENTIALS`,
-`LLM_CONNECTION_TIMEOUT`, `LLM_HOST`,
+`LLM_CONNECTION_TIMEOUT`, `LLM_HOST`, `LLM_TOOLS_ENABLED`,
 `LLM_STATIC_DIRECTORY`, and `LLM_SLOT_SAVE_DIRECTORY`. The entry point loaded
 these settings on Emacs and NeLisp in a port-zero smoke check.
 `--api-prefix /api` health routes match b13726, and an unmatched unprefixed
@@ -230,11 +230,10 @@ same-origin requests, and cross-site fetches are blocked except navigation to
 the root UI route. The reference's nine `test_cors_options` cases and 36
 additional CORS origin, simple-request, same-origin navigation, and
 DNS-rebinding cases passed when local test requests bypass the environment
-HTTP proxy. The accepted socket's local
-address is checked through `process-contact`, matching the reference's
-loopback/DNS-rebinding distinction. The router-tools implicit-localhost case
-remains; those router/tool startup controls are not modeled by the
-deterministic launcher.
+HTTP proxy. When tools or MCP are enabled without explicit origins, the
+launcher now selects `localhost`, matching b13726's argument post-processing.
+The accepted socket's local address is checked through `process-contact`,
+matching the reference's loopback/DNS-rebinding distinction.
 
 ## Python server test status
 
@@ -250,6 +249,8 @@ cases passed:
 - `unit/test_security.py::test_openai_library_correct_api_key` (legacy `/chat/completions` alias)
 - `unit/test_metrics.py::test_metrics_disabled` (disabled metrics error)
 - `unit/test_security.py::test_cors_options` (all nine preflight cases)
+- `unit/test_security.py::test_cors_origins_defaults_to_localhost` (tools and MCP proxy)
+- CORS, simple-request, same-origin navigation, and DNS-rebinding cases (36 passed)
 
 The remaining Python tests were not run. Generation, sampling, streaming,
 embeddings, tools, audio, model props, router, LoRA, metrics, real slot cache,

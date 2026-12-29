@@ -9,6 +9,7 @@
        (timeout-text (getenv "LLM_CONNECTION_TIMEOUT"))
        (cors-origin (getenv "LLM_CORS_ORIGIN"))
        (cors-origins (getenv "LLM_CORS_ORIGINS"))
+       (tools-enabled (getenv "LLM_TOOLS_ENABLED"))
        (cors-credentials (getenv "LLM_CORS_CREDENTIALS"))
        (metrics-text (getenv "LLM_METRICS")))
   (setq nl-llm-server-api-key (getenv "LLM_API_KEY")
@@ -24,6 +25,8 @@
           nl-llm-server-cors-origins cors-origin))
   (when cors-origins
     (setq nl-llm-server-cors-origins cors-origins))
+  (when (and tools-enabled (not cors-origin) (not cors-origins))
+    (setq nl-llm-server-cors-origins "localhost"))
   (when cors-credentials
     (setq nl-llm-server-cors-credentials
           (not (member (downcase cors-credentials) '("0" "false" "no" "off")))))
