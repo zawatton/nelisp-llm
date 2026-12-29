@@ -655,5 +655,24 @@
   (nl-llm-cli-front--check "completion rejects options absent from reference inventory"
                            rejected))
 
+(let* ((directory (file-name-as-directory (make-temp-file "nl-llm-cli-glob-cap-" t)))
+       (session (nl-llm-cli-session-new (nl-llm-cli-front--backend)))
+       messages)
+  (unwind-protect
+      (let ((default-directory directory))
+        (dotimes (index 101)
+          (write-region "x" nil (expand-file-name (format "f%03d.txt" index)
+                                                   directory) nil 'silent))
+        (nl-llm-cli--command session "/glob *.txt"
+                             (lambda (text) (push text messages)))
+        (let ((staged (nl-llm-cli-session-pending-text session)) (count 0) (start 0))
+          (while (string-match "--- File:" staged start)
+            (setq count (1+ count) start (match-end 0)))
+          (nl-llm-cli-front--check "glob cap stages 100 files and exact warning"
+                                   (and (= count 100) (= (length messages) 101)
+                                        (equal (car messages)
+                                               "Maximum number of globbed files allowed (100) reached.")))))
+    (delete-directory directory t)))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=52 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=53 failures=%d\n" nl-llm-cli-front--failures))
