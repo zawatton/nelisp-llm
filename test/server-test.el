@@ -286,6 +286,14 @@
                    '((:type "text" :text "found")
                      (:type "tool_reference" :name "lookup"))))))
 
+(ert-deftest nl-llm-server-json-dump-sorts-and-skips-object-marker ()
+  (should (equal (nl-llm-server--json-dump
+                  '(:json-object t :z 2 :nested (:json-object t :b 4 :a 3) :a 1))
+                 "{\"a\":1,\"nested\":{\"a\":3,\"b\":4},\"z\":2}"))
+  (should (equal (nl-llm-server--json-dump '(:json-object t)) "{}"))
+  (should (equal (nl-llm-server--json-dump [1 :json-false :json-null])
+                 "[1,false,null]")))
+
 (ert-deftest nl-llm-server-messages-sse-event-sequence ()
   (let* ((fixture-path (expand-file-name "fixtures/server-messages-sse.json"
                                          nl-llm-server-test--directory))

@@ -61,7 +61,9 @@ fields, tools, tool-choice, thinking/output metadata, and `extra_params` merge;
 `nl-llm-server-anthropic-generation-parameter-conversion` checks the converted
 backend plist including override precedence. Anthropic message arrays convert
 text, thinking, images, tool calls, tool results, and tool references before
-rendering; a block-shape test checks their b13726 output representation.
+rendering; a block-shape test checks their b13726 output representation. Tool
+argument JSON uses sorted object keys and preserves empty objects, matching the
+reference's compact JSON dump.
 `/v1/responses` now matches the missing, null, and numeric `input` validation
 errors, and the reference error for arrays with unrecognized items; valid
 response generation remains scaffolding. Recognized input messages are rendered
