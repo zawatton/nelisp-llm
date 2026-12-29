@@ -340,6 +340,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (required (nl-llm-schema--get schema "required"))
              (required (mapcar (lambda (key)
                                  (if (symbolp key) (symbol-name key) key)) required))
+             (optional-one (and (null required) (= (length properties) 1)))
              (names nil))
         (dolist (property properties)
           (let* ((key (if (symbolp (car property))
@@ -347,7 +348,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                  (property-schema (cdr property))
                  (property-type (nl-llm-schema--get property-schema "type"))
                  (key-rule (concat key "-kv")))
-            (unless (and (member key required) property-type
+            (unless (and (or (member key required) optional-one) property-type
                          (member property-type
                                  '("string" "boolean" "number" "integer" "null")))
               (error "Unsupported object property schema"))
@@ -357,13 +358,15 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (concat (nl-llm-schema--literal key) " space \":\" space " property-type))
             (push key-rule names)))
         (setq names (nreverse names))
-        (unless (= (length names) (length required))
+        (unless (or (= (length names) (length required)) optional-one)
           (error "Optional object properties are unsupported"))
         (nl-llm-schema--add-rule
          rules name
-         (concat "\"{\" space "
-                 (mapconcat #'identity names " \",\" space ")
-                 " space \"}\""))))
+         (if optional-one
+             (concat "\"{\" space  (" (car names) " )? space \"}\"")
+           (concat "\"{\" space "
+                   (mapconcat #'identity names " \",\" space ")
+                   " space \"}\"")))))
      ((equal type "string")
       (let ((minimum (or (nl-llm-schema--get schema "minLength") 0))
             (maximum (nl-llm-schema--get schema "maxLength")))
