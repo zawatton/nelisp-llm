@@ -634,6 +634,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-bf16-encode-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-encode-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-0-imatrix-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-1-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q2-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-imatrix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-imatrix-reference.py
@@ -653,6 +654,7 @@ test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-bf16-encode-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-encode-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-0-imatrix-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-1-imatrix-reference.py
 	$(NELISP) -Q --batch -L lisp -l test/quant-test.el
 
 distill:

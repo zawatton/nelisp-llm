@@ -1481,7 +1481,7 @@ Decodes implemented scalar and block GGML types to a float vector."
 IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
-    (when (and imatrix (not (member name (list "q4_0" "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
+  (when (and imatrix (not (member name (list "q4_0" "q4_1" "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
       (error "IMATRIX encoding is not implemented for %s" name))
     (when (string= name "q4_0")
       (cl-return-from nl-llm-ggml-encode
@@ -1490,7 +1490,9 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
           (nl-llm-ggml--encode-q4-0-reference floats))))
     (when (string= name "q4_1")
       (cl-return-from nl-llm-ggml-encode
-        (nl-llm-ggml--encode-q4-1-reference floats)))
+        (if imatrix
+            (nl-llm-ggml--encode-q4-1-imatrix-reference floats imatrix)
+          (nl-llm-ggml--encode-q4-1-reference floats))))
     (when (string= name "q5_0")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q5-0-reference floats)))
@@ -2576,8 +2578,8 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
                  (difference (nl-llm-ggml--round-f32
                               (- (nl-llm-ggml--round-f32
                                   (+ (nl-llm-ggml--round-f32 (* scale q)) minimum)) x)))
-                 (weight-diff (nl-llm-ggml--round-f32 (* (aref weights i) difference)))
-                 (weighted (nl-llm-ggml--round-f32 (* weight-diff difference))))
+                 (diff2 (nl-llm-ggml--round-f32 (* difference difference)))
+                 (weighted (nl-llm-ggml--round-f32 (* (aref weights i) diff2))))
             (aset codes i q)
             (setq best-error (nl-llm-ggml--round-f32 (+ best-error weighted)))))
         (dotimes (step (1+ nstep))
@@ -2627,9 +2629,10 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
                                         (- (nl-llm-ggml--round-f32
                                             (+ (nl-llm-ggml--round-f32
                                                 (* new-scale (aref aux i))) new-min)) x)))
-                           (weight-diff (nl-llm-ggml--round-f32
-                                         (* (aref weights i) difference)))
-                           (weighted (nl-llm-ggml--round-f32 (* weight-diff difference))))
+                           (diff2 (nl-llm-ggml--round-f32
+                                   (* difference difference)))
+                           (weighted (nl-llm-ggml--round-f32
+                                      (* (aref weights i) diff2))))
                       (setq error-sum (nl-llm-ggml--round-f32 (+ error-sum weighted)))))
                   (when (< error-sum best-error)
                     (setq best-error error-sum scale new-scale minimum new-min)
@@ -3207,6 +3210,47 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
             (aset result (1+ offset) (ash half -8))
             (dotimes (j 16)
               (aset result (+ offset 2 j)
+                    (logior (aref codes j) (ash (aref codes (+ j 16)) 4))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-q4-1-imatrix-reference (floats imatrix)
+  "Port b13726 quantize_row_q4_1_impl for one-dimensional FLOATS."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 32) 20) 0))
+         (sum-x2 0.0))
+    (unless (= count (length imatrix))
+      (error "Q4_1 importance matrix length must match input length"))
+    (unless (= (% count 32) 0) (error "Q4_1 input length must be divisible by 32"))
+    (dotimes (i count)
+      (let ((x (aref floats i)))
+        (setq sum-x2
+              (nl-llm-ggml--round-f32
+               (+ sum-x2 (nl-llm-ggml--round-f32 (* x x)))))))
+    (let ((sigma2 (nl-llm-ggml--round-f32 (/ sum-x2 count))))
+      (dotimes (block (/ count 32))
+        (let ((weights (make-vector 32 0.0)))
+          (dotimes (j 32)
+            (let* ((index (+ (* block 32) j))
+                   (x (aref floats index))
+                   (variance (nl-llm-ggml--round-f32
+                              (+ sigma2 (nl-llm-ggml--round-f32 (* x x)))))
+                   (root (nl-llm-ggml--round-f32 (sqrt variance))))
+              (aset weights j
+                    (nl-llm-ggml--round-f32 (* (aref imatrix index) root)))))
+          (let* ((codes (make-vector 32 0))
+                 (solution (nl-llm-ggml--make-qkx3-quants-reference
+                            floats (* block 32) weights 32 15 -0.9 0.05 36 codes))
+                 (d (nl-llm-ggml--f32-bits-to-half
+                     (nl-llm-ggml--float-to-f32-bits (aref solution 0))))
+                 (m (nl-llm-ggml--f32-bits-to-half
+                     (nl-llm-ggml--float-to-f32-bits (- (aref solution 1)))))
+                 (offset (* block 20)))
+            (aset result offset (logand d 255))
+            (aset result (1+ offset) (ash d -8))
+            (aset result (+ offset 2) (logand m 255))
+            (aset result (+ offset 3) (ash m -8))
+            (dotimes (j 16)
+              (aset result (+ offset 4 j)
                     (logior (aref codes j) (ash (aref codes (+ j 16)) 4))))))))
     (encode-coding-string result 'binary)))
 

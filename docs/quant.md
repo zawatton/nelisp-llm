@@ -38,6 +38,9 @@ that adapter.
 - Q4_0 importance-matrix encoding through b13726 `quantize_row_q4_0_impl`,
   checked over 24 cases from six seeds, four row shapes, six input families,
   and five weight patterns on both runtimes.
+- Q4_1 importance-matrix encoding through b13726 `quantize_row_q4_1_impl`,
+  checked over 24 cases from six seeds, four row shapes, six input families,
+  and five weight patterns on both runtimes.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -474,7 +477,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | b13726 GGML type and ftype name/ID parse, NeLisp | pass, 37 GGML types and 40 ftypes |
 | Tensor assignment and file parsing against reference executable | not yet compared |
 | Quantization mix and tensor selection | not implemented |
-| Q4_0 imatrix encoding, shared raw f32 rows, six seeds / 24 cases | exact bytes on Emacs and NeLisp |
+| Q4_0 and Q4_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | Imatrix merge/statistics | not implemented |
 | Option parser timing | not measured |
 
