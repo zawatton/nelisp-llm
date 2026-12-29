@@ -29,7 +29,13 @@ with tempfile.TemporaryDirectory(prefix="nl-requires-imatrix-") as directory:
         forms.append(
             f"(unless (eq (and (nl-llm-ggml-quantize-requires-imatrix '{name}) t) {want}) "
             f"(error \"type={name} id={type_id} required-imatrix mismatch\"))")
-    forms.append(f'(princ "requires imatrix PASS types={len(types)}\\n")')
+        if expected[int(type_id)]:
+            forms.append(
+                f"(unless (condition-case nil "
+                f"(progn (nl-llm-ggml-encode '{name} (make-vector {int(_block)} 0.0)) nil) "
+                f"(error t)) (error \"type={name} id={type_id} accepted missing imatrix\"))")
+    required = sum(expected.values())
+    forms.append(f'(princ "requires imatrix PASS types={len(types)} missing-matrix-rejections={required}\\n")')
     script = Path(directory) / "requires-imatrix.el"
     script.write_text("\n".join(forms) + "\n")
     for runtime in (

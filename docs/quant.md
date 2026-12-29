@@ -326,9 +326,14 @@ that adapter.
   runtimes: six seeds, five row sizes, six value shapes, and five weight
   patterns. This pass followed the float32 arithmetic correction in the shared
   weighted fitting helper.
-- Encoders for remaining IQ1/IQ2 kinds and several importance-matrix paths
-  remain open, along with quantize tensor mixes and full command-line
-  execution. The legacy imatrix reader and legacy sum normalization are
+- The remaining IQ1/IQ2 encoder paths and importance-matrix variants listed
+  above are implemented and covered by shared-raw-f32 comparisons. b13726
+  requires an importance matrix for IQ2_XXS, IQ2_XS, and IQ1_S; their C
+  `from_float_ref` callbacks are null, and the direct chunk quantizers assert
+  when passed no weights. `nl-llm-ggml-encode` now rejects calls for those
+  three types when the matrix is omitted, checked against the b13726 predicate
+  table for all 37 types on both runtimes. Quantize tensor mixes and full
+  command-line execution remain open. The legacy imatrix reader and legacy sum normalization are
   implemented. Legacy and modern entry merging plus b13726 vector statistics are
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
   with tensor sums, activations, counts, stats, datasets, chunk metadata, and

@@ -2194,9 +2194,12 @@ contains :legacy, :sum, :mean, :elements, :std-deviation, :skewness,
 
 (cl-defun nl-llm-ggml-encode (type floats &optional imatrix)
   "Encode FLOATS using GGML TYPE.
-IMATRIX supplies per-value weights to supported weighted quantizers."
+IMATRIX supplies per-value weights to supported weighted quantizers.  Signal
+an error when b13726 requires IMATRIX for TYPE and it is omitted."
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
+  (when (and (null imatrix) (nl-llm-ggml-quantize-requires-imatrix type))
+    (error "GGML type %s requires an importance matrix" name))
   (when (and imatrix
              (not (member name
                           '("f16" "bf16" "q1_0" "q2_0" "q4_0" "q4_1"
