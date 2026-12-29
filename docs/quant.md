@@ -106,7 +106,9 @@ that adapter.
 - An additional Q4_K run compared 100 varied 256-float blocks from seed
   657520 against the shared raw-f32 reference on both runtimes. It passed;
   elapsed time was 5.12 s in Emacs (0.019 MiB/s) and 37.89 s in NeLisp
-  (0.0026 MiB/s), including startup and comparison.
+  (0.0026 MiB/s), including startup and comparison. A 1,000-block run also
+  passed: 41.94 s in Emacs (0.024 MiB/s) and 376.01 s in NeLisp
+  (0.0027 MiB/s), including startup and comparison.
 - IQ4_XS encoding is ported from the b13726 shared-scale search and packed
   layout. The first 10-block shared-raw-f32 differential currently fails at
   seed 657520, block 0, byte 0 (got 149, expected 46); the mismatch is in the
