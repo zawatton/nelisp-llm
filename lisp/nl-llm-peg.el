@@ -295,10 +295,8 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
       ('token-set
        (if (cadr args)
            (if (cl-every (lambda (text) (= (length text) 1)) (car args))
-               (let ((chars (mapcar (lambda (text) (aref text 0)) (car args))))
-                 (when (cl-some (lambda (char) (memq char '(?\] ?\\ ?^ ?-))) chars)
-                   (error "Negated token-set contains a GBNF class metacharacter"))
-                 (concat "[^" (apply #'string chars) "]"))
+               (nl-llm-peg--grammar-char-class
+                (mapcar (lambda (text) (aref text 0)) (car args)) t)
              (error "Negated multi-character token-set cannot be represented as GBNF"))
          (concat "(" (mapconcat #'nl-llm-peg--grammar-quote (car args) " | ") ")")))
       ('through-branches
@@ -442,7 +440,11 @@ Symbols are character integers or (:token . ID) pairs."
                               (concat "\\" (char-to-string char)))
                              ((= char ?\n) "\\n") ((= char ?\t) "\\t")
                              ((= char ?\r) "\\r")
-                             (t (char-to-string char)))) chars "") "]"))
+                             ((< char #x20) (format "\\x%02X" char))
+                             ((<= char #x7e) (char-to-string char))
+                             ((<= char #xff) (format "\\x%02X" char))
+                             ((<= char #xffff) (format "\\u%04X" char))
+                             (t (format "\\U%08X" char)))) chars "") "]"))
 
 (defun nl-llm-peg--grammar-token-set (ids &optional negate)
   "Serialize numeric token IDS as a compact GBNF set, optionally NEGATEd."
@@ -621,9 +623,7 @@ Symbols are character integers or (:token . ID) pairs."
                (push (substring item 0 size) prefixes)))
     (setq prefixes (delete-dups prefixes)
           alphabet (delete-dups alphabet))
-    (when (cl-some (lambda (char) (memq char '(?\] ?\\ ?^ ?-))) alphabet)
-      (error "Until delimiter has a GBNF character-class metacharacter"))
-    (let ((class (concat "[^" (apply #'string alphabet) "]")))
+    (let ((class (nl-llm-peg--grammar-char-class alphabet t)))
       (cl-loop for prefix in prefixes for state from 0 do
                (let ((edges nil))
                  (dolist (char alphabet)

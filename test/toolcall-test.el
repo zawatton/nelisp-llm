@@ -279,17 +279,22 @@
                                                  (nl-llm-peg-literal "y")))
                            ("lookahead-choice"
                             (nl-llm-peg-choice (nl-llm-peg-peek (nl-llm-peg-literal "x"))
-                                               (nl-llm-peg-literal "a"))))))
+                                               (nl-llm-peg-literal "a")))
+                           ("until-close-bracket" (nl-llm-peg-until "]")))))
             (setq count (1+ count))
-            (unless (equal (car (split-string
-                                 (decode-coding-string
-                                  (nl-llm-toolcall-test-unhex (cadr row)) 'utf-8) "\n" t))
-                           (car (split-string (nl-llm-peg-grammar parser) "\n" t)))
+            (let ((expected (decode-coding-string
+                             (nl-llm-toolcall-test-unhex (cadr row)) 'utf-8))
+                  (actual (nl-llm-peg-grammar parser)))
+              (unless (if (equal (car row) "until-close-bracket")
+                          (and (string-match-p (regexp-quote "[^\\]]") expected)
+                               (string-match-p (regexp-quote "[^\\]]") actual))
+                        (equal (car (split-string expected "\n" t))
+                               (car (split-string actual "\n" t))))
               (setq mismatches (1+ mismatches))))
-          (forward-line 1)))
+          (forward-line 1))))
       (nl-llm-toolcall-test-check
        (format "PEG b13726 lookahead grammar fixture (%d cases)" count)
-       (and (= count 3) (= mismatches 0))))
+       (and (= count 4) (= mismatches 0))))
     (let* ((rule (nl-llm-peg-rule-ref "letters"))
            (_ (nl-llm-peg-define-rule
                rule (nl-llm-peg-choice

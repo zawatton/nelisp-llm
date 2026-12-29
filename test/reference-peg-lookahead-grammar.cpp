@@ -19,12 +19,15 @@ static std::string hex_text(const std::string & text) {
 }
 
 int main() {
-    const std::vector<std::string> cases = {"peek-sequence", "not-sequence", "lookahead-choice"};
+    const std::vector<std::string> cases = {
+        "peek-sequence", "not-sequence", "lookahead-choice", "until-close-bracket"
+    };
     for (const auto & name : cases) {
         common_peg_parser_builder p;
         if (name == "peek-sequence") p.set_root(p.sequence({p.peek(p.literal("x")), p.literal("x")}));
         if (name == "not-sequence") p.set_root(p.sequence({p.negate(p.literal("x")), p.literal("y")}));
         if (name == "lookahead-choice") p.set_root(p.choice({p.peek(p.literal("x")), p.literal("a")}));
+        if (name == "until-close-bracket") p.set_root(p.until("]"));
         auto parser = p.build();
         auto grammar = build_grammar([&](const common_grammar_builder & builder) {
             parser.build_grammar(builder);
