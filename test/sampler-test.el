@@ -348,7 +348,7 @@
                sampler-test-adaptive-count))
 (princ (format "b13726 mirostat cases: %d; seeds: 0..99; 8 tokens each\n"
                sampler-test-mirostat-count))
-(princ (format "b13726 full-chain cases: %d; seeds: 0..999; varied filters\n"
+(princ (format "b13726 full-chain cases: %d; integer seeds: 0..1199; decimal seeds: 3500..3539\n"
                sampler-test-chain-count))
 
 (when (> sampler-test-failures 0) (error "%d sampler checks failed" sampler-test-failures))
