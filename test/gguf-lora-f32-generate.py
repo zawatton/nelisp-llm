@@ -44,4 +44,21 @@ for seed, (label, section, projection) in enumerate(projections):
                         "--outfile", str(root / f"reference-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
+adapter = root / "lora-half"
+adapter.mkdir(parents=True, exist_ok=True)
+(adapter / "adapter_config.json").write_text(json.dumps({
+    "base_model_name_or_path": str(base), "r": 1, "lora_alpha": 1.5,
+    "target_modules": ["q_proj"], "peft_type": "LORA", "task_type": "CAUSAL_LM",
+}))
+torch.manual_seed(91721)
+save_file({
+    "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(1, 16).half(),
+    "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, 1).half(),
+}, str(adapter / "adapter_model.safetensors"))
+for output_type in ("f32", "f16"):
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(adapter), "--base", str(base),
+                    "--outfile", str(root / f"reference-half-{output_type}.gguf"),
+                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
 print("generated pinned Llama LoRA attention/MLP F32/F16 cases")

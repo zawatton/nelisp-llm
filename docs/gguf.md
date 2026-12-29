@@ -143,15 +143,14 @@ files. Tiny two-shard tests pass in Emacs and NeLisp.
 The LoRA CLI includes `--convert-lora-f32` and `--convert-lora-f16` for one
 Llama `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, or
 `down_proj` A/B pair. F32 inputs are supported with F32 and F16 output; F16
-input is preserved with F16 output. The reference uses `LlamaModel.permute` on
+input is supported with F32 and F16 output. The reference uses `LlamaModel.permute` on
 q/k B tensors and leaves v/o/MLP tensors unchanged; the Lisp path applies those
 same head-group row permutations. The F16 path rounds binary32 to binary16
 using round-to-nearest-even. `make test-gguf-lora-f32` and
 `make test-gguf-lora-f32-nelisp` generate random adapters at ranks 1, 2, 3, 4,
 5, 7, and 8 and compare all metadata fields, all 28 tensor byte strings, and
 whole output files byte for byte with `convert_lora_to_gguf.py`. Both targets
-pass. F16 input to F32 output, other
-Llama modules, non-Llama adapters, sharded adapter weights, BF16/quantized
+pass. Other Llama modules, non-Llama adapters, sharded adapter weights, BF16/quantized
 output, and other LoRA variants remain unimplemented.
 
 The b13726 llama2c implementation is

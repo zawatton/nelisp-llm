@@ -47,6 +47,14 @@
                    (gguf-lora-test-file-bytes output))
       (error "GGUF LoRA file bytes differ: %s %s" projection output-type)))
    ))
+  (dolist (output-type '(f32 f16))
+    (let* ((adapter (expand-file-name "lora-half" root))
+           (reference (expand-file-name (format "reference-half-%s.gguf" output-type) root))
+           (output (expand-file-name (format "actual-half-%s.gguf" output-type) root)))
+      (nl-llm-gguf-cli-lora-write adapter base output output-type)
+      (unless (equal (gguf-lora-test-file-bytes reference)
+                     (gguf-lora-test-file-bytes output))
+        (error "F16 input LoRA output differs: %s" output-type))))
   (princ "GGUF Llama LoRA attention/MLP F32/F16 parity passed\n"))
 
 ;;; gguf-lora-f32-test.el ends here

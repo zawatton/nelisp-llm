@@ -867,6 +867,24 @@ config families with a SentencePiece tokenizer.model."
         (if (>= half-exponent 31) (logior sign #x7c00)
           (logior sign (ash half-exponent 10) half-fraction)))))))
 
+(defun nl-llm-gguf-cli--float16-bits-to-f32 (bits)
+  "Convert IEEE binary16 BITS to its exactly equivalent binary32 integer."
+  (let ((sign (ash (logand bits #x8000) 16))
+        (exponent (logand (ash bits -10) 31))
+        (fraction (logand bits #x3ff)))
+    (cond
+     ((= exponent 31)
+      (logior sign #x7f800000 (ash fraction 13)))
+     ((= exponent 0)
+      (if (= fraction 0) sign
+        (let ((binary-exponent -14))
+          (while (< fraction 1024)
+            (setq fraction (ash fraction 1)
+                  binary-exponent (1- binary-exponent)))
+          (setq fraction (logand fraction #x3ff))
+          (logior sign (ash (+ binary-exponent 127) 23) (ash fraction 13)))))
+     (t (logior sign (ash (+ exponent 112) 23) (ash fraction 13))))))
+
 (defun nl-llm-gguf-cli-lora-write (directory base-directory output output-type)
   "Convert one supported Llama attention/MLP F32 LoRA pair to OUTPUT.
 OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
@@ -902,8 +920,6 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
              (shape (plist-get source :shape)))
         (unless (member (plist-get source :dtype) '("F32" "F16"))
           (error "gguf-lora: adapter tensors must be F32 or F16"))
-        (when (and (eq output-type 'f32) (equal (plist-get source :dtype) "F16"))
-          (error "gguf-lora: F16 input to F32 output is not supported yet"))
         (when (/= (length shape) 2) (error "gguf-lora: adapter tensor must have rank two"))
         (let* ((data (nl-llm-gguf-safetensors-string file name))
                (element-bytes (if (eq output-type 'f16) 2 4)))
@@ -917,6 +933,14 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
                   (push (nl-llm-gguf-write--uint
                          (nl-llm-gguf-cli--float32-bits-to-f16 bits) 2) pieces))
                 (setq offset (+ offset 4)))
+              (setq data (apply #'concat (nreverse pieces)))))
+          (when (and (eq output-type 'f32) (equal (plist-get source :dtype) "F16"))
+            (let ((offset 0) (pieces nil))
+              (while (< offset (length data))
+                (let ((bits (logior (aref data offset) (ash (aref data (+ offset 1)) 8))))
+                  (push (nl-llm-gguf-write--uint
+                         (nl-llm-gguf-cli--float16-bits-to-f32 bits) 4) pieces))
+                (setq offset (+ offset 2)))
               (setq data (apply #'concat (nreverse pieces)))))
           (let ((permute-heads (and (equal section "self_attn")
                                     (cond ((equal projection "q") heads)
