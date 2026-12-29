@@ -94,7 +94,7 @@ for case in default join undefined-filters pipe-literal is-not negative-index ge
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \
     >/dev/null 2>&1
 done
-for case in filter escaped test odd lower divisibleby bad-divisor range-zero range-count range-type range-bound raise-count raise-type raise-object default-no-arg default-count undefined-comparison null-arithmetic mixed-comparison array-subtraction integer-div-zero integer-mod-zero strftime-zero strftime-nonstring strftime-keyword wordcount tojson-count first-string last-string string-reverse string-sort string-min string-max string-unique string-select string-reject string-selectattr string-rejectattr string-sum string-items string-keys string-values string-list string-map string-dictsort; do
+for case in filter escaped test odd lower divisibleby bad-divisor range-zero range-count range-type range-bound raise-count raise-type raise-object default-no-arg default-count undefined-comparison null-arithmetic mixed-comparison array-subtraction integer-div-zero integer-mod-zero strftime-zero strftime-nonstring strftime-keyword wordcount tojson-count first-string last-string string-reverse string-sort string-min string-max string-unique string-select string-reject string-selectattr string-rejectattr string-sum string-items string-keys string-values string-list string-map string-dictsort safe-array; do
   test_case="test-$case-error"
   error_log=$(mktemp)
   if "$REF/build/bin/test-chat-template" --no-common \

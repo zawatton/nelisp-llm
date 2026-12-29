@@ -118,6 +118,9 @@ CASES = [
      "{{ 'a-b-c'|rsplit('-', 1)|tojson }}|"
      "{{ 'Ab9'|isalnum }}|{{ 'Alpha'|startswith('Al') }}|"
      "{{ 'Alpha'|endswith('ha') }}|{{ '{}:{}'|format('x', 'y')|tojson }}", {}),
+    ("none string and safe filters",
+     "{{ none }}|{{ none|string }}|{{ none|safe }}", {}),
+    ("array string filter", "{{ [1, 'x']|string }}", {}),
 ]
 
 

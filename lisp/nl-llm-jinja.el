@@ -1020,6 +1020,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter '%s' for type String"
                           name))))
+  (when (and (equal name "safe")
+             (or (vectorp value) (hash-table-p value)
+                 (and (consp value) (consp (car value)))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'safe' for type %s"
+                          (nl-llm-jinja--value-type-name value)))))
   (let ((undefined-result
          (and (eq value nl-llm-jinja--missing)
               (nl-llm-jinja--undefined-filter name))))
@@ -1364,7 +1370,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (if (eq value nl-llm-jinja--missing) 0
        (signal 'error
                (list "Unknown (built-in) filter 'wordcount' for type String"))))
-    ((or "string" "safe") (nl-llm-jinja--string value))
+    ((or "string" "safe")
+     (if (null value) "None" (nl-llm-jinja--string value)))
     ((or "list" "keys")
      (cond ((hash-table-p value) (vconcat (nl-llm-jinja--hash-keys value)))
            ((and (consp value) (consp (car value)))
