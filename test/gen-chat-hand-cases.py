@@ -57,6 +57,7 @@ CASES = [
     ("object key membership", "{{ 'a' in data }},{{ 'missing' not in data }}", {"data": {"a": 1}}),
     ("numeric boolean array equality", "{{ [0, 1.0, false] == [false, 1, 0.0] }}", {}),
     ("numeric boolean object equality", "{{ {0: 1, none: 2, 1.0: 3, '0': 4, true: 5} == {false: 1, none: 2, 1: 5, '0': 4} }}", {}),
+    ("string and array are distinct", "{{ 'a' == [97] }},{{ [97] == 'a' }}", {}),
     ("sameas boolean", "{{ 'yes' if x is sameas(false) }}", {"x": False}),
     ("sameas integer", "{{ 'yes' if x is sameas(1) }}", {"x": 1}),
     ("sameas object", "{{ 'yes' if x is sameas(x) }}", {"x": {"y": False}}),
