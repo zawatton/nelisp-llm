@@ -86,11 +86,11 @@
                   (nl-llm-jinja--parse-expression left)
                   (nl-llm-jinja--parse-expression right)))
         (if (string-match
-             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+divisibleby(\\(.+\\))\\'"
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)(\\(.+\\))\\'"
              expression)
-            (list 'test "divisibleby"
+            (list 'test (match-string 2 expression)
                   (nl-llm-jinja--parse-expression (match-string 1 expression))
-                  (nl-llm-jinja--parse-expression (match-string 2 expression)))
+                  (nl-llm-jinja--parse-expression (match-string 3 expression)))
           (if (string-match
              "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|string\\|mapping\\|sequence\\|true\\|false\\|odd\\|even\\)\\'"
              expression)
@@ -677,7 +677,9 @@
              ("divisibleby"
               (let ((divisor (nl-llm-jinja--eval (nth 3 expression) vars)))
                 (and (integerp value) (integerp divisor) (/= divisor 0)
-                     (= (% value divisor) 0)))))
+                     (= (% value divisor) 0))))
+             ((or "equalto" "sameas")
+              (equal value (nl-llm-jinja--eval (nth 3 expression) vars))))
            t :false)))
     ('filters
      (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
