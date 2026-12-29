@@ -105,6 +105,7 @@ than writing expected output by hand.
 | 59 | Mistral call ID with leading zeroes | Pass | Match: explicit ID text is preserved |
 | 60 | Partial Python call and arguments streamed token by token | Pass | Match |
 | 61 | DeepSeek DSML invoke with typed parameters and `<think>` reasoning, including two parallel invokes in one block | Pass | Match; reference PEG fixture checks both names and input end offset |
+| 62 | `<think>reason</think>` followed by a newline and content | Pass | Match; reference PEG fixture checks consumed whitespace and both output fields |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and

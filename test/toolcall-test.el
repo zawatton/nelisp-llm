@@ -507,6 +507,16 @@
         (and (equal "plan" (plist-get result :reasoning))
              (equal "answer" (plist-get result :content))
              (member "<|START_RESPONSE|>" (nl-llm-toolcall-trigger-words command7)))))
+    (let* ((row (with-temp-buffer
+                  (insert-file-contents "test/fixtures/llama-b13726-reasoning.tsv")
+                  (split-string (car (split-string (buffer-string) "\n" t)) "\t")))
+           (input (replace-regexp-in-string "\\\\n" "\n" (car row) t t))
+           (result (nl-llm-toolcall-parse parser input nil)))
+      (nl-llm-toolcall-test-check "reference reasoning tag consumes following PEG space"
+        (and (equal "success" (nth 1 row))
+             (= (string-bytes input) (string-to-number (nth 2 row)))
+             (equal (nth 3 row) (plist-get result :reasoning))
+             (equal (nth 4 row) (plist-get result :content)))))
     (let ((result (nl-llm-toolcall-parse parser "<think>reason</think>answer" nil)))
       (nl-llm-toolcall-test-check "reasoning extracted" (equal "reason" (plist-get result :reasoning)))
       (nl-llm-toolcall-test-check "content after reasoning" (equal "answer" (plist-get result :content))))

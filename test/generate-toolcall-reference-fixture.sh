@@ -13,7 +13,9 @@ oracle=$(mktemp)
 json=$(mktemp)
 dsml=$(mktemp)
 dsml_oracle=$(mktemp)
-trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$dsml" "$dsml_oracle" "$random.json"' EXIT
+reasoning=$(mktemp)
+reasoning_oracle=$(mktemp)
+trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$random.json"' EXIT
 "$ref" >"$out"
 grep -q '^failures *: 0$' "$out"
 # The reference test prints wall-clock benchmark numbers; normalize only those
@@ -58,6 +60,16 @@ c++ -std=c++17 -O2 \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$dsml_oracle"
 "$dsml_oracle" >"$dsml"
 test "$(wc -l < "$dsml")" -eq 3
+c++ -std=c++17 -O2 \
+  -I/tmp/llama-ref/src/common \
+  -I/tmp/llama-ref/src/vendor/nlohmann/.. \
+  -I/tmp/llama-ref/src/src/../include \
+  -I/tmp/llama-ref/src/ggml/src/../include \
+  test/reference-reasoning.cpp \
+  -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
+  /tmp/llama-ref/build/common/libllama-common-base.a \
+  -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$reasoning_oracle"
+"$reasoning_oracle" >"$reasoning"
 mkdir -p test/fixtures
 cp "$out" test/fixtures/llama-b13726-chat-peg.txt
 cp "$auto" test/fixtures/llama-b13726-chat-auto-parser.txt
@@ -66,5 +78,6 @@ cp "$chat" test/fixtures/llama-b13726-chat.txt
 cp "$random" test/fixtures/llama-b13726-peg-random.tsv
 cp "$random.json" test/fixtures/llama-b13726-peg-json.tsv
 cp "$dsml" test/fixtures/llama-b13726-dsml.tsv
+cp "$reasoning" test/fixtures/llama-b13726-reasoning.tsv
 head -1 "$random"
 wc -c test/fixtures/llama-b13726-chat-*.txt

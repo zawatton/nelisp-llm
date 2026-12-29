@@ -597,7 +597,12 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                   (if (eq (nth 2 active) 'reasoning)
                       (setq reasoning (concat reasoning (substring text cursor end)))
                     (setq content (concat content (substring text cursor end))))
-                  (setq cursor (+ end (length (nth 1 active))) active nil))
+                  (let ((reasoning-p (eq (nth 2 active) 'reasoning)))
+                    (setq cursor (+ end (length (nth 1 active))) active nil)
+                    (when reasoning-p
+                      (while (and (< cursor (length text))
+                                  (memq (aref text cursor) '(?\s ?\t ?\r ?\n)))
+                        (setq cursor (1+ cursor))))))
               (if (eq (nth 2 active) 'reasoning)
                   (setq reasoning (concat reasoning (substring text cursor)))
                 (setq content (concat content (substring text cursor))))
