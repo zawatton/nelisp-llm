@@ -66,7 +66,9 @@ argument JSON preserves object insertion order and empty objects, matching the
 reference's compact JSON dump. `server-anthropic-conversion.json` is generated
 by calling b13726's exported `server_chat_convert_anthropic_to_oai` function;
 the replay test compares converted messages and generation options across six
-input shapes.
+input shapes. `test/differential-server-anthropic.py` creates ten distinct
+request shapes and compares 1,100 inputs across 11 printed seeds directly with
+the b13726 library; this run matched all cases.
 `/v1/responses` now matches the missing, null, and numeric `input` validation
 errors, and the reference error for arrays with unrecognized items; valid
 response generation remains scaffolding. Recognized input messages are rendered
