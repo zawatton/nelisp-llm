@@ -364,6 +364,31 @@
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((expected-file "test/fixtures/chat-multishape.expected"))
+  (nl-llm-chat-test-check
+   "chat API preserves mixed conversation message shapes"
+   (equal
+    (nl-llm-chat-apply
+     '((:role "system" :content "Rules")
+       (("role" . "user")
+        ("content" . [(("type" . "text") ("text" . "Look"))
+                       (("type" . "image_url")
+                        ("image_url" . (("url" . "<image-1>"))))]))
+       (:role "assistant" :content "<think>reason</think>")
+       (:role "assistant" :tool_calls
+        [(("id" . "call-1") ("type" . "function")
+          ("function" . (("name" . "lookup")
+                         ("arguments" . (("q" . "x") ("n" . 2))))))]
+        :content "")
+       (("role" . "tool") ("tool_call_id" . "call-1")
+        ("name" . "lookup") ("content" . "found"))
+       (:role "assistant" :content "Prefill"))
+     '(:template "{% for message in messages %}{{ message|tojson }}
+{% endfor %}"))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
 (let* ((root (file-name-directory
               (directory-file-name
                (file-name-directory (or load-file-name buffer-file-name

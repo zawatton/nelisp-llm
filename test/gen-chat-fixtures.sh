@@ -64,6 +64,10 @@ mkdir -p test/fixtures
   --output test/fixtures/chat-prefill.expected test/chat-prefill.jinja \
   >/dev/null 2>&1
 "$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-multishape.json \
+  --output test/fixtures/chat-multishape.expected test/chat-multishape.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-tools.json \
   --output test/fixtures/chat-tools.expected test/chat-tools.jinja \
   >/dev/null 2>&1

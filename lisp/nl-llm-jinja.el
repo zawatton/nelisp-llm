@@ -2842,8 +2842,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                     (if (> (length digits) 1)
                         (concat "." (substring digits 1)) "")
                     "e" (if (>= exponent 0) "+" "-")
-                    (format "%02d" (abs exponent)))))))
-     (t printed))))
+                    (format "%02d" (abs exponent))))))))))
 
 (defun nl-llm-jinja--float-json (value)
   "Return JSON's float spelling for VALUE as b13726 does."
