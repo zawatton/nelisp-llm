@@ -29,7 +29,13 @@ when omitted.  The returned parser is immutable and safe to reuse."
                                 (string-match-p "<|tool_call_begin|>" template-text))
                            'kimi-k2)
                           ((string-match-p "<|tool_call_start|>" template-text) 'lfm2)
+                          ((and (string-match-p "Tool usage guidelines:" template-text)
+                                (string-match-p "<function name=\\\"" template-text))
+                           'minicpm5)
                           ((string-match-p "<parameter=" template-text) 'qwen3-coder)
+                          ((and (string-match-p "Tool usage guidelines:" template-text)
+                                (string-match-p "<function name=\\\"" template-text))
+                           'minicpm5)
                           ((string-match-p "<function=" template-text) 'tagged)
                           ((string-match-p "<tool_call>" template-text) 'qwen3)
                           ((string-match-p "<tool_call" template-text) 'tagged)
@@ -331,6 +337,54 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
             (push (cons start close-end) spans))))
         (setq i (max head-end (if (and partial (null close-match)) (length text) close-end)))))
     (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--scan-minicpm5 (parser text &optional partial)
+  "Scan MiniCPM5 XML function calls in TEXT using declared tool schemas."
+  (ignore partial)
+  (let ((at 0) calls spans)
+    (while (string-match "<function name=\\\"\\([^\\\"]+\\)\\\">" text at)
+      (let* ((start (match-beginning 0))
+             (name (match-string 1 text))
+             (body-start (match-end 0))
+             (close (nl-llm-toolcall--minicpm5-function-end text body-start)))
+        (if (null close)
+            (setq at (length text))
+          (let* ((schema (nl-llm-toolcall--schema-for parser name))
+                 (properties (plist-get schema :properties))
+                 (body (substring text body-start close)) (args nil) (pos 0))
+            (while (string-match "<param name=\\\"\\([^\\\"]+\\)\\\">" body pos)
+              (let* ((key (match-string 1 body))
+                     (value-start (match-end 0))
+                     (cdata (string-prefix-p "<![CDATA[" (substring body value-start)))
+                     (value-start (if cdata (+ value-start 9) value-start))
+                     (value-end (if cdata (string-match "]]>" body value-start)
+                                  (string-match "</param>" body value-start)))
+                     (close-end (and value-end (string-match "</param>" body
+                                                              (if cdata (+ value-end 3) value-end))))
+                     (property (plist-get properties (intern (concat ":" key)))))
+                (if (null close-end)
+                    (setq pos (length body))
+                  (let* ((raw (substring body value-start value-end))
+                         (value (if (or cdata (equal "string" (plist-get property :type)))
+                                    raw
+                                  (nl-llm-toolcall--value (string-trim raw)))))
+                    (setq args (append args (list (intern (concat ":" key)) value))
+                          pos (+ close-end (length "</param>")))))))
+            (push (nl-llm-toolcall--call "" name args) calls)
+            (push (cons start (+ close (length "</function>"))) spans)
+            (setq at (+ close (length "</function>")))))))
+    (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--minicpm5-function-end (text start)
+  "Find MiniCPM5's outer function close in TEXT after START, skipping CDATA."
+  (let ((at start) close cdata)
+    (while (and (not close)
+                (setq close (string-match "</function>" text at))
+                (setq cdata (string-match "<!\\[CDATA\\[" text at))
+                (< cdata close))
+      (let ((end (string-match "]]>" text (+ cdata 9))))
+        (setq at (if end (+ end 3) (length text)) close nil)))
+    close))
 
 (defun nl-llm-toolcall--tagged-arguments (body)
   "Parse JSON or parameter-tag argument BODY."
@@ -737,6 +791,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('kimi-k2 (concat (regexp-quote "<|tool_calls_section_begin|>")
                                         "\\|" (regexp-quote "<|tool_call_begin|>")))
                       ('tagged "<\\(?:tool_call>\\|function=[^>]*>\\)")
+                      ('minicpm5 "<function name=\"[^\"]*\">")
                       ('harmony (concat "<|assistant[^|]*to=[^|]*\\|"
                                         "<|start|>assistant[^<]*to=functions\\.[^<]*\\|"
                                         "<|channel|>[^<]*to=functions\\.[^<]*\\|"
@@ -762,6 +817,8 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                                     (and json-end (string-match "```" text json-end))))))
                           ((string-prefix-p "<function=" (match-string 0 text))
                            (string-match "</function>" text end))
+                          ((string-prefix-p "<function name=" (match-string 0 text))
+                           (string-match "</function>" text end))
                           ((string-prefix-p "<|assistant" (match-string 0 text))
                            (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\)|>" text end))
                           ((and (eq format 'python) (= (aref (match-string 0 text)
@@ -784,6 +841,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
     (let ((triggers (append
                      (pcase format
                        ('tagged '("<tool_call>" "<function="))
+                       ('minicpm5 '("<function"))
                        ('harmony '("<|assistant to="))
                        (_ '("<tool_call>" "<function=" "<|assistant to=")))
                      '("<think>" "</think>" "<analysis>" "</analysis>"
@@ -897,6 +955,7 @@ markers remain in content until their call can be parsed."
                         ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'lfm2) (nl-llm-toolcall--scan-lfm2 text partial))
                         ((eq format 'kimi-k2) (nl-llm-toolcall--scan-kimi-k2 text partial))
+                        ((eq format 'minicpm5) (nl-llm-toolcall--scan-minicpm5 parser text partial))
                         ((eq format 'python) (nl-llm-toolcall--scan-python text partial))
                         ((eq format 'marked-json) (nl-llm-toolcall--scan-marked-json text partial))
                         (t (let ((json (nl-llm-toolcall--scan-json text))
@@ -972,6 +1031,7 @@ markers remain in content until their call can be parsed."
     ('dsml '("<｜DSML｜function_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
     ('lfm2 '("<|tool_call_start|>" "<|tool_call_end|>"))
     ('kimi-k2 '("<|tool_call_begin|>"))
+    ('minicpm5 '("<function" "<param"))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
@@ -1046,6 +1106,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('tagged (concat (funcall quote "<tool_call><function=") " name "
                                   (funcall quote ">") " arguments "
                                   (funcall quote "</function></tool_call>")))
+                 ('minicpm5 (concat (funcall quote "<function name=\"") " name "
+                                    (funcall quote "\">") " minicpm-params "
+                                    (funcall quote "</function>")))
                  ('qwen3 (concat (funcall quote "<tool_call>") " json-call "
                                 (funcall quote "</tool_call>")))
                  ('qwen3-coder (concat (funcall quote "<tool_call><function=") " name "
@@ -1071,7 +1134,13 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  (_ nil))))
     (if (or (null root) (memq choice '(:none none))) ""
       (concat "root ::= " root "\nname ::= " name-rule "\n"
-              (if (eq format 'dsml)
+              (if (eq format 'minicpm5)
+                  (concat "minicpm-params ::= minicpm-param*\n"
+                          "minicpm-param ::= " (funcall quote "<param name=\"")
+                          " parameter-name " (funcall quote "\">")
+                          " (json-value | string) " (funcall quote "</param>") "\n"
+                          "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
+                (if (eq format 'dsml)
                   (concat
                    "dsml-invoke ::= " (funcall quote "<｜DSML｜invoke name=\"")
                    " name " (funcall quote "\">") " dsml-parameter* "
@@ -1126,7 +1195,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                             (funcall quote ">") " json-value "
                             (funcall quote "</parameter>") "\nparameter-name ::= "
                             (mapconcat quote parameter-names " | ") "\n")
-                    "arguments ::= object\n")))))))))
+                    "arguments ::= object\n"))))))))))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)

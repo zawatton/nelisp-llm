@@ -702,6 +702,58 @@
                (equal (nth 4 fields) (plist-get call :id))
                (equal (nth 5 fields) (plist-get call :name))
                (equal expected-arguments actual-arguments)))))
+    (let* ((tools (list
+                   (list :function (list :name "empty_args" :parameters
+                                         (list :type "object" :properties nil)))
+                   (list :function (list :name "typed" :parameters
+                                         (list :type "object" :properties
+                                               (list :count (list :type "integer")))))
+                   (list :function (list :name "html" :parameters
+                                         (list :type "object" :properties
+                                               (list :markup (list :type "string")))))))
+           (mini (nl-llm-toolcall-parser
+                  "Tool usage guidelines: <function name=\"x\"><param name=\"y\">"
+                  (list :tools tools)))
+           (path "test/fixtures/llama-b13726-minicpm5.tsv")
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents path)
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (nl-llm-toolcall-test-unhex (nth 0 fields)))
+                 (actual (nl-llm-toolcall-parse mini input nil))
+                 (call (car (plist-get actual :tool-calls)))
+                 (expected (json-parse-string (nth 4 fields) :object-type 'plist
+                                              :array-type 'list))
+                 (arguments (plist-get call :arguments)))
+            (setq count (1+ count))
+            (unless (and (equal "success" (nth 1 fields))
+                         (equal (nth 2 fields) (plist-get actual :content))
+                         (equal (nth 3 fields) (plist-get call :name))
+                         (equal expected arguments))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "MiniCPM5 XML calls match b13726 fixture (%d cases)" count)
+       (and (eq 'minicpm5 (nl-llm-toolcall-parser-format mini))
+            (= count 3) (= mismatches 0)
+            (member "<function" (nl-llm-toolcall-trigger-words mini))
+            (string-match-p "minicpm-param ::= " (nl-llm-toolcall-grammar mini))))
+      (let* ((text "<function name=\"typed\"><param name=\"count\">17</param></function>")
+             (old (list :content "" :reasoning "" :tool-calls nil))
+             (arguments "") (i 1))
+        (while (<= i (length text))
+          (let* ((current (nl-llm-toolcall-parse mini (substring text 0 i) (< i (length text))))
+                 (delta (nl-llm-toolcall-delta old current))
+                 (calls (plist-get delta :tool-calls)))
+            (when calls (setq arguments (concat arguments (plist-get (car calls) :arguments))))
+            (setq old current i (1+ i))))
+        (let* ((final (nl-llm-toolcall-parse mini text nil))
+               (call (car (plist-get final :tool-calls))))
+          (nl-llm-toolcall-test-check "MiniCPM5 all-prefix deltas sum to reference call"
+            (and call (equal arguments (json-serialize (plist-get call :arguments))))))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
