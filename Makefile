@@ -751,6 +751,16 @@ test-gguf-hf-metadata-nelisp: test/gguf-hf-metadata-generate.py
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-hf-metadata-generate.py /tmp/gguf-hf-cases
 	GGUF_HF_CASE_DIR=/tmp/gguf-hf-cases $(NELISP) -L lisp -L tools --load test/gguf-hf-metadata-test.el
 
+test-convert: lisp/nl-llm-convert-base.elc test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-models-generate.py
+	python3 test/convert-architecture-generate.py /tmp/convert-architecture-cases/architecture-cases.json
+	CONVERT_ARCH_CASE_DIR=/tmp/convert-architecture-cases $(EMACS) -Q --batch -L lisp -l test/convert-architecture-test.el
+	python3 test/convert-models-generate.py --check
+
+test-convert-nelisp: test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-models-generate.py
+	python3 test/convert-architecture-generate.py /tmp/convert-architecture-cases/architecture-cases.json
+	CONVERT_ARCH_CASE_DIR=/tmp/convert-architecture-cases $(NELISP) -L lisp --load test/convert-architecture-test.el
+	python3 test/convert-models-generate.py --check
+
 test-gguf-lora-f32: test/gguf-lora-f32-generate.py test/gguf-lora-f32-test.el lisp/nl-llm-gguf.elc lisp/nl-llm-gguf-write.elc
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-lora-f32-generate.py /tmp/gguf-lora-cases
 	GGUF_LORA_CASE_DIR=/tmp/gguf-lora-cases $(EMACS) -Q --batch -L lisp -L tools -l test/gguf-lora-f32-test.el
@@ -770,4 +780,4 @@ test-gguf-lora-f8-nelisp: test/gguf-lora-f8-generate.py test/gguf-lora-f8-test.e
 test-gguf-invalid-tensor: lisp/nl-llm-gguf.elc
 	python3 test/gguf-invalid-tensor-test.py
 
-.PHONY: test-gguf-dump test-gguf-safetensors test-gguf-new-metadata test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-hf-metadata test-gguf-hf-metadata-nelisp test-gguf-lora-f32 test-gguf-lora-f32-nelisp test-gguf-lora-f8 test-gguf-lora-f8-nelisp
+.PHONY: test-convert test-convert-nelisp test-gguf-dump test-gguf-safetensors test-gguf-new-metadata test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-hf-metadata test-gguf-hf-metadata-nelisp test-gguf-lora-f32 test-gguf-lora-f32-nelisp test-gguf-lora-f8 test-gguf-lora-f8-nelisp
