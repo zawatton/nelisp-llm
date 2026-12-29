@@ -66,7 +66,9 @@ that adapter.
   `llama-quantize` sum normalization also matches exact f32 bits, including
   positive and zero call-count behavior. The legacy `imatrix.cpp` merge branch
   also matches exact f32 bits across overlapping and disjoint entries, with
-  its chunk-size scaling.
+  its chunk-size scaling. Modern merge behavior matches the reference loop for
+  first contribution, single-count expansion, activation accumulation and
+  activation clearing, plus a sum-size rejection case.
 - Tensor compatibility fallbacks from b13726 `fallback_type_for` and
   `compatible_type_for` are ported in `tools/quantize.el`. The differential
   test extracts those exact C++ functions from the pinned source, links them
