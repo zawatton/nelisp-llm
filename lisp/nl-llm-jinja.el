@@ -1861,7 +1861,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ('test
      (let ((value (nl-llm-jinja--eval (nth 2 expression) vars)))
        (if (pcase (cadr expression)
-             ("defined" (not (eq value nl-llm-jinja--missing)))
+             ("defined"
+              (or (not (eq value nl-llm-jinja--missing))
+                  (and (eq (car-safe (nth 2 expression)) 'var)
+                       (member (cadr (nth 2 expression))
+                               '("dict" "namespace" "raise_exception"
+                                 "range" "strftime_now")))))
              ("undefined" (eq value nl-llm-jinja--missing))
              ("none" (null value))
              ("number" (numberp value))
