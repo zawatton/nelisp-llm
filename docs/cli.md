@@ -191,3 +191,25 @@ None identified in the existing Lisp files so far.
 | 69 | `--cache-type-k` | present | present | cache type value |
 | 70 | `-ctv` | present | present | cache V type alias |
 | 71 | `--cache-type-v` | present | present | cache V type value |
+
+## HTTP reference header and retry cases
+
+These hand cases come from `examples/llama-eval/llama-eval.py`'s
+`ServerConfig.headers`, `auth_headers`, `post_with_retry`, and `_make_request`.
+
+| # | Reference case | Reference result | Lisp result |
+|---:|---|---|---|
+| 72 | JSON request content type | `Content-Type: application/json` | same |
+| 73 | API key `secret` | `Authorization: Bearer secret` | same |
+| 74 | OpenCode host plus session ID | send `x-opencode-session` | same |
+| 75 | Other host plus session ID | omit OpenCode session header | same |
+| 76 | HTTP 408 | retry | retry |
+| 77 | HTTP 409 | retry | retry |
+| 78 | HTTP 425 | retry | retry |
+| 79 | HTTP 429 | retry | retry |
+| 80 | HTTP 500 | retry | retry |
+| 81 | HTTP 400 | stop retrying | stop retrying |
+| 82 | response has no choices | retry | retry |
+| 83 | request token limit | send `n_predict` | same |
+| 84 | optional sampling values | send only configured fields | same |
+| 85 | server timing and finish reason | retain when present | same |

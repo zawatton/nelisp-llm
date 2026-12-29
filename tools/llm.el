@@ -23,6 +23,11 @@
           ((string-suffix-p "/completions" base) base)
           (t (concat base "/v1/chat/completions")))))
 
+(defun nl-llm-openai--opencode-url-p (url)
+  "Return non-nil when URL's host contains the reference OpenCode marker."
+  (and (string-match "^[A-Za-z]+://\\([^/:]+\\)" url)
+       (string-match-p "opencode" (downcase (match-string 1 url)))))
+
 (defun nl-llm-openai--post (url headers body timeout)
   "POST JSON BODY with HEADERS to URL, returning a decoded object."
   (require 'url)
@@ -93,9 +98,9 @@ RETRIES is the number of resends. DELAY is the initial exponential delay."
 BASE-URL may be a server root, `/v1', or a complete completions endpoint.
 MODEL is sent in each request. API-KEY is optional. OPTIONS may set
   `:n-predict' (or the compatibility alias `:max-tokens'), `:temperature',
-  `:top-k', `:top-p', `:min-p', `:reasoning-effort', and `:timeout'. REQUEST
-is injectable and receives URL, HEADERS, and JSON BODY; the default performs
-an HTTP POST."
+  `:top-k', `:top-p', `:min-p', `:reasoning-effort', `:session-id', and
+`:timeout'. REQUEST is injectable and receives URL, HEADERS, and JSON BODY; the
+default performs an HTTP POST."
   (let* ((endpoint (nl-llm-openai--endpoint base-url))
          (n-predict (or (plist-get options :n-predict)
                         (plist-get options :max-tokens) -1))
@@ -106,7 +111,11 @@ an HTTP POST."
          (headers (append '(("Content-Type" . "application/json"))
                           (and api-key
                                (list (cons "Authorization"
-                                           (concat "Bearer " api-key))))))
+                                           (concat "Bearer " api-key))))
+                          (and (plist-get options :session-id)
+                               (nl-llm-openai--opencode-url-p endpoint)
+                               (list (cons "x-opencode-session"
+                                           (plist-get options :session-id))))))
          rows (total-time 0.0) (total-tokens 0))
     (dolist (prompt prompts)
       (let* ((fields `((model . ,model)

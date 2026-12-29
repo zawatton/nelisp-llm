@@ -382,8 +382,11 @@
                                 (string-match-p "n_predict" (nth 2 (car calls)))
                                 (string-match-p "top_k" (nth 2 (car calls)))
                                 (string-match-p "reasoning_effort" (nth 2 (car calls)))
+                                (equal (cdr (assoc "Content-Type" (nth 1 (car calls))))
+                                       "application/json")
                                 (equal (cdr (assoc "Authorization" (nth 1 (car calls))))
                                        "Bearer secret")
+                                (not (assoc "x-opencode-session" (nth 1 (car calls))))
                                 (= (nth 3 (car calls)) 9)))
   (nl-llm-cli-front--check "OpenAI response benchmark summary"
                            (and (= (length (plist-get result :requests)) 2)
@@ -397,23 +400,39 @@
                                        "stop")
                                 (numberp (plist-get result :tokens-per-second)))))
 
-(let ((calls 0)
+(let ((statuses '(408 409 425 429 500))
       (response '((choices . (((message . ((content . "retry-ok"))))))))
-      result)
-  (setq result
-        (nl-llm-openai-benchmark
-         "https://example.test" "test-model" '("one") nil
-         '(:retries 2 :retry-delay 0)
-         (lambda (&rest _arguments)
-           (setq calls (1+ calls))
-           (if (= calls 1)
-               (signal 'nl-llm-openai-http-error '(500 "temporary"))
-             response))))
+      ok)
+  (setq ok
+        (dolist (status statuses t)
+          (let ((calls 0) result)
+            (setq result
+                  (nl-llm-openai-benchmark
+                   "https://example.test" "test-model" '("one") nil
+                   '(:retries 2 :retry-delay 0)
+                   (lambda (&rest _arguments)
+                     (setq calls (1+ calls))
+                     (if (= calls 1)
+                         (signal 'nl-llm-openai-http-error (list status "temporary"))
+                       response))))
+            (unless (and (= calls 2)
+                         (equal (plist-get
+                                 (car (plist-get result :requests)) :text)
+                                "retry-ok"))
+              (setq ok nil)))))
   (nl-llm-cli-front--check "OpenAI benchmark retries server errors"
-                           (and (= calls 2)
-                                (equal (plist-get
-                                        (car (plist-get result :requests)) :text)
-                                       "retry-ok"))))
+                           ok))
+
+(let (headers)
+  (nl-llm-openai-benchmark
+   "https://opencode.example/v1" "model" '("one") nil
+   '(:session-id "task-17" :retries 0 :retry-delay 0)
+   (lambda (_url request-headers _body _timeout)
+     (setq headers request-headers)
+     '((choices . (((message . ((content . "ok")))))))))
+  (nl-llm-cli-front--check "OpenCode session header follows reference host rule"
+                           (equal (cdr (assoc "x-opencode-session" headers))
+                                  "task-17")))
 
 (let ((calls 0) failed)
   (setq failed
@@ -447,4 +466,4 @@
                                        "recovered"))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=36 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=37 failures=%d\n" nl-llm-cli-front--failures))
