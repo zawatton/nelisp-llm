@@ -42,7 +42,10 @@
          (bias (if (= bits 32) 127 1023))
          (minimum-exponent (- 1 bias))
          (maximum-exponent bias)
-         (sign (if (< value 0) 1 0))
+         (sign (if (or (< value 0)
+                       (and (zerop value)
+                            (string-prefix-p "-" (format "%s" value))))
+                   1 0))
          (absolute (abs (float value)))
          (exponent-max (1- (ash 1 exponent-bits))))
     (cond
@@ -100,11 +103,12 @@ For arrays, VALUE is (ELEMENT-TYPE . ITEMS)."
           (nl-llm-gguf-write--uint type 4)
           (nl-llm-gguf-write--value type value)))
 
-(defun nl-llm-gguf-write-new (path metadata &optional tensors version alignment)
+(defun nl-llm-gguf-write-new (path metadata &optional tensors version alignment pad-header)
   "Write a new GGUF file at PATH from METADATA and TENSORS.
 METADATA is a list of (KEY TYPE VALUE) records; array VALUE is
 (ELEMENT-TYPE . ITEMS). TENSORS are plists with :name, :type, :dims and
-:data as an unibyte string. VERSION defaults to 3 and ALIGNMENT to 32."
+:data as an unibyte string. VERSION defaults to 3 and ALIGNMENT to 32.
+PAD-HEADER is passed to the low-level writer; `no-pad' omits header padding."
   (let ((fields nil)
         (field-tail nil)
         (field-index (make-hash-table :test 'equal))
@@ -145,9 +149,9 @@ METADATA is a list of (KEY TYPE VALUE) records; array VALUE is
                   (dolist (item tensors) (insert (plist-get item :data)))
                   (let ((coding-system-for-write 'binary)) (write-region (point-min) (point-max) temporary nil 'silent)))
                 (dolist (record records) (plist-put record :file temporary))
-                (nl-llm-gguf-write-records path (or version 3) (or alignment 32) fields records))
+                (nl-llm-gguf-write-records path (or version 3) (or alignment 32) fields records pad-header))
             (when (file-exists-p temporary) (delete-file temporary))))
-      (nl-llm-gguf-write-records path (or version 3) (or alignment 32) fields nil))))
+      (nl-llm-gguf-write-records path (or version 3) (or alignment 32) fields nil pad-header))))
 
 (defun nl-llm-gguf-write-u16-field (key value)
   "Encode KEY and unsigned 16-bit VALUE as a raw GGUF metadata field."

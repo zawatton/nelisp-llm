@@ -52,6 +52,27 @@ with tempfile.TemporaryDirectory(prefix="gguf-hf-") as temporary:
                         "--outfile", str(expected)], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+for variant, nested in (("llama-yarn", False), ("llama-yarn-nested", True)):
+    yarn = ROOT / variant
+    yarn.mkdir(exist_ok=True)
+    for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+        (yarn / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+    yarn_config = json.loads((ROOT / "llama" / "config.json").read_text())
+    yarn_parameters = {
+        "rope_type": "yarn", "factor": 2.5, "original_max_position_embeddings": 32,
+        "truncate": False, "extrapolation_factor": 0.25, "attention_factor": 1.1,
+        "beta_fast": 32.0, "beta_slow": 1.0,
+    }
+    if nested:
+        yarn_config["rope_parameters"] = {"full_attention": yarn_parameters}
+    else:
+        yarn_config["rope_scaling"] = yarn_parameters
+    (yarn / "config.json").write_text(json.dumps(yarn_config))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                    str(yarn), "--vocab-only", "--model-name", "Test",
+                    "--outfile", str(ROOT / f"{variant}.reference.gguf")], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -74,4 +95,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated five reference metadata cases and one BPE reference verdict")
+print("generated seven reference metadata cases and one BPE reference verdict")

@@ -847,10 +847,63 @@ config families with a SentencePiece tokenizer.model."
           (setq records (nl-llm-gguf-cli--hf-add records (concat prefix "." (car mapping)) 4 value)))))
     (when (numberp kv-count)
       (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.head_count_kv") 4 kv-count)))
-    (when (and (not (equal family "gemma"))
-               (member family '("llama" "mistral" "qwen2" "qwen3")))
-      (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base") 6
-                                             (or (gethash "rope_theta" config) 10000.0))))
+    (let* ((raw-rope (or (gethash "rope_parameters" config)
+                         (gethash "rope_scaling" config)))
+           (rope (if (hash-table-p raw-rope)
+                     (or (gethash "full_attention" raw-rope) raw-rope)
+                   raw-rope))
+           (rope-type (and (hash-table-p rope)
+                           (or (gethash "rope_type" rope) (gethash "type" rope))))
+           (factor (and (hash-table-p rope) (gethash "factor" rope)))
+           (rope-prefix (concat prefix ".rope.scaling.")))
+      (cond
+       ((and (equal rope-type "linear") (numberp factor))
+        (setq records (nl-llm-gguf-cli--hf-add records
+                                               (concat rope-prefix "type") 8 "linear")
+              records (nl-llm-gguf-cli--hf-add records
+                                               (concat rope-prefix "factor") 6 factor)))
+       ((and (equal rope-type "yarn") (numberp factor))
+        (setq records (nl-llm-gguf-cli--hf-add records
+                                               (concat rope-prefix "type") 8 "yarn")
+              records (nl-llm-gguf-cli--hf-add records
+                                               (concat rope-prefix "factor") 6 factor))
+        (let ((original (gethash "original_max_position_embeddings" rope)))
+          (unless (integerp original)
+            (error "gguf-hf: yarn rope scaling needs original_max_position_embeddings"))
+          (setq records (nl-llm-gguf-cli--hf-add records
+                                                 (concat rope-prefix "original_context_length")
+                                                 4 original)))
+        (let ((truncate (gethash "truncate" rope :missing))
+              (ext-factor (gethash "extrapolation_factor" rope))
+              (attn-factor (or (gethash "attention_factor" rope)
+                               (gethash "attn_factor" rope)))
+              (beta-fast (gethash "beta_fast" rope))
+              (beta-slow (gethash "beta_slow" rope)))
+          (unless (eq truncate :missing)
+            (setq records (nl-llm-gguf-cli--hf-add records
+                                                   (concat rope-prefix "yarn_truncate")
+                                                   7 (if (eq truncate :false) nil truncate))))
+          (dolist (field `(("yarn_ext_factor" . ,ext-factor)
+                           ("yarn_attn_factor" . ,attn-factor)
+                           ("yarn_beta_fast" . ,beta-fast)
+                           ("yarn_beta_slow" . ,beta-slow)))
+            (when (numberp (cdr field))
+              (setq records (nl-llm-gguf-cli--hf-add
+                             records (concat rope-prefix (car field)) 6 (cdr field)))))))
+       ((member rope-type '("su" "longrope"))
+        (setq records (nl-llm-gguf-cli--hf-add records
+                                               (concat rope-prefix "type") 8 "longrope")))))
+    (let* ((raw-rope (or (gethash "rope_parameters" config)
+                         (gethash "rope_scaling" config)))
+           (full-attention (and (hash-table-p raw-rope)
+                                (gethash "full_attention" raw-rope)))
+           (rope-theta (if (hash-table-p full-attention)
+                           (gethash "rope_theta" full-attention)
+                         (gethash "rope_theta" config))))
+      (when (and (numberp rope-theta) (not (equal family "gemma"))
+                 (member family '("llama" "mistral" "qwen2" "qwen3")))
+        (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base")
+                                               6 rope-theta))))
     (let ((epsilon (or (gethash "rms_norm_eps" config) (gethash "layer_norm_epsilon" config))))
       (when (numberp epsilon)
         (setq records (nl-llm-gguf-cli--hf-add records
@@ -886,7 +939,7 @@ config families with a SentencePiece tokenizer.model."
                       ("tokenizer.ggml.padding_token_id" 0) ("tokenizer.ggml.eot_token_id" 107)))
         (setq records (nl-llm-gguf-cli--hf-add records (car item) 4 (cadr item))))
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
-    (nl-llm-gguf-write-new output records nil 3 32)))
+    (nl-llm-gguf-write-new output records nil 3 32 'no-pad)))
 
 (defun nl-llm-gguf-cli--float32-bits-to-f16 (bits)
   "Convert IEEE binary32 BITS to a round-to-nearest-even binary16 integer."

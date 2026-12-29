@@ -201,7 +201,10 @@ about 15 seconds per runtime. The product implementation has no Python runtime
 dependency.
 
 This conversion slice currently covers SentencePiece tokenizers and metadata
-for five family configs. `added_tokens.json`, tokenizer-config decoder entries,
+for five family configs, plus direct and nested reference-generated Llama YaRN
+configurations. Those cases check scaling type, factor, original context, truncation, extrapolation,
+attention, and beta fields. They also exercise signed-zero tokenizer scores and
+the vocab-only no-header-padding behavior. `added_tokens.json`, tokenizer-config decoder entries,
 and vocabulary padding/truncation match the reference on the Gemma fixture
 (ids 4, 5, 32, and 33; configured size 34). tokenizer.json-only exports, other
 family-specific config variants, and converter remapping of weights remain open.
