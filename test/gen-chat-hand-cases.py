@@ -247,6 +247,10 @@ CASES = [
      "{{ value|abs }}", {"value": -9223372036854775808}),
     ("abs preserves negative float zero",
      "{{ value|abs|tojson }}", {"value": -0.0}),
+    ("tojson converts numeric separators",
+     "{{ data|tojson(separators=[1, 2]) }}|"
+     "{{ data|tojson(separators='ignored') }}",
+     {"data": {"a": 1, "b": 2}}),
 ]
 
 

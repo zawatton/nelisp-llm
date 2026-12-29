@@ -1834,8 +1834,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        (let* ((indent (if (integerp indent) indent -1))
               (ensure-ascii (eq ensure-ascii t))
               (sort-keys (eq sort-keys t))
-              (separator-list (and (vectorp separators)
-                                   (append separators nil)))
+              (separator-list
+               (and (vectorp separators) (not (stringp separators))
+                    (mapcar #'nl-llm-jinja--string
+                            (append separators nil))))
               (item-separator (or (car separator-list)
                                   (if (>= indent 0) "," ", ")))
               (key-separator (or (cadr separator-list) ": ")))
