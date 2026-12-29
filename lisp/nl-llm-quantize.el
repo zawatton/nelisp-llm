@@ -475,6 +475,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "q4_0")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q4-0-reference floats)))
+    (when (string= name "q4_1")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-q4-1-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -660,6 +663,58 @@ Decodes implemented scalar and block GGML types to a float vector."
                    (q0 (min 15 (truncate f0)))
                    (q1 (min 15 (truncate f1))))
               (aset result (+ dst 2 j) (logior q0 (ash q1 4))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-q4-1-reference (floats)
+  "Encode FLOATS as Q4_1 blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 32) 20) 0)))
+    (unless (= (% count 32) 0)
+      (error "Q4_1 input length must be a multiple of 32"))
+    (dotimes (block (/ count 32))
+      (let ((src (* block 32)) (dst (* block 20))
+            (minimum most-positive-fixnum) (maximum most-negative-fixnum))
+        (dotimes (j 32)
+          (let ((value (aref floats (+ src j))))
+            (setq minimum (min minimum value) maximum (max maximum value))))
+        (let* ((range (nl-llm-ggml--ieee-to-float
+                       (nl-llm-ggml--float-to-f32-bits (- maximum minimum))
+                       8 23 127))
+               (d-bits (nl-llm-ggml--float-to-f32-bits (/ range 15.0)))
+               (d (nl-llm-ggml--ieee-to-float d-bits 8 23 127))
+               (d-half (nl-llm-ggml--f32-bits-to-half d-bits))
+               (m-bits (nl-llm-ggml--float-to-f32-bits minimum))
+               (m-half (nl-llm-ggml--f32-bits-to-half m-bits))
+               (inverse (if (= d 0.0) 0.0
+                          (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--float-to-f32-bits (/ 1.0 d))
+                           8 23 127))))
+          (aset result dst (logand d-half 255))
+          (aset result (1+ dst) (ash d-half -8))
+          (aset result (+ dst 2) (logand m-half 255))
+          (aset result (+ dst 3) (ash m-half -8))
+          (dotimes (j 16)
+            (let* ((v0 (nl-llm-ggml--ieee-to-float
+                        (nl-llm-ggml--float-to-f32-bits
+                         (* (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits
+                              (- (aref floats (+ src j)) minimum)) 8 23 127)
+                            inverse)) 8 23 127))
+                   (v1 (nl-llm-ggml--ieee-to-float
+                        (nl-llm-ggml--float-to-f32-bits
+                         (* (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits
+                              (- (aref floats (+ src 16 j)) minimum)) 8 23 127)
+                            inverse)) 8 23 127))
+                   (q0 (min 15 (truncate
+                                (nl-llm-ggml--ieee-to-float
+                                 (nl-llm-ggml--float-to-f32-bits (+ v0 0.5))
+                                 8 23 127))))
+                   (q1 (min 15 (truncate
+                                (nl-llm-ggml--ieee-to-float
+                                 (nl-llm-ggml--float-to-f32-bits (+ v1 0.5))
+                                 8 23 127)))))
+              (aset result (+ dst 4 j) (logior q0 (ash q1 4))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
