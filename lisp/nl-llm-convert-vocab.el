@@ -78,6 +78,34 @@ PATH names a merges.txt file.  Return true when it exists, and update VOCAB."
       (setf (nl-llm-convert-special-vocab-merges vocab) (nreverse merges))
       t)))
 
+(defun nl-llm-convert-special-vocab-load-tokenizer-merges (vocab model)
+  "Apply b13726 tokenizer JSON merge handling to MODEL.
+The merge path is active only when VOCAB's `load-merges' field is non-nil."
+  (when (and (nl-llm-convert-special-vocab-load-merges vocab)
+             (not (eq (nl-llm-convert-special-vocab-load-merges vocab) :false)))
+    (let ((merges (gethash "merges" model)))
+      (when (and (listp merges) merges)
+        (let ((first (car merges)))
+          (cond
+           ((stringp first)
+            (setf (nl-llm-convert-special-vocab-merges vocab) merges))
+           ((listp first)
+            (unless
+                (cl-every (lambda (pair)
+                            (and (listp pair) (= (length pair) 2)
+                                 (stringp (car pair)) (stringp (cadr pair))))
+                          merges)
+              (error "Unknown tokenizer merges format"))
+            (setf (nl-llm-convert-special-vocab-merges vocab)
+                  (mapcar (lambda (pair)
+                            (mapconcat (lambda (part)
+                                         (replace-regexp-in-string
+                                          " " (string #x120) part t t))
+                                       pair " "))
+                          merges)))
+           (t (error "Unknown tokenizer merges format")))))))
+  vocab)
+
 (defun nl-llm-convert-special-vocab-parse-normalizer (vocab normalizer)
   "Apply b13726 `SpecialVocab._parse_normalizer' to NORMALIZER."
   (let ((type (gethash "type" normalizer)))

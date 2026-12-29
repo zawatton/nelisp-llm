@@ -25,7 +25,8 @@ repository. The model registration inventory is generated separately in
 * `SpecialVocab._set_special_token`, including Python bool-as-int and range
   behavior, `SpecialVocab._try_load_from_config_json` root / `text_config`
   fallback, recursive tokenizer normalizer / pre-tokenizer metadata parsing,
-  and `merges.txt` header / whitespace / malformed-row handling;
+  `merges.txt` header / whitespace / malformed-row handling, and tokenizer JSON
+  BPE merges in both legacy and pair-list forms;
 * b13726 tensor name mapping data and architecture/block lookup;
 * automatic output file type selection and tensor output type selection,
   including Q8_0 row-shape fallback;
@@ -48,7 +49,8 @@ architecture cases, 1,348
 hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
 safetensors index, order, dtype, shape, and byte-stream cases, 1,148 special
 token ID cases, 1,043 normalizer / pre-tokenizer cases, and 1,038 config token
-loading cases, and 1,033 `merges.txt` parser cases.
+loading cases, 1,033 `merges.txt` parser cases, and 1,044 tokenizer JSON merge
+cases.
 
 ## Not implemented yet
 
