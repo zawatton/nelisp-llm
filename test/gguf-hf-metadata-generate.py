@@ -197,7 +197,7 @@ for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map
 gemma3_text = json.loads((ROOT / "gemma" / "config.json").read_text())
 gemma3_text.update({"model_type": "gemma3", "architectures": ["Gemma3ForCausalLM"], "head_dim": 8,
                     "rope_parameters": {"rope_theta": 1000000.0,
-                                        "rope_theta_swa": 10000.0},
+                                        "sliding_attention": {"rope_theta": 10000.0}},
                     "sliding_window": 16, "sliding_window_pattern": 6,
                     "final_logit_softcapping": 30.0})
 gemma3_config = {"model_type": "gemma3", "architectures": ["Gemma3ForCausalLM"],

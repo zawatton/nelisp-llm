@@ -923,10 +923,14 @@ config families with a SentencePiece tokenizer.model."
                  (member family '("llama" "mistral" "qwen2" "qwen3" "gemma3")))
         (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base")
                                                6 rope-theta)))
-      (when (and (equal family "gemma3") (hash-table-p raw-rope)
-                 (numberp (gethash "rope_theta_swa" raw-rope)))
-        (setq records (nl-llm-gguf-cli--hf-add records "gemma3.rope.freq_base_swa" 6
-                                               (gethash "rope_theta_swa" raw-rope)))))
+      (let ((sliding-rope (and (hash-table-p raw-rope)
+                               (gethash "sliding_attention" raw-rope))))
+        (when (and (hash-table-p sliding-rope)
+                   (numberp (gethash "rope_theta" sliding-rope)))
+          (setq records
+                (nl-llm-gguf-cli--hf-add
+                 records (concat prefix ".rope.freq_base_swa") 6
+                 (gethash "rope_theta" sliding-rope))))))
     (let ((no-rope (gethash "no_rope_layers" config))
           (blocks (gethash "num_hidden_layers" config)))
       (when (and (listp no-rope) no-rope (integerp blocks))
