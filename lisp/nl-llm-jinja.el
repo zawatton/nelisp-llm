@@ -14,6 +14,7 @@
 (defconst nl-llm-jinja--not-handled (make-symbol "nl-llm-jinja-not-handled"))
 (defvar nl-llm-jinja--loop-control nil)
 (defvar nl-llm-jinja--loop-depth 0)
+(defvar nl-llm-jinja--undefined-hint nil)
 
 (defun nl-llm-jinja--find-operator (expression operators &optional direction)
   "Find a top-level operator in EXPRESSION from OPERATORS.
@@ -1026,6 +1027,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter 'safe' for type %s"
                           (nl-llm-jinja--value-type-name value)))))
+  (when (and (member name '("int" "float"))
+             (not (or (numberp value) (stringp value)
+                      (eq value t) (eq value :false))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter '%s' for type %s%s"
+                          name (nl-llm-jinja--value-type-name value)
+                          (if (and (eq value nl-llm-jinja--missing)
+                                   nl-llm-jinja--undefined-hint)
+                              (format " (hint: '%s')"
+                                      nl-llm-jinja--undefined-hint)
+                            "")))))
   (let ((undefined-result
          (and (eq value nl-llm-jinja--missing)
               (nl-llm-jinja--undefined-filter name))))
@@ -2210,7 +2222,12 @@ When CALLER is non-nil, bind it as the macro's caller function."
                (nth 1 expression))))
            t :false)))
     ('filters
-     (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
+     (let* ((source (nth 1 expression))
+            (value (nl-llm-jinja--eval source vars))
+            (nl-llm-jinja--undefined-hint
+             (and (eq value nl-llm-jinja--missing)
+                  (eq (car-safe source) 'var)
+                  (mapconcat #'identity (cdr source) "."))))
        (dolist (filter (nth 2 expression))
          (setq value
                (nl-llm-jinja--filter
