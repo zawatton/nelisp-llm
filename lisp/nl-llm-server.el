@@ -20,6 +20,7 @@
 (defvar nl-llm-server-cors-credentials t "Whether CORS credentials are allowed.")
 (defvar nl-llm-server-cors-methods "GET, POST, DELETE, OPTIONS" "CORS allowed methods.")
 (defvar nl-llm-server-cors-headers "*" "CORS allowed request headers.")
+(defvar nl-llm-server-host "127.0.0.1" "Address on which the HTTP server listens.")
 (defvar nl-llm-server-socket-path nil "Local socket path used by the listener, or nil.")
 (defvar nl-llm-server-connection-timeout 3600
   "Seconds before an idle or incomplete client connection is closed.")
@@ -1565,7 +1566,8 @@ This exercises the save file protocol without pretending to contain KV data."
 (defun nl-llm-server--cors-host-allowed (allowed host)
   "Whether request HOST is valid for ALLOWED CORS origins."
   (let ((host (downcase (or host ""))))
-    (or (string-match-p
+    (or (not (member nl-llm-server-host '("127.0.0.1" "localhost" "::1")))
+        (string-match-p
          "\\`\\(?:localhost\\|127\\(?:\\.[0-9]+\\)\\{1,3\\}\\|0\\.0\\.0\\.0\\|\\[::1\\]\\|\\[::\\]\\)\\(?::[0-9]+\\)?\\'"
          host)
         (and (not (equal allowed "localhost"))
@@ -1685,7 +1687,7 @@ When SOCKET-PATH is non-nil, listen on that local socket instead."
             (make-network-process :name "nl-llm-server" :server t
                                   :service socket-path :family 'local :coding 'binary
                                   :noquery t :filter #'nl-llm-server--filter)
-          (make-network-process :name "nl-llm-server" :server t :host "127.0.0.1"
+          (make-network-process :name "nl-llm-server" :server t :host nl-llm-server-host
                                 :service (or port 8080) :family 'ipv4 :coding 'binary
                                 :noquery t :filter #'nl-llm-server--filter)))
   nl-llm-server-process)

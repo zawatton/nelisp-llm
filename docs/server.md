@@ -15,7 +15,7 @@ llama.cpp server compatibility.
 
 `tools/server.el` accepts `LLM_PORT`, `LLM_SOCKET_PATH`, `LLM_API_KEY`,
 `LLM_PATH_PREFIX`, `LLM_CORS_ORIGINS`, `LLM_CORS_CREDENTIALS`,
-`LLM_CONNECTION_TIMEOUT`,
+`LLM_CONNECTION_TIMEOUT`, `LLM_HOST`,
 `LLM_STATIC_DIRECTORY`, and `LLM_SLOT_SAVE_DIRECTORY`. The entry point loaded
 these settings on Emacs and NeLisp in a port-zero smoke check.
 `--api-prefix /api` health routes match b13726, and an unmatched unprefixed
@@ -229,8 +229,12 @@ origin and DNS-rebinding checks; `localhost` permits only local Host values and
 same-origin requests, and cross-site fetches are blocked except navigation to
 configured static UI files. The reference's nine `test_cors_options` cases
 passed, along with the CORS origin, simple-request, and DNS-rebinding cases up
-to the router-tools implicit-localhost case. That remaining case depends on
-router/tool startup behavior that the deterministic launcher does not model.
+to `test_cors_origins_localhost_allows_same_origin`. The LAN same-origin test
+still returns 403: the reference decides whether the accepted socket's local
+address is loopback, while this implementation currently uses the configured
+bind address. Exact local-interface address inspection is the named failing
+case. The router-tools implicit-localhost case also remains; those router/tool
+startup controls are not modeled by the deterministic launcher.
 
 ## Python server test status
 

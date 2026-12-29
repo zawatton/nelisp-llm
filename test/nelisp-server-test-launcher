@@ -3,6 +3,7 @@ set -eu
 
 test_root=$(cd "$(dirname "$0")/.." && pwd)
 port=8080
+host=127.0.0.1
 api_key=
 cors_origins=
 cors_credentials=
@@ -10,6 +11,10 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         --port)
             port=$2
+            shift 2
+            ;;
+        --host)
+            host=$2
             shift 2
             ;;
         --api-key)
@@ -35,6 +40,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 export LLM_PORT="$port"
+export LLM_HOST="$host"
 if [ -n "$api_key" ]; then
     export LLM_API_KEY="$api_key"
 else
