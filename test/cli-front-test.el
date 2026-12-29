@@ -79,7 +79,7 @@
   (nl-llm-cli-front--check "generation result retained"
                            (equal (plist-get (nl-llm-cli-session-last-generation session)
                                              :stop-reason)
-                                  "eos"))
+                                  "reverse-prompt"))
   (nl-llm-cli-front--check "system prompt rendered first"
                            (and (equal (plist-get (car rendered-history) :role) "system")
                                 (equal (plist-get (cadr rendered-history) :content)
@@ -109,6 +109,31 @@
   (nl-llm-cli-front--check "reasoning visible and color on a tty"
                            (and (string-match-p "secret" shown)
                                 (string-prefix-p "\e[32m" shown))))
+
+(let* ((calls 0)
+       (backend
+       (list :model-info (lambda () '(:name "reverse-test"))
+             :render (lambda (messages)
+                       (mapconcat (lambda (message) (plist-get message :content))
+                                  messages "\n"))
+             :tokenize (lambda (text) (string-to-list text))
+             :detokenize (lambda (ids)
+                           (mapconcat #'char-to-string ids ""))
+             :generate (lambda (_ids _options callback)
+                         (dolist (char (string-to-list "answerSTOPtail"))
+                           (setq calls (1+ calls))
+                           (funcall callback char))
+                         '(:stop-reason "eos"))))
+       result)
+  (let ((session (nl-llm-cli-session-new backend '(:reverse-prompt "STOP"))))
+    (setq result (nl-llm-cli-session-turn session "question"))
+    (nl-llm-cli-front--check "reverse prompt stops generation callback"
+                             (and (equal result "answer")
+                                  (= calls 10)
+                                  (equal (plist-get
+                                          (nl-llm-cli-session-last-generation session)
+                                          :stop-reason)
+                                         "reverse-prompt")))))
 
 (let* ((backend (nl-llm-cli-front--backend))
        (prompt-file (make-temp-file "nl-llm-cli-prompt-"))
@@ -411,4 +436,4 @@
                                        "recovered"))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=34 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=35 failures=%d\n" nl-llm-cli-front--failures))

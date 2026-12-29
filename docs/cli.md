@@ -53,9 +53,10 @@ the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
 chat rendering. A deterministic test backend covers these paths.
 
 Item 2 remains partial. Failing cases are multimodal file commands,
-model-specific reasoning tags, reverse-prompt
-interruption during generation (the current implementation clips after
-generation), session replay formats, and exact tty autodetection on NeLisp.
+model-specific reasoning tags, session replay formats, and exact tty
+autodetection on NeLisp. Reverse-prompt detection now stops the backend token
+callback as soon as the marker completes, including markers spanning token
+boundaries.
 `/read <file>` stages the reference `--- File: <file> ---` block into the next
 user message and reports missing-file errors. `/glob <pattern>` walks regular
 files and stages matching text with `*`, `**`, `?`, and bracket classes; the

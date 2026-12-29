@@ -120,13 +120,28 @@ CALLBACK, when non-nil, receives each generated token id."
                           (list (list :role "user" :content user))))
          (prompt (nl-llm-cli--call backend :render history))
          (prompt-ids (nl-llm-cli--call backend :tokenize prompt))
+         (marker (plist-get options :reverse-prompt))
+         reverse-stop (tail "")
          generated-reversed
          (on-token (lambda (token &rest _metadata)
-                     (if (listp token)
-                         (dolist (id token) (push id generated-reversed))
-                       (push token generated-reversed))
-                     (when callback (funcall callback token))))
-         (generation (nl-llm-cli--call backend :generate prompt-ids options on-token))
+                     (let* ((token-ids (if (listp token) token (list token)))
+                            (piece (nl-llm-cli--call backend :detokenize token-ids))
+                            (window (concat tail piece)))
+                       (dolist (id token-ids) (push id generated-reversed))
+                       (when callback (funcall callback token))
+                       (when (and (stringp marker) (not (string-empty-p marker))
+                                  (string-match-p (regexp-quote marker) window))
+                         (setq reverse-stop t)
+                         (throw 'nl-llm-cli--reverse-stop nil))
+                       (when (and (stringp marker) (> (length marker) 1))
+                         (setq tail (substring window
+                                               (max 0 (- (length window)
+                                                         (1- (length marker))))))))))
+         (generation (catch 'nl-llm-cli--reverse-stop
+                       (nl-llm-cli--call backend :generate
+                                         prompt-ids options on-token)))
+         (generation (or generation
+                         (and reverse-stop '(:stop-reason "reverse-prompt"))))
          (ids (nreverse generated-reversed))
          (raw (nl-llm-cli--call backend :detokenize ids))
          (raw (nl-llm-cli--clip-reverse-prompt
