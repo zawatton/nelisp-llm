@@ -1986,19 +1986,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                  "range" "strftime_now")))))
              ("test"
               (unless (stringp value)
-                (signal
-                 'error
-                 (list (format
-                        "Function %s expected value of type St10shared_ptrIN5jinja14value_string_tEE, got %s"
-                        "''"
-                        (cond ((integerp value) "Integer")
-                              ((floatp value) "Float")
-                              ((eq value :false) "Boolean")
-                              ((eq value t) "Boolean")
-                              ((null value) "None")
-                              ((vectorp value) "Array")
-                              ((hash-table-p value) "Object")
-                              (t "Undefined"))))))
+                (nl-llm-jinja--typed-argument-error
+                 "St10shared_ptrIN5jinja14value_string_tEE" value))
               (member value
                       '("boolean" "callable" "odd" "even" "false"
                         "true" "divisibleby" "string" "integer" "float"
@@ -2013,10 +2002,16 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ("float" (floatp value))
              ("boolean" (memq value '(t :false)))
              ("string" (stringp value))
-             ("lower" (and (stringp value)
-                           (equal value (nl-llm-jinja--ascii-case value nil))))
-             ("upper" (and (stringp value)
-                           (equal value (nl-llm-jinja--ascii-case value t))))
+             ("lower"
+              (unless (stringp value)
+                (nl-llm-jinja--typed-argument-error
+                 "St10shared_ptrIN5jinja14value_string_tEE" value))
+              (equal value (nl-llm-jinja--ascii-case value nil)))
+             ("upper"
+              (unless (stringp value)
+                (nl-llm-jinja--typed-argument-error
+                 "St10shared_ptrIN5jinja14value_string_tEE" value))
+              (equal value (nl-llm-jinja--ascii-case value t)))
              ("mapping" (or (hash-table-p value)
                             (and (consp value) (consp (car value)))))
              ("sequence" (or (stringp value) (vectorp value)
@@ -2029,12 +2024,27 @@ When CALLER is non-nil, bind it as the macro's caller function."
                              (and (listp value) value)))
              ("true" (eq value t))
              ("false" (eq value :false))
-             ("odd" (and (integerp value) (/= (% value 2) 0)))
-             ("even" (and (integerp value) (= (% value 2) 0)))
+             ("odd"
+              (unless (integerp value)
+                (nl-llm-jinja--typed-argument-error
+                 "St10shared_ptrIN5jinja11value_int_tEE" value))
+              (/= (% value 2) 0))
+             ("even"
+              (unless (integerp value)
+                (nl-llm-jinja--typed-argument-error
+                 "St10shared_ptrIN5jinja11value_int_tEE" value))
+              (= (% value 2) 0))
              ("divisibleby"
               (let ((divisor (nl-llm-jinja--eval (nth 3 expression) vars)))
-                (and (integerp value) (integerp divisor) (/= divisor 0)
-                     (= (% value divisor) 0))))
+                (unless (integerp value)
+                  (nl-llm-jinja--typed-argument-error
+                   "St10shared_ptrIN5jinja11value_int_tEE" value))
+                (unless (integerp divisor)
+                  (nl-llm-jinja--typed-argument-error
+                   "St10shared_ptrIN5jinja11value_int_tEE" divisor))
+                (when (= divisor 0)
+                  (error "divisibleby: division by zero"))
+                (or (= divisor -1) (= (% value divisor) 0))))
              ((or "equalto" "sameas")
               (equal value (nl-llm-jinja--eval (nth 3 expression) vars))))
            t :false)))
@@ -2107,6 +2117,26 @@ When CALLER is non-nil, bind it as the macro's caller function."
            (and (stringp value) (string-empty-p value))
            (and (or (listp value) (vectorp value))
                 (= (length value) 0)))))
+
+(defun nl-llm-jinja--value-type-name (value)
+  "Return the b13726 type label for VALUE."
+  (cond ((eq value nl-llm-jinja--missing) "Undefined")
+        ((or (eq value t) (eq value :false)) "Boolean")
+        ((null value) "None")
+        ((integerp value) "Integer")
+        ((floatp value) "Float")
+        ((stringp value) "String")
+        ((hash-table-p value) "Object")
+        ((vectorp value) "Array")
+        ((and (consp value) (consp (car value))) "Object")
+        ((listp value) "Array")
+        (t "Undefined")))
+
+(defun nl-llm-jinja--typed-argument-error (type value)
+  "Signal the reference's type error for expected TYPE and VALUE."
+  (signal 'error
+          (list (format "Function %s expected value of type %s, got %s"
+                        "''" type (nl-llm-jinja--value-type-name value)))))
 
 (defun nl-llm-jinja--bind (vars name value)
   "Return a context like VARS with NAME bound to VALUE."
