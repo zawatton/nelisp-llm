@@ -21,7 +21,9 @@ Python/JSON grammar builders, or invalid-byte propagation into child AST nodes).
 Tool parsing currently recognizes ordinary JSON calls, OpenAI `tool_calls`,
 function-name keys in JSON, Command7 action arrays, `<tool_call>` / `<function=name>` wrappers with
 `<parameter=...>` arguments, Harmony `to=...` headers, `[TOOL_CALLS]` markers,
-DeepSeek DSML `function_calls`/`invoke` blocks, LFM2 bracketed Python-style calls, Python keyword calls, and
+DeepSeek DSML `function_calls`/`invoke` blocks, LFM2 bracketed Python-style calls,
+Kimi K2 `tool_calls_section` wrappers with `functions.name:index` identities,
+Python keyword calls, and
 common think/channel wrappers. JSON arguments are
 decoded when complete. Incomplete marker suffixes are withheld from partial
 content; the test checks every character prefix of a tagged call and verifies
@@ -29,8 +31,9 @@ that concatenated content, reasoning and argument deltas reproduce the final
 parse.
 
 `nl-llm-toolcall-grammar` emits call-forcing GBNF for Command7, tagged, Harmony, Python,
-JSON, `[TOOL_CALLS]`, Qwen3 JSON wrapper, and Qwen3 coder parameter-tag
-formats. With `:tools`, its name rule is limited to declared names; Qwen3 coder
+JSON, `[TOOL_CALLS]`, Qwen3 JSON wrapper, Qwen3 coder parameter-tag,
+DeepSeek DSML invoke, LFM2 list, and Kimi K2 section/call formats. With `:tools`,
+its name rule is limited to declared names; Qwen3 coder
 also limits parameter names from `properties`. The b13726 GBNF validator
 accepted valid samples for these formats and rejected ordinary assistant prose
 for the original five. Parameter schemas are not fully embedded in grammar.
@@ -111,6 +114,10 @@ than writing expected output by hand.
 | 65 | LFM2 parallel bracket list with integer and string arguments | Pass | Match; b13726 fixture checks both calls, arguments, status, and end offset |
 | 66 | LFM2 single and parallel calls streamed at every character prefix | Pass | Match; concatenated deltas reproduce fixture-checked names and argument JSON |
 | 67 | LFM2 nested Python booleans/nulls in dict/list arguments | Pass | Open: b13726 `test-chat.cpp` LFM2 case `set_config(config={"enabled": True, "count": 3})` returns an object; current `nl-llm-toolcall--python-arguments` leaves the nested value as a raw string |
+| 68 | Kimi K2 section with one `functions.name:index` call and JSON object arguments | Pass | Match: reference `common_chat_peg_builder` fixture checks end offset, call name, ID, and arguments |
+| 69 | Kimi K2 section with two calls and distinct numeric suffixes | Pass | Match: reference fixture checks both calls, IDs, and arguments in order |
+| 70 | Kimi K2 output streamed at every character prefix | Pass | Match: section content is withheld until complete; accumulated content and call deltas equal the reference fixture parse |
+| 71 | Kimi K2 partial unclosed reasoning with `{"arg1": ` arguments (`test-chat.cpp`, partial tool call) | Pass | Open: reasoning is extracted and the partial call marker stays out of content, but `:tool-calls` is empty; b13726 maps the call with the raw partial JSON string |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and

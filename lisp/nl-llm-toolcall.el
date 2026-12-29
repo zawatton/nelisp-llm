@@ -25,6 +25,9 @@ when omitted.  The returned parser is immutable and safe to reuse."
   (let ((format (or (plist-get plist :format)
                     (cond ((string-match-p "<|START_ACTION|>" template-text) 'command7)
                           ((string-match-p "｜DSML｜" template-text) 'dsml)
+                          ((and (string-match-p "<|tool_calls_section_begin|>" template-text)
+                                (string-match-p "<|tool_call_begin|>" template-text))
+                           'kimi-k2)
                           ((string-match-p "<|tool_call_start|>" template-text) 'lfm2)
                           ((string-match-p "<parameter=" template-text) 'qwen3-coder)
                           ((string-match-p "<function=" template-text) 'tagged)
@@ -503,6 +506,75 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
             (setq cursor span-end)))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--scan-kimi-k2 (text partial)
+  "Scan b13726 Kimi K2 call sections and streamed calls in TEXT."
+  (let ((section-open "<|tool_calls_section_begin|>")
+        (section-close "<|tool_calls_section_end|>")
+        (call-open "<|tool_call_begin|>")
+        (args-open "<|tool_call_argument_begin|>")
+        (call-close "<|tool_call_end|>")
+        (cursor 0) calls spans)
+    (while (< cursor (length text))
+      (let* ((section-at (string-match (regexp-quote section-open) text cursor))
+             (call-at (string-match (regexp-quote call-open) text cursor))
+             (section-start (and section-at (or (null call-at) (<= section-at call-at))
+                                 section-at))
+             (section-end (and section-start
+                               (string-match (regexp-quote section-close) text
+                                             (+ section-start (length section-open))))))
+        (if (and (null call-at) (null section-at))
+            (setq cursor (length text))
+          (if (and section-start
+                   (or (null call-at)
+                       (and section-end (>= call-at section-end))))
+              (setq cursor (if section-end (+ section-end (length section-close))
+                             (length text)))
+            (let* ((call-start (if (and section-start call-at (< section-start call-at))
+                                   call-at
+                                 (or call-at section-at)))
+                   (section-start (if (and section-start call-at (< section-start call-at))
+                                      section-start nil))
+                   (header-start (+ call-start (length call-open)))
+                   (args-start (string-match (regexp-quote args-open) text header-start))
+                   (header (and args-start (substring text header-start args-start)))
+                   (colon (and header (string-match ":" header)))
+                   (name (and colon (string-prefix-p "functions." header)
+                              (substring header (length "functions.") colon)))
+                   (index (and colon (substring header (1+ colon))))
+                   (valid (and name (not (string-empty-p name)) index
+                               (string-match-p "\\`[0-9]+\\'" index)))
+                   (json-start (and args-start
+                                    (string-match "[{\\[]" text
+                                                  (+ args-start (length args-open)))))
+                   (json-end (and json-start
+                                  (nl-llm-toolcall--find-end
+                                   text json-start (aref text json-start)
+                                   (if (= (aref text json-start) ?{) ?} ?\]))))
+                   (next-call (string-match (regexp-quote call-open) text header-start))
+                   (next-call (and next-call (if section-end
+                                                 (and (< next-call section-end) next-call)
+                                               next-call)))
+                   (bound (or next-call section-end (length text)))
+                   (call-end (and json-end
+                                  (string-match (regexp-quote call-close) text json-end)))
+                   (call-end (and call-end (or (null bound) (< call-end bound)) call-end))
+                   (raw-end (or json-end bound (length text)))
+                   (span-start (or section-start call-start))
+                   (span-end (if section-end (+ section-end (length section-close))
+                               (if call-end (+ call-end (length call-close)) raw-end))))
+              (when (and valid json-start json-end
+                         (or call-end section-end (not partial)))
+                (push (nl-llm-toolcall--call
+                       (concat "functions." name ":" index) name
+                       (nl-llm-toolcall--json-read
+                        (substring text json-start (or json-end raw-end)))) calls)
+                (push (cons span-start span-end) spans))
+              (setq cursor (cond (call-end (+ call-end (length call-close)))
+                                 (json-end json-end)
+                                 (bound bound)
+                                 (t (length text)))))))))
+    (list (nreverse calls) (nreverse spans))))
+
 (defun nl-llm-toolcall--scan-marked-json (text &optional partial)
   "Scan `[TOOL_CALLS]name[ARGS]{...}' style calls in TEXT."
   (let ((i 0) calls spans)
@@ -546,6 +618,8 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                       ('command7 "<|START_ACTION|>")
                       ('dsml "<｜DSML｜function_calls>")
                       ('lfm2 "<|tool_call_start|>")
+                      ('kimi-k2 (concat (regexp-quote "<|tool_calls_section_begin|>")
+                                        "\\|" (regexp-quote "<|tool_call_begin|>")))
                       ('tagged "<\\(?:tool_call>\\|function=[^>]*>\\)")
                       ('harmony "<|assistant[^|]*to=[^|]*")
                       ('python "\\b\\([[:alpha:]_][[:alnum:]_]*\\)[ \t]*(")
@@ -573,6 +647,11 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                                 (nl-llm-toolcall--marked-json-complete-p text end)))
                           ((eq format 'lfm2)
                            (string-match "<|tool_call_end|>" text end))
+                          ((eq format 'kimi-k2)
+                           (if (string-prefix-p "<|tool_calls_section_begin|>"
+                                                (match-string 0 text))
+                               (string-match (regexp-quote "<|tool_calls_section_end|>") text end)
+                             (string-match (regexp-quote "<|tool_call_end|>") text end)))
                           (t (nl-llm-toolcall--find-end text at (aref text at)
                                                        (if (= (aref text at) ?{) ?} ?\]))))))
         (unless close (setq start (if start (min start at) at)))
@@ -588,7 +667,9 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                       "<|END_THINKING|>" "<|START_ACTION|>"
                       "<|channel|>analysis<|message|>"
                       "[TOOL_CALLS]" "[ARGS]" "[CALL_ID]" "<|tool_call_start|>"
-                      "<|tool_call_end|>" "<|START_TEXT|>" "<|END_TEXT|>"))))
+                      "<|tool_call_end|>" "<|tool_calls_section_begin|>"
+                      "<|tool_call_begin|>" "<|tool_call_argument_begin|>"
+                      "<|START_TEXT|>" "<|END_TEXT|>"))))
       (dolist (trigger triggers)
         (let ((limit (min (length trigger) (length text))) (n 1) found)
           (while (and (<= n limit) (null found))
@@ -670,6 +751,7 @@ markers remain in content until their call can be parsed."
                          (nl-llm-toolcall--scan-command7 text partial))
                         ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'lfm2) (nl-llm-toolcall--scan-lfm2 text partial))
+                        ((eq format 'kimi-k2) (nl-llm-toolcall--scan-kimi-k2 text partial))
                         ((eq format 'python) (nl-llm-toolcall--scan-python text partial))
                         ((eq format 'marked-json) (nl-llm-toolcall--scan-marked-json text partial))
                         (t (let ((json (nl-llm-toolcall--scan-json text))
@@ -710,7 +792,10 @@ markers remain in content until their call can be parsed."
          (raw-spans (mapcar #'cdr call-spans))
          (pending (and partial (not (memq tool-choice '(:none none)))
                        (nl-llm-toolcall--pending-start text format)))
-         (spans (if pending (append raw-spans (list (cons pending (length text)))) raw-spans))
+         (spans (if pending
+                    (sort (cons (cons pending (length text)) raw-spans)
+                          (lambda (a b) (< (car a) (car b))))
+                  raw-spans))
          (without-tools (nl-llm-toolcall--remove-spans text spans))
          (without-tools (if (eq format 'command7)
                             (replace-regexp-in-string
@@ -733,6 +818,7 @@ markers remain in content until their call can be parsed."
     ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
     ('dsml '("<｜DSML｜function_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
     ('lfm2 '("<|tool_call_start|>" "<|tool_call_end|>"))
+    ('kimi-k2 '("<|tool_call_begin|>"))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
@@ -810,6 +896,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('lfm2 (concat (funcall quote "<|tool_call_start|>")
                                 " lfm2-list "
                                 (funcall quote "<|tool_call_end|>")))
+                 ('kimi-k2 (concat (funcall quote "<|tool_calls_section_begin|>")
+                                   "? kimi-call+ "
+                                   (funcall quote "<|tool_calls_section_end|>") "?"))
                  ('python (concat "name " (funcall quote "(") " py-args "
                                   (funcall quote ")")))
                  ('json (concat (funcall quote "{\"name\":") (funcall quote "\"")
@@ -832,7 +921,13 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                    (funcall quote "\">") " json-value "
                    (funcall quote "</｜DSML｜parameter>") "\n"
                    "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
-                (if (eq format 'lfm2)
+                (if (eq format 'kimi-k2)
+                    (concat
+                     "kimi-call ::= " (funcall quote "<|tool_call_begin|>functions.")
+                     " name " (funcall quote ":") " [0-9]+ "
+                     (funcall quote "<|tool_call_argument_begin|>") " object "
+                     (funcall quote "<|tool_call_end|>") "?\n")
+                  (if (eq format 'lfm2)
                     (concat "lfm2-list ::= " (funcall quote "[") " ws lfm2-call"
                             " (ws " (funcall quote ",") " ws lfm2-call)* ws "
                             (funcall quote "]") "\n"
@@ -858,7 +953,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                             (funcall quote ">") " json-value "
                             (funcall quote "</parameter>") "\nparameter-name ::= "
                             (mapconcat quote parameter-names " | ") "\n")
-                    "arguments ::= object\n"))))))
+                    "arguments ::= object\n")))))))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)

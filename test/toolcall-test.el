@@ -306,6 +306,56 @@
                       (mapconcat (lambda (call)
                                    (json-serialize (plist-get call :arguments)))
                                  calls ";"))))))
+    (let ((kimi (nl-llm-toolcall-parser
+                 "<|tool_calls_section_begin|><|tool_call_begin|>" nil))
+          (rows (with-temp-buffer
+                  (insert-file-contents "test/fixtures/llama-b13726-kimi-k2.tsv")
+                  (split-string (buffer-string) "\n" t))))
+      (dolist (line rows)
+        (let* ((expected (split-string line "\t"))
+               (parsed (nl-llm-toolcall-parse kimi (car expected) nil))
+               (calls (plist-get parsed :tool-calls))
+               (expected-args
+                (mapconcat
+                 (lambda (raw)
+                   (json-serialize (json-parse-string raw)))
+                 (split-string (nth 5 expected) ";" t) ";")))
+          (nl-llm-toolcall-test-check
+           (if (= (length calls) 1) "Kimi K2 call and embedded function ID"
+             "Kimi K2 parallel calls and IDs")
+           (and (eq (nl-llm-toolcall-parser-format kimi) 'kimi-k2)
+                (equal "success" (nth 1 expected))
+                (= (string-bytes (car expected))
+                   (string-to-number (nth 2 expected)))
+                (equal (nth 3 expected)
+                       (mapconcat (lambda (call) (plist-get call :name)) calls ","))
+                (equal (nth 4 expected)
+                       (mapconcat (lambda (call) (plist-get call :id)) calls ";"))
+                (equal expected-args
+                       (mapconcat (lambda (call)
+                                    (json-serialize (plist-get call :arguments)))
+                                  calls ";")))))))
+    (let* ((kimi (nl-llm-toolcall-parser
+                  "<|tool_calls_section_begin|><|tool_call_begin|>" nil))
+           (text (concat "Hello"
+                         "<|tool_call_begin|>functions.special_function:0"
+                         "<|tool_call_argument_begin|>{\"arg1\": 1}"))
+           (parsed (nl-llm-toolcall-parse kimi text nil))
+           (call (car (plist-get parsed :tool-calls))))
+      (nl-llm-toolcall-test-check "Kimi K2 optional section and call end markers"
+        (and (equal (plist-get parsed :content) "Hello")
+             (equal (plist-get call :id) "functions.special_function:0")
+             (equal (plist-get call :arguments) '(:arg1 1)))))
+    (let* ((kimi (nl-llm-toolcall-parser
+                  "<|tool_calls_section_begin|><|tool_call_begin|>" nil))
+           (text (concat "<think>unfinished thought"
+                         "<|tool_call_begin|>functions.special_function:0"
+                         "<|tool_call_argument_begin|>{\"arg1\": "))
+           (parsed (nl-llm-toolcall-parse kimi text t)))
+      (nl-llm-toolcall-test-check "Kimi K2 partial unclosed reasoning and JSON"
+        (and (equal (plist-get parsed :content) "")
+             (equal (plist-get parsed :reasoning) "unfinished thought")
+             (null (plist-get parsed :tool-calls)))))
     (let* ((rows (with-temp-buffer
                    (insert-file-contents "test/fixtures/llama-b13726-dsml.tsv")
                    (split-string (buffer-string) "\n" t)))
@@ -471,7 +521,7 @@
            (and (string-match-p "^root ::= " grammar)
                 (string-match-p "name ::= \\\"lookup\\\"" grammar)
                 (nl-llm-toolcall-trigger-words parser))))
-       '(tagged harmony qwen3 qwen3-coder python lfm2 json marked-json command7)))
+       '(tagged harmony qwen3 qwen3-coder python lfm2 kimi-k2 json marked-json command7)))
     (let* ((tool-spec '((:type "function" :function
                         (:name "weather" :parameters
                          (:type "object" :properties
@@ -636,6 +686,13 @@
                                     (car (with-temp-buffer
                                            (insert-file-contents "test/fixtures/llama-b13726-dsml.tsv")
                                            (split-string (buffer-string) "\n" t)))
+                                    "\t")))
+                        (cons (nl-llm-toolcall-parser
+                               "<|tool_calls_section_begin|><|tool_call_begin|>" nil)
+                              (car (split-string
+                                    (nth 1 (with-temp-buffer
+                                             (insert-file-contents "test/fixtures/llama-b13726-kimi-k2.tsv")
+                                             (split-string (buffer-string) "\n" t)))
                                     "\t")))
                         (cons parser "<think>think</think>reply")))
       (let* ((text (cdr case)) (p (car case))

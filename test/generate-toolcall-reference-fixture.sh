@@ -17,7 +17,9 @@ reasoning=$(mktemp)
 reasoning_oracle=$(mktemp)
 lfm2=$(mktemp)
 lfm2_oracle=$(mktemp)
-trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$random.json"' EXIT
+kimi=$(mktemp)
+kimi_oracle=$(mktemp)
+trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$random.json"' EXIT
 "$ref" >"$out"
 grep -q '^failures *: 0$' "$out"
 # The reference test prints wall-clock benchmark numbers; normalize only those
@@ -83,6 +85,17 @@ c++ -std=c++17 -O2 \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$lfm2_oracle"
 "$lfm2_oracle" >"$lfm2"
 test "$(wc -l < "$lfm2")" -eq 2
+c++ -std=c++17 -O2 \
+  -I/tmp/llama-ref/src/common \
+  -I/tmp/llama-ref/src/vendor/nlohmann/.. \
+  -I/tmp/llama-ref/src/src/../include \
+  -I/tmp/llama-ref/src/ggml/src/../include \
+  test/reference-kimi-k2.cpp \
+  -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
+  /tmp/llama-ref/build/common/libllama-common-base.a \
+  -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$kimi_oracle"
+"$kimi_oracle" >"$kimi"
+test "$(wc -l < "$kimi")" -eq 2
 mkdir -p test/fixtures
 cp "$out" test/fixtures/llama-b13726-chat-peg.txt
 cp "$auto" test/fixtures/llama-b13726-chat-auto-parser.txt
@@ -93,5 +106,6 @@ cp "$random.json" test/fixtures/llama-b13726-peg-json.tsv
 cp "$dsml" test/fixtures/llama-b13726-dsml.tsv
 cp "$reasoning" test/fixtures/llama-b13726-reasoning.tsv
 cp "$lfm2" test/fixtures/llama-b13726-lfm2.tsv
+cp "$kimi" test/fixtures/llama-b13726-kimi-k2.tsv
 head -1 "$random"
 wc -c test/fixtures/llama-b13726-chat-*.txt
