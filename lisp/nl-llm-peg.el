@@ -280,23 +280,27 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
         (match (string-match "\\`[ \t\n\r\f\v]*\\([+-]?\\)\\([0-9]+\\)"
                              token)))
     (unless match
-      (error "Cannot resolve $ref %s, %s is out of range" reference token))
+      (error "JSON schema error at #: cannot resolve $ref %s, %s is out of range"
+             reference token))
     (let* ((negative (equal (match-string 1 token) "-"))
            (magnitude (string-to-number (match-string 2 token))))
       (when (> magnitude maximum-unsigned-long-long)
-        (error "Cannot resolve $ref %s, %s is out of range" reference token))
+        (error "JSON schema error at #: cannot resolve $ref %s, %s is out of range"
+               reference token))
       (let ((index (if negative
                        (mod (- magnitude) (1+ maximum-unsigned-long-long))
                      magnitude)))
         (when (>= index length)
-          (error "Cannot resolve $ref %s, %s is out of range" reference token))
+          (error "JSON schema error at #: cannot resolve $ref %s, %s is out of range"
+                 reference token))
         index))))
 
 (defun nl-llm-peg--grammar-schema-ref-target (root reference)
   "Resolve local JSON Pointer REFERENCE from ROOT, like b13726."
-  (unless (stringp reference) (error "$ref must be a string"))
+  (unless (stringp reference)
+    (error "JSON schema error at #: $ref must be a string"))
   (unless (string-prefix-p "#/" reference)
-    (error "Unsupported $ref %s, only references into the same document are supported"
+    (error "JSON schema error at #: unsupported $ref %s, only references into the same document are supported"
            reference))
   (let ((target root))
     (dolist (token (cdr (split-string (substring reference 1) "/" nil)))
@@ -304,18 +308,21 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
        ((and (listp target) (keywordp (car target)))
         (let ((key (intern (concat ":" token))))
           (unless (plist-member target key)
-            (error "Cannot resolve $ref %s, %s not found" reference token))
+            (error "JSON schema error at #: cannot resolve $ref %s, %s not found"
+                   reference token))
           (setq target (plist-get target key))))
        ((or (listp target) (vectorp target))
         (let ((index (nl-llm-peg--grammar-schema-ref-index
                       token (length target) reference)))
           (setq target (if (vectorp target) (aref target index) (nth index target)))))
-       (t (error "Cannot resolve $ref %s, %s not found" reference token))))
+       (t (error "JSON schema error at #: cannot resolve $ref %s, %s not found"
+                 reference token))))
     target))
 
 (defun nl-llm-peg--grammar-schema-ref (child root reference)
   "Return a grammar rule for local schema REFERENCE from ROOT."
-  (unless (stringp reference) (error "$ref must be a string"))
+  (unless (stringp reference)
+    (error "JSON schema error at #: $ref must be a string"))
   (let* ((fragment (if (string-match "#" reference)
                        (substring reference (1+ (string-match "#" reference)))
                      reference))
