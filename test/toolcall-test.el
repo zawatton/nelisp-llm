@@ -1946,7 +1946,9 @@
         (and (string-match-p (regexp-quote "root ::= ( name ") grammar)
              (string-match-p (regexp-quote "object )+") grammar)
              (string-match-p (regexp-quote "name ::= \"special_function\"") grammar)
-             (not (string-match-p ">>>" (car (split-string grammar "\n")))))))
+             (not (string-match-p ">>>" (car (split-string grammar "\n"))))))
+      (nl-llm-toolcall-test-check "Functionary reference trigger strings"
+        (equal '(">>>all" ">>>") (nl-llm-toolcall-trigger-words functionary))))
     (let* ((template ">>>all >>>${recipient}")
            (required (nl-llm-toolcall-parser
                       template '(:tools ((:name "lookup") (:name "search"))
