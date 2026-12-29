@@ -31,7 +31,8 @@ static std::string relevant_rules(const std::string & grammar) {
         const size_t end = grammar.find('\n', start);
         const std::string line = grammar.substr(start, end == std::string::npos ? end : end - start);
         if (line.rfind("root ::= ", 0) == 0 ||
-            line.rfind("schema-wrapper", 0) == 0) {
+            line.rfind("schema-wrapper", 0) == 0 ||
+            line.rfind("ref", 0) == 0) {
             result += line + "\n";
         }
         if (end == std::string::npos) break;
@@ -51,8 +52,8 @@ int main() {
     };
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
-        for (int index = 0; index < 30; index++) {
-            const int shape = (index + static_cast<int>(rng() % 21)) % 21;
+        for (int index = 0; index < 28; index++) {
+            const int shape = (index + static_cast<int>(rng() % 23)) % 23;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -147,6 +148,16 @@ int main() {
                 case 19:
                     schema_text = "{\"type\":\"object\",\"properties\":{\"n" +
                                   std::to_string(value) + "\":{\"type\":\"boolean\"}},\"additionalProperties\":{\"type\":\"integer\",\"minimum\":-3,\"maximum\":7}}";
+                    break;
+                case 20:
+                    schema_text = "{\"$defs\":{\"N\":{\"type\":\"integer\",\"minimum\":-" +
+                                  std::to_string(value % 8) + ",\"maximum\":" +
+                                  std::to_string(value % 11 + 2) + "}},\"$ref\":\"#/$defs/N\"}";
+                    break;
+                case 21:
+                    schema_text = "{\"$defs\":{\"Choice\":{\"enum\":[\"x" +
+                                  std::to_string(value) + "\",\"y" +
+                                  std::to_string(value + 1) + "\"]}},\"type\":\"object\",\"properties\":{\"choice\":{\"$ref\":\"#/$defs/Choice\"}}}";
                     break;
                 default:
                     schema_text = "{\"allOf\":[{\"const\":\"merged" + std::to_string(value) + "\"}]}";

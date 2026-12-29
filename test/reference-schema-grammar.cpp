@@ -62,6 +62,9 @@ int main() {
         {"object-additional-schema", R"({"type":"object","properties":{"name":{"type":"string"},"flag":{"type":"boolean"}},"additionalProperties":{"type":"integer"}})"},
         {"object-additional-empty", R"({"type":"object","additionalProperties":true})"},
         {"object-additional-false", R"({"type":"object","properties":{"name":{"type":"string"}},"additionalProperties":false})"},
+        {"ref-primitive", R"({"$defs":{"Slug":{"type":"string","minLength":1,"maxLength":4}},"$ref":"#/$defs/Slug"})"},
+        {"ref-recursive-object", R"({"$defs":{"Node":{"type":"object","required":["value"],"properties":{"value":{"type":"integer"},"next":{"anyOf":[{"$ref":"#/$defs/Node"},{"type":"null"}]}}}},"$ref":"#/$defs/Node"})"},
+        {"ref-array-index", R"({"$defs":[{"type":"integer","minimum":2,"maximum":5}],"type":"object","properties":{"count":{"$ref":"#/$defs/0"}}})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);

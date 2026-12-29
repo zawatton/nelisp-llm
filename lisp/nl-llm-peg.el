@@ -24,6 +24,7 @@ This may be an alist or hash table and is consulted by `nl-llm-peg-token'.")
 (defvar nl-llm-peg--grammar-definitions nil)
 (defvar nl-llm-peg--grammar-seen nil)
 (defvar nl-llm-peg--grammar-triggers nil)
+(defvar nl-llm-peg--grammar-ref-active nil)
 
 (defun nl-llm-peg--normalize-utf8 (text partial)
   "Return decoded TEXT and invalid byte runs, withholding a partial tail.
@@ -264,13 +265,60 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
   "Match string content up to DELIMITER with JSON-style backslash escapes."
   (nl-llm-peg--parser 'string-content delimiter))
 (defun nl-llm-peg-json () "Match one JSON value." (nl-llm-peg--parser 'json nil))
-(defun nl-llm-peg-schema (parser name schema &optional raw)
+(defun nl-llm-peg-schema (parser name schema &optional raw root-schema)
   "Wrap PARSER with schema metadata NAME and SCHEMA.
 RAW records the reference builder's raw mode. Parsing delegates to PARSER,
 as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
   (unless (nl-llm-peg-parser-p parser)
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
-  (nl-llm-peg--parser 'schema (list parser name schema raw)))
+  (nl-llm-peg--parser 'schema (list parser name schema raw
+                                    (or root-schema schema))))
+
+(defun nl-llm-peg--grammar-schema-ref-target (root reference)
+  "Resolve local JSON Pointer REFERENCE from ROOT, like b13726."
+  (unless (stringp reference) (error "$ref must be a string"))
+  (unless (string-prefix-p "#" reference)
+    (error "Unsupported $ref %s, only references into the same document are supported"
+           reference))
+  (let ((target root))
+    (dolist (token (split-string (substring reference 1) "/" t))
+      (cond
+       ((and (listp target) (keywordp (car target)))
+        (let ((key (intern (concat ":" token))))
+          (unless (plist-member target key)
+            (error "Cannot resolve $ref %s, %s not found" reference token))
+          (setq target (plist-get target key))))
+       ((or (listp target) (vectorp target))
+        (unless (string-match-p "\\`[0-9]+\\'" token)
+          (error "Cannot resolve $ref %s, %s is out of range" reference token))
+        (let ((index (string-to-number token))
+              (length (if (vectorp target) (length target) (length target))))
+          (when (>= index length)
+            (error "Cannot resolve $ref %s, %s is out of range" reference token))
+          (setq target (if (vectorp target) (aref target index) (nth index target)))))
+       (t (error "Cannot resolve $ref %s, %s not found" reference token))))
+    target))
+
+(defun nl-llm-peg--grammar-schema-ref (child root reference)
+  "Return a grammar rule for local schema REFERENCE from ROOT."
+  (unless (stringp reference) (error "$ref must be a string"))
+  (let* ((fragment (if (string-match "#" reference)
+                       (substring reference (1+ (string-match "#" reference)))
+                     reference))
+         (name (concat "ref" (nl-llm-peg--grammar-rule-name fragment))))
+    (unless (member name nl-llm-peg--grammar-ref-active)
+      (unless (member name nl-llm-peg--grammar-seen)
+        (let* ((target (nl-llm-peg--grammar-schema-ref-target root reference))
+               (nl-llm-peg--grammar-ref-active
+                (cons name nl-llm-peg--grammar-ref-active))
+               (expression
+                (nl-llm-peg--grammar-expression
+                 (nl-llm-peg-schema child name target nil root))))
+          (unless (member name nl-llm-peg--grammar-seen)
+            (push name nl-llm-peg--grammar-seen)
+            (push (cons name (cons :raw expression))
+                  nl-llm-peg--grammar-definitions)))))
+    name))
 (defun nl-llm-peg--python-rules ()
   "Build and return b13726's recursive Python value rule references."
   (let* ((value (nl-llm-peg-rule-ref "python-value"))
@@ -423,7 +471,7 @@ Return the rule name."
         (push (cons name (cons :raw body)) nl-llm-peg--grammar-definitions))
       name)))
 
-(defun nl-llm-peg--grammar-schema-object (child name schema)
+(defun nl-llm-peg--grammar-schema-object (child name schema root-schema)
   "Build a JSON object rule for schema NAME using CHILD and SCHEMA."
   (cl-block nl-llm-peg--grammar-schema-object
    (let* ((properties (plist-get schema :properties))
@@ -448,7 +496,7 @@ Return the rule name."
     (dolist (pair pairs)
       (let* ((key (car pair))
              (value-name (nl-llm-peg--grammar-rule-name (concat name "-" key)))
-             (value-parser (nl-llm-peg-schema child value-name (cdr pair)))
+             (value-parser (nl-llm-peg-schema child value-name (cdr pair) nil root-schema))
              (value-rule (nl-llm-peg--grammar-expression value-parser))
              (kv-name (concat value-name "-kv"))
              (kv-expression
@@ -467,7 +515,8 @@ Return the rule name."
               (if (eq additional t)
                   (nl-llm-peg--grammar-schema-add-primitive "value")
                 (nl-llm-peg--grammar-expression
-                 (nl-llm-peg-schema child (concat sub-name "-value") additional))))
+                 (nl-llm-peg-schema child (concat sub-name "-value") additional
+                                    nil root-schema))))
              (key-name
               (if pairs
                   (nl-llm-peg--grammar-schema-not-strings
@@ -705,7 +754,7 @@ Return the rule name."
                 nl-llm-peg--grammar-definitions)))
       (caar (last rules)))))
 
-(defun nl-llm-peg--grammar-schema-array (child name schema)
+(defun nl-llm-peg--grammar-schema-array (child name schema root-schema)
   "Build an array schema rule NAME from CHILD and SCHEMA."
   (let* ((items (if (plist-member schema :items)
                     (plist-get schema :items)
@@ -720,7 +769,8 @@ Return the rule name."
                           do (push
                               (nl-llm-peg--grammar-expression
                                (nl-llm-peg-schema
-                                child (format "%s-tuple-%d" name index) item))
+                                child (format "%s-tuple-%d" name index) item
+                                nil root-schema))
                               result))
                  result)))
           (concat "\"[\" space "
@@ -728,7 +778,7 @@ Return the rule name."
                   " space \"]\""))
       (let* ((item-name (concat name "-item"))
              (item-rule (nl-llm-peg--grammar-expression
-                         (nl-llm-peg-schema child item-name items)))
+                         (nl-llm-peg-schema child item-name items nil root-schema)))
              (minimum (or (plist-get schema :minItems) 0))
              (maximum (or (plist-get schema :maxItems) -1)))
         (concat "\"[\" space "
@@ -832,6 +882,9 @@ Return the rule name."
        (let* ((child (nl-llm-peg--grammar-expression (car args)))
               (name (nl-llm-peg--grammar-rule-name (cadr args)))
               (schema (nth 2 args))
+              (root-schema (or (nth 4 args) schema))
+              (ref-present (plist-member schema :$ref))
+              (reference (plist-get schema :$ref))
               (alternatives
                (and (not (plist-member schema :properties))
                     (or (and (plist-member schema :oneOf)
@@ -949,6 +1002,9 @@ Return the rule name."
                     type))
               (expression
                (cond
+                (ref-present
+                 (nl-llm-peg--grammar-schema-ref
+                  (car args) root-schema reference))
                 (alternatives
                  (let (branch-names)
                    (cl-loop for branch in (reverse alternatives)
@@ -956,12 +1012,13 @@ Return the rule name."
                             do (push
                                 (nl-llm-peg--grammar-expression
                                  (nl-llm-peg-schema
-                                  (car args) (format "%s-%d" (cadr args) index) branch))
+                                  (car args) (format "%s-%d" (cadr args) index) branch
+                                  nil root-schema))
                                 branch-names))
                    (mapconcat #'identity branch-names " | ")))
                 (all-of-objects
                  (nl-llm-peg--grammar-schema-object
-                  (car args) name merged-all-of-object))
+                  (car args) name merged-all-of-object root-schema))
                 ((and all-of-enums merged-all-of-enum)
                  (concat "(" (mapconcat
                                (lambda (value)
@@ -973,7 +1030,8 @@ Return the rule name."
                   merged-integer-minimum merged-integer-maximum))
                 (single-all-of
                  (nl-llm-peg--grammar-expression
-                  (nl-llm-peg-schema (car args) name (car all-of))))
+                  (nl-llm-peg-schema (car args) name (car all-of)
+                                     nil root-schema)))
                 (constant
                  (nl-llm-peg--grammar-quote (json-serialize (plist-get schema :const))))
                 (enum-present
@@ -989,9 +1047,11 @@ Return the rule name."
                            nl-llm-peg--grammar-definitions)))
                  (mapconcat #'identity type-list " | "))
                 (object-schema
-                 (nl-llm-peg--grammar-schema-object (car args) name schema))
+                 (nl-llm-peg--grammar-schema-object
+                  (car args) name schema root-schema))
                 (array-schema
-                 (nl-llm-peg--grammar-schema-array (car args) name schema))
+                 (nl-llm-peg--grammar-schema-array
+                  (car args) name schema root-schema))
                 (string-bounds
                  (unless (member "char" nl-llm-peg--grammar-seen)
                    (push "char" nl-llm-peg--grammar-seen)
@@ -1060,7 +1120,7 @@ Return the rule name."
                (and all-of-enums merged-all-of-enum)
                all-of-integers
                constant enum-present type-list string-bounds integer-bounds
-               format-expression
+               format-expression ref-present
                object-schema array-schema)
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)
@@ -1378,6 +1438,7 @@ plain GBNF cannot preserve that PEG behavior. LAZY uses trigger rules as root."
   (let* ((nl-llm-peg--grammar-definitions nil)
          (nl-llm-peg--grammar-seen nil)
          (nl-llm-peg--grammar-triggers nil)
+         (nl-llm-peg--grammar-ref-active nil)
          (root (nl-llm-peg--grammar-expression parser))
          (rules nil))
     (when (and lazy nl-llm-peg--grammar-triggers)
