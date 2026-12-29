@@ -38,6 +38,36 @@
         (push hash tokens)))
     (nreverse tokens)))
 
+(defun nl-llm-server-test--slot-action (action id filename directory)
+  "Run ACTION for the deterministic empty-cache test slot.
+This exercises the save file protocol without pretending to contain KV data."
+  (let ((path (and filename (expand-file-name filename directory)))
+        (empty-state (apply #'unibyte-string
+                            '(113 115 103 103 4 0 0 0 4 0 0 0 255 255 255 255
+                              1 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0))))
+    (cond
+     ((equal action "save")
+      (make-directory directory t)
+      (with-temp-buffer
+        (set-buffer-multibyte nil)
+        (insert empty-state)
+        (let ((coding-system-for-write 'no-conversion))
+          (write-region (point-min) (point-max) path nil 'silent)))
+      (list 200 (list :id_slot id :filename filename :n_saved 0 :n_written 36
+                      :timings (list :save_ms 0.0)) nil))
+     ((equal action "restore")
+      (if (and (file-readable-p path)
+               (= (nth 7 (file-attributes path)) 36))
+          (list 200 (list :id_slot id :filename filename :n_restored 0 :n_read 36
+                          :timings (list :restore_ms 0.0)) nil)
+        (list 400 (list :error (list :code 400
+                                     :message (concat "Unable to restore slot: "
+                                                      "No available space in KV cache or "
+                                                      "invalid slot save file")
+                                     :type "invalid_request_error")) nil)))
+     ((equal action "erase")
+      (list 200 (list :id_slot id :n_erased 0) nil)))))
+
 (defun nl-llm-server-test-backend (&optional created props)
   "Return a deterministic backend suitable for protocol tests."
   (let ((created (or created (floor (float-time)))))
@@ -61,7 +91,8 @@
                       (list :stop-reason (if ids "stop" "limit")
                             :prompt-n 0 :predicted-n (length ids)
                             :prompt-ms 0.0 :predicted-ms 0.0)))
-          :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
+        :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
+        :slot-action #'nl-llm-server-test--slot-action
           :props (and props (lambda () props)))))
 
 (defun nl-llm-server--json (object)
@@ -417,8 +448,8 @@
           (list 400 (cdr (nl-llm-server--error
                           400 "Invalid filename" 400 "invalid_request_error")) nil))
          (slot-action
-          (list 200 (funcall slot-action action slot filename
-                             nl-llm-server-slot-save-directory) nil))
+          (funcall slot-action action slot filename
+                   nl-llm-server-slot-save-directory))
          (t (list 501 (cdr (nl-llm-server--error
                             501 "This backend does not implement slot actions"
                             501 "not_supported_error")) nil)))))

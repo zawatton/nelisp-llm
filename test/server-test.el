@@ -270,6 +270,27 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
+(ert-deftest nl-llm-server-test-slot-empty-cache-actions ()
+  (let* ((directory (make-temp-file "nl-llm-slot-test-" t))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-slot-save-directory directory)
+         (headers '(("Authorization" . "Bearer fixture-key")))
+         (saved nil) (restored nil) (erased nil))
+    (unwind-protect
+        (progn
+          (setq saved (nl-llm-server--route "POST" "/slots/0?action=save"
+                                            '(:filename "empty.bin") headers)
+                restored (nl-llm-server--route "POST" "/slots/0?action=restore"
+                                               '(:filename "empty.bin") headers)
+                erased (nl-llm-server--route "POST" "/slots/0?action=erase" nil headers))
+          (should (= (car saved) 200))
+          (should (= (plist-get (cadr saved) :n_written) 36))
+          (should (= (car restored) 200))
+          (should (= (plist-get (cadr restored) :n_read) 36))
+          (should (= (car erased) 200))
+          (should (= (plist-get (cadr erased) :n_erased) 0)))
+      (delete-directory directory t))))
+
 (ert-deftest nl-llm-server-reference-idle-slots-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-slots-idle.json"
                                          nl-llm-server-test--directory))

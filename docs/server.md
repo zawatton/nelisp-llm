@@ -102,6 +102,12 @@ throughput, large bodies, or a 150,000-entry production vocabulary. Production
 token lookup has not been implemented or timed.
 
 The idle slot fixture matches the reference four-slot response exactly.
+With `--slot-save-path`, b13726 saves an empty slot with `n_saved: 0` and a
+36-byte file, restores it with `n_restored: 0`, and erases it with
+`n_erased: 0`. The deterministic backend now round-trips that empty state and
+the test confirms the file size and counts. Its save/restore timings are fixed
+at zero; reference timings are measured and therefore differ. Real KV cache
+serialization still belongs in the model backend callback.
 
 The local socket listener was exercised with one complete `/health` request on
 both runtimes; the socket path is removed by `nl-llm-server-stop`.
@@ -129,9 +135,9 @@ hand-picked tokenizer option cases, and 1,000 seeded tokenizer cases above.
   Python server tests with the deterministic backend where applicable.
 - Implement OpenAI and Anthropic SSE byte-for-byte, `Last-Event-ID` resume,
   stop sequences, `n`, logprobs, and correct usage/timings.
-- Complete valid slot save/restore/erase through a backend `:slot-action`
-  callback. Query parsing, slot ID checks, action checks, and safe filename
-  checks now match b13726; valid actions still fail when that callback is absent.
+- Implement real KV cache serialization in the model backend's `:slot-action`
+  callback. The deterministic callback covers empty slots; query parsing, slot
+  ID checks, action checks, and safe filename checks match b13726.
 - Implement LoRA adapter state, router presets, and load/unload using backend
   hooks.
 - Extend the random differential suite to remaining endpoints. The 80-row
