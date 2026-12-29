@@ -37,23 +37,30 @@ iterations. The measured results were:
 {"scenario":"json-object-key","pieces":150000,"varied":true,"iterations":3,"emacs_milliseconds_per_token":148.996,"nelisp_milliseconds_per_token":165.301}
 ```
 
-The schema converter matches all 80 cases in the b13726 schema test file,
-including expected failures. The fixture generator extracts all reference test
-inputs and stores exact output (or expected error); it passes strictly through
-`test/schema-test.el` on both Emacs and the standalone NeLisp runtime.
+The schema converter matches all 81 stored cases from the b13726 schema
+reference suite, including expected failures. The fixture generator extracts
+all reference test inputs and adds an escaped closing-bracket regression. This
+regression exercises the b13726 class scan rule: a backslash is copied together
+with its following character, so `]` in the regex class `^[^\\\]\"]+$` does
+not close the class. Both runtimes emit the exact reference fixture output and
+pass `test/schema-test.el`.
 The eight `.gbnf` files shipped by llama.cpp b13726 are captured by
 `test/gen-grammar-files-fixture.py` and pass `test/grammar-files-test.el` on
 both runtimes.
 
-The broad random run used `test/fuzz-grammar.py` with 20 seeds and 1,500 rounds
-per seed. It generated 120,000 grammar rows and 30,000 schema rows. Grammar
-totals were 119,993 compared, one different, and seven reference-unavailable;
-schema totals were 30,000 compared, zero different, and zero reference-
-unavailable. The sole difference is seed 12 row 3467: the reference emits
-`1/0/0`, while Emacs exceeds the 30 second row timeout. An isolated Emacs run
-also exceeded 180 seconds. The reference does not return rows 3465–3466 within
-15 seconds, seed 13 rows 2704–2707 reproducibly exit with SIGABRT, and seed 19
-row 2187 exceeds the 15 second isolated-row timeout.
+The previous random schema comparison showed zero differences because its
+`test/fuzz-grammar.py` pattern choices did not include an escaped `]` inside a
+character class. It was a changed generator, not a locale or stale bytecode
+issue; there were no `.elc` files in `lisp/`. The pattern is now included in
+the broad generator. With 20 Emacs seeds and 1,500 rounds per seed, schema has
+30,000 compared rows, zero differences, and zero reference-aborted rows.
+Grammar has 119,995 compared rows, three Emacs timeouts, and five
+reference-unavailable rows. The three runtime timeouts are seed 12 rows
+3465–3467; the reference returns `1/0/0` for row 3465. The shared grammar
+contains a nullable repeated alternative followed by recursive `r0{2}`; Emacs
+still exceeds 180 seconds on row 3465. The reference itself takes about 11
+seconds for that row. The reference-unavailable rows are seed 13 rows
+2704–2707 (SIGABRT) and seed 19 row 2187 (isolated-row timeout after 15s).
 
 | Seed | Grammar compared | Different | Reference unavailable | Schema compared | Different | Reference unavailable |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -68,7 +75,7 @@ row 2187 exceeds the 15 second isolated-row timeout.
 | 9 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 | 10 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 | 11 | 6000 | 0 | 0 | 1500 | 0 | 0 |
-| 12 | 5998 | 1 | 2 | 1500 | 0 | 0 |
+| 12 | 6000 | 3 | 0 | 1500 | 0 | 0 |
 | 13 | 5996 | 0 | 4 | 1500 | 0 | 0 |
 | 14 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 | 15 | 6000 | 0 | 0 | 1500 | 0 | 0 |
@@ -77,6 +84,15 @@ row 2187 exceeds the 15 second isolated-row timeout.
 | 18 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 | 19 | 5999 | 0 | 1 | 1500 | 0 | 0 |
 | 20 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+
+NeLisp passed the required seeds 1–3: 18,000 grammar rows and 4,500 schema
+rows, with zero differences and zero reference-unavailable rows.
+
+| Seed | Grammar compared | Different | Reference unavailable | Schema compared | Different | Reference unavailable |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 2 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 3 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 
 The comparator isolates crashing or timing-out reference batches recursively,
 preserves each input row, reports reference-unavailable indices separately,
