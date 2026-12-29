@@ -58,7 +58,13 @@ callbacks beyond GPT-2, default, Falcon, Qwen2/Qwen3.5, llama3, and the tested
 llama3 aliases. The `deepseek-v3` path ports the source callback order for
 three-digit numbers, CJK runs, letters and marks, punctuation and symbols,
 optional prefixes, and whitespace. Its temporary b13726 fixture covers 127
-edge and seeded inputs; both runtimes match all of them.
+edge and seeded inputs; both runtimes match all of them. The same callback
+passes for `hunyuan-dense`, `hy_v4`, and `joyai-llm`. `spark2_5` has code for
+its additional single-digit pass; both runtimes currently differ on these
+seven reference-generated whitespace-heavy rows: `random-00b13726-0049`,
+`random-00c0ffee-0050`, `random-0a11ce55-0012`,
+`random-4e454c495350-0000`, `random-5eed1234-0051`,
+`random-7f00c0de-0015`, and `random-deadbeef-0054`.
 The 63-row edge table below is the GPT-2 reference table; it
 does not claim coverage of every pre-type.
 
@@ -155,9 +161,9 @@ was generated under `/tmp` and removed after comparison.
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
 setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
-300 KB task limit. The latest full test includes 1,945 model cases after the
-temporary pre-tokenizer alias probe is generated; all 1,945 match in both
-runtimes.
+300 KB task limit. The latest full test includes 2,453 model cases after the
+temporary pre-tokenizer alias probe is generated; 2,446 match in both
+runtimes, with seven `spark2_5` mismatches.
 
 ## NeLisp notes
 

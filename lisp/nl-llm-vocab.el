@@ -870,7 +870,7 @@
       (setq out (nconc out (nl-llm-vocab--bpe v (substring text start n)))))
     out))
 
-(defun nl-llm-vocab--deepseek3-chunks (text)
+(defun nl-llm-vocab--deepseek3-chunks (text &optional spark)
   "Split TEXT with the b13726 DeepSeek V3 callback patterns."
   (let ((i 0) (pending 0) (n (length text)) out)
     (while (< i n)
@@ -942,8 +942,9 @@
                           (or (nl-llm-unicode-punct-p (aref text j))
                               (nl-llm-unicode-symbol-p (aref text j))))
                 (setq j (1+ j)))
-              (while (and (< j n) (memq (aref text j) '(?\r ?\n)))
-                (setq j (1+ j)))
+              (unless spark
+                (while (and (< j n) (memq (aref text j) '(?\r ?\n)))
+                  (setq j (1+ j))))
               (setq matched t))))
         (unless matched
           (when (nl-llm-unicode-space-p c)
@@ -971,6 +972,17 @@
               (setq i j pending j))
           (setq i (1+ i)))))
     (when (< pending n) (push (substring text pending n) out))
+    (nreverse out)))
+
+(defun nl-llm-vocab--spark2-5-chunks (text)
+  "Split TEXT with the b13726 Spark2.5 callbacks, including final num1."
+  (let (out)
+    (dolist (chunk (nl-llm-vocab--deepseek3-chunks text t))
+      (if (and (> (length chunk) 0)
+               (cl-every #'nl-llm-unicode-digit-p (string-to-list chunk)))
+          (mapc (lambda (digit) (push (char-to-string digit) out))
+                (string-to-list chunk))
+        (push chunk out)))
     (nreverse out)))
 
 (defun nl-llm-vocab--bpe (v text)
@@ -1427,8 +1439,11 @@
                (nl-llm-vocab--deepseek-coder-chunks text))
               ((equal (nl-llm-vocab-pre v) "deepseek-llm")
                (nl-llm-vocab--deepseek-llm-chunks text))
-              ((equal (nl-llm-vocab-pre v) "deepseek-v3")
+              ((member (nl-llm-vocab-pre v)
+                       '("deepseek-v3" "hunyuan-dense" "hy_v4" "joyai-llm"))
                (nl-llm-vocab--deepseek3-chunks text))
+              ((equal (nl-llm-vocab-pre v) "spark2_5")
+               (nl-llm-vocab--spark2-5-chunks text))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"

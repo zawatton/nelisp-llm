@@ -15,7 +15,8 @@ def main():
     spec = importlib.util.spec_from_file_location("llm_tokenizer_fixtures", generator_path)
     generator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(generator)
-    aliases = ("llama3", "dbrx", "glm4", "mpt", "deepseek-v3")
+    aliases = ("llama3", "dbrx", "glm4", "mpt", "deepseek-v3",
+               "hunyuan-dense", "hy_v4", "joyai-llm", "spark2_5")
     data = base.read_bytes()
     key = b"tokenizer.ggml.pre"
     pos = data.find(key)
