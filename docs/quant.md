@@ -181,10 +181,11 @@ that adapter.
   values, random positive weights, byte 18 (got 10, expected 0), in the low-bit quant payload. The test is `test/quant-q6-imatrix-reference.py`.
 - Q3_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
-  five weight patterns. It currently fails at seed 7851, one block, uniform
-  values, unit weights, byte 4 (got 255, expected 239), in the high-bit mask;
-  block scale bytes 104–107 also differ. The test reports both 16-byte block
-  heads and the scale trailer on mismatch. The test is
+  five weight patterns. It currently fails at seed 7851, one block, randomly
+  scaled uniform values, unit weights, byte 4 (got 255, expected 239), in the
+  high-bit mask. Scale bytes now match after fixing high-bit packing; lane
+  payload still differs. The test reports block heads and the scale trailer.
+  The test is
   `test/quant-q3-imatrix-reference.py`.
 - Q5_K importance-matrix encoding now passes its shared-raw-f32 test on both
   runtimes: six seeds, five row sizes, six value shapes, and five weight
