@@ -21,7 +21,8 @@ Python/JSON grammar builders, or invalid-byte propagation into child AST nodes).
 Tool parsing currently recognizes ordinary JSON calls, OpenAI `tool_calls`,
 function-name keys in JSON, Command7 action arrays, `<tool_call>` / `<function=name>` wrappers with
 `<parameter=...>` arguments, Harmony `to=...` headers, `[TOOL_CALLS]` markers,
-Python keyword calls, and common think/channel wrappers. JSON arguments are
+DeepSeek DSML `function_calls`/`invoke` blocks, Python keyword calls, and
+common think/channel wrappers. JSON arguments are
 decoded when complete. Incomplete marker suffixes are withheld from partial
 content; the test checks every character prefix of a tagged call and verifies
 that concatenated content, reasoning and argument deltas reproduce the final
@@ -103,6 +104,7 @@ than writing expected output by hand.
 | 58 | Mistral `[TOOL_CALLS][{...}]` array wrapper | Pass | Match through JSON array scanning |
 | 59 | Mistral call ID with leading zeroes | Pass | Match: explicit ID text is preserved |
 | 60 | Partial Python call and arguments streamed token by token | Pass | Match |
+| 61 | DeepSeek DSML invoke with typed parameters and `<think>` reasoning | Pass | Match for string and JSON typed values, block removal, partial withholding, and call-forcing grammar |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and

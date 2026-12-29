@@ -273,6 +273,36 @@
              (equal "</think> <tool_call>literal</tool_call>"
                     (plist-get (plist-get call :arguments) :q))
              (equal "" (plist-get result :reasoning)))))
+    (let* ((rows (with-temp-buffer
+                   (insert-file-contents "test/fixtures/llama-b13726-dsml.tsv")
+                   (split-string (buffer-string) "\n" t)))
+           (expected (split-string (car rows) "\t"))
+           (expected-partial (split-string (cadr rows) "\t"))
+           (dsml (nl-llm-toolcall-parser "<｜DSML｜function_calls>" nil))
+           (parsed (nl-llm-toolcall-parse dsml (car expected) nil))
+           (call (car (plist-get parsed :tool-calls))))
+      (nl-llm-toolcall-test-check "DSML call name and typed parameters"
+        (and (equal "success" (nth 1 expected))
+             (= (string-bytes (car expected)) (string-to-number (nth 2 expected)))
+             (eq (nl-llm-toolcall-parser-format dsml) 'dsml)
+             (equal (nth 5 expected) (plist-get call :name))
+             (equal (nth 6 expected) (plist-get (plist-get call :arguments) :city))
+             (= (string-to-number (nth 7 expected))
+                (plist-get (plist-get call :arguments) :count))))
+      (nl-llm-toolcall-test-check "DSML reasoning and block removal"
+        (and (equal (nth 4 expected) (plist-get parsed :reasoning))
+             (equal (nth 3 expected) (plist-get parsed :content))))
+      (nl-llm-toolcall-test-check "DSML partial block withheld"
+        (let ((partial (nl-llm-toolcall-parse
+                        dsml (car expected-partial) t)))
+          (and (equal "need-more" (nth 1 expected-partial))
+               (equal (nth 3 expected-partial) (plist-get partial :content))
+               (equal (nth 4 expected-partial) (plist-get partial :reasoning))
+               (null (plist-get partial :tool-calls)))))
+      (nl-llm-toolcall-test-check "DSML call-forcing grammar"
+        (and (member "<｜DSML｜function_calls>"
+                     (nl-llm-toolcall-trigger-words dsml))
+             (string-match-p "DSML" (nl-llm-toolcall-grammar dsml)))))
     (let* ((result (nl-llm-toolcall-parse
                     parser "<tool_call><function=weather><parameter=city>Oslo</parameter><parameter=days>2</parameter></function></tool_call>" nil))
            (call (car (plist-get result :tool-calls))))
