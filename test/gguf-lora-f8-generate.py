@@ -42,4 +42,31 @@ for label, directory, dtype in (("e4m3", "adapter-four", torch.float8_e4m3fn),
             str(root / f"reference-{label}-{output_type}.gguf"),
             "--outtype", output_type,
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-print("generated E4M3 and E5M2 LoRA outputs for all 256 input bit patterns")
+    for archive in ("zip", "legacy"):
+        binary_adapter = root / f"adapter-bin-{directory.removeprefix('adapter-')}-{archive}"
+        binary_adapter.mkdir(exist_ok=True)
+        (binary_adapter / "adapter_config.json").write_text(
+            (adapter / "adapter_config.json").read_text())
+        torch.save({
+            "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": values,
+            "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": values.flip(0).clone(),
+        }, str(binary_adapter / "adapter_model.bin"),
+            _use_new_zipfile_serialization=(archive == "zip"))
+        for output_type in ("f32", "f16", "bf16", "q8_0"):
+            command = [
+                sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                str(binary_adapter), "--base", str(base), "--outfile",
+                str(root / f"reference-bin-{label}-{archive}-{output_type}.gguf"),
+                "--outtype", output_type,
+            ]
+            if archive == "zip":
+                subprocess.run(command, check=True, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+            else:
+                result = subprocess.run(command, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL)
+                if result.returncode == 0:
+                    raise RuntimeError("b13726 unexpectedly accepted legacy Float8")
+        if archive == "legacy":
+            (root / f"reference-bin-{label}-legacy.rejected").write_text("rejected\n")
+print("generated E4M3/E5M2 safetensors and ZIP .bin outputs; checked legacy .bin rejection")

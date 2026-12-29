@@ -25,4 +25,33 @@
         (unless (equal (gguf-lora-f8-test-bytes reference)
                        (gguf-lora-f8-test-bytes output))
           (error "Float8 %s LoRA output differs for %s" dtype output-type)))))
+  (dolist (dtype '("e4m3" "e5m2"))
+    (dolist (output-type '(f32 f16 bf16 q8_0))
+      (let* ((adapter (expand-file-name
+                       (format "adapter-bin-%s-zip"
+                               (if (equal dtype "e4m3") "four" "five")) root))
+             (reference (expand-file-name
+                         (format "reference-bin-%s-zip-%s.gguf" dtype output-type) root))
+             (output (expand-file-name
+                      (format "actual-bin-%s-zip-%s.gguf" dtype output-type) root)))
+        (nl-llm-gguf-cli-lora-write adapter (expand-file-name "base" root)
+                                    output output-type)
+        (unless (equal (gguf-lora-f8-test-bytes reference)
+                       (gguf-lora-f8-test-bytes output))
+          (error "Float8 %s ZIP .bin LoRA output differs for %s" dtype output-type))))
+    (let ((adapter (expand-file-name
+                    (format "adapter-bin-%s-legacy"
+                            (if (equal dtype "e4m3") "four" "five")) root))
+          (reference (expand-file-name
+                      (format "reference-bin-%s-legacy.rejected" dtype) root)))
+      (unless (file-exists-p reference)
+        (error "Reference did not record legacy Float8 rejection for %s" dtype))
+      (unless (condition-case nil
+                  (progn (nl-llm-gguf-cli-lora-write
+                          adapter (expand-file-name "base" root)
+                          (expand-file-name "unexpected.gguf" root) 'f32)
+                         nil)
+                (error t))
+        (error "Legacy Float8 .bin input was accepted for %s" dtype)))
+    )
   (princ "Float8 E4M3/E5M2 LoRA parity passed for all 256 bit patterns\n"))

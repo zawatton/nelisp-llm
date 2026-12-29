@@ -1479,6 +1479,8 @@ the e4m3fn encoding used by safetensors F8_E4M3."
         ((string-suffix-p "HalfStorage" class) "F16")
         ((string-suffix-p "BFloat16Storage" class) "BF16")
         ((string-suffix-p "DoubleStorage" class) "F64")
+        ((equal class "float8_e4m3fn") "F8_E4M3")
+        ((equal class "float8_e5m2") "F8_E5M2")
         (t (error "gguf-lora: unsupported PyTorch storage class %s" class))))
 
 (defun nl-llm-gguf-cli--lora-bin-pickle-end (bytes start)
@@ -1540,7 +1542,9 @@ the e4m3fn encoding used by safetensors F8_E4M3."
                  (let ((global (concat (substring main (1+ scan) line1) " "
                                        (substring main (1+ line1) line2))))
                    (when (string-match "\\`torch \\(.*\\)Storage\\'" global)
-                     (setq storage-class (concat (match-string 1 global) "Storage"))))
+                     (setq storage-class (concat (match-string 1 global) "Storage")))
+                   (when (member global '("torch float8_e4m3fn" "torch float8_e5m2"))
+                     (setq storage-class (substring global 6))))
                  (setq scan (1+ line2)))))
             (88
              (let* ((length (nl-llm-gguf-cli--lora-bin-u32 main (1+ scan)))
@@ -1572,9 +1576,13 @@ the e4m3fn encoding used by safetensors F8_E4M3."
         (let* ((descriptor (cdr (assoc key descriptors)))
                (dtype (and descriptor
                            (nl-llm-gguf-cli--lora-bin-dtype (car descriptor))))
+               (_ (when (member dtype '("F8_E4M3" "F8_E5M2"))
+                    (error "gguf-lora: legacy PyTorch Float8 storage is unsupported")))
                (bytes-per-element (and dtype
                                        (cond ((member dtype '("F16" "BF16")) 2)
-                                             ((equal dtype "F64") 8) (t 4))))
+                                             ((equal dtype "F64") 8)
+                                             ((member dtype '("F8_E4M3" "F8_E5M2")) 1)
+                                             (t 4))))
                (length (and descriptor (* (cdr descriptor) bytes-per-element)))
                (stored-count (and (<= (+ data-position 8) (length bytes))
                                   (nl-llm-gguf-cli--lora-bin-u32 bytes data-position))))
@@ -1685,7 +1693,9 @@ the e4m3fn encoding used by safetensors F8_E4M3."
                                          (decode-coding-string
                                           (substring pickle (1+ line1) line2) 'utf-8 t))))
                             (when (string-match "\\`torch \\(.*\\)Storage\\'" global)
-                              (setq storage-class (concat (match-string 1 global) "Storage"))))
+                              (setq storage-class (concat (match-string 1 global) "Storage")))
+                            (when (member global '("torch float8_e4m3fn" "torch float8_e5m2"))
+                              (setq storage-class (substring global 6))))
                           (setq scan (1+ line2)))))
                      ((= (aref pickle scan) 88)
                       (if (> (+ scan 5) (length pickle))
@@ -1700,7 +1710,7 @@ the e4m3fn encoding used by safetensors F8_E4M3."
                                 (setq storage-id value))
                               (setq scan end))))))
                      (t (setq scan (1+ scan)))))
-                  (unless (and storage-id storage-class)
+                  (unless storage-id
                     (error "gguf-lora: PyTorch tensor storage descriptor is incomplete"))
                   (setq scan (cdr (nl-llm-gguf-cli--lora-bin-int pickle (1+ persistent))))
                   (setq offset (car (nl-llm-gguf-cli--lora-bin-int pickle (1+ persistent))))
@@ -1721,9 +1731,18 @@ the e4m3fn encoding used by safetensors F8_E4M3."
                           (nl-llm-gguf-cli--lora-bin-int
                            pickle (cdr (nl-llm-gguf-cli--lora-bin-int pickle scan))))
                          (stride-1 (car stride-1-pair)))
+                    (setq scan (cdr stride-1-pair))
+                    (when (null storage-class)
+                      (let ((e4 (string-search "float8_e4m3fn" pickle scan))
+                            (e5 (string-search "float8_e5m2" pickle scan)))
+                        (cond ((and e4 (or (null e5) (< e4 e5)))
+                               (setq storage-class "float8_e4m3fn"))
+                              (e5 (setq storage-class "float8_e5m2")))))
                   (let* ((dtype (nl-llm-gguf-cli--lora-bin-dtype storage-class))
                          (element-bytes (cond ((member dtype '("F16" "BF16")) 2)
-                                              ((equal dtype "F64") 8) (t 4)))
+                                              ((equal dtype "F64") 8)
+                                              ((member dtype '("F8_E4M3" "F8_E5M2")) 1)
+                                              (t 4)))
                          (storage (gethash (concat prefix "data/" storage-id) entries))
                          (start (* offset element-bytes))
                          (last-element (+ offset
