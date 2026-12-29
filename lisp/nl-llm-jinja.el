@@ -355,9 +355,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (if (string-match
              "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)(\\(.+\\))\\'"
              expression)
-            (list 'test (match-string 2 expression)
-                  (nl-llm-jinja--parse-expression (match-string 1 expression))
-                  (nl-llm-jinja--parse-expression (match-string 3 expression)))
+            (let ((test-name (match-string 2 expression))
+                  (left (match-string 1 expression))
+                  (argument (match-string 3 expression)))
+              (list 'test test-name
+                    (nl-llm-jinja--parse-expression left)
+                    (nl-llm-jinja--parse-expression argument)))
           (if (string-match
                "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)[[:space:]]+\\(.+\\)\\'"
                expression)
@@ -2106,7 +2109,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
               (nl-llm-jinja--value-equal-p
                value (nl-llm-jinja--eval (nth 3 expression) vars)))
              ("sameas"
-              (equal value (nl-llm-jinja--eval (nth 3 expression) vars))))
+              (nl-llm-jinja--sameas-p
+               value (nl-llm-jinja--eval (nth 3 expression) vars))))
            t :false)))
     ('filters
      (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
@@ -2314,6 +2318,18 @@ When CALLER is non-nil, bind it as the macro's caller function."
                    a (cdr a) b (cdr b)))
            same)))
    (t (equal left right))))
+
+(defun nl-llm-jinja--sameas-p (left right)
+  "Return whether LEFT and RIGHT meet b13726 `sameas' identity rules."
+  (cond
+   ((or (eq left nl-llm-jinja--missing)
+        (eq right nl-llm-jinja--missing)) nil)
+   ((or (null left) (null right)) (and (null left) (null right)))
+   ((or (eq left t) (eq left :false) (eq right t) (eq right :false))
+    (and (memq left '(t :false)) (memq right '(t :false)) (eq left right)))
+   ((and (integerp left) (integerp right))
+    (and (>= left -5) (<= left 256) (= left right)))
+   (t (eq left right))))
 
 (defun nl-llm-jinja--value-type-name (value)
   "Return the b13726 type label for VALUE."

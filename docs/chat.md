@@ -22,7 +22,7 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; remaining option combinations and error behavior in b13726 `common/jinja/value.cpp` need broad differential coverage |
 | Chat API and built-in templates | Partial | Message plist/alist forms, tools, kwargs, BOS/EOS, thinking, prefill, and continuation are tested; `:add-generation-prompt` defaults to b13726's `true` and explicit nil disables it; all 54 built-in names match, but the required multi-shape render sweep is not complete |
 | Model template default rendering | Implemented for measured input | All 89 compile; 83 render successfully for the default two-message input and match b13726 byte for byte; six templates produce the same required-input exceptions in both engines |
-| Runtime parity and performance | Partial | 70 reference hand cases, 1,000 seeded arithmetic cases, and 384 cases across 16 seeds and ten shapes pass on both runtimes; numeric and text random shapes exercise comparison chains, and mixed numeric/boolean array and object equality gets a dedicated random shape; measured compiled 50-message rendering is under one millisecond |
+| Runtime parity and performance | Partial | 74 reference hand cases, 1,000 seeded arithmetic cases, and 384 cases across 16 seeds and ten shapes pass on both runtimes; numeric and text random shapes exercise comparison chains, and mixed numeric/boolean array and object equality gets a dedicated random shape; measured compiled 50-message rendering is under one millisecond |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -58,6 +58,7 @@ Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.
 Equality follows b13726's numeric equivalence for booleans and integers, including nested arrays and object keys; object literals replace an earlier key when Jinja considers a later key equivalent.
+The `sameas` test follows b13726 identity rules for undefined values, booleans, cached small integers, and shared object references.
 Mapping `get` and membership match string keys against alists whose keys are
 symbols, as produced by Emacs JSON parsing.
 Compound `is not` tests now retain test precedence when joined by `and`/`or`.
