@@ -78,7 +78,7 @@ def main():
     randomizer = random.Random(args.seed)
     cases = []
     for _ in range(args.cases):
-        family = randomizer.randrange(20)
+        family = randomizer.randrange(21)
         if family == 0:
             value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
             argv = ["--threads", value]
@@ -153,10 +153,16 @@ def main():
                      ["--prompt", "mixed shape"]]
             randomizer.shuffle(parts)
             argv = [part for group in parts for part in group]
-        else:
+        elif family == 19:
             argv = ["--threads", str(randomizer.choice(["bad", "3"])),
                     "--cpu-range", cpu_range_value(randomizer),
                     "--cpu-mask", cpu_mask_value(randomizer)]
+        else:
+            argv = [randomizer.choice(["--threads", "--ctx-size", "--temp",
+                                       "--moe-cache-cpu-share"]),
+                    randomizer.choice(["  +2tail", "1.5suffix", "1e2rest",
+                                       "nan", "-inf", "1e39", "2147483648",
+                                       "bad", "1e", ".", "-0.25tail"])]
         ref = subprocess.run([str(REFERENCE), *argv, "--help"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              check=False)
@@ -171,7 +177,10 @@ def main():
         "(dolist (case cases) "
         "(let ((accepted (condition-case nil "
         "(progn (nl-llm-args-parse (car case)) t) (error nil)))) "
-        "(unless (eq accepted (cdr case)) (setq failures (1+ failures))))) "
+        "(unless (eq accepted (cdr case)) "
+        "(setq failures (1+ failures)) "
+        "(princ (format \"mismatch argv=%S expected=%S actual=%S\\n\" "
+        "(car case) (cdr case) accepted))))) "
         "(princ (format \"random_option_cases=%d seed=%d failures=%d parse_ms=%.3f\\n\" "
         f"(length cases) {args.seed} failures (* 1000 (- (float-time) started)))) "
         "(when (> failures 0) (kill-emacs 1)))"

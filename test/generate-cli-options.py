@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REF = Path("/tmp/llama-ref/build/bin/llama-cli")
+COMMON_ARG_SOURCE = Path("/tmp/llama-ref/common/arg.cpp")
 FLAG = re.compile(r"(?<!\S)(--?[A-Za-z0-9][A-Za-z0-9-]*)")
 PARAMETER_OVERRIDES = {
     "--threads": "n_threads",
@@ -23,6 +24,72 @@ PARAMETER_OVERRIDES = {
     "--no-host": "no_host",
 }
 INVERTED_BOOLEAN_OPTIONS = {"--kv-offload"}
+
+
+def reference_numeric_kinds():
+    """Read numeric handler types from the pinned common/arg.cpp option list."""
+    source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
+    result = {}
+    for match in re.finditer(r"add_opt\(common_arg\(", source):
+        start = match.start()
+        depth = 0
+        quote = None
+        escaped = False
+        line_comment = block_comment = False
+        end = None
+        index = start
+        while index < len(source):
+            char = source[index]
+            following = source[index + 1] if index + 1 < len(source) else ""
+            if line_comment:
+                if char == "\n":
+                    line_comment = False
+            elif block_comment:
+                if char == "*" and following == "/":
+                    block_comment = False
+                    index += 1
+            elif quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+            elif char == "/" and following == "/":
+                line_comment = True
+                index += 1
+            elif char == "/" and following == "*":
+                block_comment = True
+                index += 1
+            elif char in "\"'":
+                quote = char
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    end = index + 1
+                    break
+            index += 1
+        if end is None:
+            raise SystemExit("unterminated common_arg option in common/arg.cpp")
+        block = source[start:end]
+        names_match = re.search(r"common_arg\s*\(\s*\{([^}]*)\}", block, re.S)
+        if not names_match:
+            continue
+        names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
+        if re.search(r"std::sto(?:f|d)\s*\(|,\s*(?:float|double)\s+", block):
+            kind = "float"
+        elif re.search(r"std::stoul\s*\(", block):
+            kind = "unsigned"
+        elif re.search(r"std::sto(?:i|ll)\s*\(|,\s*(?:unsigned\s+)?int\b", block):
+            kind = "int"
+        else:
+            kind = None
+        for name in names:
+            if kind:
+                result[name] = kind
+    return result
 
 
 def reference_output(program, argument):
@@ -85,6 +152,7 @@ def main():
     version_text = reference_output(args.ref, "--version")
     completion_text = reference_output(args.ref, "--completion-bash")
     options = options_from_help(help_text)
+    numeric_kinds = reference_numeric_kinds()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
                       "llama-gguf-split", "llama-batched-bench")
     program_names = {}
@@ -115,6 +183,8 @@ def main():
         completion_text, encoding="utf-8")
     rows = []
     for names, syntax, description in options:
+        numeric_kind = next((numeric_kinds[name] for name in names
+                             if name in numeric_kinds), None)
         names_lisp = " ".join(lisp_string(name) for name in names)
         env_match = re.search(r"\(env: ([A-Z][A-Z0-9_]*)\)", description)
         environment = lisp_string(env_match.group(1)) if env_match else "nil"
@@ -159,6 +229,7 @@ def main():
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
             f":parameter :{parameter} :syntax {lisp_string(syntax)} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
+            f":numeric-kind {lisp_string(numeric_kind) if numeric_kind else 'nil'} "
             f":validator {lisp_string('cpu-mask') if any('cpu-mask' in name for name in names) else 'nil'} "
             f":positive-value {'nil' if inverted else 't'} "
             f":takes-value {'t' if value_hint else 'nil'} "
@@ -168,21 +239,43 @@ def main():
             f":allowed-values ({' '.join(lisp_string(value) for value in allowed_values)}) "
             f":description {lisp_string(description)})")
     numeric_value_source = r'''(defun nl-llm-args--numeric-row-p (row)
-  "Return non-nil when ROW's help syntax describes a numeric value."
+  "Return non-nil when ROW's source handler converts a numeric value."
   (let ((hint (plist-get row :value-hint)))
-    (and hint
-         (or (member hint '("N" "F" "P" "<0|1>"))
-             (string-match-p "[0-9]\\.\\.\\." hint)))))
+    (or (plist-get row :numeric-kind)
+        (and hint (or (member hint '("N" "F" "P" "<0|1>"))
+                      (string-match-p "[0-9]\\.\\.\\." hint))))))
 
 (defun nl-llm-args--number-value (row value label)
-  "Convert numeric VALUE for ROW and check its reference range."
-  (unless (string-match-p "\\`[+-]?[0-9]+\\(?:\\.[0-9]+\\)?\\'" value)
-    (user-error "Invalid numeric value for %s: %s" label value))
-  (let ((number (string-to-number value))
-        (range (plist-get row :value-range)))
-    (when (and range (or (< number (car range)) (> number (cdr range))))
-      (user-error "Invalid value for %s: %s" label value))
-    number))
+  "Convert VALUE using the numeric parser kind read from common/arg.cpp."
+  (let* ((hint (plist-get row :value-hint))
+         (kind (or (plist-get row :numeric-kind)
+                   (if (member hint '("F" "P")) "float" "int")))
+         (float-p (equal kind "float"))
+         (pattern (if float-p
+                      "\\`[[:space:]]*\\([+-]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\|[+-]?\\(?:inf\\(?:inity\\)?\\|nan\\(?:([^)]*)\\)?\\)\\)"
+                    "\\`[[:space:]]*\\([+-]?[0-9]+\\)")))
+    (unless (let ((case-fold-search t)) (string-match pattern value))
+      (user-error "Invalid numeric value for %s: %s" label value))
+    (let* ((literal (match-string 1 value))
+           (lower (downcase literal))
+           (negative (string-prefix-p "-" lower))
+           (number (cond
+                    ((and float-p (string-match-p "nan" lower)) (log -1.0))
+                    ((and float-p (string-match-p "inf" lower))
+                     (string-to-number (if negative "-1e999" "1e999")))
+                    ((equal kind "unsigned")
+                     (mod (string-to-number lower) 18446744073709551616))
+                    (t (string-to-number literal))))
+           (range (plist-get row :value-range)))
+      (when (and (equal kind "int")
+                 (or (< number -2147483648) (> number 2147483647)))
+        (user-error "Integer out of range for %s: %s" label value))
+      (when (and float-p (not (string-match-p "inf" lower))
+                 (> (abs number) 3.4028234663852886e38))
+        (user-error "Float out of range for %s: %s" label value))
+      (when (and range (or (< number (car range)) (> number (cdr range))))
+        (user-error "Invalid value for %s: %s" label value))
+      number)))
 '''.splitlines()
     value_check_source = r'''(defun nl-llm-args--validate-value (row value label)
   "Check string VALUE against ROW's generated allowed values."

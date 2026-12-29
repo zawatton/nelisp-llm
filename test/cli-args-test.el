@@ -129,6 +129,18 @@
                                       '(:n_threads 4))
                                (equal (nl-llm-args-parse '("--ctx-size" "0"))
                                       '(:n_ctx 0))))
+  (nl-llm-cli-test--check "numeric conversions follow common arg handlers"
+                          (let ((values (nl-llm-args-parse
+                                         '("--threads" "  +2tail"
+                                           "--temp" "0.5suffix"))))
+                            (and (= (plist-get values :n_threads) 2)
+                                 (= (plist-get values :temp) 0.5)
+                                 (condition-case nil
+                                     (progn
+                                       (nl-llm-args-parse
+                                        '("--threads" "2147483648"))
+                                       nil)
+                                   (user-error t)))))
   (nl-llm-cli-test--check "string range value option"
                           (equal (nl-llm-args-parse '("--cpu-range" "1-4"))
                                  '(:cpu_range "1-4")))
@@ -334,4 +346,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=30 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=31 failures=%d\n" nl-llm-cli-test--failures))
