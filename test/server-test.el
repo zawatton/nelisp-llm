@@ -100,6 +100,31 @@
     (should (equal (plist-get payload :stop_reason) "max_tokens"))
     (should (= (plist-get (plist-get payload :usage) :output_tokens) 0))))
 
+(ert-deftest nl-llm-server-chat-sse-token-frames ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:stream t :messages ((:role "user" :content "hello"))) nil))
+         (frames (split-string (nth 1 route) "\n\n" t))
+         (first (json-parse-string (substring (nth 0 frames) 6)
+                                   :object-type 'plist :array-type 'list))
+         (second (json-parse-string (substring (nth 1 frames) 6)
+                                    :object-type 'plist :array-type 'list))
+         (last (json-parse-string (substring (nth 3 frames) 6)
+                                  :object-type 'plist :array-type 'list)))
+    (should (= (car route) 200))
+    (should (equal (nth 2 route) "text/event-stream"))
+    (should (= (length frames) 5))
+    (should (equal (plist-get (plist-get (car (plist-get first :choices)) :delta)
+                              :role)
+                   "assistant"))
+    (should (equal (plist-get (plist-get (car (plist-get second :choices)) :delta)
+                              :content)
+                   "o"))
+    (should (equal (plist-get (car (plist-get last :choices)) :finish_reason)
+                   "stop"))
+    (should (string-suffix-p "data: [DONE]\n\n" (nth 1 route)))))
+
 (ert-deftest nl-llm-server-http-invalid-framing ()
   (dolist (wire '("POST / HTTP/1.1\r\nContent-Length: nope\r\n\r\n"
                   "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n"

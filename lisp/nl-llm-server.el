@@ -264,6 +264,51 @@ This exercises the save file protocol without pretending to contain KV data."
                            :predicted_per_second (if (> predicted-ms 0)
                                                      (/ (* 1000.0 count) predicted-ms) 0.0))))))
 
+(defun nl-llm-server--chat-stream (body)
+  "Return an OpenAI chat completion SSE body for BODY."
+  (let* ((prompt (funcall (plist-get nl-llm-server-backend :render)
+                          (plist-get body :messages)))
+         (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
+         (info (funcall (plist-get nl-llm-server-backend :model-info)))
+         (id "chatcmpl-test") (created (floor (float-time)))
+         (pieces nil) (n 0) result frames)
+    (setq result
+          (funcall (plist-get nl-llm-server-backend :generate) ids body
+                   (lambda (_token piece _prob)
+                     (push piece pieces)
+                     (setq n (1+ n)))))
+    (setq pieces (nreverse pieces))
+    (cl-labels ((frame (choice &optional timings)
+                  (concat "data: "
+                          (nl-llm-server--json
+                           (append (list :choices (vector choice)
+                                         :created created :id id
+                                         :model (plist-get info :id)
+                                         :system_fingerprint "b1-test"
+                                         :object "chat.completion.chunk")
+                                   (when timings (list :timings timings))))
+                          "\n\n")))
+      (push (frame (list :finish_reason nil :index 0
+                         :delta (list :role "assistant" :content nil))) frames)
+      (dolist (piece pieces)
+        (push (frame (list :finish_reason nil :index 0
+                           :delta (list :content piece))) frames))
+      (let* ((prompt-ms (or (plist-get result :prompt-ms) 0.0))
+             (predicted-ms (or (plist-get result :predicted-ms) 0.0))
+             (finish (if (equal (plist-get result :stop-reason) "stop") "stop" "length"))
+             (timings (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+                            :prompt_per_token_ms (if (> (length ids) 0)
+                                                     (/ prompt-ms (length ids)) 0.0)
+                            :prompt_per_second (if (> prompt-ms 0)
+                                                   (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                            :predicted_n n :predicted_ms predicted-ms
+                            :predicted_per_token_ms (if (> n 0) (/ predicted-ms n) 0.0)
+                            :predicted_per_second (if (> predicted-ms 0)
+                                                      (/ (* 1000.0 n) predicted-ms) 0.0))))
+        (push (frame (list :finish_reason finish :index 0
+                           :delta (make-hash-table :test #'equal)) timings) frames))
+      (concat (apply #'concat (nreverse frames)) "data: [DONE]\n\n"))))
+
 (defun nl-llm-server--route (method target body headers)
   "Return (STATUS OBJECT CONTENT-TYPE) for one request."
   (let* ((query-start (string-match "?" target))
@@ -370,7 +415,9 @@ This exercises the save file protocol without pretending to contain KV data."
                                    :type "invalid_request_error")) nil))
      ((or (equal path "/completion") (equal path "/v1/completions")
           (equal path "/v1/chat/completions"))
-      (list 200 (nl-llm-server--completion body path) nil))
+      (if (and (equal path "/v1/chat/completions") (plist-get body :stream))
+          (list 200 (nl-llm-server--chat-stream body) "text/event-stream")
+        (list 200 (nl-llm-server--completion body path) nil)))
      ((equal path "/v1/responses")
       (let ((answer (nl-llm-server--completion (list :prompt (or (plist-get body :input) "")) "/v1/chat/completions")))
         (list 200 (list :id "resp-test" :object "response" :status "completed"
