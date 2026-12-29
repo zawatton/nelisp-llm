@@ -41,6 +41,7 @@ int main() {
         {"tuple-empty", R"({"type":"array","items":[]})"},
         {"prefix-items", R"({"type":"array","prefixItems":[{"const":"x"},{"const":2}]})"},
         {"allof-single", R"({"allOf":[{"const":"x"}]})"},
+        {"allof-objects", R"({"allOf":[{"type":"object","properties":{"left":{"type":"string"}},"required":["left"]},{"type":"object","properties":{"right":{"const":2}}}]})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);

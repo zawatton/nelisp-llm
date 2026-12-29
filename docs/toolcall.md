@@ -165,8 +165,8 @@ than writing expected output by hand.
 | 106 | CoHere2 MoE thinking, text and action wrappers (`common/parsers/cohere2moe.cpp`, `test-chat.cpp`) | Pass | Four b13726 PEG-builder cases compare content, reasoning, empty thinking, single and parallel action calls; every-prefix deltas reconstruct the parallel result |
 | 107 | Muse Glimmer/Spark recipient content, reasoning, ATEM calls, and constrained grammar (`common/parsers/muse.cpp`, `test-chat.cpp`) | Pass | Six b13726 PEG-builder outputs compare user content, reasoning, commentary/final content, single and parallel ATEM invokes, and quoted ATEM-looking reasoning text; recipient plus ATEM call grammar uses the reference generation prefix, and every-prefix content/reasoning/argument deltas reconstruct a call |
 | 108 | PEG schema wrapper parse delegation (`common/peg-parser.cpp`, `test-chat-peg-parser.cpp`) | Pass | `nl-llm-peg-schema` stores name/schema/raw metadata and delegates parse results to its child, matching all six b13726 schema-wrapper fixture inputs, including schema-invalid JSON |
-| 109 | PEG schema constants, enums, primitive types, unions, strings, objects, and arrays (`common/json-schema-to-grammar.cpp`) | Partial | Twenty-six hand-chosen generated b13726 grammar fixtures match constants, enum and anyOf/oneOf alternatives, primitive types including unbounded integers, string unions and lengths, required and optional object properties, empty objects, repeated array items with minimum/maximum counts, unbounded and empty arrays, fixed tuples through `items` and `prefixItems`, and single-child `allOf`; empty enums abort the b13726 grammar builder and remain unresolved |
-| 110 | Random PEG schema grammar differential (`common/json-schema-to-grammar.cpp`) | Partial | 208 inputs from 16 printed seeds cover 13 shapes: constants, enums, primitive types, type unions, bounded strings, objects, repeated arrays, tuples, anyOf, oneOf, nested property schemas, prefixItems, and single-child allOf; root and named schema productions match b13726. Generic primitive dependency rules for string, number, object, and array remain separate gaps |
+| 109 | PEG schema constants, enums, primitive types, unions, strings, objects, and arrays (`common/json-schema-to-grammar.cpp`) | Partial | Twenty-seven hand-chosen generated b13726 grammar fixtures match constants, enum and anyOf/oneOf alternatives, primitive types including unbounded integers, string unions and lengths, required and optional object properties, empty objects, repeated array items with minimum/maximum counts, unbounded and empty arrays, fixed tuples through `items` and `prefixItems`, and single-child and merged-object `allOf`; empty enums abort the b13726 grammar builder and remain unresolved |
+| 110 | Random PEG schema grammar differential (`common/json-schema-to-grammar.cpp`) | Partial | 224 inputs from 16 printed seeds cover 14 shapes: constants, enums, primitive types, type unions, bounded strings, objects, repeated arrays, tuples, anyOf, oneOf, nested property schemas, prefixItems, single-child allOf, and merged-object allOf; root and named schema productions match b13726. Generic primitive dependency rules for string, number, object, and array remain separate gaps |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -177,9 +177,10 @@ their text when rejected. JSON parameters check `type`, `required`, `enum`,
 parsing like b13726 and its grammar generation now covers constants, enums,
 primitive types, unions, bounded string lengths, objects with required and
 optional declared properties, arrays with one repeated item schema and count
-bounds, fixed tuple arrays, and single-child `allOf`. Generic constrained grammar
+bounds, fixed tuple arrays, single-child `allOf`, and `allOf` that combines
+multiple object property sets and required keys. Generic constrained grammar
 for additional object properties, numeric bounds, patterns, formats, references,
-and multi-child `allOf` remains open. Gemma 4 has a separate constrained grammar
+and non-object multi-child `allOf` remains open. Gemma 4 has a separate constrained grammar
 path for required properties and supported schema shapes.
 
 The b13726 `test-chat-peg-parser` run passed 42 tests and 215 assertions;
