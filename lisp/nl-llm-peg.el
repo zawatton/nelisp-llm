@@ -679,6 +679,10 @@ plain GBNF cannot preserve that PEG behavior. LAZY uses trigger rules as root."
              (starts (mapcar #'nl-llm-peg-parser-trigger triggers)))
         (cond
          ((cl-some #'nl-llm-peg-parser-p starts)
+          (unless (cl-every #'nl-llm-peg-parser-p starts)
+            (let ((missing (cl-position-if-not #'nl-llm-peg-parser-p starts)))
+              (error "Trigger rule without a start in a scanning grammar: %s"
+                     (nth missing names))))
           (setq root (nl-llm-peg--grammar-scan-root
                       parser triggers names starts)))
          ((cl-some #'nl-llm-peg-parser-p starts)

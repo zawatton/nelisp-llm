@@ -266,6 +266,17 @@
             nil)
         (error (string-match-p "Trigger rules share a start pattern"
                                (error-message-string error-data)))))
+    (nl-llm-toolcall-test-check "PEG mixed scanning and plain triggers match b13726 rejection"
+      (condition-case error-data
+          (let ((plain (nl-llm-peg-trigger-rule "trigger-plain"
+                                                (nl-llm-peg-literal "plain")))
+                (scanning (nl-llm-peg-trigger-rule-start
+                           "trigger-scanning" (nl-llm-peg-literal "<scan>")
+                           (nl-llm-peg-literal "rest"))))
+            (nl-llm-peg-grammar (nl-llm-peg-choice plain scanning) t)
+            nil)
+        (error (string-match-p "Trigger rule without a start in a scanning grammar"
+                               (error-message-string error-data)))))
     (let* ((nl-llm-peg-token-id-map '(("<special>" . 42)))
            (rule (nl-llm-peg-trigger-rule-start
                   "token-call" (nl-llm-peg-token "<special>")
