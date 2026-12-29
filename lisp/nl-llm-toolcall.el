@@ -12,7 +12,7 @@
 (require 'nl-llm-peg)
 
 (cl-defstruct (nl-llm-toolcall-parser (:constructor nl-llm-toolcall--make-parser))
-  template format tools)
+  template format tools reasoning-format)
 
 (defvar nl-llm-toolcall--id-counter 0
   "Dynamically bound counter used to generate missing call IDs.")
@@ -25,11 +25,13 @@ when omitted.  The returned parser is immutable and safe to reuse."
   (let ((format (or (plist-get plist :format)
                     (cond ((string-match-p "<\\(?:tool_call\\|function=\\)" template-text) 'tagged)
                            ((string-match-p "<|assistant to=" template-text) 'harmony)
-                           ((string-match-p "function_call" template-text) 'python)
+                           ((string-match-p "\\[TOOL_CALLS\\]" template-text) 'marked-json)
+                           ((string-match-p "function_call\\|tool_call_start" template-text) 'python)
                            ((string-match-p "function\\|tool_calls" template-text) 'json)
                            (t 'generic)))))
     (nl-llm-toolcall--make-parser :template template-text :format format
-                                  :tools (plist-get plist :tools))))
+                                  :tools (plist-get plist :tools)
+                                  :reasoning-format (plist-get plist :reasoning-format))))
 
 (defun nl-llm-toolcall--json-read (text)
   "Read JSON TEXT into plist/list values, repairing a streamed prefix first."
@@ -83,11 +85,25 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 (defun nl-llm-toolcall--json-call (object)
   "Return a normalized tool-call plist for JSON OBJECT, or nil."
   (when (listp object)
-    (let* ((fn (or (plist-get object :function) object))
-           (name (or (plist-get fn :name) (plist-get object :name)))
+    (let* ((nested (or (plist-get object :tool_call) (plist-get object :call)))
+           (object (or nested object))
+           (fn (or (plist-get object :function) object))
+           (name (or (plist-get fn :name) (plist-get object :name)
+                     (plist-get object :tool) (plist-get object :function_name)))
            (args (or (plist-get fn :arguments) (plist-get fn :parameters)
                      (plist-get object :arguments) (plist-get object :parameters)))
            (id (plist-get object :id)))
+      (unless (stringp name)
+        (let ((entry (cl-loop for (key value) on object by #'cddr
+                              unless (memq key '(:id :type :arguments :parameters))
+                              return (cons key value))))
+          (when entry (setq name (substring (symbol-name (car entry)) 1)
+                            args (cdr entry)))))
+      (when (and (stringp name) (stringp args))
+        (let ((decoded (condition-case nil (json-parse-string args :object-type 'plist
+                                                              :array-type 'list)
+                         (error args))))
+          (setq args decoded)))
       (when (stringp name) (nl-llm-toolcall--call id name args)))))
 
 (defun nl-llm-toolcall--scan-json (text)
@@ -101,8 +117,10 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
         (if (null end) (setq i (length text))
           (let* ((raw (substring text start end))
                  (value (nl-llm-toolcall--json-read raw))
-                 (candidate (if (and (listp value) (plist-get value :tool_calls))
-                                (plist-get value :tool_calls) (list value))))
+                 (candidate (cond ((and (listp value) (plist-get value :tool_calls))
+                                   (plist-get value :tool_calls))
+                                  ((and (listp value) value (not (keywordp (car value)))) value)
+                                  (t (list value)))))
             (dolist (obj candidate)
               (let ((call (nl-llm-toolcall--json-call obj)))
                 (when call (push call calls) (push (cons start end) spans))))
@@ -112,23 +130,64 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 (defun nl-llm-toolcall--scan-tagged (text &optional partial)
   "Scan common XML and function marker formats in TEXT."
   (let ((i 0) calls spans)
-    (while (string-match "<\\(?:tool_call\\|function=\\([^>]+\\)\\)>?" text i)
+    (while (string-match "<\\(?:tool_call\\|function=\\([^>]+\\)\\|invoke name=\"\\([^\"]+\\)\"\\)>?" text i)
       (let* ((start (match-beginning 0)) (head-end (match-end 0))
-             (tagged-name (match-string 1 text))
-             (close-match (string-match "</tool_call>\\|</function>" text head-end))
+             (head (match-string 0 text))
+             (tagged-name (or (match-string 1 text) (match-string 2 text)))
+             (close-match (string-match (cond ((string-prefix-p "<tool_call" head) "</tool_call>")
+                                              ((string-prefix-p "<invoke" head) "</invoke>")
+                                              (t "</function>")) text head-end))
              (close (or close-match (length text)))
              (close-end (if close-match (match-end 0) close))
              (body (string-trim (substring text head-end close)))
              (name tagged-name) (args nil))
+        (when (and (null name) (string-match "<function=\\([^>]+\\)>" body))
+          (let* ((function-name (match-string 1 body))
+                 (function-start (match-end 0))
+                 (function-end (or (string-match "</function>" body function-start) (length body))))
+            (setq name function-name
+                  body (substring body function-start function-end))))
         (unless name
-          (when (string-match "\\`\\([^[:space:]{]+\\)\\(?:[[:space:]]+\\|[[:space:]]*\\)" body)
+          (when (string-match "\\`\\([^<[:space:]{]+\\)\\(?:[[:space:]]+\\|[[:space:]]*\\)" body)
             (setq name (match-string 1 body) body (substring body (match-end 0)))))
         (when (and close-match (stringp name) (not (string-empty-p name)))
-          (setq args (if (string-empty-p body) nil (nl-llm-toolcall--json-read body)))
+          (setq args (nl-llm-toolcall--tagged-arguments body))
           (push (nl-llm-toolcall--call nil name args) calls)
           (push (cons start close-end) spans))
         (setq i (max head-end (if (and partial (null close-match)) (length text) close-end)))))
     (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--tagged-arguments (body)
+  "Parse JSON or parameter-tag argument BODY."
+  (let ((i 0) (result nil))
+    (while (string-match "<parameter=\\([^>]+\\)>\\(\\(?:.\\|\n\\)*?\\)</parameter>" body i)
+      (let ((key (intern (concat ":" (string-trim (match-string 1 body)))))
+            (raw (string-trim (match-string 2 body))))
+        (setq result (append result (list key (nl-llm-toolcall--value raw))))
+        (setq i (match-end 0))))
+    (when (null result)
+      (let ((at 0))
+        (while (and (string-match "<arg_key>\\(\\(?:.\\|\n\\)*?\\)</arg_key>[ \t\r\n]*<arg_value>\\(\\(?:.\\|\n\\)*?\\)</arg_value>" body at))
+          (setq result (append result
+                               (list (intern (concat ":" (string-trim (match-string 1 body))))
+                                     (nl-llm-toolcall--value (string-trim (match-string 2 body))))))
+          (setq at (match-end 0)))))
+    (when (null result)
+      (let ((at 0))
+        (while (string-match "<\\([[:alpha:]_][[:alnum:]_-]*\\)>\\(\\(?:.\\|\n\\)*?\\)</\\1>" body at)
+          (setq result (append result
+                               (list (intern (concat ":" (match-string 1 body)))
+                                     (nl-llm-toolcall--value (string-trim (match-string 2 body))))))
+          (setq at (match-end 0)))))
+    (if result result (if (string-empty-p (string-trim body)) nil
+                        (nl-llm-toolcall--json-read (string-trim body))))))
+
+(defun nl-llm-toolcall--value (raw)
+  "Interpret RAW as JSON when possible, otherwise preserve it as text."
+  (condition-case nil (json-parse-string raw :object-type 'plist :array-type 'list)
+    (error (if (and (> (length raw) 1) (= (aref raw 0) ?')
+                    (= (aref raw (1- (length raw))) ?'))
+               (substring raw 1 -1) raw))))
 
 (defun nl-llm-toolcall--scan-harmony (text &optional partial)
   "Scan Harmony-style `to=NAME' assistant headers in TEXT."
@@ -192,16 +251,60 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (push (nl-llm-toolcall--call nil name
                                        (nl-llm-toolcall--python-arguments
                                         (substring text (1+ open) (1- end)))) calls)
-          (push (cons start end) spans)
-          (setq i end))))
+          (let* ((wrapper (string-match "<|tool_call_start|>" text (max 0 (- start 64))))
+                 (wrapped (and wrapper (<= wrapper start)))
+                 (wrap-end (and wrapped (string-match "<|tool_call_end|>" text end))))
+            (push (cons (if wrapped wrapper start)
+                        (if wrap-end (match-end 0)
+                          (if (and wrapped (string= (substring text end (min (length text) (1+ end))) "]"))
+                              (1+ end) end))) spans))
+          (setq i (if spans (max end (cdar spans)) end)))))
     (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--scan-marked-json (text &optional partial)
+  "Scan `[TOOL_CALLS]name[ARGS]{...}' style calls in TEXT."
+  (let ((i 0) calls spans)
+    (while (string-match "\\[TOOL_CALLS\\]" text i)
+      (let* ((start (match-beginning 0)) (name-start (match-end 0))
+             (args-tag (string-match "\\[ARGS\\]" text name-start))
+             (args-tag-end (and args-tag (match-end 0)))
+             (next (string-match "\\[TOOL_CALLS\\]" text name-start)))
+        (if (null args-tag) (setq i (length text))
+          (let* ((header (string-trim (substring text name-start args-tag)))
+                 (id (and (string-match "\\[CALL_ID\\]\\([^[]+\\)" header)
+                          (string-trim (match-string 1 header))))
+                 (name (string-trim (replace-regexp-in-string "\\[CALL_ID\\].*\\'" "" header)))
+                 (arg-start args-tag-end)
+                 (end (or (and next (string-match "\\[TOOL_CALLS\\]" text arg-start))
+                          (length text)))
+                 (raw (string-trim (substring text arg-start end)))
+                 (valid-json (condition-case nil
+                                 (progn (ignore (json-parse-string raw)) t)
+                               (error nil))))
+            (when (and (not (string-empty-p name))
+                       (or (not partial) valid-json))
+              (push (nl-llm-toolcall--call id name
+                                           (if (string-empty-p raw) nil (nl-llm-toolcall--json-read raw))) calls)
+              (push (cons start end) spans))
+            (setq i (max (1+ start) end))))))
+    (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--marked-json-complete-p (text start)
+  "Return non-nil when a marked JSON call after START is complete."
+  (let ((args (string-match "\\[ARGS\\]" text start)))
+    (and args
+         (condition-case nil
+             (progn (ignore (json-parse-string (string-trim (substring text (match-end 0))))) t)
+           (error nil)))))
 
 (defun nl-llm-toolcall--pending-start (text format)
   "Return the earliest open tool marker or incomplete trigger in TEXT."
   (let ((start nil)
         (open-regex (pcase format
                       ('tagged "<\\(?:tool_call>\\|function=[^>]*>\\)")
-                      ('harmony "<|assistant[^|]*to=[^|]*|>")
+                      ('harmony "<|assistant[^|]*to=[^|]*")
+                      ('python "\\b\\([[:alpha:]_][[:alnum:]_]*\\)[ \t]*(")
+                      ('marked-json "\\[TOOL_CALLS\\]")
                       ('json "[\\[{]")
                       (_ "<\\(?:tool_call>\\|function=[^>]*>\\)\\|<|assistant[^|]*to=[^|]*|>\\|[\\[{]")))
         (i 0))
@@ -213,14 +316,26 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                            (string-match "</function>" text end))
                           ((string-prefix-p "<|assistant" (match-string 0 text))
                            (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\)|>" text end))
+                          ((and (eq format 'python) (= (aref (match-string 0 text)
+                                                               (1- (length (match-string 0 text)))) ?\())
+                           (nl-llm-toolcall--find-end text (1- end) ?\( ?\)))
+                          ((eq format 'marked-json)
+                           (and (string-match "\\[ARGS\\]" text end)
+                                (nl-llm-toolcall--marked-json-complete-p text end)))
                           (t (nl-llm-toolcall--find-end text at (aref text at)
                                                        (if (= (aref text at) ?{) ?} ?\]))))))
         (unless close (setq start (if start (min start at) at)))
         (setq i (max (1+ at) end))))
-    (let ((triggers (pcase format
-                      ('tagged '("<tool_call>" "<function="))
-                      ('harmony '("<|assistant to="))
-                      (_ '("<tool_call>" "<function=" "<|assistant to=")))))
+    (let ((triggers (append
+                     (pcase format
+                       ('tagged '("<tool_call>" "<function="))
+                       ('harmony '("<|assistant to="))
+                       (_ '("<tool_call>" "<function=" "<|assistant to=")))
+                     '("<think>" "</think>" "<analysis>" "</analysis>"
+                      "<mm:think>" "</mm:think>" "<|START_THINKING|>"
+                      "<|END_THINKING|>" "<|channel|>analysis<|message|>"
+                      "[TOOL_CALLS]" "[ARGS]" "[CALL_ID]" "<|tool_call_start|>"
+                      "<|tool_call_end|>" "<|START_TEXT|>" "<|END_TEXT|>"))))
       (dolist (trigger triggers)
         (let ((limit (min (length trigger) (length text))) (n 1) found)
           (while (and (<= n limit) (null found))
@@ -228,6 +343,10 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
               (setq found (- (length text) n)))
             (setq n (1+ n)))
           (when found (setq start (if start (min start found) found)))))
+      (when (eq format 'python)
+        (when (string-match "\\([[:alpha:]_][[:alnum:]_]*\\)\\'" text)
+          (let ((at (match-beginning 1)))
+            (setq start (if start (min start at) at)))))
     start)))
 
 (defun nl-llm-toolcall--remove-spans (text spans)
@@ -241,16 +360,38 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
     (apply #'concat (nreverse parts))))
 
 (defun nl-llm-toolcall--reasoning (text)
-  "Return (CONTENT REASONING) after extracting common reasoning markers."
-  (let ((content "") (reasoning "") (cursor 0) (inside nil))
-    (while (string-match "</?\\(?:think\\|analysis\\)>" text cursor)
-      (let ((start (match-beginning 0)) (end (match-end 0))
-            (marker (match-string 0 text)))
-        (if inside (setq reasoning (concat reasoning (substring text cursor start)))
-          (setq content (concat content (substring text cursor start))))
-        (setq inside (not (string-match-p "\\`</" marker)) cursor end)))
-    (if inside (setq reasoning (concat reasoning (substring text cursor)))
-      (setq content (concat content (substring text cursor))))
+  "Return (CONTENT REASONING) after extracting tag and channel markers."
+  (let ((pairs '(("<think>" "</think>" reasoning)
+                 ("<analysis>" "</analysis>" reasoning)
+                 ("<mm:think>" "</mm:think>" reasoning)
+                 ("<|START_THINKING|>" "<|END_THINKING|>" reasoning)
+                 ("<|channel|>analysis<|message|>" "<|end|>" reasoning)
+                 ("<|channel|>reasoning<|message|>" "<|end|>" reasoning)
+                 ("<|START_TEXT|>" "<|END_TEXT|>" content)
+                 ("<|channel|>final<|message|>" "<|end|>" content)))
+        (cursor 0) (content "") (reasoning "") (active nil))
+    (while (< cursor (length text))
+      (if active
+          (let ((end (string-match (regexp-quote (nth 1 active)) text cursor)))
+            (if end
+                (progn
+                  (if (eq (nth 2 active) 'reasoning)
+                      (setq reasoning (concat reasoning (substring text cursor end)))
+                    (setq content (concat content (substring text cursor end))))
+                  (setq cursor (+ end (length (nth 1 active))) active nil))
+              (if (eq (nth 2 active) 'reasoning)
+                  (setq reasoning (concat reasoning (substring text cursor)))
+                (setq content (concat content (substring text cursor))))
+              (setq cursor (length text))))
+        (let ((start nil) (pair nil))
+          (dolist (candidate pairs)
+            (let ((at (string-match (regexp-quote (car candidate)) text cursor)))
+              (when (and at (or (null start) (< at start)))
+                (setq start at pair candidate))))
+          (if (null start) (setq content (concat content (substring text cursor))
+                                 cursor (length text))
+            (setq content (concat content (substring text cursor start))
+                  cursor (+ start (length (car pair))) active pair)))))
     (list content reasoning)))
 
 (defun nl-llm-toolcall-parse (parser text partial)
@@ -264,6 +405,7 @@ markers remain in content until their call can be parsed."
          (scanned (cond ((eq format 'tagged) (nl-llm-toolcall--scan-tagged text partial))
                         ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'python) (nl-llm-toolcall--scan-python text partial))
+                        ((eq format 'marked-json) (nl-llm-toolcall--scan-marked-json text partial))
                         (t (let ((json (nl-llm-toolcall--scan-json text))
                                  (tagged (nl-llm-toolcall--scan-tagged text partial)))
                              (list (append (car json) (car tagged))
@@ -273,7 +415,9 @@ markers remain in content until their call can be parsed."
          (pending (and partial (nl-llm-toolcall--pending-start text format)))
          (spans (if pending (append raw-spans (list (cons pending (length text)))) raw-spans))
          (without-tools (nl-llm-toolcall--remove-spans text spans))
-         (reason (nl-llm-toolcall--reasoning without-tools)))
+         (reason (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
+                     (list without-tools "")
+                   (nl-llm-toolcall--reasoning without-tools))))
     (ignore partial)
     (list :content (car reason) :reasoning (cadr reason) :tool-calls calls)))
 
@@ -284,6 +428,7 @@ markers remain in content until their call can be parsed."
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
+    ('marked-json '("[TOOL_CALLS]" "[ARGS]"))
     (_ nil)))
 
 (defun nl-llm-toolcall-grammar (parser)
@@ -293,6 +438,7 @@ markers remain in content until their call can be parsed."
     ('tagged "<tool_call>TOOL {JSON arguments}</tool_call>")
     ('python "TOOL(name=\"value\", count=1)")
     ('json "{\"name\":\"TOOL\",\"arguments\":{...}}")
+    ('marked-json "[TOOL_CALLS]TOOL[ARGS]{\"argument\":\"value\"}")
     (_ "")))
 
 (defun nl-llm-toolcall--delta-string (old new)
