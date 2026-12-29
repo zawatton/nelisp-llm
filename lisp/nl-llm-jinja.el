@@ -333,7 +333,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                     (nl-llm-jinja--parse-expression left)
                     (nl-llm-jinja--parse-expression right))))
         (if (string-match
-             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)[[:space:]]+\\(.+\\)\\'"
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\|eq\\|ne\\|ge\\|gt\\|greaterthan\\|lt\\|lessthan\\)[[:space:]]+\\(.+\\)\\'"
              expression)
             (let ((test-name (match-string 2 expression))
                   (left (match-string 1 expression))
@@ -343,7 +343,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           (nl-llm-jinja--parse-expression left)
                           (nl-llm-jinja--parse-expression argument))))
           (if (string-match
-             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)(\\(.+\\))\\'"
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\|eq\\|ne\\|ge\\|gt\\|greaterthan\\|lt\\|lessthan\\)(\\(.+\\))\\'"
              expression)
             (let ((test-name (match-string 2 expression))
                   (left (match-string 1 expression))
@@ -353,7 +353,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           (nl-llm-jinja--parse-expression left)
                           (nl-llm-jinja--parse-expression argument))))
           (if (string-match
-             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)(\\(.+\\))\\'"
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\|eq\\|ne\\|ge\\|gt\\|greaterthan\\|lt\\|lessthan\\)(\\(.+\\))\\'"
              expression)
             (let ((test-name (match-string 2 expression))
                   (left (match-string 1 expression))
@@ -362,7 +362,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                     (nl-llm-jinja--parse-expression left)
                     (nl-llm-jinja--parse-expression argument)))
           (if (string-match
-               "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)[[:space:]]+\\(.+\\)\\'"
+               "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\|eq\\|ne\\|ge\\|gt\\|greaterthan\\|lt\\|lessthan\\)[[:space:]]+\\(.+\\)\\'"
                expression)
               (let ((test-name (match-string 2 expression))
                     (left (match-string 1 expression))
@@ -2110,7 +2110,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
                value (nl-llm-jinja--eval (nth 3 expression) vars)))
              ("sameas"
               (nl-llm-jinja--sameas-p
-               value (nl-llm-jinja--eval (nth 3 expression) vars))))
+               value (nl-llm-jinja--eval (nth 3 expression) vars)))
+             ((or "eq" "ne" "ge" "gt" "greaterthan" "lt" "lessthan")
+              (nl-llm-jinja--compare-test
+               value (nl-llm-jinja--eval (nth 3 expression) vars)
+               (nth 1 expression))))
            t :false)))
     ('filters
      (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
@@ -2330,6 +2334,26 @@ When CALLER is non-nil, bind it as the macro's caller function."
    ((and (integerp left) (integerp right))
     (and (>= left -5) (<= left 256) (= left right)))
    (t (eq left right))))
+
+(defun nl-llm-jinja--compare-test (left right operator)
+  "Apply b13726 comparison test OPERATOR to LEFT and RIGHT."
+  (let ((left-string (nl-llm-jinja--string left))
+        (right-string (nl-llm-jinja--string right)))
+    (cond
+     ((member operator '("eq" "ne"))
+      (let ((equal-p (nl-llm-jinja--value-equal-p left right)))
+        (if (equal operator "eq") equal-p (not equal-p))))
+     ((and (numberp left) (numberp right))
+      (cond ((equal operator "ge") (>= left right))
+            ((member operator '("gt" "greaterthan")) (> left right))
+            (t (< left right))))
+     ((and (or (stringp left) (and (numberp left) (stringp right)))
+           (or (stringp right) (and (numberp right) (stringp left))))
+      (cond ((equal operator "ge") (not (string< left-string right-string)))
+            ((member operator '("gt" "greaterthan"))
+             (string< right-string left-string))
+            (t (string< left-string right-string))))
+     (t nil))))
 
 (defun nl-llm-jinja--value-type-name (value)
   "Return the b13726 type label for VALUE."
