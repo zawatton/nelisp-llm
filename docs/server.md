@@ -160,6 +160,9 @@ fixture is captured by `test/generate-server-completion-logprobs-types.py`.
 Fractional numeric values are truncated before limiting top candidates (1.5
 produces one top candidate and 2.9 produces two), verified by
 `test/generate-server-completion-logprobs-counts.py`.
+Both OpenAI completion routes now return the reference's typed 400 error for
+string, array, or object `max_tokens`; fixture cases cover all three shapes on
+both routes.
 Non-streaming OpenAI responses also include reference-shaped fingerprint,
 timing, and prompt cache detail fields; the deterministic test checks their
 presence and zero cache count.
