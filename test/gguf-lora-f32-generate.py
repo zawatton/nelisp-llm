@@ -138,7 +138,8 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
 
 for family, architecture in (("qwen2", "Qwen2ForCausalLM"),
                              ("qwen3", "Qwen3ForCausalLM"),
-                             ("gemma", "GemmaForCausalLM")):
+                             ("gemma", "GemmaForCausalLM"),
+                             ("gemma2", "Gemma2ForCausalLM")):
     family_base = root / f"base-{family}"
     family_base.mkdir(exist_ok=True)
     family_config = dict(config, model_type=family, architectures=[architecture], head_dim=8)

@@ -1819,7 +1819,8 @@ supplies model config."
          (tensors nil)
          (records nil))
     (unless (member (gethash "model_type" base) '("llama" "mistral" "qwen2" "qwen2_moe"
-                                                    "qwen3" "qwen3_moe" "gemma" "phi3" "phi"))
+                                                    "qwen3" "qwen3_moe" "gemma" "gemma2"
+                                                    "phi3" "phi"))
       (error "gguf-lora: unsupported base architecture %s" (gethash "model_type" base)))
     (unless (memq output-type '(f32 f16 bf16 q8_0))
       (error "gguf-lora: output type must be f32, f16, bf16, or q8_0"))

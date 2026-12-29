@@ -751,11 +751,11 @@ test-gguf-hf-metadata-nelisp: test/gguf-hf-metadata-generate.py
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-hf-metadata-generate.py /tmp/gguf-hf-cases
 	GGUF_HF_CASE_DIR=/tmp/gguf-hf-cases $(NELISP) -L lisp -L tools --load test/gguf-hf-metadata-test.el
 
-test-gguf-lora-f32: test/gguf-lora-f32-generate.py lisp/nl-llm-gguf.elc lisp/nl-llm-gguf-write.elc
+test-gguf-lora-f32: test/gguf-lora-f32-generate.py test/gguf-lora-f32-test.el lisp/nl-llm-gguf.elc lisp/nl-llm-gguf-write.elc
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-lora-f32-generate.py /tmp/gguf-lora-cases
 	GGUF_LORA_CASE_DIR=/tmp/gguf-lora-cases $(EMACS) -Q --batch -L lisp -L tools -l test/gguf-lora-f32-test.el
 
-test-gguf-lora-f32-nelisp: test/gguf-lora-f32-generate.py
+test-gguf-lora-f32-nelisp: test/gguf-lora-f32-generate.py test/gguf-lora-f32-test.el
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-lora-f32-generate.py /tmp/gguf-lora-cases
 	GGUF_LORA_CASE_DIR=/tmp/gguf-lora-cases $(NELISP) -L lisp -L tools --load test/gguf-lora-f32-test.el
 

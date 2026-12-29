@@ -87,7 +87,7 @@
       (unless (equal (gguf-lora-test-file-bytes reference)
                      (gguf-lora-test-file-bytes output))
         (error "Sharded LoRA output differs: %s" output-type))))
-  (dolist (family '("qwen2" "qwen3" "gemma"))
+  (dolist (family '("qwen2" "qwen3" "gemma" "gemma2"))
     (dolist (output-type '(f32 f16 bf16 q8_0))
       (let* ((adapter (expand-file-name "lora-multi" root))
              (base (expand-file-name (concat "base-" family) root))
@@ -267,6 +267,6 @@
       (unless (equal (gguf-lora-test-file-bytes reference)
                      (gguf-lora-test-file-bytes output))
         (error "LM-head LoRA output differs: %s" output-type))))
-  (princ "GGUF Llama/Mistral/Qwen2/Qwen2-MoE/Qwen3/Qwen3-MoE/Gemma/Phi-2/Phi-3 LoRA and lm_head F32/F16/BF16/Q8_0 parity passed\n"))
+  (princ "GGUF Llama/Mistral/Qwen2/Qwen2-MoE/Qwen3/Qwen3-MoE/Gemma/Gemma2/Phi-2/Phi-3 LoRA and lm_head F32/F16/BF16/Q8_0 parity passed\n"))
 
 ;;; gguf-lora-f32-test.el ends here
