@@ -1046,6 +1046,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter '%s' for type %s"
                           name (nl-llm-jinja--value-type-name value)))))
+  (when (and (equal name "unique")
+             (not (eq value nl-llm-jinja--missing))
+             (not (null value))
+             (not (or (and (vectorp value) (not (stringp value)))
+                      (and (consp value) (listp value)
+                           (not (consp (car value)))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'unique' for type %s"
+                          (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "safe")
              (or (vectorp value) (hash-table-p value)
                  (and (consp value) (consp (car value)))))
@@ -1064,8 +1073,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                       nl-llm-jinja--undefined-hint)
                             "")))))
   (let ((undefined-result
-         (and (eq value nl-llm-jinja--missing)
-              (nl-llm-jinja--undefined-filter name))))
+         (cond ((and (equal name "unique") (null value)) [])
+               ((eq value nl-llm-jinja--missing)
+                (nl-llm-jinja--undefined-filter name)))))
     (if (and undefined-result
              (not (eq undefined-result nl-llm-jinja--not-handled)))
         undefined-result
@@ -1315,9 +1325,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                  (nl-llm-jinja--value-sort-less-p b a)
                (nl-llm-jinja--value-sort-less-p a b))))))))
     ("unique"
-     (let* ((sequence (cond ((vectorp value) (append value nil))
-                            ((listp value) value)
-                            (t (error "Jinja unique filter requires a sequence"))))
+     (when (> (length arguments) 2)
+       (signal 'error
+               (list (format "Function 'unique' expected between 1 and 3 arguments, got %d"
+                             (1+ (length arguments))))))
+     (let* ((sequence (cond ((and (vectorp value) (not (stringp value)))
+                             (append value nil))
+                            ((and (consp value) (listp value)
+                                  (not (consp (car value)))) value)
+                            (t nil)))
             (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
@@ -1325,17 +1341,27 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                               (cdr case-keyword))
                               (and (car positional)
                                    (nl-llm-jinja--truthy-p (car positional)))))
+            (attribute-present (or attribute-keyword (> (length positional) 1)))
             (attribute (if attribute-keyword (cdr attribute-keyword)
                          (cadr positional)))
             (seen (make-hash-table :test 'equal))
             (result nil))
        (dolist (item sequence)
-         (let ((key (if attribute (nl-llm-jinja--member item attribute) item)))
+         (let ((key (if attribute-present
+                        (if (and (hash-table-p item)
+                                 (not (or (stringp attribute)
+                                          (numberp attribute))))
+                            nl-llm-jinja--missing
+                          (nl-llm-jinja--member item attribute))
+                      item)))
            (when (and (stringp key) (not case-sensitive))
              (setq key (nl-llm-jinja--ascii-case key nil)))
-           (unless (gethash key seen)
-             (puthash key t seen)
-             (push item result))))
+           (let ((bucket-keys (nl-llm-jinja--unique-bucket-keys key)))
+             (unless (cl-some (lambda (bucket) (gethash bucket seen))
+                              bucket-keys)
+               (dolist (bucket bucket-keys)
+                 (puthash bucket t seen))
+               (push item result)))))
        (vconcat (nreverse result))))
     ("map"
      (let* ((sequence (cond ((vectorp value) (append value nil))
@@ -3032,6 +3058,61 @@ When CALLER is non-nil, bind it as the macro's caller function."
               (or (stringp right) (numberp right)))
          (string< (nl-llm-jinja--string left) (nl-llm-jinja--string right)))
         (t nil)))
+
+(defun nl-llm-jinja--unique-bucket-keys (value)
+  "Return hash keys covering b13726 equality classes for VALUE."
+  (cond
+   ((numberp value)
+    (let ((number (nl-llm-jinja--as-float value)))
+      (append (unless (isnan number)
+                (list (list :unique-number
+                            (if (= number 0.0) 0.0 number))))
+              (list (list :unique-string
+                          (nl-llm-jinja--string value))))))
+   ((stringp value) (list (list :unique-string value)))
+   ((eq value t) '((:unique-number 1.0)))
+   ((eq value :false) '((:unique-number 0.0)))
+   ((null value) '((:unique-none)))
+   ((eq value nl-llm-jinja--missing) '((:unique-undefined)))
+   (t (list (list :unique-composite
+                  (nl-llm-jinja--unique-deep-key value))))))
+
+(defun nl-llm-jinja--unique-deep-key (value)
+  "Return a structural hash key for composite VALUE."
+  (cond
+   ((numberp value)
+    (let ((number (nl-llm-jinja--as-float value)))
+      (list :number (if (= number 0.0) 0.0 number))))
+   ((stringp value) (list :string value))
+   ((eq value t) '(:number 1.0))
+   ((eq value :false) '(:number 0.0))
+   ((null value) '(:none))
+   ((eq value nl-llm-jinja--missing) '(:undefined))
+   ((and (vectorp value) (not (stringp value)))
+    (cons :array (mapcar #'nl-llm-jinja--unique-deep-key
+                         (append value nil))))
+   ((hash-table-p value)
+    (let (pairs)
+      (maphash (lambda (key item)
+                 (push (cons (nl-llm-jinja--unique-deep-key key)
+                             (nl-llm-jinja--unique-deep-key item)) pairs))
+               value)
+      (list :object
+            (sort pairs (lambda (left right)
+                          (string< (prin1-to-string (car left))
+                                   (prin1-to-string (car right))))))))
+   ((and (consp value) (consp (car value)))
+    (list :object
+          (sort (mapcar (lambda (pair)
+                          (cons (nl-llm-jinja--unique-deep-key (car pair))
+                                (nl-llm-jinja--unique-deep-key (cdr pair))))
+                        value)
+                (lambda (left right)
+                  (string< (prin1-to-string (car left))
+                           (prin1-to-string (car right)))))))
+   ((consp value)
+    (cons :array (mapcar #'nl-llm-jinja--unique-deep-key value)))
+   (t (list :other (nl-llm-jinja--value-type-name value) value))))
 
 (defun nl-llm-jinja--bind-loop-target (vars target item)
   "Bind loop TARGET to ITEM in VARS, unpacking multiple names."

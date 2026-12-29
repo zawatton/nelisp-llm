@@ -100,7 +100,8 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "sum-none-attribute"
                 "sum-unknown-keyword" "sum-missing-attribute"
                 "sum-boolean" "sort-none" "sort-too-many"
-                "sort-boolean" "min-none" "min-too-many" "min-boolean"))
+                "sort-boolean" "min-none" "min-too-many" "min-boolean"
+                "unique-too-many"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

@@ -179,6 +179,16 @@ CASES = [
      "{{ rows|min(attribute='rank')|tojson }}|"
      "{{ rows|max(case_sensitive=true, attribute='rank')|tojson }}",
      {"rows": [{"rank": 3}, {"rank": 1}, {"rank": 2}]}),
+    ("unique numeric string boolean equality classes",
+     "{{ [1, 1.0, '1', false, 0, '0']|unique|tojson }}|"
+     "{{ [[1], [1.0], [2]]|unique|tojson }}", {}),
+    ("unique missing attribute and case sensitivity",
+     "{{ rows|unique(attribute=none)|tojson }}|"
+     "{{ rows|unique(case_sensitive=true, attribute='name')|tojson }}|"
+     "{{ ['A', 'a', 'A']|unique(unexpected=8)|tojson }}",
+     {"rows": [{"name": "A"}, {"name": "a"}, {"name": "A"}]}),
+    ("unique none receiver uses the empty array builtin",
+     "{{ none|unique|tojson }}", {}),
 ]
 
 

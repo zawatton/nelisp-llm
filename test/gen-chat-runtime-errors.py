@@ -31,7 +31,8 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("sort-boolean", "Unsupported comparison operator for bool type"),
                       ("min-none", "Unknown (built-in) filter 'min' for type None"),
                       ("min-too-many", "Function 'min' expected between 1 and 4 arguments, got 5"),
-                      ("min-boolean", "Unsupported comparison operator for bool type")):
+                      ("min-boolean", "Unsupported comparison operator for bool type"),
+                      ("unique-too-many", "Function 'unique' expected between 1 and 3 arguments, got 4")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],

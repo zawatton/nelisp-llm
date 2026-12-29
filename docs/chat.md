@@ -255,3 +255,10 @@ numeric/string coercion, stable behavior for undefined attribute keys, and the
 reference Boolean ordering error. Receiver and argument-count checks, positional
 and named `case_sensitive`/`attribute`, empty arrays, and error paths are covered
 by reference fixtures and randomized scalar and record shapes.
+
+The `unique` filter validates the same receiver and argument count, supports
+both option forms and explicit missing attributes, and hashes equivalence
+classes for numeric, string, Boolean, and nested values so it does not scan all
+previous items for every token. Fixtures include integer/float and number/string
+equivalence, Boolean separation, nested arrays, attribute cases, and errors;
+the seeded corpus varies heterogeneous scalar and record arrays.

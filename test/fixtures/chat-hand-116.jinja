@@ -1,0 +1,1 @@
+{{ rows|unique(attribute=none)|tojson }}|{{ rows|unique(case_sensitive=true, attribute='name')|tojson }}|{{ ['A', 'a', 'A']|unique(unexpected=8)|tojson }}
