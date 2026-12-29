@@ -113,9 +113,18 @@
               (arguments (match-string 2 source)))
           (list name
                 (unless (string-empty-p (string-trim arguments))
-                  (mapcar #'nl-llm-jinja--parse-expression
+                  (mapcar #'nl-llm-jinja--parse-argument
                           (nl-llm-jinja--split-arguments arguments)))))
       (list source nil))))
+
+(defun nl-llm-jinja--parse-argument (source)
+  "Compile positional or keyword argument SOURCE."
+  (if (string-match
+       "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
+       source)
+      (list 'kw (match-string 1 source)
+            (nl-llm-jinja--parse-expression (match-string 2 source)))
+    (nl-llm-jinja--parse-expression source)))
 
 (defun nl-llm-jinja--split-arguments (source)
   "Split SOURCE at commas outside strings and nested delimiters."
@@ -359,11 +368,16 @@
             (substring value (1- (length value))))
            (t nl-llm-jinja--missing)))
     ("string" (nl-llm-jinja--string value))
-    ("tojson" (nl-llm-jinja--json value))
+    ("tojson"
+     (let ((ensure-ascii nil))
+       (dolist (argument arguments)
+         (when (and (consp argument) (equal (car argument) "ensure_ascii"))
+           (setq ensure-ascii (cdr argument))))
+       (nl-llm-jinja--json value ensure-ascii)))
     (_ (error "Unknown Jinja filter: %s" name))))
 
-(defun nl-llm-jinja--json-string (string)
-  "Return STRING as a quoted JSON string."
+(defun nl-llm-jinja--json-string (string &optional ensure-ascii)
+  "Return STRING as a quoted JSON string, optionally escaping non-ASCII."
   (concat "\""
           (mapconcat
            (lambda (character)
@@ -375,27 +389,33 @@
                (?\n "\\n")
                (?\r "\\r")
                (?\t "\\t")
-               (_ (if (< character 32) (format "\\u%04x" character)
-                    (char-to-string character)))))
+               (_ (cond ((< character 32) (format "\\u%04x" character))
+                        ((and ensure-ascii (> character #x7f))
+                         (if (> character #xffff)
+                             (let ((code (- character #x10000)))
+                               (concat (format "\\u%04x" (+ #xd800 (ash code -10)))
+                                       (format "\\u%04x" (+ #xdc00 (logand code #x3ff)))))
+                           (format "\\u%04x" character)))
+                        (t (char-to-string character))))))
            (string-to-list string) "")
           "\""))
 
-(defun nl-llm-jinja--json (value)
+(defun nl-llm-jinja--json (value &optional ensure-ascii)
   "Serialize VALUE with the default spacing used by llama.cpp tojson."
   (cond
    ((eq value :false) "false")
    ((eq value t) "true")
    ((null value) "null")
    ((numberp value) (number-to-string value))
-   ((stringp value) (nl-llm-jinja--json-string value))
+   ((stringp value) (nl-llm-jinja--json-string value ensure-ascii))
    ((hash-table-p value)
     (let (pairs)
       (maphash (lambda (key item)
                  (push (cons key item) pairs)) value)
       (concat "{" (mapconcat
                    (lambda (pair)
-                     (concat (nl-llm-jinja--json-string (car pair)) ": "
-                             (nl-llm-jinja--json (cdr pair))))
+                     (concat (nl-llm-jinja--json-string (car pair) ensure-ascii) ": "
+                             (nl-llm-jinja--json (cdr pair) ensure-ascii)))
                    (nreverse pairs) ", ") "}")))
    ((and (listp value)
          (or (null value) (consp (car-safe value))))
@@ -403,13 +423,17 @@
                  (lambda (pair)
                    (concat (nl-llm-jinja--json-string
                             (if (symbolp (car pair)) (symbol-name (car pair))
-                              (car pair))) ": "
-                           (nl-llm-jinja--json (cdr pair))))
+                              (car pair)) ensure-ascii) ": "
+                           (nl-llm-jinja--json (cdr pair) ensure-ascii)))
                  value ", ") "}"))
    ((vectorp value)
-    (concat "[" (mapconcat #'nl-llm-jinja--json (append value nil) ", ") "]"))
+    (concat "[" (mapconcat (lambda (item)
+                             (nl-llm-jinja--json item ensure-ascii))
+                           (append value nil) ", ") "]"))
    ((listp value)
-    (concat "[" (mapconcat #'nl-llm-jinja--json value ", ") "]"))
+    (concat "[" (mapconcat (lambda (item)
+                             (nl-llm-jinja--json item ensure-ascii))
+                           value ", ") "]"))
    (t (error "Unsupported value for Jinja tojson"))))
 
 (defun nl-llm-jinja--eval (expression vars)
@@ -417,6 +441,8 @@
   (pcase (car-safe expression)
     ('var (nl-llm-jinja--resolve-path (cdr expression) vars))
     ('literal (cadr expression))
+    ('kw (cons (cadr expression)
+               (nl-llm-jinja--eval (nth 2 expression) vars)))
     ('filters
      (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
        (dolist (filter (nth 2 expression))
