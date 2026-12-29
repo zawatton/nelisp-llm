@@ -523,6 +523,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "tq1_0")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-tq1-0-reference floats)))
+    (when (string= name "ptq1_0")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-ptq1-0-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -1100,6 +1103,52 @@ Decodes implemented scalar and block GGML types to a float vector."
               (aset result (+ dst 48 byte) (/ (+ (* packed 256) 242) 243))))
           (aset result (+ dst 52) (logand half 255))
           (aset result (+ dst 53) (ash half -8)))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-ptq1-0-reference (floats)
+  "Encode FLOATS as PTQ1_0 blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 128) 28) 0)))
+    (unless (= (% count 128) 0)
+      (error "PTQ1_0 input length must be a multiple of 128"))
+    (dotimes (block (/ count 128))
+      (let ((src (* block 128)) (dst (* block 28)) (amax 0.0))
+        (dotimes (j 128) (setq amax (max amax (abs (aref floats (+ src j))))))
+        (let* ((half (nl-llm-ggml--f32-bits-to-half
+                      (nl-llm-ggml--float-to-f32-bits amax)))
+               (inverse (if (= amax 0.0) 0.0
+                          (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--float-to-f32-bits (/ 1.0 amax)) 8 23 127))))
+          (dolist (spec '((0 16 5 0) (16 8 5 80)))
+            (let ((output (nth 0 spec)) (width (nth 1 spec))
+                  (inputs (nth 2 spec)) (input-base (nth 3 spec)))
+              (dotimes (column width)
+                (let ((packed 0))
+                  (dotimes (plane inputs)
+                    (let* ((w (nl-llm-ggml--ieee-to-float
+                               (nl-llm-ggml--float-to-f32-bits
+                                (* (aref floats (+ src input-base column
+                                                  (* plane width))) inverse))
+                               8 23 127))
+                           (rounded (if (< w 0.0) (ceiling (- w 0.5))
+                                      (floor (+ w 0.5)))))
+                      (setq packed (+ (* packed 3) (max 0 (min 2 (1+ rounded)))))))
+                  (aset result (+ dst output column)
+                        (/ (+ (* packed 256) 242) 243)))))
+          (dotimes (byte 2)
+            (let ((packed 0))
+              (dotimes (m 4)
+                (let* ((w (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--float-to-f32-bits
+                            (* (aref floats (+ src 120 byte (* m 2))) inverse))
+                           8 23 127))
+                       (rounded (if (< w 0.0) (ceiling (- w 0.5))
+                                  (floor (+ w 0.5)))))
+                  (setq packed (+ (* packed 3) (max 0 (min 2 (1+ rounded)))))))
+              (setq packed (* packed 3))
+              (aset result (+ dst 24 byte) (/ (+ (* packed 256) 242) 243))))
+          (aset result (+ dst 26) (logand half 255))
+          (aset result (+ dst 27) (ash half -8))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
