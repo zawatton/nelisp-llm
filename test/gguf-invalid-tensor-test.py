@@ -11,24 +11,24 @@ def align(value, boundary=32):
     return (value + boundary - 1) // boundary * boundary
 
 
-def make_file(path, records, payload=True):
+def make_file(path, records, payload=True, offsets=None):
     data = bytearray(b"GGUF" + struct.pack("<IQQ", 3, len(records), 0))
     offset = 0
-    for name, dims, tensor_type in records:
-        offset = align(offset)
+    for index, (name, dims, tensor_type) in enumerate(records):
+        data_offset = offsets[index] if offsets is not None else align(offset)
         encoded = name if isinstance(name, bytes) else name.encode()
         data += struct.pack("<Q", len(encoded)) + encoded
         data += struct.pack("<I", len(dims))
         for dim in dims:
             data += struct.pack("<Q", dim)
-        data += struct.pack("<IQ", tensor_type, offset)
+        data += struct.pack("<IQ", tensor_type, data_offset)
         block, size = {
             0: (1, 4), 2: (32, 18),
         }[tensor_type]
         elements = 1
         for dim in dims:
             elements *= dim
-        offset += elements // block * size
+        offset = max(offset, data_offset + elements // block * size)
     data_at = align(len(data))
     data += bytes(data_at - len(data))
     if payload:
@@ -47,11 +47,17 @@ cases = {
 duplicate = [("same", [1], 0), ("same", [1], 0)]
 
 with tempfile.TemporaryDirectory(prefix="gguf-invalid-tensor-") as directory:
-    all_cases = list(cases.items()) + [("tensor-duplicate-name", duplicate)]
-    for case, records in all_cases:
+    all_cases = [(case, records, None) for case, records in cases.items()]
+    all_cases.extend([
+        ("tensor-duplicate-name", duplicate, None),
+        ("tensor-offset-gap", [("x", [1], 0)], [32]),
+        ("tensor-offset-overlap", [("x", [1], 0), ("y", [1], 0)], [0, 0]),
+    ])
+    for case, records, offsets in all_cases:
         fixture = Path(directory) / f"{case}.gguf"
         make_file(fixture, records,
-                  payload=case not in ("tensor-dimension-high-bit", "tensor-truncated-payload"))
+                  payload=case not in ("tensor-dimension-high-bit", "tensor-truncated-payload"),
+                  offsets=offsets)
         ref = subprocess.run(["/tmp/llama-ref/build/bin/llama-gguf", str(fixture), "r", "1"],
                              capture_output=True, timeout=10)
         expected = "accept" if ref.returncode == 0 else "reject"

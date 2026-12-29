@@ -86,7 +86,7 @@ def main():
         data = bytearray(base)
         data[i] ^= 0x20
         add(f"magic-byte-{i}", data)
-    for version in (0, 1, 2, 4, 0xFFFFFFFF):
+    for version in (0, 1, 2, 4, 0x03000000, 0xFFFFFFFF):
         data = bytearray(base)
         struct.pack_into("<I", data, 4, version)
         add(f"version-{version}", data)

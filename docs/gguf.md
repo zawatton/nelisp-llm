@@ -62,13 +62,13 @@ decode reads the encoded array once instead of opening the model once per item.
 
 ## Known gaps
 
-This implementation is not yet a complete port of b13726 `gguf.cpp`. The 63-case
-table covers selected headers. Seven invalid tensor cases (NUL/oversized/duplicate
-names, rank five, dimension high bit, and row block misalignment) match the
-reference in `test-gguf-invalid-tensor`. Empty tensor names, rank-zero tensors,
-and zero-sized tensors match in `test-gguf-rank-zero`. Additional cases still
-need to cover GGUFv1, byte-swapped versions, string length limits, and truncated
-payloads. The family conversion and legacy converter limits are listed below.
+This implementation is not yet a complete port of b13726 `gguf.cpp`. The 64-case
+table covers selected headers, including GGUFv1 and byte-swapped versions. Nine
+invalid tensor cases (NUL/oversized/duplicate names, rank five, dimension high
+bit, row block misalignment, truncated payload, offset gap, and overlapping
+offsets) match the reference in `test-gguf-invalid-tensor`. Empty tensor names,
+rank-zero tensors, and zero-sized tensors match in `test-gguf-rank-zero`. The
+family conversion and legacy converter limits are listed below.
 The writer's duplicate-key behavior needs more parity cases.
 
 ## Hooks wanted
@@ -198,7 +198,7 @@ and vocabulary padding/truncation match the reference on the Gemma fixture
 family-specific config variants, and converter remapping of weights remain open. A generated tokenizer.json/BPE experiment was rejected by b13726 with `NotImplementedError: BPE pre-tokenizer was not recognized - update get_vocab_base_pre()`; the random tokenizer does not match a registered pre-tokenizer hash, so that case has no reference output to compare. Other task scope still includes
 the broader LoRA/PEFT cases described above and llama2c reference behavior.
 
-## 63 hand-picked header cases
+## 64 hand-picked header cases
 
 The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
 
@@ -212,6 +212,7 @@ The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emac
 | version-1 | reject | reject | reject |
 | version-2 | accept | accept | accept |
 | version-4 | reject | reject | reject |
+| version-50331648 | reject | reject | reject |
 | version-4294967295 | reject | reject | reject |
 | truncated-0 | reject | reject | reject |
 | truncated-1 | reject | reject | reject |
