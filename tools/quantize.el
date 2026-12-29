@@ -392,6 +392,45 @@ branch and EXPERT-COUNT controls the eight-expert override."
      ((and falcon (string= mode "q3_k_l")) 'q4_K)
      (t type))))
 
+(defun nl-llm-quantize-architecture-adjustment
+    (type source-type ftype category tensor-name architecture)
+  "Apply b13726 architecture-specific rules to candidate TYPE.
+SOURCE-TYPE is the tensor's original GGML type. FTYPE, CATEGORY, TENSOR-NAME,
+and ARCHITECTURE select the GLM5_NEXT, MUSE_SPARK, and RAON1_MINI rules."
+  (unless (and (nl-llm-ggml-type type) (nl-llm-ggml-type source-type)
+               (or (symbolp ftype) (stringp ftype))
+               (memq category nl-llm-quantize--tensor-categories)
+               (stringp tensor-name)
+               (or (symbolp architecture) (stringp architecture)))
+    (error "Invalid architecture adjustment arguments"))
+  (let ((mode (downcase (if (symbolp ftype) (symbol-name ftype) ftype)))
+        (arch (downcase (if (symbolp architecture)
+                            (symbol-name architecture) architecture))))
+    (cond
+     ((and (string= arch "glm5_next")
+           (let ((case-fold-search nil))
+             (or (string-match-p (regexp-quote "attn_q_a") tensor-name)
+                 (string-match-p (regexp-quote "attn_q_b") tensor-name)
+                 (string-match-p (regexp-quote "nextn.eh_proj") tensor-name)))
+           (not (memq type '(f32 bf16 f16))))
+      'q8_0)
+     ((and (string= arch "raon1_mini")
+           (member mode '("q6_k" "q8_0"))
+           (let ((case-fold-search nil))
+             (or (string-match-p (regexp-quote "attn_kv_a_mqa.weight") tensor-name)
+                 (string-match-p (regexp-quote "attn_k_b.weight") tensor-name)
+                 (string-match-p (regexp-quote "attn_v_b.weight") tensor-name))))
+      source-type)
+     ((and (string= arch "muse_spark")
+           (memq category '(ffn_latent attention_gate))
+           (memq type nl-llm-quantize--quantized-types)
+           (< (* 8.0 (/ (plist-get (nl-llm-ggml-type type) :bytes)
+                        (float (plist-get (nl-llm-ggml-type type) :block))))
+              (* 8.0 (/ (plist-get (nl-llm-ggml-type 'q8_0) :bytes)
+                        (float (plist-get (nl-llm-ggml-type 'q8_0) :block))))))
+      'q8_0)
+     (t type))))
+
 (defun nl-llm-quantize-q3-k-m-layer-adjustment
     (category layer layer-count attention-index falcon expert-count &optional model-70b)
   "Return b13726 Q3_K_M adjustment for CATEGORY and model context.

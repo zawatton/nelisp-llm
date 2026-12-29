@@ -118,6 +118,10 @@ that adapter.
   overrides, and Falcon's Q3_K_L case. 8,216 varied default-type/ftype/
   architecture/expert cases pass against the b13726 source rule on both
   runtimes.
+- GLM5_NEXT name floors, MUSE_SPARK category floors, and RAON1_MINI
+  source-precision exceptions are ported in source order. 11,880 tests span
+  every GGML candidate and original type for RAON cases, all GGML types for
+  each architecture branch, and seeded cross-branch combinations.
 - Q4_K_M's attention-v and FFN-down layer adjustments are ported, including
   the Falcon first-sixteenth rule and eight-expert attention-K override.
   Source-extracted predicate and branch checks cover 35,788 boundary and
@@ -665,6 +669,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | IQ1/IQ2 low-bit category mix | exact results for 18,492 cases on Emacs and NeLisp |
 | RAON1 Mini quantization floor | exact results for 19,317 cases on Emacs and NeLisp |
 | Attention-output ftype mix | exact results for 8,216 cases on Emacs and NeLisp |
+| GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down layer adjustments | exact results for 35,788 cases on Emacs and NeLisp |
 | Q5_K_M attention-v and FFN-down layer adjustments | exact results for 14,104 cases on Emacs and NeLisp |
 | Q4_K_S attention-v and FFN-down layer adjustments | exact results for 32,096 cases on Emacs and NeLisp |
