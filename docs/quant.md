@@ -103,6 +103,11 @@ that adapter.
   runtimes. Each run used identical raw f32 input for the C reference and Lisp.
   The latest 1,000-block run took 27.33 s in Emacs (0.04 MiB/s) and 229.83 s
   in NeLisp (0.004 MiB/s), including startup and byte comparison.
+- IQ4_XS encoding is ported from the b13726 shared-scale search and packed
+  layout. The first 10-block shared-raw-f32 differential currently fails at
+  seed 657520, block 0, byte 0 (got 149, expected 46); the mismatch is in the
+  half-precision superblock scale. This test is in `test/quant-encode-reference.py`
+  under the `iq4_xs` type entry.
 - Q2_K importance-matrix encoding is ported, and `test/quant-q2-imatrix-reference.py`
   compares the exact shared raw-f32 values against b13726 across varied shapes,
   distributions, and weights. It currently fails on Emacs at seed 7851, 3 blocks,
