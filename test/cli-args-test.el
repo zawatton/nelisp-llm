@@ -217,6 +217,24 @@
                                         '("--moe-cache-cpu-share" "1.1"))
                                        nil)
                                    (user-error t)))))
+  (nl-llm-cli-test--check "two-value option maps both reference fields"
+                          (and (equal
+                                (nl-llm-args-parse
+                                 '("--control-vector-layer-range" "2" "7"))
+                                '(:control_vector_layer_start 2
+                                  :control_vector_layer_end 7))
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--control-vector-layer-range" "2"))
+                                     nil)
+                                 (user-error t))
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--control-vector-layer-range" "x" "7"))
+                                     nil)
+                                 (user-error t))))
   (nl-llm-cli-test--check "numeric boolean hints retain handler conversion"
                           (and (equal (nl-llm-args-parse '("--poll" "101"))
                                       '(:poll 101))
@@ -278,6 +296,10 @@
                                     '("--rope-freq-base" "0.123456789"))
                                    :rope_freq_base)
                                   0.12345679104328156)
+                               (= (plist-get
+                                   (nl-llm-args-parse '("--temp" "0x1p2tail"))
+                                   :temp)
+                                  4.0)
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse

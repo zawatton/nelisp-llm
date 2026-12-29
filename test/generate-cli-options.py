@@ -81,7 +81,9 @@ def reference_numeric_kinds():
         if not names_match:
             continue
         names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
-        if re.search(r"std::sto(?:f|d)\s*\(|,\s*(?:float|double)\s+", block):
+        if re.search(r"std::stod\s*\(", block):
+            kind = "double"
+        elif re.search(r"std::stof\s*\(|,\s*float\s+", block):
             kind = "float"
         elif re.search(r"std::stoul\s*\(", block):
             kind = "unsigned"
@@ -92,6 +94,47 @@ def reference_numeric_kinds():
         for name in names:
             if kind:
                 result[name] = kind
+    return result
+
+
+def reference_custom_validators():
+    """Classify non-scalar conversions and explicit validation in arg handlers."""
+    source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
+    starts = [match.start() for match in re.finditer(r"add_opt\(common_arg\(", source)]
+    result = {}
+    for index, start in enumerate(starts):
+        end = starts[index + 1] if index + 1 < len(starts) else len(source)
+        block = source[start:end]
+        names_match = re.search(r"common_arg\s*\(\s*\{([^}]*)\}", block, re.S)
+        if not names_match:
+            continue
+        names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
+        validator = None
+        if "arg_removed(" in block:
+            validator = "removed"
+        elif (re.search(r"const std::string\s*&\s*start,\s*const std::string\s*&\s*end", block)
+              and "std::stoi(start)" in block and "std::stoi(end)" in block):
+            validator = "integer-pair"
+        elif "std::stod(" in block:
+            if "string_split<std::string>(value, ',')" in block:
+                validator = "strict-double-list"
+            elif "length == -1.0" in block:
+                validator = "strict-double-not-minus-one"
+            else:
+                validator = "strict-double"
+        elif "std::isfinite(1.0f/" in block:
+            validator = "positive-finite-reciprocal"
+        elif "std::isfinite(" in block:
+            validator = "finite"
+        elif "std::stringstream ss(value)" in block and "std::stof(value_str)" in block:
+            validator = "token-bias"
+        elif "std::stof(split_arg[i])" in block:
+            validator = "float-list"
+        elif "std::stof(parts[1])" in block:
+            validator = "scaled-csv"
+        if validator:
+            for name in names:
+                result[name] = validator
     return result
 
 
@@ -149,12 +192,11 @@ def reference_parameter_names():
         names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
         if not re.search(r"\[\]\s*\(\s*common_params\s*&\s*params\b", block):
             continue
-        targets = set(re.findall(
-            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*)\s*=", block))
-        if len(targets) == 1:
-            target = next(iter(targets))
+        targets = list(dict.fromkeys(re.findall(
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*)\s*=", block)))
+        if targets:
             for name in names:
-                result[name] = target
+                result[name] = tuple(targets)
     return result
 
 
@@ -272,6 +314,7 @@ def main():
     completion_text = reference_output(args.ref, "--completion-bash")
     options = options_from_help(help_text)
     numeric_kinds = reference_numeric_kinds()
+    custom_validators = reference_custom_validators()
     parameter_names = reference_parameter_names()
     value_ranges = reference_value_ranges()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
@@ -306,6 +349,8 @@ def main():
     for names, syntax, description in options:
         numeric_kind = next((numeric_kinds[name] for name in names
                              if name in numeric_kinds), None)
+        validator = next((custom_validators[name] for name in names
+                          if name in custom_validators), None)
         names_lisp = " ".join(lisp_string(name) for name in names)
         env_match = re.search(r"\(env: ([A-Z][A-Z0-9_]*)\)", description)
         environment = lisp_string(env_match.group(1)) if env_match else "nil"
@@ -321,21 +366,30 @@ def main():
                        if value_range_match else "nil")
         value_min = (handler_range[0] if handler_range and
                      handler_range[1] is None else "nil")
-        positive = next((name for name in names
-                         if name.startswith("--") and not name.startswith("--no-")), None)
-        parameter_override = next((PARAMETER_OVERRIDES[name] for name in names
-                                   if name in PARAMETER_OVERRIDES), None)
-        handler_parameter = next((parameter_names[name] for name in names
-                                  if name in parameter_names), None)
-        parameter = (parameter_override or handler_parameter or
-                     (positive or next((name for name in names
-                                        if name.startswith("--no-")), names[0])
-                      ).lstrip("-").removeprefix("no-").replace("-", "_"))
         value_hint = syntax
         for name in sorted(names, key=len, reverse=True):
             value_hint = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(name)
                                 + r"(?![A-Za-z0-9_-])", " ", value_hint)
         value_hint = re.sub(r"[ ,]+", " ", value_hint).strip()
+        value_count = (len(value_hint.split()) if " " in value_hint
+                       and "," not in syntax and ":" not in syntax else 1)
+        positive = next((name for name in names
+                         if name.startswith("--") and not name.startswith("--no-")), None)
+        parameter_override = next((PARAMETER_OVERRIDES[name] for name in names
+                                   if name in PARAMETER_OVERRIDES), None)
+        handler_parameters = next((parameter_names[name] for name in names
+                                   if name in parameter_names), ())
+        handler_parameter = handler_parameters[0] if len(handler_parameters) == 1 else None
+        parameter_keys = (handler_parameters if value_count > 1
+                          and len(handler_parameters) == value_count else ())
+        parameter = (parameter_override or handler_parameter or
+                     (positive or next((name for name in names
+                                        if name.startswith("--no-")), names[0])
+                      ).lstrip("-").removeprefix("no-").replace("-", "_"))
+        if (numeric_kind and (":" in value_hint or "," in value_hint
+                              or " " in value_hint or value_hint.startswith("TOKEN_ID"))
+                and validator != "integer-pair"):
+            numeric_kind = None
         allowed_match = re.fullmatch(
             r"(?:[\[{]([A-Za-z][A-Za-z0-9_-]*(?:[| ][A-Za-z][A-Za-z0-9_-]*)+)[\]}]"
             r"|<0\|1>)", value_hint)
@@ -355,12 +409,17 @@ def main():
                    if has_positive else [])
         negated_lisp = " ".join(lisp_string(name) for name in negated)
         inverted = positive in INVERTED_BOOLEAN_OPTIONS
+        if any("cpu-mask" in name for name in names):
+            validator = "cpu-mask"
+        parameter_keys_lisp = ("(" + " ".join(":" + key for key in parameter_keys) + ")"
+                               if parameter_keys else "nil")
         rows.append(
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
-            f":parameter :{parameter} :syntax {lisp_string(syntax)} "
+            f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
+            f":value-count {value_count} :syntax {lisp_string(syntax)} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
             f":numeric-kind {lisp_string(numeric_kind) if numeric_kind else 'nil'} "
-            f":validator {lisp_string('cpu-mask') if any('cpu-mask' in name for name in names) else 'nil'} "
+            f":validator {lisp_string(validator) if validator else 'nil'} "
             f":positive-value {'nil' if inverted or (positive and parameter.startswith('no_')) else 't'} "
             f":takes-value {'t' if value_hint else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
@@ -387,44 +446,90 @@ def main():
            (rounded (* (float (round (/ magnitude step))) step)))
       (if (< number 0) (- rounded) rounded))))
 
+(defun nl-llm-args--hex-float-value (text)
+  "Convert the hexadecimal floating prefix TEXT like `strtof'."
+  (unless (string-match
+           "\\`\\([+-]?\\)0[xX]\\([[:xdigit:]]*\\)\\(?:\\.\\([[:xdigit:]]*\\)\\)?\\(?:[pP]\\([+-]?[0-9]+\\)\\)?"
+           text)
+    (user-error "Invalid hexadecimal float: %s" text))
+  (let* ((negative (equal (match-string 1 text) "-"))
+         (whole (match-string 2 text))
+         (fraction (or (match-string 3 text) ""))
+         (exponent (or (string-to-number (or (match-string 4 text) "0")) 0))
+         (mantissa (float (if (string-empty-p whole) 0
+                            (string-to-number whole 16))))
+         (scale 16.0))
+    (when (and (string-empty-p whole) (string-empty-p fraction))
+      (user-error "Invalid hexadecimal float: %s" text))
+    (dotimes (index (length fraction))
+      (setq mantissa (+ mantissa
+                        (/ (float (string-to-number
+                                   (char-to-string (aref fraction index)) 16))
+                           scale))
+            scale (* scale 16.0)))
+    (let ((multiplier
+           (condition-case nil (expt 2.0 exponent)
+             (arith-error (if (< exponent 0) 0.0 1e999))))
+          result)
+      (setq result (* mantissa multiplier))
+      (if negative (- result) result))))
+
 (defun nl-llm-args--number-value (row value label)
   "Convert VALUE using the numeric parser kind read from common/arg.cpp."
   (let* ((hint (plist-get row :value-hint))
          (kind (or (plist-get row :numeric-kind)
                    (if (member hint '("F" "P")) "float" "int")))
-         (float-p (equal kind "float"))
+         (float-p (member kind '("float" "double")))
+         (binary32-p (equal kind "float"))
          (pattern (if float-p
-                      "\\`[[:space:]]*\\([+-]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\|[+-]?\\(?:inf\\(?:inity\\)?\\|nan\\(?:([^)]*)\\)?\\)\\)"
+                      (concat "\\`[[:space:]]*\\([+-]?\\(?:0[xX]\\(?:[[:xdigit:]]+\\(?:\\.[[:xdigit:]]*\\)?\\|\\.[[:xdigit:]]+\\)\\(?:[pP][+-]?[0-9]+\\)?\\|[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\|[+-]?\\(?:inf\\(?:inity\\)?\\|nan\\(?:([^)]*)\\)?\\)\\)"
+                             (if (equal kind "double") "[[:space:]]*\\'" ""))
                     "\\`[[:space:]]*\\([+-]?[0-9]+\\)")))
     (unless (let ((case-fold-search t)) (string-match pattern value))
       (user-error "Invalid numeric value for %s: %s" label value))
     (let* ((literal (match-string 1 value))
            (lower (downcase literal))
            (negative (string-prefix-p "-" lower))
-           (raw-number (string-to-number literal))
+           (raw-number (if (string-match-p "[xX]" literal)
+                           (nl-llm-args--hex-float-value literal)
+                         (string-to-number literal)))
            (number (cond
                     ((and float-p (string-match-p "nan" lower)) (log -1.0))
                     ((and float-p (string-match-p "inf" lower))
                      (string-to-number (if negative "-1e999" "1e999")))
                     ((and float-p (= raw-number 0) negative) -0.0)
+                    ((equal kind "double") raw-number)
                     ((equal kind "unsigned")
                      (mod (string-to-number lower) 18446744073709551616))
-                    (float-p (nl-llm-args--float32-round
-                              (string-to-number literal)))
+                    (binary32-p (nl-llm-args--float32-round raw-number))
                     (t (string-to-number literal))))
            (range (plist-get row :value-range))
            (minimum (plist-get row :value-min))
+           (validator (plist-get row :validator))
            (forbidden (plist-get row :value-forbidden)))
+      (when (and (equal kind "unsigned")
+                 (or (> raw-number 18446744073709551615)
+                     (< raw-number -18446744073709551615)))
+        (user-error "Unsigned integer out of range for %s: %s" label value))
       (when (and (equal kind "int")
                  (or (< number -2147483648) (> number 2147483647)))
         (user-error "Integer out of range for %s: %s" label value))
-      (when (and float-p (not (string-match-p "inf" lower))
+      (when (and binary32-p (not (string-match-p "inf" lower))
                  (> (abs number) 3.4028234663852886e38))
         (user-error "Float out of range for %s: %s" label value))
-      (when (and float-p (not (string-match-p "inf\\|nan" lower))
+      (when (and binary32-p (not (string-match-p "inf\\|nan" lower))
                  (/= raw-number 0)
                  (< (abs raw-number) 1.1754943508222875e-38))
         (user-error "Float underflow for %s: %s" label value))
+      (when (and (member validator '("finite" "positive-finite-reciprocal"))
+                 (or (not (= number number))
+                     (> (abs number) (if binary32-p 3.4028234663852886e38
+                                       1.7976931348623157e308))))
+        (user-error "Non-finite value for %s: %s" label value))
+      (when (and (equal validator "positive-finite-reciprocal") (<= number 0))
+        (user-error "Invalid positive value for %s: %s" label value))
+      (when (and (equal validator "strict-double-not-minus-one") (= number -1.0))
+        (user-error "Invalid value for %s: %s" label value))
       (when (and range (or (< number (car range)) (> number (cdr range))))
         (user-error "Invalid value for %s: %s" label value))
       (when (and minimum (< number minimum))
@@ -435,9 +540,79 @@ def main():
         (setq number (max number 0.0)))
       number)))
 '''.splitlines()
-    value_check_source = r'''(defun nl-llm-args--validate-value (row value label)
+    value_check_source = r'''(defun nl-llm-args--strict-double-string-p (text)
+  "Return non-nil when TEXT is a complete `std::stod' numeric string."
+    (string-match-p
+     "\\`[[:space:]]*\\(?:[+-]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\|[+-]?\\(?:inf\\(?:inity\\)?\\|nan\\)\\)[[:space:]]*\\'"
+     text))
+
+(defun nl-llm-args--csv-fields (line)
+  "Parse one CSV LINE with quoted fields and escaped quotes."
+  (let ((index 0) (length (length line)) quoted field fields)
+    (while (< index length)
+      (let ((char (aref line index)))
+        (cond
+         ((= char ?\")
+          (cond
+           (quoted
+            (if (and (< (1+ index) length)
+                     (= (aref line (1+ index)) ?\"))
+                (progn (push ?\" field) (setq index (1+ index)))
+              (setq quoted nil)))
+           (field (push ?\" field))
+           (t (setq quoted t))))
+         ((and (= char ?,) (not quoted))
+          (push (apply #'string (nreverse field)) fields)
+          (setq field nil))
+         (t (push char field))))
+      (setq index (1+ index)))
+    (push (apply #'string (nreverse field)) fields)
+    (nreverse fields)))
+
+(defun nl-llm-args--stof-valid-p (text)
+  "Return non-nil when TEXT has a valid `std::stof' prefix."
+  (condition-case nil
+      (progn
+        (nl-llm-args--number-value
+         '(:numeric-kind "float" :value-hint "F") text "numeric field")
+        t)
+    (error nil)))
+
+(defun nl-llm-args--validate-value (row value label)
   "Check string VALUE against ROW's generated allowed values."
-  (let ((allowed (plist-get row :allowed-values)))
+  (let ((allowed (plist-get row :allowed-values))
+        (validator (plist-get row :validator)))
+    (when (equal validator "removed")
+      (user-error "Option has been removed: %s" label))
+    (when (and (equal validator "strict-double-list")
+               (not (and (not (string-empty-p value))
+                         (cl-every #'nl-llm-args--strict-double-string-p
+                                   (split-string value "," nil)))))
+      (user-error "Invalid numeric list for %s: %s" label value))
+    (when (and (equal validator "float-list")
+               (not (cl-every #'nl-llm-args--stof-valid-p
+                              (split-string value "[,/]+" nil))))
+      (user-error "Invalid float list for %s: %s" label value))
+    (when (and (equal validator "scaled-csv")
+               (not (cl-every
+                     (lambda (item)
+                       (let ((parts (split-string item ":" nil)))
+                         (and (= (length parts) 2)
+                              (nl-llm-args--stof-valid-p (cadr parts)))))
+                     (nl-llm-args--csv-fields value))))
+      (user-error "Invalid scaled file list for %s: %s" label value))
+    (when (and (equal validator "token-bias")
+               (not (and (string-match
+                          "\\`[[:space:]]*\\([+-]?[0-9]+\\)[[:space:]]*\\([+-]\\)\\(.*\\)\\'"
+                          value)
+                         (condition-case nil
+                             (progn
+                               (nl-llm-args--number-value
+                                '(:numeric-kind "int") (match-string 1 value) label)
+                               (nl-llm-args--stof-valid-p
+                                (match-string 3 value)))
+                           (error nil)))))
+      (user-error "Invalid token bias for %s: %s" label value))
     (when (and allowed (not (member value allowed)))
       (user-error "Invalid value for %s: %s" label value))
     (when (and (equal (plist-get row :value-hint) "lo-hi")
@@ -707,12 +882,21 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "            (unless row (user-error \"Unknown option: %s\" name))",
         "            (let ((parameter (plist-get row :parameter)))",
         "              (if (plist-get row :takes-value)",
-        "                  (let ((value (pop remaining)))",
-        "                    (unless value (user-error \"Option requires a value: %s\" name))",
-        "                    (setq value (nl-llm-args--validate-value row value name))",
-        "                    (when (nl-llm-args--numeric-row-p row)",
-        "                      (setq value (nl-llm-args--number-value row value name)))",
-        "                    (setq result (plist-put result parameter value)))",
+        "                  (let ((count (or (plist-get row :value-count) 1)) values)",
+        "                    (dotimes (_ count)",
+        "                      (let ((value (pop remaining)))",
+        "                        (unless value (user-error \"Option requires a value: %s\" name))",
+        "                        (setq value (nl-llm-args--validate-value row value name))",
+        "                        (when (nl-llm-args--numeric-row-p row)",
+        "                          (setq value (nl-llm-args--number-value row value name)))",
+        "                        (push value values)))",
+        "                    (setq values (nreverse values))",
+        "                    (if (plist-get row :parameter-keys)",
+        "                        (cl-mapc (lambda (key value)",
+        "                                  (setq result (plist-put result key value)))",
+        "                                (plist-get row :parameter-keys) values)",
+        "                      (setq result (plist-put result parameter",
+        "                                             (if (= count 1) (car values) values)))))",
         "                (setq result (plist-put result parameter",
         "                                       (if (member name (plist-get row :negated))",
         "                                           (not (plist-get row :positive-value))",

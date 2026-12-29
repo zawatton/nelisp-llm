@@ -18,7 +18,7 @@ def cases(seed, count):
     rng = random.Random(seed)
     result = []
     for _ in range(count):
-        shape = rng.randrange(8)
+        shape = rng.randrange(9)
         if shape == 0:
             value = f"{rng.choice(['', '-', '+'])}{rng.randrange(0, 10**12)}.{rng.randrange(0, 10**12)}"
         elif shape == 1:
@@ -35,8 +35,10 @@ def cases(seed, count):
             value = format(base + rng.uniform(-1e-6, 1e-6), ".17g")
         elif shape == 6:
             value = f"{rng.randrange(0, 10**8)}e{rng.randrange(-50, 50)}more"
-        else:
+        elif shape == 7:
             value = rng.choice(["0", "-0", "+0.0", "0001.2500", "7e2", "-8.25E-3"])
+        else:
+            value = rng.choice(["0x1p2", "-0x1.8p+1tail", "0x1e", "0x.p3"])
         result.append(value)
     return result
 
@@ -124,7 +126,7 @@ def main():
                     raise SystemExit(f"seed={seed} case={index} input={values[index]!r} "
                                      f"ref={ref!r} lisp={got!r}")
             total += len(values)
-        print(f"float32_cases={total} seeds={args.seeds} shapes=8 mismatches=0")
+        print(f"float32_cases={total} seeds={args.seeds} shapes=9 mismatches=0")
 
 
 if __name__ == "__main__":

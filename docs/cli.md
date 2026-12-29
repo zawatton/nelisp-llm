@@ -48,7 +48,7 @@ remaining cases are exact mapping of every nested option to its flattened
 program-specific options, and
 Windows config paths and legacy config migration. Float option values use
 `std::stof`-style prefix parsing, binary32 rounding, signed zero, and range
-checks; three seeds of 1,000 inputs across eight shapes matched a compiled
+checks; three seeds of 1,000 inputs across nine shapes matched a compiled
 b13726 `std::stof` oracle on Emacs and NeLisp. Handler-side postprocessing now clamps `--temp` at zero; nonpositive thread
 counts still need reference hardware-concurrency behavior. `--cpu-range` follows
 `common.cpp` `parse_cpu_range`, including first-dash splitting, omitted
@@ -62,10 +62,21 @@ digits, and the reference's 128-digit input cap. The same random cases include
 empty masks, prefixes, invalid bytes, and lengths on both sides of that cap.
 Handler numeric kinds are generated from the lambdas and conversions in
 `common/arg.cpp`; integer and float prefixes follow `std::stoi` and `std::stof`.
+The numeric oracle `test/random-cli-numeric.py` draws from 97 numeric option
+rows in `llama-cli --help` and nine input shapes. Seeds `104729`, `104743`,
+and `8675309` produced zero acceptance mismatches on Emacs and NeLisp. It also
+checks complete `std::stod` fields, float and double lists, token bias and
+scaled-file syntax, removed arguments, unsigned overflow, and the two-value
+`--control-vector-layer-range` form.
 Priority ranges are read from their handlers and the `ggml_sched_priority`
 enum in `ggml.h`: `--prio` accepts `-1..3`, while the batch and draft forms
 accept `0..3`. Single-sided nonnegative checks are generated from handlers
 for options such as `--repeat-last-n` and `--spec-ngram-simple-min-hits`.
+`--n-cpu-moe`, `--n-cpu-ffn`, and draft variants expand one override per layer
+inside the reference handler. Extremely large values such as
+`--spec-draft-n-cpu-moe 2028984929` and `--n-cpu-ffn 947597523` ended in
+`std::bad_alloc` in the reference process; those resource-exhaustion cases are
+outside parser-level parity and excluded from the numeric random generator.
 The INI parser supports
 global, default, and named preset sections;
 system defaults apply before environment values, then CLI arguments. Values
