@@ -163,8 +163,8 @@ The current cross-tool sample has these named acceptance differences:
 |---|---:|---:|---|
 | `llama-cli` | 1,000 | 0 | — |
 | `llama-completion` | 10,000 | 0 | — |
-| `llama-perplexity` | 100 | 0 | — |
-| `llama-imatrix` | 100 | 0 | — |
+| `llama-perplexity` | 20,000 | 0 | — |
+| `llama-imatrix` | 20,000 | 0 | — |
 | `llama-bench` | 10,000 | 0 | — |
 | `llama-gguf-split` | 1,000 | 0 | — |
 | `llama-batched-bench` | 10,000 | 0 | — |
@@ -193,6 +193,14 @@ NeLisp (20,000 cases, zero differences); this includes the previously missed
 invalid `0x` and `a=b` template values. The same test covers the `--jinja`
 bypass. The 60-plus hand-case inventory below remains the option-name/help
 presence comparison; it is not a substitute for a resulting-parameter oracle.
+
+`llama-imatrix` help includes an indented command example. The help scanner now
+excludes those lines from generated option rows while retaining indented
+continuation text for actual options. The random argv harness also clears its
+temporary reference directory before running Lisp, so output files from one
+reference case cannot change a later file check. With those fixes, ten seeds of
+1,000 cases each matched `llama-perplexity` and `llama-imatrix` acceptance on
+Emacs and NeLisp (40,000 cases total, zero differences).
 
 `test/generate-cli-options.py` now reads `tools/gguf-split/gguf-split.cpp`'s
 `split_params_parse_ex` branches to generate local option arities. It also

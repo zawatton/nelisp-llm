@@ -815,7 +815,10 @@ def options_from_help(help_text):
     current = None
     for line in help_text.splitlines():
         stripped = line.lstrip()
-        if stripped.startswith("usage:") or re.match(r"^llama-[A-Za-z0-9_-]+\s+-", stripped):
+        # Tool usage examples are indented command lines, not option declarations.
+        if ((line.startswith("       ") and not line[:40].isspace())
+                or stripped.startswith("usage:")
+                or re.match(r"^llama-[A-Za-z0-9_-]+\s+-", stripped)):
             continue
         overflow = len(line) >= 40 and not line[:40].endswith(" ")
         field = line if overflow else line[:40]

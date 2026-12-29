@@ -290,6 +290,10 @@ def main():
         f"(length cases) {args.seed} failures (* 1000 (- (float-time) started)))) "
         "(when (> failures 0) (kill-emacs 1)))"
     )
+    # Reference callbacks may leave files behind. Run Lisp in a fresh directory
+    # so a preceding --output or --save option cannot make a later file check pass.
+    shutil.rmtree(reference_cwd)
+    os.mkdir(reference_cwd)
     environment = os.environ.copy()
     environment = {key: value for key, value in environment.items()
                    if not key.startswith("LLAMA_ARG_")}

@@ -100,4 +100,7 @@ for program in programs:
     missing = sorted(required - actual_program_names.get(program, set()))
     if missing:
         raise SystemExit(f"{program} source table is missing help names: {missing[:10]}")
+if any(':names ("-m" "-f")' in line and '"llama-imatrix"' in line
+       for line in main_table.splitlines()):
+    raise SystemExit("llama-imatrix indented usage example was emitted as an option row")
 print(f"source-options={len(source)} every add_opt row and field matches arg.cpp")
