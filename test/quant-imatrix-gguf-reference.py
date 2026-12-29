@@ -41,25 +41,27 @@ def align(value, alignment):
     return (value + alignment - 1) // alignment * alignment
 
 
-def make_gguf(path):
+def make_gguf(path, include_probes=True):
     values = {
         "blk.0.weight.in_sum2": [1.25, -2.0, 3.0, 4.0],
         "blk.0.weight.in_sum": [5.0, -6.0, 7.0, 8.0],
         "blk.0.weight.counts": [2.0, 1.0],
         "blk.0.weight.stats": [0.5, 0.25, 4.0],
     }
-    metadata = b"".join((kv_u32("general.alignment", 32),
-                        kv_u32("imatrix.chunk_count", 3),
-                        kv_u32("imatrix.chunk_size", 64),
-                        kv_strings("imatrix.datasets", ["sample-a", "sample-b"]),
-                        kv_array("imatrix.probe.tensors", 8, ["blk.0.weight", "blk.1.weight"], ggstr),
-                        kv_array("imatrix.probe.types", 8, ["Q4_0", "Q8_0"], ggstr),
-                        kv_array("imatrix.probe.dkl", 12, [0.125, 0.25], lambda x: struct.pack("<d", x)),
-                        kv_array("imatrix.probe.dkl_se", 12, [0.01, 0.02], lambda x: struct.pack("<d", x)),
-                        kv_array("imatrix.probe.tokens", 4, [100, 200], u32),
-                        kv_u32("imatrix.probe.chunk_size", 128),
-                        kv_u32("imatrix.probe.chunk_count", 7),
-                        ggstr("imatrix.probe.dataset") + u32(8) + ggstr("probe-set")))
+    metadata = [kv_u32("general.alignment", 32),
+                kv_u32("imatrix.chunk_count", 3),
+                kv_u32("imatrix.chunk_size", 64),
+                kv_strings("imatrix.datasets", ["sample-a", "sample-b"])]
+    if include_probes:
+        metadata += [kv_array("imatrix.probe.tensors", 8, ["blk.0.weight", "blk.1.weight"], ggstr),
+                     kv_array("imatrix.probe.types", 8, ["Q4_0", "Q8_0"], ggstr),
+                     kv_array("imatrix.probe.dkl", 12, [0.125, 0.25], lambda x: struct.pack("<d", x)),
+                     kv_array("imatrix.probe.dkl_se", 12, [0.01, 0.02], lambda x: struct.pack("<d", x)),
+                     kv_array("imatrix.probe.tokens", 4, [100, 200], u32),
+                     kv_u32("imatrix.probe.chunk_size", 128),
+                     kv_u32("imatrix.probe.chunk_count", 7),
+                     ggstr("imatrix.probe.dataset") + u32(8) + ggstr("probe-set")]
+    metadata = b"".join(metadata)
     # Tensor information length is independent of its offset values.
     info_size = sum(len(ggstr(name)) + 4 + 8 + 4 + 8 for name in values)
     header_size = 24 + len(metadata) + info_size
@@ -76,7 +78,7 @@ def make_gguf(path):
     tensors = bytearray()
     for name, row in values.items():
         tensors += ggstr(name) + u32(1) + u64(len(row)) + u32(0) + u64(offsets[name])
-    blob = bytearray(b"GGUF" + u32(3) + u64(len(values)) + u64(12) + metadata + tensors)
+    blob = bytearray(b"GGUF" + u32(3) + u64(len(values)) + u64(12 if include_probes else 4) + metadata + tensors)
     blob += bytes(data_start - len(blob))
     for offset, data in payloads:
         blob += bytes(data_start + offset - len(blob))
@@ -118,6 +120,8 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
     temp = Path(directory)
     gguf = temp / "imatrix.gguf"
     make_gguf(gguf)
+    gguf_no_probes = temp / "imatrix-no-probes.gguf"
+    make_gguf(gguf_no_probes, include_probes=False)
     cpp = temp / "imatrix-ref.cpp"
     helper = temp / "imatrix-ref"
     cpp.write_text(source)
@@ -128,6 +132,8 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
     ], check=True)
     fields = subprocess.run([str(helper), str(gguf)], text=True,
                             stdout=subprocess.PIPE, check=True).stdout.rstrip("\n").split("\t")
+    fields_no_probes = subprocess.run([str(helper), str(gguf_no_probes)], text=True,
+                                      stdout=subprocess.PIPE, check=True).stdout.rstrip("\n").split("\t")
     pos = 0
     chunk_count, chunk_size, has_metadata, ndatasets = map(int, fields[:4])
     pos = 4
@@ -142,6 +148,11 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
     probe_chunk_size, probe_chunk_count = map(int, fields[pos:pos + 2])
     probe_dataset = fields[pos + 2]
     pos += 3
+    no_probe_probe_pos = 4 + int(fields_no_probes[3])
+    no_probe_n = int(fields_no_probes[no_probe_probe_pos])
+    no_probe_pos = no_probe_probe_pos + 1 + no_probe_n * 5
+    no_probe_scalars = list(map(int, fields_no_probes[no_probe_pos:no_probe_pos + 2]))
+    no_probe_dataset = fields_no_probes[no_probe_pos + 2]
     nschema = int(fields[pos]); pos += 1
     schema = fields[pos:pos + nschema]; pos += nschema
     ncounts = int(fields[pos]); pos += 1
@@ -179,10 +190,18 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
                  (equal (funcall bits (plist-get entry :activations)) {lisp_list(activations)})
                  (equal (funcall bits (plist-get entry :stats)) {lisp_list(stats)}))
       (error "GGUF imatrix reference mismatch: %S" matrix))))
-(princ "IMATRIX GGUF PASS entries=1 tensors=4 metadata=4\\n")
+(princ "IMATRIX GGUF PASS entries=1 tensors=4 metadata=12 probes=2\\n")
 '''
     script = temp / "check.el"
-    script.write_text(";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize)\n" + form)
+    no_probe_form = f'''(let ((matrix (nl-llm-quantize-read-imatrix-gguf {json.dumps(str(gguf_no_probes))})))
+  (unless (and (null (plist-get matrix :probes))
+               (= (plist-get matrix :probe-chunk-size) {no_probe_scalars[0]})
+               (= (plist-get matrix :probe-chunk-count) {no_probe_scalars[1]})
+               (equal (plist-get matrix :probe-dataset) {json.dumps(no_probe_dataset)}))
+    (error "GGUF empty-probe reference mismatch: %S" matrix)))
+(princ "IMATRIX GGUF NO-PROBES PASS\\n")
+'''
+    script.write_text(";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize)\n" + form + no_probe_form)
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp")],
         [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
