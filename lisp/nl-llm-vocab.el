@@ -33,10 +33,88 @@
 
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
   model pre pieces scores attrs ids merges pair-ranks byte-ids eog special special-trie special-ids
-  trie add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
+  attr-bits trie add-bos add-eos add-sep add-space-prefix remove-extra-whitespaces clean-spaces
+  ignore-merges metaspace-prepend-scheme special-lstrip nfc lowercase strip-accents byte-encode
   byte-symbols symbol-bytes precompiled-charsmap ugm-user-trie special-rstrip
   ugm-add-space ugm-merge-spaces ugm-escape-spaces ugm-space-suffix
   escape-whitespaces)
+
+(defun nl-llm-vocab--token-type-bits (type)
+  "Translate GGUF token TYPE to b13726 token attribute bits."
+  (pcase type (1 1) (2 2) (3 4) (4 8) (5 16) (6 32) (_ 0)))
+
+(defun nl-llm-vocab--special-id-table (getter model count ids)
+  "Load b13726 default and metadata special IDs for MODEL and token COUNT.
+IDS maps token spellings to IDs."
+  (let ((result (make-hash-table :test 'equal)) defaults)
+    (setq defaults
+          (cond ((equal model "llama")
+                 '(("bos_token_id" . 1) ("eos_token_id" . 2) ("unk_token_id" . 0)))
+                ((equal model "bert")
+                 '(("bos_token_id" . 101) ("unk_token_id" . 100)
+                   ("sep_token_id" . 102) ("pad_token_id" . 0)
+                   ("mask_token_id" . 103)))
+                ((member model '("gpt2" "hybriddna" "whitespace"))
+                 '(("bos_token_id" . 11) ("eos_token_id" . 11)))
+                ((equal model "t5")
+                 '(("eos_token_id" . 1) ("unk_token_id" . 2) ("pad_token_id" . 0)))
+                ((member model '("plamo2" "plamo3"))
+                 '(("bos_token_id" . 1) ("eos_token_id" . 2)
+                   ("unk_token_id" . 0) ("pad_token_id" . 3)))))
+    (dolist (entry defaults)
+      (when (< (cdr entry) count) (puthash (car entry) (cdr entry) result)))
+    ;; Metadata overrides are applied after tokenizer-model defaults in load.
+    (dolist (entry '(("tokenizer.ggml.bos_token_id" . "bos_token_id")
+                     ("tokenizer.ggml.eos_token_id" . "eos_token_id")
+                     ("tokenizer.ggml.eot_token_id" . "eot_token_id")
+                     ("tokenizer.ggml.eom_token_id" . "eom_token_id")
+                     ("tokenizer.ggml.unknown_token_id" . "unk_token_id")
+                     ("tokenizer.ggml.seperator_token_id" . "sep_token_id")
+                     ("tokenizer.ggml.padding_token_id" . "pad_token_id")
+                     ("tokenizer.ggml.mask_token_id" . "mask_token_id")
+                     ("tokenizer.ggml.fim_pre_token_id" . "fim_pre_token_id")
+                     ("tokenizer.ggml.fim_suf_token_id" . "fim_suf_token_id")
+                     ("tokenizer.ggml.fim_mid_token_id" . "fim_mid_token_id")
+                     ("tokenizer.ggml.fim_pad_token_id" . "fim_pad_token_id")
+                     ("tokenizer.ggml.fim_rep_token_id" . "fim_rep_token_id")
+                     ("tokenizer.ggml.fim_sep_token_id" . "fim_sep_token_id")
+                     ("tokenizer.ggml.prefix_token_id" . "fim_pre_token_id")
+                     ("tokenizer.ggml.suffix_token_id" . "fim_suf_token_id")
+                     ("tokenizer.ggml.middle_token_id" . "fim_mid_token_id")))
+      (let ((id (funcall getter (car entry))))
+        (when (and (integerp id) (<= 0 id) (< id count))
+          (puthash (cdr entry) id result))))
+    ;; b13726 searches token text only while the corresponding ID is null.
+    (dolist (entry
+             '(("eot_token_id" . ("<|eot_id|>" "<|im_end|>" "<|end|>"
+                                  "<end_of_turn>" "<|endoftext|>" "<|end_of_text|>"
+                                  "<EOT>" "_<EOT>" "[EOT]" "<｜end▁of▁sentence｜>"
+                                  "<end_of_utterance>"))
+               ("eom_token_id" . ("<|eom_id|>"))
+               ("fim_pre_token_id" . ("<|fim_prefix|>" "<fim-prefix>" "<fim_prefix>"
+                                       "<｜fim▁begin｜>" "<PRE>" "▁<PRE>"
+                                       "<|code_prefix|>" "<|prefix|>"
+                                       "<|plamo:fim_prefix|>"))
+               ("fim_suf_token_id" . ("<|fim_suffix|>" "<fim-suffix>" "<fim_suffix>"
+                                       "<｜fim▁hole｜>" "<SUF>" "▁<SUF>"
+                                       "<|code_suffix|>" "<|suffix|>"
+                                       "<|plamo:fim_suffix|>"))
+               ("fim_mid_token_id" . ("<|fim_middle|>" "<fim-middle>" "<fim_middle>"
+                                       "<｜fim▁middle｜>" "<MID>" "▁<MID>"
+                                       "<|code_middle|>" "<|middle|>"
+                                       "<|plamo:fim_middle|>"))
+               ("fim_pad_token_id" . ("<|fim_pad|>" "<fim-pad>" "<fim_pad>"
+                                       "<PAD>" "[PAD]"))
+               ("fim_rep_token_id" . ("<|fim_repo|>" "<|repo_name|>" "<fim-repo>"
+                                       "<REPO>" "<reponame>"))
+               ("fim_sep_token_id" . ("<|file_sep|>" "<|plamo:file_separator|>"))))
+      (unless (gethash (car entry) result)
+        (let ((spellings (cdr entry)) found)
+          (while (and spellings (not found))
+            (setq found (gethash (car spellings) ids)
+                  spellings (cdr spellings)))
+          (when found (puthash (car entry) found result)))))
+    result))
 
 (defun nl-llm-vocab--get (getter name &optional default)
   "Read NAME from metadata GETTER, returning DEFAULT when absent."
@@ -272,7 +350,8 @@
          (pre (or (nl-llm-vocab--get getter "pre") "default"))
          (pieces (nl-llm-vocab--get getter "tokens"))
          (scores (nl-llm-vocab--get getter "scores"))
-         (attrs (nl-llm-vocab--get getter "token_type"))
+         (attrs (or (nl-llm-vocab--get getter "token_type")
+                    (make-vector (length pieces) 1)))
          (merges0 (nl-llm-vocab--get getter "merges"))
          (ids (make-hash-table :test 'equal :size (max 1 (length pieces))))
          (merges (make-hash-table :test 'equal :size (max 1 (length merges0))))
@@ -283,14 +362,18 @@
          (special (make-hash-table :test 'equal))
          (special-ids (make-hash-table :test 'equal))
          (eog (make-hash-table :test 'eql))
+         (attr-bits (make-vector (length pieces) 0))
          (n (length pieces)))
     (unless (and (stringp model) (vectorp pieces))
       (error "GGUF tokenizer metadata lacks model or token array"))
     (dotimes (i n)
-      (let* ((s (aref pieces i)) (a (if (and attrs (< i (length attrs))) (aref attrs i) 2)))
+      (let* ((s (aref pieces i))
+             (a (if (< i (length attrs)) (aref attrs i) 1))
+             (bits (nl-llm-vocab--token-type-bits a)))
+        (aset attr-bits i bits)
         (when (stringp s)
           (puthash s i ids)
-          (when (memq a '(2 3 4)) (puthash s i special))
+          (when (/= 0 (logand bits 14)) (puthash s i special))
           (when (= a 6)
             (when (and (= (length s) 6) (string-match "\\`<0x\\([[:xdigit:]][[:xdigit:]]\\)>\\'" s))
               (let ((byte (string-to-number (match-string 1 s) 16)))
@@ -327,51 +410,96 @@
                                                      (substring m (1+ split))) ids))))
                   (when (and left right merged)
                     (puthash (+ (* left n) right) (cons i merged) pair-ranks)))))))))
-    (let ((get-id (lambda (key default)
-                    (let ((v (nl-llm-vocab--get getter key default)))
-                      (if (and (integerp v) (<= 0 v) (< v n)) v default)))))
-      (dolist (k '("eos_token_id" "eot_token_id" "eom_token_id"))
-        (let ((id (funcall get-id k nil)))
-          (when id (puthash id t eog) (puthash k id special-ids))))
-      (dolist (k '("bos_token_id" "unk_token_id" "sep_token_id" "pad_token_id"
-                   "mask_token_id" "fim_pre_token_id" "fim_suf_token_id"
-                   "fim_mid_token_id" "fim_pad_token_id" "fim_rep_token_id" "fim_sep_token_id"))
-        (let ((id (funcall get-id k nil))) (when id (puthash k id special-ids))))
-      (let ((defaults
-             (cond ((equal model "llama") '(("bos_token_id" . 1) ("eos_token_id" . 2) ("unk_token_id" . 0)))
-                   ((equal model "t5") '(("eos_token_id" . 1) ("unk_token_id" . 2) ("pad_token_id" . 0)))
-                   ((member model '("gpt2" "hybriddna" "whitespace"))
-                    '(("bos_token_id" . 11) ("eos_token_id" . 11)))
-                   ((member model '("plamo2" "plamo3"))
-                    '(("bos_token_id" . 1) ("eos_token_id" . 2)
-                      ("unk_token_id" . 0) ("pad_token_id" . 3))))))
-        (dolist (entry defaults)
-          (unless (gethash (car entry) special-ids)
-            (when (< (cdr entry) n)
-              (puthash (car entry) (cdr entry) special-ids)))))
-      (when (vectorp attrs)
-        (dotimes (i (length attrs))
-          (when (eql (aref attrs i) 2)
-            (puthash "unk_token_id" i special-ids))))
-      (when (equal model "bert")
-        (dolist (entry '(("bos_token_id" . 101) ("unk_token_id" . 100)
-                         ("sep_token_id" . 102) ("pad_token_id" . 0)
-                         ("mask_token_id" . 103)))
-          (unless (gethash (car entry) special-ids)
-            (puthash (car entry) (cdr entry) special-ids)))
-        (unless (nl-llm-vocab--get getter "add_sep" nil)
-          (puthash "add_sep" t special-ids)))
-      (when (equal model "llama")
-        (unless (gethash "bos_token_id" special-ids) (puthash "bos_token_id" 1 special-ids)))
-      (nl-llm-vocab--add-reference-eog pieces special-ids eog pre)
-      (let ((eos (gethash "eos_token_id" special-ids)))
-        (when eos (puthash eos t eog)))
+    (setq special-ids (nl-llm-vocab--special-id-table getter model n ids))
+    (let ((control-ids '("eot_token_id" "eom_token_id" "fim_pre_token_id"
+                         "fim_suf_token_id" "fim_mid_token_id" "fim_pad_token_id"
+                         "fim_rep_token_id" "fim_sep_token_id")))
+      (dolist (key control-ids)
+        (let ((id (gethash key special-ids)))
+          (when id (aset attr-bits id (logior 4 (aref attr-bits id)))))))
+    (let ((eog-texts '("<|eot_id|>" "<|eot|>" "<|im_end|>" "<|end|>"
+                       "<|return|>" "<|call|>" "<|flush|>" "<|calls|>"
+                       "<end_of_turn>" "<|endoftext|>" "</s>" "<|eom_id|>"
+                       "<EOT>" "_<EOT>" "[EOT]" "[EOS]" "<|end_of_text|>"
+                       "<end_of_utterance>" "<eos>" "<turn|>" "<|tool_response>"
+                       "<｜end▁of▁sentence｜>" "[e~[" "<|ifm|im_end|>")))
+      (dotimes (id n)
+        (when (or (member (aref pieces id) eog-texts)
+                  (and (equal pre "flint")
+                       (member (aref pieces id) '("<|user|>" "<|observation|>"))))
+          (aset attr-bits id (logior 4 (aref attr-bits id))))))
+    (dotimes (id n)
+      (let ((text (aref pieces id)) (bits (aref attr-bits id)))
+        (when (and (/= 0 (logand bits 4)) (string-match-p "unused" text))
+          (aset attr-bits id (logior bits 16)))))
+    ;; b13726 classifies these four prompt markers as user-defined regardless
+    ;; of the token_type array.
+    (dotimes (id n)
+      (when (member (aref pieces id)
+                    '("<|channel|>" "<|message|>" "<|start|>" "<|constrain|>"))
+        (aset attrs id 4)
+        (aset attr-bits id 8)))
+    (setq special (make-hash-table :test 'equal)
+          eog (make-hash-table :test 'eql))
+    (dotimes (id n)
+      (let ((bits (aref attr-bits id)) (text (aref pieces id)))
+        (when (/= 0 (logand bits 14)) (puthash text id special))))
+    (nl-llm-vocab--add-reference-eog pieces special-ids eog pre)
+    (dolist (key '("eos_token_id" "eot_token_id" "eom_token_id"))
+      (let ((id (gethash key special-ids))) (when id (puthash id t eog))))
+    (when (equal pre "soprano")
+      (let ((id (gethash "eos_token_id" special-ids))) (when id (puthash id t eog))))
+    ;; Harmony and Gemma/Plamo/Beam exceptions from load().
+    (let ((return-id (gethash "<|return|>" ids))
+          (call-p (or (gethash "<|call|>" ids) (gethash "<|calls|>" ids)))
+          (flush-id (gethash "<|flush|>" ids))
+          (end-id (gethash "<|end|>" ids))
+          (tool-response (gethash "<|tool_response>" ids))
+          (plamo-eos (gethash "<|plamo:eos|>" ids))
+          (beam-marker (gethash "<rfl:parameter name=\"" ids)))
+      (when (and end-id call-p (or return-id flush-id))
+        (remhash end-id eog)
+        (aset attr-bits end-id 8)
+        (aset attrs end-id 4))
+      (when (or tool-response plamo-eos beam-marker)
+        (dotimes (id n)
+          (when (and (equal (aref pieces id) "</s>") (gethash id eog))
+            (remhash id eog)
+            (aset attr-bits id 1)
+            (aset attrs id 1)))))
+    (setq special (make-hash-table :test 'equal))
+    (dotimes (id n)
+      (when (/= 0 (logand (aref attr-bits id) 14))
+        (puthash (aref pieces id) id special)))
+    (let ((special-rstrip (nl-llm-vocab--build-special-rstrip model-name special))
+          (special-lstrip (make-hash-table :test 'eql))
+          (general-arch (or (funcall getter "general.architecture") ""))
+          (model-lower (downcase (or model-name ""))))
+      (cond
+       ((or (cl-some (lambda (name) (string-match-p (regexp-quote name) pre))
+                     '("jina-v2-de" "jina-v2-es" "jina-v2-code" "mmbert"))
+            (cl-some (lambda (name) (string-match-p (regexp-quote name) general-arch))
+                     '("nomic-bert-moe" "jina-bert-v3")))
+        (let ((id (gethash "<mask>" ids))) (when id (puthash id t special-lstrip))))
+       ((or (string-match-p "phi-3" model-lower) (string-match-p "phi3" model-lower))
+        (maphash (lambda (_text id) (puthash id t special-rstrip)) special)
+        (let ((id (gethash "</s>" ids))) (when id (puthash id t special-rstrip)))
+        (dolist (text '("<unk>" "<s>" "<|endoftext|>"))
+          (let ((id (gethash text ids))) (when id (remhash id special-rstrip)))))
+       ((equal general-arch "aion")
+        (dolist (text '("<|assistant|>" "<|end|>" "<|user|>" "<|system|>"
+                        "<|tool|>" "<|/tool|>" "<|tool_call|>" "<|/tool_call|>"
+                        "<|tool_response|>" "<|tag|>"))
+          (let ((id (gethash text ids))) (when id (puthash id t special-rstrip)))))
+       ((string-match-p "modern-bert" model-lower)
+        (let ((id (gethash "[MASK]" ids))) (when id (puthash id t special-lstrip)))))
       (nl-llm-vocab--make
        :model model :pre pre :pieces pieces :scores scores :attrs attrs
+       :attr-bits attr-bits :special-lstrip special-lstrip
        :ids ids :merges merges :byte-ids byte-ids :eog eog :special special
        :pair-ranks pair-ranks
        :special-trie (nl-llm-vocab--build-special-trie special)
-       :special-rstrip (nl-llm-vocab--build-special-rstrip model-name special)
+       :special-rstrip special-rstrip
        :special-ids special-ids
        :trie (cond ((equal model "bert") (nl-llm-vocab--build-trie pieces))
                    ((equal model "t5") (nl-llm-vocab--build-ugm-trie pieces attrs))
@@ -382,31 +510,48 @@
        :precompiled-charsmap (nl-llm-vocab--get getter "precompiled_charsmap")
        :ugm-user-trie (and (equal model "t5")
                            (nl-llm-vocab--build-ugm-user-trie pieces attrs))
-       :ugm-add-space (nl-llm-vocab--bool getter "add_prefix")
+       :ugm-add-space (nl-llm-vocab--bool-default getter "add_space_prefix"
+                                                   (equal model "llama"))
        :ugm-merge-spaces (nl-llm-vocab--bool getter "remove_extra_whitespaces")
        :ugm-escape-spaces (nl-llm-vocab--bool-default getter "escape_whitespaces" t)
        :ugm-space-suffix (nl-llm-vocab--bool getter "treat_whitespace_as_suffix")
-       :escape-whitespaces (member pre '("gemma4" "granite-embed-multi-311m"
-                                         "sarvam-moe" "domyn-small" "mmbert"))
-       :add-bos (nl-llm-vocab--bool-default getter "add_bos"
-                                               (or (member model '("llama" "bert"))
-                                                   (member pre '("llama3" "llama-v3" "llama-bpe"
-                                                                 "falcon3" "falcon-h1" "midm-2.0"
-                                                                 "gemma4" "granite-embed-multi-311m"
-                                                                 "jina-v5-nano" "lfm2" "tekken"
-                                                                 "pixtral" "tekken-num3" "chameleon"
-                                                                 "nemotron-3.5-embed"))))
-       :add-eos (nl-llm-vocab--bool-default getter "add_eos"
+       :escape-whitespaces
+       (member pre '("gemma4" "granite-embed-multi-311m" "sarvam-moe"
+                     "domyn-small" "mmbert"))
+       :add-bos (or (member pre '("gemma4" "granite-embed-multi-311m"))
+                    (nl-llm-vocab--bool-default
+                     getter "add_bos_token"
+                     (or (member model '("llama" "bert"))
+                         (member pre '("llama3" "llama-v3" "llama-bpe"
+                                       "falcon3" "falcon-h1" "midm-2.0"
+                                       "jina-v5-nano" "lfm2" "tekken" "pixtral"
+                                       "tekken-num3" "chameleon"
+                                       "nemotron-3.5-embed")))))
+       :add-space-prefix (nl-llm-vocab--bool-default getter "add_space_prefix"
+                                                     (equal model "llama"))
+       :remove-extra-whitespaces (nl-llm-vocab--bool getter "remove_extra_whitespaces")
+       :clean-spaces (nl-llm-vocab--bool-default
+                      getter "clean_spaces"
+                      (or (member model '("gpt2" "hybriddna" "whitespace" "bert"))))
+       :ignore-merges (or (member pre '("minicpm5" "youtu" "qwen4"
+                                        "nemotron-3.5-embed"))
+                          (member pre '("llama3" "llama-v3" "llama-bpe"
+                                        "falcon3" "falcon-h1" "midm-2.0"
+                                        "jina-v5-nano" "lfm2")))
+       :metaspace-prepend-scheme
+       (let ((scheme (funcall getter "tokenizer.ggml.metaspace.prepend_scheme")))
+         (or scheme (if (equal pre "mmbert") "always" "never")))
+       :add-eos (nl-llm-vocab--bool-default getter "add_eos_token"
                                                (equal model "t5"))
        :add-sep (nl-llm-vocab--bool-default
-                 getter "add_sep"
+                 getter "add_sep_token"
                  (or (equal model "bert")
                      (member pre '("jina-v1-en" "jina-v2-code" "roberta-bpe"))))
        :nfc (nl-llm-vocab--bool getter "normalizer.nfc")
-       :lowercase (nl-llm-vocab--bool-default getter "normalizer.lowercase"
-                                                (equal model "bert"))
-       :strip-accents (nl-llm-vocab--bool-default getter "normalizer.strip_accents"
-                                                     (equal model "bert")))))))
+       :lowercase (nl-llm-vocab--bool-default getter "normalizer.lowercase" t)
+       :strip-accents (nl-llm-vocab--bool-default
+                       getter "normalizer.strip_accents"
+                       (nl-llm-vocab--bool-default getter "normalizer.lowercase" t)))))))
 
 (defun nl-llm-vocab-piece (v id)
   "Return token ID from V as an unibyte string."
