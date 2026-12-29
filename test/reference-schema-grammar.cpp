@@ -54,6 +54,10 @@ int main() {
         {"integer-fractional", R"({"type":"integer","minimum":2.3,"maximum":6.1})"},
         {"integer-exclusive", R"({"type":"integer","exclusiveMinimum":10.4,"exclusiveMaximum":20.6})"},
         {"allof-integer-range", R"({"allOf":[{"type":"integer","minimum":10,"maximum":25},{"type":"integer","minimum":17,"maximum":20}]})"},
+        {"format-uuid", R"({"type":"string","format":"uuid"})"},
+        {"format-date", R"({"type":"string","format":"date"})"},
+        {"format-time", R"({"type":"string","format":"time"})"},
+        {"format-date-time", R"({"type":"string","format":"date-time"})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);

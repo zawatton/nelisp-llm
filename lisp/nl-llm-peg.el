@@ -571,6 +571,35 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
   "Return the exact b13726 grammar for inclusive integer bounds."
   (concat "(" (nl-llm-peg--grammar-bounded-integer-body minimum maximum 16 t) ")"))
 
+(defun nl-llm-peg--grammar-schema-format (format)
+  "Register b13726's rules for string FORMAT and return its expression."
+  (let ((rules
+         (cond
+          ((or (equal format "uuid")
+               (and (stringp format)
+                    (string-match-p "\\`uuid[1-5]\\'" format)))
+           (list (cons "uuid"
+                       "\"\\\"\" [0-9a-fA-F]{8} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{12} \"\\\"\"")))
+          ((equal format "date")
+           (list (cons "date" "[0-9]{4} \"-\" ( \"0\" [1-9] | \"1\" [0-2] ) \"-\" ( \"0\" [1-9] | [1-2] [0-9] | \"3\" [0-1] )")
+                 (cons "date-string" "\"\\\"\" date \"\\\"\"")))
+          ((equal format "time")
+           (list (cons "time" "([01] [0-9] | \"2\" [0-3]) \":\" [0-5] [0-9] \":\" [0-5] [0-9] ( \".\" [0-9]{3} )? ( \"Z\" | ( \"+\" | \"-\" ) ( [01] [0-9] | \"2\" [0-3] ) \":\" [0-5] [0-9] )")
+                 (cons "time-string" "\"\\\"\" time \"\\\"\"")))
+          ((equal format "date-time")
+           (list (cons "date" "[0-9]{4} \"-\" ( \"0\" [1-9] | \"1\" [0-2] ) \"-\" ( \"0\" [1-9] | [1-2] [0-9] | \"3\" [0-1] )")
+                 (cons "time" "([01] [0-9] | \"2\" [0-3]) \":\" [0-5] [0-9] \":\" [0-5] [0-9] ( \".\" [0-9]{3} )? ( \"Z\" | ( \"+\" | \"-\" ) ( [01] [0-9] | \"2\" [0-3] ) \":\" [0-5] [0-9] )")
+                 (cons "date-time" "date \"T\" time")
+                 (cons "date-time-string" "\"\\\"\" date-time \"\\\"\"")))
+          (t nil))))
+    (when rules
+      (dolist (rule rules)
+        (unless (member (car rule) nl-llm-peg--grammar-seen)
+          (push (car rule) nl-llm-peg--grammar-seen)
+          (push (cons (car rule) (cons :raw (cdr rule)))
+                nl-llm-peg--grammar-definitions)))
+      (caar (last rules)))))
+
 (defun nl-llm-peg--grammar-schema-array (child name schema)
   "Build an array schema rule NAME from CHILD and SCHEMA."
   (let* ((items (if (plist-member schema :items)
@@ -801,6 +830,11 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                         (plist-member schema :maximum)
                         (plist-member schema :exclusiveMinimum)
                         (plist-member schema :exclusiveMaximum))))
+              (format-expression
+               (and (equal type "string")
+                    (stringp (plist-get schema :format))
+                    (nl-llm-peg--grammar-schema-format
+                     (plist-get schema :format))))
               (type-list
                (and (listp type)
                     (cl-every (lambda (item)
@@ -881,6 +915,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                     (if (plist-member schema :exclusiveMaximum)
                         (1- (ceiling (plist-get schema :exclusiveMaximum)))
                       9223372036854775807))))
+                (format-expression format-expression)
                 ((member type '("string" "number" "integer" "boolean" "null" "array"))
                  (when (equal type "integer")
                    (unless (member "integral-part" nl-llm-peg--grammar-seen)
@@ -896,6 +931,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                  type)
                 (t child))))
          (cond
+          ((equal format-expression "uuid") "uuid")
           (all-of-objects
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)
@@ -919,6 +955,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                (and all-of-enums merged-all-of-enum)
                all-of-integers
                constant enum-present type-list string-bounds integer-bounds
+               format-expression
                object-schema array-schema)
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)

@@ -51,8 +51,8 @@ int main() {
     };
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
-        for (int index = 0; index < 36; index++) {
-            const int shape = (index + static_cast<int>(rng() % 18)) % 18;
+        for (int index = 0; index < 38; index++) {
+            const int shape = (index + static_cast<int>(rng() % 19)) % 19;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -133,6 +133,13 @@ int main() {
                                   std::to_string(value / 2) + ",\"maximum\":" +
                                   std::to_string(value / 2 + 10) + "}]}";
                     break;
+                case 17: {
+                    const char * format = (value % 4 == 0) ? "uuid" : (value % 4 == 1) ? "date" :
+                                          (value % 4 == 2) ? "time" : "date-time";
+                    schema_text = "{\"type\":\"string\",\"format\":\"" +
+                                  std::string(format) + "\"}";
+                    break;
+                }
                 default:
                     schema_text = "{\"allOf\":[{\"const\":\"merged" + std::to_string(value) + "\"}]}";
                     break;

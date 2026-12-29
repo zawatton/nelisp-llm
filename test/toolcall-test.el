@@ -193,7 +193,11 @@
                  ("integer-exclusive" . (:type "integer" :exclusiveMinimum 10.4 :exclusiveMaximum 20.6))
                  ("allof-integer-range" . (:allOf
                                            ((:type "integer" :minimum 10 :maximum 25)
-                                            (:type "integer" :minimum 17 :maximum 20))))))
+                                            (:type "integer" :minimum 17 :maximum 20))))
+                 ("format-uuid" . (:type "string" :format "uuid"))
+                 ("format-date" . (:type "string" :format "date"))
+                 ("format-time" . (:type "string" :format "time"))
+                 ("format-date-time" . (:type "string" :format "date-time"))))
         (count 0)
         (mismatches 0))
     (with-temp-buffer
@@ -232,18 +236,37 @@
                 (cl-remove-if-not (lambda (rule)
                                     (string-match-p "^\\(?:integer\\|integral-part\\) ::= "
                                                     rule))
-                                  (split-string actual "\n" t))))
+                                  (split-string actual "\n" t)))
+               (reference-format-rules
+                (cl-remove-if-not
+                 (lambda (rule)
+                   (string-match-p
+                    "^\\(?:uuid\\|date\\|time\\|date-time\\|date-string\\|time-string\\|date-time-string\\) ::= "
+                    rule))
+                 (split-string reference "\n" t)))
+               (actual-format-rules
+                (cl-remove-if-not
+                 (lambda (rule)
+                   (string-match-p
+                    "^\\(?:uuid\\|date\\|time\\|date-time\\|date-string\\|time-string\\|date-time-string\\) ::= "
+                    rule))
+                 (split-string actual "\n" t)))
+               (reference-format-rules (sort reference-format-rules #'string<))
+               (actual-format-rules (sort actual-format-rules #'string<)))
           (setq count (1+ count))
           (unless (and schema reference-line (equal reference-line actual-line)
                        (equal reference-rules actual-rules)
+                       (or (not (plist-get schema :format))
+                           (equal reference-format-rules actual-format-rules))
                        (or (not (equal (plist-get schema :type) "integer"))
                            (equal reference-integer-rules actual-integer-rules)))
             (setq mismatches (1+ mismatches))
-            (princ (format "schema GBNF mismatch %s: %s / %s\n%S / %S\n"
+            (princ (format "schema GBNF mismatch %s: %s / %s\n%S / %S\nformats %S / %S\n"
                            (car fields) reference-line actual-line
-                           reference-rules actual-rules))))
+                           reference-rules actual-rules
+                           reference-format-rules actual-format-rules))))
         (forward-line 1))
-    (and (= count 39) (= mismatches 0)))))
+    (and (= count 43) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -282,7 +305,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "reference randomized schema grammar seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 16) (= count 576) (= mismatches 0))))
+    (and (= (length seeds) 16) (= count 608) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -791,7 +814,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (39 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (43 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))
