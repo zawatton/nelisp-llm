@@ -102,5 +102,10 @@ python3 test/gen-chat-random.py
   --json test/chat-random.json \
   --output test/fixtures/chat-random.expected test/chat-random.jinja \
   >/dev/null 2>&1
+python3 test/gen-chat-random-shapes.py
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-random-shapes.json \
+  --output test/fixtures/chat-random-shapes.expected test/chat-random-shapes.jinja \
+  >/dev/null 2>&1
 python3 test/gen-chat-hand-cases.py
 python3 test/gen-chat-builtin-names.py

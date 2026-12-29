@@ -22,7 +22,7 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | `abs`, integer conversion with base and defaults, float conversion with defaults and exponent strings, sequence `min`/`max` with `attribute` and `case_sensitive`, sequence `sort` with `reverse`, `case_sensitive`, and `attribute`, `unique` with `case_sensitive` and `attribute`, `list` and `items` on mappings, `map` with attribute extraction or a named filter, `select`/`reject` and `selectattr`/`rejectattr` with truthiness or the implemented named tests, and `sum` with `attribute` and `start`, `string`/`safe`, `upper`, `lower`, `capitalize`, `title`, `trim` with character arguments, `length`/`count`, `default` with positional or keyword `boolean`, `join` with `d` and `attribute`, `first`, `last`, sequence `reverse`, `replace` with count, the string `indent` filter with width/first/blank options, and `tojson` with `ensure_ascii`, `sort_keys`, `indent`, and positional or keyword `separators` work; remaining filters/tests/functions remain open; general function calls for `dict`, `namespace`, `raise_exception`, and `strftime_now` are implemented. The direct `raise_exception` CLI probe aborts, so its fixture generator captures the final reference diagnostic line. A b13726 direct CLI probe of `join(attribute="user.name")` aborts, so no fixture is available for nested join attributes. |
 | Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, tools, kwargs, BOS/EOS, and generation-prompt options; the 54 built-in names match, but built-in rendering and tool-call normalization remain open. Assistant prefill is passed through for continuation. |
 | Whitespace and JSON | Partial | Final newline normalization, `{{-`/`-}}` and `{%-`/`-%}` whitespace trimming, and `tojson` separators, key sorting, ASCII escaping, and indentation match; remaining whitespace options remain open. The direct b13726 CLI aborts with `Unexpected token: }}` for the tested `{{+ name +}}` form, so it cannot produce a fixture for `+` expression controls. |
-| Runtime parity and performance | Partial | 62 hand cases and 1,000 seeded cases pass on both runtimes; all 89 model templates still fail local compilation |
+| Runtime parity and performance | Partial | 62 hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; all 89 model templates still fail local compilation |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -104,8 +104,11 @@ output string byte for byte.
 | Truthy string | PASS |
 | Falsey zero | PASS |
 
-The separate seeded arithmetic check uses seed `20260608` and compares 1,000
-random integer additions against one b13726 reference render.
+The seeded arithmetic check uses seed `20260608` and compares 1,000 random
+integer additions against b13726. A second differential corpus covers 384 inputs
+across 16 printed seeds and six shapes: numeric scalars, Unicode and whitespace
+text, sequences, mappings, records, and stepped slices. Its expected output is
+rendered by b13726 and compared byte for byte on Emacs and NeLisp.
 
 ## Render timing
 

@@ -455,6 +455,16 @@
       (setq value (nl-llm-jinja--member value key)))
     value))
 
+(defun nl-llm-jinja--ascii-case (string uppercase)
+  "Change ASCII letters in STRING according to UPPERCASE."
+  (mapconcat
+   (lambda (character)
+     (char-to-string
+      (cond ((and uppercase (<= ?a character ?z)) (- character 32))
+            ((and (not uppercase) (<= ?A character ?Z)) (+ character 32))
+            (t character))))
+   (string-to-list string) ""))
+
 (defun nl-llm-jinja--filter (value name arguments)
   "Apply filter NAME with evaluated ARGUMENTS to VALUE."
   (pcase name
@@ -495,8 +505,8 @@
     ((or "upper" "lower" "trim" "strip")
      (let ((string (nl-llm-jinja--string value)))
        (pcase name
-         ("upper" (upcase string))
-         ("lower" (downcase string))
+         ("upper" (nl-llm-jinja--ascii-case string t))
+         ("lower" (nl-llm-jinja--ascii-case string nil))
          (_ (if (car arguments)
                 (let ((characters
                        (string-to-list (nl-llm-jinja--string (car arguments))))
@@ -510,9 +520,11 @@
                   (substring string start end))
               (string-trim string))))))
     ("capitalize"
-     (let ((string (downcase (nl-llm-jinja--string value))))
+     (let ((string (nl-llm-jinja--ascii-case
+                    (nl-llm-jinja--string value) nil)))
        (if (string-empty-p string) string
-         (concat (upcase (substring string 0 1)) (substring string 1)))))
+         (concat (nl-llm-jinja--ascii-case (substring string 0 1) t)
+                 (substring string 1)))))
     ("title"
      (let ((start-word t))
        (mapconcat
@@ -520,11 +532,12 @@
           (let ((text (char-to-string character)))
             (if (memq character '(32 9 10 13))
                 (progn (setq start-word t) text)
-              (prog1 (if start-word (upcase text) text)
+              (prog1 (if start-word (nl-llm-jinja--ascii-case text t) text)
                 (setq start-word nil)))))
-        (string-to-list (downcase (nl-llm-jinja--string value))) "")))
+        (string-to-list (nl-llm-jinja--ascii-case
+                         (nl-llm-jinja--string value) nil)) "")))
     ((or "length" "count")
-     (cond ((stringp value) (length value))
+     (cond ((stringp value) (string-bytes value))
            ((or (vectorp value) (listp value)) (length value))
            ((hash-table-p value) (hash-table-count value))
            (t (error "Jinja length filter requires a sequence or mapping"))))
@@ -575,12 +588,13 @@
                (push new parts))
              (apply #'concat (nreverse parts)))
          (progn
-           (while (and (or (<= count 0) (< replacements count))
-                       (string-match (regexp-quote old) string position))
-             (push (substring string position (match-beginning 0)) parts)
-             (push new parts)
-             (setq position (match-end 0)
-                   replacements (1+ replacements)))
+           (let ((case-fold-search nil))
+             (while (and (or (<= count 0) (< replacements count))
+                         (string-match (regexp-quote old) string position))
+               (push (substring string position (match-beginning 0)) parts)
+               (push new parts)
+               (setq position (match-end 0)
+                     replacements (1+ replacements))))
            (push (substring string position) parts)
            (apply #'concat (nreverse parts))))))
     ("reverse"
@@ -608,9 +622,10 @@
                                      (not (eq result nl-llm-jinja--missing)))
                                 (nl-llm-jinja--member result attribute) result))
                 (item-key (if (and (stringp item-key) (not case-sensitive))
-                              (downcase item-key) item-key))
+                              (nl-llm-jinja--ascii-case item-key nil) item-key))
                 (result-key (if (and (stringp result-key) (not case-sensitive))
-                                (downcase result-key) result-key)))
+                                (nl-llm-jinja--ascii-case result-key nil)
+                              result-key)))
          (when (or (eq result nl-llm-jinja--missing)
                    (and (numberp item-key) (numberp result-key)
                         (if (equal name "min") (< item-key result-key)
@@ -645,7 +660,8 @@
            (let ((a (if attribute (nl-llm-jinja--member left attribute) left))
                  (b (if attribute (nl-llm-jinja--member right attribute) right)))
              (when (and (stringp a) (stringp b) (not case-sensitive))
-               (setq a (downcase a) b (downcase b)))
+               (setq a (nl-llm-jinja--ascii-case a nil)
+                     b (nl-llm-jinja--ascii-case b nil)))
              (cond ((and (numberp a) (numberp b))
                     (if reverse (> a b) (< a b)))
                    ((and (stringp a) (stringp b))
@@ -669,7 +685,7 @@
        (dolist (item sequence)
          (let ((key (if attribute (nl-llm-jinja--member item attribute) item)))
            (when (and (stringp key) (not case-sensitive))
-             (setq key (downcase key)))
+             (setq key (nl-llm-jinja--ascii-case key nil)))
            (unless (gethash key seen)
              (puthash key t seen)
              (push item result))))
@@ -728,9 +744,11 @@
                        ("true" (eq tested t))
                        ("false" (eq tested :false))
                        ("lower" (and (stringp tested)
-                                     (equal tested (downcase tested))))
+                                     (equal tested
+                                            (nl-llm-jinja--ascii-case tested nil))))
                        ("upper" (and (stringp tested)
-                                     (equal tested (upcase tested))))
+                                     (equal tested
+                                            (nl-llm-jinja--ascii-case tested t))))
                        ((or "equalto" "sameas") (equal tested test-argument))
                        ("divisibleby"
                         (and (integerp tested) (integerp test-argument)
@@ -1058,13 +1076,20 @@
          (error "Jinja slice stop must be an integer"))
        (let* ((start (or start (if (> step 0) 0 (1- length))))
               (stop (or stop (if (> step 0) length -1)))
-              (start (if (< start 0) (+ start length) start))
-              (stop (if (and (< stop 0) (or (> step 0) (cadr fields)))
-                        (+ stop length) stop))
+              (start (if (> step 0)
+                         (if (< start 0) (max 0 (+ length start))
+                           (min start length))
+                       (if (< start 0) (max 0 (+ length start))
+                         (min start (1- length)))))
+              (stop (if (> step 0)
+                        (if (< stop 0) (max 0 (+ length stop))
+                          (min stop length))
+                      (if (< stop -1) (max -1 (+ length stop))
+                        (min stop (1- length)))))
               (indices (if (> step 0)
                            (cl-loop for index from (max 0 start) below
                                     (min length stop) by step collect index)
-                         (cl-loop for index from (max -1 (min (1- length) start)) above
+                         (cl-loop for index from (max -1 start) above
                                   (max -1 stop) by (- step) collect index))))
          (cond ((stringp value)
                 (apply #'concat (mapcar (lambda (index)
@@ -1119,8 +1144,10 @@
              ("integer" (integerp value))
              ("float" (floatp value))
              ("string" (stringp value))
-             ("lower" (and (stringp value) (equal value (downcase value))))
-             ("upper" (and (stringp value) (equal value (upcase value))))
+             ("lower" (and (stringp value)
+                           (equal value (nl-llm-jinja--ascii-case value nil))))
+             ("upper" (and (stringp value)
+                           (equal value (nl-llm-jinja--ascii-case value t))))
              ("mapping" (or (hash-table-p value)
                             (and (consp value) (consp (car value)))))
              ("sequence" (or (stringp value) (vectorp value)

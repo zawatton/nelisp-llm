@@ -264,6 +264,28 @@
               (directory-file-name
                (file-name-directory (or load-file-name buffer-file-name
                                         default-directory)))))
+       (data-file (expand-file-name
+                   "test/fixtures/chat-random-shapes-data.el" root))
+       (expected-file (expand-file-name
+                       "test/fixtures/chat-random-shapes.expected" root))
+       (template (with-temp-buffer
+                   (insert-file-contents
+                    (expand-file-name "test/chat-random-shapes.jinja" root))
+                   (buffer-string))))
+  (load data-file nil t)
+  (nl-llm-chat-test-check
+   "multi-seed random shape corpus matches b13726"
+   (equal (nl-llm-jinja-render
+           (nl-llm-jinja-compile template)
+           `(("cases" . ,nl-llm-chat-random-shape-cases)))
+          (with-temp-buffer
+            (insert-file-contents expected-file)
+            (buffer-string)))))
+
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
        (data-file (expand-file-name "test/fixtures/chat-hand-data.el" root))
        (pass 0)
        (failures nil))
