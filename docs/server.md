@@ -203,6 +203,10 @@ sequence. IDs, timestamps, and generation text remain backend-specific.
 Chat SSE includes per-token `logprobs.content` entries when callback
 probabilities are available. A b13726 fixture compares the streamed field
 layout, including chosen-token and top-token byte/logprob keys.
+Chat SSE suppresses an empty text delta when the generated stop token is
+removed; `server-chat-stop-stream.json`, captured by
+`test/generate-server-chat-stop-stream-fixture.py`, compares the reference
+role, stop, usage, and terminal frames.
 `/v1/responses` streaming emits the created, in-progress, item, content-part,
 text-delta, done, and completed/incomplete event sequence for simple text
 responses. A deterministic test checks the event order and usage count. Tool

@@ -333,6 +333,55 @@
                    "length"))
     (should (string-suffix-p "data: [DONE]\n\n" (nth 1 route)))))
 
+(ert-deftest nl-llm-server-chat-sse-omits-empty-stop-piece ()
+  (let* ((fixture (json-parse-string
+                   (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "fixtures/server-chat-stop-stream.json"
+                                        nl-llm-server-test--directory))
+                     (buffer-string))
+                   :object-type 'plist :array-type 'list
+                   :null-object :json-null :false-object :json-false))
+         (backend (nl-llm-server-test-backend))
+         (nl-llm-server-backend
+          (plist-put backend :generate
+                     (lambda (_ids _parameters callback)
+                       (funcall callback 7 "" nil)
+                       (list :stop-reason "word" :stop-sequence "7"
+                             :prompt-n 1 :predicted-n 1
+                             :prompt-ms 0.0 :predicted-ms 0.0))))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:stream t :max_tokens 5 :stop ("7")
+                   :stream_options (:include_usage t)
+                   :messages ((:role "user" :content "hi"))) nil))
+         (frames (split-string (nth 1 route) "\n\n" t))
+         (events nil))
+    (dolist (frame frames)
+      (let ((payload (substring frame 6)))
+        (if (equal payload "[DONE]")
+            (push (list :done t) events)
+          (let* ((chunk (json-parse-string
+                         payload :object-type 'plist :array-type 'list
+                         :null-object :json-null :false-object :json-false))
+                 (choices (plist-get chunk :choices)))
+            (if (= (length choices) 0)
+                (push (list :usage t) events)
+              (let ((choice (car choices)))
+                (push (list :index (plist-get choice :index)
+                            :finish_reason (plist-get choice :finish_reason)
+                            :delta (plist-get choice :delta))
+                      events)))))))
+    (should (= (car route) 200))
+    (should (equal
+             (nl-llm-server-test--canonical-json (nreverse events))
+             (nl-llm-server-test--canonical-json
+              (mapcar (lambda (event)
+                        (if (plist-member event :usage)
+                            (list :usage t)
+                          event))
+                      (plist-get fixture :events)))))))
+
 (ert-deftest nl-llm-server-chat-sse-n-choices-and-usage-frame ()
   (let* ((fixture (json-parse-string
                    (with-temp-buffer

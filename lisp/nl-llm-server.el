@@ -1839,7 +1839,8 @@ The result is a cons of offset in the joined text and stop string."
               (timings (candidate-timings candidate)))
           (push (frame (list :finish_reason nil :index index
                              :delta (list :role "assistant" :content nil))) frames)
-          (cl-loop for piece in pieces for logprob in logprobs do
+          (cl-loop for piece in pieces for logprob in logprobs
+                   unless (string-empty-p piece) do
                    (push (frame
                           (append (list :finish_reason nil :index index
                                         :delta (list :content piece))
