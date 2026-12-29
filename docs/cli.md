@@ -210,9 +210,11 @@ capture the line in tests. HTTP status retry reasons and null-reply reasons
 follow the reference.
 The request client accepts per-prompt `:session-ids` and sends each one as
 `x-opencode-session` only to an OpenCode host, matching `ServerConfig.headers`;
-the test checks that two prompts receive separate IDs.
+`:task-ids` generates a fresh `<task-id>-<uuid4 hex>` value per prompt, as in
+`new_session_id`. Tests check supplied IDs, generated UUID shape, and distinct
+task routing.
 The full `llama-eval` dataset/task harness, concurrent
-workers, generated per-task session IDs, progress lines, and state/report output are not
+workers, progress lines, and state/report output are not
 implemented. Requests include the reference `n_predict` field and optional
 temperature, top-k, top-p, min-p, and reasoning-effort sampling values. Null
 reply classification follows `llama-eval.py`'s distinct “not a JSON object”,

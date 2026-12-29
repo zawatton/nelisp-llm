@@ -34,6 +34,15 @@
   (and (string-match "^[A-Za-z]+://\\([^/:]+\\)" url)
        (string-match-p "opencode" (downcase (match-string 1 url)))))
 
+(defun nl-llm-openai-new-session-id (task-id)
+  "Return a fresh reference-style session id for TASK-ID."
+  (let* ((hex (mapconcat (lambda (_index) (format "%04x" (random #x10000)))
+                         (number-sequence 0 7) ""))
+         (variant (aref "89ab" (random 4)))
+         (uuid (concat (substring hex 0 12) "4" (substring hex 13 16)
+                       (char-to-string variant) (substring hex 17))))
+    (concat (format "%s" task-id) "-" uuid)))
+
 (defun nl-llm-openai--post (url headers body timeout)
   "POST JSON BODY with HEADERS to URL, returning a decoded object."
   (require 'url)
@@ -122,7 +131,8 @@ BASE-URL may be a server root, `/v1', or a complete completions endpoint.
 MODEL is sent in each request. API-KEY is optional. OPTIONS may set
   `:n-predict' (or the compatibility alias `:max-tokens'), `:temperature',
   `:top-k', `:top-p', `:min-p', `:reasoning-effort', `:session-id', and
-`:session-ids' (one per prompt), and `:timeout'. REQUEST is injectable and
+  `:session-ids' (one per prompt), `:task-ids' (generate unique session ids),
+and `:timeout'. REQUEST is injectable and
 receives URL, HEADERS, and JSON BODY; the default performs an HTTP POST."
   (let* ((endpoint (nl-llm-openai--endpoint base-url))
          (n-predict (or (plist-get options :n-predict)
@@ -145,6 +155,9 @@ receives URL, HEADERS, and JSON BODY; the default performs an HTTP POST."
                              (and (vectorp session-ids) (not (stringp session-ids))
                                   (< prompt-index (length session-ids))
                                   (aref session-ids prompt-index))
+                             (and (nth prompt-index (plist-get options :task-ids))
+                                  (nl-llm-openai-new-session-id
+                                   (nth prompt-index (plist-get options :task-ids))))
                              (plist-get options :session-id)))
              (request-headers
               (append headers

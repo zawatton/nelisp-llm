@@ -645,6 +645,25 @@
                            (equal (nreverse headers)
                                   '("task-a-unique" "task-b-unique"))))
 
+(let (headers)
+  (nl-llm-openai-benchmark
+   "https://opencode.example/v1" "model" '("first" "second") nil
+   '(:task-ids ("eval_000_001" "eval_000_002") :retries 0 :retry-delay 0)
+   (lambda (_url request-headers _body _timeout)
+     (push (cdr (assoc "x-opencode-session" request-headers)) headers)
+     '((choices . (((message . ((content . "ok")))))))))
+  (setq headers (nreverse headers))
+  (nl-llm-cli-front--check
+   "OpenCode generates unique task session ids"
+   (and (= (length headers) 2)
+        (string-match-p
+         "^eval_000_001-[0-9a-f]\\{12\\}4[0-9a-f]\\{3\\}[89ab][0-9a-f]\\{15\\}$"
+         (car headers))
+        (string-match-p
+         "^eval_000_002-[0-9a-f]\\{12\\}4[0-9a-f]\\{3\\}[89ab][0-9a-f]\\{15\\}$"
+         (cadr headers))
+        (not (equal (car headers) (cadr headers))))))
+
 (let ((calls 0) failed)
   (setq failed
         (condition-case nil
