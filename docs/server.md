@@ -33,7 +33,7 @@ server uses `make-network-process`, reuses accepted connections, provides a
 path prefix, bearer key check, reflected-origin CORS preflight, optional static
 files, and a
 small deterministic implementation for health, props, models, completion,
-chat completion (non-streaming), responses, messages token counting,
+chat completion (streaming and non-streaming), responses, messages token counting,
 tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
 and metrics routes. POST-only completion and tokenize routes return exact reference 404 responses
 for GET requests. Missing required completion, chat, template, count-token, Messages API fields, and
@@ -43,6 +43,12 @@ for negative and out-of-vocabulary token IDs. The disabled `/props` update and
 `/rerank` errors match the reference. Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.
+OpenAI chat SSE honors `n` with independently generated indexed choices and
+emits an empty-choices usage chunk after each choice when
+`stream_options.include_usage` is true. The SSE shape fixture comes from the
+b13726 server with `n=2`; both runtimes replay all nine frames. These frames
+are buffered until the synchronous backend returns; live token delivery and
+disconnect cancellation remain open under Hooks wanted.
 The deterministic backend batches string prompts and detokenizes numeric token
 arrays before calling its embedding hook. OpenAI embedding responses count
 prompt tokens and encode `encoding_format: "base64"` as little-endian float32

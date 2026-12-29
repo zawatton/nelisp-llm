@@ -332,6 +332,51 @@
                    "length"))
     (should (string-suffix-p "data: [DONE]\n\n" (nth 1 route)))))
 
+(ert-deftest nl-llm-server-chat-sse-n-choices-and-usage-frame ()
+  (let* ((fixture (json-parse-string
+                   (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "fixtures/server-chat-stream-n.json"
+                                        nl-llm-server-test--directory))
+                     (buffer-string))
+                   :object-type 'plist :array-type 'list
+                   :null-object :json-null :false-object :json-false))
+         (nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:stream t :n 2 :max_tokens 1
+                   :stream_options (:include_usage t)
+                   :messages ((:role "user" :content "hello"))) nil))
+         (stream (nth 1 route))
+         (frames (split-string stream "\n\n" t)) events)
+    (should (= (car route) 200))
+    (dolist (frame frames)
+      (let ((payload (substring frame 6)))
+        (if (equal payload "[DONE]")
+            (push (list :done t) events)
+          (let* ((chunk (json-parse-string
+                         payload :object-type 'plist :array-type 'list
+                         :null-object :json-null :false-object :json-false))
+                 (choices (plist-get chunk :choices)))
+            (if (null choices)
+                (push (list :usage (plist-get chunk :usage)) events)
+              (let* ((choice (car choices))
+                     (delta (plist-get choice :delta))
+                     (keys nil) (tail delta))
+                (while tail
+                  (push (substring (symbol-name (car tail)) 1) keys)
+                  (setq tail (cddr tail)))
+                (push (append
+                       (list :index (plist-get choice :index)
+                             :finish_reason (plist-get choice :finish_reason)
+                             :delta_keys (vconcat (sort keys #'string<)))
+                       (when (plist-member delta :role)
+                         (list :role (plist-get delta :role))))
+                      events)))))))
+    (should (equal (nl-llm-server-test--canonical-json (nreverse events))
+                   (nl-llm-server-test--canonical-json
+                    (plist-get fixture :events))))))
+
 (ert-deftest nl-llm-server-completion-n-choices ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

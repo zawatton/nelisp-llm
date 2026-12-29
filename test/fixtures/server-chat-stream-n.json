@@ -1,0 +1,69 @@
+{
+  "events": [
+    {
+      "index": 0,
+      "finish_reason": null,
+      "delta_keys": [
+        "content",
+        "role"
+      ],
+      "role": "assistant"
+    },
+    {
+      "index": 0,
+      "finish_reason": null,
+      "delta_keys": [
+        "content"
+      ]
+    },
+    {
+      "index": 0,
+      "finish_reason": "length",
+      "delta_keys": []
+    },
+    {
+      "usage": {
+        "completion_tokens": 1,
+        "prompt_tokens": 11,
+        "total_tokens": 12,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "index": 1,
+      "finish_reason": null,
+      "delta_keys": [
+        "content",
+        "role"
+      ],
+      "role": "assistant"
+    },
+    {
+      "index": 1,
+      "finish_reason": null,
+      "delta_keys": [
+        "content"
+      ]
+    },
+    {
+      "index": 1,
+      "finish_reason": "length",
+      "delta_keys": []
+    },
+    {
+      "usage": {
+        "completion_tokens": 1,
+        "prompt_tokens": 11,
+        "total_tokens": 12,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "done": true
+    }
+  ]
+}
