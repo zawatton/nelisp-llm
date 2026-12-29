@@ -1,0 +1,1 @@
+{% for (key, value) in data.items() if key not in excluded %}{{ key }}={{ value }};{% else %}none{% endfor %}

@@ -548,7 +548,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            ((equal tag "for")
             (let* ((header (cdr token))
                    (matched (string-match
-                             "\\`for[[:space:]]+\\(.+\\)[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
+                             "\\`for[[:space:]]+\\(.+?\\)[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
                              header)))
               (unless matched (error "Invalid Jinja for statement: %s" header))
               (let* ((target-source (match-string 1 header))
