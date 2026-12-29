@@ -10,6 +10,7 @@ from pathlib import Path
 
 def main():
     binary, models, output = map(Path, sys.argv[1:4])
+    cases_per_model = int(sys.argv[4]) if len(sys.argv) > 4 else None
     source = Path(__file__).with_name("llm-tokenizer-fixtures.py")
     spec = importlib.util.spec_from_file_location("llm_tokenizer_fixtures", source)
     generator = importlib.util.module_from_spec(spec)
@@ -17,9 +18,15 @@ def main():
     records = []
     vocabularies = sorted(models.glob("ggml-vocab-*.gguf"))
     for model_index, model in enumerate(vocabularies):
-        for seed_index, seed in enumerate(generator.SEEDS):
-            shape = (model_index + seed_index) % len(generator.SHAPES)
-            rng = generator.random.Random(seed ^ ((model_index + 1) * 0x9E3779B1))
+        count = cases_per_model or len(generator.SEEDS)
+        for case_index in range(count):
+            seed_index = case_index % len(generator.SEEDS)
+            seed = generator.SEEDS[seed_index]
+            round_index = case_index // len(generator.SEEDS)
+            shape = (model_index + case_index) % len(generator.SHAPES)
+            rng = generator.random.Random(
+                seed ^ ((model_index + 1) * 0x9E3779B1) ^
+                (round_index * 0xD1B54A32D192ED03))
             text = generator.SHAPES[shape](rng)
             run = subprocess.run(
                 [str(binary), "-m", str(model), "--stdin", "--ids", "--no-bos", "--no-escape"],
@@ -30,7 +37,7 @@ def main():
                 raise RuntimeError("reference emitted no IDs for " + model.name)
             ids = [int(x) for x in vectors[-1].split(",") if x.strip()]
             cps = " ".join("#x%x" % ord(c) for c in text)
-            name = "random-%02d-%d" % (model_index, seed_index)
+            name = "random-%02d-%d" % (model_index, case_index)
             records.append('(%s %s (%s) (%s))' %
                            (json.dumps(model.name), json.dumps(name), cps,
                             " ".join(map(str, ids))))
@@ -39,8 +46,8 @@ def main():
                       "; source: llama.cpp b13726 llama-tokenize\n"
                       "; eight seeds and eight input shapes per vocab\n(%s)\n" %
                       "\n ".join(records), encoding="utf-8")
-    print("random model cases=%d models=%d shapes=%d fixture_bytes=%d" %
-          (len(records), len(vocabularies), len(generator.SHAPES), output.stat().st_size))
+    print("random model cases=%d models=%d cases_per_model=%d shapes=%d fixture_bytes=%d" %
+          (len(records), len(vocabularies), count, len(generator.SHAPES), output.stat().st_size))
 
 
 if __name__ == "__main__":

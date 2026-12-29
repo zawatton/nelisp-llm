@@ -88,6 +88,26 @@ remaining SPM behavior gaps. Falcon and DeepSeek Coder mismatches were fixed by
 following the source callback order. Comparisons stay exact.
 Together the fixed and random model tests contain 1,242 cases.
 
+I also ran an ephemeral 1,007-case cross-vocabulary probe (53 cases per model)
+through both runtimes. Both report the same 37 differences:
+
+- Aquila: `random-00-16`, `random-00-32`.
+- BERT BGE: `random-02-14`, `random-02-22`, `random-02-38`.
+- DeepSeek LLM: `random-05-19`, `random-05-31`, `random-05-35`, `random-05-43`.
+- GPT-NeoX: `random-09-23`.
+- Llama SPM: `random-11-3`, `random-11-11`, `random-11-13`, `random-11-19`,
+  `random-11-21`, `random-11-27`, `random-11-29`, `random-11-35`,
+  `random-11-43`, `random-11-51`.
+- Nomic BERT MoE: `random-13-8`, `random-13-16`, `random-13-19`,
+  `random-13-32`, `random-13-39`, `random-13-48`.
+- Phi-3: `random-14-0`, `random-14-2`, `random-14-8`, `random-14-10`,
+  `random-14-16`, `random-14-18`, `random-14-24`, `random-14-32`,
+  `random-14-40`, `random-14-48`, `random-14-50`.
+
+The random fixture generator accepts an optional cases-per-vocabulary count for
+larger probes; the temporary 1,007-case fixture was removed after both runtimes
+were compared.
+
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
 the GPT-2 vocabulary took 0.99 seconds in GNU Emacs 31.1 and 1.45 seconds in
 NeLisp. These are single-run measurements. The current fixture set totals
