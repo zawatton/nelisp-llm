@@ -220,15 +220,24 @@
      ((equal path "/detokenize") (list 200 (list :content (funcall (plist-get nl-llm-server-backend :detokenize) (append (plist-get body :tokens) nil))) nil))
      ((equal path "/apply-template") (list 200 (list :prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages))) nil))
      ((or (equal path "/embeddings") (equal path "/v1/embeddings"))
-      (let* ((input (or (plist-get body :content) (plist-get body :input) ""))
-             (items (if (listp input) input (list input)))
-             (data (vconcat (cl-loop for text in items for index from 0
-                                     collect (list :object "embedding" :index index
-                                                   :embedding (funcall (plist-get nl-llm-server-backend :embed) text))))))
-        (list 200 (if (equal path "/embeddings") (list :embedding (plist-get (aref data 0) :embedding))
-                    (list :object "list" :data data :model "test-model"
-                          :usage (list :prompt_tokens 0 :total_tokens 0))) nil)))
-     ((equal path "/rerank") (list 200 (list :results []) nil))
+      (if (not (plist-get nl-llm-server-backend :embeddings-enabled))
+          (list 501 (list :error (list :code 501
+                                       :message "This server does not support embeddings. Start it with `--embeddings`"
+                                       :type "not_supported_error")) nil)
+        (let* ((input (or (plist-get body :content) (plist-get body :input) ""))
+               (items (if (listp input) input (list input)))
+               (data (vconcat (cl-loop for text in items for index from 0
+                                       collect (list :object "embedding" :index index
+                                                     :embedding (funcall (plist-get nl-llm-server-backend :embed) text))))))
+          (list 200 (if (equal path "/embeddings") (list :embedding (plist-get (aref data 0) :embedding))
+                      (list :object "list" :data data :model "test-model"
+                            :usage (list :prompt_tokens 0 :total_tokens 0))) nil))))
+     ((equal path "/rerank")
+      (let ((rerank (plist-get nl-llm-server-backend :rerank)))
+        (if rerank (list 200 (funcall rerank body) nil)
+          (list 501 (list :error (list :code 501
+                                       :message "This server does not support reranking. Start it with `--reranking`"
+                                       :type "not_supported_error")) nil))))
      ((and (equal method "POST")
            (string-match-p "\\`/slots/[0-9]+\\'" path))
       (list 501

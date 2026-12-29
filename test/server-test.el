@@ -166,6 +166,24 @@
     (should (equal (nl-llm-server-test--canonical-json (cadr route))
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
 
+(ert-deftest nl-llm-server-reference-disabled-model-endpoints ()
+  (let ((nl-llm-server-backend (nl-llm-server-test-backend))
+        (nl-llm-server-api-key "fixture-key"))
+    (dolist (name '("server-rerank-disabled.json" "server-embeddings-disabled.json"))
+      (let* ((fixture-path (expand-file-name (concat "fixtures/" name)
+                                             nl-llm-server-test--directory))
+             (fixture (json-parse-string (with-temp-buffer
+                                           (insert-file-contents fixture-path)
+                                           (buffer-string))
+                                         :object-type 'plist :array-type 'list))
+             (route (nl-llm-server--route (plist-get fixture :method)
+                                          (plist-get fixture :path)
+                                          (plist-get fixture :request)
+                                          '(("Authorization" . "Bearer fixture-key")))))
+        (should (= (car route) (plist-get fixture :status)))
+        (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                       (nl-llm-server-test--canonical-json (plist-get fixture :body))))))))
+
 (ert-deftest nl-llm-server-reference-infill-unsupported-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-infill-unsupported.json"
                                          nl-llm-server-test--directory))
