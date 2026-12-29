@@ -1,5 +1,6 @@
 // Small synthetic-logit oracle against the pinned llama.cpp b13726 library.
 #include "llama.h"
+#include "reasoning-budget.h"
 #include <cstdlib>
 #include <cmath>
 #include <iostream>
@@ -25,6 +26,17 @@ int main(int argc, char ** argv) {
     bool support = false;
     if (mode == "greedy") {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else if (mode == "reasoning-basic" || mode == "reasoning-count" ||
+               mode == "reasoning-end") {
+        const int budget = mode == "reasoning-basic" ? 0 :
+                           mode == "reasoning-count" ? 1 : 4;
+        llama_sampler_chain_add(chain, common_reasoning_budget_init(
+            nullptr, {llama_tokens{1, 2}}, {llama_tokens{9}}, llama_tokens{7, 8}, budget));
+        llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+        llama_sampler_accept(chain, 1);
+        llama_sampler_accept(chain, 2);
+        if (mode == "reasoning-count") llama_sampler_accept(chain, 3);
+        if (mode == "reasoning-end") llama_sampler_accept(chain, 9);
     } else if (mode == "dry-basic" || mode == "dry-single-breaker" ||
                mode == "dry-multi-breaker") {
         const std::vector<std::vector<llama_token>> breakers =

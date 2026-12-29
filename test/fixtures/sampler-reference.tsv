@@ -5,6 +5,9 @@ greedy|-9,-8,-7,-6|3
 dry-basic|0,10,0,0,9|4
 dry-single-breaker|0,10,0,0,9|1
 dry-multi-breaker|0,10,0,0,9|1
+reasoning-basic|0,0,0,0,0,0,0,0,0,0|7
+reasoning-count|0,0,0,0,0,0,0,0,0,0|7
+reasoning-end|0,0,0,0,0,0,0,0,0,0|0
 top-k:1|1,2,3|2
 top-k:2|1,5,4,0|1
 top-k:3|1,5,4,0|1

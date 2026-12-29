@@ -3,8 +3,9 @@ set -euo pipefail
 ref=${LLAMA_REF:-/tmp/llama-ref}
 tmp=${TMPDIR:-/tmp}/llm-sampler-reference.$$
 trap 'rm -f "$tmp"' EXIT
-g++ -std=c++17 -O2 -I"$ref/src/include" -I"$ref/src/ggml/include" test/sampler-reference.cpp \
-  "$ref/build/bin/libllama.so" -Wl,-rpath,"$ref/build/bin" -o "$tmp"
+g++ -std=c++17 -O2 -I"$ref/src/include" -I"$ref/src/ggml/include" -I"$ref/src/common" test/sampler-reference.cpp \
+  "$ref/build/bin/libllama.so" "$ref/build/bin/libllama-common.so" \
+  -Wl,-rpath,"$ref/build/bin" -o "$tmp"
 fixture=test/fixtures/sampler-reference.tsv
 : > "$fixture"
 while IFS='|' read -r mode logits; do
@@ -19,6 +20,9 @@ greedy|-9,-8,-7,-6
 dry-basic|0,10,0,0,9
 dry-single-breaker|0,10,0,0,9
 dry-multi-breaker|0,10,0,0,9
+reasoning-basic|0,0,0,0,0,0,0,0,0,0
+reasoning-count|0,0,0,0,0,0,0,0,0,0
+reasoning-end|0,0,0,0,0,0,0,0,0,0
 top-k:1|1,2,3
 top-k:2|1,5,4,0
 top-k:3|1,5,4,0

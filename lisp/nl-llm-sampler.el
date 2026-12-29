@@ -8,7 +8,7 @@
 (cl-defstruct (nl-llm-sampler (:constructor nl-llm-sampler--create))
   params history rng xtc-rng adaptive-rng mirostat-rng
   adaptive-weighted adaptive-total adaptive-pending-id adaptive-pending-index adaptive-original-probs
-  mirostat-mu)
+  mirostat-mu reasoning-state reasoning-remaining reasoning-force-pos)
 
 (defconst nl-llm-sampler--defaults
   '(:seed #xffffffff :top-k 40 :top-p 0.95 :min-p 0.05 :typical-p 1.0
@@ -23,7 +23,9 @@
     :mirostat 0 :mirostat-tau 5.0 :mirostat-eta 0.1 :mirostat-m 100
     :dry-multiplier 0.0 :dry-base 1.75 :dry-allowed-length 2
     :dry-penalty-last-n 64 :dry-sequence-breakers '("\n" ":" "\"" "*")
-    :dry-tokenizer nil))
+    :dry-tokenizer nil :reasoning-budget-tokens -1
+    :reasoning-budget-start nil :reasoning-budget-end nil
+    :reasoning-budget-forced nil :reasoning-token-to-piece nil))
 
 (defun nl-llm-sampler--parse-seq (sequence &optional chars)
   "Parse llama.cpp SEQUENCE names or compact sampler CHARS."
@@ -86,7 +88,10 @@
                                                     (- 1.0 (plist-get p :adaptive-decay)))
                               :adaptive-total (/ 1.0 (- 1.0 (plist-get p :adaptive-decay)))
                               :adaptive-pending-id nil :adaptive-pending-index nil
-                              :mirostat-mu (* 2.0 (plist-get p :mirostat-tau))))))
+                              :mirostat-mu (* 2.0 (plist-get p :mirostat-tau))
+                              :reasoning-state 'idle
+                              :reasoning-remaining (plist-get p :reasoning-budget-tokens)
+                              :reasoning-force-pos 0))))
 
 (defun nl-llm-sampler--logits (logits)
   "Decode LOGITS as vector or little-endian float32 unibyte string."
@@ -483,7 +488,11 @@
          (pairs (unless (> mirostat 0) (nl-llm-sampler--prepare sampler logits)))
          (temp (plist-get params :temperature))
          (adaptive (member "adaptive-p" (plist-get (nl-llm-sampler-params sampler) :samplers)))
-         (id (if (> mirostat 0)
+         (forced (and (eq (nl-llm-sampler-reasoning-state sampler) 'forcing)
+                      (nth (nl-llm-sampler-reasoning-force-pos sampler)
+                           (plist-get params :reasoning-budget-forced))))
+         (id (if forced forced
+               (if (> mirostat 0)
                  (nl-llm-sampler--mirostat-sample sampler logits)
                (if adaptive
                  (nl-llm-sampler--adaptive-sample sampler pairs)
@@ -491,7 +500,7 @@
                  (cdr (car (nl-llm-sampler--top-k pairs 1)))
                (let* ((ps (nl-llm-sampler--probabilities pairs))
                       (r (nl-llm-sampler--uniform sampler)) (acc 0.0) (found (cdar ps)))
-                 (while (and ps (< acc r)) (setq found (cdar ps) acc (+ acc (caar ps)) ps (cdr ps))) found))))))
+                 (while (and ps (< acc r)) (setq found (cdar ps) acc (+ acc (caar ps)) ps (cdr ps))) found)))))))
     (unless id (error "Sampler has no allowed candidates"))
     id))
 
@@ -577,9 +586,85 @@
         id)))
 
 ;;;###autoload
+(defun nl-llm-sampler--sequence-suffix-p (history sequence)
+  "Return non-nil when SEQUENCE is the suffix of HISTORY."
+  (and sequence (<= (length sequence) (length history))
+       (equal sequence (last history (length sequence)))))
+
+(defun nl-llm-sampler--reasoning-started (sampler)
+  (let* ((p (nl-llm-sampler-params sampler))
+         (budget (plist-get p :reasoning-budget-tokens)))
+    (setf (nl-llm-sampler-reasoning-remaining sampler) budget
+          (nl-llm-sampler-reasoning-force-pos sampler) 0
+          (nl-llm-sampler-reasoning-state sampler)
+          (if (<= budget 0) 'forcing 'counting))))
+
+(defun nl-llm-sampler--reasoning-utf8-complete-p (sampler id)
+  "Return whether accepted token ID ends at a UTF-8 boundary."
+  (let ((decoder (plist-get (nl-llm-sampler-params sampler)
+                            :reasoning-token-to-piece)))
+    (if (not (functionp decoder)) t
+      (let ((piece (funcall decoder id)))
+        (if (or (not (stringp piece)) (multibyte-string-p piece)) t
+          (let* ((length (length piece)) (start (max 0 (- length 4)))
+                 (last-lead nil) (i (1- length)))
+            (while (and (>= i start) (>= (aref piece i) #x80)
+                        (< (aref piece i) #xc0))
+              (setq i (1- i)))
+            (when (>= i start) (setq last-lead (aref piece i)))
+            (or (null last-lead) (< last-lead #xc2) (> last-lead #xf4)
+                (let* ((need (cond ((< last-lead #xe0) 2)
+                                   ((< last-lead #xf0) 3) (t 4)))
+                       (have (- length i)))
+                  (>= have need)))))))))
+
+(defun nl-llm-sampler--reasoning-accept (sampler id)
+  "Advance SAMPLER's b13726 reasoning-budget state after an accepted token."
+  (let* ((p (nl-llm-sampler-params sampler))
+         (start (plist-get p :reasoning-budget-start))
+         (ends (plist-get p :reasoning-budget-end))
+         (history (nl-llm-sampler-history sampler))
+         (state (nl-llm-sampler-reasoning-state sampler))
+         (end-match (cl-some (lambda (sequence)
+                               (nl-llm-sampler--sequence-suffix-p history sequence))
+                             ends)))
+    (cond
+     ((eq state 'idle)
+      (when (nl-llm-sampler--sequence-suffix-p history start)
+        (nl-llm-sampler--reasoning-started sampler)))
+     ((memq state '(counting waiting-utf8))
+      (if end-match
+          (setf (nl-llm-sampler-reasoning-state sampler) 'done)
+        (if (eq state 'waiting-utf8)
+            (when (nl-llm-sampler--reasoning-utf8-complete-p sampler id)
+              (setf (nl-llm-sampler-reasoning-state sampler) 'forcing
+                    (nl-llm-sampler-reasoning-force-pos sampler) 0))
+          (setf (nl-llm-sampler-reasoning-remaining sampler)
+                (1- (nl-llm-sampler-reasoning-remaining sampler)))
+          (when (<= (nl-llm-sampler-reasoning-remaining sampler) 0)
+            (setf (nl-llm-sampler-reasoning-state sampler)
+                  (if (nl-llm-sampler--reasoning-utf8-complete-p sampler id)
+                      'forcing 'waiting-utf8)
+                  (nl-llm-sampler-reasoning-force-pos sampler) 0)))))
+     ((eq state 'forcing)
+      (setf (nl-llm-sampler-reasoning-force-pos sampler)
+            (1+ (nl-llm-sampler-reasoning-force-pos sampler)))
+      (when (or end-match
+                (>= (nl-llm-sampler-reasoning-force-pos sampler)
+                    (length (plist-get p :reasoning-budget-forced))))
+        (setf (nl-llm-sampler-reasoning-state sampler) 'done)))
+     ((and (eq state 'done)
+           (nl-llm-sampler--sequence-suffix-p history start))
+      (nl-llm-sampler--reasoning-started sampler)))))
+
+;;;###autoload
 (defun nl-llm-sampler-accept (sampler id)
   "Record accepted token ID in SAMPLER history."
   (setf (nl-llm-sampler-history sampler) (append (nl-llm-sampler-history sampler) (list id)))
+  (when (and (plist-get (nl-llm-sampler-params sampler) :reasoning-budget-start)
+             (plist-get (nl-llm-sampler-params sampler) :reasoning-budget-end)
+             (>= (plist-get (nl-llm-sampler-params sampler) :reasoning-budget-tokens) 0))
+    (nl-llm-sampler--reasoning-accept sampler id))
   (when (eql id (nl-llm-sampler-adaptive-pending-id sampler))
     (let* ((index (nl-llm-sampler-adaptive-pending-index sampler))
            (prob (nth index (nl-llm-sampler-adaptive-original-probs sampler)))
@@ -614,7 +699,11 @@
         (nl-llm-sampler-adaptive-pending-index sampler) nil
         (nl-llm-sampler-adaptive-original-probs sampler) nil
         (nl-llm-sampler-mirostat-mu sampler)
-        (* 2.0 (plist-get (nl-llm-sampler-params sampler) :mirostat-tau)))
+        (* 2.0 (plist-get (nl-llm-sampler-params sampler) :mirostat-tau))
+        (nl-llm-sampler-reasoning-state sampler) 'idle
+        (nl-llm-sampler-reasoning-remaining sampler)
+        (plist-get (nl-llm-sampler-params sampler) :reasoning-budget-tokens)
+        (nl-llm-sampler-reasoning-force-pos sampler) 0)
   sampler)
 
 ;;;###autoload
@@ -631,7 +720,10 @@
                           :adaptive-pending-id (nl-llm-sampler-adaptive-pending-id sampler)
                           :adaptive-pending-index (nl-llm-sampler-adaptive-pending-index sampler)
                           :adaptive-original-probs (copy-sequence (nl-llm-sampler-adaptive-original-probs sampler))
-                          :mirostat-mu (nl-llm-sampler-mirostat-mu sampler)))
+                          :mirostat-mu (nl-llm-sampler-mirostat-mu sampler)
+                          :reasoning-state (nl-llm-sampler-reasoning-state sampler)
+                          :reasoning-remaining (nl-llm-sampler-reasoning-remaining sampler)
+                          :reasoning-force-pos (nl-llm-sampler-reasoning-force-pos sampler)))
 
 (provide 'nl-llm-sampler)
 ;;; nl-llm-sampler.el ends here

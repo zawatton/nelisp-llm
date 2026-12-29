@@ -57,7 +57,10 @@
              (support-p (string-prefix-p "support-" mode))
              (dry-case (member mode '("dry-basic" "dry-single-breaker"
                                       "dry-multi-breaker")))
-             (samplers (cond (top-k "top-k; greedy")
+             (reasoning-case (member mode '("reasoning-basic" "reasoning-count"
+                                            "reasoning-end")))
+             (samplers (cond (reasoning-case "greedy")
+                             (top-k "top-k; greedy")
                              (dry-case "dry; greedy")
                              ((string-prefix-p "dist:" mode) "dist")
                              ((string-prefix-p "dyn:" mode) "temp-ext; dist")
@@ -87,6 +90,13 @@
              (adaptive-fields (and (string-prefix-p "adaptive:" mode) (split-string mode ":")))
              (mirostat-fields (and (string-prefix-p "mirostat:" mode) (split-string mode ":")))
              (params (append `(:samplers ,samplers)
+                             (when reasoning-case
+                               (list :reasoning-budget-tokens
+                                     (cond ((string= mode "reasoning-basic") 0)
+                                           ((string= mode "reasoning-count") 1) (t 4))
+                                     :reasoning-budget-start '(1 2)
+                                     :reasoning-budget-end '((9))
+                                     :reasoning-budget-forced '(7 8)))
                              (when dry-case
                                '(:dry-multiplier 1.0 :dry-base 2.0
                                  :dry-allowed-length 2 :dry-penalty-last-n 64
@@ -129,6 +139,14 @@
                              (when temperature (list :temperature temperature))))
              (sampler (nl-llm-sampler-make params))
              (actual (cond
+                      (reasoning-case
+                       (nl-llm-sampler-accept sampler 1)
+                       (nl-llm-sampler-accept sampler 2)
+                       (when (string= mode "reasoning-count")
+                         (nl-llm-sampler-accept sampler 3))
+                       (when (string= mode "reasoning-end")
+                         (nl-llm-sampler-accept sampler 9))
+                       (nl-llm-sampler-sample sampler logits))
                       (dry-case
                        (dolist (id '(1 2 3 1 2 3))
                          (nl-llm-sampler-accept sampler id))
