@@ -319,6 +319,10 @@ Session output logs now also record successful `/read`, `/glob`, `/image`,
 `/audio`, and `/video` additions using the reference `User: Added ...` lines.
 Tests check those log records and use fake media encoder hooks, so actual model
 and image/audio/video encoders remain backend responsibilities.
+The complete `make test-cli-nelisp` target passed after the session-log
+change, including 1,000 random parser
+cases per tool, the 76 hand reference cases, and all benchmark format and
+batched-row suites.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
 single-turn plain text, positional/file prompts, conversation mode switches,
