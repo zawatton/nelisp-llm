@@ -481,6 +481,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "q5_0")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q5-0-reference floats)))
+    (when (string= name "q5_1")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-q5-1-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -504,7 +507,7 @@ Decodes implemented scalar and block GGML types to a float vector."
               (aset result (* i 2) (logand bits 255))
               (aset result (1+ (* i 2)) (ash bits -8))))
           (encode-coding-string result 'binary))))
-    (unless (member name '("q4_0" "q4_1" "q5_0" "q8_0" "q8_1"))
+    (unless (member name '("q4_0" "q4_1" "q5_0" "q5_1" "q8_0" "q8_1"))
       (error "Encoder not implemented for GGML type %s" name))
     (unless (= (% count 32) 0)
       (error "%s input length must be a multiple of 32" name))
@@ -758,6 +761,61 @@ Decodes implemented scalar and block GGML types to a float vector."
               (aset result out (logior (logand q0 15) (ash (logand q1 15) 4)))))
           (dotimes (j 4)
             (aset result (+ dst 2 j) (logand (ash qh (* -8 j)) 255))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-q5-1-reference (floats)
+  "Encode FLOATS as Q5_1 blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 32) 24) 0)))
+    (unless (= (% count 32) 0)
+      (error "Q5_1 input length must be a multiple of 32"))
+    (dotimes (block (/ count 32))
+      (let ((src (* block 32)) (dst (* block 24))
+            (minimum 3.402823466e38) (maximum -3.402823466e38))
+        (dotimes (j 32)
+          (let ((value (aref floats (+ src j))))
+            (when (< value minimum) (setq minimum value))
+            (when (> value maximum) (setq maximum value))))
+        (let* ((range (nl-llm-ggml--ieee-to-float
+                       (nl-llm-ggml--float-to-f32-bits (- maximum minimum)) 8 23 127))
+               (d-bits (nl-llm-ggml--float-to-f32-bits (/ range 31.0)))
+               (d (nl-llm-ggml--ieee-to-float d-bits 8 23 127))
+               (d-half (nl-llm-ggml--f32-bits-to-half d-bits))
+               (m-half (nl-llm-ggml--f32-bits-to-half
+                        (nl-llm-ggml--float-to-f32-bits minimum)))
+               (inverse (if (= d 0.0) 0.0
+                          (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--float-to-f32-bits (/ 1.0 d)) 8 23 127)))
+               (qh 0))
+          (aset result dst (logand d-half 255))
+          (aset result (1+ dst) (ash d-half -8))
+          (aset result (+ dst 2) (logand m-half 255))
+          (aset result (+ dst 3) (ash m-half -8))
+          (dotimes (j 16)
+            (let* ((x0 (nl-llm-ggml--ieee-to-float
+                        (nl-llm-ggml--float-to-f32-bits
+                         (* (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits
+                              (- (aref floats (+ src j)) minimum)) 8 23 127)
+                            inverse)) 8 23 127))
+                   (x1 (nl-llm-ggml--ieee-to-float
+                        (nl-llm-ggml--float-to-f32-bits
+                         (* (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits
+                              (- (aref floats (+ src 16 j)) minimum)) 8 23 127)
+                            inverse)) 8 23 127))
+                   (q0 (min 31 (truncate
+                                (nl-llm-ggml--ieee-to-float
+                                 (nl-llm-ggml--float-to-f32-bits (+ x0 0.5)) 8 23 127))))
+                   (q1 (min 31 (truncate
+                                (nl-llm-ggml--ieee-to-float
+                                 (nl-llm-ggml--float-to-f32-bits (+ x1 0.5)) 8 23 127)))))
+              (setq qh (logior qh (ash (ash (logand q0 16) -4) j)
+                               (ash (ash (logand q1 16) -4) (+ 16 j))))
+              (aset result (+ dst 8 j)
+                    (logior (logand q0 15) (ash (logand q1 15) 4)))))
+          (dotimes (j 4)
+            (aset result (+ dst 4 j) (logand (ash qh (* -8 j)) 255))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
