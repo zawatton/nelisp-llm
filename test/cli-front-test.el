@@ -256,6 +256,14 @@
                             (nl-llm-cli-front--read-file
                              (expand-file-name "fixtures/perplexity-report.txt"
                                                nl-llm-cli-front--test-directory))))
+  (nl-llm-cli-front--check "reference perplexity chunk line formats"
+                           (equal
+                            (concat
+                             (nl-llm-cli-perplexity-chunk-report 3 4096 6.0 14.0 3 0)
+                             (nl-llm-cli-perplexity-chunk-report 3 4096 6.0 14.0 3 1))
+                            (nl-llm-cli-front--read-file
+                             (expand-file-name "fixtures/perplexity-chunk-report.txt"
+                                               nl-llm-cli-front--test-directory))))
   (nl-llm-cli-front--check "multiple choice continuation score"
                            (and (plist-get choice :correct)
                                 (= (plist-get choice :selected) 0)))
@@ -574,4 +582,4 @@
                                       nil)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=50 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=51 failures=%d\n" nl-llm-cli-front--failures))

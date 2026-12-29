@@ -353,6 +353,19 @@ token i+1, matching `tools/perplexity/perplexity.cpp'."
                 (exp mean) (* (sqrt (/ variance (1- count))) (exp mean)))
       "Unexpected negative standard deviation of log(prob)\n")))
 
+(defun nl-llm-cli-perplexity-chunk-report (chunk-index token-offset nll nll2 count
+                                                       output-type)
+  "Format one reference perplexity chunk line.
+CHUNK-INDEX is one-based for OUTPUT-TYPE zero; TOKEN-OFFSET is used otherwise."
+  (let ((mean (/ nll count)))
+    (if (= output-type 0)
+        (format "[%d]%.4f," chunk-index (exp mean))
+      (let ((uncertainty (- (/ nll2 count) (* mean mean))))
+        (when (> uncertainty 0)
+          (setq uncertainty (sqrt (/ uncertainty (1- count)))))
+        (format "%8d  %.4f  %4f  %4f\n"
+                token-offset (exp mean) mean uncertainty)))))
+
 (defun nl-llm-cli-score-continuation (backend prompt continuation)
   "Return log likelihood and token count of CONTINUATION after PROMPT."
   (let* ((prompt-ids (nl-llm-cli--call backend :tokenize prompt))
