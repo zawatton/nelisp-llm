@@ -37,6 +37,9 @@ int main() {
         {"array-empty", R"({"type":"array","items":{"const":"x"},"maxItems":0})"},
         {"array-inferred", R"({"items":{"const":"x"},"minItems":1,"maxItems":2})"},
         {"string-inferred", R"({"minLength":1,"maxLength":3})"},
+        {"tuple-two", R"({"type":"array","items":[{"const":"x"},{"const":2}]})"},
+        {"tuple-empty", R"({"type":"array","items":[]})"},
+        {"prefix-items", R"({"type":"array","prefixItems":[{"const":"x"},{"const":2}]})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);

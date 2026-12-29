@@ -1,0 +1,117 @@
+// Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors
+// Emit broad deterministic schema grammar samples from b13726.
+#include "chat-peg-parser.h"
+#include "json-schema-to-grammar.h"
+#include <array>
+#include <cstdint>
+#include <iostream>
+#include <random>
+#include <string>
+
+static void hex_text(const std::string & text) {
+    static constexpr char digits[] = "0123456789abcdef";
+    for (unsigned char c : text) {
+        std::cout << digits[c >> 4] << digits[c & 15];
+    }
+}
+
+static std::string grammar_for(const common_json & schema) {
+    auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "schema-wrapper", schema);
+    });
+    return build_grammar([&](const common_grammar_builder & builder) {
+        parser.build_grammar(builder);
+    });
+}
+
+static std::string relevant_rules(const std::string & grammar) {
+    std::string result;
+    size_t start = 0;
+    while (start < grammar.size()) {
+        const size_t end = grammar.find('\n', start);
+        const std::string line = grammar.substr(start, end == std::string::npos ? end : end - start);
+        if (line.rfind("root ::= ", 0) == 0 ||
+            line.rfind("schema-wrapper", 0) == 0) {
+            result += line + "\n";
+        }
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return result;
+}
+
+int main() {
+    constexpr std::array<uint32_t, 16> seeds = {
+        1337, 2025, 0x5eed, 0x1234567, 0x7654321, 0xc0ffee, 0xabad1dea, 0xdeadbeef,
+        0x1020304, 0x31415926, 0x27182818, 0x7f4a7c15, 0x9e3779b9, 0x6a09e667,
+        0xbb67ae85, 0x3c6ef372,
+    };
+    constexpr std::array<const char *, 6> types = {
+        "string", "number", "integer", "boolean", "null", "array",
+    };
+    for (uint32_t seed : seeds) {
+        std::mt19937 rng(seed);
+        for (int index = 0; index < 12; index++) {
+            const int shape = (index + static_cast<int>(rng() % 12)) % 12;
+            const int value = static_cast<int>(rng() % 90) + 10;
+            const int min_len = static_cast<int>(rng() % 3);
+            const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
+            std::string schema_text;
+            switch (shape) {
+                case 0:
+                    schema_text = "{\"const\":\"word" + std::to_string(value) + "\"}";
+                    break;
+                case 1:
+                    schema_text = "{\"enum\":[\"alpha" + std::to_string(value) +
+                                  "\",\"beta" + std::to_string(value + 1) + "\"]}";
+                    break;
+                case 2:
+                    schema_text = "{\"type\":\"" + std::string(types[rng() % types.size()]) + "\"}";
+                    break;
+                case 3:
+                    schema_text = "{\"type\":[\"string\",\"null\"]}";
+                    break;
+                case 4:
+                    schema_text = "{\"type\":\"string\",\"minLength\":" + std::to_string(min_len) +
+                                  ",\"maxLength\":" + std::to_string(max_len) + "}";
+                    break;
+                case 5:
+                    schema_text = "{\"type\":\"object\",\"required\":[\"name\"],\"properties\":{\"name\":{\"const\":\"name" +
+                                  std::to_string(value) + "\"},\"flag\":{\"const\":" +
+                                  ((value % 2) == 0 ? "true" : "false") + "}}}";
+                    break;
+                case 6:
+                    schema_text = "{\"type\":\"array\",\"items\":{\"const\":" + std::to_string(value) +
+                                  "},\"minItems\":" + std::to_string(value % 2) +
+                                  ",\"maxItems\":" + std::to_string(1 + value % 4) + "}";
+                    break;
+                case 7:
+                    schema_text = "{\"type\":\"array\",\"items\":[{\"const\":" + std::to_string(value) +
+                                  "},{\"const\":\"tail\"}]}";
+                    break;
+                case 8:
+                    schema_text = "{\"anyOf\":[{\"const\":\"a" + std::to_string(value) +
+                                  "\"},{\"const\":" + std::to_string(value) + "}]}";
+                    break;
+                case 9:
+                    schema_text = "{\"oneOf\":[{\"const\":true},{\"const\":false}]}";
+                    break;
+                case 10:
+                    schema_text = "{\"type\":\"object\",\"properties\":{\"child\":{\"type\":\"string\",\"minLength\":" +
+                                  std::to_string(min_len) + ",\"maxLength\":" + std::to_string(max_len) + "}}}";
+                    break;
+                default:
+                    schema_text = "{\"type\":\"array\",\"prefixItems\":[{\"const\":\"p" +
+                                  std::to_string(value) + "\"},{\"const\":" + std::to_string(value) + "}]}";
+                    break;
+            }
+            const common_json schema = common_json::parse(schema_text);
+            const std::string name = std::to_string(seed) + "-" + std::to_string(index);
+            std::cout << name << '\t';
+            hex_text(schema.dump());
+            std::cout << '\t';
+            hex_text(relevant_rules(grammar_for(schema)));
+            std::cout << '\n';
+        }
+    }
+}

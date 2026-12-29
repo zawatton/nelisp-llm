@@ -162,7 +162,11 @@
                  ("array-unbounded" . (:type "array" :items (:const "x")))
                  ("array-empty" . (:type "array" :items (:const "x") :maxItems 0))
                  ("array-inferred" . (:items (:const "x") :minItems 1 :maxItems 2))
-                 ("string-inferred" . (:minLength 1 :maxLength 3))))
+                 ("string-inferred" . (:minLength 1 :maxLength 3))
+                 ("tuple-two" . (:type "array" :items ((:const "x") (:const 2))))
+                 ("tuple-empty" . (:type "array" :items []))
+                 ("prefix-items" . (:type "array" :prefixItems
+                                      [(:const "x") (:const 2)]))))
         (count 0)
         (mismatches 0))
     (with-temp-buffer
@@ -182,7 +186,8 @@
                                     (match-string 0 reference)))
                (actual-line (and (string-match rule-regexp actual)
                                  (match-string 0 actual)))
-               (schema-rule-regexp "^schema-wrapper\\(?:-[0-9]+\\)? ::= ")
+               (schema-rule-regexp
+                "^schema-wrapper\\(?:-[0-9]+\\|-tuple-[0-9]+\\)? ::= ")
                (reference-rules
                 (cl-remove-if-not (lambda (rule)
                                     (string-match-p schema-rule-regexp rule))
@@ -211,7 +216,46 @@
                            (car fields) reference-line actual-line
                            reference-rules actual-rules))))
         (forward-line 1))
-    (and (= count 22) (= mismatches 0)))))
+    (and (= count 25) (= mismatches 0)))))
+
+(defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
+  "Compare many varied schema grammars with deterministic b13726 outputs."
+  (let ((seeds nil) (count 0) (mismatches 0)
+        (rule-re "\\`\\(?:root\\|schema-wrapper\\(?:-[^ ]+\\)?\\) ::= "))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/llama-b13726-schema-grammar-random.tsv")
+      (goto-char (point-min))
+      (while (not (eobp))
+        (let* ((fields (split-string (buffer-substring-no-properties
+                                      (line-beginning-position) (line-end-position)) "\t"))
+               (name (car fields))
+               (seed (car (split-string name "-")))
+               (schema-json (nl-llm-toolcall-test-unhex (cadr fields)))
+               (reference (nl-llm-toolcall-test-unhex (caddr fields)))
+               (schema (json-parse-string schema-json :object-type 'plist
+                                          :array-type 'list :null-object nil
+                                          :false-object :false))
+               (actual (nl-llm-peg-grammar
+                        (nl-llm-peg-schema (nl-llm-peg-json) "schema-wrapper" schema)))
+               (reference-rules
+                (sort (cl-remove-if-not (lambda (line) (string-match-p rule-re line))
+                                        (split-string reference "\n" t))
+                      #'string<))
+               (actual-rules
+                (sort (cl-remove-if-not (lambda (line) (string-match-p rule-re line))
+                                        (split-string actual "\n" t))
+                      #'string<)))
+          (cl-pushnew seed seeds :test #'equal)
+          (setq count (1+ count))
+          (unless (equal reference-rules actual-rules)
+            (setq mismatches (1+ mismatches))
+            (princ (format "schema random mismatch %s: %S / %S\n"
+                           name reference-rules actual-rules))))
+        (forward-line 1)))
+    (setq seeds (nreverse seeds))
+    (princ (format "reference randomized schema grammar seeds %s (%d cases)\n"
+                   (mapconcat #'identity seeds ",") count))
+    (and (= (length seeds) 16) (= count 192) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -720,8 +764,10 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (22 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (25 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
+    (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
+      (nl-llm-toolcall-test-schema-random-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
            (result (nl-llm-toolcall-parse

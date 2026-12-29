@@ -422,7 +422,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
   (when (and (>= maximum 0) (> minimum maximum)) (setq maximum minimum))
   (cond
    ((= maximum 0) "")
-   ((and (null separator) (= minimum 0) (= maximum 1)) (concat item "?"))
+   ((and (= minimum 0) (= maximum 1)) (concat item "?"))
    ((and (null separator) (= minimum 1) (< maximum 0)) (concat item "+"))
    ((and (null separator) (= minimum 0) (< maximum 0)) (concat item "*"))
    (separator
@@ -437,16 +437,35 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
 
 (defun nl-llm-peg--grammar-schema-array (child name schema)
   "Build an array schema rule NAME from CHILD and SCHEMA."
-  (let* ((item-name (concat name "-item"))
-         (item-rule (nl-llm-peg--grammar-expression
-                     (nl-llm-peg-schema child item-name (plist-get schema :items))))
-         (minimum (or (plist-get schema :minItems) 0))
-         (maximum (or (plist-get schema :maxItems) -1)))
-    (concat "\"[\" space "
-            (nl-llm-peg--grammar-schema-repeat
-             item-rule minimum maximum
-             (concat (nl-llm-peg--grammar-quote ",") " space"))
-            " space \"]\"")))
+  (let* ((items (if (plist-member schema :items)
+                    (plist-get schema :items)
+                  (plist-get schema :prefixItems)))
+         (tuple-p (or (vectorp items)
+                      (and (listp items) (not (keywordp (car items)))))))
+    (if tuple-p
+        (let ((rules
+               (let ((item-list (append items nil)) (result nil))
+                 (cl-loop for item in (reverse item-list)
+                          for index downfrom (1- (length item-list))
+                          do (push
+                              (nl-llm-peg--grammar-expression
+                               (nl-llm-peg-schema
+                                child (format "%s-tuple-%d" name index) item))
+                              result))
+                 result)))
+          (concat "\"[\" space "
+                  (mapconcat #'identity rules " \",\" space ")
+                  " space \"]\""))
+      (let* ((item-name (concat name "-item"))
+             (item-rule (nl-llm-peg--grammar-expression
+                         (nl-llm-peg-schema child item-name items)))
+             (minimum (or (plist-get schema :minItems) 0))
+             (maximum (or (plist-get schema :maxItems) -1)))
+        (concat "\"[\" space "
+                (nl-llm-peg--grammar-schema-repeat
+                 item-rule minimum maximum
+                 (concat (nl-llm-peg--grammar-quote ",") " space"))
+                " space \"]\"")))))
 
 (defun nl-llm-peg--grammar-expression (parser)
   "Serialize PARSER as a GBNF expression, registering referenced rules."
@@ -554,7 +573,8 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
               (type (plist-get schema :type))
               (object-schema (or (equal type "object")
                                  (plist-member schema :properties)))
-              (array-schema (plist-member schema :items))
+              (array-schema (or (plist-member schema :items)
+                                (plist-member schema :prefixItems)))
               (min-length (or (plist-get schema :minLength) 0))
               (max-length (or (plist-get schema :maxLength) -1))
               (string-bounds
