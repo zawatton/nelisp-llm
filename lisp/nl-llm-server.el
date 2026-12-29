@@ -26,6 +26,91 @@
 (defvar nl-llm-server-slots (make-hash-table :test #'equal))
 (defvar nl-llm-server-queue nil)
 
+(defun nl-llm-server--json-normalize (value)
+  "Convert a parsed JSON VALUE into the service's plist representation."
+  (cond
+   ((hash-table-p value)
+    (if (= (hash-table-count value) 0)
+        '(:json-object t)
+      (let (plist)
+        (maphash (lambda (key item)
+                   (push (cons (intern (concat ":" key))
+                               (nl-llm-server--json-normalize item)) plist))
+                 value)
+        (append '(:json-object t)
+                (apply #'append
+                       (mapcar (lambda (pair) (list (car pair) (cdr pair)))
+                               (nreverse plist)))))))
+   ((consp value) (mapcar #'nl-llm-server--json-normalize value))
+   (t value)))
+
+(defun nl-llm-server--parse-json (text)
+  "Parse JSON TEXT while preserving empty object and array shapes."
+  (nl-llm-server--json-normalize
+   (json-parse-string text :object-type 'hash-table :array-type 'list
+                      :null-object :json-null :false-object :json-false)))
+
+(defun nl-llm-server--json-object-p (value)
+  "Return non-nil when normalized VALUE is a JSON object."
+  (and (consp value) (keywordp (car value))
+       (or (eq (car value) :json-object)
+           (and (not (memq (car value) '(:json-null :json-false)))
+                (zerop (% (length value) 2))))))
+
+(defun nl-llm-server--json-true-p (value)
+  "Return non-nil when parsed JSON VALUE represents true."
+  (and value (not (eq value :json-false)) (not (eq value :json-null))))
+
+(defun nl-llm-server--content-text (content)
+  "Return the text part of message CONTENT for the test backend."
+  (cond
+   ((stringp content) content)
+   ((or (null content) (eq content :json-null)) "")
+   ((and (listp content) (not (nl-llm-server--json-object-p content)))
+    (mapconcat (lambda (item)
+                 (cond ((stringp item) item)
+                       ((nl-llm-server--json-object-p item)
+                        (or (plist-get item :text) ""))
+                       (t ""))) content ""))
+   (t "")))
+
+(defun nl-llm-server--messages-validation-error (messages)
+  "Return b13726's validation error response for MESSAGES, or nil."
+  (let* ((is-array (or (and (listp messages)
+                            (not (nl-llm-server--json-object-p messages)))
+                       (and (vectorp messages) (not (stringp messages)))))
+         (items (if (and is-array (vectorp messages))
+                    (append messages nil) messages))
+         (message-error
+          (if (not is-array)
+              "Expected 'messages' to be an array"
+            (let ((validation-error nil))
+              (dolist (message items)
+                (unless validation-error
+                  (let* ((object (nl-llm-server--json-object-p message))
+                         (role (and object (plist-get message :role)))
+                         (role (if (stringp role) role ""))
+                         (has-content (and object (plist-member message :content)))
+                         (has-tools (and object (plist-member message :tool_calls)))
+                         (content (and has-content (plist-get message :content))))
+                    (setq validation-error
+                          (cond
+                           ((and (not (equal role "assistant")) (not has-content))
+                            "All non-assistant messages must contain 'content'")
+                           ((and (equal role "assistant") (not has-content) (not has-tools))
+                            "Assistant message must contain either 'content' or 'tool_calls'!")
+                           ((and has-content
+                                 (not (or (stringp content) (eq content :json-null)
+                                          (and (listp content)
+                                               (not (nl-llm-server--json-object-p content)))
+                                          (and (vectorp content) (not (stringp content)))))
+                            "Expected 'content' to be a string or an array")))))))
+              validation-error))))
+    (when message-error
+      (list 400 (list :error
+                      (list :code 400 :message message-error
+                            :type "invalid_request_error")) nil))))
+
 (defun nl-llm-server-test--tokenize (text)
   "Tokenize TEXT with b13726's test vocabulary hash procedure."
   (let* ((bytes (encode-coding-string text 'utf-8 t))
@@ -82,7 +167,8 @@ This exercises the save file protocol without pretending to contain KV data."
                    (mapconcat (lambda (message)
                                 (format "<|im_start|>%s\n%s<|im_end|>\n"
                                         (or (plist-get message :role) "user")
-                                        (or (plist-get message :content) "")))
+                                        (nl-llm-server--content-text
+                                         (plist-get message :content))))
                               messages "")
                    "<|im_start|>assistant\n"))
         :generate (lambda (_prompt params callback)
@@ -116,6 +202,7 @@ This exercises the save file protocol without pretending to contain KV data."
 (defun nl-llm-server--json-type (value)
   "Return the JSON type name of VALUE as parsed by the server."
   (cond ((eq value :json-null) "null")
+        ((eq value :json-false) "boolean")
         ((stringp value) "string")
         ((numberp value) "number")
         ((or (null value) (listp value) (vectorp value)) "array")
@@ -226,8 +313,11 @@ This exercises the save file protocol without pretending to contain KV data."
                       :stop (vconcat (or (plist-get params :stop) nil))
                       :max_tokens (or (plist-get params :n_predict) 128)
                       :n_predict (or (plist-get params :n_predict) 128)
-                      :n_keep 0 :n_discard 0 :ignore_eos (and (plist-get params :ignore_eos) t)
-                      :stream (and (plist-get params :stream) t)
+                      :n_keep 0 :n_discard 0
+                      :ignore_eos (and (nl-llm-server--json-true-p
+                                        (plist-get params :ignore_eos)) t)
+                      :stream (and (nl-llm-server--json-true-p
+                                    (plist-get params :stream)) t)
                       :logit_bias [] :n_probs (or (plist-get params :n_probs) 0)
                       :min_keep 0 :grammar (or (plist-get params :grammar) "")
                       :grammar_lazy nil :grammar_triggers [] :preserved_tokens []
@@ -432,13 +522,21 @@ This exercises the save file protocol without pretending to contain KV data."
                    path
                  (if (string-prefix-p nl-llm-server-path-prefix path)
                      (substring path (length nl-llm-server-path-prefix))
-                   "/__path_prefix_mismatch__"))))
+                   "/__path_prefix_mismatch__")))
+         (messages-error
+          (and (equal method "POST")
+               (member path '("/v1/chat/completions" "/v1/messages"
+                              "/v1/messages/count_tokens" "/apply-template"))
+               (plist-member body :messages)
+               (nl-llm-server--messages-validation-error
+                (plist-get body :messages)))))
     (cond
      ((and (equal method "GET") (member path '("/health" "/v1/health")))
       (list 200 (list :status "ok") nil))
      ((equal method "OPTIONS") (list 200 "" "text/html"))
      ((not (nl-llm-server--auth-p headers))
       (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
+     (messages-error messages-error)
      ((and (equal path "/props") (equal method "POST"))
       (let ((update (plist-get nl-llm-server-backend :props-update)))
         (if update (list 200 (funcall update body) nil)
@@ -560,7 +658,8 @@ This exercises the save file protocol without pretending to contain KV data."
                                    :type "invalid_request_error")) nil))
      ((or (equal path "/completion") (equal path "/v1/completions")
           (equal path "/v1/chat/completions"))
-      (if (and (equal path "/v1/chat/completions") (plist-get body :stream))
+      (if (and (equal path "/v1/chat/completions")
+               (nl-llm-server--json-true-p (plist-get body :stream)))
           (list 200 (nl-llm-server--chat-stream body) "text/event-stream")
         (list 200 (nl-llm-server--completion body path) nil)))
      ((equal path "/v1/responses")
@@ -586,7 +685,7 @@ This exercises the save file protocol without pretending to contain KV data."
       (list 500 (list :error (list :code 500 :message "'messages' is required"
                                    :type "server_error")) nil))
      ((equal path "/v1/messages")
-      (if (plist-get body :stream)
+      (if (nl-llm-server--json-true-p (plist-get body :stream))
           (list 200 (nl-llm-server--messages-stream body) "text/event-stream")
         (list 200 (nl-llm-server--messages body) nil)))
      ((equal path "/infill")
@@ -764,7 +863,7 @@ This exercises the save file protocol without pretending to contain KV data."
       (setq buffer (substring buffer (nth 5 request)))
       (cl-incf nl-llm-server-requests)
       (let* ((body (if (string-empty-p (nth 4 request)) nil
-                     (json-parse-string (nth 4 request) :object-type 'plist :array-type 'list :null-object :json-null :false-object nil)))
+                     (nl-llm-server--parse-json (nth 4 request))))
              (route (nl-llm-server--route (nth 0 request) (nth 1 request) body (nth 3 request)))
              (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
              (origin (nl-llm-http--header-value (nth 3 request) "origin"))

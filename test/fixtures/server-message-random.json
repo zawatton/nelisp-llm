@@ -1,0 +1,4766 @@
+[
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":true}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":1.25}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"s\"}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"s\"]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[4]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":3}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"content\":2}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\",\"content\":8},{\"role\":\"user\"},{\"role\":\"user\",\"tool_calls\":[]}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":-2}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.3056810889056264,[],\"text\",8]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":0.25581821020386686},{},{\"role\":9,\"tool_calls\":{}},\"text\"]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.7353527794196405,null]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":9}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[2,{\"role\":\"system\"},0.2298171612890867,{\"role\":\"assistant\"}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[false,{\"role\":\"assistant\",\"tool_calls\":\"text\"}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{\"content\":0.608633333838811}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{},[],{\"role\":\"system\",\"content\":1},false]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],{\"role\":\"system\"},{\"role\":9},{\"role\":\"system\",\"content\":false}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"tool_calls\":null},{\"role\":\"user\",\"tool_calls\":false},\"text\"]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":-3}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9,\"content\":null},{\"role\":\"user\"}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],null,{\"role\":\"assistant\",\"tool_calls\":false}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"tool_calls\":\"text\"},{},{},8]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0.07867867368837056}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[]]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{},[],{\"tool_calls\":-2},null]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,[],null,{\"role\":9}]}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 13726,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":true}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":1.25}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"s\"}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"s\"]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[4]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":3}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[false,{\"role\":9,\"tool_calls\":[]},{\"role\":9,\"content\":false},-2]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.3476578517251636,{\"role\":\"system\",\"tool_calls\":\"text\"}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"tool_calls\":{}},[]]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.554449032980614,0.8025492485623567,{\"role\":\"system\",\"tool_calls\":3}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{},{},0.8496287680113406]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",\"text\",{\"role\":\"system\",\"content\":false}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[8,{\"role\":\"system\",\"tool_calls\":{}}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.7165184526524248,0.9672677846683303,{\"tool_calls\":4}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",\"text\",{},null]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.1312162798514772]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[]]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"},0.9588245012323107,{},{\"role\":\"assistant\"}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.9139569112760785,{\"role\":\"system\",\"tool_calls\":\"text\"}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0.3364188630790803}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9,\"content\":[]},-1]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.32578926920395423,{\"role\":\"system\"},[]]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,{\"role\":9,\"tool_calls\":\"text\"},\"text\"]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[2,null]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,null,{\"role\":\"assistant\",\"content\":\"text\"}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],{\"content\":{}},9]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 2026,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":true}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":1.25}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"s\"}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"s\"]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[4]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":3}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"},null]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"},false]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":5}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{},{\"content\":6}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],false]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[7]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[-2,-3]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"tool_calls\":false},{\"tool_calls\":\"text\"}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"},false,null]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[false,[]]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",false,[]]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"},{\"role\":9,\"tool_calls\":0.9673857276093615},false,6]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{\"role\":\"user\"},0.44905718111626036,\"text\"]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0.4455577571366669}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,{\"role\":\"user\"}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],0.8212659564560623]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"},{\"tool_calls\":[]},2,\"text\"]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0,{\"role\":\"assistant\",\"tool_calls\":false},\"text\"]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9,\"tool_calls\":[]},false,{\"role\":\"system\",\"content\":0.6167345288109872}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9,\"content\":[]},false,-3,{\"role\":\"system\"}]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"},3,0.9488073499346443]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[false]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,-3,7]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{},[],[]]}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 17,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":true}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":1.25}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"s\"}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"s\"]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[4]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":3}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\",\"content\":false},{\"role\":\"system\"},0.09072048042996961]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.7843564894801462,{\"role\":\"system\",\"tool_calls\":[]},{\"role\":\"user\",\"content\":false},9]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{\"role\":\"system\",\"tool_calls\":{}},{\"role\":\"user\",\"tool_calls\":[]}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9},{\"role\":\"system\",\"content\":null}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\"]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,{},{\"role\":\"assistant\"},{\"role\":\"user\"}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.28531695006959923,9,null,{\"role\":\"user\"}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\",\"tool_calls\":4},{\"role\":\"user\"},\"text\"]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9},1]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,{\"role\":9,\"tool_calls\":0.9710538915122192},-3,null]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"tool_calls\":0.7717865286160993}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",-1,false]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,{\"role\":\"system\",\"content\":\"text\"},[],{\"role\":\"user\",\"content\":null}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9,\"content\":0.4734441018979596}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],false,{\"role\":9,\"content\":[]}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"content\":{}},[],{\"role\":\"system\"}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"},\"text\",{\"role\":9},{\"role\":9,\"content\":9}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[-2,{\"role\":9}]}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 91,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":true}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":1.25}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"s\"}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"s\"]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[4]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":3}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],0,\"text\",{}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":8}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,7]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0.22500924241257458}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[false,false,{\"role\":\"user\",\"tool_calls\":2}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0.6696013813062307}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,{\"role\":\"system\"}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":false}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"content\":{}},{\"role\":\"system\",\"tool_calls\":{}},6]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.019133560745593248,0.6710429321885145]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.15717572980938688,{\"role\":\"user\"},\"text\",\"text\"]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}},{\"role\":\"system\",\"tool_calls\":6},{\"role\":9,\"content\":false},false]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.11817962922253322,2,null]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],null,{\"role\":\"system\"}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],{},{\"role\":\"system\"},\"text\"]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{},0.26358485847156,{\"role\":\"system\",\"content\":-1},\"text\"]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9,\"tool_calls\":{}},[],{}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.18074467759150714,[],{\"role\":9,\"content\":null}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"content\":\"text\"},0.6654617998620023,{\"role\":\"assistant\"},{}]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[false]}",
+    "seed": 65537,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":true}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":1.25}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"s\"}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"s\"]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[4]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":3}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":8}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\"]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"},{\"role\":\"assistant\",\"content\":null},0.545995842057038,{}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,[]]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null,{\"role\":9}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[false]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",0.35591425611882277]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{\"role\":\"user\",\"tool_calls\":\"text\"},{\"role\":9}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{},null,{\"role\":\"system\"},{}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"},{\"role\":9},8,0.4953724499670813]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"},2]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[7]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],{\"role\":9,\"content\":[]},{\"role\":\"assistant\"}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"},\"text\",null,{\"content\":{}}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9,\"tool_calls\":[]},false]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{},\"text\",0.30812530639889346]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\",\"tool_calls\":[]},null,{\"content\":9}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":9,\"tool_calls\":0.45200229424982985},\"text\"]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{\"role\":\"user\",\"tool_calls\":[]},0,{\"content\":-2}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"tool_calls\":null},null,{\"role\":9,\"content\":[]},\"text\"]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],\"text\",{\"role\":\"system\"}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"tool_calls\":0.9003506359673286},{},7,{\"role\":9,\"content\":[]}]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"tool_calls\":0.29279796279293835},0.5402707758670533]}",
+    "seed": 424242,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":true}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":1.25}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"s\"}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"s\"]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[4]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":3}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",{}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",\"text\"]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.3056269900593692]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0.37548717503919793}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[0.7850219636875005]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"tool_calls\":{}},2,[],{\"role\":9,\"content\":null}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"tool_calls\":{}},false,4]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":false}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":0.5181961218724996}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"},false,0.9318854715311391,-1]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{},{\"tool_calls\":8},\"text\"]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[9]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{},null,8,{\"role\":\"user\"}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\",\"text\",{}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\",\"content\":false},{\"role\":\"system\",\"content\":{}},{},{\"role\":\"system\",\"content\":9}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":2}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[1,{},{\"role\":9,\"tool_calls\":null},{\"role\":9,\"tool_calls\":\"text\"}]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[[],0]}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "'messages' is required",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{}",
+    "seed": 9001,
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"system\"},0.7126978651455284,{\"role\":\"assistant\",\"tool_calls\":false},{\"role\":\"assistant\",\"content\":false}]}",
+    "seed": 9001,
+    "status": 400
+  }
+]

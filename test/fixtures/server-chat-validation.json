@@ -1,0 +1,145 @@
+[
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":null}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":\"text\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":7}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":true}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'messages' to be an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":{}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[null]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[\"text\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[7]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "All non-assistant messages must contain 'content'",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\"}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Assistant message must contain either 'content' or 'tool_calls'!",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"assistant\"}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":7}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "Expected 'content' to be a string or an array",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"messages\":[{\"role\":\"user\",\"content\":{}}]}",
+    "status": 400
+  }
+]

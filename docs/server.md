@@ -136,11 +136,15 @@ HTTP tests, not language-quality or production-generation comparisons.
 `/models`, `/v1/models`, `/tokenize`, and `/detokenize` status and JSON from
 the reference server into `test/fixtures/server-basic.json`. The test backend takes the captured
 creation timestamp as a fixed clock input, so the complete model response is
-compared exactly. These fixture cases pass on both runtimes. Differential
-comparisons for other endpoints, 1,000 randomized cases, and the reference
-Python suite have not yet been run.
+compared exactly. These fixture cases pass on both runtimes. New reference
+fixtures cover completion `n` validation, 13 hand-selected message JSON shapes,
+and Anthropic SSE event ordering. `test/generate-server-message-random-fixture.py`
+queried b13726 with seven printed seeds (`13726,2026,17,91,65537,424242,9001`),
+generated 455 varied message inputs, and captured 397 invalid cases for exact
+status/body comparison. This differential run covers validation shapes, not
+random generation outputs or the remaining endpoint families.
 
-`make test-server` and `make test-server-nelisp` run 44 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 46 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

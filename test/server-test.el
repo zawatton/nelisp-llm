@@ -752,6 +752,36 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
+(ert-deftest nl-llm-server-reference-message-shape-cases ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-chat-validation.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend)))
+    (dolist (case fixture)
+      (let* ((body (nl-llm-server--parse-json (plist-get case :body_wire)))
+             (route (nl-llm-server--route "POST" "/apply-template" body nil)))
+        (should (= (car route) (plist-get case :status)))
+        (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                       (nl-llm-server-test--canonical-json (plist-get case :body))))))))
+
+(ert-deftest nl-llm-server-reference-message-random-shapes ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-message-random.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend)))
+    (dolist (case fixture)
+      (let* ((body (nl-llm-server--parse-json (plist-get case :body_wire)))
+             (route (nl-llm-server--route "POST" "/apply-template" body nil)))
+        (should (= (car route) (plist-get case :status)))
+        (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                       (nl-llm-server-test--canonical-json (plist-get case :body))))))))
+
 (ert-deftest nl-llm-server-reference-message-render-fixtures ()
   (let* ((fixture-path (expand-file-name "fixtures/server-message-render.json"
                                          nl-llm-server-test--directory))
