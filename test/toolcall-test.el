@@ -1450,6 +1450,33 @@
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
        (and (= count 2) (= mismatches 0))))
+    (let* ((translate (nl-llm-toolcall-parser "[source_lang_code] [target_lang_code]" nil))
+           (result (nl-llm-toolcall-parse translate "<start_of_turn>model\nHello in French" nil)))
+      (nl-llm-toolcall-test-check "TranslateGemma strips its model turn prefix"
+        (and (eq 'translate-gemma (nl-llm-toolcall-parser-format translate))
+             (equal "Hello in French" (plist-get result :content))
+             (equal "" (plist-get result :reasoning))
+             (null (plist-get result :tool-calls)))))
+    (let ((translate (nl-llm-toolcall-parser "[source_lang_code] [target_lang_code]" nil))
+          (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-translate-gemma.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
+                 (actual (nl-llm-toolcall-parse translate input nil))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)))
+            (setq count (1+ count))
+            (unless (and (equal content (plist-get actual :content))
+                         (equal "" (plist-get actual :reasoning))
+                         (null (plist-get actual :tool-calls)))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "TranslateGemma b13726 fixture (%d cases)" count)
+       (and (= count 2) (= mismatches 0))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
