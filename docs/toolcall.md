@@ -179,14 +179,15 @@ primitive types, unions, bounded string lengths, objects with required and
 optional declared properties, arrays with one repeated item schema and count
 integer bounds, fixed tuple arrays, single-child `allOf`, `allOf` that combines
 multiple object property sets and required keys, and `allOf` enum intersections. Generic constrained grammar
-for additional object properties, number patterns, string patterns, formats, references,
-and non-object multi-child `allOf` remains open. Gemma 4 has a separate constrained grammar
+for additional object properties, number and string primitive dependencies,
+string patterns, formats, references, and non-object multi-child `allOf` remains
+open. Gemma 4 has a separate constrained grammar
 path for required properties and supported schema shapes.
 
 The b13726 `test-chat-peg-parser` run passed 42 tests and 215 assertions;
 `test-chat-auto-parser` passed 113 tests and 531 assertions; `test-chat` and
 `test-chat-template` also passed. These are reference-suite results, not a claim
-that all 60 rows match locally. Rows marked `Open` are the known current
+that all 100 rows match locally. Rows marked `Open` are the known current
 differences. `test-chat-analysis` is a CLI analyzer rather than a fixture test;
 its default sweep includes templates that report analyzer failures and is not
 used as a passing oracle.
@@ -235,7 +236,7 @@ number of calls. This does not measure grammar construction.
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 234 checks.
+check fails against stale bytecode. The source run then passes all 237 checks.
 
 ## Hooks wanted
 
