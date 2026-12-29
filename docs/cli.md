@@ -11,11 +11,16 @@ reference option rows, the exact version output, and the bash completion script.
 It also contains option-name inventories for `llama-perplexity`, `llama-imatrix`,
 `llama-bench`, `llama-gguf-split`, and `llama-batched-bench`, each generated
 from that executable's own help output and compared with its stored fixture.
+Help example command paths drop only the reference build-directory prefix so
+the fixtures do not retain a machine-specific path; the executable names and
+all other output bytes are compared exactly.
 The option rows retain spellings, argument syntax, CLI identity, environment
 variable names, help text, inferred value hints, negated aliases, program
 membership, and a parameter key. Direct assignments and nested handler paths
-are flattened to plist keys; overrides retain parser-facing fields where a
-handler transforms or consumes an input. The parser handles aliases, `--`, positionals, `--name=value`,
+are flattened to plist keys; append-only reference handlers are marked so
+repeated values retain their vector order. Overrides retain parser-facing
+fields where a handler transforms or consumes an input. The parser handles
+aliases, `--`, positionals, `--name=value`,
 numeric values, boolean negations, and unknown-option rejection. Reference
 checks cover `--threads` and `--ctx-size`, including invalid and missing
 values. Explicit overrides cover established aliases, and the generator reads
@@ -147,8 +152,9 @@ backslashes, and the exact two-byte `strtol` behavior of `\x`; escaped values
 are inserted as bytes. `--no-escape` preserves the input. A source-extracted
 C++ oracle matched 5,000 varied inputs on each of Emacs and NeLisp (seeds
 104729, 104759, 104761, 104773, 104779), including malformed hex forms and
-non-ASCII input. The CLI adapter maps b13726's `antiprompt` parameter into
-the session's reverse-prompt option and applies escape processing to it.
+non-ASCII input. The option generator marks source handlers that append to a
+vector; repeated `--reverse-prompt` values now accumulate like b13726's
+`antiprompt`, and the CLI adapter applies escape processing to every marker.
 
 Item 2 remains partial. Failing cases are multimodal file commands,
 model-specific reasoning tags beyond `<think>`, session replay formats, and exact tty

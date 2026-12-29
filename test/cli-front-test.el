@@ -797,6 +797,7 @@
 (let* ((backend (nl-llm-cli-front--backend))
        (session (nl-llm-cli-main backend
                                  '("--prompt" "hello"
+                                   "--reverse-prompt" "ready"
                                    "--reverse-prompt" "S\\x54OP")
                                  (lambda (_text) nil))))
   (nl-llm-cli-front--check "CLI reverse prompt maps and unescapes antiprompt"
@@ -808,7 +809,11 @@
                                         (car (funcall
                                               (plist-get backend :last-messages)))
                                         :role)
-                                       "user"))))
+                                       "user")
+                                (equal (plist-get
+                                        (car (nl-llm-cli-session-messages session))
+                                        :content)
+                                       ""))))
 
 (nl-llm-cli-front--check "CLI escape hex follows strtol byte value"
                          (= (aref (nl-llm-cli--process-escapes "\\x-1") 0)

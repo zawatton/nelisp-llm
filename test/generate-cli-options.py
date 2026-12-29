@@ -10,9 +10,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_REF = Path("/tmp/llama-ref/build/bin/llama-cli")
-COMMON_ARG_SOURCE = Path("/tmp/llama-ref/common/arg.cpp")
-GGML_HEADER = Path("/tmp/llama-ref/ggml/include/ggml.h")
+DEFAULT_REF = Path(os.environ["LLAMA_CLI_REF"])
+COMMON_ARG_SOURCE = Path(os.environ["LLAMA_REF"]) / "common/arg.cpp"
+GGML_HEADER = Path(os.environ["LLAMA_REF"]) / "ggml/include/ggml.h"
 FLAG = re.compile(r"(?<!\S)(--?[A-Za-z0-9][A-Za-z0-9-]*)")
 PARAMETER_OVERRIDES = {
     "--threads": "cpuparams_n_threads",
@@ -207,7 +207,8 @@ def reference_rpc_supported(program):
 
 def reference_max_devices():
     """Read the b13726 implementation of llama_max_devices()."""
-    source = Path("/tmp/llama-ref/src/llama.cpp").read_text(encoding="utf-8")
+    source = (Path(os.environ["LLAMA_REF"]) / "src/llama.cpp").read_text(
+        encoding="utf-8")
     match = re.search(r"size_t\s+llama_max_devices\s*\(\s*void\s*\)\s*\{\s*return\s+(\d+)\s*;", source)
     if not match:
         raise SystemExit("could not read llama_max_devices() from b13726 source")
@@ -302,6 +303,35 @@ def reference_parameter_names():
     return result
 
 
+def reference_appending_options(parameter_names):
+    """Find options whose source handler appends into one parameter vector."""
+    source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
+    result = set()
+    marker = "add_opt(common_arg("
+    for name, parameters in parameter_names.items():
+        if len(parameters) != 1:
+            continue
+        at = source.find('"' + name + '"')
+        if at < 0:
+            continue
+        start = source.rfind(marker, 0, at)
+        end = source.find(marker, at + len(name) + 2)
+        block = source[start:end if end >= 0 else len(source)]
+        if not re.search(
+                r"\[\]\s*\(\s*common_params\s*&\s*params\s*,\s*const\s+std::string\s*&\s*value\b",
+                block):
+            continue
+        appended = {path.replace(".", "_") for path in re.findall(
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back)\s*\(",
+            block)}
+        cleared = {path.replace(".", "_") for path in re.findall(
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.clear\s*\(",
+            block)}
+        if parameters[0] in appended and parameters[0] not in cleared:
+            result.add(name)
+    return result
+
+
 def reference_value_ranges():
     """Read explicit numeric handler bounds from common/arg.cpp and ggml.h."""
     source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
@@ -363,7 +393,9 @@ def reference_output(program, argument):
                             text=True, encoding="utf-8")
     if result.returncode:
         raise SystemExit(f"reference {argument} exited {result.returncode}")
-    return result.stdout
+    # Help examples may embed argv[0]'s build directory. Keep fixtures portable
+    # by retaining only the executable name in that one dynamic prefix.
+    return result.stdout.replace(str(program.parent) + os.sep, "")
 
 
 def completion_names(completion_text):
@@ -425,6 +457,7 @@ def main():
     max_devices = reference_max_devices()
     value_transforms = reference_value_transforms()
     parameter_names = reference_parameter_names()
+    appending_options = reference_appending_options(parameter_names)
     value_ranges = reference_value_ranges()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
                       "llama-gguf-split", "llama-batched-bench")
@@ -496,6 +529,7 @@ def main():
         handler_parameter = handler_parameters[0] if handler_parameters else None
         parameter_keys = (handler_parameters if value_count > 1
                           and len(handler_parameters) == value_count else ())
+        append_values = any(name in appending_options for name in names)
         parameter = (parameter_override or handler_parameter or
                      (positive or next((name for name in names
                                         if name.startswith("--no-")), names[0])
@@ -550,6 +584,7 @@ def main():
             validator = "cpu-mask"
         parameter_keys_lisp = ("(" + " ".join(":" + key for key in parameter_keys) + ")"
                                if parameter_keys else "nil")
+        append_flag = ":append-values t " if append_values else ""
         programs = [program for program, supported in program_sets.items()
                     if any(name in supported for name in names)]
         programs_lisp = "(" + " ".join(lisp_string(program) for program in programs) + ")"
@@ -557,6 +592,7 @@ def main():
         rows.append(
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
+            f"{append_flag}"
             f":programs {programs_lisp} "
             f":value-count {value_count} :syntax {lisp_string(syntax)} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
@@ -1155,8 +1191,16 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                        (cl-mapc (lambda (key value)",
         "                                  (setq result (plist-put result key value)))",
         "                                (plist-get row :parameter-keys) values)",
-        "                      (setq result (plist-put result parameter",
-        "                                             (if (= count 1) (car values) values)))))",
+        "                      (let ((parsed-values (if (= count 1) (car values) values)))",
+        "                        (if (plist-get row :append-values)",
+        "                            (let ((previous (plist-get result parameter)))",
+        "                              (setq result",
+        "                                    (plist-put result parameter",
+        "                                               (if previous",
+        "                                                   (append (if (listp previous) previous (list previous))",
+        "                                                           (if (= count 1) (list parsed-values) parsed-values))",
+        "                                                 parsed-values))))",
+        "                          (setq result (plist-put result parameter parsed-values))))))",
         "                (setq result (plist-put result parameter",
         "                                       (if (member name (plist-get row :negated))",
         "                                           (not (plist-get row :positive-value))",

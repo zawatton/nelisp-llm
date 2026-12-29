@@ -1,5 +1,5 @@
 
-usage: /tmp/llama-ref/build/bin/llama-gguf-split [options] GGUF_IN GGUF_OUT
+usage: llama-gguf-split [options] GGUF_IN GGUF_OUT
 
 Apply a GGUF operation on IN to OUT.
 options:

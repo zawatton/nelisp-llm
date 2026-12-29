@@ -1,4 +1,4 @@
-usage: /tmp/llama-ref/build/bin/llama-bench [options]
+usage: llama-bench [options]
 
 options:
   -h, --help

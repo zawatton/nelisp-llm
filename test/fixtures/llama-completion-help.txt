@@ -446,7 +446,7 @@
 
 example usage:
 
-  text generation:     /tmp/llama-ref/build/bin/llama-completion -m your_model.gguf -p "I believe the meaning of life is" -n 128 -no-cnv
+  text generation:     llama-completion -m your_model.gguf -p "I believe the meaning of life is" -n 128 -no-cnv
 
-  chat (conversation): /tmp/llama-ref/build/bin/llama-completion -m your_model.gguf -sys "You are a helpful assistant"
+  chat (conversation): llama-completion -m your_model.gguf -sys "You are a helpful assistant"
 

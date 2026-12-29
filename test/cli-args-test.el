@@ -566,6 +566,11 @@
           (setenv "LLAMA_ARG_THREADS" "0")
           (equal (nl-llm-args-parse nil)
                  (list :cpuparams_n_threads reference-count))))))
+(nl-llm-cli-test--check
+ "repeated reverse prompts append like antiprompt vector"
+ (equal (nl-llm-args-parse
+         '("--reverse-prompt" "first" "--reverse-prompt" "second"))
+        '(:antiprompt ("first" "second"))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=33 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=34 failures=%d\n" nl-llm-cli-test--failures))

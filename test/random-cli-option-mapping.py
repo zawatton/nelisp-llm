@@ -27,14 +27,15 @@ def generated_rows(source):
     for line in table.splitlines():
         match = re.search(r"\(:names \(([^)]*)\).*?:parameter :([A-Za-z0-9_-]+) "
                           r":parameter-keys (nil|\([^)]*\)) "
+                          r"(?::append-values (t) )?"
                           r":programs (\([^)]*\))", line)
         if not match:
             continue
         names = re.findall(r'"([^\"]+)"', match.group(1))
         keys = tuple(re.findall(r":([A-Za-z0-9_-]+)", match.group(3)))
-        programs = tuple(re.findall(r'"([^\"]+)"', match.group(4)))
+        programs = tuple(re.findall(r'"([^\"]+)"', match.group(5)))
         for name in names:
-            rows[name] = (match.group(2), keys, programs)
+            rows[name] = (match.group(2), keys, programs, bool(match.group(4)))
     return rows
 
 
@@ -42,6 +43,7 @@ def expected_rows(generator):
     help_text = generator.reference_output(generator.DEFAULT_REF, "--help")
     options = generator.options_from_help(help_text)
     handler_fields = generator.reference_parameter_names()
+    append_options = generator.reference_appending_options(handler_fields)
     program_options = {"llama-cli": {name for names, _, _ in options for name in names}}
     for program in PROGRAMS[1:]:
         program_help = generator.reference_output(
@@ -72,7 +74,8 @@ def expected_rows(generator):
         programs = tuple(program for program in PROGRAMS
                          if any(name in program_options[program] for name in names))
         for name in names:
-            result[name] = (parameter, keys, programs)
+            result[name] = (parameter, keys, programs,
+                            any(option in append_options for option in names))
     return result
 
 

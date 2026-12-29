@@ -361,7 +361,7 @@
 
 example usage:
 
-    /tmp/llama-ref/build/bin/llama-imatrix \
+    llama-imatrix \
        -m model.gguf -f some-text.txt [-o imatrix.gguf] [--output-format {gguf,dat}] [--no-ppl] \
        [--process-output] [--nextn] [--model-draft draft.gguf] [--chunk 123] [--save-frequency 0] \
        [--output-frequency 10] [--in-file imatrix-prev-0.gguf,imatrix-prev-1.gguf,...] \
