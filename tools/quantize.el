@@ -329,6 +329,36 @@ attention-v-like tensors are finally raised to `q8_0'."
    ((eq category 'attention_qkv) 'q4_K)
    (t 'q3_K)))
 
+(defun nl-llm-quantize-q2-k-layer-adjustment
+    (category layer layer-count gqa-count expert-count &optional small falcon)
+  "Return b13726 Q2_K or Q2_K_S adjustment for CATEGORY.
+SMALL selects Q2_K_S rules. GQA-COUNT, EXPERT-COUNT, and FALCON control the
+source's category-specific upgrades."
+  (unless (and (memq category nl-llm-quantize--tensor-categories)
+               (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0)
+               (integerp gqa-count) (>= gqa-count 0)
+               (integerp expert-count) (>= expert-count 0))
+    (error "Invalid Q2_K layer adjustment arguments"))
+  (let ((type
+         (cond
+          ((nl-llm-quantize-attention-v-category-p category)
+           (cond ((>= gqa-count 4) 'q4_K)
+                 (small 'q2_K)
+                 (t 'q3_K)))
+          ((eq category 'ffn_down)
+           (cond ((and small (< layer (/ layer-count 8))) 'q4_K)
+                 (small 'q2_K)
+                 (t 'q3_K)))
+          ((and (eq category 'attention_output) (not falcon))
+           (cond ((and (not small) (= expert-count 8)) 'q5_K)
+                 (small 'q2_K)
+                 (t 'q3_K)))
+          (t 'q2_K))))
+    (if (and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8))
+        'q8_0
+      type)))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
