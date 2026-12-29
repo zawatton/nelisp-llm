@@ -755,6 +755,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture rules plus resolver callback | exact direct results for 11,880 reference cases and exact resolver dispatch for quantized candidates on Emacs and NeLisp |
 | Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |
 | Ftype-to-mix callback dispatcher | all 12 wired families matched their b13726 reference matrices through resolver on Emacs and NeLisp |
+| MXFP4_MOE expert tensor selection through resolver | matched the 592-case b13726 matrix for eligible quantized defaults on Emacs and NeLisp |
 | Unused K/V tensor name and layer cutoff | exact results for 3,672 names and cutoffs on Emacs and NeLisp |
 | IQ1/IQ2 low-bit category mix and resolver callback | exact results for 18,492 cases per path on Emacs and NeLisp |
 | RAON1 Mini quantization floor | exact results for 19,317 cases on Emacs and NeLisp |

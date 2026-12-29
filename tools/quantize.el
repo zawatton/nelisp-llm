@@ -643,6 +643,14 @@ other FTYPE values."
       (if (nl-llm-quantize-tensor-expert-p tensor-name) 'mxfp4 'q8_0)
     type))
 
+(defun nl-llm-quantize-mxfp4-moe-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 MXFP4_MOE using CONTEXT.
+CONTEXT may contain :ftype. The callback receives the tensor name and uses
+the resolver's default type for expert and non-expert tensor rules."
+  (let ((ftype (or (plist-get context :ftype) 'mxfp4_moe)))
+    (lambda (default tensor-name _category)
+      (nl-llm-quantize-mxfp4-moe-adjustment default ftype tensor-name))))
+
 (defvar nl-llm-quantize--quantized-types)
 
 (defun nl-llm-quantize-raon1-mini-floor-adjustment
@@ -919,8 +927,10 @@ CONTEXT may contain :layer-index, :layer-count, :has-imatrix, and
         (has-imatrix (plist-get context :has-imatrix))
         (experts (or (plist-get context :expert-count) 1)))
     (lambda (default _tensor-name category)
-      (nl-llm-quantize-q4-q5-0-imatrix-adjustment
-       default category layer count has-imatrix experts))))
+      (if (memq default '(q4_0 q5_0))
+          (nl-llm-quantize-q4-q5-0-imatrix-adjustment
+           default category layer count has-imatrix experts)
+        default))))
 
 (defun nl-llm-quantize-iq3-xs-adjustment
     (category layer layer-count gqa-count expert-count &optional falcon)
@@ -1118,6 +1128,8 @@ when neither rule has a callback for FTYPE."
             #'nl-llm-quantize-iq4-nl-xs-mix-function)
            ((member name '("iq2_xxs" "iq2_xs" "iq1_s" "iq2_s" "iq2_m" "iq1_m"))
             #'nl-llm-quantize-iq1-iq2-mix-function)
+           ((string= name "mxfp4_moe")
+            #'nl-llm-quantize-mxfp4-moe-mix-function)
            (t nil)))
          (base (and family (funcall family context)))
          (architecture (and (plist-get context :architecture)

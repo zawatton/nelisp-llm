@@ -51,6 +51,12 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-mxfp4-moe-") as directory:
                               stdout=subprocess.PIPE, check=True).stdout.splitlines()
     symbols = {tid: name for tid, name in types}
     forms = []
+    quantized = {
+        "q1_0", "q2_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q8_1",
+        "q2_K", "q3_K", "q4_K", "q5_K", "q6_K", "q8_K", "iq2_xxs",
+        "iq2_xs", "iq3_xxs", "iq1_s", "iq4_nl", "iq3_s", "iq2_s",
+        "iq4_xs", "iq1_m", "tq1_0", "tq2_0", "mxfp4", "nvfp4", "ptq1_0",
+    }
     for (candidate, moe, name), out in zip(cases, expected):
         mode = "mxfp4_moe" if moe else "q4_0"
         forms.append(
@@ -59,6 +65,14 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-mxfp4-moe-") as directory:
             f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
             f"(error \"MXFP4_MOE candidate=%S mode=%S name=%s actual=%S want={int(out)}\" "
             f"'{symbols[candidate]} '{mode} {json.dumps(name)} actual)))")
+        if not moe or symbols[candidate] in quantized:
+            forms.append(
+                f"(let* ((context (list :ftype '{mode})) "
+                f"(mix (nl-llm-quantize-mix-function-for-ftype '{mode} context)) "
+                f"(actual (nl-llm-quantize-resolve-tensor-type {json.dumps(name)} 'other 'f32 '{symbols[candidate]} nil nil mix))) "
+                f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
+                f"(error \"MXFP4_MOE resolver candidate=%S mode=%S name=%s actual=%S want={int(out)}\" "
+                f"'{symbols[candidate]} '{mode} {json.dumps(name)} actual)))")
     scripts = []
     for offset in range(0, len(forms), 500):
         script = temp / f"test-{offset // 500}.el"
