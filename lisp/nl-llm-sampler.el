@@ -779,7 +779,8 @@
                   (let ((delta (nl-llm-sampler--f32-round (- (car x) mean))))
                     (setq variance-sum
                           (nl-llm-sampler--f32-round
-                           (+ variance-sum (* delta delta))))))
+                           (+ variance-sum
+                              (nl-llm-sampler--f32-round (* delta delta)))))))
                 (when (> count 0)
                   (setq std (nl-llm-sampler--f32-round
                              (sqrt (nl-llm-sampler--f32-round (/ variance-sum count))))))
