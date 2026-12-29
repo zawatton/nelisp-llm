@@ -73,11 +73,14 @@ qwen2_pooling_config.update({"classifier_pooling": "cls", "classifier_activation
 (qwen2_pooling / "config.json").write_text(json.dumps(qwen2_pooling_config))
 (qwen2_pooling / "modules.json").write_text(json.dumps([
     {"idx": 0, "name": "0", "path": "0_Transformer", "type": "sentence_transformers.models.Transformer"},
-    {"idx": 1, "name": "1", "path": "1_Pooling", "type": "sentence_transformers.models.Pooling"}]))
+    {"idx": 1, "name": "1", "path": "1_Pooling", "type": "sentence_transformers.models.Pooling"},
+    {"idx": 2, "name": "2", "path": "2_Pooling", "type": "sentence_transformers.models.Pooling"}]))
 (qwen2_pooling / "1_Pooling").mkdir(exist_ok=True)
 (qwen2_pooling / "1_Pooling" / "config.json").write_text(json.dumps({
     "pooling_mode_mean_tokens": 1, "pooling_mode_cls_token": True,
     "pooling_mode_max_tokens": False, "pooling_mode_lasttoken": False}))
+(qwen2_pooling / "2_Pooling").mkdir(exist_ok=True)
+(qwen2_pooling / "2_Pooling" / "config.json").write_text(json.dumps({"pooling_mode": "cls"}))
 subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 str(qwen2_pooling), "--vocab-only", "--model-name", "Test",
                 "--outfile", str(ROOT / "qwen2-pooling.reference.gguf")], check=True,
