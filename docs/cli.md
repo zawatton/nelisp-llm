@@ -213,8 +213,10 @@ now match a reference-captured two-line fixture. The source-derived model size,
 parameter count, task label, and throughput value render from reference-shaped
 row metadata, with five exact field checks covering those conversions. The
 formatter appends the build footer from row metadata and excludes those fields
-from the table. The generic backend result plist does not yet carry that
-metadata or implement the source's dynamic field selection.
+from the table. Markdown field selection follows the source's CPU/GPU column
+rules and emits dimensions whose values vary from their defaults. The full
+benchmark parameter matrix and derived input metadata are still needed to feed
+this formatter from a live benchmark run.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,
