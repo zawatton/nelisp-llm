@@ -64,6 +64,14 @@ def main():
                           alias.encode() + data[length_at + 8 + old_length:])
         cases = [("edge-%02d" % i, text)
                  for i, text in enumerate(generator.EDGE)]
+        if alias == "chameleon":
+            cases.extend(("chameleon-special-%02d" % i, text)
+                          for i, text in enumerate((
+                              "<sentinel:1>", "<sentinel:>",
+                              "<sentinel:x>", "<sentinel:123",
+                              "<sentinel:1234>", "IMGIMG", "IMGIMGX",
+                              "IMGIMGAZ", "IMGIMGAAAAZ", "IMGIMGAAAAAZ",
+                              "aIMGIMGX", "aIMGIMGAZ")))
         rngs = {seed: generator.random.Random(seed) for seed in generator.SEEDS}
         for i in range(64):
             seed = generator.SEEDS[i % len(generator.SEEDS)]

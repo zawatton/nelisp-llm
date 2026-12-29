@@ -79,8 +79,10 @@ Chameleon, Llama BPE, Llama v3, and Qwen 3.5. Chameleon's callback follows the
 b13726 ordering for sentinel/IMGIMG forms, tabs/newlines, two- and four-space
 runs, single Unicode numbers, single punctuation characters, and GPT-2
 fallback spans. Both runtimes matched 561 generated cases for the four latest
-aliases; the filtered full harness reported zero differences across 1,818
-model cases.
+aliases; both runtimes also matched 12 added Chameleon spelling cases that
+cover valid and invalid sentinel/IMGIMG forms and valid forms adjacent to
+ordinary letters. The filtered Chameleon check reported zero differences
+across 192 cases.
 The 63-row edge table below is the GPT-2 reference table; it
 does not claim coverage of every pre-type.
 
