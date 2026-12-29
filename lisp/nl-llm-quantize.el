@@ -5349,7 +5349,6 @@ CODE/PACKED are the requested and candidate 2-bit grids."
                                     (let* ((metrics (nl-llm-ggml--iq2-xxs-grid-error
                                                      xval waux (* sub 8) code
                                                      (aref grid-codes g0) candidate-scale))
-                                           (distance (aref metrics 0))
                                            (d2 (aref metrics 1)))
                                       (when (or (null best-d) (< d2 best-d))
                                         (setq best-d d2 best-g g0))))
@@ -5382,7 +5381,6 @@ CODE/PACKED are the requested and candidate 2-bit grids."
                                     (let* ((metrics (nl-llm-ggml--iq2-xxs-grid-error
                                                      xval waux (* sub 8) code
                                                      (aref grid-codes g0) scale))
-                                           (distance (aref metrics 0))
                                            (d2 (aref metrics 1)))
                                       (when (or (null best-d) (< d2 best-d))
                                         (setq best-d d2 best-g g0))))
