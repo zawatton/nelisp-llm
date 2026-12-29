@@ -176,6 +176,9 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
     ("number" . ("(\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?"
                   "integral-part" "decimal-part"))
     ("null" . ("\"null\""))
+    ("array" . ("\"[\" space ( value (\",\" space value)* )? space \"]\"" "value"))
+    ("object" . ("\"{\" space ( string \":\" space value (\",\" space string \":\" space value)* )? space \"}\"" "string" "value"))
+    ("value" . ("object | array | string | number | boolean | null" "object" "array" "string" "number" "boolean" "null"))
     ("char" . ("[^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})"))
     ("string" . ("\"\\\"\" char* \"\\\"\"" "char")))
   "Primitive productions used by the JSON Schema converter.")
@@ -285,7 +288,12 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (item-name (nl-llm-schema--get item "type"))
              (minimum (or (nl-llm-schema--get schema "minItems") 0))
              (maximum (nl-llm-schema--get schema "maxItems")))
-        (if tuple
+        (if (and items (null (nl-llm-schema--get items "type")))
+            (progn
+              (nl-llm-schema--add-primitive rules "array")
+              (nl-llm-schema--add-rule rules name
+                                       "\"[\" space ( value (\",\" space value)* )? space \"]\""))
+          (if tuple
             (let ((parts nil) (index 0))
               (dolist (tuple-item tuple)
                 (let ((tuple-name (nl-llm-schema--get tuple-item "type")))
@@ -304,7 +312,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                          (cl-every (lambda (type)
                                      (member type '("string" "boolean" "number"
                                                     "integer" "null"))) item-name))
-              (error "Unsupported array item schema")))
+              (setq item-name "value")))
           (if (listp item-name)
               (progn
                 (dolist (union-type item-name)
@@ -312,13 +320,17 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                 (nl-llm-schema--add-rule
                  rules "item" (mapconcat #'identity item-name " | "))
                 (setq item-name "item"))
-            (nl-llm-schema--visit item item-name rules))
+            (if (equal item-name "value")
+                (nl-llm-schema--add-primitive rules "value")
+              (nl-llm-schema--visit item item-name rules)))
           (nl-llm-schema--add-rule
            rules name
-           (concat "\"[\" space "
-                   (nl-llm-schema--repetition
-                    item-name minimum maximum "\",\" space")
-                   " space \"]\"")))))
+           (if (equal item-name "value")
+               "\"[\" space ( value (\",\" space value)* )? space \"]\""
+             (concat "\"[\" space "
+                     (nl-llm-schema--repetition
+                      item-name minimum maximum "\",\" space")
+                     " space \"]\"")))))))
      ((equal type "string")
       (let ((minimum (or (nl-llm-schema--get schema "minLength") 0))
             (maximum (nl-llm-schema--get schema "maxLength")))
