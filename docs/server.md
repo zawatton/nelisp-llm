@@ -227,14 +227,14 @@ CORS preflight responses now follow b13726's wildcard, credentials, and
 comma-separated origin-list rules. Ordinary requests also apply the reference
 origin and DNS-rebinding checks; `localhost` permits only local Host values and
 same-origin requests, and cross-site fetches are blocked except navigation to
-configured static UI files. The reference's nine `test_cors_options` cases
-passed, along with the CORS origin, simple-request, and DNS-rebinding cases up
-to `test_cors_origins_localhost_allows_same_origin`. The LAN same-origin test
-still returns 403: the reference decides whether the accepted socket's local
-address is loopback, while this implementation currently uses the configured
-bind address. Exact local-interface address inspection is the named failing
-case. The router-tools implicit-localhost case also remains; those router/tool
-startup controls are not modeled by the deterministic launcher.
+the root UI route. The reference's nine `test_cors_options` cases and 36
+additional CORS origin, simple-request, same-origin navigation, and
+DNS-rebinding cases passed when local test requests bypass the environment
+HTTP proxy. The accepted socket's local
+address is checked through `process-contact`, matching the reference's
+loopback/DNS-rebinding distinction. The router-tools implicit-localhost case
+remains; those router/tool startup controls are not modeled by the
+deterministic launcher.
 
 ## Python server test status
 

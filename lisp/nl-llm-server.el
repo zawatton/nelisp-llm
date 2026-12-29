@@ -1563,10 +1563,24 @@ This exercises the save file protocol without pretending to contain KV data."
        ((member origin (mapcar #'string-trim (split-string (or allowed "") "," t)))
         origin)))))
 
-(defun nl-llm-server--cors-host-allowed (allowed host)
-  "Whether request HOST is valid for ALLOWED CORS origins."
+(defun nl-llm-server--connection-loopback-p (process)
+  "Whether PROCESS accepted the request on a loopback local address."
+  (let ((address (condition-case nil (process-contact process :local)
+                   (error nil))))
+    (cond
+     ((and (vectorp address) (= (length address) 5))
+      (= (aref address 0) 127))
+     ((and (vectorp address) (= (length address) 17))
+      (and (= (aref address 15) 0) (= (aref address 16) 1)
+           (cl-loop for index below 15 always (= (aref address index) 0))))
+     (t (member nl-llm-server-host '("127.0.0.1" "localhost" "::1"))))))
+
+(defun nl-llm-server--cors-host-allowed (allowed host &optional process)
+  "Whether request HOST is valid for ALLOWED origins on PROCESS."
   (let ((host (downcase (or host ""))))
-    (or (not (member nl-llm-server-host '("127.0.0.1" "localhost" "::1")))
+    (or (and process (not (nl-llm-server--connection-loopback-p process)))
+        (and (null process)
+             (not (member nl-llm-server-host '("127.0.0.1" "localhost" "::1"))))
         (string-match-p
          "\\`\\(?:localhost\\|127\\(?:\\.[0-9]+\\)\\{1,3\\}\\|0\\.0\\.0\\.0\\|\\[::1\\]\\|\\[::\\]\\)\\(?::[0-9]+\\)?\\'"
          host)
@@ -1577,7 +1591,7 @@ This exercises the save file protocol without pretending to contain KV data."
                   (and origin-host (equal (downcase origin-host) host))))
               (split-string (or allowed "") "," t))))))
 
-(defun nl-llm-server--cors-request-allowed-p (method path headers)
+(defun nl-llm-server--cors-request-allowed-p (method path headers &optional process)
   "Apply b13726 origin and DNS-rebinding checks to request HEADERS."
   (let* ((allowed nl-llm-server-cors-origins)
          (origin (nl-llm-http--header-value headers "origin"))
@@ -1585,13 +1599,12 @@ This exercises the save file protocol without pretending to contain KV data."
          (site (nl-llm-http--header-value headers "sec-fetch-site"))
          (mode (nl-llm-http--header-value headers "sec-fetch-mode"))
          (origin-host (and origin (cadr (split-string origin "://"))))
-         (frontend (and nl-llm-server-static-directory
-                        (member path '("/" "/index.html")))))
+         (frontend (member path '("/" "/index.html"))))
     (or (not nl-llm-server-cors)
         (equal allowed "*")
         (equal method "OPTIONS")
         (and (not (equal method "OPTIONS"))
-             (nl-llm-server--cors-host-allowed allowed host)
+             (nl-llm-server--cors-host-allowed allowed host process)
              (if (and origin (not (string-empty-p origin)))
                  (or (equal (downcase (or origin-host "")) (downcase (or host "")))
                      (and (not (equal allowed "localhost"))
@@ -1629,7 +1642,7 @@ This exercises the save file protocol without pretending to contain KV data."
                                           :message "Malformed JSON request body"
                                           :type "invalid_request_error")) nil)
                       (if (nl-llm-server--cors-request-allowed-p
-                           (nth 0 request) (nth 1 request) (nth 3 request))
+                           (nth 0 request) (nth 1 request) (nth 3 request) process)
                           (nl-llm-server--route (nth 0 request) (nth 1 request)
                                                 body (nth 3 request))
                         (list 403
