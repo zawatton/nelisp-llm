@@ -42,7 +42,8 @@ selected token utility type errors return exact reference
 for negative and out-of-vocabulary token IDs. The disabled `/props` update and
 Disabled `/rerank` responses match the reference, and enabled rerank requests
 validate query and document string/object/array shapes before calling the
-backend; `server-rerank-validation.json` captures 20 b13726 cases. Rerank
+backend; `server-rerank-validation.json` captures 284 b13726 cases across 11
+printed seeds. Rerank
 scores and media decoding still require the model backend. Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.

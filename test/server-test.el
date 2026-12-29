@@ -1484,10 +1484,10 @@
 (ert-deftest nl-llm-server-reference-rerank-validation ()
   (let* ((fixture-path (expand-file-name "fixtures/server-rerank-validation.json"
                                          nl-llm-server-test--directory))
-         (fixture (json-parse-string (with-temp-buffer
-                                       (insert-file-contents fixture-path)
-                                       (buffer-string))
-                                     :object-type 'plist :array-type 'list))
+         (fixture (nl-llm-server--parse-json
+                   (with-temp-buffer
+                     (insert-file-contents fixture-path)
+                     (buffer-string))))
          (called nil)
          (backend (plist-put (nl-llm-server-test-backend) :rerank
                              (lambda (_body)
@@ -1498,8 +1498,8 @@
         (let ((route (nl-llm-server--route "POST" "/rerank"
                                            (plist-get case :request) nil)))
           (should (= (car route) (plist-get case :status)))
-          (should (equal (nl-llm-server-test--canonical-json (cadr route))
-                         (nl-llm-server-test--canonical-json
+          (should (equal (nl-llm-server-test--reference-json (cadr route))
+                         (nl-llm-server-test--reference-json
                           (plist-get case :expected)))))))
     (should-not called)))
 

@@ -2,6 +2,7 @@
 """Capture `/rerank` validation errors from llama.cpp b13726."""
 import argparse
 import json
+import random
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -32,6 +33,66 @@ cases = [
     ("documents-precedes-texts", {"query": "q", "documents": [], "texts": ["d"]}),
     ("texts-fallback-bad-item", {"query": "q", "texts": [1]}),
 ]
+seeds = [3, 17, 29, 42, 81, 127, 313, 512, 1024, 2027, 9001]
+print("rerank validation seeds: " + ", ".join(map(str, seeds)))
+
+
+def random_text_value(rng):
+    shape = rng.randrange(5)
+    if shape == 0:
+        return "text-" + str(rng.randrange(10))
+    if shape == 1:
+        return ["left", "right"]
+    if shape == 2:
+        return ["left", 7]
+    if shape == 3:
+        return rng.choice([None, True, 7.5])
+    return {"nested": "value"}
+
+
+def random_item(rng):
+    shape = rng.randrange(7)
+    if shape == 0:
+        return "document-" + str(rng.randrange(10))
+    if shape == 1:
+        return rng.choice([None, False, 4, []])
+    item = {}
+    if shape == 2:
+        item["video"] = "v"
+    elif shape == 3:
+        item["fps"] = 1
+    elif shape == 4:
+        item["max_frames"] = None
+    elif shape == 5:
+        item["text"] = random_text_value(rng)
+    else:
+        item["image"] = rng.choice([None, 4, [1], {}, True])
+    if rng.randrange(3) == 0:
+        item["text"] = random_text_value(rng)
+    return item
+
+
+for seed in seeds:
+    rng = random.Random(seed)
+    for index in range(24):
+        body = {"top_n": -1}
+        if rng.randrange(5) != 0:
+            body["query"] = random_item(rng)
+        key = "documents" if rng.randrange(2) else "texts"
+        collection_shape = rng.randrange(4)
+        if collection_shape == 0:
+            body[key] = [random_item(rng) for _ in range(rng.randrange(0, 4))]
+        elif collection_shape == 1:
+            body[key] = rng.choice([None, False, "documents", 2.5])
+        elif collection_shape == 2:
+            body[key] = {"text": random_text_value(rng)}
+        else:
+            body[key] = []
+        if rng.randrange(4) == 0:
+            body["documents"] = []
+            body["texts"] = ["ignored"]
+        cases.append((f"seed-{seed}-case-{index}", body))
+
 records = []
 for name, body in cases:
     request = urllib.request.Request(

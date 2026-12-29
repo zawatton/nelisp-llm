@@ -362,6 +362,5225 @@
           "type": "invalid_request_error"
         }
       }
+    },
+    {
+      "name": "seed-3-case-0",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-1",
+      "request": {
+        "top_n": -1,
+        "query": "document-9",
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-2",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-3",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-4",
+      "request": {
+        "top_n": -1,
+        "query": "document-4",
+        "texts": {
+          "text": 7.5
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-5",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-6",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-7",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": 7.5
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-8",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": {
+          "text": "text-4"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-9",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-10",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-11",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-12",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "documents": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-13",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-14",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "documents": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-15",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v",
+          "text": true
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-16",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true
+        },
+        "documents": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-17",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "documents": [
+          {
+            "max_frames": null
+          },
+          "document-6",
+          {
+            "max_frames": null
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-18",
+      "request": {
+        "top_n": -1,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-19",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-20",
+      "request": {
+        "top_n": -1,
+        "query": "document-0",
+        "documents": {
+          "text": true
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-21",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v",
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "documents": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-22",
+      "request": {
+        "top_n": -1,
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-3-case-23",
+      "request": {
+        "top_n": -1,
+        "query": 4,
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-0",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": {
+          "text": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-1",
+      "request": {
+        "top_n": -1,
+        "texts": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-2",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true
+        },
+        "documents": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-3",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-4",
+      "request": {
+        "top_n": -1,
+        "query": "document-8",
+        "documents": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-5",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-6",
+      "request": {
+        "top_n": -1,
+        "query": "document-7",
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-7",
+      "request": {
+        "top_n": -1,
+        "query": "document-4",
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-8",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v",
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-9",
+      "request": {
+        "top_n": -1,
+        "documents": [
+          {
+            "text": [
+              "left",
+              7
+            ]
+          },
+          {
+            "text": "text-3"
+          },
+          {
+            "video": "v",
+            "text": null
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-10",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": false
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-11",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-12",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1,
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-13",
+      "request": {
+        "top_n": -1,
+        "texts": false
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-14",
+      "request": {
+        "top_n": -1,
+        "query": 4,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-15",
+      "request": {
+        "top_n": -1,
+        "query": [],
+        "documents": [
+          {
+            "image": 4,
+            "text": true
+          },
+          {
+            "image": 4
+          },
+          {
+            "max_frames": null,
+            "text": {
+              "nested": "value"
+            }
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-16",
+      "request": {
+        "top_n": -1,
+        "documents": false
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-17",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-18",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": {
+            "nested": "value"
+          }
+        },
+        "texts": [
+          {
+            "max_frames": null
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-19",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-20",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-21",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": [
+          "document-8",
+          {
+            "text": 7.5
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-22",
+      "request": {
+        "top_n": -1,
+        "query": null,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-17-case-23",
+      "request": {
+        "top_n": -1,
+        "documents": [
+          "document-8",
+          "document-3",
+          {
+            "max_frames": null
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-0",
+      "request": {
+        "top_n": -1,
+        "query": "document-5",
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-1",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-2",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-3",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-4",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": true
+        },
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-5",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true,
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": {
+          "text": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-6",
+      "request": {
+        "top_n": -1,
+        "documents": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-7",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": {
+          "text": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-8",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-9",
+      "request": {
+        "top_n": -1,
+        "query": [],
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-10",
+      "request": {
+        "top_n": -1,
+        "query": "document-0",
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-11",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": "text-0"
+        },
+        "texts": {
+          "text": null
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-12",
+      "request": {
+        "top_n": -1,
+        "query": "document-2",
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-13",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-14",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-15",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-16",
+      "request": {
+        "top_n": -1,
+        "query": "document-6",
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-17",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1,
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "texts": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-18",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-19",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": 4
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-20",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-21",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": 7.5
+        },
+        "texts": [
+          4,
+          null
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-22",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-29-case-23",
+      "request": {
+        "top_n": -1,
+        "texts": {
+          "text": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-0",
+      "request": {
+        "top_n": -1,
+        "texts": {
+          "text": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-1",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-2",
+      "request": {
+        "top_n": -1,
+        "query": null,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-3",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-4",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-5",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-6",
+      "request": {
+        "top_n": -1,
+        "documents": [
+          "document-8",
+          {
+            "video": "v"
+          },
+          {
+            "max_frames": null
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-7",
+      "request": {
+        "top_n": -1,
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-8",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": null
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-9",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": {
+          "text": "text-9"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-10",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": true
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-11",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": null
+        },
+        "documents": {
+          "text": "text-3"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-12",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": true
+        },
+        "documents": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-13",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-14",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-15",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-16",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": "text-4"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-17",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1,
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": [
+          {
+            "image": true
+          },
+          false
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-18",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-19",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": [
+            1
+          ],
+          "text": "text-3"
+        },
+        "texts": [
+          {
+            "image": null
+          },
+          {
+            "image": 4,
+            "text": 7.5
+          },
+          4
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-20",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": {
+          "text": 7.5
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-21",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-22",
+      "request": {
+        "top_n": -1,
+        "query": "document-9",
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-42-case-23",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-0",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": {}
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-1",
+      "request": {
+        "top_n": -1,
+        "query": [],
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-2",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": [
+          {
+            "max_frames": null
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-3",
+      "request": {
+        "top_n": -1,
+        "query": [],
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-4",
+      "request": {
+        "top_n": -1,
+        "query": "document-8",
+        "documents": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-5",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-6",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": [
+            1
+          ],
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "documents": [
+          null
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-7",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": [
+          {
+            "max_frames": null,
+            "text": [
+              "left",
+              "right"
+            ]
+          },
+          "document-6",
+          {
+            "fps": 1,
+            "text": "text-9"
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-8",
+      "request": {
+        "top_n": -1,
+        "texts": {
+          "text": true
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-9",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-10",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true
+        },
+        "documents": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-11",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-12",
+      "request": {
+        "top_n": -1,
+        "texts": {
+          "text": "text-4"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-13",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": null
+        },
+        "texts": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-14",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-15",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": [
+          "document-1",
+          {
+            "text": [
+              "left",
+              "right"
+            ]
+          },
+          4
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-16",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": "text-9"
+        },
+        "documents": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-17",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-18",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-19",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": 4,
+          "text": "text-7"
+        },
+        "documents": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-20",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-21",
+      "request": {
+        "top_n": -1,
+        "query": "document-2",
+        "documents": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-22",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-81-case-23",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-0",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-1",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1,
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-2",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-3",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": "text-7"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-4",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-5",
+      "request": {
+        "top_n": -1,
+        "query": "document-4",
+        "documents": [
+          {
+            "text": [
+              "left",
+              "right"
+            ]
+          },
+          {
+            "video": "v"
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-6",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "texts": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-7",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": 4,
+          "text": 7.5
+        },
+        "texts": [
+          {
+            "text": {
+              "nested": "value"
+            }
+          },
+          []
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-8",
+      "request": {
+        "top_n": -1,
+        "documents": [
+          "document-3",
+          "document-8",
+          {
+            "fps": 1
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-9",
+      "request": {
+        "top_n": -1,
+        "query": "document-6",
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-10",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "documents": {
+          "text": 7.5
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-11",
+      "request": {
+        "top_n": -1,
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-12",
+      "request": {
+        "top_n": -1,
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-13",
+      "request": {
+        "top_n": -1,
+        "query": "document-5",
+        "documents": {
+          "text": "text-0"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-14",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-15",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": true
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-16",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "documents": false
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-17",
+      "request": {
+        "top_n": -1,
+        "query": "document-8",
+        "documents": [
+          {
+            "max_frames": null,
+            "text": [
+              "left",
+              7
+            ]
+          },
+          {
+            "text": [
+              "left",
+              7
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-18",
+      "request": {
+        "top_n": -1,
+        "query": [],
+        "documents": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-19",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-20",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": null
+        },
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-21",
+      "request": {
+        "top_n": -1,
+        "texts": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-22",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": [
+            1
+          ]
+        },
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-127-case-23",
+      "request": {
+        "top_n": -1,
+        "query": "document-4",
+        "documents": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-0",
+      "request": {
+        "top_n": -1,
+        "query": [],
+        "documents": [
+          {
+            "image": 4,
+            "text": [
+              "left",
+              7
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-1",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-2",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-3",
+      "request": {
+        "top_n": -1,
+        "query": "document-8",
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-4",
+      "request": {
+        "top_n": -1,
+        "query": null,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-5",
+      "request": {
+        "top_n": -1,
+        "texts": {
+          "text": null
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-6",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": [
+          {
+            "image": {},
+            "text": true
+          },
+          "document-9"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-7",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1,
+          "text": {
+            "nested": "value"
+          }
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-8",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": {}
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-9",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-10",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-11",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "texts": {
+          "text": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-12",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-13",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-14",
+      "request": {
+        "top_n": -1,
+        "documents": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-15",
+      "request": {
+        "top_n": -1,
+        "query": "document-1",
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-16",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-17",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": null,
+          "text": null
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-18",
+      "request": {
+        "top_n": -1,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-19",
+      "request": {
+        "top_n": -1,
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-20",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "documents": [
+          {
+            "fps": 1
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-21",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-22",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-313-case-23",
+      "request": {
+        "top_n": -1,
+        "query": "document-9",
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-0",
+      "request": {
+        "top_n": -1,
+        "documents": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-1",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": false
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-2",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-3",
+      "request": {
+        "top_n": -1,
+        "documents": [
+          {
+            "image": null
+          },
+          {
+            "image": true
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-4",
+      "request": {
+        "top_n": -1,
+        "texts": [
+          {
+            "video": "v"
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-5",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": 7.5
+        },
+        "texts": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-6",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-7",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": null
+        },
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-8",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": null
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-9",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "texts": {
+          "text": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-10",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-11",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-12",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-13",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-14",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-15",
+      "request": {
+        "top_n": -1,
+        "query": "document-3",
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-16",
+      "request": {
+        "top_n": -1,
+        "documents": [
+          {
+            "max_frames": null,
+            "text": [
+              "left",
+              7
+            ]
+          },
+          {
+            "max_frames": null,
+            "text": true
+          },
+          {
+            "text": [
+              "left",
+              7
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-17",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true,
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-18",
+      "request": {
+        "top_n": -1,
+        "texts": [
+          {
+            "video": "v"
+          },
+          4
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-19",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true,
+          "text": null
+        },
+        "texts": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-20",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": [
+            1
+          ]
+        },
+        "texts": {
+          "text": null
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-21",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-22",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": "text-2"
+        },
+        "texts": {
+          "text": true
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-512-case-23",
+      "request": {
+        "top_n": -1,
+        "query": "document-0",
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-0",
+      "request": {
+        "top_n": -1,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-1",
+      "request": {
+        "top_n": -1,
+        "query": "document-7",
+        "documents": {
+          "text": null
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-2",
+      "request": {
+        "top_n": -1,
+        "query": "document-6",
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-3",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-4",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": "text-5"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-5",
+      "request": {
+        "top_n": -1,
+        "query": false,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-6",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true,
+          "text": 7.5
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-7",
+      "request": {
+        "top_n": -1,
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-8",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": {
+            "nested": "value"
+          }
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-9",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-10",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-11",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v",
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": [
+          []
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-12",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-13",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": 4,
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-14",
+      "request": {
+        "top_n": -1,
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-15",
+      "request": {
+        "top_n": -1,
+        "query": null,
+        "documents": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-16",
+      "request": {
+        "top_n": -1,
+        "documents": [
+          false,
+          {
+            "fps": 1
+          },
+          null
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-17",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": null
+        },
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-18",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-19",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-20",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-21",
+      "request": {
+        "top_n": -1,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-22",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": true
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-1024-case-23",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": {
+            "nested": "value"
+          }
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-0",
+      "request": {
+        "top_n": -1,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-1",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "texts": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-2",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-3",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": [
+            1
+          ]
+        },
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-4",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": 2.5
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-5",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-6",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": {}
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-7",
+      "request": {
+        "top_n": -1,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-8",
+      "request": {
+        "top_n": -1,
+        "query": "document-9",
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-9",
+      "request": {
+        "top_n": -1,
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-10",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-11",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": {}
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-12",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": 7.5
+        },
+        "documents": false
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-13",
+      "request": {
+        "top_n": -1,
+        "query": "document-1",
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-14",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-15",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v",
+          "text": {
+            "nested": "value"
+          }
+        },
+        "documents": [
+          {
+            "fps": 1,
+            "text": [
+              "left",
+              7
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-16",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-17",
+      "request": {
+        "top_n": -1,
+        "query": [],
+        "documents": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-18",
+      "request": {
+        "top_n": -1,
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-19",
+      "request": {
+        "top_n": -1,
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-20",
+      "request": {
+        "top_n": -1,
+        "query": "document-6",
+        "texts": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-21",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1,
+          "text": "text-8"
+        },
+        "documents": {
+          "text": "text-3"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-22",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null
+        },
+        "texts": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-2027-case-23",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": {}
+        },
+        "texts": [
+          "document-9"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-0",
+      "request": {
+        "top_n": -1,
+        "documents": {
+          "text": "text-9"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-1",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true
+        },
+        "texts": {
+          "text": {
+            "nested": "value"
+          }
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-2",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-3",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "documents": false
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-4",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v",
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-5",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-6",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": "text-7"
+        },
+        "documents": [
+          {
+            "max_frames": null
+          },
+          "document-9",
+          {
+            "text": [
+              "left",
+              "right"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-7",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v",
+          "text": {
+            "nested": "value"
+          }
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-8",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": {}
+        },
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-9",
+      "request": {
+        "top_n": -1,
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-10",
+      "request": {
+        "top_n": -1,
+        "query": 4,
+        "texts": {
+          "text": "text-6"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-11",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": {},
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "documents": false
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-12",
+      "request": {
+        "top_n": -1,
+        "query": null,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-13",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": "text-2"
+        },
+        "texts": [
+          {
+            "text": 7.5
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-14",
+      "request": {
+        "top_n": -1,
+        "query": [],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-15",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": {
+            "nested": "value"
+          }
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-16",
+      "request": {
+        "top_n": -1,
+        "documents": [
+          {
+            "max_frames": null,
+            "text": "text-9"
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-17",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "video": "v"
+        },
+        "texts": [
+          "ignored"
+        ],
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-18",
+      "request": {
+        "top_n": -1,
+        "query": "document-6",
+        "texts": {
+          "text": null
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-19",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": [
+          {
+            "max_frames": null,
+            "text": [
+              "left",
+              "right"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-20",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "texts": {
+          "text": null
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-21",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "fps": 1
+        },
+        "texts": {
+          "text": [
+            "left",
+            7
+          ]
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-22",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "max_frames": null,
+          "text": true
+        },
+        "texts": "documents"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "seed-9001-case-23",
+      "request": {
+        "top_n": -1,
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
     }
   ]
 }

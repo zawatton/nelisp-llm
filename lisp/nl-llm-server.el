@@ -769,7 +769,7 @@ The result is a cons of offset in the joined text and stop string."
             (plist-member item :max_frames))
         "video/fps/max_frames are not supported for rerank input")
        ((let ((text (plist-get item :text)))
-          (and (not (memq text '(nil :json-null)))
+          (and (not (memq text '(nil :null :json-null)))
                (not (stringp text))
                (not (and (nl-llm-server--json-array-p text)
                          (cl-every #'stringp
@@ -779,7 +779,7 @@ The result is a cons of offset in the joined text and stop string."
               "\"text\" array elements must be strings"
             "\"text\" must be a string or an array of strings")))
        ((let ((image (plist-get item :image)))
-          (and (not (memq image '(nil :json-null)))
+          (and (not (memq image '(nil :null :json-null)))
                (not (stringp image))
                (not (and (nl-llm-server--json-array-p image)
                          (cl-every #'stringp
