@@ -1043,6 +1043,20 @@ and FALCON control attention-v, FFN-down, and attention-output rules."
    ((and (eq category 'attention_output) (not falcon) (= expert-count 8)) 'q5_K)
    (t type)))
 
+(defun nl-llm-quantize-iq4-nl-xs-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 IQ4_NL/IQ4_XS using CONTEXT.
+CONTEXT may contain :layer-index, :layer-count, :gqa-count, :expert-count,
+:has-imatrix, and :falcon for category-specific adjustments."
+  (let ((layer (or (plist-get context :layer-index) 0))
+        (count (or (plist-get context :layer-count) 0))
+        (gqa (or (plist-get context :gqa-count) 0))
+        (experts (or (plist-get context :expert-count) 1))
+        (has-imatrix (plist-get context :has-imatrix))
+        (falcon (plist-get context :falcon)))
+    (lambda (default _tensor-name category)
+      (nl-llm-quantize-iq4-nl-xs-adjustment
+       default category layer count gqa experts has-imatrix falcon))))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0

@@ -85,13 +85,22 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-iq4n-ix-") as directory:
         f"(dolist (case '({rows}))\n"
         "  (let* ((category (nth (nth 1 case) "
         "'(token_embd attention_q attention_v attention_k attention_qkv attention_kv_b attention_output attention_gate ffn_up ffn_gate ffn_down ffn_latent output other)))\n"
+        "         (type (if (= (nth 0 case) 0) 'iq4_nl 'iq4_xs))\n"
+        "         (context (list :layer-index (nth 2 case) :layer-count (nth 3 case)\n"
+        "                        :gqa-count (nth 4 case) :expert-count (nth 5 case)\n"
+        "                        :has-imatrix (= (nth 6 case) 1) :falcon (= (nth 7 case) 1)))\n"
         "         (actual (nl-llm-quantize-iq4-nl-xs-adjustment\n"
-        "                  (if (= (nth 0 case) 0) 'iq4_nl 'iq4_xs) category\n"
+        "                  type category\n"
         "                  (nth 2 case) (nth 3 case) (nth 4 case) (nth 5 case)\n"
-        "                  (= (nth 6 case) 1) (= (nth 7 case) 1))))\n"
+        "                  (= (nth 6 case) 1) (= (nth 7 case) 1)))\n"
+        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
+        "                    \"weight\" category 'f32 type nil nil\n"
+        "                    (nl-llm-quantize-iq4-nl-xs-mix-function context))))\n"
         "    (unless (eq actual (nth 8 case))\n"
-        "      (error \"IQ4_NL/IQ4_XS adjustment mismatch: %S got=%S\" case actual))))\n"
-        f'(princ "IQ4_NL/IQ4_XS mix PASS cases={len(cases)}\\n")\n'
+        "      (error \"IQ4_NL/IQ4_XS adjustment mismatch: %S got=%S\" case actual))\n"
+        "    (unless (eq resolved (nth 8 case))\n"
+        "      (error \"IQ4_NL/IQ4_XS resolver mismatch: %S got=%S\" case resolved))))\n"
+        f'(princ "IQ4_NL/IQ4_XS mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"),
