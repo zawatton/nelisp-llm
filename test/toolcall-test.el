@@ -1488,6 +1488,27 @@
              (list :tools (list (list :name "combined" :parameters multi-allof-schema))
                    :tool-choice "combined")))
            (multi-allof-grammar (nl-llm-toolcall-grammar multi-allof-parser))
+           (object-allof-schema
+            '(:type "object" :required ("base")
+              :properties (:base (:type "string"))
+              :allOf ((:type "object" :required ("ignored")
+                       :properties (:ignored (:type "integer"))))))
+           (object-allof-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "object_allof" :parameters object-allof-schema))
+                   :tool-choice "object_allof")))
+           (object-allof-grammar (nl-llm-toolcall-grammar object-allof-parser))
+           (object-union-schema
+            '(:oneOf ((:type "object" :required ("alternative")
+                       :properties (:alternative (:type "string"))))
+              :properties (:fixed (:type "string")) :required ("fixed")))
+           (object-union-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "object_union" :parameters object-union-schema))
+                   :tool-choice "object_union")))
+           (object-union-grammar (nl-llm-toolcall-grammar object-union-parser))
            (tuple-schema
             '(:type "array" :prefixItems ((:type "string") (:type "integer"))))
            (tuple-parser
@@ -1580,6 +1601,12 @@
         (and (string-match-p "gemma4-arguments ::= gemma4-value" multi-allof-grammar)
              (not (string-match-p (regexp-quote "left:") multi-allof-grammar))
              (not (string-match-p (regexp-quote "right:") multi-allof-grammar))))
+      (nl-llm-toolcall-test-check "Gemma object properties take precedence over allOf"
+        (and (string-match-p (regexp-quote "base:") object-allof-grammar)
+             (not (string-match-p (regexp-quote "ignored:") object-allof-grammar))))
+      (nl-llm-toolcall-test-check "Gemma properties take precedence over oneOf"
+        (and (string-match-p (regexp-quote "fixed:") object-union-grammar)
+             (not (string-match-p (regexp-quote "alternative:") object-union-grammar))))
       (nl-llm-toolcall-test-check "Gemma tuple schema requires ordered fixed-length items"
         (and (string-match-p "gemma4-required-0 ::=.*gemma4-value.*gemma4-value"
                              tuple-grammar)
