@@ -42,7 +42,7 @@ selected token utility type errors return exact reference
 for negative and out-of-vocabulary token IDs. The disabled `/props` update and
 Disabled `/rerank` responses match the reference, and enabled rerank requests
 validate query and document string/object/array shapes before calling the
-backend; `server-rerank-validation.json` captures 364 b13726 cases across 11
+backend; `server-rerank-validation.json` captures 366 b13726 cases across 11
 printed seeds. `top_n` now follows b13726 integer conversion, including boolean
 conversion, fractional truncation, signed 32-bit integer wrapping, out-of-range
 float conversion, and document-count fallback for nonnumeric types. Rerank
@@ -398,7 +398,7 @@ cases above.
 - Match every remaining request/response/error field and run its
   Python server tests with the deterministic backend where applicable.
 - Finish enabled `/rerank` score calculation and media handling. The route
-  validates 364 b13726 cases and formats returned rank rows, but no model
+  validates 366 b13726 cases and formats returned rank rows, but no model
   ranker or media loader is present. The named unverified cases are scores for
   valid document lists, successful remote image retrieval, and private-host,
   redirect, timeout, and over-size URL failures. These require the model

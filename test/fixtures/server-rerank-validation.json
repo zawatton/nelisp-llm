@@ -800,6 +800,59 @@
       "normalized_top_n": -2147483648
     },
     {
+      "name": "top-n-float-max-truncate",
+      "request": {
+        "query": "q",
+        "documents": [
+          "d1",
+          "d2"
+        ],
+        "top_n": 2147483647.9
+      },
+      "status": 200,
+      "expected": {
+        "model": "/tmp/llama-ref/tiny-test.gguf",
+        "object": "list",
+        "usage": {
+          "prompt_tokens": 4,
+          "total_tokens": 4
+        },
+        "results": [
+          {
+            "index": 0,
+            "relevance_score": 0.0
+          },
+          {
+            "index": 1,
+            "relevance_score": 0.0
+          }
+        ]
+      },
+      "result_count": 2,
+      "normalized_top_n": 2147483647
+    },
+    {
+      "name": "top-n-float-negative-overflow",
+      "request": {
+        "query": "q",
+        "documents": [
+          "d1",
+          "d2"
+        ],
+        "top_n": -2147483649.0
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"top_n\" must be >= 0",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": -2147483648
+    },
+    {
       "name": "top-n-float-large",
       "request": {
         "query": "q",
@@ -1313,19 +1366,20 @@
     {
       "name": "seed-3-case-12",
       "request": {
-        "top_n": -2147483649,
+        "top_n": -1e+20,
+        "query": "document-9",
         "documents": []
       },
       "status": 400,
       "expected": {
         "error": {
           "code": 400,
-          "message": "\"query\" must be provided",
+          "message": "\"documents\" must be a non-empty array of strings or objects",
           "type": "invalid_request_error"
         }
       },
       "result_count": 0,
-      "normalized_top_n": 2147483647
+      "normalized_top_n": -2147483648
     },
     {
       "name": "seed-3-case-13",
@@ -1524,31 +1578,12 @@
     {
       "name": "seed-3-case-21",
       "request": {
-        "top_n": false,
-        "query": [],
-        "documents": {
-          "text": true
-        }
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
-      "name": "seed-3-case-22",
-      "request": {
-        "top_n": 2.5,
+        "top_n": -1e+20,
         "query": {
-          "max_frames": null
+          "max_frames": null,
+          "text": true
         },
-        "texts": []
+        "documents": []
       },
       "status": 400,
       "expected": {
@@ -1559,121 +1594,107 @@
         }
       },
       "result_count": 0,
-      "normalized_top_n": 2
+      "normalized_top_n": -2147483648
     },
     {
-      "name": "seed-3-case-23",
+      "name": "seed-3-case-22",
       "request": {
-        "top_n": 2,
-        "documents": []
+        "top_n": [],
+        "query": {
+          "fps": 1
+        },
+        "documents": [
+          false,
+          "document-7",
+          {
+            "image": true
+          }
+        ]
       },
       "status": 400,
       "expected": {
         "error": {
           "code": 400,
-          "message": "\"query\" must be provided",
+          "message": "video/fps/max_frames are not supported for rerank input",
           "type": "invalid_request_error"
         }
       },
       "result_count": 0,
-      "normalized_top_n": 2
+      "normalized_top_n": 3
+    },
+    {
+      "name": "seed-3-case-23",
+      "request": {
+        "top_n": -2147483649,
+        "query": "document-7",
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 2147483647
     },
     {
       "name": "seed-3-valid-0",
       "request": {
-        "query": {
-          "text": [
-            "query-",
-            "0"
-          ]
-        },
+        "query": "query-3-0",
         "texts": [
+          "document-3-0-0",
+          "document-3-0-1",
+          "document-3-0-2",
           {
             "text": [
               "document-",
-              "0"
-            ]
-          }
-        ],
-        "top_n": 4294967296
-      },
-      "status": 200,
-      "expected": [],
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
-      "name": "seed-3-valid-1",
-      "request": {
-        "query": "query-3-1",
-        "texts": [
-          "document-3-1-0",
-          {
-            "text": [
-              "document-",
-              "1"
-            ]
-          },
-          {
-            "text": "document-3-1-2"
-          }
-        ],
-        "top_n": 0
-      },
-      "status": 200,
-      "expected": [],
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
-      "name": "seed-3-valid-2",
-      "request": {
-        "query": "query-3-2",
-        "documents": [
-          {
-            "text": [
-              "document-",
-              "0"
+              "3"
             ]
           },
           {
             "text": [
               "document-",
-              "1"
+              "4"
             ]
           }
         ],
         "top_n": 4
       },
       "status": 200,
-      "expected": {
-        "model": "/tmp/llama-ref/tiny-test.gguf",
-        "object": "list",
-        "usage": {
-          "prompt_tokens": 8,
-          "total_tokens": 8
+      "expected": [
+        {
+          "index": 0,
+          "score": 0.0
         },
-        "results": [
-          {
-            "index": 0,
-            "relevance_score": 0.0
-          },
-          {
-            "index": 1,
-            "relevance_score": 0.0
-          }
-        ]
-      },
-      "result_count": 2,
+        {
+          "index": 1,
+          "score": 0.0
+        },
+        {
+          "index": 2,
+          "score": 0.0
+        },
+        {
+          "index": 3,
+          "score": 0.0
+        }
+      ],
+      "result_count": 4,
       "normalized_top_n": 4
     },
     {
-      "name": "seed-3-valid-3",
+      "name": "seed-3-valid-1",
       "request": {
-        "query": "query-3-3",
+        "query": "query-3-1",
         "documents": [
           {
-            "text": "document-3-3-0"
+            "text": "document-3-1-0"
           },
           {
             "text": [
@@ -1681,8 +1702,8 @@
               "1"
             ]
           },
-          "document-3-3-2",
-          "document-3-3-3"
+          "document-3-1-2",
+          "document-3-1-3"
         ],
         "top_n": 4294967296
       },
@@ -1700,16 +1721,16 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-3-valid-4",
+      "name": "seed-3-valid-2",
       "request": {
         "query": {
           "text": [
             "query-",
-            "4"
+            "2"
           ]
         },
         "documents": [
-          "document-3-4-0",
+          "document-3-2-0",
           {
             "text": [
               "document-",
@@ -1750,6 +1771,60 @@
       },
       "result_count": 3,
       "normalized_top_n": 3
+    },
+    {
+      "name": "seed-3-valid-3",
+      "request": {
+        "query": {
+          "text": "query-3-3"
+        },
+        "documents": [
+          "document-3-3-0"
+        ],
+        "top_n": 1.5
+      },
+      "status": 200,
+      "expected": {
+        "model": "/tmp/llama-ref/tiny-test.gguf",
+        "object": "list",
+        "usage": {
+          "prompt_tokens": 5,
+          "total_tokens": 5
+        },
+        "results": [
+          {
+            "index": 0,
+            "relevance_score": 0.0
+          }
+        ]
+      },
+      "result_count": 1,
+      "normalized_top_n": 1
+    },
+    {
+      "name": "seed-3-valid-4",
+      "request": {
+        "query": "query-3-4",
+        "texts": [
+          {
+            "text": "document-3-4-0"
+          },
+          "document-3-4-1",
+          "document-3-4-2",
+          "document-3-4-3",
+          {
+            "text": [
+              "document-",
+              "4"
+            ]
+          }
+        ],
+        "top_n": 0
+      },
+      "status": 200,
+      "expected": [],
+      "result_count": 0,
+      "normalized_top_n": 0
     },
     {
       "name": "seed-17-case-0",
@@ -1845,9 +1920,9 @@
     {
       "name": "seed-17-case-4",
       "request": {
-        "top_n": 0,
+        "top_n": -1e+20,
         "query": {
-          "image": true
+          "text": 7.5
         },
         "texts": []
       },
@@ -1855,12 +1930,12 @@
       "expected": {
         "error": {
           "code": 400,
-          "message": "\"image\" must be a string or an array of strings",
+          "message": "\"text\" must be a string or an array of strings",
           "type": "invalid_request_error"
         }
       },
       "result_count": 0,
-      "normalized_top_n": 0
+      "normalized_top_n": -2147483648
     },
     {
       "name": "seed-17-case-5",
@@ -4035,10 +4110,10 @@
     {
       "name": "seed-81-case-6",
       "request": {
-        "top_n": 2.5,
+        "top_n": -1e+20,
         "query": {
-          "image": null,
-          "text": 7.5
+          "fps": 1,
+          "text": "text-6"
         },
         "texts": null
       },
@@ -4046,12 +4121,12 @@
       "expected": {
         "error": {
           "code": 400,
-          "message": "\"text\" must be a string or an array of strings",
+          "message": "video/fps/max_frames are not supported for rerank input",
           "type": "invalid_request_error"
         }
       },
       "result_count": 0,
-      "normalized_top_n": 2
+      "normalized_top_n": -2147483648
     },
     {
       "name": "seed-81-case-7",
@@ -4346,10 +4421,8 @@
     {
       "name": "seed-81-case-20",
       "request": {
-        "top_n": -2147483649,
-        "query": {
-          "max_frames": null
-        },
+        "top_n": -1e+20,
+        "query": [],
         "texts": {
           "text": [
             "left",
@@ -4361,12 +4434,12 @@
       "expected": {
         "error": {
           "code": 400,
-          "message": "video/fps/max_frames are not supported for rerank input",
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
           "type": "invalid_request_error"
         }
       },
       "result_count": 0,
-      "normalized_top_n": 2147483647
+      "normalized_top_n": -2147483648
     },
     {
       "name": "seed-81-case-21",
@@ -4704,40 +4777,51 @@
     {
       "name": "seed-127-case-4",
       "request": {
-        "top_n": false,
+        "top_n": -1e+20,
         "query": {
-          "text": {
-            "nested": "value"
-          }
+          "image": {}
         },
-        "texts": [
-          "ignored"
-        ],
         "documents": []
       },
       "status": 400,
       "expected": {
         "error": {
           "code": 400,
-          "message": "\"text\" must be a string or an array of strings",
+          "message": "\"image\" must be a string or an array of strings",
           "type": "invalid_request_error"
         }
       },
       "result_count": 0,
-      "normalized_top_n": 0
+      "normalized_top_n": -2147483648
     },
     {
       "name": "seed-127-case-5",
       "request": {
+        "top_n": -1e+20,
+        "documents": [],
+        "texts": [
+          "ignored"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": -2147483648
+    },
+    {
+      "name": "seed-127-case-6",
+      "request": {
         "top_n": 1.5,
         "query": {
-          "max_frames": null,
-          "text": [
-            "left",
-            7
-          ]
+          "fps": 1
         },
-        "texts": []
+        "documents": null
       },
       "status": 400,
       "expected": {
@@ -4751,56 +4835,52 @@
       "normalized_top_n": 1
     },
     {
-      "name": "seed-127-case-6",
-      "request": {
-        "top_n": [],
-        "query": {
-          "text": {
-            "nested": "value"
-          }
-        },
-        "texts": 2.5
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "\"text\" must be a string or an array of strings",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
       "name": "seed-127-case-7",
       "request": {
-        "top_n": "2",
+        "top_n": 1,
         "query": {
-          "image": null
+          "image": true,
+          "text": [
+            "left",
+            "right"
+          ]
         },
-        "texts": [
-          {
-            "text": {
-              "nested": "value"
-            }
-          },
-          []
-        ]
+        "documents": 2.5
       },
       "status": 400,
       "expected": {
         "error": {
           "code": 400,
-          "message": "\"text\" must be a string or an array of strings",
+          "message": "\"image\" must be a string or an array of strings",
           "type": "invalid_request_error"
         }
       },
       "result_count": 0,
-      "normalized_top_n": 2
+      "normalized_top_n": 1
     },
     {
       "name": "seed-127-case-8",
+      "request": {
+        "top_n": -1,
+        "query": {
+          "image": true,
+          "text": "text-4"
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": -1
+    },
+    {
+      "name": "seed-127-case-9",
       "request": {
         "top_n": -0.5,
         "query": {
@@ -4826,7 +4906,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-9",
+      "name": "seed-127-case-10",
       "request": {
         "top_n": 2,
         "documents": false
@@ -4843,7 +4923,7 @@
       "normalized_top_n": 2
     },
     {
-      "name": "seed-127-case-10",
+      "name": "seed-127-case-11",
       "request": {
         "top_n": "2",
         "query": {
@@ -4865,7 +4945,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-11",
+      "name": "seed-127-case-12",
       "request": {
         "query": "document-8",
         "texts": [
@@ -4885,7 +4965,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-12",
+      "name": "seed-127-case-13",
       "request": {
         "query": {
           "video": "v"
@@ -4912,7 +4992,7 @@
       "normalized_top_n": 2
     },
     {
-      "name": "seed-127-case-13",
+      "name": "seed-127-case-14",
       "request": {
         "documents": {
           "text": "text-7"
@@ -4930,7 +5010,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-14",
+      "name": "seed-127-case-15",
       "request": {
         "top_n": "2",
         "query": 4,
@@ -4948,7 +5028,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-15",
+      "name": "seed-127-case-16",
       "request": {
         "top_n": 1,
         "query": {
@@ -4983,7 +5063,7 @@
       "normalized_top_n": 1
     },
     {
-      "name": "seed-127-case-16",
+      "name": "seed-127-case-17",
       "request": {
         "top_n": "2",
         "query": {
@@ -5006,7 +5086,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-17",
+      "name": "seed-127-case-18",
       "request": {
         "top_n": 1e+20,
         "documents": false
@@ -5023,7 +5103,7 @@
       "normalized_top_n": -2147483648
     },
     {
-      "name": "seed-127-case-18",
+      "name": "seed-127-case-19",
       "request": {
         "top_n": false,
         "texts": 2.5
@@ -5040,7 +5120,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-19",
+      "name": "seed-127-case-20",
       "request": {
         "top_n": 4294967296,
         "query": {
@@ -5064,7 +5144,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-20",
+      "name": "seed-127-case-21",
       "request": {
         "top_n": -1,
         "query": {
@@ -5087,7 +5167,7 @@
       "normalized_top_n": -1
     },
     {
-      "name": "seed-127-case-21",
+      "name": "seed-127-case-22",
       "request": {
         "top_n": false,
         "texts": []
@@ -5104,7 +5184,7 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-22",
+      "name": "seed-127-case-23",
       "request": {
         "top_n": 4294967296,
         "documents": []
@@ -5121,222 +5201,21 @@
       "normalized_top_n": 0
     },
     {
-      "name": "seed-127-case-23",
-      "request": {
-        "top_n": {},
-        "query": false,
-        "texts": null
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
       "name": "seed-127-valid-0",
       "request": {
-        "query": {
-          "text": [
-            "query-",
-            "0"
-          ]
-        },
-        "documents": [
-          "document-127-0-0",
-          {
-            "text": [
-              "document-",
-              "1"
-            ]
-          },
-          {
-            "text": [
-              "document-",
-              "2"
-            ]
-          },
-          {
-            "text": [
-              "document-",
-              "3"
-            ]
-          },
-          {
-            "text": "document-127-0-4"
-          }
-        ],
-        "top_n": 4
-      },
-      "status": 200,
-      "expected": {
-        "model": "/tmp/llama-ref/tiny-test.gguf",
-        "object": "list",
-        "usage": {
-          "prompt_tokens": 24,
-          "total_tokens": 24
-        },
-        "results": [
-          {
-            "index": 0,
-            "relevance_score": 0.0
-          },
-          {
-            "index": 1,
-            "relevance_score": 0.0
-          },
-          {
-            "index": 2,
-            "relevance_score": 0.0
-          },
-          {
-            "index": 3,
-            "relevance_score": 0.0
-          }
-        ]
-      },
-      "result_count": 4,
-      "normalized_top_n": 4
-    },
-    {
-      "name": "seed-127-valid-1",
-      "request": {
-        "query": {
-          "text": [
-            "query-",
-            "1"
-          ]
-        },
+        "query": "query-127-0",
         "texts": [
-          {
-            "text": [
-              "document-",
-              "0"
-            ]
-          },
-          {
-            "text": "document-127-1-1"
-          },
+          "document-127-0-0",
+          "document-127-0-1",
           {
             "text": [
               "document-",
               "2"
             ]
-          }
+          },
+          "document-127-0-3"
         ],
         "top_n": null
-      },
-      "status": 200,
-      "expected": [
-        {
-          "index": 0,
-          "score": 0.0
-        },
-        {
-          "index": 1,
-          "score": 0.0
-        },
-        {
-          "index": 2,
-          "score": 0.0
-        }
-      ],
-      "result_count": 3,
-      "normalized_top_n": 3
-    },
-    {
-      "name": "seed-127-valid-2",
-      "request": {
-        "query": {
-          "text": "query-127-2"
-        },
-        "documents": [
-          {
-            "text": "document-127-2-0"
-          }
-        ],
-        "top_n": 2147483648
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "\"top_n\" must be >= 0",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": -2147483648
-    },
-    {
-      "name": "seed-127-valid-3",
-      "request": {
-        "query": {
-          "text": [
-            "query-",
-            "3"
-          ]
-        },
-        "texts": [
-          {
-            "text": [
-              "document-",
-              "0"
-            ]
-          },
-          "document-127-3-1"
-        ],
-        "top_n": -2147483649
-      },
-      "status": 200,
-      "expected": [
-        {
-          "index": 0,
-          "score": 0.0
-        },
-        {
-          "index": 1,
-          "score": 0.0
-        }
-      ],
-      "result_count": 2,
-      "normalized_top_n": 2147483647
-    },
-    {
-      "name": "seed-127-valid-4",
-      "request": {
-        "query": {
-          "text": "query-127-4"
-        },
-        "texts": [
-          {
-            "text": [
-              "document-",
-              "0"
-            ]
-          },
-          {
-            "text": [
-              "document-",
-              "1"
-            ]
-          },
-          {
-            "text": "document-127-4-2"
-          },
-          {
-            "text": [
-              "document-",
-              "3"
-            ]
-          }
-        ],
-        "top_n": {}
       },
       "status": 200,
       "expected": [
@@ -5359,6 +5238,154 @@
       ],
       "result_count": 4,
       "normalized_top_n": 4
+    },
+    {
+      "name": "seed-127-valid-1",
+      "request": {
+        "query": {
+          "text": [
+            "query-",
+            "1"
+          ]
+        },
+        "texts": [
+          "document-127-1-0",
+          {
+            "text": [
+              "document-",
+              "1"
+            ]
+          },
+          "document-127-1-2",
+          {
+            "text": [
+              "document-",
+              "3"
+            ]
+          },
+          {
+            "text": [
+              "document-",
+              "4"
+            ]
+          }
+        ],
+        "top_n": 2147483648
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"top_n\" must be >= 0",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": -2147483648
+    },
+    {
+      "name": "seed-127-valid-2",
+      "request": {
+        "query": {
+          "text": "query-127-2"
+        },
+        "texts": [
+          {
+            "text": [
+              "document-",
+              "0"
+            ]
+          },
+          {
+            "text": [
+              "document-",
+              "1"
+            ]
+          }
+        ],
+        "top_n": {}
+      },
+      "status": 200,
+      "expected": [
+        {
+          "index": 0,
+          "score": 0.0
+        },
+        {
+          "index": 1,
+          "score": 0.0
+        }
+      ],
+      "result_count": 2,
+      "normalized_top_n": 2
+    },
+    {
+      "name": "seed-127-valid-3",
+      "request": {
+        "query": {
+          "text": [
+            "query-",
+            "3"
+          ]
+        },
+        "documents": [
+          {
+            "text": [
+              "document-",
+              "0"
+            ]
+          }
+        ],
+        "top_n": null
+      },
+      "status": 200,
+      "expected": {
+        "model": "/tmp/llama-ref/tiny-test.gguf",
+        "object": "list",
+        "usage": {
+          "prompt_tokens": 4,
+          "total_tokens": 4
+        },
+        "results": [
+          {
+            "index": 0,
+            "relevance_score": 0.0
+          }
+        ]
+      },
+      "result_count": 1,
+      "normalized_top_n": 1
+    },
+    {
+      "name": "seed-127-valid-4",
+      "request": {
+        "query": {
+          "text": "query-127-4"
+        },
+        "texts": [
+          {
+            "text": [
+              "document-",
+              "0"
+            ]
+          },
+          "document-127-4-1",
+          {
+            "text": [
+              "document-",
+              "2"
+            ]
+          },
+          {
+            "text": "document-127-4-3"
+          }
+        ],
+        "top_n": 4294967296
+      },
+      "status": 200,
+      "expected": [],
+      "result_count": 0,
+      "normalized_top_n": 0
     },
     {
       "name": "seed-313-case-0",
@@ -6867,197 +6894,11 @@
     {
       "name": "seed-1024-case-5",
       "request": {
-        "top_n": 1,
+        "top_n": -1e+20,
         "query": {
-          "text": null
-        },
-        "documents": [],
-        "texts": [
-          "ignored"
-        ]
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "\"documents\" must be a non-empty array of strings or objects",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 1
-    },
-    {
-      "name": "seed-1024-case-6",
-      "request": {
-        "top_n": 1,
-        "query": {
-          "image": [
-            1
-          ]
-        },
-        "documents": [],
-        "texts": [
-          "ignored"
-        ]
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "\"image\" array elements must be strings",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 1
-    },
-    {
-      "name": "seed-1024-case-7",
-      "request": {
-        "top_n": false,
-        "documents": []
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "\"query\" must be provided",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
-      "name": "seed-1024-case-8",
-      "request": {
-        "top_n": 0,
-        "query": {
-          "fps": 1
+          "max_frames": null
         },
         "documents": []
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "video/fps/max_frames are not supported for rerank input",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
-      "name": "seed-1024-case-9",
-      "request": {
-        "top_n": -1,
-        "query": {
-          "fps": 1
-        },
-        "texts": [
-          {
-            "max_frames": null
-          }
-        ]
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "video/fps/max_frames are not supported for rerank input",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": -1
-    },
-    {
-      "name": "seed-1024-case-10",
-      "request": {
-        "top_n": 4294967296,
-        "query": {
-          "text": [
-            "left",
-            "right"
-          ]
-        },
-        "documents": {
-          "text": [
-            "left",
-            "right"
-          ]
-        }
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "\"documents\" must be a non-empty array of strings or objects",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
-      "name": "seed-1024-case-11",
-      "request": {
-        "top_n": -0.5,
-        "query": {
-          "video": "v"
-        },
-        "documents": [
-          "document-8",
-          {
-            "fps": 1,
-            "text": [
-              "left",
-              "right"
-            ]
-          }
-        ]
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "video/fps/max_frames are not supported for rerank input",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 0
-    },
-    {
-      "name": "seed-1024-case-12",
-      "request": {
-        "top_n": 2,
-        "texts": [
-          "ignored"
-        ],
-        "documents": []
-      },
-      "status": 400,
-      "expected": {
-        "error": {
-          "code": 400,
-          "message": "\"query\" must be provided",
-          "type": "invalid_request_error"
-        }
-      },
-      "result_count": 0,
-      "normalized_top_n": 2
-    },
-    {
-      "name": "seed-1024-case-13",
-      "request": {
-        "top_n": 1e+20,
-        "query": {
-          "video": "v"
-        },
-        "texts": 2.5
       },
       "status": 400,
       "expected": {
@@ -7071,40 +6912,47 @@
       "normalized_top_n": -2147483648
     },
     {
-      "name": "seed-1024-case-14",
+      "name": "seed-1024-case-6",
       "request": {
-        "top_n": -1,
+        "top_n": -0.5,
         "query": {
-          "text": true
+          "fps": 1,
+          "text": [
+            "left",
+            "right"
+          ]
         },
-        "documents": []
+        "texts": "documents"
       },
       "status": 400,
       "expected": {
         "error": {
           "code": 400,
-          "message": "\"text\" must be a string or an array of strings",
+          "message": "video/fps/max_frames are not supported for rerank input",
           "type": "invalid_request_error"
         }
       },
       "result_count": 0,
-      "normalized_top_n": -1
+      "normalized_top_n": 0
     },
     {
-      "name": "seed-1024-case-15",
+      "name": "seed-1024-case-7",
       "request": {
-        "top_n": 1.5,
+        "top_n": [],
         "query": {
-          "fps": 1
-        },
-        "texts": [
-          {
-            "fps": 1
-          },
-          "document-5",
-          {
-            "video": "v"
+          "max_frames": null,
+          "text": {
+            "nested": "value"
           }
+        },
+        "documents": [
+          {
+            "image": null,
+            "text": {
+              "nested": "value"
+            }
+          },
+          false
         ]
       },
       "status": 400,
@@ -7116,7 +6964,175 @@
         }
       },
       "result_count": 0,
+      "normalized_top_n": 2
+    },
+    {
+      "name": "seed-1024-case-8",
+      "request": {
+        "top_n": true,
+        "query": {
+          "fps": 1
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
       "normalized_top_n": 1
+    },
+    {
+      "name": "seed-1024-case-9",
+      "request": {
+        "top_n": -2147483649,
+        "query": "document-3",
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 2147483647
+    },
+    {
+      "name": "seed-1024-case-10",
+      "request": {
+        "query": {
+          "video": "v"
+        },
+        "texts": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 0
+    },
+    {
+      "name": "seed-1024-case-11",
+      "request": {
+        "top_n": 1.5,
+        "query": {
+          "fps": 1,
+          "text": [
+            "left",
+            7
+          ]
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 1
+    },
+    {
+      "name": "seed-1024-case-12",
+      "request": {
+        "top_n": 4,
+        "query": {
+          "text": [
+            "left",
+            "right"
+          ]
+        },
+        "texts": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 4
+    },
+    {
+      "name": "seed-1024-case-13",
+      "request": {
+        "top_n": false,
+        "query": {
+          "text": "text-3"
+        },
+        "documents": [
+          {
+            "text": true
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 0
+    },
+    {
+      "name": "seed-1024-case-14",
+      "request": {
+        "top_n": 2147483648,
+        "query": {
+          "image": [
+            1
+          ]
+        },
+        "documents": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": -2147483648
+    },
+    {
+      "name": "seed-1024-case-15",
+      "request": {
+        "top_n": [],
+        "query": "document-5",
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 0
     },
     {
       "name": "seed-1024-case-16",
@@ -8082,59 +8098,50 @@
           },
           "document-2027-3-4"
         ],
-        "top_n": 1.5
+        "top_n": -1e+20
       },
-      "status": 200,
+      "status": 400,
       "expected": {
-        "model": "/tmp/llama-ref/tiny-test.gguf",
-        "object": "list",
-        "usage": {
-          "prompt_tokens": 35,
-          "total_tokens": 35
-        },
-        "results": [
-          {
-            "index": 0,
-            "relevance_score": 0.0
-          }
-        ]
+        "error": {
+          "code": 400,
+          "message": "\"top_n\" must be >= 0",
+          "type": "invalid_request_error"
+        }
       },
-      "result_count": 1,
-      "normalized_top_n": 1
+      "result_count": 0,
+      "normalized_top_n": -2147483648
     },
     {
       "name": "seed-2027-valid-4",
       "request": {
         "query": {
-          "text": [
-            "query-",
-            "4"
-          ]
+          "text": "query-2027-4"
         },
         "texts": [
           {
-            "text": "document-2027-4-0"
+            "text": [
+              "document-",
+              "0"
+            ]
           },
           {
             "text": "document-2027-4-1"
           },
-          "document-2027-4-2"
+          {
+            "text": "document-2027-4-2"
+          }
         ],
-        "top_n": 2
+        "top_n": 1
       },
       "status": 200,
       "expected": [
         {
           "index": 0,
           "score": 0.0
-        },
-        {
-          "index": 1,
-          "score": 0.0
         }
       ],
-      "result_count": 2,
-      "normalized_top_n": 2
+      "result_count": 1,
+      "normalized_top_n": 1
     },
     {
       "name": "seed-9001-case-0",
@@ -8453,9 +8460,9 @@
     {
       "name": "seed-9001-case-14",
       "request": {
-        "top_n": 4,
+        "top_n": -1e+20,
         "query": {
-          "video": "v"
+          "fps": 1
         },
         "texts": [
           "ignored"
@@ -8471,7 +8478,7 @@
         }
       },
       "result_count": 0,
-      "normalized_top_n": 4
+      "normalized_top_n": -2147483648
     },
     {
       "name": "seed-9001-case-15",
@@ -8826,7 +8833,7 @@
             "text": "document-9001-4-4"
           }
         ],
-        "top_n": 1e+20
+        "top_n": -1e+20
       },
       "status": 400,
       "expected": {
