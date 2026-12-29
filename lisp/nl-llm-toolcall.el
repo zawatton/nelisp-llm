@@ -1961,7 +1961,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('olala (concat (funcall quote "<|channel_start|>tools<|content|><toolcalls>")
                                  " olala-call+ " (funcall quote "</toolcalls><|channel_end|>")))
                  ('minimax-m3 (concat (funcall quote "]<]minimax[>[<tool_call>") " ws "
-                                       "minimax-invoke+ ws "
+                                       (if (nl-llm-toolcall-parser-parallel-tool-calls parser)
+                                           "minimax-invoke+" "minimax-invoke")
+                                       " ws "
                                        (funcall quote "]<]minimax[>[</tool_call>")))
                  ('cohere-markdown (concat (funcall quote "Action:") " ws "
                                            (funcall quote "```json") " ws cohere-array ws "

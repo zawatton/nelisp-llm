@@ -1618,6 +1618,15 @@
          (nl-llm-toolcall-grammar
           (nl-llm-toolcall-parser (concat ns "<tool_call> <invoke name=")
                                   '(:tools ((:name "get_time")) :tool-choice none))))))
+    (let* ((ns "]<]minimax[>[")
+           (parser (nl-llm-toolcall-parser
+                    (concat ns "<tool_call> <invoke name=")
+                    '(:tools ((:name "get_time") (:name "get_weather"))
+                      :tool-choice required :parallel-tool-calls nil)))
+           (grammar (nl-llm-toolcall-grammar parser)))
+      (nl-llm-toolcall-test-check "MiniMax required nonparallel grammar forces one invoke"
+        (and (string-match-p (regexp-quote "minimax-invoke ws") grammar)
+             (not (string-match-p (regexp-quote "minimax-invoke+") grammar)))))
     (let ((minimax (nl-llm-toolcall-parser (concat "]<]minimax[>[<tool_call> <invoke name=")
                                             '(:tools ((:name "get_time") (:name "get_weather")))))
           (mismatches 0) (count 0))
