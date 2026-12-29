@@ -22,6 +22,8 @@ repository. The model registration inventory is generated separately in
   architecture hparams, RoPE scaling, expert settings, and no-RoPE patterns;
 * b13726 text and mmproj architecture-to-conversion-module registration maps;
 * `ModelBase.add_prefix_to_filename` with pathlib stem and suffix behavior;
+* `SpecialVocab._set_special_token`, including Python bool-as-int and range
+  behavior, plus recursive tokenizer normalizer / pre-tokenizer metadata parsing;
 * b13726 tensor name mapping data and architecture/block lookup;
 * automatic output file type selection and tensor output type selection,
   including Q8_0 row-shape fallback;
@@ -42,14 +44,15 @@ cases plus 1,024 seeded inputs), and 2,520 architecture-module lookup cases
 prefix cases (63 hand cases plus 1,024 seeded paths). Other sets include 34
 architecture cases, 1,348
 hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
-safetensors index, order, dtype, shape, and byte-stream cases.
+safetensors index, order, dtype, shape, and byte-stream cases, 1,148 special
+token ID cases, and 1,043 normalizer / pre-tokenizer cases.
 
 ## Not implemented yet
 
 The current code does not implement the complete conversion pipeline. In
 particular, it does not yet provide `ModelBase` / `TextModel` / `MmprojModel`
-initialization and tensor streaming end to end, tokenizer and vocabulary
-conversion, chat template and added-token handling, model-specific conversion
+initialization and tensor streaming end to end, BPE and SentencePiece
+vocabularies, chat template and added-token handling, model-specific conversion
 classes, the `tools/gguf.el convert-hf` command, or byte-identical end-to-end
 model fixtures. The local index path also does not yet load PyTorch `.bin`
 weight shards. These are scope gaps, not unsupported-model determinations.
