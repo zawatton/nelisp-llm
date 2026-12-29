@@ -42,6 +42,18 @@
                                           initial (unibyte-string #xff)) nil)
                                 (error t))))
 
+(load-file "test/fixtures/grammar-mask-reference-fixture.el")
+(dolist (row nl-llm-grammar-mask-reference-fixture)
+  (let* ((source (if (equal (car row) "negative-class-overlap")
+                     "root ::= [^é]\n" "root ::= [é]\n"))
+         (grammar (nl-llm-grammar-parse source))
+         (state (nl-llm-grammar-start grammar))
+         (partial (substring (encode-coding-string "é" 'utf-8 t) 0 1))
+         (allowed (nl-llm-grammar-allowed state (vector partial))))
+    (nl-llm-grammar-test--check
+     (format "reference partial UTF-8 mask %s" (car row))
+     (= (if (aref allowed 0) 1 0) (cadr row)))))
+
 (let* ((grammar (nl-llm-grammar-parse
                  "root ::= [a-c]+ \"!\" | \"x\"\n"))
        (initial (nl-llm-grammar-start grammar))

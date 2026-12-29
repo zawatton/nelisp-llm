@@ -11,11 +11,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE_BATCH_TIMEOUT_SECONDS = 5
 REFERENCE_SINGLE_ROW_TIMEOUT_SECONDS = 15
+RUNTIME_BATCH_TIMEOUT_SECONDS = 10
+RUNTIME_SINGLE_ROW_TIMEOUT_SECONDS = 30
 
 
-def run(command, *, cwd, input_text=None, env=None):
+def run(command, *, cwd, input_text=None, env=None, timeout=None):
     result = subprocess.run(command, cwd=cwd, input=input_text, text=True,
-                            capture_output=True, check=True, env=env)
+                            capture_output=True, check=True, env=env,
+                            timeout=timeout)
     return result.stdout.splitlines()
 
 
@@ -42,14 +45,40 @@ def run_reference_rows(command, *, cwd, rows):
     return run_batch(rows)
 
 
+def run_runtime_rows(command, *, cwd, env, mode, rows, work):
+    """Run Lisp rows in bounded batches; preserve timed-out rows as failures."""
+    if not rows:
+        return []
+    def run_batch(batch):
+        timeout = (RUNTIME_SINGLE_ROW_TIMEOUT_SECONDS if len(batch) == 1
+                   else RUNTIME_BATCH_TIMEOUT_SECONDS)
+        source = work / f"{mode}-runtime-{len(batch)}.in"
+        source.write_text("\n".join(batch) + "\n", encoding="ascii")
+        batch_env = env.copy()
+        batch_env["NELISP_FUZZ_INPUT"] = str(source)
+        try:
+            output = run(command, cwd=cwd, env=batch_env, timeout=timeout)
+            if len(output) == len(batch):
+                return output
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+        if len(batch) == 1:
+            return ["LISP_ABORT_OR_TIMEOUT"]
+        middle = len(batch) // 2
+        return run_batch(batch[:middle]) + run_batch(batch[middle:])
+
+    return run_batch(rows)
+
+
 def compare(label, expected, actual, inputs):
     differences = 0
     first = None
     aborted = []
     differing_rows = []
     if len(expected) != len(actual):
-        return abs(len(expected) - len(actual)) + min(len(expected), len(actual)), (
-            min(len(expected), len(actual)), "row count", len(expected), len(actual))
+        differences = abs(len(expected) - len(actual)) + min(len(expected), len(actual))
+        return len(expected), differences, (
+            min(len(expected), len(actual)), "row count", len(expected), len(actual)), []
     for index, (left, right) in enumerate(zip(expected, actual)):
         if left == "REF_ABORT_OR_TIMEOUT":
             aborted.append(index)
@@ -63,11 +92,11 @@ def compare(label, expected, actual, inputs):
         print(f"  {label}: {differences} differences; first={first}")
         print(f"    differing rows: {differing_rows}")
     if aborted:
-            print(f"  {label}: reference unavailable on {len(aborted)} rows "
-                  f"(crash or timeout after {REFERENCE_SINGLE_ROW_TIMEOUT_SECONDS}s "
-                  "for isolated rows); "
+        print(f"  {label}: reference unavailable on {len(aborted)} rows "
+              f"(crash or timeout after {REFERENCE_SINGLE_ROW_TIMEOUT_SECONDS}s "
+              "for isolated rows); "
               f"first row={aborted[0]} input={inputs[aborted[0]][:96]}")
-    return differences, first, aborted
+    return len(expected) - len(aborted), differences, first, aborted
 
 
 def main():
@@ -101,7 +130,8 @@ def main():
                    "-L", str(ROOT / "lisp"), "-l", str(ROOT / "test/fuzz-runtime.el")]
         root_args = []
 
-    totals = {"grammar": 0, "schema": 0}
+    totals = {"grammar": {"compared": 0, "different": 0, "aborted": 0},
+              "schema": {"compared": 0, "different": 0, "aborted": 0}}
     reference_aborts = {"grammar": 0, "schema": 0}
     for seed in range(args.first_seed, args.first_seed + args.seeds):
         with tempfile.TemporaryDirectory(prefix=f"llm-grammar-fuzz-{seed}-") as directory:
@@ -116,28 +146,32 @@ def main():
                                               rows=inputs)
                 valid_indices = [index for index, row in enumerate(expected)
                                  if row != "REF_ABORT_OR_TIMEOUT"]
-                runtime_source = work / (mode + "-runtime.in")
-                runtime_source.write_text(
-                    "\n".join(inputs[index] for index in valid_indices) + "\n",
-                    encoding="ascii")
                 env = os.environ.copy()
                 env["NELISP_FUZZ_MODE"] = mode
-                env["NELISP_FUZZ_INPUT"] = str(runtime_source)
-                runtime_rows = run(runtime + root_args, cwd=ROOT, env=env)
+                runtime_rows = run_runtime_rows(
+                    runtime + root_args, cwd=ROOT, env=env, mode=mode,
+                    rows=[inputs[index] for index in valid_indices], work=work)
                 actual_iter = iter(runtime_rows)
                 actual = ["REF_ABORT_OR_TIMEOUT" if row == "REF_ABORT_OR_TIMEOUT"
                           else next(actual_iter) for row in expected]
-                differences, first, aborted = compare(mode, expected, actual,
-                                                      inputs)
-                totals[mode] += differences
+                compared, differences, first, aborted = compare(
+                    mode, expected, actual, inputs)
+                totals[mode]["compared"] += compared
+                totals[mode]["different"] += differences
                 reference_aborts[mode] += len(aborted)
                 if differences and first and len(first) == 4:
                     print(f"    seed={seed} row={first[0]} input={first[1]} ref={first[2]} lisp={first[3]}")
-        print(f"seed {seed}: grammar rows={args.rounds * 4}, schema rows={args.rounds}")
-    print(f"total differences: grammar={totals['grammar']} schema={totals['schema']}")
-    print(f"reference abort rows: grammar={reference_aborts['grammar']} "
-          f"schema={reference_aborts['schema']}")
-    if totals["grammar"] or totals["schema"] or any(reference_aborts.values()):
+                totals[mode]["aborted"] += len(aborted)
+                seed_counts = (compared, differences, len(aborted))
+                print(f"seed {seed} {mode}: compared={seed_counts[0]} "
+                      f"different={seed_counts[1]} reference-aborted={seed_counts[2]}")
+    print(f"total grammar: compared={totals['grammar']['compared']} "
+          f"different={totals['grammar']['different']} "
+          f"reference-aborted={totals['grammar']['aborted']}")
+    print(f"total schema: compared={totals['schema']['compared']} "
+          f"different={totals['schema']['different']} "
+          f"reference-aborted={totals['schema']['aborted']}")
+    if totals["grammar"]["different"] or totals["schema"]["different"] or any(reference_aborts.values()):
         return 1
     return 0
 

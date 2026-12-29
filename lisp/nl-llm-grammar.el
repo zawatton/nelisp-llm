@@ -587,20 +587,13 @@ ROOT selects the start rule and defaults to `root'."
                                      segments))
                           ranges)
                (not
-                (cl-every
-                 (lambda (segment)
-                   (let ((cursor (car segment)) (covered t))
-                     (while (and (<= cursor (cdr segment)) covered)
-                       (let ((furthest (1- cursor)))
-                         (dolist (range ranges)
-                           (when (and (<= (car range) cursor)
-                                      (>= (cdr range) cursor))
-                             (setq furthest (max furthest (cdr range)))))
-                         (if (< furthest cursor)
-                             (setq covered nil)
-                           (setq cursor (1+ furthest)))))
-                     covered))
-                 segments))))
+                (cl-some
+                 (lambda (range)
+                   (cl-some (lambda (segment)
+                              (and (<= (car range) (cdr segment))
+                                   (<= (car segment) (cdr range))))
+                            segments))
+                 ranges))))
             (_ nil)))))))
 
 (defun nl-llm-grammar--stack-accepts-char (grammar stack char)
