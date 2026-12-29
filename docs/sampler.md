@@ -23,8 +23,9 @@ The complete requested surface is not implemented yet. In particular, DRY
 needs vocabulary-aware sequence breakers; infill needs the model vocabulary's
 special token ids; reasoning budget behavior is from common sampling and has
 not been ported; and full chain construction/order semantics around logit bias,
-penalties, temperature, and sampling aliases need direct differential tests.
-The current options are not claimed to be equivalent for those cases. The
+temperature, and sampling aliases need direct differential tests. Penalties
+now execute at their configured filter position. The current options are not
+claimed to be equivalent for the remaining cases. The
 random differential run covers distribution seeds, not 1,000 random complete
 chains. Timing for the 150,000-logit top-k path has not yet been measured on
 both runtimes.

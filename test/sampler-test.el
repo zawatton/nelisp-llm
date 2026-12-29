@@ -34,6 +34,16 @@
                       (numberp (nl-llm-sampler-sample s [0.0 0.0 0.0])))
   (sampler-test-check "large top-k candidate order" (= (nl-llm-sampler-sample s (vconcat (make-vector 149998 0.0) [1.0 2.0])) 149999)))
 
+(let ((after (nl-llm-sampler-make '(:samplers "top-k; penalties" :top-k 1
+                                   :presence-penalty 2.0 :temperature 0 :seed 3)))
+      (before (nl-llm-sampler-make '(:samplers "penalties; top-k" :top-k 1
+                                    :presence-penalty 2.0 :temperature 0 :seed 3))))
+  (nl-llm-sampler-accept after 0)
+  (nl-llm-sampler-accept before 0)
+  (sampler-test-check "penalties follow configured chain position"
+                      (and (= (nl-llm-sampler-sample after [10.0 9.0]) 0)
+                           (= (nl-llm-sampler-sample before [10.0 9.0]) 1))))
+
 (let ((file (expand-file-name "fixtures/sampler-reference.tsv"
                               (file-name-directory (or load-file-name buffer-file-name default-directory)))))
   (with-temp-buffer
