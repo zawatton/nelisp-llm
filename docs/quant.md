@@ -157,17 +157,12 @@ that adapter.
   (0.0026 MiB/s), including startup and comparison. A 1,000-block run also
   passed: 41.94 s in Emacs (0.024 MiB/s) and 376.01 s in NeLisp
   (0.0027 MiB/s), including startup and comparison.
-- IQ4_XS encoding is ported from the b13726 shared-scale search and packed
-  layout. The 10-block shared-raw-f32 differential passes blocks 0 through 2,
-  then fails at seed 657520, block 3, byte 48 (got 33, expected 32) in packed
-  quantized values. The test also prints the first eight block bytes on mismatch.
-  This test is in `test/quant-encode-reference.py` under the `iq4_xs` type entry.
-- IQ4_NL now evaluates the 16 b13726 scale candidates and their weighted
-  least-squares scores, with binary32 rounding at each float operation. The
-  shared-raw-f32 differential still fails at seed 657520, block 1, byte 0
-  (got 32, expected 251). The first block matches; the search loop or its
-  binary32 arithmetic still differs on the second block. This failing case is
-  in `test/quant-encode-reference.py`.
+- IQ4_NL and IQ4_XS unweighted encoders pass the shared-raw-f32 differential.
+  The b13726 `from_float_ref` callbacks differ: IQ4_NL uses only the initial
+  scale trial, while IQ4_XS uses the 16-trial shared-scale search. The random
+  cross-type test passes all 110 seed/type pairs; eight additional seeds for
+  both IQ4 types also pass with varying block counts. Both weighted variants
+  pass their 48-case differential suite.
 - Q6_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. It currently fails at seed 7851, three blocks, sparse
@@ -193,9 +188,10 @@ that adapter.
   runtimes: six seeds, five row sizes, six value shapes, and five weight
   patterns. This pass followed the float32 arithmetic correction in the shared
   weighted fitting helper.
-- Encoders for remaining IQ1/IQ2/IQ3 kinds and other importance matrix paths remain open,
-  along with quantize tensor mixes, command-line overrides, and imatrix
-  parsing/merge/statistics.
+- Encoders for remaining IQ1/IQ2/IQ3 kinds and several importance-matrix paths
+  remain open, along with quantize tensor mixes and full command-line
+  execution. The legacy imatrix reader and legacy sum normalization are
+  implemented; GGUF imatrix loading, merge, and statistics handling remain open.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
