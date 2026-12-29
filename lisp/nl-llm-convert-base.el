@@ -8,6 +8,85 @@
 (require 'nl-llm-gguf)
 (require 'nl-llm-convert-tensor-data)
 
+(defun nl-llm-convert--python-space-p (character)
+  "Return non-nil when CHARACTER is whitespace for Python `str.isspace'."
+  (let ((category (get-char-code-property character 'general-category)))
+    (or (memq category '(Zs Zl Zp))
+        (and (>= character 9) (<= character 13))
+        (and (>= character 28) (<= character 32))
+        (= character #x85))))
+
+(defun nl-llm-convert--python-numeric-p (character)
+  "Return non-nil when CHARACTER belongs to a Python numeric category."
+  (memq (get-char-code-property character 'general-category) '(Nd Nl No)))
+
+(defun nl-llm-convert--unicode-decimal-text (text)
+  "Convert TEXT's Unicode decimal digits and allowed underscores to ASCII.
+Return nil when TEXT is not accepted by Python's decimal `int' parser."
+  (let* ((characters (string-to-list text)) (result nil) (previous-digit nil)
+         (pending-underscore nil) (valid t))
+    (dolist (character characters)
+      (let ((category (get-char-code-property character 'general-category))
+            (value (get-char-code-property character 'numeric-value)))
+        (cond
+         ((and (eq category 'Nd) (integerp value) (<= 0 value) (< value 10))
+          (when pending-underscore
+            (push ?_ result)
+            (setq pending-underscore nil))
+          (push (+ ?0 value) result)
+          (setq previous-digit t))
+         ((and (= character ?_) previous-digit (not pending-underscore))
+          (setq pending-underscore t previous-digit nil))
+         (t (setq valid nil)))))
+    (when (and valid previous-digit (not pending-underscore))
+      (apply #'string (nreverse result)))))
+
+(defun nl-llm-convert--python-int-text (text)
+  "Return ASCII decimal representation for Python `int(TEXT)', or nil."
+  (let* ((characters (string-to-list text))
+         (start 0) (end (length characters)) (sign ""))
+    (while (and (< start end) (nl-llm-convert--python-space-p
+                                (nth start characters)))
+      (setq start (1+ start)))
+    (while (and (> end start) (nl-llm-convert--python-space-p
+                                (nth (1- end) characters)))
+      (setq end (1- end)))
+    (when (and (< start end) (memq (nth start characters) '(?+ ?-)))
+      (setq sign (string (nth start characters)) start (1+ start)))
+    (let ((digits (nl-llm-convert--unicode-decimal-text
+                   (apply #'string (cl-subseq characters start end)))))
+      (when (and digits (> (length digits) 0)
+                 (not (string-prefix-p "_" digits))
+                 (not (string-suffix-p "_" digits))
+                 (not (string-match-p "__" digits)))
+        (concat sign (replace-regexp-in-string "_" "" digits t t))))))
+
+(defun nl-llm-convert--python-repr (text)
+  "Format TEXT like Python's repr for ordinary conversion errors."
+  (let* ((quote (if (and (string-match-p "'" text)
+                         (not (string-match-p "\\\"" text))) "\"" "'"))
+         (escaped
+          (mapconcat
+           (lambda (character)
+             (let ((category (get-char-code-property character 'general-category)))
+               (cond ((= character ?\\) "\\\\")
+                     ((= character (aref quote 0)) (concat "\\\\" quote))
+                     ((= character ?\t) "\\t")
+                     ((= character ?\n) "\\n")
+                     ((= character ?\r) "\\r")
+                     ((and (nl-llm-convert--python-space-p character)
+                           (/= character ?\s))
+                      (cond ((<= character #xff) (format "\\x%02x" character))
+                            ((<= character #xffff) (format "\\u%04x" character))
+                            (t (format "\\U%08x" character))))
+                     ((memq category '(Cc Cf Cs Co Cn))
+                      (cond ((<= character #xff) (format "\\x%02x" character))
+                            ((<= character #xffff) (format "\\u%04x" character))
+                            (t (format "\\U%08x" character))))
+                     (t (string character)))))
+           (string-to-list text) "")))
+    (concat quote escaped quote)))
+
 (defun nl-llm-convert-split-size-bytes (split-size)
   "Convert b13726 SPLIT-SIZE syntax to a byte count.
 
@@ -21,16 +100,20 @@ Decimal K, M, and G suffixes use powers of 1000, as in
          (multiplier (pcase suffix (?K 1000) (?M 1000000) (?G 1000000000)
                        (_ 1)))
          (digits (if (> multiplier 1) (substring split-size 0 -1) split-size))
-         (numeric (if (> multiplier 1)
-                      (string-match-p "\\`[-+]?[0-9]+[ \t\n\r]*\\'" digits)
-                    (string-match-p "\\`[0-9]+\\'" digits))))
-    (unless numeric
-      (if (> multiplier 1)
-          (error "invalid literal for int() with base 10: %s%s%s"
-                 (string 39) digits (string 39))
+         (numeric-only (and (> length 0)
+                            (cl-every #'nl-llm-convert--python-numeric-p
+                                      (string-to-list digits))))
+         (parsed (if (> multiplier 1)
+                     (nl-llm-convert--python-int-text digits)
+                   (and numeric-only
+                        (nl-llm-convert--python-int-text digits)))))
+    (unless parsed
+      (if (or (> multiplier 1) numeric-only)
+          (error "invalid literal for int() with base 10: %s"
+                 (nl-llm-convert--python-repr digits))
         (error "Invalid split size: %s, must be a number, optionally followed by K, M, or G"
                split-size)))
-    (let ((number (string-to-number digits)))
+    (let ((number (string-to-number parsed)))
       (when (< number 0)
         (error "Invalid split size: %s, must be positive" split-size))
       (* number multiplier))))

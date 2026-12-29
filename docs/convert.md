@@ -16,14 +16,15 @@ repository. The model registration inventory is generated separately in
 * b13726 tensor name mapping data and architecture/block lookup;
 * automatic output file type selection and tensor output type selection,
   including Q8_0 row-shape fallback.
-* `split_str_to_n_bytes`, including b13726's decimal K/M/G suffixes and
-  validation behavior.
+* `split_str_to_n_bytes`, including b13726's decimal K/M/G suffixes,
+  Unicode decimal digits, and validation behavior. The 71 hand cases are
+  compared in [`convert-split-hand-cases.md`](convert-split-hand-cases.md).
 
 The test generators in `test/convert-*-generate.py` extract or call the pinned
 reference implementation. `make test-convert` runs the Emacs Lisp comparisons.
 `make test-convert-nelisp` runs the same cases with NeLisp. Current generated
 sets include 3,936 automatic file type cases, 596 `prepare_tensors` dtype
-cases, 572 split-size cases (60 hand cases plus 512 seeded inputs), 1,738
+cases, 1,095 split-size cases (71 hand cases plus 1,024 seeded inputs), 1,738
 tensor-name lookups across 255 maps, 34 architecture cases, 1,348
 hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
 safetensors index cases.

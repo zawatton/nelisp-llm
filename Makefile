@@ -757,7 +757,7 @@ test-convert: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-data.el te
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-qtype-generate.py /tmp/convert-qtype-cases.json
 	CONVERT_QTYPE_CASES=/tmp/convert-qtype-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-qtype-test.el
 	python3 test/convert-split-generate.py /tmp/convert-split-cases.json
-	CONVERT_SPLIT_CASES=/tmp/convert-split-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-split-test.el
+	CONVERT_SPLIT_CASES=/tmp/convert-split-cases.json CONVERT_SPLIT_TABLE=docs/convert-split-hand-cases.md $(EMACS) -Q --batch -L lisp -l test/convert-split-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-data-generate.py --check
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-map-generate.py /tmp/convert-tensor-map-cases.json
 	CONVERT_TENSOR_MAP_CASES=/tmp/convert-tensor-map-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-tensor-map-test.el
@@ -779,7 +779,7 @@ test-convert-nelisp: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-dat
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-qtype-generate.py /tmp/convert-qtype-cases.json
 	CONVERT_QTYPE_CASES=/tmp/convert-qtype-cases.json $(NELISP) -L lisp --load test/convert-qtype-test.el
 	python3 test/convert-split-generate.py /tmp/convert-split-cases.json
-	CONVERT_SPLIT_CASES=/tmp/convert-split-cases.json $(NELISP) -L lisp --load test/convert-split-test.el
+	CONVERT_SPLIT_CASES=/tmp/convert-split-cases.json CONVERT_SPLIT_TABLE=docs/convert-split-hand-cases.md $(NELISP) -L lisp --load test/convert-split-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-data-generate.py --check
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-map-generate.py /tmp/convert-tensor-map-cases.json
 	CONVERT_TENSOR_MAP_CASES=/tmp/convert-tensor-map-cases.json $(NELISP) -L lisp --load test/convert-tensor-map-test.el

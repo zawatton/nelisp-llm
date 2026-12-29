@@ -24,7 +24,8 @@ hand = ["0", "1", "32", "999", "1000", "1K", "2K", "0K", "3M",
         "0.1G", "-2M", "+2M", " 4",
         "4 ", "4\n", "0x10", "1e3", "K1", "1T", "1B", "--", "00K",
         "000M", "000G", "999999999", "999999999K", "1K2", "1_M", "NaN",
-        "True", "None", "8T", "0M", "123G"]
+        "True", "None", "8T", "0M", "123G", "１２", "１２K", "١٢",
+        "١٢K", "²", "²K", "Ⅻ", " ٤K", "+٤_٠K", "4_2M", "_4G"]
 for value in hand:
     cases.append(("hand", value))
 for seed in range(64):
@@ -33,6 +34,10 @@ for seed in range(64):
     for _ in range(8):
         prefix = "".join(rng.choice("0123456789+-abc") for _ in range(rng.randrange(0, 12)))
         cases.append((f"seed-{seed}", prefix + rng.choice(suffixes)))
+    for _ in range(8):
+        alphabet = "０１２٣٤٥٦٧٨٩²Ⅻ\u00a0\u2003\t_+-abc"
+        prefix = "".join(rng.choice(alphabet) for _ in range(rng.randrange(0, 8)))
+        cases.append((f"unicode-seed-{seed}", prefix + rng.choice(suffixes)))
 
 out = []
 for source, value in cases:
