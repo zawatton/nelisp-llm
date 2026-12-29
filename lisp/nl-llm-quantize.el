@@ -5205,6 +5205,24 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
               ((and (> distance near1) (< distance near2)) (setq near2 distance)))))
     near2))
 
+(defun nl-llm-ggml--iq2-xxs-grid-error (xval waux start code packed scale)
+  "Return b13726 float32 distance and weighted error for an IQ2_XXS grid.
+XVAL and WAUX are group vectors, START selects an eight-value subgroup, and
+CODE/PACKED are the requested and candidate 2-bit grids."
+  (let ((distance 0) (error-sum 0.0))
+    (dotimes (j 8)
+      (let* ((i (+ start j))
+             (q (1+ (* 2 (logand 3 (ash packed (- (* j 2)))))))
+             (wanted (1+ (* 2 (logand 3 (ash code (- (* j 2)))))))
+             (delta (- q wanted))
+             (diff (nl-llm-ggml--round-f32
+                    (- (nl-llm-ggml--round-f32 (* scale q)) (aref xval i))))
+             (term (nl-llm-ggml--round-f32
+                    (* (nl-llm-ggml--round-f32 (* (aref waux i) diff)) diff))))
+        (setq distance (+ distance (* delta delta))
+              error-sum (nl-llm-ggml--round-f32 (+ error-sum term)))))
+    (vector distance error-sum)))
+
 (defun nl-llm-ggml--iq2-xxs-level (id value)
   "Return the clamped b13726 2-bit level for ID and VALUE in float32."
   (max 0 (min 2
@@ -5301,14 +5319,11 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
                                 (let ((best-d nil) (best-g 0)
                                       (near2 (nl-llm-ggml--iq2-xxs-neighbour-limit code grid-codes)))
                                   (dotimes (g0 256)
-                                    (let ((d2 0.0) (distance 0))
-                                      (dotimes (j 8)
-                                        (let* ((i (+ (* sub 8) j))
-                                               (q (1+ (* 2 (logand 3 (ash (aref grid-codes g0) (- (* j 2)))))))
-                                               (delta (- q (1+ (* 2 (logand 3 (ash code (- (* j 2))))))))
-                                               (diff (- (* candidate-scale q) (aref xval i))))
-                                          (setq distance (+ distance (* delta delta)))
-                                          (setq d2 (+ d2 (* (aref waux i) diff diff)))))
+                                    (let* ((metrics (nl-llm-ggml--iq2-xxs-grid-error
+                                                     xval waux (* sub 8) code
+                                                     (aref grid-codes g0) candidate-scale))
+                                           (distance (aref metrics 0))
+                                           (d2 (aref metrics 1)))
                                       (when (and (<= distance near2)
                                                  (or (null best-d) (< d2 best-d)))
                                         (setq best-d d2 best-g g0))))
@@ -5338,14 +5353,11 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
                                 (let ((best-d nil) (best-g 0)
                                       (near2 (nl-llm-ggml--iq2-xxs-neighbour-limit code grid-codes)))
                                   (dotimes (g0 256)
-                                    (let ((d2 0.0) (distance 0))
-                                      (dotimes (j 8)
-                                        (let* ((i (+ (* sub 8) j))
-                                               (q (1+ (* 2 (logand 3 (ash (aref grid-codes g0) (- (* j 2)))))))
-                                               (delta (- q (1+ (* 2 (logand 3 (ash code (- (* j 2))))))))
-                                               (diff (- (* scale q) (aref xval i))))
-                                          (setq distance (+ distance (* delta delta)))
-                                          (setq d2 (+ d2 (* (aref waux i) diff diff)))))
+                                    (let* ((metrics (nl-llm-ggml--iq2-xxs-grid-error
+                                                     xval waux (* sub 8) code
+                                                     (aref grid-codes g0) scale))
+                                           (distance (aref metrics 0))
+                                           (d2 (aref metrics 1)))
                                       (when (and (<= distance near2)
                                                  (or (null best-d) (< d2 best-d)))
                                         (setq best-d d2 best-g g0))))
