@@ -15,6 +15,7 @@ llama.cpp server compatibility.
 
 `tools/server.el` accepts `LLM_PORT`, `LLM_SOCKET_PATH`, `LLM_API_KEY`,
 `LLM_PATH_PREFIX`, `LLM_CORS_ORIGINS`, `LLM_CORS_CREDENTIALS`,
+`LLM_CORS_METHODS`, `LLM_CORS_HEADERS`,
 `LLM_CONNECTION_TIMEOUT`, `LLM_HOST`, `LLM_TOOLS_ENABLED`,
 `LLM_STATIC_DIRECTORY`, and `LLM_SLOT_SAVE_DIRECTORY`. The entry point loaded
 these settings on Emacs and NeLisp in a port-zero smoke check.
@@ -251,6 +252,7 @@ cases passed:
 - `unit/test_security.py::test_cors_options` (all nine preflight cases)
 - `unit/test_security.py::test_cors_origins_defaults_to_localhost` (tools and MCP proxy)
 - CORS, simple-request, same-origin navigation, and DNS-rebinding cases (36 passed)
+- Custom CORS methods, headers, origin, and credentials match the captured b13726 preflight fixture
 
 The remaining Python tests were not run. Generation, sampling, streaming,
 embeddings, tools, audio, model props, router, LoRA, metrics, real slot cache,

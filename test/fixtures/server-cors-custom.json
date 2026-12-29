@@ -1,0 +1,23 @@
+{
+  "method": "OPTIONS",
+  "path": "/v1/chat/completions",
+  "headers": {
+    "Origin": "https://allowed.example",
+    "Access-Control-Request-Method": "POST"
+  },
+  "server_options": {
+    "origins": "https://allowed.example",
+    "credentials": false,
+    "methods": "GET, PATCH, OPTIONS",
+    "allow_headers": "Authorization, X-Test"
+  },
+  "status": 200,
+  "body": "",
+  "response_headers": {
+    "Access-Control-Allow-Origin": "https://allowed.example",
+    "Access-Control-Allow-Credentials": "false",
+    "Access-Control-Allow-Methods": "GET, PATCH, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, X-Test",
+    "Content-Type": "text/html"
+  }
+}
