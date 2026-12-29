@@ -516,7 +516,7 @@ Preserve an omitted tools field as undefined, as the reference does."
      (nl-llm-jinja-compile template)
      `(("cases" . ,nl-llm-chat-random-shape-cases)))
     (with-temp-buffer
-      (insert-file-contents-literally expected-file)
+      (insert-file-contents expected-file)
       (buffer-string)))))
 
 (let* ((root (file-name-directory
