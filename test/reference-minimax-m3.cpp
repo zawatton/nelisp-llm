@@ -28,6 +28,10 @@ int main() {
         auto special_invoke = p.tool(
             p.tool_open(p.literal(ns + "<invoke name=\"") +
                 p.tool_name(p.literal("special_function")) + p.literal("\">")) + p.space() + number_arg +
+            p.optional(p.space() + p.tool_arg(
+                p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("name")) + p.literal(">")) +
+                p.tool_arg_string_value(p.until(ns + "</name>")) +
+                p.tool_arg_close(p.literal(ns + "</name>")))) +
             p.space() + p.tool_close(p.literal(ns + "</invoke>")));
         auto empty_invoke = p.tool(
             p.tool_open(p.literal(ns + "<invoke name=\"") +
@@ -69,6 +73,13 @@ int main() {
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"special_function\">"
         "]<]minimax[>[<arg1>1]<]minimax[>[</arg1>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Multi-arg call</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"special_function\">"
+        "]<]minimax[>[<arg1>42]<]minimax[>[</arg1>"
+        "]<]minimax[>[<name>foo bar]<]minimax[>[</name>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
         "<mm:think>Test decimal</mm:think>"
