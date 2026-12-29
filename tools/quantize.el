@@ -426,6 +426,33 @@ attention and FFN-down rules."
     (if (= expert-count 8) 'q5_K 'iq3_s))
    (t 'iq3_xxs)))
 
+(defun nl-llm-quantize-iq3-s-m-adjustment
+    (ftype category gqa-count expert-count &optional falcon model-70b)
+  "Return b13726 IQ3_S or IQ3_M adjustment for CATEGORY.
+FTYPE is `iq3_s' or `iq3_m'. GQA-COUNT, EXPERT-COUNT, FALCON, and MODEL-70B
+control the source's category and architecture upgrades."
+  (unless (and (memq ftype '(iq3_s iq3_m))
+               (memq category nl-llm-quantize--tensor-categories)
+               (integerp gqa-count) (>= gqa-count 0)
+               (integerp expert-count) (>= expert-count 0))
+    (error "Invalid IQ3_S/IQ3_M adjustment arguments"))
+  (let ((type
+         (cond
+          ((nl-llm-quantize-attention-v-category-p category)
+           (if (or (eq ftype 'iq3_m) (>= gqa-count 4)) 'q4_K 'iq3_s))
+          ((and (eq ftype 'iq3_m) (eq category 'attention_output))
+           (if (and (not falcon) (= expert-count 8)) 'q5_K
+             (if falcon 'iq3_s 'q4_K)))
+          ((and (eq ftype 'iq3_s) (eq category 'attention_output)
+                (not falcon) (= expert-count 8)) 'q5_K)
+          ((and (eq ftype 'iq3_m) (eq category 'attention_qkv)) 'q4_K)
+          (t 'iq3_s))))
+    (cond
+     ((and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8)) 'q8_0)
+     ((and (nl-llm-quantize-attention-v-category-p category) model-70b
+           (memq type '(q3_K q4_K))) 'q5_K)
+     (t type))))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
