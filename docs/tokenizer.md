@@ -67,10 +67,12 @@ dedicated callbacks beyond GPT-2, default, Falcon, Qwen2/Qwen3.5, and
 llama3-no-contractions. The 63-row edge table below is the GPT-2 reference
 table; it does not claim coverage of every pre-type.
 
-The SPM score-queue path is implemented and tested against the shared 127-case
-broad corpus using `ggml-vocab-llama-spm.gguf`; 15 vectors differ, as listed
-below. Eight reference-generated special-token cases verify default BOS and
-SEP handling and the SPM EOG default.
+The SPM score-queue path follows b13726's pair queue and direct-token/byte
+resegmentation, including low-score newline merges. Its private GGUF test
+reader uses `utf-8-unix` so CR bytes in vocabulary pieces are preserved. The
+shared 127-case corpus matches exactly against `ggml-vocab-llama-spm.gguf`.
+Eight reference-generated special-token cases verify default BOS and SEP
+handling and the SPM EOG default.
 
 The fixed model matrix runs 694 inputs from all 15 available vocab `.inp`/`.out`
 pairs. The fixture generator re-runs each input through b13726
@@ -127,24 +129,16 @@ still differs on `random-00-0`, `random-00-16`, and `random-00-32` by an extra
 unknown token ID.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
-the GPT-2 vocabulary took 1.22 seconds in GNU Emacs 31.1 and 1.49 seconds in
-NeLisp. These are single-run measurements. The current fixture set totals
+the GPT-2 vocabulary took 9.23 seconds in GNU Emacs 31.1 and 7.21 seconds in
+NeLisp. These are single-run measurements and exceed the few-seconds target.
+The current fixture set totals
 284,165 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
 parity probes.
 
 The expanded GPT-2 corpus matches all 127 fixture inputs. The SPM tokenizer
-differs on 15 of the same 127 inputs. The test reports
-`random-4e454c495350-0000`, `random-4e454c495350-0006`,
-`random-00b13726-0000`, `random-00b13726-0006`,
-`random-00c0ffee-0000`, `random-00c0ffee-0006`,
-`random-5eed1234-0000`, `random-5eed1234-0006`,
-`random-0a11ce55-0000`, `random-0a11ce55-0006`,
-`random-31415926-0006`, `random-deadbeef-0000`,
-`random-deadbeef-0006`, `random-7f00c0de-0000`,
-`random-7f00c0de-0006`. These cover free-form Unicode/control mixtures,
-whitespace runs, combining marks, and contractions. `make test-tokenizer` and
-`make test-tokenizer-nelisp` currently exit nonzero on the SPM parity check.
+also matches all 127 inputs, including CR, LF, and CRLF cases from the seeded
+control-character shapes.
 
 For the required larger random probe, the generator accepts a fourth argument
 for the random case count. I ran 1,000 cases across the eight seeds listed in

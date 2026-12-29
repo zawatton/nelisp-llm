@@ -16,7 +16,7 @@
 
 (defun llm-tok--gguf-string (raw at)
   (let* ((n (llm-tok--u raw at 8)) (start (+ at 8)))
-    (cons (decode-coding-string (substring raw start (+ start n)) 'utf-8 t)
+    (cons (decode-coding-string (substring raw start (+ start n)) 'utf-8-unix t)
           (+ start n))))
 
 (defun llm-tok--f32 (bits)
