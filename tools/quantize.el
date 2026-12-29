@@ -222,6 +222,17 @@ For models with multiple experts, parse the `blk.N.' prefix; decision head
         (cons (string-to-number (match-string 1 tensor-name)) layer-count))
        (t (error "Failed to determine layer for tensor %s" tensor-name))))))
 
+(defun nl-llm-quantize-unused-kv-p (tensor-name unused-from)
+  "Return whether TENSOR-NAME is an unused K/V tensor at or after UNUSED-FROM.
+This matches b13726 `tensor_name_match_unused_kv' exactly."
+  (unless (and (stringp tensor-name) (integerp unused-from))
+    (error "Invalid unused K/V arguments"))
+  (and (>= unused-from 0)
+       (let ((case-fold-search nil))
+         (and (string-match
+               "\\`blk\\.\\([0-9]+\\)\\.attn_[kv]\\.weight\\'" tensor-name)
+              (>= (string-to-number (match-string 1 tensor-name)) unused-from)))))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
