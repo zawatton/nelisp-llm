@@ -376,6 +376,15 @@
                             (car body-result))
                       nodes)
                 (setq index (1+ (nth 1 body-result))))))
+           ((equal tag "filter")
+            (let* ((filter-source (string-trim (substring (cdr token) (length "filter"))))
+                   (filter-spec (nl-llm-jinja--parse-filter filter-source))
+                   (body-result (nl-llm-jinja--parse-sequence
+                                 tokens (1+ index) '("endfilter"))))
+              (unless (equal (nth 2 body-result) "endfilter")
+                (error "Jinja filter block has no endfilter"))
+              (push (list 'filter-block filter-spec (car body-result)) nodes)
+              (setq index (1+ (nth 1 body-result)))) )
            ((equal tag "macro")
             (unless (string-match
                      "\\`macro[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))[[:space:]]*\\'"
@@ -1582,6 +1591,13 @@
         (nl-llm-jinja--render-nodes
          (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 1 node) vars))
              (nth 2 node) (nth 3 node)) vars))
+       ('filter-block
+        (let* ((spec (nth 1 node))
+               (arguments (nl-llm-jinja--eval-call-arguments
+                           (cadr spec) vars))
+               (body (nl-llm-jinja--render-nodes (nth 2 node) vars)))
+          (nl-llm-jinja--string
+           (nl-llm-jinja--filter body (car spec) arguments))))
        ('macro
         (setq vars
               (nl-llm-jinja--bind
