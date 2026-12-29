@@ -162,6 +162,11 @@ that adapter.
   block 0 byte 0 is `got=36`, `want=248`, and the remaining block bytes also
   differ, confirming this is a fitting/search mismatch rather than a write
   confined to one packed field.
+- IQ1_M has its first exact case: an all-zero 256-value row produces the same
+  56 bytes as b13726, both without weights and with an all-one importance
+  vector. `test/quant-iq1-m-zero-reference.py` checks both modes on Emacs and
+  NeLisp from shared raw f32 input. Nonzero IQ1_M rows remain open; the current
+  Lisp encoder reports `IQ1_M nonzero encoding is not implemented yet`.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.

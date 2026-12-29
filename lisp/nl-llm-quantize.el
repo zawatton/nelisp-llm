@@ -2206,6 +2206,7 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
                             "iq2_xxs"
                             "iq2_xs"
                             "iq1_s"
+                            "iq1_m"
                             "iq2_s"
                             "mxfp4" "nvfp4" "tq1_0" "tq2_0" "ptq1_0"
                             "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
@@ -2272,6 +2273,9 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
     (when (string= name "iq2_s")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq2-s-reference floats imatrix)))
+    (when (string= name "iq1_m")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-iq1-m-zero-reference floats)))
     (when (string= name "iq4_xs")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq4-xs-reference floats imatrix)))
@@ -5995,6 +5999,15 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
                     (aset result offset l)
                   (aset result offset (logior (aref result offset) (ash l 4))))))))))
     (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-iq1-m-zero-reference (floats)
+  "Encode all-zero IQ1_M blocks, the exact zero-row b13726 case."
+  (let ((count (length floats)))
+    (unless (= (% count 256) 0)
+      (error "IQ1_M requires rows that are multiples of 256 values"))
+    (unless (cl-every (lambda (value) (< (abs value) 1.0e-15)) floats)
+      (error "IQ1_M nonzero encoding is not implemented yet"))
+    (make-string (* (/ count 256) 56) 0)))
 
 (provide 'nl-llm-quantize)
 
