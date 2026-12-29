@@ -22,6 +22,8 @@ extern size_t quantize_q4_1(const float * src, void * dst, int64_t nrow,
                             int64_t n_per_row, const float * quant_weights);
 extern size_t quantize_q5_0(const float * src, void * dst, int64_t nrow,
                             int64_t n_per_row, const float * quant_weights);
+extern size_t quantize_q5_1(const float * src, void * dst, int64_t nrow,
+                            int64_t n_per_row, const float * quant_weights);
 extern size_t quantize_q5_K(const float * src, void * dst, int64_t nrow,
                             int64_t n_per_row, const float * quant_weights);
 extern float ggml_fp16_to_fp32(uint16_t x);
@@ -51,23 +53,25 @@ int main(int argc, char **argv) {
     int q4_0_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q4_0;
     int q4_1_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q4_1;
     int q5_0_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q5_0;
+    int q5_1_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q5_1;
     int q3k_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q3_K;
     int q4k_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q4_K;
     int q5k_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q5_K;
     int q6k_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q6_K;
-    if (!traits || ((encode || encode_imatrix) ? (!traits->from_float_ref && !q8k_encode && !q2k_encode_imatrix && !q4_0_encode_imatrix && !q4_1_encode_imatrix && !q5_0_encode_imatrix && !q3k_encode_imatrix && !q4k_encode_imatrix && !q5k_encode_imatrix && !q6k_encode_imatrix) : (!traits->to_float && !q8k_decode && !q8_1_decode)) || n < 0 || n % traits->blck_size) return 3;
+    if (!traits || ((encode || encode_imatrix) ? (!traits->from_float_ref && !q8k_encode && !q2k_encode_imatrix && !q4_0_encode_imatrix && !q4_1_encode_imatrix && !q5_0_encode_imatrix && !q5_1_encode_imatrix && !q3k_encode_imatrix && !q4k_encode_imatrix && !q5k_encode_imatrix && !q6k_encode_imatrix) : (!traits->to_float && !q8k_decode && !q8_1_decode)) || n < 0 || n % traits->blck_size) return 3;
     size_t bytes = (size_t)(n / traits->blck_size) * traits->type_size;
     if (encode || encode_imatrix) {
         float *src = malloc((size_t)n * sizeof(float));
         void *dst = malloc(bytes ? bytes : 1);
         if (!src || !dst || fread(src, sizeof(float), (size_t)n, stdin) != (size_t)n) return 4;
-            if (q2k_encode_imatrix || q4_0_encode_imatrix || q4_1_encode_imatrix || q5_0_encode_imatrix || q3k_encode_imatrix || q4k_encode_imatrix || q5k_encode_imatrix || q6k_encode_imatrix) {
+            if (q2k_encode_imatrix || q4_0_encode_imatrix || q4_1_encode_imatrix || q5_0_encode_imatrix || q5_1_encode_imatrix || q3k_encode_imatrix || q4k_encode_imatrix || q5k_encode_imatrix || q6k_encode_imatrix) {
             float *weights = malloc((size_t)n * sizeof(float));
             if (!weights || fread(weights, sizeof(float), (size_t)n, stdin) != (size_t)n) return 4;
             if (q2k_encode_imatrix) quantize_q2_K(src, dst, 1, n, weights);
             else if (q4_0_encode_imatrix) quantize_q4_0(src, dst, 1, n, weights);
             else if (q4_1_encode_imatrix) quantize_q4_1(src, dst, 1, n, weights);
             else if (q5_0_encode_imatrix) quantize_q5_0(src, dst, 1, n, weights);
+            else if (q5_1_encode_imatrix) quantize_q5_1(src, dst, 1, n, weights);
             else if (q3k_encode_imatrix) quantize_q3_K(src, dst, 1, n, weights);
             else if (q4k_encode_imatrix) quantize_q4_K(src, dst, 1, n, weights);
             else if (q5k_encode_imatrix) quantize_q5_K(src, dst, 1, n, weights);
