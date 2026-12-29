@@ -147,7 +147,7 @@ than writing expected output by hand.
 | 97 | DeepSeek V3.2 forced-open thinking, content and DSML blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments; every-prefix deltas match |
 | 98 | DeepSeek V4 DSML `tool_calls`, content, reasoning and parallel invokes (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder plus the non-thinking content path compare content, reasoning and typed arguments |
 | 99 | DeepSeek V4.1 leading-space `calls`/`invoke`/`parameter` tags (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments |
-| 100 | Gemma 4 `<|channel>thought` and `<|tool_call>` dictionary syntax (`common/parsers/gemma4.cpp`) | Partial | Three b13726 PEG-builder cases compare thought, strings, numbers, nested dictionaries, arrays, booleans, null and quoted keys. Declared schema filtering, required/none choice, parallel calls and every-prefix deltas remain unverified |
+| 100 | Gemma 4 `<|channel>thought` and `<|tool_call>` dictionary syntax (`common/parsers/gemma4.cpp`) | Partial | 1,004 b13726 PEG-builder cases compare thought, strings, numbers, nested dictionaries, arrays, booleans, null, quoted keys and parallel calls. Random seeds: 1337, 2025, 1592594996, 3237998097. Nested argument JSON deltas pass every-prefix comparison. The content/reasoning prefix test fails because partial control markers leak as content before later reclassification; schema filtering and required/none choice also remain unverified |
 | 101 | Functionary v3.2 `>>>recipient` content and JSON tool output (`test-chat.cpp`) | Pass | Two fixture cases are emitted by a b13726 PEG builder and compare normal content plus a schema constrained `special_function` call; invalid recipients, required/none choices, continuation, parallel calls, lazy trigger and every-prefix deltas remain untested |
 | 102 | Olala analysis/final channels and `<toolcalls>` JSON arguments (`common/parsers/olala.cpp`) | Pass | Two b13726 PEG-builder outputs compare reasoning, final content and a call with its reference ID and argument JSON; tool choices and prefix deltas remain untested |
 | 103 | LLM-jp Harmony spaces after special tokens and recipient calls (`common/parsers/llm-jp-harmony.cpp`) | Pass | Two outputs from a b13726 builder compare reasoning, final content and a schema-bound role-header call; channel-header calls, parallel messages and prefix deltas remain untested |
@@ -212,7 +212,7 @@ scan the vocabulary. It does not measure family grammar construction or a
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 165 checks.
+check fails against stale bytecode. The source run then passes all 167 checks.
 
 ## Hooks wanted
 
@@ -226,4 +226,3 @@ scanning lazy generation still needs duplicate starts mapped to different rest
 rules. Multiple token-bearing rules, token sequences, and token-plus-literal
 suffixes are checked against b13726 fixtures.
 Lookahead GBNF remains outside the current serializer.
-Gemma 4 remains open pending a b13726 builder fixture. Current local checks cover only one scalar dictionary call and a thought channel; the listed nested/quoted, schema, choice, parallel and prefix cases are the failing coverage gap, not claimed passes.

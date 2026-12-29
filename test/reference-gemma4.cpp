@@ -3,7 +3,9 @@
 #include "chat-peg-parser.h"
 #include <iomanip>
 #include <iostream>
+#include <random>
 #include <string>
+#include <vector>
 
 namespace {
 using gemma4 = common_chat_peg_gemma4_mapper;
@@ -49,17 +51,44 @@ int main() {
         auto tool = p.tool(p.tool_open(p.tool_name(p.literal("get_time")) + p.peek(p.literal("{"))) +
                            p.tool_args(p.ref("gemma4-dict")) + p.tool_close(p.token("<tool_call|>")));
         auto call = tool_start + p.literal("call:") + tool;
+        auto calls = call + p.zero_or_more(call);
         auto thought = p.optional(p.literal("<|channel>thought") +
             p.reasoning(p.until_one_of({"<channel|>", "<|tool_call>"})) +
             p.optional(p.literal("<channel|>")));
         auto content = p.optional(p.content(p.until("<|tool_call>")));
-        return thought + content + p.optional(call) + p.end();
+        return thought + content + p.optional(calls) + p.end();
     });
-    const std::string inputs[] = {
+    std::vector<std::string> inputs = {
         "<|channel>thoughtThinking<channel|>answer",
         "<|channel>thoughtThinking<|tool_call>call:get_time{city:<|\"|>London<|\"|>, n:2}<tool_call|>",
         "<|tool_call>call:get_time{nested:{\"x\":[1,true,null]}, 'city':<|\"|>Tokyo<|\"|>}<tool_call|>",
+        "<|tool_call>call:get_time{n:1}<tool_call|><|tool_call>call:get_time{n:2}<tool_call|>",
     };
+    const uint32_t seeds[] = { 0x00000539, 0x000007e9, 0x5eed1234, 0xc0ffee11 };
+    std::cerr << "Gemma 4 random seeds: 1337,2025,1592594996,3237998097\n";
+    for (uint32_t seed : seeds) {
+        std::mt19937 rng(seed);
+        for (int i = 0; i < 250; ++i) {
+            const int shape = (int)(rng() % 6);
+            const int n = (int)(rng() % 10000);
+            const std::string token_string = "<|\"|>s" + std::to_string(n) + "<|\"|>";
+            const std::string scalar = shape % 3 == 0 ? std::to_string(n) :
+                                       shape % 3 == 1 ? (rng() % 2 ? "true" : "false") : "null";
+            const std::string value = shape == 0 ? scalar :
+                shape == 1 ? token_string :
+                shape == 2 ? "[" + std::to_string(n) + ",true,null]" :
+                shape == 3 ? "{child:" + scalar + ",arr:[1,2]}" :
+                shape == 4 ? "{'quoted':" + token_string + ",nested:{x:" + std::to_string(n) + "}}" :
+                             "[" + token_string + ",{x:false}]";
+            const std::string key = shape % 4 == 0 ? "'k" + std::to_string(i) + "'" :
+                                    shape % 4 == 1 ? "\"k" + std::to_string(i) + "\"" :
+                                    shape % 4 == 2 ? "k" + std::to_string(i) :
+                                                     "<|\"|>k" + std::to_string(i) + "<|\"|>";
+            const std::string body = "call:get_time{" + key + ":" + value + "}";
+            const std::string prefix = rng() % 2 ? "<|channel>thoughtr" + std::to_string(n) : "";
+            inputs.push_back(prefix + "<|tool_call>" + body + "<tool_call|>");
+        }
+    }
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
         auto result = parser.parse(context);
