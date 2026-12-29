@@ -651,6 +651,41 @@
     result)
   "The b13726 IQ2_XS grid.")
 
+(defconst nl-llm-ggml--iq3-xxs-grid-hex
+  (concat
+   "0404040414040404240404040c0c04041c0c04043e0c040404140404141404040c1c0404142404041c3e04042c3e0404"
+   "0c040c041c040c04040c0c04140c0c040c140c042c140c04041c0c04141c0c040c240c04242c0c04043e0c0404041404"
+   "14041404240414040c0c140404141404141414040c1c14041c1c14043e1c14040c2c14043e2c14042c3e14040c041c04"
+   "3e041c04040c1c04140c1c042c141c04043e1c041c0c24043e1c2404242424043e2c24041c3e24042c3e24040c042c04"
+   "3e042c04141c2c04142c2c042c1c340424343404040c3e04240c3e04340c3e041c243e040c343e040c04040c1c04040c"
+   "040c040c140c040c0c14040c1c14040c041c040c141c040c241c040c3e24040c042c040c04040c0c14040c0c0c0c0c0c"
+   "04140c0c14140c0c0c04140c1c04140c040c140c140c140c0c14140c041c140c143e140c04041c0c14041c0c04141c0c"
+   "0c1c1c0c34241c0c34341c0c0c04240c2c04240c042c240c04142c0c24142c0c34242c0c0c3e2c0c2c04340c14143e0c"
+   "04243e0c04040414140404140c0c04141c0c04140414041414140414341404140c1c0414142404140c040c141c040c14"
+   "2c040c14040c0c14140c0c140c140c14041c0c141c340c143e340c14043e0c1404041414140414140c0c14143e0c1414"
+   "04141414141414143e1c1414042414142c2c14140c041c14040c1c14240c1c14043e1c14243e1c142c1c24141c2c2414"
+   "1c042c143e142c140c242c14243e2c140c043e141c043e14340c3e142c243e140c04041c040c041c140c041c0c14041c"
+   "1c14041c042c041c2c34041c143e041c04040c1c14040c1c04140c1c0c1c0c1c24240c1c34240c1c0c04141c1c04141c"
+   "040c141c2c14141c142c141c143e141c0c0c1c1c1c1c1c1c041c241c3e24241c143e241c04042c1c34042c1c14142c1c"
+   "2c2c2c1c240c341c341c341c1c34341c1c1c3e1c04343e1c240404243e0c04242c1c04243e1c04241c2c04243e2c0424"
+   "243e0c24041414243e1c14240424142404341424343414243e041c242c241c24240424240c2c2424243424242c142c24"
+   "1c242c24043e2c242c043e24040c3e24140c3e24041c3e24140c042c0c24042c043e042c04040c2c34040c2c34140c2c"
+   "2c2c0c2c240c142c141c142c143e142c14041c2c1c2c1c2c040c242c1c14242c3e14242c143e242c14042c2c0c1c2c2c"
+   "042c342c24143e2c14243e2c241404342424043434240434243404340c140c340c340c343e0c143424341434041c1c34"
+   "341c1c34242424342c042c34142c2c341c1c34341c043e340c143e341c04043e2c04043e3e04043e040c043e141c043e"
+   "142c043e34140c3e04240c3e140c143e2c24143e142c143e04041c3e2c0c1c3e1c1c1c3e04341c3e0c14243e0c24243e"
+   "04042c3e14042c3e24142c3e041c343e"
+   )
+  "The b13726 IQ3_XXS grid as hexadecimal bytes.")
+
+(defconst nl-llm-ggml--iq3-xxs-grid
+  (let* ((hex nl-llm-ggml--iq3-xxs-grid-hex)
+         (result (make-vector (/ (length hex) 2) 0)))
+    (dotimes (i (length result))
+      (aset result i (string-to-number (substring hex (* i 2) (+ (* i 2) 2)) 16)))
+    result)
+  "The b13726 IQ3_XXS grid.")
+
 (defun nl-llm-ggml--get-scale-min-k4 (string offset group)
   "Return the scale and minimum bytes for K4 GROUP in STRING at OFFSET."
   (if (< group 4)
@@ -676,7 +711,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                       ((string= name "f8_e4m3") 1)
                       ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                                       "q5_0" "q5_1" "q8_0" "q8_1" "mxfp4" "nvfp4"
-                                      "tq1_0" "tq2_0" "ptq1_0" "iq1_s" "iq2_xxs" "iq2_xs" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K"
+                                      "tq1_0" "tq2_0" "ptq1_0" "iq1_s" "iq2_xxs" "iq2_xs" "iq3_xxs" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K"
                                       "q6_K" "q4_K" "q5_K")) nil)
                       (t (error "Decoder not implemented for GGML type %s" name))))
          (required (if width (* n width)
@@ -872,6 +907,28 @@ Decodes implemented scalar and block GGML types to a float vector."
                             (aset result (+ base (* ib 32) (* lane 8) j)
                                   (nl-llm-ggml--round-f32
                                    (* (nl-llm-ggml--round-f32 (* db grid-value)) sign))))))))))
+               ((string= name "iq3_xxs")
+                (dotimes (ib 8)
+                  (let* ((aux (nl-llm-ggml--read-u32le
+                               string (+ offset 66 (* ib 4))))
+                         (db (nl-llm-ggml--round-f32
+                              (* (nl-llm-ggml--round-f32
+                                  (* d (+ 0.5 (ash aux -28)))) 0.5))))
+                    (dotimes (lane 4)
+                      (let* ((signs (aref nl-llm-ggml--iq2-xs-signs
+                                         (logand (ash aux (- (* 7 lane))) 127)))
+                             (grid1 (aref string (+ qoff (* ib 8) (* lane 2))))
+                             (grid2 (aref string (+ qoff (* ib 8) (* lane 2) 1))))
+                        (dotimes (j 8)
+                          (let* ((grid (aref nl-llm-ggml--iq3-xxs-grid
+                                           (+ (* (if (< j 4) grid1 grid2) 4)
+                                              (% j 4))))
+                                 (sign (if (/= 0 (logand signs
+                                                       (aref nl-llm-ggml--iq2-xs-mask j)))
+                                           -1.0 1.0)))
+                            (aset result (+ base (* ib 32) (* lane 8) j)
+                                  (nl-llm-ggml--round-f32
+                                   (* (nl-llm-ggml--round-f32 (* db grid)) sign))))))))))
                ((string= name "iq2_xs")
                 (dotimes (ib 8)
                   (let ((scale-byte (aref string (+ offset 66 ib))))
@@ -1061,7 +1118,7 @@ Decodes implemented scalar and block GGML types to a float vector."
         (encode-coding-string result 'binary)))
      ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                      "q5_0" "q5_1" "q8_0" "q8_1" "mxfp4" "nvfp4"
-                     "tq1_0" "tq2_0" "ptq1_0" "iq1_s" "iq2_xxs" "iq2_xs" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K" "q6_K"
+                     "tq1_0" "tq2_0" "ptq1_0" "iq1_s" "iq2_xxs" "iq2_xs" "iq3_xxs" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K" "q6_K"
                      "q4_K" "q5_K"))
       (nl-llm-ggml--vector-to-f32-string
        (nl-llm-ggml-decode type string n)))

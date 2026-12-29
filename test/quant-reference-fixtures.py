@@ -41,6 +41,7 @@ for name, type_id, words in (
     ("iq1_s", 19, bytes.fromhex("003c") + bytes(range(32)) + bytes(sum(([(((ib + 1) << 12) | ((ib & 1) << 15) | ((ib * 7 & 7)) | (((ib + 1) & 7) << 3) | (((ib + 2) & 7) << 6) | (((ib + 3) & 7) << 9)) & 255, (((ib + 1) << 12) | ((ib & 1) << 15) | ((ib * 7 & 7)) | (((ib + 1) & 7) << 3) | (((ib + 2) & 7) << 6) | (((ib + 3) & 7) << 9)) >> 8] for ib in range(8)), []))),
     ("iq2_xxs", 16, bytes.fromhex("003c") + bytes(range(64))),
     ("iq2_xs", 17, bytes.fromhex("003c") + bytes(range(64)) + bytes(range(8))),
+    ("iq3_xxs", 18, bytes.fromhex("003c") + bytes(range(96))),
     ("q2_K", 10, bytes(range(16)) + bytes(range(64)) + bytes.fromhex("003c0038")),
     ("q3_K", 11, bytes(range(108)) + bytes.fromhex("003c")),
     ("iq4_xs", 23, bytes.fromhex("003c7856") + bytes(range(132))),
@@ -51,7 +52,7 @@ for name, type_id, words in (
     (outdir / f"{name}.input").write_bytes(words)
     count = {"q1_0": 128, "q2_0": 64, "mxfp4": 32, "nvfp4": 64,
              "f8_e4m3": 7, "tq1_0": 256, "tq2_0": 256, "ptq1_0": 128,
-             "iq4_nl": 32, "iq1_s": 256, "iq2_xxs": 256, "iq2_xs": 256, "iq4_xs": 256, "q8_K": 256, "q2_K": 256, "q3_K": 256, "q6_K": 256,
+             "iq4_nl": 32, "iq1_s": 256, "iq2_xxs": 256, "iq2_xs": 256, "iq3_xxs": 256, "iq4_xs": 256, "q8_K": 256, "q2_K": 256, "q3_K": 256, "q6_K": 256,
              "q4_K": 256, "q5_K": 256}.get(
         name, 32 if name.startswith(("q4_", "q5_", "q8_")) else 4)
     expected = subprocess.run([str(helper), str(type_id), str(count)], input=words,

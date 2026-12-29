@@ -109,6 +109,11 @@
         (expected (nl-llm-quant-test--fixture "iq2_xxs" "f32")))
     (should (equal (nl-llm-ggml-decode-to-f32-string 'iq2_xxs input 256) expected))))
 
+(ert-deftest nl-llm-ggml-decode-iq3-xxs-reference ()
+  (let ((input (nl-llm-quant-test--fixture "iq3_xxs" "input"))
+        (expected (nl-llm-quant-test--fixture "iq3_xxs" "f32")))
+    (should (equal (nl-llm-ggml-decode-to-f32-string 'iq3_xxs input 256) expected))))
+
 (ert-deftest nl-llm-ggml-decode-iq2-xs-reference ()
   (let ((input (nl-llm-quant-test--fixture "iq2_xs" "input"))
         (expected (nl-llm-quant-test--fixture "iq2_xs" "f32")))
