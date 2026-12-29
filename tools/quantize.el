@@ -85,7 +85,7 @@ follow the enum range accepted by b13726, including reserved enum slots."
   "Return the first override type matching TENSOR-NAME, or nil.
 OVERRIDES is the ordered list returned by the parse functions above."
   (unless (stringp tensor-name) (error "Tensor name must be a string"))
-  (let ((name (downcase tensor-name)))
+  (let ((name tensor-name) (case-fold-search nil))
     (cl-loop for (pattern . type) in overrides
              when (string-match-p pattern name)
              return type)))

@@ -50,6 +50,17 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-options-") as directory:
             f'(unless (condition-case nil '
             f'(progn (nl-llm-quantize-parse-target-exclude {json.dumps(value)}) nil) '
             f'(error t)) (error "target-exclude value {value} accepted"))')
+    forms.extend([
+        "(unless (eq (nl-llm-quantize-tensor-type-override "
+        "\"blk.0.attn_q.weight\" '((\"attn_q\" . q4_0) (\"weight\" . q5_0))) 'q4_0) "
+        "(error \"first tensor override did not win\"))",
+        "(unless (eq (nl-llm-quantize-tensor-type-override "
+        "\"blk.0.attn_q.weight\" '((\"weight\" . q5_0) (\"attn_q\" . q4_0))) 'q5_0) "
+        "(error \"ordered tensor override did not win\"))",
+        "(unless (null (nl-llm-quantize-tensor-type-override "
+        "\"Tensor.Name\" '((\"tensor\\\\.name\" . q4_0)))) "
+        "(error \"tensor name was unexpectedly case folded\"))",
+    ])
     quantize = LLAMA / "build/bin/llama-quantize"
     help_text = subprocess.run([str(quantize), "--help"], text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

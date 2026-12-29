@@ -476,15 +476,17 @@ splits at the first `=`, lowercases the tensor name, and delegates the type
 name parser; `parse_tensor_type_file` reads whitespace-separated assignments;
 `parse_target_exclude` additionally accepts decimal enum values and suppresses
 duplicates; `parse_target_scoring` accepts `auto`, `estimated`, and `measured`
-case-insensitively. The current differential test checks all 37 type names and
+case-insensitively. Override matching preserves tensor-name case and returns
+the first case-sensitive regex match, as `tensor_type_override_for` does. The
+current differential test checks all 37 type names and
 enum values reported by the b13726 adapter on both Emacs and NeLisp. This is
 parser coverage only: the command-line planner, tensor selection/mixes,
 imatrix file handling, and llama-quantize execution are still open.
 
 | Check | Result |
 | --- | --- |
-| b13726 type names, all 144 target-exclude ordinals, list order/dedup/error cases, and 40 ftype names/IDs, Emacs | pass |
-| b13726 type names, all 144 target-exclude ordinals, list order/dedup/error cases, and 40 ftype names/IDs, NeLisp | pass |
+| b13726 type names, all 144 target-exclude ordinals, list order/dedup/error cases, first regex override, and 40 ftype names/IDs, Emacs | pass |
+| b13726 type names, all 144 target-exclude ordinals, list order/dedup/error cases, first regex override, and 40 ftype names/IDs, NeLisp | pass |
 | Tensor assignment and file parsing against reference executable | not yet compared |
 | Quantization mix and tensor selection | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
