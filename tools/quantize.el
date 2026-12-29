@@ -359,6 +359,20 @@ source's category-specific upgrades."
         'q8_0
       type)))
 
+(defun nl-llm-quantize-q4-q5-0-imatrix-adjustment
+    (type category layer layer-count has-imatrix)
+  "Return b13726 Q4_0/Q5_0 FFN-down safeguard for TYPE.
+When HAS-IMATRIX is non-nil, the first eighth of FFN-down layers use Q4_1
+or Q5_1 respectively. Other tensors and later layers retain TYPE."
+  (unless (and (memq type '(q4_0 q5_0))
+               (memq category nl-llm-quantize--tensor-categories)
+               (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0))
+    (error "Invalid Q4_0/Q5_0 imatrix adjustment arguments"))
+  (if (and has-imatrix (eq category 'ffn_down) (< layer (/ layer-count 8)))
+      (if (eq type 'q4_0) 'q4_1 'q5_1)
+    type))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0

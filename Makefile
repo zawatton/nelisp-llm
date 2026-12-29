@@ -636,6 +636,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-k-m-layer-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-k-l-layer-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q2-k-layer-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-q5-0-imatrix-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-reference-fixtures.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile \
 	  lisp/nl-llm-ggml-types.el lisp/nl-llm-quantize.el tools/quantize.el
@@ -688,6 +689,7 @@ test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-k-m-layer-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q3-k-l-layer-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q2-k-layer-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-q5-0-imatrix-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-reference-fixtures.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile \
 	  lisp/nl-llm-ggml-types.el lisp/nl-llm-quantize.el tools/quantize.el
