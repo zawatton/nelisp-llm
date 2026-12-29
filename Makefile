@@ -638,6 +638,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q2-k-layer-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-iq2-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-raon1-mini-floor-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-attention-output-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-q5-0-imatrix-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xs-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xxs-mix-reference.py
@@ -697,6 +698,7 @@ test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q2-k-layer-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq1-iq2-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-raon1-mini-floor-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-attention-output-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-q4-q5-0-imatrix-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xs-mix-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-iq3-xxs-mix-reference.py

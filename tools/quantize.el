@@ -368,6 +368,30 @@ ARCHITECTURE defaults to `raon1_mini'."
           (setq candidate floor))))
     candidate))
 
+(defun nl-llm-quantize-attention-output-adjustment (type ftype falcon expert-count)
+  "Return b13726 attention-output adjustment for candidate TYPE.
+FTYPE is the original llama quantization mode; FALCON selects its architecture
+branch and EXPERT-COUNT controls the eight-expert override."
+  (unless (and (nl-llm-ggml-type type)
+               (or (symbolp ftype) (stringp ftype))
+               (integerp expert-count) (>= expert-count 0))
+    (error "Invalid attention-output adjustment arguments"))
+  (let ((mode (downcase (if (symbolp ftype) (symbol-name ftype) ftype))))
+    (cond
+     ((and (not falcon) (= expert-count 8)
+           (member mode '("q2_k" "iq3_xs" "iq3_xxs" "q3_k_s" "q3_k_m"
+                          "iq4_nl" "q4_k_s" "q4_k_m" "iq3_s" "iq3_m" "iq4_xs")))
+      'q5_K)
+     ((and (not falcon) (/= expert-count 8))
+      (cond ((string= mode "q2_k") 'q3_K)
+            ((string= mode "iq3_xxs") 'iq3_s)
+            ((string= mode "q3_k_m") 'q4_K)
+            ((string= mode "q3_k_l") 'q5_K)
+            ((string= mode "iq3_m") 'q4_K)
+            (t type)))
+     ((and falcon (string= mode "q3_k_l")) 'q4_K)
+     (t type))))
+
 (defun nl-llm-quantize-q3-k-m-layer-adjustment
     (category layer layer-count attention-index falcon expert-count &optional model-70b)
   "Return b13726 Q3_K_M adjustment for CATEGORY and model context.
