@@ -493,6 +493,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "f8_e4m3")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-f8-e4m3-reference floats)))
+    (when (string= name "mxfp4")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-mxfp4-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -911,6 +914,36 @@ Decodes implemented scalar and block GGML types to a float vector."
                     (setq encoded-exp 15 encoded-man 6))
                   (logior sign (ash encoded-exp 3) encoded-man))))))
         (aset result i encoded)))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-mxfp4-reference (floats)
+  "Encode FLOATS as MXFP4 blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 32) 17) 0))
+         (codes [0 1 2 3 4 6 8 12 0 -1 -2 -3 -4 -6 -8 -12]))
+    (unless (= (% count 32) 0)
+      (error "MXFP4 input length must be a multiple of 32"))
+    (dotimes (block (/ count 32))
+      (let ((src (* block 32)) (dst (* block 17)) (amax 0.0))
+        (dotimes (j 32) (setq amax (max amax (abs (aref floats (+ src j))))))
+        (let* ((bits (nl-llm-ggml--float-to-f32-bits amax))
+               (raw-exp (logand (ash bits -23) 255))
+               (exp (if (= raw-exp 0) -126 (- raw-exp 127)))
+               (e (if (= amax 0.0) 0 (+ exp 125)))
+               (scale-bits (if (< e 2) (ash #x00200000 e) (ash (1- e) 23)))
+               (scale (nl-llm-ggml--ieee-to-float scale-bits 8 23 127)))
+          (aset result dst e)
+          (dotimes (j 16)
+            (let ((q0 0) (q1 0) (best0 3.402823466e38) (best1 3.402823466e38))
+              (dotimes (q 16)
+                (let* ((candidate (nl-llm-ggml--ieee-to-float
+                                   (nl-llm-ggml--float-to-f32-bits
+                                    (* (aref codes q) scale)) 8 23 127))
+                       (err0 (abs (- candidate (aref floats (+ src j)))))
+                       (err1 (abs (- candidate (aref floats (+ src 16 j))))))
+                  (when (< err0 best0) (setq best0 err0 q0 q))
+                  (when (< err1 best1) (setq best1 err1 q1 q))))
+              (aset result (+ dst 1 j) (logior q0 (ash q1 4))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
