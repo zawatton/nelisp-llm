@@ -1557,7 +1557,57 @@ Return (VALUE . NEXT-OFFSET)."
 
 (defun nl-llm-quantize--gguf-get (metadata key)
   "Return KEY's value from parsed GGUF METADATA."
-  (cdr (assoc key metadata)))
+  (plist-get (cdr (assoc key metadata)) :value))
+
+(defun nl-llm-quantize--gguf-type (metadata key)
+  "Return KEY's GGUF metadata type, or nil when KEY is absent."
+  (let ((entry (assoc key metadata)))
+    (and entry (plist-get (cdr entry) :type))))
+
+(defun nl-llm-quantize--gguf-probes (metadata)
+  "Read and validate b13726 imatrix probe arrays in METADATA."
+  (let* ((arrays '(("imatrix.probe.tensors" . 8)
+                   ("imatrix.probe.types" . 8)
+                   ("imatrix.probe.dkl" . 12)
+                   ("imatrix.probe.dkl_se" . 12)
+                   ("imatrix.probe.tokens" . 4)))
+         (n-found (cl-count-if (lambda (entry) (assoc (car entry) metadata)) arrays))
+         (values nil) (n 0) (probes nil))
+    (when (> n-found 0)
+      (dolist (entry arrays)
+        (let* ((key (car entry)) (expected-type (cdr entry))
+               (value (nl-llm-quantize--gguf-get metadata key)))
+          (unless (and (= (or (nl-llm-quantize--gguf-type metadata key) -1) 9)
+                       (listp value)
+                       (= (or (plist-get value :array-type) -1) expected-type))
+            (error "Missing or wrongly typed GGUF probe array %s" key))
+          (when (= n 0)
+            (setq n (length (plist-get value :items))))
+          (unless (= (length (plist-get value :items)) n)
+            (error "Mismatched GGUF probe array length for %s" key))
+          (push (cons key (plist-get value :items)) values)))
+      (setq values (nreverse values))
+      (dotimes (i n)
+        (push (list :tensor (nth i (cdr (assoc "imatrix.probe.tensors" values)))
+                    :type (nth i (cdr (assoc "imatrix.probe.types" values)))
+                    :dkl (nth i (cdr (assoc "imatrix.probe.dkl" values)))
+                    :dkl-se (nth i (cdr (assoc "imatrix.probe.dkl_se" values)))
+                    :tokens (nth i (cdr (assoc "imatrix.probe.tokens" values)))) probes)))
+    (dolist (entry '(("imatrix.probe.chunk_size" . 4)
+                     ("imatrix.probe.chunk_count" . 4)
+                     ("imatrix.probe.dataset" . 8)))
+      (let ((key (car entry)))
+        (when (and (assoc key metadata)
+                   (/= (or (nl-llm-quantize--gguf-type metadata key) -1)
+                       (cdr entry)))
+          (error "Wrongly typed GGUF probe metadata %s" key))))
+    (list :probes (nreverse probes)
+          :chunk-size (or (nl-llm-quantize--gguf-get
+                           metadata "imatrix.probe.chunk_size") 0)
+          :chunk-count (or (nl-llm-quantize--gguf-get
+                            metadata "imatrix.probe.chunk_count") 0)
+          :dataset (or (nl-llm-quantize--gguf-get
+                        metadata "imatrix.probe.dataset") ""))))
 
 (defun nl-llm-quantize--gguf-f32-tensor (raw tensor-data-start tensor)
   "Return f32 values for parsed GGUF TENSOR in RAW."
@@ -1596,7 +1646,7 @@ Return :entries and imatrix metadata as in `common_imatrix_load'."
           (let* ((type (nl-llm-ggml--read-u32le raw type-offset))
                  (value-pair (nl-llm-quantize--gguf-metadata-value
                               raw (+ type-offset 4) type)))
-            (setq metadata (cons (cons key (car value-pair))
+            (setq metadata (cons (cons key (list :type type :value (car value-pair)))
                                  (assoc-delete-all key metadata))
                   offset (cdr value-pair)))))
       (dotimes (_ n-tensors)
@@ -1639,7 +1689,8 @@ Return :entries and imatrix metadata as in `common_imatrix_load'."
                           (plist-get schema-value :items)
                         '("sum_sq" "mean" "elements" "std_deviation" "skewness"
                           "kurtosis" "gain" "h_norm" "l2_dist" "cossim"
-                          "pearson" "covariance"))))
+                          "pearson" "covariance")))
+             (probe-info (nl-llm-quantize--gguf-probes metadata)))
         (dotimes (i (length tensors))
           (puthash (plist-get (nth i tensors) :name) (nth i tensors) by-name))
         (dotimes (i (length tensors))
@@ -1707,6 +1758,10 @@ Return :entries and imatrix metadata as in `common_imatrix_load'."
         (when (= (length entries) 0) (error "No data in GGUF imatrix %s" file))
         (list :format 'gguf :entries entries :datasets datasets :chunk-count count
               :chunk-size chunk-size :n-layer-nextn nextn :stats-schema schema
+              :probes (plist-get probe-info :probes)
+              :probe-chunk-size (plist-get probe-info :chunk-size)
+              :probe-chunk-count (plist-get probe-info :chunk-count)
+              :probe-dataset (plist-get probe-info :dataset)
               :has-metadata (and (assoc "imatrix.datasets" metadata)
                                  (assoc "imatrix.chunk_count" metadata)
                                  (assoc "imatrix.chunk_size" metadata))

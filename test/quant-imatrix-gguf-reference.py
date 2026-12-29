@@ -33,6 +33,10 @@ def kv_strings(key, values):
     return ggstr(key) + u32(9) + u32(8) + u64(len(values)) + b"".join(ggstr(x) for x in values)
 
 
+def kv_array(key, element_type, values, pack):
+    return ggstr(key) + u32(9) + u32(element_type) + u64(len(values)) + b"".join(pack(x) for x in values)
+
+
 def align(value, alignment):
     return (value + alignment - 1) // alignment * alignment
 
@@ -47,7 +51,15 @@ def make_gguf(path):
     metadata = b"".join((kv_u32("general.alignment", 32),
                         kv_u32("imatrix.chunk_count", 3),
                         kv_u32("imatrix.chunk_size", 64),
-                        kv_strings("imatrix.datasets", ["sample-a", "sample-b"])))
+                        kv_strings("imatrix.datasets", ["sample-a", "sample-b"]),
+                        kv_array("imatrix.probe.tensors", 8, ["blk.0.weight", "blk.1.weight"], ggstr),
+                        kv_array("imatrix.probe.types", 8, ["Q4_0", "Q8_0"], ggstr),
+                        kv_array("imatrix.probe.dkl", 12, [0.125, 0.25], lambda x: struct.pack("<d", x)),
+                        kv_array("imatrix.probe.dkl_se", 12, [0.01, 0.02], lambda x: struct.pack("<d", x)),
+                        kv_array("imatrix.probe.tokens", 4, [100, 200], u32),
+                        kv_u32("imatrix.probe.chunk_size", 128),
+                        kv_u32("imatrix.probe.chunk_count", 7),
+                        ggstr("imatrix.probe.dataset") + u32(8) + ggstr("probe-set")))
     # Tensor information length is independent of its offset values.
     info_size = sum(len(ggstr(name)) + 4 + 8 + 4 + 8 for name in values)
     header_size = 24 + len(metadata) + info_size
@@ -64,7 +76,7 @@ def make_gguf(path):
     tensors = bytearray()
     for name, row in values.items():
         tensors += ggstr(name) + u32(1) + u64(len(row)) + u32(0) + u64(offsets[name])
-    blob = bytearray(b"GGUF" + u32(3) + u64(len(values)) + u64(4) + metadata + tensors)
+    blob = bytearray(b"GGUF" + u32(3) + u64(len(values)) + u64(12) + metadata + tensors)
     blob += bytes(data_start - len(blob))
     for offset, data in payloads:
         blob += bytes(data_start + offset - len(blob))
@@ -85,6 +97,9 @@ int main(int argc, char ** argv) {
     std::cout << m.chunk_count << "\t" << m.chunk_size << "\t" << m.has_metadata
               << "\t" << m.datasets.size();
     for (const auto & d : m.datasets) std::cout << "\t" << d;
+    std::cout << "\t" << m.probes.size();
+    for (const auto & p : m.probes) std::cout << "\t" << p.tensor << "\t" << p.type << "\t" << p.dkl << "\t" << p.dkl_se << "\t" << p.tokens;
+    std::cout << "\t" << m.probe_chunk_size << "\t" << m.probe_chunk_count << "\t" << m.probe_dataset;
     std::cout << "\t" << m.stats_schema.size();
     for (const auto & v : m.stats_schema) std::cout << "\t" << v;
     std::cout << "\t" << e.counts.size();
@@ -118,6 +133,15 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
     pos = 4
     datasets = fields[pos:pos + ndatasets]
     pos += ndatasets
+    nprobes = int(fields[pos]); pos += 1
+    probes = []
+    for _ in range(nprobes):
+        probes.append((fields[pos], fields[pos + 1], float(fields[pos + 2]),
+                       float(fields[pos + 3]), int(fields[pos + 4])))
+        pos += 5
+    probe_chunk_size, probe_chunk_count = map(int, fields[pos:pos + 2])
+    probe_dataset = fields[pos + 2]
+    pos += 3
     nschema = int(fields[pos]); pos += 1
     schema = fields[pos:pos + nschema]; pos += nschema
     ncounts = int(fields[pos]); pos += 1
@@ -133,6 +157,11 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
                  for value in values]
         return "'(" + " ".join(items) + ")"
 
+    probe_forms = "'(" + " ".join(
+        "(:tensor %s :type %s :dkl %s :dkl-se %s :tokens %d)" %
+        (json.dumps(tensor), json.dumps(kind), repr(dkl), repr(dkl_se), tokens)
+        for tensor, kind, dkl, dkl_se, tokens in probes) + ")"
+
     form = f'''(let ((matrix (nl-llm-quantize-read-imatrix-gguf {json.dumps(str(gguf))})))
   (let* ((entry (cdr (assoc "blk.0.weight" (plist-get matrix :entries))))
          (bits (lambda (v) (mapcar #'nl-llm-ggml--float-to-f32-bits (append v nil)))))
@@ -140,6 +169,10 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
                  (= (plist-get matrix :chunk-size) {chunk_size})
                  (eq (not (null (plist-get matrix :has-metadata))) {'t' if has_metadata else 'nil'})
                  (equal (plist-get matrix :datasets) {lisp_list(datasets)})
+                 (equal (plist-get matrix :probes) {probe_forms})
+                 (= (plist-get matrix :probe-chunk-size) {probe_chunk_size})
+                 (= (plist-get matrix :probe-chunk-count) {probe_chunk_count})
+                 (equal (plist-get matrix :probe-dataset) {json.dumps(probe_dataset)})
                  (equal (plist-get matrix :stats-schema) {lisp_list(schema)})
                  (equal (append (plist-get entry :counts) nil) {lisp_list(counts)})
                  (equal (funcall bits (plist-get entry :sums)) {lisp_list(sums)})
