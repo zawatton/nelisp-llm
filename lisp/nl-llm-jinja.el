@@ -1196,6 +1196,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           name))))
   (when (and (equal name "join") (stringp value))
     (signal 'error (list "NotImplemented: String join builtin not implemented")))
+  (when (and (equal name "indent") (not (stringp value)))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'indent' for type %s%s"
+                          (nl-llm-jinja--value-type-name value)
+                          (if (and (eq value nl-llm-jinja--missing)
+                                   nl-llm-jinja--undefined-hint)
+                              (format " (hint: '%s')"
+                                      nl-llm-jinja--undefined-hint)
+                            "")))))
   (when (and (equal name "get")
              (not (or (hash-table-p value)
                       (and (consp value) (consp (car value))))))
