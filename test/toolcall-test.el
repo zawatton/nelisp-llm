@@ -1924,13 +1924,18 @@
       (nl-llm-toolcall-test-check "MiniMax required nonparallel grammar forces one invoke"
         (and (string-match-p (regexp-quote "minimax-invoke ws") grammar)
              (not (string-match-p (regexp-quote "minimax-invoke+") grammar)))))
-    (let ((minimax (nl-llm-toolcall-parser (concat "]<]minimax[>[<tool_call> <invoke name=")
-                                            '(:tools ((:name "get_time") (:name "get_weather")
-                                                      (:name "special_function")
-                                                      (:name "empty_args")
-                                                      (:name "magic_int")
-                                                      (:name "amount")
-                                                      (:name "toggle")))))
+    (let* ((union-schema
+            '(:type "object" :properties
+              (:label (:oneOf ((:type "string")
+                               (:type "object" :properties
+                                (:text (:type "string"))))))))
+           (minimax (nl-llm-toolcall-parser
+                     (concat "]<]minimax[>[<tool_call> <invoke name=")
+                     (list :tools
+                           (append '((:name "get_time") (:name "get_weather")
+                                     (:name "special_function") (:name "empty_args")
+                                     (:name "magic_int") (:name "amount") (:name "toggle"))
+                                   (list (list :name "union_args" :parameters union-schema))))))
           (mismatches 0) (count 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-minimax-m3.tsv")
@@ -1956,7 +1961,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
-       (and (= count 12) (= mismatches 0))))
+       (and (= count 13) (= mismatches 0))))
     (let* ((ns "]<]minimax[>[")
            (parser (nl-llm-toolcall-parser
                     (concat ns "<tool_call> <invoke name=")

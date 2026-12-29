@@ -443,10 +443,24 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq cursor (length text)))))
     (nreverse children)))
 
+(defun nl-llm-toolcall--minimax-may-be-string-p (schema)
+  "Return whether MiniMax schema NODE can accept a string value."
+  (let ((type (plist-get schema :type)))
+    (or (equal type "string")
+        (and (listp type) (member "string" type))
+        (and (plist-get schema :const) (stringp (plist-get schema :const)))
+        (cl-some #'stringp (plist-get schema :enum))
+        (cl-some #'nl-llm-toolcall--minimax-may-be-string-p
+                 (append (plist-get schema :anyOf) (plist-get schema :oneOf)))
+        (and (plist-get schema :allOf)
+             (cl-every #'nl-llm-toolcall--minimax-may-be-string-p
+                       (plist-get schema :allOf))))))
+
 (defun nl-llm-toolcall--minimax-value (text ns &optional schema)
   "Convert MiniMax M3 XML TEXT to a scalar, object, or repeated-item array."
   (let ((value (string-trim text)))
-    (let ((children (and (string-match-p (regexp-quote (concat ns "<")) value)
+    (let ((children (and (not (nl-llm-toolcall--minimax-may-be-string-p schema))
+                         (string-match-p (regexp-quote (concat ns "<")) value)
                          (nl-llm-toolcall--minimax-children value ns schema))))
       (cond (children
              (if (cl-every (lambda (child) (eq (car child) :item)) children)

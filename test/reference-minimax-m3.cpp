@@ -58,9 +58,17 @@ int main() {
         };
         auto decimal_invoke = make_scalar_invoke("amount", "orig", p.json_number());
         auto boolean_invoke = make_scalar_invoke("toggle", "enabled", p.json_bool());
+        auto union_string_arg = p.tool_arg(
+            p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("label")) + p.literal(">")) +
+            p.through(p.tool_arg_string_value(p.until(ns + "</label>")),
+                      p.tool_arg_close(p.literal(ns + "</label>"))));
+        auto union_string_invoke = p.tool(
+            p.tool_open(p.literal(ns + "<invoke name=\"") + p.tool_name(p.literal("union_args")) +
+                        p.literal("\">")) + p.space() + union_string_arg + p.space() +
+            p.tool_close(p.literal(ns + "</invoke>")));
         auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather"),
                                  special_invoke, empty_invoke, negative_invoke,
-                                 decimal_invoke, boolean_invoke });
+                                 decimal_invoke, boolean_invoke, union_string_invoke });
         auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke +
             p.zero_or_more(p.space() + invoke) + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
@@ -121,6 +129,14 @@ int main() {
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"get_time\">"
         "]<]minimax[>[<city>XYZCITY]<]minimax[>[</city>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Union string</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"union_args\">"
+        "]<]minimax[>[<label>"
+        "]<]minimax[>[<text>hi]<]minimax[>[</text>"
+        "]<]minimax[>[</label>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
         "<mm:think>Calling both</mm:think>"
