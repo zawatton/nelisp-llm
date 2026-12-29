@@ -2162,14 +2162,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (nl-llm-jinja--string
            (nl-llm-jinja--filter body (car spec) arguments))))
        ('macro
-        (let ((captured (if (hash-table-p vars)
-                            (copy-hash-table vars)
-                          vars)))
-          (setq vars
-                (nl-llm-jinja--bind
-                 vars (nth 1 node)
-                 (list 'nl-llm-jinja-macro (nth 2 node) (nth 3 node)
-                       captured))))
+        (setq vars
+              (nl-llm-jinja--bind
+               vars (nth 1 node)
+               (list 'nl-llm-jinja-macro (nth 2 node) (nth 3 node) vars)))
         "")
        ('break
         (unless (> nl-llm-jinja--loop-depth 0)

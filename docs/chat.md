@@ -36,7 +36,8 @@ b13726.
 The `+` operator follows b13726 string concatenation and array concatenation
 behavior, and `dictsort` is available as both a mapping method and a filter.
 Macro calls now keep keyword arguments distinct from positional mapping values,
-including `*` and `**` expansions.
+including `*` and `**` expansions. Macros share the active template context,
+so assignments made after a macro declaration remain visible inside the macro.
 Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.
