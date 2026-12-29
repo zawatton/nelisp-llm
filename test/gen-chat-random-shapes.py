@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
          7, 99, 65537, 1234567, 9876543, 0xBAD5EED, 0x5EED, 0xDEADBEEF]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "undefined")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "undefined")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 
@@ -51,6 +51,14 @@ def make_cases(seed):
         elif kind == "caller":
             cases.append({"kind": kind, "name": rng.choice(NAMES),
                           "suffix": rng.choice(["!", "?", "...", "-"])})
+        elif kind == "equality":
+            scalar = lambda: rng.choice([False, True, 0, 1, 2, -1, 0.0, 1.0, 1.5])
+            left = [scalar() for _ in range(rng.randint(0, 5))]
+            right = [scalar() for _ in range(rng.randint(0, 5))]
+            data = {key: scalar() for key in rng.sample(["a", "b", "c"], rng.randint(0, 3))}
+            other = {key: scalar() for key in rng.sample(["a", "b", "c"], rng.randint(0, 3))}
+            cases.append({"kind": kind, "left": left, "right": right,
+                          "data": data, "other": other})
         else:
             cases.append({"kind": kind})
     return cases
