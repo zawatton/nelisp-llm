@@ -76,6 +76,14 @@ mkdir -p test/fixtures
   --json test/chat-tools.json \
   --output test/fixtures/chat-tools.expected test/chat-tools.jinja \
   >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-tools-undefined.json \
+  --output test/fixtures/chat-tools-undefined.expected \
+  test/chat-tools-optional.jinja >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-tools-empty.json \
+  --output test/fixtures/chat-tools-empty.expected \
+  test/chat-tools-optional.jinja >/dev/null 2>&1
 for case in default join undefined-filters pipe-literal is-not negative-index generation conditional not-call conditional-member computed-member loop-control for-filter-not-in set-block set-multiline test-bare-args multiline-calls trailing-comma nested-slice delimiter-literal comment-whitespace global-defined python-literals call-block test-tests for-else-empty for-else-values for-filter for-unpack; do
   "$REF/build/bin/test-chat-template" --no-common \
     --json "test/chat-$case.json" \

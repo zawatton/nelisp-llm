@@ -352,6 +352,24 @@ Preserve an omitted tools field as undefined, as the reference does."
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((template (with-temp-buffer
+                  (insert-file-contents "test/chat-tools-optional.jinja")
+                  (buffer-string))))
+  (nl-llm-chat-test-check
+   "chat API leaves omitted tools undefined"
+   (equal
+    (nl-llm-chat-apply nil (list :template template))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/chat-tools-undefined.expected")
+      (buffer-string))))
+  (nl-llm-chat-test-check
+   "chat API preserves explicitly empty tools"
+   (equal
+    (nl-llm-chat-apply nil (list :template template :tools []))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/chat-tools-empty.expected")
+      (buffer-string)))))
+
 (let ((expected-file "test/fixtures/chat-thinking.expected"))
   (nl-llm-chat-test-check
    "chat API passes enable_thinking through kwargs"
