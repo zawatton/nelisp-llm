@@ -251,6 +251,25 @@
     (should (equal (nl-llm-server-test--canonical-json (cadr route))
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
 
+(ert-deftest nl-llm-server-reference-slot-validation-fixtures ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-slot-validation.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key")
+         (nl-llm-server-slot-save-directory "/tmp/"))
+    (dolist (case (plist-get fixture :cases))
+      (let ((route (nl-llm-server--route (plist-get case :method)
+                                         (plist-get case :path)
+                                         (plist-get case :request)
+                                         '(("Authorization" . "Bearer fixture-key")))))
+        (should (= (car route) (plist-get case :status)))
+        (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                       (nl-llm-server-test--canonical-json (plist-get case :body))))))))
+
 (ert-deftest nl-llm-server-reference-idle-slots-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-slots-idle.json"
                                          nl-llm-server-test--directory))

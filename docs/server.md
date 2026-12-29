@@ -129,8 +129,11 @@ hand-picked tokenizer option cases, and 1,000 seeded tokenizer cases above.
   Python server tests with the deterministic backend where applicable.
 - Implement OpenAI and Anthropic SSE byte-for-byte, `Last-Event-ID` resume,
   stop sequences, `n`, logprobs, and correct usage/timings.
-- Implement slot save/restore/erase, LoRA adapter state, router presets and
-  load/unload using backend hooks.
+- Complete valid slot save/restore/erase through a backend `:slot-action`
+  callback. Query parsing, slot ID checks, action checks, and safe filename
+  checks now match b13726; valid actions still fail when that callback is absent.
+- Implement LoRA adapter state, router presets, and load/unload using backend
+  hooks.
 - Extend the random differential suite to remaining endpoints. The 80-row
   HTTP table below covers health paths and header variants; it does not cover
   the required 60 hand-picked generation options or server Python tests yet.

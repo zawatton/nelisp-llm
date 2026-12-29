@@ -19,6 +19,8 @@
 (defvar nl-llm-server-connection-timeout 3600
   "Seconds before an idle or incomplete client connection is closed.")
 (defvar nl-llm-server-static-directory nil "Optional directory for static GET files.")
+(defvar nl-llm-server-slot-save-directory nil
+  "Directory enabling slot save actions, or nil when slot actions are disabled.")
 (defvar nl-llm-server-start-time (float-time))
 (defvar nl-llm-server-requests 0)
 (defvar nl-llm-server-slots (make-hash-table :test #'equal))
@@ -92,6 +94,22 @@
                     :message (format "[json.exception.type_error.302] type must be %s, but is %s"
                                      expected (nl-llm-server--json-type value))
                     :type "invalid_request_error")) nil))
+
+(defun nl-llm-server--query-value (query name)
+  "Return parameter NAME from QUERY, or nil when it is absent."
+  (when query
+    (catch 'found
+      (dolist (pair (split-string query "&" t))
+        (let ((equal-at (string-match "=" pair)))
+          (when (and equal-at (equal (substring pair 0 equal-at) name))
+            (throw 'found (substring pair (1+ equal-at)))))))))
+
+(defun nl-llm-server--valid-slot-filename-p (filename)
+  "Return non-nil when FILENAME passes b13726's slot filename checks."
+  (and (stringp filename) (> (length filename) 0) (<= (string-bytes filename) 255)
+       (not (string-match-p "\\.\\." filename))
+       (not (string-match-p "[/\\\\:*?\"<>|[:cntrl:]]" filename))
+       (not (string-match-p "\\`[ ]\\|[ .]\\'" filename))))
 
 (defun nl-llm-server--auth-p (headers)
   "Return non-nil when HEADERS satisfy the configured API key."
@@ -171,11 +189,14 @@
               :model "test-model" :choices (vector (list :index 0 :message (list :role "assistant" :content text)
                                                           :finish_reason "stop")) :usage usage))))))
 
-(defun nl-llm-server--route (method path body headers)
+(defun nl-llm-server--route (method target body headers)
   "Return (STATUS OBJECT CONTENT-TYPE) for one request."
-  (let ((path (if (and (not (string-empty-p nl-llm-server-path-prefix))
-                       (string-prefix-p nl-llm-server-path-prefix path))
-                  (substring path (length nl-llm-server-path-prefix)) path)))
+  (let* ((query-start (string-match "?" target))
+         (query (and query-start (substring target (1+ query-start))))
+         (path (if query-start (substring target 0 query-start) target))
+         (path (if (and (not (string-empty-p nl-llm-server-path-prefix))
+                        (string-prefix-p nl-llm-server-path-prefix path))
+                   (substring path (length nl-llm-server-path-prefix)) path)))
     (cond
      ((and (equal method "GET") (member path '("/health" "/v1/health")))
       (list 200 (list :status "ok") nil))
@@ -372,11 +393,35 @@
                                        :type "not_supported_error")) nil))))
      ((and (equal method "POST")
            (string-match-p "\\`/slots/[0-9]+\\'" path))
-      (list 501
-            (list :error
-                  (list :code 501
-                        :message "This server does not support slots action. Start it with `--slot-save-path`"
-                        :type "not_supported_error")) nil))
+      (let* ((slot (string-to-number (substring path (length "/slots/"))))
+             (action (nl-llm-server--query-value query "action"))
+             (info (funcall (plist-get nl-llm-server-backend :model-info)))
+             (n-slots (or (plist-get info :n-slots) 1))
+             (filename (plist-get body :filename))
+             (slot-action (plist-get nl-llm-server-backend :slot-action)))
+        (cond
+         ((null nl-llm-server-slot-save-directory)
+          (list 501
+                (list :error
+                      (list :code 501
+                            :message "This server does not support slots action. Start it with `--slot-save-path`"
+                            :type "not_supported_error")) nil))
+         ((>= slot n-slots)
+          (list 400 (cdr (nl-llm-server--error
+                          400 "Invalid slot ID" 400 "invalid_request_error")) nil))
+         ((not (member action '("save" "restore" "erase")))
+          (list 400 (cdr (nl-llm-server--error
+                          400 "Invalid action" 400 "invalid_request_error")) nil))
+         ((and (member action '("save" "restore"))
+               (not (nl-llm-server--valid-slot-filename-p filename)))
+          (list 400 (cdr (nl-llm-server--error
+                          400 "Invalid filename" 400 "invalid_request_error")) nil))
+         (slot-action
+          (list 200 (funcall slot-action action slot filename
+                             nl-llm-server-slot-save-directory) nil))
+         (t (list 501 (cdr (nl-llm-server--error
+                            501 "This backend does not implement slot actions"
+                            501 "not_supported_error")) nil)))))
      ((and (equal method "GET") (equal path "/slots"))
       (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
              (n-slots (or (plist-get info :n-slots) 1))
@@ -415,7 +460,7 @@
       (cl-incf nl-llm-server-requests)
       (let* ((body (if (string-empty-p (nth 4 request)) nil
                      (json-parse-string (nth 4 request) :object-type 'plist :array-type 'list :null-object :json-null :false-object nil)))
-             (route (nl-llm-server--route (nth 0 request) (car (split-string (nth 1 request) "?")) body (nth 3 request)))
+             (route (nl-llm-server--route (nth 0 request) (nth 1 request) body (nth 3 request)))
              (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
              (origin (nl-llm-http--header-value (nth 3 request) "origin"))
              (extra (and nl-llm-server-cors

@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "method": "POST",
+      "path": "/slots/0?action=unknown",
+      "request": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Invalid action",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/slots/9?action=erase",
+      "request": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Invalid slot ID",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/slots/0?action=save",
+      "request": {
+        "filename": "../escape.bin"
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Invalid filename",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}
