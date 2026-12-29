@@ -1,304 +1,272 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíçÎ·N‹Z–‹­¦ëeŠw¬Ôììì¹°µ±±´µÍ•ÉÙ•È¹•°€´´´±±…µ„¹ÁÀ½µÁ…Ñ¥‰±”!QQ@Í•ÉÙ¥”€´¨´±•á¥…°µ‰¥¹‘¥¹œèĞì€´¨´((ììA½ÉÑ•™É½´±±…µ„¹ÁÀ°5%P°½ÁåÉ¥¡Ğ€¡Œ¤€ÈÀÈÌ´ÈÀÈØQ¡”µ°…ÕÑ¡½ÉÌ¸(ììQ¡¥Ìµ½‘Õ±”‘•™¥¹•Ì…¸¥¹©•Ñ…‰±”‰…­•¹½¹ÑÉ…Ğ…¹„‘•Ñ•Éµ¥¹¥ÍÑ¥ŒAT(ìì‰…­•¹¸5½‘•°•á•ÕÑ¥½¸¥Ì‘•±¥‰•É…Ñ•±ä¹½Ğ½ÕÁ±•Ñ¼Ñ¡”!QQ@±…å•È¸((ììì½‘”è((¡É•ÅÕ¥É”€°µ±¥ˆ¤(¡É•ÅÕ¥É”€©Í½¸¤(¡É•ÅÕ¥É”€¹°µ±±´µ¡ÑÑÀ¤((¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•Èµ‰…­•¹¹¥°€‰	…­•¹Á±¥ÍĞÕÍ•‰äÑ¡”ÕÉÉ•¹ĞÍ•ÉÙ¥”¸ˆ¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•ÈµÁÉ½•ÍÌ¹¥°€‰1¥ÍÑ•¹¥¹œ¹•Ñİ½É¬ÁÉ½•ÍÌ¸ˆ¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•ÈµÁ…Ñ µÁÉ•™¥à€ˆˆ€‰AÉ•™¥àÍÑÉ¥ÁÁ•™É½´É•ÅÕ•ÍĞÁ…Ñ¡Ì¸ˆ¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•Èµ…Á¤µ­•ä¹¥°€‰=ÁÑ¥½¹…°‰•…É•ÈA$­•ä¸ˆ¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•Èµ½ÉÌ€ˆ¨ˆ€‰=IL…±±½Üµ½É¥¥¸Ù…±Õ”°½È¹¥°¸ˆ¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•ÈµÍÑ…Ñ¥Œµ‘¥É•Ñ½Éä¹¥°€‰=ÁÑ¥½¹…°‘¥É•Ñ½Éä™½ÈÍÑ…Ñ¥ŒP™¥±•Ì¸ˆ¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•ÈµÍÑ…ÉĞµÑ¥µ”€¡™±½…ĞµÑ¥µ”¤¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•ÈµÉ•ÅÕ•ÍÑÌ€À¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•ÈµÍ±½ÑÌ€¡µ…­”µ¡…Í µÑ…‰±”€éÑ•ÍĞ€Œ•ÅÕ…°¤¤(¡‘•™Ù…È¹°µ±±´µÍ•ÉÙ•ÈµÅÕ•Õ”¹¥°¤((¡‘•™Õ¸¹°µ±±´µÍ•ÉÙ•ÈµÑ•ÍĞ´µÑ½­•¹¥é”€¡Ñ•áĞ¤(€€‰Q½­•¹¥é”QaPİ¥Ñ ˆÄÌÜÈØÌÑ•ÍĞÙ½…‰Õ±…Éä¡…Í ÁÉ½•‘ÕÉ”¸ˆ(€€¡±•Ğ¨€ ¡‰åÑ•Ì€¡•¹½‘”µ½‘¥¹œµÍÑÉ¥¹œÑ•áĞ€ÕÑ˜´àĞ¤¤(€€€€€€€€€¡Í¥é”€¡±•¹Ñ ‰åÑ•Ì¤¤€¡½™™Í•Ğ€À¤Ñ½­•¹Ì¤(€€€€¡İ¡¥±”€ ğ½™™Í•ĞÍ¥é”¤(€€€€€€¡±•Ğ€ ¡•¹€¡µ¥¸Í¥é”€ ¬½™™Í•Ğ€Ô¤¤¤€¡¡…Í €À¤¤(€€€€€€€€¡İ¡¥±”€ ğ½™™Í•Ğ•¹¤(€€€€€€€€€€¡Í•ÑÄ¡…Í €¡µ½€ ¬€ ¨¡…Í €ÌÄ¤€¡…É•˜‰åÑ•Ì½™™Í•Ğ¤¤€à¤(€€€€€€€€€€€€€€€½™™Í•Ğ€ Ä¬½™™Í•Ğ¤¤¤(€€€€€€€€¡ÁÕÍ ¡…Í Ñ½­•¹Ì¤¤¤(€€€€¡¹É•Ù•ÉÍ”Ñ½­•¹Ì¤¤¤((¡‘•™Õ¸¹°µ±±´µÍ•ÉÙ•ÈµÑ•ÍĞµ‰…­•¹€ ™½ÁÑ¥½¹…°É•…Ñ•ÁÉ½ÁÌ¤(€€‰I•ÑÕÉ¸„‘•Ñ•Éµ¥¹¥ÍÑ¥Œ‰…­•¹ÍÕ¥Ñ…‰±”™½ÈÁÉ½Ñ½½°Ñ•ÍÑÌ¸ˆ(€€¡±•Ğ€ ¡É•…Ñ•€¡½ÈÉ•…Ñ•€¡™±½½È€¡™±½…ĞµÑ¥µ”¤¤¤¤¤(€€€€¡±¥ÍĞ€éµ½‘•°µ¥¹™¼€¡±…µ‰‘„€ ¤€¡±¥ÍĞ€é¥€‰Ñ•ÍĞµµ½‘•°ˆ€éÉ•…Ñ•É•…Ñ•(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€éÙ½…‰}ÑåÁ”€Ü€é¹}Ù½…ˆ€à€é¹}Ñà€ÄÈà(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€é¹}Ñá}ÑÉ…¥¸€ÄÈà€é¹}•µ‰€ÄØ€é¹}Á…É…µÌ€ÈàØĞ(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€éÍ¥é”€ÄÄĞÔØ€é™ÑåÁ”€ˆ¡Õ•ÍÍ•¤…±°ÌÈˆ¤¤(€€€€€€€€éÑ½­•¹¥é”€¡±…µ‰‘„€¡Ñ•áĞ€™½ÁÑ¥½¹…°}ÍÁ•¥…°¤€¡¹°µ±±´µÍ•ÉÙ•ÈµÑ•ÍĞ´µÑ½­•¹¥é”Ñ•áĞ¤¤(€€€€€€€€é‘•Ñ½­•¹¥é”€¡±…µ‰‘„€¡¥‘Ì¤€¡µ…Á½¹…Ğ€Œ¹Õµ‰•ÈµÑ¼µÍÑÉ¥¹œ¥‘Ì€ˆˆ¤¤(€€€€€€€€éÉ•¹‘•È€¡±…µ‰‘„€¡µ•ÍÍ…•Ì¤€¡™½Éµ…Ğ€ˆ•Ìˆµ•ÍÍ…•Ì¤¤(€€€€€€€€é•¹•É…Ñ”€¡±…µ‰‘„€¡}ÁÉ½µÁĞÁ…É…µÌ…±±‰…¬¤(€€€€€€€€€€€€€€€€€€€€¡±•Ğ€ ¡¥‘Ì€¡¥˜€¡•ÅÕ…°€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€é¹}ÁÉ•‘¥Ğ¤€À¤¹¥°€œ ÄÄÄ€ÄÀÜ¤¤¤¤(€€€€€€€€€€€€€€€€€€€€€€¡‘½±¥ÍĞ€¡¥¥‘Ì¤€¡™Õ¹…±°…±±‰…¬¥€¡ÍÑÉ¥¹œ¥¤¹¥°¤¤(€€€€€€€€€€€€€€€€€€€€€€¡±¥ÍĞ€éÍÑ½ÀµÉ•…Í½¸€¡¥˜¥‘Ì€‰ÍÑ½Àˆ€‰±¥µ¥Ğˆ¤(€€€€€€€€€€€€€€€€€€€€€€€€€€€€éÁÉ½µÁĞµ¸€À€éÁÉ•‘¥Ñ•µ¸€¡±•¹Ñ ¥‘Ì¤(€€€€€€€€€€€€€€€€€€€€€€€€€€€€éÁÉ½µÁĞµµÌ€À¸À€éÁÉ•‘¥Ñ•µµÌ€À¸À¤¤¤(€€€€€€€€€€é•µ‰•€¡±…µ‰‘„€¡Ñ•áĞ¤€¡Ù•Ñ½È€ ¼€¡™±½…Ğ€¡±•¹Ñ Ñ•áĞ¤¤€ÄÀÀ¸À¤€À¸À¤¤(€€€€€€€€€€éÁÉ½ÁÌ€¡…¹ÁÉ½ÁÌ€¡±…µ‰‘„€ ¤ÁÉ½ÁÌ¤¤¤¤¤((¡‘•™Õ¸¹°µ±±´µÍ•ÉÙ•È´µ©Í½¸€¡½‰©•Ğ¤(€€‰¹½‘”=	)P…Ì)M=8¸ˆ(€€¡©Í½¸µ•¹½‘”½‰©•Ğ¤¤((¡‘•™Õ¸¹°µ±±´µÍ•ÉÙ•È´µ•Ğ€¡­•ä½‰©•Ğ€™½ÁÑ¥½¹…°‘•™…Õ±Ğ¤(€€‰•Ğ-d™É½´Á±¥ÍĞ=	)P½ÈU1P¸ˆ(€€¡¥˜€¡Á±¥ÍĞµµ•µ‰•È½‰©•Ğ­•ä¤€¡Á±¥ÍĞµ•Ğ½‰©•Ğ­•ä¤‘•™…Õ±Ğ¤¤((¡‘•™Õ¸¹°µ±±´µÍ•ÉÙ•È´µ•ÉÉ½È€¡ÍÑ…ÑÕÌµ•ÍÍ…”€™½ÁÑ¥½¹…°½‘”ÑåÁ”¤(€€‰	Õ¥±„±±…µ„ÍÑå±”•ÉÉ½ÈÉ•ÍÁ½¹Í”¸ˆ(€€¡½¹ÌÍÑ…ÑÕÌ€¡±¥ÍĞ€é•ÉÉ½È€¡±¥ÍĞ€éµ•ÍÍ…”µ•ÍÍ…”€éÑåÁ”€¡½ÈÑåÁ”€‰¥¹Ù…±¥‘}É•ÅÕ•ÍÑ}•ÉÉ½Èˆ¤(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€é½‘”½‘”¤¤¤¤((¡‘•™Õ¸¹°µ±±´µÍ•ÉÙ•È´µ…ÕÑ µÀ€¡¡•…‘•ÉÌ¤(€€‰I•ÑÕÉ¸¹½¸µ¹¥°İ¡•¸!ILÍ…Ñ¥Í™äÑ¡”½¹™¥ÕÉ•A$­•ä¸ˆ(€€¡½È€¡¹Õ±°¹°µ±±´µÍ•ÉÙ•Èµ…Á¤µ­•ä¤(€€€€€€¡•ÅÕ…°€¡¹°µ±±´µ¡ÑÑÀ´µ¡•…‘•ÈµÙ…±Õ”¡•…‘•ÉÌ€‰…ÕÑ¡½É¥é…Ñ¥½¸ˆ¤(€€€€€€€€€€€€€¡½¹…Ğ€‰	•…É•È€ˆ¹°µ±±´µÍ•ÉÙ•Èµ…Á¤µ­•ä¤¤¤¤((¡‘•™Õ¸¹°µ±±´µÍ•ÉÙ•È´µ½µÁ±•Ñ¥½¸€¡‰½‘äÁ…Ñ ¤(€€‰É•…Ñ”„¹½¸µÍÑÉ•…µ¥¹œ½µÁ±•Ñ¥½¸É•ÍÁ½¹Í”™½È	=d…¹AQ ¸ˆ(€€¡±•Ğ¨€ ¡ÁÉ½µÁĞ€¡½È€¡Á±¥ÍĞµ•Ğ‰½‘ä€éÁÉ½µÁĞ¤(€€€€€€€€€€€€€€€€€€€€€¡…¹€¡•ÅÕ…°Á…Ñ €ˆ½ØÄ½¡…Ğ½½µÁ±•Ñ¥½¹Ìˆ¤(€€€€€€€€€€€€€€€€€€€€€€€€€€¡™Õ¹…±°€¡Á±¥ÍĞµ•Ğ¹°µ±±´µÍ•ÉÙ•Èµ‰…­•¹€éÉ•¹‘•È¤(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¡Á±¥ÍĞµ•Ğ‰½‘ä€éµ•ÍÍ…•Ì¤¤¤(€€€€€€€€€€€€€€€€€€€€€ˆˆ¤¤(€€€€€€€€€¡¥‘Ì€¡™Õ¹…±°€¡Á±¥ÍĞµ•Ğ¹°µ±±´µÍ•ÉÙ•Èµ‰…­•¹€éÑ½­•¹¥é”¤ÁÉ½µÁĞ¤¤(€€€€€€€€€¡Á¥••Ì¹¥°¤€¡¸€À¤€¡É•ÍÕ±Ğ¹¥°¤(€€€€€€€€€¡Á…É…µÌ‰½‘ä¤¤(€€€€¡Í•ÑÄÉ•ÍÕ±Ğ(€€€€€€€€€€¡™Õ¹…±°€¡Á±¥ÍĞµ•Ğ¹°µ±±´µÍ•ÉÙ•Èµ‰…­•¹€é•¹•É…Ñ”¤¥‘ÌÁ…É…µÌ(€€€€€€€€€€€€€€€€€€€¡±…µ‰‘„€¡}¥Á¥•”}ÁÉ½ˆ¤€¡ÁÕÍ Á¥•”Á¥••Ì¤€¡Í•ÑÄ¸€ Ä¬¸¤¤¤¤¤(€€€€¡±•Ğ€ ¡Ñ•áĞ€¡…ÁÁ±ä€Œ½¹…Ğ€¡¹É•Ù•ÉÍ”Á¥••Ì¤¤¤(€€€€€€€€€€¡ÕÍ…”€¡±¥ÍĞ€éÁÉ½µÁÑ}Ñ½­•¹Ì€¡±•¹Ñ ¥‘Ì¤€é½µÁ±•Ñ¥½¹}Ñ½­•¹Ì¸(€€€€€€€€€€€€€€€€€€€€€€€éÑ½Ñ…±}Ñ½­•¹Ì€ ¬€¡±•¹Ñ ¥‘Ì¤¸¤¤¤¤(€€€€€€¡½¹(€€€€€€€ ¡•ÅÕ…°Á…Ñ €ˆ½½µÁ±•Ñ¥½¸ˆ¤(€€€€€€€€¡±•Ğ¨€ ¡¥¹™¼€¡™Õ¹…±°€¡Á±¥ÍĞµ•Ğ¹°µ±±´µÍ•ÉÙ•Èµ‰…­•¹€éµ½‘•°µ¥¹™¼¤¤¤(€€€€€€€€€€€€€€€¡ÁÉ½µÁĞµµÌ€¡½È€¡Á±¥ÍĞµ•ĞÉ•ÍÕ±Ğ€éÁÉ½µÁĞµµÌ¤€À¸À¤¤(€€€€€€€€€€€€€€€¡ÁÉ•‘¥Ñ•µµÌ€¡½È€¡Á±¥ÍĞµ•ĞÉ•ÍÕ±Ğ€éÁÉ•‘¥Ñ•µµÌ¤€À¸À¤¤(€€€€€€€€€€€€€€€¡ÍÑ½ÀµÉ•…Í½¸€¡½È€¡Á±¥ÍĞµ•ĞÉ•ÍÕ±Ğ€éÍÑ½ÀµÉ•…Í½¸¤€‰±¥µ¥Ğˆ¤¤(€€€€€€€€€€€€€€€¡Í•ÑÑ¥¹Ì(€€€€€€€€€€€€€€€€¡±¥ÍĞ€éÍ••€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÍ••¤€ĞÈäĞäØÜÈäÔ¤(€€€€€€€€€€€€€€€€€€€€€€éÑ•µÁ•É…ÑÕÉ”€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÑ•µÁ•É…ÑÕÉ”¤€À¸àÀÀÀÀÀÀÄÄäÈÀäÈä¤(€€€€€€€€€€€€€€€€€€€€€€é‘å¹…Ñ•µÁ}É…¹”€À¸À€é‘å¹…Ñ•µÁ}•áÁ½¹•¹Ğ€Ä¸À(€€€€€€€€€€€€€€€€€€€€€€éÑ½Á}¬€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÑ½Á}¬¤€ĞÀ¤(€€€€€€€€€€€€€€€€€€€€€€éÑ½Á}À€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÑ½Á}À¤€À¸äĞäääääààÀÜäÀÜÄ¤(€€€€€€€€€€€€€€€€€€€€€€éµ¥¹}À€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éµ¥¹}À¤€À¸ÀÔÀÀÀÀÀÀÀÜĞÔÀÔàÀØ¤(€€€€€€€€€€€€€€€€€€€€€€éÑ½Á}¹}Í¥µ„€´Ä¸À€éáÑ}ÁÉ½‰…‰¥±¥Ñä€À¸À€éáÑ}Ñ¡É•Í¡½±€À¸ÄÀÀÀÀÀÀÀÄĞäÀÄÄØÄÈÀÀÀÀÀÀÀÄĞäÀÄÄØÄÈ(€€€€€€€€€€€€€€€€€€€€€€éÑåÁ¥…±}À€Ä¸À€éÉ•Á•…Ñ}±…ÍÑ}¸€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÉ•Á•…Ñ}±…ÍÑ}¸¤€ØĞ¤(€€€€€€€€€€€€€€€€€€€€€€éÉ•Á•…Ñ}Á•¹…±Ñä€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÉ•Á•…Ñ}Á•¹…±Ñä¤€Ä¸À¤(€€€€€€€€€€€€€€€€€€€€€€éÁÉ•Í•¹•}Á•¹…±Ñä€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÁÉ•Í•¹•}Á•¹…±Ñä¤€À¸À¤(€€€€€€€€€€€€€€€€€€€€€€é™É•ÅÕ•¹å}Á•¹…±Ñä€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€é™É•ÅÕ•¹å}Á•¹…±Ñä¤€À¸À¤(€€€€€€€€€€€€€€€€€€€€€€é‘Éå}µÕ±Ñ¥Á±¥•È€À¸À€é‘Éå}‰…Í”€Ä¸ÜÔ€é‘Éå}…±±½İ•‘}±•¹Ñ €È(€€€€€€€€€€€€€€€€€€€€€€é‘Éå}Á•¹…±Ñå}±…ÍÑ}¸€ØĞ€é‘Éå}Í•ÅÕ•¹•}‰É•…­•ÉÌl‰q¸ˆ€ˆèˆ€‰pˆˆ€ˆ¨‰t(€€€€€€€€€€€€€€€€€€€€€€éµ¥É½ÍÑ…Ğ€À€éµ¥É½ÍÑ…Ñ}Ñ…Ô€Ô¸À€éµ¥É½ÍÑ…Ñ}•Ñ„€À¸ÄÀÀÀÀÀÀÀÄĞäÀÄÄØÄÈÀÀÀÀÀÀÀÄĞäÀÄÄØÄÈ(€€€€€€€€€€€€€€€€€€€€€€é…‘…ÁÑ¥Ù•}Ñ…É•Ğ€´Ä¸À€é…‘…ÁÑ¥Ù•}‘•…ä€À¸àääääääÜØÄÔàÄĞÈÄ(€€€€€€€€€€€€€€€€€€€€€€éÍÑ½À€¡Ù½¹…Ğ€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÍÑ½À¤¹¥°¤¤(€€€€€€€€€€€€€€€€€€€€€€éµ…á}Ñ½­•¹Ì€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€é¹}ÁÉ•‘¥Ğ¤€ÄÈà¤(€€€€€€€€€€€€€€€€€€€€€€é¹}ÁÉ•‘¥Ğ€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€é¹}ÁÉ•‘¥Ğ¤€ÄÈà¤(€€€€€€€€€€€€€€€€€€€€€€é¹}­••À€À€é¹}‘¥Í…É€À€é¥¹½É•}•½Ì¹¥°(€€€€€€€€€€€€€€€€€€€€€€éÍÑÉ•…´€¡…¹€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÍÑÉ•…´¤Ğ¤(€€€€€€€€€€€€€€€€€€€€€€é±½¥Ñ}‰¥…Ìmt€é¹}ÁÉ½‰Ì€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€é¹}ÁÉ½‰Ì¤€À¤(€€€€€€€€€€€€€€€€€€€€€€éµ¥¹}­••À€À€éÉ…µµ…È€¡½È€¡Á±¥ÍĞµ•ĞÁ…É…µÌ€éÉ…µµ…È¤€ˆˆ¤(€€€€€€€€€€€€€€€€€€€€€€éÉ…µµ…É}±…éä¹¥°€éÉ…µµ…É}ÑÉ¥•ÉÌmt€éÁÉ•Í•ÉÙ•‘}Ñ½­•¹Ìmt(€€€€€€€€€€€€€€€€€€€€€€é¡…Ñ}™½Éµ…Ğ€‰½¹Ñ•¹Ğµ½¹±äˆ€éÉ•…Í½¹¥¹}™½Éµ…Ğ€‰‘••ÁÍ••¬ˆ(€€€€€€€€€€€€€€€€€€€€€€éÉ•…Í½¹¥¹}¥¹}½¹Ñ•¹Ğ¹¥°€é•¹•É…Ñ¥½¹}ÁÉ½µÁĞ€ˆˆ(€€€€€€€€€€€€€€€€€€€€€€éÍ…µÁ±•ÉÌl‰Á•¹…±Ñ¥•Ìˆ€‰‘Éäˆ€‰Ñ½Á}¹}Í¥µ„ˆ€‰Ñ½Á}¬ˆ€‰ÑåÁ}Àˆ(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€‰Ñ½Á}Àˆ€‰µ¥¹}Àˆ€‰áÑŒˆ€‰Ñ•µÁ•É…ÑÕÉ”‰t(€€€€€€€€€€€€€€€€€€€€€€éÍÁ•Õ±…Ñ¥Ù”¹ÑåÁ•Ì€‰¹½¹”ˆ€éÑ¥µ¥¹Í}Á•É}Ñ½­•¸¹¥°(€€€€€€€€€€€€€€€€€€€€€€€éÁ½ÍÑ}Í…µÁ±¥¹}ÁÉ½‰Ì¹¥°€é‰…­•¹‘}Í…µÁ±¥¹œ¹¥°€é±½É„mt¤¤¤(€€€€€€€€€€¡±¥ÍĞ€é¥¹‘•à€À€é½¹Ñ•¹ĞÑ•áĞ€éÑ½­•¹Ìmt€é¥‘}Í±½Ğ€À(€€€€€€€€€€€€€€€€éÍÑ½À€¡¹½Ğ€¡•ÅÕ…°ÍÑ½ÀµÉ•…Í½¸€‰¹½¹”ˆ¤¤€éµ½‘•°€¡Á±¥ÍĞµ•Ğ¥¹™¼€é¥¤(€€€€€€€€€€€€€€€€éÑ½­•¹Í}ÁÉ•‘¥Ñ•¸€éÑ½­•¹Í}•Ù…±Õ…Ñ•€¡±•¹Ñ ¥‘Ì¤(€€€€€€€€€€€€€€€€é•¹•É…Ñ¥½¹}Í•ÑÑ¥¹ÌÍ•ÑÑ¥¹Ì€éÁÉ½µÁĞÁÉ½µÁĞ€é¡…Í}¹•İ}±¥¹”¹¥°(€€€€€€€€€€€€€€€€éÑÉÕ¹…Ñ•¹¥°€éÍÑ½Á}ÑåÁ”€¡¥˜€ ô¸€À¤€‰¹½¹”ˆ€¡¥˜€¡•ÅÕ…°ÍÑ½ÀµÉ•…Í½¸€‰ÍÑ½Àˆ¤€‰•½ÌˆÍÑ½ÀµÉ•…Í½¸¤¤(€€€€€€€€€€€€€€€€éÍÑ½ÁÁ¥¹}İ½É€ˆˆ€éÑ½­•¹Í}…¡•€¡±•¹Ñ ¥‘Ì¤(€€€€€€€€€ƒÎ·¶‰ËkºwµçH›ØØX—İ\JBˆ›—İ›ØØXˆ
-\İYÙ][™›È›—İ›ØØXŠBˆ›—Øİ
-\İYÙ][™›È›—Øİ
-Bˆ›—Øİİ˜Z[ˆ
-\İYÙ][™›È›—Øİİ˜Z[ŠBˆ›—Ù[X™
-\İYÙ][™›È›—Ù[X™
-Bˆ›—Ü\˜[\È
-\İYÙ][™›È›—Ü\˜[\ÊBˆœÚ^™H
-\İYÙ][™›ÈœÚ^™JBˆ™\H
-\İYÙ][™›È™\JJJJBˆ
-ØXÚY
-\İ›˜[YHY›[Ù[Y›[ÙYšYYØ]ˆˆœÚ^™Hˆˆ™YÙ\İˆ‚ˆ\H›[Ù[ˆ™\ØÜš\[ÛˆˆˆYÜÈÈˆ—Bˆ˜Ø\Xš[]Y\ÈÈ˜ÛÛ\][Ûˆ—Hœ\˜[Y]\œÈˆ‚ˆ™]Z[È
-\İœ\™[Û[Ù[ˆˆ™›Ü›X]™ÙİYˆˆ™˜[Z[Hˆ‚ˆ™˜[Z[Y\ÈÈˆ—Hœ\˜[Y]\—ÜÚ^™Hˆ‚ˆœ]X[^˜][Û—Û]™[ˆŠJJJBˆ
-\İŒ
-\İ›Øš™Xİ›\İˆ›[Ù[È
-™XİÜˆØXÚY
-H™]H
-™XİÜˆ[Ù[
-JHš[
-JJBˆ
+;;; nl-llm-server.el --- llama.cpp compatible HTTP service -*- lexical-binding: t; -*-
 
-Üˆ
-\]X[]‹ØÛÛ\][ÛˆŠH
-\]X[]‹İŒKØÛÛ\][ÛœÈŠBˆ
-\]X[]‹İŒKØÚ]ØÛÛ\][ÛœÈŠJBˆ
-\İŒ
-›[K\Ù\™\‹KXÛÛ\][Ûˆ›ÙH]
-Hš[
-JBˆ
+;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
+;; This module defines an injectable backend contract and a deterministic CPU
+;; backend. Model execution is deliberately not coupled to the HTTP layer.
 
-\]X[]‹İŒKÜ™\ÜÛœÙ\ÈŠBˆ
-]
+;;; Code:
 
-[œİÙ\ˆ
-›[K\Ù\™\‹KXÛÛ\][Ûˆ
-\İœ›Û\
-Üˆ
-\İYÙ]›ÙHš[œ]
-HˆŠJH‹İŒKØÚ]ØÛÛ\][ÛœÈŠJJBˆ
-\İŒ
-\İšYœ™\Ü]\İˆ›Øš™Xİœ™\ÜÛœÙHˆœİ]\È˜ÛÛ\]Y‚ˆ›İ]]
-™XİÜˆ
-\İ\H›Y\ÜØYÙHˆœ›ÛH˜\ÜÚ\İ[‚ˆ˜ÛÛ[
-™XİÜˆ
-\İ\H›İ]]İ^‚ˆ^
-\İYÙ]
-\İYÙ]
-\™Yˆ
-\İYÙ][œİÙ\ˆ˜ÚÚXÙ\ÊH
-H›Y\ÜØYÙJH˜ÛÛ[
-JJJJJHš[
-JJBˆ
+(require 'cl-lib)
+(require 'json)
+(require 'nl-llm-http)
 
-\]X[]‹İŒKÛY\ÜØYÙ\ËØÛİ[İÚÙ[œÈŠBˆ
-]
-ˆ
+(defvar nl-llm-server-backend nil "Backend plist used by the current service.")
+(defvar nl-llm-server-process nil "Listening network process.")
+(defvar nl-llm-server-path-prefix "" "Prefix stripped from request paths.")
+(defvar nl-llm-server-api-key nil "Optional bearer API key.")
+(defvar nl-llm-server-cors "*" "CORS allow-origin value, or nil.")
+(defvar nl-llm-server-static-directory nil "Optional directory for static GET files.")
+(defvar nl-llm-server-start-time (float-time))
+(defvar nl-llm-server-requests 0)
+(defvar nl-llm-server-slots (make-hash-table :test #'equal))
+(defvar nl-llm-server-queue nil)
 
-›Û\
-[˜Ø[
-\İYÙ]›[K\Ù\™\‹X˜XÚÙ[™œ™[™\ŠH
-\İYÙ]›ÙH›Y\ÜØYÙ\ÊJJBˆ
-YÈ
-[˜Ø[
-\İYÙ]›[K\Ù\™\‹X˜XÚÙ[™ÚÙ[š^™JH›Û\
-JJBˆ
-\İŒ
-\İš[œ]İÚÙ[œÈ
-[™İYÊJHš[
-JJBˆ
+(defun nl-llm-server-test--tokenize (text)
+  "Tokenize TEXT with b13726's test vocabulary hash procedure."
+  (let* ((bytes (encode-coding-string text 'utf-8 t))
+         (size (length bytes)) (offset 0) tokens)
+    (while (< offset size)
+      (let ((end (min size (+ offset 5))) (hash 0))
+        (while (< offset end)
+          (setq hash (mod (+ (* hash 31) (aref bytes offset)) 8)
+                offset (1+ offset)))
+        (push hash tokens)))
+    (nreverse tokens)))
 
-\]X[]‹İŒKÛY\ÜØYÙ\ÈŠH
-\İŒ
-\İšY›\ÙË]\İˆ\H›Y\ÜØYÙHˆœ›ÛH˜\ÜÚ\İ[ˆ›[Ù[\İ[[Ù[ˆ˜ÛÛ[×HœİÜÜ™X\ÛÛˆ™[™İ\›ˆˆ\ØYÙH
-\İš[œ]İÚÙ[œÈ›İ]]İÚÙ[œÈ
-JHš[
-JBˆ
+(defun nl-llm-server-test-backend (&optional created props)
+  "Return a deterministic backend suitable for protocol tests."
+  (let ((created (or created (floor (float-time)))))
+    (list :model-info (lambda () (list :id "test-model" :created created
+                                       :vocab_type 7 :n_vocab 8 :n_ctx 128
+                                       :n_ctx_train 128 :n_embd 16 :n_params 2864
+                                       :size 11456 :ftype "(guessed) all F32"))
+        :tokenize (lambda (text &optional _special) (nl-llm-server-test--tokenize text))
+        :detokenize (lambda (ids) (mapconcat #'number-to-string ids ""))
+        :render (lambda (messages) (format "%s" messages))
+        :generate (lambda (_prompt params callback)
+                    (let ((ids (if (equal (plist-get params :n_predict) 0) nil '(111 107))))
+                      (dolist (id ids) (funcall callback id (string id) nil))
+                      (list :stop-reason (if ids "stop" "limit")
+                            :prompt-n 0 :predicted-n (length ids)
+                            :prompt-ms 0.0 :predicted-ms 0.0)))
+          :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
+          :props (and props (lambda () props)))))
 
-\]X[]‹Ú[™š[ŠH
-\İŒ
-\İ˜ÛÛ[ˆˆœİÜÚÙ[œ×Ü™YXİYÚÙ[œ×Ù]˜[X]Y
-Hš[
-JBˆ
+(defun nl-llm-server--json (object)
+  "Encode OBJECT as JSON."
+  (json-encode object))
 
-\]X[]‹İÚÙ[š^™HŠBˆ
-]
-ˆ
+(defun nl-llm-server--get (key object &optional default)
+  "Get KEY from plist OBJECT or DEFAULT."
+  (if (plist-member object key) (plist-get object key) default))
 
-ÚÙ[œÈ
-[˜Ø[
-\İYÙ]›[K\Ù\™\‹X˜XÚÙ[™ÚÙ[š^™JBˆ
-Üˆ
-\İYÙ]›ÙH˜ÛÛ[
-HˆŠJJBˆ
-™\ÜÛœÙH
-Yˆ
-\İYÙ]›ÙHÚ]ÜYXÙ\ÊBˆ
-˜ÛÛ˜Ø]
-X\Ø\ˆ
-[X™H
-Y
-Bˆ
-\İšYYœYXÙBˆ
-[˜Ø[
-\İYÙ]›[K\Ù\™\‹X˜XÚÙ[™™]ÚÙ[š^™JBˆ
-\İY
-JJJHÚÙ[œÊJBˆ
-˜ÛÛ˜Ø]ÚÙ[œÊJJJBˆ
-\İŒ
-\İÚÙ[œÈ™\ÜÛœÙJHš[
-JJBˆ
+(defun nl-llm-server--error (status message &optional code type)
+  "Build a llama style error response."
+  (cons status (list :error (list :message message :type (or type "invalid_request_error")
+                                 :code code))))
 
-\]X[]‹Ù]ÚÙ[š^™HŠH
-\İŒ
-\İ˜ÛÛ[
-[˜Ø[
-\İYÙ]›[K\Ù\™\‹X˜XÚÙ[™™]ÚÙ[š^™JH
-\[™
-\İYÙ]›ÙHÚÙ[œÊHš[
-JJHš[
-JBˆ
+(defun nl-llm-server--auth-p (headers)
+  "Return non-nil when HEADERS satisfy the configured API key."
+  (or (null nl-llm-server-api-key)
+      (equal (nl-llm-http--header-value headers "authorization")
+             (concat "Bearer " nl-llm-server-api-key))))
 
-\]X[]‹Ø\K][\]HŠH
-\İŒ
-\İœ›Û\
-[˜Ø[
-\İYÙ]›[K\Ù\™\‹X˜XÚÙ[™œ™[™\ŠH
-\İYÙ]›ÙH›Y\ÜØYÙ\ÊJJHš[
-JBˆ
+(defun nl-llm-server--completion (body path)
+  "Create a non-streaming completion response for BODY and PATH."
+  (let* ((prompt (or (plist-get body :prompt)
+                     (and (equal path "/v1/chat/completions")
+                          (funcall (plist-get nl-llm-server-backend :render)
+                                   (plist-get body :messages)))
+                     ""))
+         (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
+         (pieces nil) (n 0) (result nil)
+         (params body))
+    (setq result
+          (funcall (plist-get nl-llm-server-backend :generate) ids params
+                   (lambda (_id piece _prob) (push piece pieces) (setq n (1+ n)))))
+    (let ((text (apply #'concat (nreverse pieces)))
+          (usage (list :prompt_tokens (length ids) :completion_tokens n
+                       :total_tokens (+ (length ids) n))))
+      (cond
+       ((equal path "/completion")
+        (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
+               (prompt-ms (or (plist-get result :prompt-ms) 0.0))
+               (predicted-ms (or (plist-get result :predicted-ms) 0.0))
+               (stop-reason (or (plist-get result :stop-reason) "limit"))
+               (settings
+                (list :seed (or (plist-get params :seed) 4294967295)
+                      :temperature (or (plist-get params :temperature) 0.800000011920929)
+                      :dynatemp_range 0.0 :dynatemp_exponent 1.0
+                      :top_k (or (plist-get params :top_k) 40)
+                      :top_p (or (plist-get params :top_p) 0.949999988079071)
+                      :min_p (or (plist-get params :min_p) 0.05000000074505806)
+                      :top_n_sigma -1.0 :xtc_probability 0.0 :xtc_threshold 0.100000001490116120000000149011612
+                      :typical_p 1.0 :repeat_last_n (or (plist-get params :repeat_last_n) 64)
+                      :repeat_penalty (or (plist-get params :repeat_penalty) 1.0)
+                      :presence_penalty (or (plist-get params :presence_penalty) 0.0)
+                      :frequency_penalty (or (plist-get params :frequency_penalty) 0.0)
+                      :dry_multiplier 0.0 :dry_base 1.75 :dry_allowed_length 2
+                      :dry_penalty_last_n 64 :dry_sequence_breakers ["\n" ":" "\"" "*"]
+                      :mirostat 0 :mirostat_tau 5.0 :mirostat_eta 0.100000001490116120000000149011612
+                      :adaptive_target -1.0 :adaptive_decay 0.8999999761581421
+                      :stop (vconcat (or (plist-get params :stop) nil))
+                      :max_tokens (or (plist-get params :n_predict) 128)
+                      :n_predict (or (plist-get params :n_predict) 128)
+                      :n_keep 0 :n_discard 0 :ignore_eos nil
+                      :stream (and (plist-get params :stream) t)
+                      :logit_bias [] :n_probs (or (plist-get params :n_probs) 0)
+                      :min_keep 0 :grammar (or (plist-get params :grammar) "")
+                      :grammar_lazy nil :grammar_triggers [] :preserved_tokens []
+                      :chat_format "Content-only" :reasoning_format "deepseek"
+                      :reasoning_in_content nil :generation_prompt ""
+                      :samplers ["penalties" "dry" "top_n_sigma" "top_k" "typ_p"
+                                 "top_p" "min_p" "xtc" "temperature"]
+                      :speculative.types "none" :timings_per_token nil
+                       :post_sampling_probs nil :backend_sampling nil :lora [])))
+          (list :index 0 :content text :tokens [] :id_slot 0
+                :stop (not (equal stop-reason "none")) :model (plist-get info :id)
+                :tokens_predicted n :tokens_evaluated (length ids)
+                :generation_settings settings :prompt prompt :has_new_line nil
+                :truncated nil :stop_type (if (= n 0) "none" (if (equal stop-reason "stop") "eos" stop-reason))
+                :stopping_word "" :tokens_cached (length ids)
+                :timings (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+                               :prompt_per_token_ms (if (> (length ids) 0) (/ prompt-ms (length ids)) 0.0)
+                               :prompt_per_second (if (> prompt-ms 0) (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                               :predicted_n n :predicted_ms predicted-ms
+                               :predicted_per_token_ms (if (> n 0) (/ predicted-ms n) 0.0)
+                               :predicted_per_second (if (> predicted-ms 0) (/ (* 1000.0 n) predicted-ms) 0.0)))))
+       ((equal path "/v1/completions")
+        (list :id "cmpl-test" :object "text_completion" :created (floor (float-time))
+              :model "test-model" :choices (vector (list :text text :index 0 :logprobs nil :finish_reason "stop")) :usage usage))
+       (t
+        (list :id "chatcmpl-test" :object "chat.completion" :created (floor (float-time))
+              :model "test-model" :choices (vector (list :index 0 :message (list :role "assistant" :content text)
+                                                          :finish_reason "stop")) :usage usage))))))
 
-Üˆ
-\]X[]‹Ù[X™Y[™ÜÈŠH
-\]X[]‹İŒKÙ[X™Y[™ÜÈŠJBˆ
-]
-ˆ
+(defun nl-llm-server--route (method path body headers)
+  "Return (STATUS OBJECT CONTENT-TYPE) for one request."
+  (let ((path (if (and (not (string-empty-p nl-llm-server-path-prefix))
+                       (string-prefix-p nl-llm-server-path-prefix path))
+                  (substring path (length nl-llm-server-path-prefix)) path)))
+    (cond
+     ((and (equal method "GET") (member path '("/health" "/v1/health")))
+      (list 200 (list :status "ok") nil))
+     ((not (nl-llm-server--auth-p headers))
+      (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
+     ((and (equal method "OPTIONS")) (list 204 nil "application/json"))
+     ((equal path "/props")
+      (let ((props (plist-get nl-llm-server-backend :props)))
+        (list 200 (if props (funcall props)
+                    (funcall (plist-get nl-llm-server-backend :model-info))) nil)))
+     ((or (equal path "/models") (equal path "/v1/models"))
+      (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
+             (id (plist-get info :id))
+             (model (list :id id :aliases (vector id) :tags [] :object "model"
+                          :architecture (list :input_modalities ["text"]
+                                              :output_modalities ["text"])
+                          :created (plist-get info :created) :owned_by "llamacpp"
+                          :meta (list :vocab_type (plist-get info :vocab_type)
+                                      :n_vocab (plist-get info :n_vocab)
+                                      :n_ctx (plist-get info :n_ctx)
+                                      :n_ctx_train (plist-get info :n_ctx_train)
+                                      :n_embd (plist-get info :n_embd)
+                                      :n_params (plist-get info :n_params)
+                                      :size (plist-get info :size)
+                                      :ftype (plist-get info :ftype))))
+             (cached (list :name id :model id :modified_at "" :size "" :digest ""
+                           :type "model" :description "" :tags [""]
+                           :capabilities ["completion"] :parameters ""
+                           :details (list :parent_model "" :format "gguf" :family ""
+                                          :families [""] :parameter_size ""
+                                          :quantization_level ""))))
+        (list 200 (list :object "list" :models (vector cached) :data (vector model)) nil)))
+     ((or (equal path "/completion") (equal path "/v1/completions")
+          (equal path "/v1/chat/completions"))
+      (list 200 (nl-llm-server--completion body path) nil))
+     ((equal path "/v1/responses")
+      (let ((answer (nl-llm-server--completion (list :prompt (or (plist-get body :input) "")) "/v1/chat/completions")))
+        (list 200 (list :id "resp-test" :object "response" :status "completed"
+                        :output (vector (list :type "message" :role "assistant"
+                                              :content (vector (list :type "output_text"
+                                                                     :text (plist-get (plist-get (aref (plist-get answer :choices) 0) :message) :content)))))) nil)))
+     ((equal path "/v1/messages/count_tokens")
+      (let* ((prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages)))
+             (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt)))
+        (list 200 (list :input_tokens (length ids)) nil)))
+     ((equal path "/v1/messages") (list 200 (list :id "msg-test" :type "message" :role "assistant" :model "test-model" :content [] :stop_reason "end_turn" :usage (list :input_tokens 0 :output_tokens 0)) nil))
+     ((equal path "/infill") (list 200 (list :content "" :stop t :tokens_predicted 0 :tokens_evaluated 0) nil))
+     ((equal path "/tokenize")
+      (let* ((tokens (funcall (plist-get nl-llm-server-backend :tokenize)
+                              (or (plist-get body :content) "")))
+             (response (if (plist-get body :with_pieces)
+                           (vconcat (mapcar (lambda (id)
+                                              (list :id id :piece
+                                                    (funcall (plist-get nl-llm-server-backend :detokenize)
+                                                             (list id)))) tokens))
+                         (vconcat tokens))))
+        (list 200 (list :tokens response) nil)))
+     ((equal path "/detokenize") (list 200 (list :content (funcall (plist-get nl-llm-server-backend :detokenize) (append (plist-get body :tokens) nil))) nil))
+     ((equal path "/apply-template") (list 200 (list :prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages))) nil))
+     ((or (equal path "/embeddings") (equal path "/v1/embeddings"))
+      (let* ((input (or (plist-get body :content) (plist-get body :input) ""))
+             (items (if (listp input) input (list input)))
+             (data (vconcat (cl-loop for text in items for index from 0
+                                     collect (list :object "embedding" :index index
+                                                   :embedding (funcall (plist-get nl-llm-server-backend :embed) text))))))
+        (list 200 (if (equal path "/embeddings") (list :embedding (plist-get (aref data 0) :embedding))
+                    (list :object "list" :data data :model "test-model"
+                          :usage (list :prompt_tokens 0 :total_tokens 0))) nil)))
+     ((equal path "/rerank") (list 200 (list :results []) nil))
+     ((equal path "/slots") (list 200 (list :slots []) nil))
+     ((equal path "/lora-adapters") (list 200 []) nil)
+     ((equal path "/metrics") (list 200 (format "# TYPE requests_total counter\nrequests_total %d\n" nl-llm-server-requests) "text/plain; version=0.0.4"))
+     ((and nl-llm-server-static-directory (equal method "GET"))
+      (let* ((name (if (equal path "/") "index.html" (substring path 1)))
+             (file (expand-file-name name nl-llm-server-static-directory)))
+        (if (and (file-in-directory-p file nl-llm-server-static-directory) (file-readable-p file))
+            (list 200 (with-temp-buffer (insert-file-contents-literally file) (buffer-string)) "application/octet-stream")
+          (list 404 (cdr (nl-llm-server--error 404 "Not found" "not_found_error")) nil))))
+     (t (list 404 (cdr (nl-llm-server--error 404 "Not found" "not_found_error")) nil)))))
 
-[œ]
-Üˆ
-\İYÙ]›ÙH˜ÛÛ[
-H
-\İYÙ]›ÙHš[œ]
-HˆŠJBˆ
-][\È
-Yˆ
-\İ[œ]
-H[œ]
-\İ[œ]
-JJBˆ
-]H
-˜ÛÛ˜Ø]
-Û[ÛÜ›Üˆ^[ˆ][\È›Üˆ[™^œ›ÛHˆÛÛXİ
-\İ›Øš™Xİ™[X™Y[™Èˆš[™^[™^ˆ™[X™Y[™È
-[˜Ø[
-\İYÙ]›[K\Ù\™\‹X˜XÚÙ[™™[X™Y
-H^
-JJJJJBˆ
-\İŒ
-Yˆ
-\]X[]‹Ù[X™Y[™ÜÈŠH
-\İ™[X™Y[™È
-\İYÙ]
-\™Yˆ]H
-H™[X™Y[™ÊJBˆ
-\İ›Øš™Xİ›\İˆ™]H]H›[Ù[\İ[[Ù[‚ˆ\ØYÙH
-\İœ›Û\İÚÙ[œÈİ[İÚÙ[œÈ
-JJHš[
-JJBˆ
+(defun nl-llm-server--serve (process)
+  "Process complete requests accumulated on PROCESS."
+  (let ((buffer (or (process-get process 'nl-llm-buffer) "")) request)
+    (while (setq request (condition-case nil (nl-llm-http-parse buffer) (nl-llm-http-error nil)))
+      (setq buffer (substring buffer (nth 5 request)))
+      (cl-incf nl-llm-server-requests)
+      (let* ((body (if (string-empty-p (nth 4 request)) nil
+                     (json-parse-string (nth 4 request) :object-type 'plist :array-type 'list :null-object nil :false-object nil)))
+             (route (nl-llm-server--route (nth 0 request) (car (split-string (nth 1 request) "?")) body (nth 3 request)))
+             (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
+             (extra (and nl-llm-server-cors `(("Access-Control-Allow-Origin" . ,nl-llm-server-cors)
+                                              ("Access-Control-Allow-Headers" . "Authorization, Content-Type")
+                                              ("Access-Control-Allow-Methods" . "GET, POST, OPTIONS")))))
+        (process-send-string process (nl-llm-http-response (nth 0 route) encoded (nth 2 route) extra))
+        (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
+          (delete-process process))))
+    (process-put process 'nl-llm-buffer buffer)))
 
-\]X[]‹Ü™\˜[šÈŠH
-\İŒ
-\İœ™\İ[È×JHš[
-JBˆ
+(defun nl-llm-server--filter (process data)
+  "Append DATA and serve complete requests on PROCESS."
+  (process-put process 'nl-llm-buffer (concat (or (process-get process 'nl-llm-buffer) "") data))
+  (nl-llm-server--serve process))
 
-\]X[]‹ÜÛİÈŠH
-\İŒ
-\İœÛİÈ×JHš[
-JBˆ
+(defun nl-llm-server-start (&optional port backend)
+  "Start the HTTP server on PORT using BACKEND and return its process."
+  (interactive "P")
+  (setq nl-llm-server-backend (or backend nl-llm-server-backend (nl-llm-server-test-backend))
+        nl-llm-server-start-time (float-time))
+  (setq nl-llm-server-process
+        (make-network-process :name "nl-llm-server" :server t :host "127.0.0.1"
+                              :service (or port 8080) :family 'ipv4 :coding 'binary
+                              :noquery t :filter #'nl-llm-server--filter))
+  nl-llm-server-process)
 
-\]X[]‹ÛÜ˜KXY\\œÈŠH
-\İŒ×JHš[
-Bˆ
+(defun nl-llm-server-stop ()
+  "Stop the current HTTP server."
+  (interactive)
+  (when (process-live-p nl-llm-server-process) (delete-process nl-llm-server-process))
+  (setq nl-llm-server-process nil))
 
-\]X[]‹ÛY]šXÜÈŠH
-\İŒ
-›Ü›X]ˆÈTH™\]Y\İ×İİ[Ûİ[\—œ™\]Y\İ×İİ[	Yˆˆ›[K\Ù\™\‹\™\]Y\İÊH^ÜZ[È™\œÚ[ÛLŒŠJBˆ
-
-[™›[K\Ù\™\‹\İ]XËY\™XİÜH
-\]X[Y]Ù‘ÑUŠJBˆ
-]
-ˆ
-
-˜[YH
-Yˆ
-\]X[]‹ÈŠHš[™^š[ˆ
-İXœİš[™È]JJJBˆ
-š[H
-^[™Yš[K[˜[YH˜[YH›[K\Ù\™\‹\İ]XËY\™XİÜJJJBˆ
-Yˆ
-[™
-š[KZ[‹Y\™XİÜK\š[H›[K\Ù\™\‹\İ]XËY\™XİÜJH
-š[K\™XYX›K\š[JJBˆ
-\İŒ
-Ú]][\XY™™\ˆ
-[œÙ\Yš[KXÛÛ[Ë[]\˜[Hš[JH
-Y™™\‹\İš[™ÊJH˜\XØ][Û‹ÛØİ]\İ™X[HŠBˆ
-\İ
-Ùˆ
-›[K\Ù\™\‹KY\œ›Üˆ“›İ›İ[™ˆ››İÙ›İ[™Ù\œ›ÜˆŠJHš[
-JJJBˆ
-
-\İ
-Ùˆ
-›[K\Ù\™\‹KY\œ›Üˆ“›İ›İ[™ˆ››İÙ›İ[™Ù\œ›ÜˆŠJHš[
-JJJJB‚ŠY[ˆ›[K\Ù\™\‹K\Ù\™H
-›ØÙ\ÜÊBˆ”›ØÙ\ÜÈÛÛ\]H™\]Y\İÈXØİ[][]YÛˆ“ĞÑTÔËˆ‚ˆ
-]
-
-Y™™\ˆ
-Üˆ
-›ØÙ\ÜËYÙ]›ØÙ\ÜÈ	Û›[KXY™™\ŠHˆŠJH™\]Y\İ
-Bˆ
-Ú[H
-Ù]H™\]Y\İ
-ÛÛ™][Û‹XØ\ÙHš[
-›[KZ\\œÙHY™™\ŠH
-›[KZY\œ›Üˆš[
-JJBˆ
-Ù]HY™™\ˆ
-İXœİš[™ÈY™™\ˆ
-H™\]Y\İ
-JJBˆ
-ÛZ[˜Ùˆ›[K\Ù\™\‹\™\]Y\İÊBˆ
-]
-ˆ
-
-›ÙH
-Yˆ
-İš[™ËY[\K\
-™\]Y\İ
-JHš[ˆ
-œÛÛ‹\\œÙK\İš[™È
-™\]Y\İ
-H›Øš™Xİ]\H	Ü\İ˜\œ˜^K]\H	Û\İ›[[Øš™Xİš[™˜[ÙK[Øš™Xİš[
-JJBˆ
-›İ]H
-›[K\Ù\™\‹K\›İ]H
-™\]Y\İ
-H
-Ø\ˆ
-Ü]\İš[™È
-H™\]Y\İ
-HÈŠJH›ÙH
-È™\]Y\İ
-JJBˆ
-^[ØY
-H›İ]JJH
-[˜ÛÙY
-Yˆ
-İš[™Ü^[ØY
-H^[ØY
-›[K\Ù\™\‹KZœÛÛˆ^[ØY
-JJBˆ
-^˜H
-[™›[K\Ù\™\‹XÛÜœÈ
-
-XØÙ\ÜËPÛÛ›ÛP[İËSÜšYÚ[ˆˆˆ›[K\Ù\™\‹XÛÜœÊBˆ
-XØÙ\ÜËPÛÛ›ÛP[İËRXY\œÈˆˆ]]Üš^˜][Û‹ÛÛ[U\HŠBˆ
-XØÙ\ÜËPÛÛ›ÛP[İËSY]ÙÈˆˆ‘ÑUÔÕÔSÓ”ÈŠJJJJBˆ
-›ØÙ\ÜË\Ù[™\İš[™È›ØÙ\ÜÈ
-›[KZ\™\ÜÛœÙH
-›İ]JH[˜ÛÙY
-ˆ›İ]JH^˜JJBˆ
-Ú[ˆ
-\]X[
-›[KZKZXY\‹]˜[YH
-È™\]Y\İ
-H˜ÛÛ›™Xİ[ÛˆŠH˜ÛÜÙHŠBˆ
-[]K\›ØÙ\ÜÈ›ØÙ\ÜÊJJJBˆ
-›ØÙ\ÜË\]›ØÙ\ÜÈ	Û›[KXY™™\ˆY™™\ŠJJB‚ŠY[ˆ›[K\Ù\™\‹KYš[\ˆ
-›ØÙ\ÜÈ]JBˆ\[™UH[™Ù\™HÛÛ\]H™\]Y\İÈÛˆ“ĞÑTÔËˆ‚ˆ
-›ØÙ\ÜË\]›ØÙ\ÜÈ	Û›[KXY™™\ˆ
-ÛÛ˜Ø]
-Üˆ
-›ØÙ\ÜËYÙ]›ØÙ\ÜÈ	Û›[KXY™™\ŠHˆŠH]JJBˆ
-›[K\Ù\™\‹K\Ù\™H›ØÙ\ÜÊJB‚ŠY[ˆ›[K\Ù\™\‹\İ\
-	›Ü[Û˜[Ü˜XÚÙ[™
-Bˆ”İ\HÙ\™\ˆÛˆÔ•\Ú[™ÈPÒÑS‘[™™]\›ˆ]È›ØÙ\ÜËˆ‚ˆ
-[\˜Xİ]™H”ŠBˆ
-Ù]H›[K\Ù\™\‹X˜XÚÙ[™
-Üˆ˜XÚÙ[™›[K\Ù\™\‹X˜XÚÙ[™
-›[K\Ù\™\‹]\İX˜XÚÙ[™
-JBˆ›[K\Ù\™\‹\İ\][YH
-›Ø]][YJJBˆ
-Ù]H›[K\Ù\™\‹\›ØÙ\ÜÂˆ
-XZÙK[™]ÛÜšË\›ØÙ\ÜÈ›˜[YH››[K\Ù\™\ˆˆœÙ\™\ˆšÜİŒLËŒŒŒH‚ˆœÙ\šXÙH
-ÜˆÜ
-H™˜[Z[H	Ú\˜ÛÙ[™È	Øš[˜\Bˆ››Ü]Y\H™š[\ˆÉÛ›[K\Ù\™\‹KYš[\ŠJBˆ›[K\Ù\™\‹\›ØÙ\ÜÊB‚ŠY[ˆ›[K\Ù\™\‹\İÜ
-
-Bˆ”İÜHİ\œ™[Ù\™\‹ˆ‚ˆ
-[\˜Xİ]™JBˆ
-Ú[ˆ
-›ØÙ\ÜË[]™K\›[K\Ù\™\‹\›ØÙ\ÜÊH
-[]K\›ØÙ\ÜÈ›[K\Ù\™\‹\›ØÙ\ÜÊJBˆ
-Ù]H›[K\Ù\™\‹\›ØÙ\ÜÈš[
-JB‚Š›İšYH	Û›[K\Ù\™\ŠBÎÎÈ›[K\Ù\™\‹™[[™È\™B
+(provide 'nl-llm-server)
+;;; nl-llm-server.el ends here

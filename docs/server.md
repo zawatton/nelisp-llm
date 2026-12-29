@@ -1,11 +1,246 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíëm½N‹Z–‹­¦ëeŠw¬ÔŒM•ÉÙ•È¥µÁ±•µ•¹Ñ…Ñ¥½¸¹½Ñ•Ì((ŒŒ•¥Í¥½¸()Q¡”!QQ@±…å•È¥Ì…¸µ…Ì¹•ÑÝ½É¬ÁÉ½•ÍÌÝ¥Ñ ½¹”™¥±Ñ•ÈÁ•È…•ÁÑ•)½¹¹•Ñ¥½¸¸I•ÅÕ•ÍÐ‰½‘¥•Ì…É”‰Õ™™•É•½¹±äÕÀÑ¼„™¥á•±¥µ¥Ðì½µÁ±•Ñ”)É•ÅÕ•ÍÑÌ…É”½¹ÍÕµ•¥¸½É‘•È°Í¼Á•ÉÍ¥ÍÑ•¹Ð½¹¹•Ñ¥½¹Ì…¸Í•¹µ½É”Ñ¡…¸)½¹”É•ÅÕ•ÍÐÝ¥Ñ¡½ÕÐ‰±½­¥¹œÑ¡”…•ÁÐ±½½À¸Q¡”•á•ÕÑ¥½¸Í•…´¥Ì„Á±¥ÍÐ)Ý¥Ñ €éµ½‘•°µ¥¹™½€°€éÑ½­•¹¥é•€°€é‘•Ñ½­•¹¥é•€°€éÉ•¹‘•É€°€é•¹•É…Ñ•€°…¹)€é•µ‰•‘€¸Q¡”‘•Ñ•Éµ¥¹¥ÍÑ¥Œ‰…­•¹¥ÌÑ¡”½¹±ä‰…­•¹¥¸Ñ¡¥Ì¡…¹”¸()	½Ñ ¹•Ü±¥ÍÀ™¥±•Ì…ÉÉäÑ¡”É•ÅÕ•ÍÑ•±±…µ„¹ÁÀˆÄÌÜÈØ5%P…ÑÑÉ¥‰ÕÑ¥½¸¸)Q¡¥Ì¥Ì…¸¥¹¥Ñ¥…°ÑÉ…¹ÍÁ½ÉÐ…¹‰…­•¹Í•…´°¹½Ð„±…¥´½˜½µÁ±•Ñ”)±±…µ„¹ÁÀÍ•ÉÙ•È½µÁ…Ñ¥‰¥±¥Ñä¸((ŒŒ%µÁ±•µ•¹Ñ•¡•É”()¹°µ±±´µ¡ÑÑÀ¹•±€Á…ÉÍ•Ì!QQ@¼Ä¸ÄÉ•ÅÕ•ÍÐ±¥¹•Ì…¹¡•…‘•ÉÌ°½¹Ñ•¹Ðµ±•¹Ñ )‰½‘¥•Ì°…¹¡Õ¹­•‰½‘¥•Ì°Ý¥Ñ €ÌÈ-¥¡•…‘•È…¹€ÄØ5¥‰½‘ä±¥µ¥ÑÌ¸Q¡”)Í•ÉÙ•ÈÕÍ•Ìµ…­”µ¹•ÑÝ½É¬µÁÉ½•ÍÍ€°É•ÕÍ•Ì…•ÁÑ•½¹¹•Ñ¥½¹Ì°ÁÉ½Ù¥‘•Ì„)Á…Ñ ÁÉ•™¥à°‰•…É•È­•ä¡•¬°=IL¡•…‘•ÉÌ°½ÁÑ¥½¹…°ÍÑ…Ñ¥Œ™¥±•Ì°…¹„)Íµ…±°‘•Ñ•Éµ¥¹¥ÍÑ¥Œ¥µÁ±•µ•¹Ñ…Ñ¥½¸™½È¡•…±Ñ °ÁÉ½ÁÌ°µ½‘•±Ì°½µÁ±•Ñ¥½¸°)¡…Ð½µÁ±•Ñ¥½¸€¡¹½¸µÍÑÉ•…µ¥¹œ¤°É•ÍÁ½¹Í•Ì°µ•ÍÍ…•ÌÑ½­•¸½Õ¹Ñ¥¹œ°)Ñ½­•¹¥é”°‘•Ñ½­•¹¥é”°…ÁÁ±äµÑ•µÁ±…Ñ”°•µ‰•‘‘¥¹Ì°É•É…¹¬°Í±½ÑÌ°…‘…ÁÑ•ÉÌ°)…¹µ•ÑÉ¥ÌÉ½ÕÑ•Ì¸I•ÅÕ•ÍÐ‘…Ñ„¥ÌÁ…ÍÍ•Ñ¼Ñ¡”‰…­•¹…Ì„Á±¥ÍÐ¸()Q¡”•¹‘Á½¥¹ÐÁ…å±½…‘Ì‰•å½¹¡•…±Ñ °ÁÉ½ÁÌ°µ½‘•°±¥ÍÑ¥¹œ°…¹Ñ•ÍÐµÙ½…‰Õ±…Éä)Ñ½­•¹¥é”½‘•Ñ½­•¹¥é”É•µ…¥¸½¹ÑÉ…ÐÍ…™™½±‘¥¹œ¸€½¡•…±Ñ¡€…¹€½ØÄ½¡•…±Ñ¡€)µ…Ñ É•™•É•¹”ÍÑ…ÑÕÌ…¹)M=8Ý¥Ñ …¸A$­•ä½¹™¥ÕÉ•€¡¡•…±Ñ ¥ÌÁÕ‰±¥Œ)¥¸ˆÄÌÜÈØ¤¸€½ÁÉ½ÁÍ€°€½µ½‘•±Í€°…¹€½ØÄ½µ½‘•±Í€µ…Ñ É•™•É•¹”™¥áÑÕÉ•Ì™½È)Ñ¡”•¹•É…Ñ•Ñ•ÍÐµ½‘•°°¥¹±Õ‘¥¹œ…±°…ÁÑÕÉ•µ•Ñ…‘…Ñ„™¥•±‘Ì¸)€½Ñ½­•¹¥é•€…¹€½‘•Ñ½­•¹¥é•€µ…Ñ Ñ¡”ˆÄÌÜÈØÑ•ÍÐÙ½…‰Õ±…Éä™½ÈÑ¡”Íµ…±°)…ÁÑÕÉ•…Í•Ì…¹Ñ¡”É…¹‘½´ÍÕ¥Ñ”‰•±½Ü¸€½½µÁ±•Ñ¥½¹€µ…Ñ¡•ÌÑ¡”½µÁ±•Ñ”)É•™•É•¹”É•ÍÁ½¹Í”™½È„é•É¼µÑ½­•¸É•ÅÕ•ÍÐ°¥¹±Õ‘¥¹œÑ¡”¹½Éµ…±¥é•‘•™…Õ±Ð)•¹•É…Ñ¥½¸Í•ÑÑ¥¹Ì…¹é•É¼Ñ¥µ¥¹œ™¥•±‘Ì€¡Í•ÉÙ•Èµ½µÁ±•Ñ¥½¸µé•É¼¹©Í½¹€¤¸)Q¡”‰…­•¹Ñ¥µ¥¹œ½¹ÑÉ…ÐÍÕÁÁ±¥•ÌÑ¡”Ù…±Õ•Ì™½ÈÉ•ÅÕ•ÍÑÌÑ¡…Ð•¹•É…Ñ”)Ñ½­•¹Ìì¹¼Ñ½±•É…¹”¥ÌÕÍ•¥¸Ñ¡¥Ì™¥áÑÕÉ”½µÁ…É¥Í½¸¸)½µÁ±•Ñ¥½¸•¹‘Á½¥¹ÑÌ‘¼¹½Ðå•Ð¥µÁ±•µ•¹Ð¹½¸µ•µÁÑä•¹•É…Ñ¥½¸Á…É¥Ñä°ÍÑ½ÀÍ•ÅÕ•¹•Ì°¹€°±½ÁÉ½‰Ì°)ÕÍ…”…½Õ¹Ñ¥¹œ™É½´„É•…°‰…­•¹°Ñ½½°•á•ÕÑ¥½¸°ÍÑÉ•…µ¥¹œ°½ÈÉ•ÍÕµ…‰±”)ÍÑÉ•…µÌ¸Í±½ÑÍ€¥Ì„Á±…•¡½±‘•È¸Q¡•É”¥Ì¹¼ÅÕ•Õ”°±¥•¹Ðµ‘¥Í½¹¹•Ð)…¹•±±…Ñ¥½¸°Ñ¥µ•½ÕÐÁ½±¥ä°Õ¹¥àÍ½­•Ð°½ÈÉ½ÕÑ•È½ÁÉ•Í•Ðµ…¹…•µ•¹Ð¸Q¡”)€½ØÄ½µ•ÍÍ…•Í€É•ÍÁ½¹Í”¥ÌÁ±…•¡½±‘•È½ÕÑÁÕÐ¸((ŒŒ	±½­•É•™•É•¹”Ý½É¬()Q¡”ÁÉ•ÍÉ¥‰•Ñ½½±Ì½…¤½±±´µ±½ÕµÍÑ…ÉÐ¹Í¡€™É½´±½Õ½±±´µÁÉ½‰•€¹½Ü)½µÁ±•Ñ•Ì°…¹€½ÑµÀ½±±…µ„µÉ•™€½¹Ñ…¥¹ÌÑ¡”ˆÄÌÜÈØÍ½ÕÉ”…¹AT‰¥¹…É¥•Ì¸)Q¡”Í•ÑÕÀ½Õ±¹½Ð‘½Ý¹±½…Ñ¡”½ÁÑ¥½¹…°Mµ½±14Èµ½‘•°‰•…ÕÍ”)¡Õ¥¹™…”¹½€É•ÑÕÉ¹•!QQ@€ÐÀÌ¸€ÄÌ-¥½¹”µ±…å•ÈÑ•ÍÐU¥Ì•¹•É…Ñ•)‰äÑ•ÍÐ½•¹•É…Ñ”µÑ¥¹äµÍ•ÉÙ•Èµµ½‘•°¹Áå€Ý¥Ñ ˆÄÌÜÈØÌU]É¥Ñ•É€ì±±…µ„µÍ•ÉÙ•È)±½…‘Ì¥Ð…¹Í•ÉÙ•ÌÉ•ÅÕ•ÍÑÌ¸%ÑÌé•É¼Ý•¥¡ÑÌ…É”ÍÕ¥Ñ…‰±”™½ÈÁÉ½Ñ½½°…¹)!QQ@Ñ•ÍÑÌ°¹½Ð±…¹Õ…”µÅÕ…±¥Ñä½ÈÁÉ½‘ÕÑ¥½¸µ•¹•É…Ñ¥½¸½µÁ…É¥Í½¹Ì¸()Ñ•ÍÐ½•¹•É…Ñ”µÍ•ÉÙ•Èµ™¥áÑÕÉ•Ì¹Áå€…ÁÑÕÉ•¡•…±Ñ °…ÕÑ •ÉÉ½ÉÌ°€½ÁÉ½ÁÍ€°)€½µ½‘•±Í€°€½ØÄ½µ½‘•±Í€°€½Ñ½­•¹¥é•€°…¹€½‘•Ñ½­•¹¥é•€ÍÑ…ÑÕÌ…¹)M=8™É½´)Ñ¡”É•™•É•¹”Í•ÉÙ•È¥¹Ñ¼Ñ•ÍÐ½™¥áÑÕÉ•Ì½Í•ÉÙ•Èµ‰…Í¥Œ¹©Í½¹€¸Q¡”Ñ•ÍÐ‰…­•¹Ñ…­•ÌÑ¡”…ÁÑÕÉ•)É•…Ñ¥½¸Ñ¥µ•ÍÑ…µÀ…Ì„™¥á•±½¬¥¹ÁÕÐ°Í¼Ñ¡”½µÁ±•Ñ”µ½‘•°É•ÍÁ½¹Í”¥Ì)½µÁ…É••á…Ñ±ä¸Q¡•Í”™¥áÑÕÉ”…Í•ÌÁ…ÍÌ½¸‰½Ñ ÉÕ¹Ñ¥µ•Ì¸¥™™•É•¹Ñ¥…°)½µÁ…É¥Í½¹Ì™½È½Ñ¡•È•¹‘Á½¥¹ÑÌ°€Ä°ÀÀÀÉ…¹‘½µ¥é•…Í•Ì°…¹Ñ¡”É•™•É•¹”)AåÑ¡½¸ÍÕ¥Ñ”¡…Ù”¹½Ðå•Ð‰••¸ÉÕ¸¸()µ…­”Ñ•ÍÐµÍ•ÉÙ•É€…¹µ…­”Ñ•ÍÐµÍ•ÉÙ•Èµ¹•±¥ÍÁ€ÉÕ¸Í¥àÑ•ÍÑÌè½¹Ñ•¹Ðµ±•¹Ñ )Á…ÉÍ¥¹œ°¡Õ¹­•Á…ÉÍ¥¹œ°‘•Ñ•Éµ¥¹¥ÍÑ¥Œ½µÁ±•Ñ¥½¸°¡•…±Ñ ½…ÕÑ ½µ½‘•°½‘•Ñ½­•¹¥é”™¥áÑÕÉ•Ì°)…¹€àÀÉ•…°!QQ@½µÁ…É¥Í½¹Ì……¥¹ÍÐÑ¡”É•™•É•¹”¸Q¡”€àÀÉ½ÝÌÙ…ÉäÑ¡”)¡•…±Ñ É½ÕÑ•Ì°ÅÕ•ÉäÍÑÉ¥¹Ì°…¹•ÁÐ°UÍ•Èµ•¹Ð°=É¥¥¸°ÕÑ¡½É¥é…Ñ¥½¸°)½¹¹•Ñ¥½¸°…¹!½ÍÐ¡•…‘•ÉÌ¸Q¡”±…Ñ•ÍÐÑ•ÍÐ‰½‘¥•ÌÑ½½¬…‰½ÕÐ€Ä¸ÜÍ•½¹‘Ì)½¸•… ÉÕ¹Ñ¥µ”¸Í••‘•€Ä°ÀÀÀµ…Í”Ñ½­•¹¥é•È‘¥™™•É•¹Ñ¥…°ÍÕ¥Ñ”…±Í¼ÉÕ¹Ìè)Ñ•ÍÐ½•¹•É…Ñ”µÍ•ÉÙ•ÈµÑ½­•¸µÉ…¹‘½´¹Áå€ÁÉ¥¹Ñ•Í••€ÄÌÜÈÙ€°…ÁÑÕÉ•…±°)É•ÍÁ½¹Í•Ì™É½´ˆÄÌÜÈØ¥¸Ñ•ÍÐ½™¥áÑÕÉ•Ì½Í•ÉÙ•ÈµÑ½­•¸µÉ…¹‘½´¹©Í½¹€€ ÈÄÐ-¥¤°)…¹‰½Ñ ÉÕ¹Ñ¥µ•ÌÁ…ÍÍ••Ù•Éä…Í”¸Q¡”ÍÕ¥Ñ”Ñ½½¬…‰½ÕÐ€àÄµÌ½¸µ…Ì…¹(ÈÀÔµÌ½¸9•1¥ÍÀ¸Q¡•Í”Ñ¥µ¥¹Ì½Ù•ÈÑ¡”€àµÑ½­•¸Ñ•ÍÐÙ½…‰Õ±…Éä°¹½Ð)Ñ¡É½Õ¡ÁÕÐ°±…É”‰½‘¥•Ì°½È„€ÄÔÀ°ÀÀÀµ•¹ÑÉäÁÉ½‘ÕÑ¥½¸Ù½…‰Õ±…Éä¸AÉ½‘ÕÑ¥½¸)Ñ½­•¸±½½­ÕÀ¡…Ì¹½Ð‰••¸¥µÁ±•µ•¹Ñ•½ÈÑ¥µ•¸((ŒŒ!½½­ÌÝ…¹Ñ•((´‘…Íå¹ŒÉ•ÅÕ•ÍÐÍ¡•‘Õ±¥¹œ°‰½Õ¹‘•Í±½ÑÌ°±¥•¹Ð‘¥Í½¹¹•Ð…¹•±±…Ñ¥½¸°(€Á•Èµ½¹¹•Ñ¥½¸½É•ÅÕ•ÍÐÑ¥µ•ÉÌ°…¹Õ¹¥àµ‘½µ…¥¸±¥ÍÑ•¹¥¹œ¸(´5…Ñ ¹½¸µ•µÁÑä½µÁ±•Ñ¥½¸É•ÍÁ½¹Í”Í•ÑÑ¥¹Ì…¹ÉÕ¸±±…µ„¹ÁÀˆÄÌÜÈØ(€•¹•É…Ñ¥½¸½ÁÑ¥½¸…Í•ÌìÑ¡”ÕÉÉ•¹Ð½µÁ±•Ñ¥½¸™¥áÑÕÉ”½Ù•ÉÌ½¹±ä¹}ÁÉ•‘¥Ðè€Á€¸(´5…Ñ •Ù•ÉäÉ•µ…¥¹¥¹œÉ•ÅÕ•ÍÐ½É•ÍÁ½¹Í”½•ÉÉ½È™¥•±…¹ÉÕ¸¥ÑÌ(€AåÑ¡½¸Í•ÉÙ•ÈÑ•ÍÑÌÝ¥Ñ Ñ¡”‘•Ñ•Éµ¥¹¥ÍÑ¥Œ‰…­•¹Ý¡•É”…ÁÁ±¥…‰±”¸(´%µÁ±•µ•¹Ð=Á•¹$…¹¹Ñ¡É½Á¥ŒMM‰åÑ”µ™½Èµ‰åÑ”°1…ÍÐµÙ•¹Ðµ%€É•ÍÕµ”°(€ÍÑ½ÀÍ•ÅÕ•¹•Ì°¹€°±½ÁÉ½‰Ì°…¹½ÉÉ•ÐÕÍ…”½Ñ¥µ¥¹Ì¸(´%µÁ±•µ•¹ÐÍ±½ÐÍ…Ù”½É•ÍÑ½É”½•É…Í”°1½I…‘…ÁÑ•ÈÍÑ…Ñ”°É½ÕÑ•ÈÁÉ•Í•ÑÌ…¹(€±½…½Õ¹±½…ÕÍ¥¹œ‰…­•¹¡½½­Ì¸(´áÑ•¹Ñ¡”É…¹‘½´‘¥™™•É•¹Ñ¥…°ÍÕ¥Ñ”Ñ¼É•µ…¥¹¥¹œ•¹‘Á½¥¹ÑÌ¸Q¡”€àÀµÉ½Ü(€!QQ@Ñ…‰±”‰•±½Ü½Ù•ÉÌ¡•…±Ñ Á…Ñ¡Ì…¹¡•…‘•ÈÙ…É¥…¹ÑÌì¥Ð‘½•Ì¹½Ð½Ù•È(€Ñ¡”É•ÅÕ¥É•€ØÀ¡…¹µÁ¥­••¹•É…Ñ¥½¸½ÁÑ¥½¹Ì½ÈÍ•ÉÙ•ÈAåÑ¡½¸Ñ•ÍÑÌå•Ð¸((ŒŒI•™•É•¹”!QQ@¡…¹µ…Í”Ñ…‰±”()Q¡•Í”€àÀ¡…¹µÍ•±•Ñ•É½ÕÑ”½¡•…‘•È½µ‰¥¹…Ñ¥½¹ÌÝ•É”…ÁÑÕÉ•™É½´Ñ¡”ˆÄÌÜÈØÉ•™•É•¹”Ý¥Ñ Ñ•ÍÐ½•¹•É…Ñ”µÍ•ÉÙ•Èµ¡ÑÑÀµ…Í•Ì¹Áå€¸Q¡”µ…Ì…¹9•1¥ÍÀ!QQ@¥¹Ñ•É…Ñ¥½¸Ñ•ÍÐÉ•Á±…åÌ•… É½Ü…¹½µÁ…É•ÌÍÑ…ÑÕÌ…¹•Ù•Éä)M=8™¥•±¸±°É½ÝÌÁ…ÍÍ•¸()ð…Í”ðI•ÅÕ•ÍÐð!•…‘•ÈÙ…É¥…Ñ¥½¸ðI•™•É•¹”ÍÑ…ÑÕÌ…¹)M=8ð1½…°½µÁ…É¥Í½¸ð)ð€´´´ð€´´´ð€´´´ð€´´´ð€´´´ð)ðÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÀðP€½¡•…±Ñ¡€ð€¡¹½¹”¥€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÄðP€½¡•…±Ñ¡€ð•ÁÐè…ÁÁ±¥…Ñ¥½¸½©Í½¹€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÈðP€½¡•…±Ñ¡€ð•ÁÐè€¨¼©€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÌðP€½¡•…±Ñ¡€ðUÍ•Èµ•¹Ðè±±´µÍ•ÉÙ•Èµ…Í•€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÐðP€½¡•…±Ñ¡€ð=É¥¥¸è¡ÑÑÀè¼½±½…±¡½ÍÑ€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÔðP€½¡•…±Ñ¡€ðÕÑ¡½É¥é…Ñ¥½¸è	•…É•È¥¹½ÉÉ•Ñ€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀØðP€½¡•…±Ñ¡€ð½¹¹•Ñ¥½¸è±½Í•€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÜðP€½¡•…±Ñ¡€ð!½ÍÐèÑ•ÍÐ¹¥¹Ù…±¥‘€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÀðP€½ØÄ½¡•…±Ñ¡€ð€¡¹½¹”¥€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÄðP€½ØÄ½¡•…±Ñ¡€ð•ÁÐè…ÁÁ±¥…Ñ¥½¸½©Í½¹€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÈðP€½ØÄ½¡•…±Ñ¡€ð•ÁÐè€¨¼©€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÌðP€½ØÄ½¡•…±Ñ¡€ðUÍ•Èµ•¹Ðè±±´µÍ•ÉÙ•Èµ…Í•€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÐðP€½ØÄ½¡•…±Ñ¡€ð=É¥¥¸è¡ÑÑÀè¼½±½…±¡½ÍÑ€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÔðP€½ØÄ½¡•…±Ñ¡€ðÕÑ¡½É¥é…Ñ¥½¸è	•…É•È¥¹½ÉÉ•Ñ€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀØðP€½ØÄ½¡•…±Ñ¡€ð½¹¹•Ñ¥½¸è±½Í•€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÜðP€½ØÄ½¡•…±Ñ¡€ð!½ÍÐèÑ•ÍÐ¹¥¹Ù…±¥‘€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÀðP€½¡•…±Ñ ý¡•¬ôÅ€ð€¡¹½¹”¥€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÄðP€½¡•…±Ñ ý¡•¬ôÅ€ð•ÁÐè…ÁÁ±¥…Ñ¥½¸½©Í½¹€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÈðP€½¡•…±Ñ ý¡•¬ôÅ€ð•ÁÐè€¨¼©€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÌðP€½¡•…±Ñ ý¡•¬ôÅ€ðUÍ•Èµ•¹Ðè±±´µÍ•ÉÙ•Èµ…Í•€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÐðP€½¡•…±Ñ ý¡•¬ôÅ€ð=É¥¥¸è¡ÑÑÀè¼½±½…±¡½ÍÑ€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÔðP€½¡•…±Ñ ý¡•¬ôÅ€ðÕÑ¡½É¥é…Ñ¥½¸è	•…É•È¥¹½ÉÉ•Ñ€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀØðP€½¡•…±Ñ ý¡•¬ôÅ€ð½¹¹•Ñ¥½¸è±½Í•€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÜðP€½¡•…±Ñ ý¡•¬ôÅ€ð!½ÍÐèÑ•ÍÐ¹¥¹Ù…±¥‘€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÀðP€½ØÄ½¡•…±Ñ ý¡•¬ôÅ€ð€¡¹½¹”¥€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÄðP€½ØÄ½¡•…±Ñ ý¡•¬ôÅ€ð•ÁÐè…ÁÁ±¥…Ñ¥½¸½©Í½¹€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÈðP€½ØÄ½¡•…±Ñ ý¡•¬ôÅ€ð•ÁÐè€¨¼©€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÌðP€½ØÄ½¡•…±Ñ ý¡•¬ôÅ€ðUÍ•Èµ•¹Ðè±±´µÍ•ÉÙ•Èµ…Í•€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÐðP€½ØÄ½¡•…±Ñ ý¡•¬ôÅ€ð=É¥¥¸è¡ÑÑÀè¼½±½…±¡½ÍÑ€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÔðP€½ØÄ½¡•…±Ñ ý¡•¬ôÅ€ðÕÑ¡½É¥é…Ñ¥½¸è	•…É•È¥¹½ÉÉ•Ñ€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀØðP€½ØÄ½¡•…±Ñ ý¡•¬ôÅ€ð½¹¹•Ñ¥½¸è±½Í•€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÜðP€½ØÄ½¡•…±Ñ ý¡•¬ôÅ€ð!½ÍÐèÑ•ÍÐ¹¥¹Ù…±¥‘€ð€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ðÁ…ÍÌð)ðÁ…Ñ ´ÀÐµ¡•…‘•ÉÌ´ÀÀðm½¶‰žËkºwµçLŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÈÑUÚX[Û[Ù[]\ÝÜÝˆ\Ýš[˜[YŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÑUÝŒKÚX[Û[Ù[]\Ý
-›Û™JXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLHÑUÝŒKÚX[Û[Ù[]\ÝXØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLˆÑUÝŒKÚX[Û[Ù[]\ÝXØÙ\ˆ
-‹Ê˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÈÑUÝŒKÚX[Û[Ù[]\Ý\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÑUÝŒKÚX[Û[Ù[]\ÝÜšYÚ[Žˆ‹ËÛØØ[ÜÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLHÑUÝŒKÚX[Û[Ù[]\Ý]]Üš^˜][ÛŽˆ™X\™\ˆ[˜ÛÜœ™XÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLˆÑUÝŒKÚX[Û[Ù[]\ÝÛÛ›™XÝ[ÛŽˆÛÜÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÈÑUÝŒKÚX[Û[Ù[]\ÝÜÝˆ\Ýš[˜[YŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLÑUÚX[Ù[\OX
-›Û™JXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLHÑUÚX[Ù[\OXXØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLˆÑUÚX[Ù[\OXXØÙ\ˆ
-‹Ê˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLÈÑUÚX[Ù[\OX\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLÑUÚX[Ù[\OXÜšYÚ[Žˆ‹ËÛØØ[ÜÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLHÑUÚX[Ù[\OX]]Üš^˜][ÛŽˆ™X\™\ˆ[˜ÛÜœ™XÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLˆÑUÚX[Ù[\OXÛÛ›™XÝ[ÛŽˆÛÜÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLÈÑUÚX[Ù[\OXÜÝˆ\Ýš[˜[YŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLÑUÝŒKÚX[Ù[\OX
-›Û™JXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLHÑUÝŒKÚX[Ù[\OXXØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLˆÑUÝŒKÚX[Ù[\OXXØÙ\ˆ
-‹Ê˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLÈÑUÝŒKÚX[Ù[\OX\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLÑUÝŒKÚX[Ù[\OXÜšYÚ[Žˆ‹ËÛØØ[ÜÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLHÑUÝŒKÚX[Ù[\OX]]Üš^˜][ÛŽˆ™X\™\ˆ[˜ÛÜœ™XÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLˆÑUÝŒKÚX[Ù[\OXÛÛ›™XÝ[ÛŽˆÛÜÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLÈÑUÝŒKÚX[Ù[\OXÜÝˆ\Ýš[˜[YŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÑUÚX[Ü]IL‘˜
-›Û™JXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLHÑUÚX[Ü]IL‘˜XØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLˆÑUÚX[Ü]IL‘˜XØÙ\ˆ
-‹Ê˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÈÑUÚX[Ü]IL‘˜\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÑUÚX[Ü]IL‘˜ÜšYÚ[Žˆ‹ËÛØØ[ÜÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLHÑUÚX[Ü]IL‘˜]]Üš^˜][ÛŽˆ™X\™\ˆ[˜ÛÜœ™XÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLˆÑUÚX[Ü]IL‘˜ÛÛ›™XÝ[ÛŽˆÛÜÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÈÑUÚX[Ü]IL‘˜ÜÝˆ\Ýš[˜[YŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÑUÝŒKÚX[Ü]IL‘˜
-›Û™JXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLHÑUÝŒKÚX[Ü]IL‘˜XØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLˆÑUÝŒKÚX[Ü]IL‘˜XØÙ\ˆ
-‹Ê˜ŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÈÑUÝŒKÚX[Ü]IL‘˜\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÑUÝŒKÚX[Ü]IL‘˜ÜšYÚ[Žˆ‹ËÛØØ[ÜÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLHÑUÝŒKÚX[Ü]IL‘˜]]Üš^˜][ÛŽˆ™X\™\ˆ[˜ÛÜœ™XÝŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLˆÑUÝŒKÚX[Ü]IL‘˜ÛÛ›™XÝ[ÛŽˆÛÜÙXŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÈÑUÝŒKÚX[Ü]IL‘˜ÜÝˆ\Ýš[˜[YŒÈœÝ]\ÈŽˆ›ÚÈŸX\ÜÈ‚ˆÈÈ™Y™\™[˜ÙHÚÙ[š^™\ˆ[™XØ\ÙHX›B‚•\ÙHŒ^ÛÜ[ÛˆÛÛXš[˜][ÛœÈÙ\™HÙ[XÝYœ›ÛHÚÙ[š^™\ˆYÙHØ\Ù\È[™˜ÝÚÙ[š^™XÜ[ÛœÈ[ˆHŒLÍÌˆ‘PQQKˆ™Y™\™[˜ÙH™\ÜÛœÙ\ÈÙ\™HØ\\™YžB˜\ÝÙÙ[™\˜]K\Ù\™\‹]ÚÙ[‹YYÙKœX[™™\^YYÛˆ[XXÜÈ[™™S\ÜÚ]^XÝ’”ÓÓˆÛÛ\\š\ÛÛ‹ˆ]™\žH›ÝÈ\ÜÙY‚‚ŸÈÛÛ[YÜÜXÚX[\œÙWÜÜXÚX[Ú]ÜYXÙ\È™Y™\™[˜ÙHQÈÈYXÙH[ÙH™\Ý[ŸKKHKKHKKHKKHKKHKKHKKHŸH˜[ÙH˜[ÙH˜[ÙH×X\ÜÈŸˆ˜[ÙH˜[ÙHYH×X\ÜÈŸÈXYH˜[ÙH˜[ÙHÌWX\ÜÈŸXYH˜[ÙHYHÞÈšYŽŒKœYXÙHŽˆŒHŸWX\ÜÈŸHX˜[ÙHYH˜[ÙHÌWX\ÜÈŸˆX˜[ÙHYHYHÞÈšYŽŒKœYXÙHŽˆŒHŸWX\ÜÈŸÈYHYH˜[ÙHÌX\ÜÈŸYHYHYHÞÈšYŽŒœYXÙHŽˆŒŸWX\ÜÈŸH˜[ÙH˜[ÙH˜[ÙHÌX\ÜÈŸL˜[ÙH˜[ÙHYHÞÈšYŽŒœYXÙHŽˆŒŸWX\ÜÈŸLHYH˜[ÙH˜[ÙHÌWX\ÜÈŸLˆYH˜[ÙHYHÞÈšYŽŒKœYXÙHŽˆŒHŸWX\ÜÈŸLÈ˜˜[ÙHYH˜[ÙHÌ—X\ÜÈŸM˜˜[ÙHYHYHÞÈšYŽŒ‹œYXÙHŽˆŒˆŸWX\ÜÈŸMH—˜YHYH˜[ÙHÍWX\ÜÈŸMˆ—˜YHYHYHÞÈšYŽKœYXÙHŽˆHŸWX\ÜÈŸMÈX˜Ø˜[ÙH˜[ÙH˜[ÙHÌ—X\ÜÈŸNX˜Ø˜[ÙH˜[ÙHYHÞÈšYŽŒ‹œYXÙHŽˆŒˆŸWX\ÜÈŸNHX˜ÙYH˜[ÙH˜[ÙHÌ—X\ÜÈŸŒX˜ÙYH˜[ÙHYHÞÈšYŽŒ‹œYXÙHŽˆŒˆŸWX\ÜÈŸŒHX˜ÙX˜[ÙHYH˜[ÙHÌ×X\ÜÈŸŒˆX˜ÙX˜[ÙHYHYHÞÈšYŽŒËœYXÙHŽˆŒÈŸWX\ÜÈŸŒÈX˜ÙY˜YHYH˜[ÙHÌË—X\ÜÈŸX˜ÙY˜YHYHYHÞÈšYŽŒËœYXÙHŽˆŒÈŸKÈšYŽ‹œYXÙHŽˆˆŸWX\ÜÈŸHX˜ÙY™ÚZ˜˜[ÙH˜[ÙH˜[ÙHÌËX\ÜÈŸˆX˜ÙY™ÚZ˜˜[ÙH˜[ÙHYHÞÈšYŽŒËœYXÙHŽˆŒÈŸKÈšYŽŒœYXÙHŽˆŒŸWX\ÜÈŸÈ[ÈÛÜ›YH˜[ÙH˜[ÙHÌ‹‹X\ÜÈŸŽ[ÈÛÜ›YH˜[ÙHYHÞÈšYŽŒ‹œYXÙHŽˆŒˆŸKÈšYŽŒ‹œYXÙHŽˆŒˆŸKÈšYŽœYXÙHŽˆŸWX\ÜÈŸŽHÛ™HÛÈ™YX˜[ÙHYH˜[ÙHÌ‹—X\ÜÈŸÌÛ™HÛÈ™YX˜[ÙHYHYHÞÈšYŽŒ‹œYXÙHŽˆŒˆŸKÈšYŽœYXÙHŽˆŸKÈšYŽŒ‹œYXÙHŽˆŒˆŸWX\ÜÈŸÌHÏ˜YHYH˜[ÙHÍ×X\ÜÈŸÌˆÏ˜YHYHYHÞÈšYŽËœYXÙHŽˆÈŸWX\ÜÈŸÌÈÜÏ˜˜[ÙH˜[ÙH˜[ÙHÍ—X\ÜÈŸÍÜÏ˜˜[ÙH˜[ÙHYHÞÈšYŽ‹œYXÙHŽˆˆŸWX\ÜÈŸÍH[WÜÝ\\Ù\˜YH˜[ÙH˜[ÙHÌË‹K—X\ÜÈŸÍˆ[WÜÝ\\Ù\˜YH˜[ÙHYHÞÈšYŽŒËœYXÙHŽˆŒÈŸKÈšYŽŒ‹œYXÙHŽˆŒˆŸKÈšYŽKœYXÙHŽˆHŸKÈšYŽŒ‹œYXÙHŽˆŒˆŸWX\ÜÈŸÍÈ[WÙ[™˜˜[ÙHYH˜[ÙHÌËWX\ÜÈŸÎ[WÙ[™˜˜[ÙHYHYHÞÈšYŽŒËœYXÙHŽˆŒÈŸKÈšYŽKœYXÙHŽˆHŸWX\ÜÈŸÎH0êXYHYH˜[ÙHÍ—X\ÜÈŸ0êXYHYHYHÞÈšYŽ‹œYXÙHŽˆˆŸWX\ÜÈŸH0ìX˜[ÙH˜[ÙH˜[ÙHÍ—X\ÜÈŸˆ0ìX˜[ÙH˜[ÙHYHÞÈšYŽ‹œYXÙHŽˆˆŸWX\ÜÈŸÈ9¯(˜YH˜[ÙH˜[ÙHÍX\ÜÈŸ9¯(˜YH˜[ÙHYHÞÈšYŽœYXÙHŽˆŸWX\ÜÈŸH<'æ`˜˜[ÙHYH˜[ÙHÌX\ÜÈŸˆ<'æ`˜˜[ÙHYHYHÞÈšYŽŒœYXÙHŽˆŒŸWX\ÜÈŸÈs XYHYH˜[ÙHÌ—X\ÜÈŸs XYHYHYHÞÈšYŽŒ‹œYXÙHŽˆŒˆŸWX\ÜÈŸHW˜˜[ÙH˜[ÙH˜[ÙHÌ×X\ÜÈŸLW˜˜[ÙH˜[ÙHYHÞÈšYŽŒËœYXÙHŽˆŒÈŸWX\ÜÈŸLH][ÝNˆž˜YH˜[ÙH˜[ÙHÍ—X\ÜÈŸLˆ][ÝNˆž˜YH˜[ÙHYHÞÈšYŽœYXÙHŽˆŸKÈšYŽ‹œYXÙHŽˆˆŸWX\ÜÈŸLÈ˜XÚÜÛ\Ú˜[ÙHYH˜[ÙHÍ‹X\ÜÈŸM˜XÚÜÛ\Ú˜[ÙHYHYHÞÈšYŽœYXÙHŽˆŸKÈšYŽ‹œYXÙHŽˆˆŸKÈšYŽœYXÙHŽˆŸWX\ÜÈŸMHÌK‹×XYHYH˜[ÙHÌ—X\ÜÈŸMˆÌK‹×XYHYHYHÞÈšYŽŒœYXÙHŽˆŒŸKÈšYŽŒ‹œYXÙHŽˆŒˆŸWX\ÜÈŸMÈ[™LW›[™L˜˜[ÙH˜[ÙH˜[ÙHÍK‹—X\ÜÈŸN[™LW›[™L˜˜[ÙH˜[ÙHYHÞÈšYŽKœYXÙHŽˆHŸKÈšYŽ‹œYXÙHŽˆˆŸKÈšYŽŒ‹œYXÙHŽˆŒˆŸWX\ÜÈŸNH0¨YH˜[ÙH˜[ÙHÍ—X\ÜÈŸŒ0¨YH˜[ÙHYHÞÈšYŽ‹œYXÙHŽˆˆŸWX\ÜÈ
+# Server implementation notes
+
+## Decision
+
+The HTTP layer is an Emacs network process with one filter per accepted
+connection. Request bodies are buffered only up to a fixed limit; complete
+requests are consumed in order, so persistent connections can send more than
+one request without blocking the accept loop. The execution seam is a plist
+with `:model-info`, `:tokenize`, `:detokenize`, `:render`, `:generate`, and
+`:embed`. The deterministic backend is the only backend in this change.
+
+Both new Elisp files carry the requested llama.cpp b13726 MIT attribution.
+This is an initial transport and backend seam, not a claim of complete
+llama.cpp server compatibility.
+
+## Implemented here
+
+`nl-llm-http.el` parses HTTP/1.1 request lines and headers, content-length
+bodies, and chunked bodies, with 32 KiB header and 16 MiB body limits. The
+server uses `make-network-process`, reuses accepted connections, provides a
+path prefix, bearer key check, CORS headers, optional static files, and a
+small deterministic implementation for health, props, models, completion,
+chat completion (non-streaming), responses, messages token counting,
+tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
+and metrics routes. Request data is passed to the backend as a plist.
+
+The endpoint payloads beyond health, props, model listing, and test-vocabulary
+tokenize/detokenize remain contract scaffolding. `/health` and `/v1/health`
+match reference status and JSON with an API key configured (health is public
+in b13726). `/props`, `/models`, and `/v1/models` match reference fixtures for
+the generated test model, including all captured metadata fields.
+`/tokenize` and `/detokenize` match the b13726 test vocabulary for the small
+captured cases and the random suite below. `/completion` matches the complete
+reference response for a zero-token request, including the normalized default
+generation settings and zero timing fields (`server-completion-zero.json`).
+The backend timing contract supplies the values for requests that generate
+tokens; no tolerance is used in this fixture comparison.
+Completion endpoints do not yet implement non-empty generation parity, stop sequences, `n`, logprobs,
+usage accounting from a real backend, tool execution, streaming, or resumable
+streams. `slots` is a placeholder. There is no queue, client-disconnect
+cancellation, timeout policy, unix socket, or router/preset management. The
+`/v1/messages` response is placeholder output.
+
+## Blocked reference work
+
+The prescribed `tools/ai/llm-cloud-start.sh` from `cloud/llm-probe` now
+completes, and `/tmp/llama-ref` contains the b13726 source and CPU binaries.
+The setup could not download the optional SmolLM2 model because
+`huggingface.co` returned HTTP 403. A 13 KiB one-layer test GGUF is generated
+by `test/generate-tiny-server-model.py` with b13726's `GGUFWriter`; llama-server
+loads it and serves requests. Its zero weights are suitable for protocol and
+HTTP tests, not language-quality or production-generation comparisons.
+
+`test/generate-server-fixtures.py` captured health, auth errors, `/props`,
+`/models`, `/v1/models`, `/tokenize`, and `/detokenize` status and JSON from
+the reference server into `test/fixtures/server-basic.json`. The test backend takes the captured
+creation timestamp as a fixed clock input, so the complete model response is
+compared exactly. These fixture cases pass on both runtimes. Differential
+comparisons for other endpoints, 1,000 randomized cases, and the reference
+Python suite have not yet been run.
+
+`make test-server` and `make test-server-nelisp` run six tests: content-length
+parsing, chunked parsing, deterministic completion, health/auth/model/detokenize fixtures,
+and 80 real HTTP comparisons against the reference. The 80 rows vary the
+health routes, query strings, and Accept, User-Agent, Origin, Authorization,
+Connection, and Host headers. The latest test bodies took about 1.7 seconds
+on each runtime. A seeded 1,000-case tokenizer differential suite also runs:
+`test/generate-server-token-random.py` printed seed `13726`, captured all
+responses from b13726 in `test/fixtures/server-token-random.json` (214 KiB),
+and both runtimes passed every case. The suite took about 81 ms on Emacs and
+205 ms on NeLisp. These timings cover the 8-token test vocabulary, not
+throughput, large bodies, or a 150,000-entry production vocabulary. Production
+token lookup has not been implemented or timed.
+
+## Hooks wanted
+
+- Add async request scheduling, bounded slots, client disconnect cancellation,
+  per-connection/request timers, and unix-domain listening.
+- Match non-empty completion response settings and run llama.cpp b13726
+  generation option cases; the current completion fixture covers only `n_predict: 0`.
+- Match every remaining request/response/error field and run its
+  Python server tests with the deterministic backend where applicable.
+- Implement OpenAI and Anthropic SSE byte-for-byte, `Last-Event-ID` resume,
+  stop sequences, `n`, logprobs, and correct usage/timings.
+- Implement slot save/restore/erase, LoRA adapter state, router presets and
+  load/unload using backend hooks.
+- Extend the random differential suite to remaining endpoints. The 80-row
+  HTTP table below covers health paths and header variants; it does not cover
+  the required 60 hand-picked generation options or server Python tests yet.
+
+## Reference HTTP hand-case table
+
+These 80 hand-selected route/header combinations were captured from the b13726 reference with `test/generate-server-http-cases.py`. The Emacs and NeLisp HTTP integration test replays each row and compares status and every JSON field. All rows passed.
+
+| Case | Request | Header variation | Reference status and JSON | Local comparison |
+| --- | --- | --- | --- | --- |
+| path-00-headers-00 | `GET /health` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-00-headers-01 | `GET /health` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-00-headers-02 | `GET /health` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-00-headers-03 | `GET /health` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-00-headers-04 | `GET /health` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-00-headers-05 | `GET /health` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-00-headers-06 | `GET /health` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-00-headers-07 | `GET /health` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-01-headers-00 | `GET /v1/health` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-01-headers-01 | `GET /v1/health` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-01-headers-02 | `GET /v1/health` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-01-headers-03 | `GET /v1/health` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-01-headers-04 | `GET /v1/health` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-01-headers-05 | `GET /v1/health` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-01-headers-06 | `GET /v1/health` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-01-headers-07 | `GET /v1/health` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-02-headers-00 | `GET /health?check=1` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-02-headers-01 | `GET /health?check=1` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-02-headers-02 | `GET /health?check=1` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-02-headers-03 | `GET /health?check=1` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-02-headers-04 | `GET /health?check=1` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-02-headers-05 | `GET /health?check=1` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-02-headers-06 | `GET /health?check=1` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-02-headers-07 | `GET /health?check=1` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-03-headers-00 | `GET /v1/health?check=1` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-03-headers-01 | `GET /v1/health?check=1` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-03-headers-02 | `GET /v1/health?check=1` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-03-headers-03 | `GET /v1/health?check=1` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-03-headers-04 | `GET /v1/health?check=1` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-03-headers-05 | `GET /v1/health?check=1` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-03-headers-06 | `GET /v1/health?check=1` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-03-headers-07 | `GET /v1/health?check=1` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-04-headers-00 | `GET /health?model=test` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-04-headers-01 | `GET /health?model=test` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-04-headers-02 | `GET /health?model=test` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-04-headers-03 | `GET /health?model=test` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-04-headers-04 | `GET /health?model=test` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-04-headers-05 | `GET /health?model=test` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-04-headers-06 | `GET /health?model=test` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-04-headers-07 | `GET /health?model=test` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-05-headers-00 | `GET /v1/health?model=test` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-05-headers-01 | `GET /v1/health?model=test` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-05-headers-02 | `GET /v1/health?model=test` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-05-headers-03 | `GET /v1/health?model=test` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-05-headers-04 | `GET /v1/health?model=test` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-05-headers-05 | `GET /v1/health?model=test` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-05-headers-06 | `GET /v1/health?model=test` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-05-headers-07 | `GET /v1/health?model=test` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-06-headers-00 | `GET /health?empty=` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-06-headers-01 | `GET /health?empty=` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-06-headers-02 | `GET /health?empty=` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-06-headers-03 | `GET /health?empty=` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-06-headers-04 | `GET /health?empty=` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-06-headers-05 | `GET /health?empty=` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-06-headers-06 | `GET /health?empty=` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-06-headers-07 | `GET /health?empty=` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-07-headers-00 | `GET /v1/health?empty=` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-07-headers-01 | `GET /v1/health?empty=` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-07-headers-02 | `GET /v1/health?empty=` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-07-headers-03 | `GET /v1/health?empty=` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-07-headers-04 | `GET /v1/health?empty=` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-07-headers-05 | `GET /v1/health?empty=` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-07-headers-06 | `GET /v1/health?empty=` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-07-headers-07 | `GET /v1/health?empty=` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-08-headers-00 | `GET /health?path=%2F` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-08-headers-01 | `GET /health?path=%2F` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-08-headers-02 | `GET /health?path=%2F` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-08-headers-03 | `GET /health?path=%2F` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-08-headers-04 | `GET /health?path=%2F` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-08-headers-05 | `GET /health?path=%2F` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-08-headers-06 | `GET /health?path=%2F` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-08-headers-07 | `GET /health?path=%2F` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+| path-09-headers-00 | `GET /v1/health?path=%2F` | `(none)` | `200 {"status":"ok"}` | pass |
+| path-09-headers-01 | `GET /v1/health?path=%2F` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
+| path-09-headers-02 | `GET /v1/health?path=%2F` | `Accept: */*` | `200 {"status":"ok"}` | pass |
+| path-09-headers-03 | `GET /v1/health?path=%2F` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
+| path-09-headers-04 | `GET /v1/health?path=%2F` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
+| path-09-headers-05 | `GET /v1/health?path=%2F` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
+| path-09-headers-06 | `GET /v1/health?path=%2F` | `Connection: close` | `200 {"status":"ok"}` | pass |
+| path-09-headers-07 | `GET /v1/health?path=%2F` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+
+## Reference tokenizer hand-case table
+
+These 60 text/option combinations were selected from tokenizer edge cases and
+`/tokenize` options in the b13726 README. Reference responses were captured by
+`test/generate-server-token-edge.py` and replayed on Emacs and NeLisp with exact
+JSON comparison. Every row passed.
+
+| # | Content | add_special | parse_special | with_pieces | Reference IDs / piece mode | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `` | false | false | false | `[]` | pass |
+| 2 | `` | false | false | true | `[]` | pass |
+| 3 | `a` | true | false | false | `[1]` | pass |
+| 4 | `a` | true | false | true | `[{"id":1,"piece":"1"}]` | pass |
+| 5 | `A` | false | true | false | `[1]` | pass |
+| 6 | `A` | false | true | true | `[{"id":1,"piece":"1"}]` | pass |
+| 7 | `0` | true | true | false | `[0]` | pass |
+| 8 | `0` | true | true | true | `[{"id":0,"piece":"0"}]` | pass |
+| 9 | ` ` | false | false | false | `[0]` | pass |
+| 10 | ` ` | false | false | true | `[{"id":0,"piece":"0"}]` | pass |
+| 11 | `\t` | true | false | false | `[1]` | pass |
+| 12 | `\t` | true | false | true | `[{"id":1,"piece":"1"}]` | pass |
+| 13 | `\n` | false | true | false | `[2]` | pass |
+| 14 | `\n` | false | true | true | `[{"id":2,"piece":"2"}]` | pass |
+| 15 | `\r\n` | true | true | false | `[5]` | pass |
+| 16 | `\r\n` | true | true | true | `[{"id":5,"piece":"5"}]` | pass |
+| 17 | `abc` | false | false | false | `[2]` | pass |
+| 18 | `abc` | false | false | true | `[{"id":2,"piece":"2"}]` | pass |
+| 19 | `abcd` | true | false | false | `[2]` | pass |
+| 20 | `abcd` | true | false | true | `[{"id":2,"piece":"2"}]` | pass |
+| 21 | `abcde` | false | true | false | `[3]` | pass |
+| 22 | `abcde` | false | true | true | `[{"id":3,"piece":"3"}]` | pass |
+| 23 | `abcdef` | true | true | false | `[3,6]` | pass |
+| 24 | `abcdef` | true | true | true | `[{"id":3,"piece":"3"},{"id":6,"piece":"6"}]` | pass |
+| 25 | `abcdefghij` | false | false | false | `[3,0]` | pass |
+| 26 | `abcdefghij` | false | false | true | `[{"id":3,"piece":"3"},{"id":0,"piece":"0"}]` | pass |
+| 27 | `hello world` | true | false | false | `[2,2,4]` | pass |
+| 28 | `hello world` | true | false | true | `[{"id":2,"piece":"2"},{"id":2,"piece":"2"},{"id":4,"piece":"4"}]` | pass |
+| 29 | `one two three` | false | true | false | `[2,4,2]` | pass |
+| 30 | `one two three` | false | true | true | `[{"id":2,"piece":"2"},{"id":4,"piece":"4"},{"id":2,"piece":"2"}]` | pass |
+| 31 | `<s>` | true | true | false | `[7]` | pass |
+| 32 | `<s>` | true | true | true | `[{"id":7,"piece":"7"}]` | pass |
+| 33 | `</s>` | false | false | false | `[6]` | pass |
+| 34 | `</s>` | false | false | true | `[{"id":6,"piece":"6"}]` | pass |
+| 35 | `<\|im_start\|>user` | true | false | false | `[3,2,5,2]` | pass |
+| 36 | `<\|im_start\|>user` | true | false | true | `[{"id":3,"piece":"3"},{"id":2,"piece":"2"},{"id":5,"piece":"5"},{"id":2,"piece":"2"}]` | pass |
+| 37 | `<\|im_end\|>` | false | true | false | `[3,5]` | pass |
+| 38 | `<\|im_end\|>` | false | true | true | `[{"id":3,"piece":"3"},{"id":5,"piece":"5"}]` | pass |
+| 39 | `Ã©` | true | true | false | `[6]` | pass |
+| 40 | `Ã©` | true | true | true | `[{"id":6,"piece":"6"}]` | pass |
+| 41 | `Ã±` | false | false | false | `[6]` | pass |
+| 42 | `Ã±` | false | false | true | `[{"id":6,"piece":"6"}]` | pass |
+| 43 | `æ¼¢` | true | false | false | `[4]` | pass |
+| 44 | `æ¼¢` | true | false | true | `[{"id":4,"piece":"4"}]` | pass |
+| 45 | `ðŸ™‚` | false | true | false | `[0]` | pass |
+| 46 | `ðŸ™‚` | false | true | true | `[{"id":0,"piece":"0"}]` | pass |
+| 47 | `eÌ` | true | true | false | `[2]` | pass |
+| 48 | `eÌ` | true | true | true | `[{"id":2,"piece":"2"}]` | pass |
+| 49 | `a\0b` | false | false | false | `[3]` | pass |
+| 50 | `a\0b` | false | false | true | `[{"id":3,"piece":"3"}]` | pass |
+| 51 | `quote: "x"` | true | false | false | `[4,6]` | pass |
+| 52 | `quote: "x"` | true | false | true | `[{"id":4,"piece":"4"},{"id":6,"piece":"6"}]` | pass |
+| 53 | `backslash \` | false | true | false | `[4,6,4]` | pass |
+| 54 | `backslash \` | false | true | true | `[{"id":4,"piece":"4"},{"id":6,"piece":"6"},{"id":4,"piece":"4"}]` | pass |
+| 55 | `[1,2,3]` | true | true | false | `[0,2]` | pass |
+| 56 | `[1,2,3]` | true | true | true | `[{"id":0,"piece":"0"},{"id":2,"piece":"2"}]` | pass |
+| 57 | `line1\nline2` | false | false | false | `[5,6,2]` | pass |
+| 58 | `line1\nline2` | false | false | true | `[{"id":5,"piece":"5"},{"id":6,"piece":"6"},{"id":2,"piece":"2"}]` | pass |
+| 59 | `Â ` | true | false | false | `[6]` | pass |
+| 60 | `Â ` | true | false | true | `[{"id":6,"piece":"6"}]` | pass |
