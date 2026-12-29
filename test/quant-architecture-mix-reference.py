@@ -98,12 +98,25 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-arch-mix-") as directory:
         raise SystemExit("b13726 returned the wrong number of architecture results")
     symbols = {type_id: name for type_id, name in types}
     forms = []
+    quantized = {
+        "q1_0", "q2_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q8_1",
+        "q2_K", "q3_K", "q4_K", "q5_K", "q6_K", "q8_K", "iq2_xxs",
+        "iq2_xs", "iq3_xxs", "iq1_s", "iq4_nl", "iq3_s", "iq2_s",
+        "iq4_xs", "iq1_m", "tq1_0", "tq2_0", "mxfp4", "nvfp4", "ptq1_0",
+    }
     for case, out in zip(cases, expected):
         candidate, original, ftype, category, name, arch = case
         forms.append(
             f"(let ((actual (nl-llm-quantize-architecture-adjustment '{symbols[candidate]} '{symbols[original]} '{ftypes[ftype]} '{categories[category]} {json.dumps(name)} '{architectures[arch]}))) "
             f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
             f"(error \"architecture candidate=%S source=%S ftype=%S category=%S name=%s arch=%S actual=%S want={int(out)}\" '{symbols[candidate]} '{symbols[original]} '{ftypes[ftype]} '{categories[category]} {json.dumps(name)} '{architectures[arch]} actual)))")
+        if symbols[candidate] in quantized:
+            forms.append(
+                f"(let* ((context (list :source-type '{symbols[original]} :ftype '{ftypes[ftype]} :architecture '{architectures[arch]})) "
+                f"(resolved (nl-llm-quantize-resolve-tensor-type {json.dumps(name)} '{categories[category]} '{symbols[original]} '{symbols[candidate]} nil nil "
+                f"(nl-llm-quantize-architecture-mix-function context)))) "
+                f"(unless (= (car (rassq resolved nl-llm-ggml--enum-names)) {int(out)}) "
+                f"(error \"architecture resolver candidate=%S source=%S ftype=%S category=%S name=%s arch=%S actual=%S want={int(out)}\" '{symbols[candidate]} '{symbols[original]} '{ftypes[ftype]} '{categories[category]} {json.dumps(name)} '{architectures[arch]} resolved)))")
     scripts = []
     for offset in range(0, len(forms), 500):
         script = temp / f"test-{offset // 500}.el"

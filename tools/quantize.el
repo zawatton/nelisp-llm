@@ -755,6 +755,17 @@ and ARCHITECTURE select the GLM5_NEXT, MUSE_SPARK, and RAON1_MINI rules."
       'q8_0)
      (t type))))
 
+(defun nl-llm-quantize-architecture-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 architecture rules.
+CONTEXT may contain :source-type, :ftype, and :architecture. Resolver callback
+arguments provide the candidate type, tensor name, and tensor category."
+  (let ((source-type (plist-get context :source-type))
+        (ftype (plist-get context :ftype))
+        (architecture (plist-get context :architecture)))
+    (lambda (default tensor-name category)
+      (nl-llm-quantize-architecture-adjustment
+       default source-type ftype category tensor-name architecture))))
+
 (defun nl-llm-quantize-q3-k-m-layer-adjustment
     (category layer layer-count attention-index falcon expert-count &optional model-70b)
   "Return b13726 Q3_K_M adjustment for CATEGORY and model context.
