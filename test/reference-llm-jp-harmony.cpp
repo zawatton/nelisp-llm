@@ -18,14 +18,17 @@ int main() {
                         p.reasoning(p.until("<|end|>")) + p.literal("<|end|>");
         auto final = channel + p.literal("final") + message +
                      p.content(p.until("<|end|>")) + p.literal("<|end|>");
-        auto fname = p.literal(" to=functions.") + p.tool_name(p.literal("special_function"));
-        auto tool = p.tool(p.tool_open(fname + channel + p.literal("analysis") + message) +
+        auto role_recipient = p.literal(" to=functions.") + p.tool_name(p.literal("special_function"));
+        auto channel_recipient = p.literal(" to=functions.") + p.tool_name(p.literal("special_function"));
+        auto tool = p.tool(p.tool_open(role_recipient + channel + p.literal("analysis") + message |
+                                       channel + p.literal("analysis") + channel_recipient + message) +
                            p.tool_args(p.schema(p.json(), "tool-schema", schema)));
         return p.zero_or_more(start + analysis) + start + (final | tool) + p.end();
     });
     const std::string inputs[] = {
         "<|start|> assistant<|channel|> analysis<|message|>Think<|end|><|start|> assistant<|channel|> final<|message|>Hi<|end|>",
         "<|start|> assistant to=functions.special_function<|channel|> analysis<|message|>{\"arg1\":1}",
+        "<|start|> assistant<|channel|> analysis to=functions.special_function<|message|>{\"arg1\":2}",
     };
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);

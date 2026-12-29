@@ -2109,7 +2109,20 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
-       (and (= count 2) (= mismatches 0))))
+       (and (= count 3) (= mismatches 0))))
+    (let* ((llm-jp (nl-llm-toolcall-parser
+                    "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
+                    '(:tools ((:name "special_function")))))
+           (grammar (nl-llm-toolcall-grammar llm-jp))
+           (none (nl-llm-toolcall-parser
+                  "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
+                  '(:tools ((:name "special_function")) :tool-choice :none))))
+      (nl-llm-toolcall-test-check "LLM-jp grammar covers spaced role and channel recipient headers"
+        (and (string-match-p (regexp-quote "llm-jp-role-call") grammar)
+             (string-match-p (regexp-quote "llm-jp-channel-call") grammar)
+             (string-match-p (regexp-quote "<|channel|>") grammar)
+             (string-match-p (regexp-quote "special_function") grammar)
+             (string-empty-p (nl-llm-toolcall-grammar none)))))
     (let* ((translate (nl-llm-toolcall-parser "[source_lang_code] [target_lang_code]" nil))
            (result (nl-llm-toolcall-parse translate "<start_of_turn>model\nHello in French" nil)))
       (nl-llm-toolcall-test-check "TranslateGemma strips its model turn prefix"
@@ -2438,6 +2451,10 @@
                                ">>>all >>>${recipient}"
                                '(:tools ((:name "special_function"))))
                               "special_function\n{\"arg1\":1}")
+                        (cons (nl-llm-toolcall-parser
+                               "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
+                               '(:tools ((:name "special_function"))))
+                              " to=functions.special_function<|channel|>analysis<|message|>{\"arg1\":1}")
                         (cons (nl-llm-toolcall-parser "<|tool_call_start|>" nil)
                               (car (split-string
                                     (car (with-temp-buffer

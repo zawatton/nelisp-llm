@@ -2423,9 +2423,7 @@ rule."
                  ('cohere-markdown (concat (funcall quote "Action:") " ws "
                                            (funcall quote "```json") " ws cohere-array ws "
                                            (funcall quote "```")))
-                 ('llm-jp-harmony (concat "( " (funcall quote "<|start|>assistant to=functions.")
-                                           " name " (funcall quote "<|channel|>analysis<|message|>")
-                                           " object)"))
+                 ('llm-jp-harmony "( llm-jp-role-call | llm-jp-channel-call )")
                  ('harmony (concat "( "
                                    (funcall quote "<|assistant to=") " name "
                                    (funcall quote "|>") " arguments "
@@ -2513,6 +2511,20 @@ rule."
                    " parameter-name " (funcall quote "\">") " json-value "
                    (funcall quote "</atem:parameter>") "\n"
                    "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n") "")
+              (if (eq format 'llm-jp-harmony)
+                  (concat
+                   "llm-jp-role-call ::= " (funcall quote "<|start|>") " ws "
+                   (funcall quote "assistant to=functions.") " name "
+                   (funcall quote "<|channel|>") " ws llm-jp-channel llm-jp-constraint "
+                   (funcall quote "<|message|>") " ws object\n"
+                   "llm-jp-channel-call ::= " (funcall quote "<|start|>") " ws "
+                   (funcall quote "assistant") (funcall quote "<|channel|>")
+                   " ws llm-jp-channel ws " (funcall quote "to=functions.") " name "
+                   "llm-jp-constraint " (funcall quote "<|message|>") " ws object\n"
+                   "llm-jp-channel ::= " (funcall quote "analysis") " | "
+                   (funcall quote "commentary") "\n"
+                   "llm-jp-constraint ::= (ws (" (funcall quote "<|constrain|>")
+                   " ws)? [A-Za-z0-9_-]+)?\n") "")
               (if (eq format 'inkling)
                   (concat "inkling-call ::= name? " (funcall quote "<|content_invoke_tool_json|>")
                           " object " (funcall quote "<|end_message|>") "\n")
