@@ -225,9 +225,18 @@ def reference_value_transforms():
         names_match = re.search(
             r"common_arg\s*\(\s*(?:(?://[^\n]*(?:\n|$)|/\*.*?\*/)\s*)*\{([^}]*)\}",
             block, re.S)
-        if names_match and "params.system_prompt = read_file(value)" in block:
-            for name in re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1)):
+        if not names_match:
+            continue
+        names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
+        if "params.system_prompt = read_file(value)" in block:
+            for name in names:
                 result[name] = "system-prompt-file"
+        elif re.search(r"params\.lora_adapters\.push_back\(\{\s*parts\[0\],\s*std::stof\(parts\[1\]\)", block):
+            for name in names:
+                result[name] = "scaled-lora"
+        elif re.search(r"params\.control_vectors\.push_back\(\{\s*std::stof\(parts\[1\]\),\s*parts\[0\]\s*\}\)", block):
+            for name in names:
+                result[name] = "scaled-control-vector"
     return result
 
 
@@ -781,6 +790,21 @@ def main():
                           bias-text label))))
         (vector token (if (= sign ?-) (- bias) bias))))))
 
+(defun nl-llm-args--scaled-vector-values (text label kind)
+  "Parse the scaled adapter/vector CSV in TEXT like b13726 for KIND."
+  (mapcar
+   (lambda (item)
+     (let ((parts (split-string item ":" nil)))
+       (unless (= (length parts) 2)
+         (user-error "Invalid scaled value for %s: %s" label item))
+       (let ((scale (float (nl-llm-args--number-value
+                            '(:numeric-kind "float" :value-hint "F")
+                            (cadr parts) label))))
+         (if (equal kind "scaled-lora")
+             (vector (car parts) scale)
+           (vector scale (car parts))))))
+   (nl-llm-args--csv-fields text)))
+
 (defun nl-llm-args--kv-override-valid-p (item)
   "Return whether ITEM follows b13726 string_parse_kv_override syntax."
   (let ((equals (string-match "=" item)))
@@ -899,6 +923,10 @@ def main():
       (cond
        ((equal validator "token-bias")
         (nl-llm-args--token-bias-value validated label))
+       ((member (plist-get row :value-transform)
+                '("scaled-lora" "scaled-control-vector"))
+        (nl-llm-args--scaled-vector-values
+         validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")
         (with-temp-buffer
           (insert-file-contents validated)
@@ -1206,12 +1234,14 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                                (plist-get row :parameter-keys) values)",
         "                      (let ((parsed-values (if (= count 1) (car values) values)))",
         "                        (if (plist-get row :append-values)",
-        "                            (let ((previous (plist-get result parameter)))",
+        "                            (let ((previous (plist-get result parameter))",
+        "                                  (new-values (if (and (listp parsed-values) parsed-values)",
+        "                                                  parsed-values (list parsed-values))))",
         "                              (setq result",
         "                                    (plist-put result parameter",
         "                                               (if previous",
         "                                                   (append (if (listp previous) previous (list previous))",
-        "                                                           (if (= count 1) (list parsed-values) parsed-values))",
+        "                                                           new-values)",
         "                                                 parsed-values))))",
         "                          (setq result (plist-put result parameter parsed-values))))))",
         "                (setq result (plist-put result parameter",

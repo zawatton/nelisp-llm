@@ -91,9 +91,9 @@
    (:names ("--override-kv") :negated () :parameter :override_kv :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--override-kv KEY=TYPE:VALUE,..." :value-hint "KEY=TYPE:VALUE ..." :numeric-kind nil :validator "kv-override" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "advanced option to override model metadata by key. to specify multiple\noverrides, either use comma-separated values.\ntypes: int, float, bool, str. example: --override-kv\ntokenizer.ggml.add_bos_token=bool:false,tokenizer.ggml.add_eos_token=bool:false")
    (:names ("--op-offload" "--no-op-offload") :negated ("--no-op-offload") :parameter :no_op_offload :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "--op-offload, --no-op-offload" :value-hint nil :numeric-kind nil :validator nil :value-transform nil :positive-value nil :takes-value nil :program "llama-cli" :environment nil :default-text "true" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "whether to offload host tensor operations to device (default: true)")
    (:names ("--lora") :negated () :parameter :lora_adapters :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--lora FNAME" :value-hint "FNAME" :numeric-kind nil :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "path to LoRA adapter (use comma-separated values to load multiple\nadapters)")
-   (:names ("--lora-scaled") :negated () :parameter :lora_adapters :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--lora-scaled FNAME:SCALE,..." :value-hint "FNAME:SCALE ..." :numeric-kind nil :validator "scaled-csv" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "path to LoRA adapter with user defined scaling (format:\nFNAME:SCALE,...)\nnote: use comma-separated values")
+   (:names ("--lora-scaled") :negated () :parameter :lora_adapters :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--lora-scaled FNAME:SCALE,..." :value-hint "FNAME:SCALE ..." :numeric-kind nil :validator "scaled-csv" :value-transform "scaled-lora" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "path to LoRA adapter with user defined scaling (format:\nFNAME:SCALE,...)\nnote: use comma-separated values")
    (:names ("--control-vector") :negated () :parameter :control_vectors :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--control-vector FNAME" :value-hint "FNAME" :numeric-kind nil :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "add a control vector\nnote: use comma-separated values to add multiple control vectors")
-   (:names ("--control-vector-scaled") :negated () :parameter :control_vectors :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--control-vector-scaled FNAME:SCALE,..." :value-hint "FNAME:SCALE ..." :numeric-kind nil :validator "scaled-csv" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "\nadd a control vector with user defined scaling SCALE\nnote: use comma-separated values (format: FNAME:SCALE,...)")
+   (:names ("--control-vector-scaled") :negated () :parameter :control_vectors :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--control-vector-scaled FNAME:SCALE,..." :value-hint "FNAME:SCALE ..." :numeric-kind nil :validator "scaled-csv" :value-transform "scaled-control-vector" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "\nadd a control vector with user defined scaling SCALE\nnote: use comma-separated values (format: FNAME:SCALE,...)")
    (:names ("--control-vector-layer-range") :negated () :parameter :control_vector_layer_start :parameter-keys (:control_vector_layer_start :control_vector_layer_end) :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 2 :syntax "--control-vector-layer-range START END" :value-hint "START END" :numeric-kind "int" :validator "integer-pair" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "\nlayer range to apply the control vector(s) to, start and end inclusive")
    (:names ("-m" "--model") :negated () :parameter :model_path :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-m,    --model FNAME" :value-hint "FNAME" :numeric-kind nil :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_MODEL" :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "model path to load\n(env: LLAMA_ARG_MODEL)")
    (:names ("--ple" "--shard") :negated () :parameter :model_shards :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--ple, --shard FNAME,..." :value-hint "FNAME ..." :numeric-kind nil :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_SHARD" :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "extra GGUF shards for the model, comma separated; may be given more\nthan once\npaths may live anywhere, including on different drives; --ple is an\nalias for --shard\n(env: LLAMA_ARG_SHARD)")
@@ -377,6 +377,21 @@
                           bias-text label))))
         (vector token (if (= sign ?-) (- bias) bias))))))
 
+(defun nl-llm-args--scaled-vector-values (text label kind)
+  "Parse the scaled adapter/vector CSV in TEXT like b13726 for KIND."
+  (mapcar
+   (lambda (item)
+     (let ((parts (split-string item ":" nil)))
+       (unless (= (length parts) 2)
+         (user-error "Invalid scaled value for %s: %s" label item))
+       (let ((scale (float (nl-llm-args--number-value
+                            '(:numeric-kind "float" :value-hint "F")
+                            (cadr parts) label))))
+         (if (equal kind "scaled-lora")
+             (vector (car parts) scale)
+           (vector scale (car parts))))))
+   (nl-llm-args--csv-fields text)))
+
 (defun nl-llm-args--kv-override-valid-p (item)
   "Return whether ITEM follows b13726 string_parse_kv_override syntax."
   (let ((equals (string-match "=" item)))
@@ -495,6 +510,10 @@
       (cond
        ((equal validator "token-bias")
         (nl-llm-args--token-bias-value validated label))
+       ((member (plist-get row :value-transform)
+                '("scaled-lora" "scaled-control-vector"))
+        (nl-llm-args--scaled-vector-values
+         validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")
         (with-temp-buffer
           (insert-file-contents validated)
@@ -796,12 +815,14 @@ Value options are converted when their reference hint is numeric.
                                 (plist-get row :parameter-keys) values)
                       (let ((parsed-values (if (= count 1) (car values) values)))
                         (if (plist-get row :append-values)
-                            (let ((previous (plist-get result parameter)))
+                            (let ((previous (plist-get result parameter))
+                                  (new-values (if (and (listp parsed-values) parsed-values)
+                                                  parsed-values (list parsed-values))))
                               (setq result
                                     (plist-put result parameter
                                                (if previous
                                                    (append (if (listp previous) previous (list previous))
-                                                           (if (= count 1) (list parsed-values) parsed-values))
+                                                           new-values)
                                                  parsed-values))))
                           (setq result (plist-put result parameter parsed-values))))))
                 (setq result (plist-put result parameter

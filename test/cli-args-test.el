@@ -576,6 +576,20 @@
  (equal (nl-llm-args-parse
          '("--logit-bias" "1-4" "--logit-bias" "2+3"))
         '(:sampling_logit_bias ([1 -4.0] [2 3.0]))))
+(nl-llm-cli-test--check
+ "scaled adapter handlers return source-ordered fields"
+ (equal (nl-llm-args-parse
+         '("--lora-scaled" "a:1.5,b:2e0tail"
+           "--control-vector-scaled" "c:-.25"))
+        '(:lora_adapters (["a" 1.5] ["b" 2.0])
+          :control_vectors ([-0.25 "c"]))))
+(nl-llm-cli-test--check
+ "repeated scaled adapters append after CSV fields"
+ (equal (nl-llm-args-parse
+         '("--lora-scaled" "a:1,b:2" "--lora-scaled" "c:3"
+           "--control-vector-scaled" "x:4" "--control-vector-scaled" "y:5,z:6"))
+        '(:lora_adapters (["a" 1.0] ["b" 2.0] ["c" 3.0])
+          :control_vectors ([4.0 "x"] [5.0 "y"] [6.0 "z"]))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=35 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=37 failures=%d\n" nl-llm-cli-test--failures))

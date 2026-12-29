@@ -84,6 +84,14 @@ mismatches across 8,000 cases per runtime. It also
 checks complete `std::stod` fields, float and double lists, token bias and
 scaled-file syntax, removed arguments, unsigned overflow, and the two-value
 `--control-vector-layer-range` form.
+The scaled adapter transforms now port both `--lora-scaled` and
+`--control-vector-scaled`: the source CSV splitter, colon field count,
+`std::stof` prefix conversion, and path/scale field order are retained.
+`test/random-cli-scaled.py` compiles both reference handlers and compares
+1,000 varied inputs for each of five seeds on each runtime (10,000 total),
+including quoted CSV fields, repeated entries, malformed pairs, NaN, hex
+floats, trailing suffixes, and float overflow/underflow. All cases matched.
+The five-seed run took about 4 seconds on Emacs and 24 seconds on NeLisp here.
 Priority ranges are read from their handlers and the `ggml_sched_priority`
 enum in `ggml.h`: `--prio` accepts `-1..3`, while the batch and draft forms
 accept `0..3`. Single-sided nonnegative checks are generated from handlers
