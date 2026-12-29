@@ -156,8 +156,8 @@ targets pass. Other adapter architectures and PEFT variants remain unimplemented
 cases exercise widths 16 (reference F16 fallback) and 64 (two Q8_0 blocks).
 F64 inputs are checked against all four output types with direct binary16 and
 bfloat16 rounding. Token embedding A is transposed per the reference; its pair
-is compared in all four output formats. Mergekit-style `input_layernorm` maps to
-`attn_norm.weight` and remains F32 in the reference for every selected output
+is compared in all four output formats. Mergekit-style `input_layernorm` and `post_attention_layernorm` map to
+`attn_norm.weight` and `ffn_norm.weight`; both remain F32 in the reference for every selected output
 type; the mixed norm/q adapter is compared in all four formats. Sharded adapter
 indexes are also read with A and B in separate files and compared to the reference
 output for the same unsharded adapter, since b13726 accepts only one adapter file. A single multi-pair adapter

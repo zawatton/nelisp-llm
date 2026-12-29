@@ -178,6 +178,7 @@ save_file({
     "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(2, 16),
     "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, 2),
     "base_model.model.model.layers.0.input_layernorm.weight": torch.randn(16),
+    "base_model.model.model.layers.0.post_attention_layernorm.weight": torch.randn(16),
 }, str(adapter / "adapter_model.safetensors"))
 for output_type in ("f32", "f16", "bf16", "q8_0"):
     subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
