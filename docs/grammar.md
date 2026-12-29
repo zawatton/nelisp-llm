@@ -10,8 +10,11 @@ Schema converter are ports of llama.cpp b13726. Source and tests are in
 The reference fixture generator is `test/gen-grammar-reference-fixture.py`;
 its 63 selected cases and 1,000 randomized cases were emitted by the built
 b13726 library. Seed `73191` is printed by the generator and test. Emacs and
-NeLisp both matched all 1,063 fixture rows. The b13726 parser, matcher, and
-integration reference suites also pass.
+NeLisp both matched all 1,063 fixture rows. Grammar expansion deduplicates
+visited stacks by structural equality and has no fixed step or state-count
+cutoff. Case E63 exercises 520 duplicate reference expansions.
+
+The b13726 parser, matcher, and integration reference suites also pass.
 
 Partial UTF-8 candidate masking follows the b13726 overlap rule for inverse
 character classes: a prefix is rejected when its possible code-point range
@@ -42,22 +45,42 @@ The eight `.gbnf` files shipped by llama.cpp b13726 are captured by
 `test/gen-grammar-files-fixture.py` and pass `test/grammar-files-test.el` on
 both runtimes.
 
-The broad random run used the supplied `test/fuzz-grammar.py` generator with 20
-seeds and 1,500 rounds per seed. It compared 120,000 grammar rows and 30,000
-schema rows. All comparable rows matched exactly: zero grammar differences and
-zero schema differences. The reference executable could not produce results
-for five grammar rows: seed 13 rows 2704–2707 reproducibly exit with SIGABRT
-while processing nullable recursion, and seed 19 row 2187 still exceeds a 30
-second single-row run. Seed 12 rows 3465–3467 complete when run alone, so the
-comparator retries isolated rows for up to 15 seconds and includes those three
-rows in the parity count. The five remaining inputs are listed as `REF_ABORT_OR_TIMEOUT`
-and excluded because there is no reference result. Seed 19 row 2184, which
-uses the same grammar but a different candidate, matched after the stack-state
-deduplication fix.
+The broad random run used `test/fuzz-grammar.py` with 20 seeds and 1,500 rounds
+per seed. It generated 120,000 grammar rows and 30,000 schema rows. Grammar
+totals were 119,993 compared, one different, and seven reference-unavailable;
+schema totals were 30,000 compared, zero different, and zero reference-
+unavailable. The sole difference is seed 12 row 3467: the reference emits
+`1/0/0`, while Emacs exceeds the 30 second row timeout. An isolated Emacs run
+also exceeded 180 seconds. The reference does not return rows 3465–3466 within
+15 seconds, seed 13 rows 2704–2707 reproducibly exit with SIGABRT, and seed 19
+row 2187 exceeds the 15 second isolated-row timeout.
 
-The comparator isolates a crashing or timing-out reference batch recursively,
-preserves each input row, and emits the exact reference-abort row indices. It
-does not substitute expected output for those rows.
+| Seed | Grammar compared | Different | Reference unavailable | Schema compared | Different | Reference unavailable |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 2 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 3 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 4 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 5 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 6 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 7 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 8 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 9 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 10 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 11 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 12 | 5998 | 1 | 2 | 1500 | 0 | 0 |
+| 13 | 5996 | 0 | 4 | 1500 | 0 | 0 |
+| 14 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 15 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 16 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 17 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 18 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+| 19 | 5999 | 0 | 1 | 1500 | 0 | 0 |
+| 20 | 6000 | 0 | 0 | 1500 | 0 | 0 |
+
+The comparator isolates crashing or timing-out reference batches recursively,
+preserves each input row, reports reference-unavailable indices separately,
+and counts Lisp timeouts as differences. It does not omit rows from totals.
 
 The b13726 reference and Emacs runtime matched at both 1 MiB cases: a candidate
 against `root ::= "a"+` reported parse/accept/done as `1/1/1`, and a schema
