@@ -31,6 +31,14 @@ that adapter.
 - IQ4_XS super-block decoding.
 - Q1_0, Q2_0, Q2_K, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, Q8_0, Q8_1, Q8_K, TQ1_0, TQ2_0, PTQ1_0, IQ4_NL, F8_E4M3, MXFP4, and NVFP4 encoding without an importance
   matrix.
+- IQ1_S weighted encoding ports the 32-value exhaustive split search,
+  three-distance-shell grid neighbors, float32 scale refit, and packed index
+  planes from b13726. `test/quant-iq1-s-imatrix-reference.py` compares 32
+  generated inputs spanning eight seeds, four row shapes, eight value
+  families, and zero plus nonuniform weights. Both Emacs and NeLisp match all
+  bytes using the same raw little-endian float32 files as the C reference. The
+  32-case differential harness took 3m21s end-to-end, including C reference
+  grid setup and both Lisp runtimes; this is not an isolated encoder rate.
 - F16 encoding with IEEE binary16 round-to-nearest-even.
 - BF16 encoding with exact upper binary32 bits.
 - Per-row int8 conversion with the `nl-llm-wts-v1` exporter’s four-lane
@@ -136,6 +144,11 @@ that adapter.
   varied blocks (27 total blocks) on Emacs and NeLisp. Weighted IQ3_S passed
   24 cases across six seeds and four block counts on both runtimes through
   `test/quant-iq3-s-imatrix-reference.py`.
+- IQ1_S's weighted encoder passes 32 shared-raw-f32 comparisons on both
+  runtimes, covering zero, constant-positive, Gaussian, sparse, ramp,
+  alternating-sign, discrete-tie, and uniform random blocks. The test groups
+  11 blocks into each reference invocation to amortize b13726 IQ grid
+  initialization.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.

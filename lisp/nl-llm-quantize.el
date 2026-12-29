@@ -39,7 +39,7 @@
                   (* fraction (expt 2.0 (- 1 bias fraction-bits))))
                  ((= exponent exponent-mask)
                   (if (= fraction 0)
-                      (if negative -1.0e+INF 1.0e+INF)
+                      1.0e+INF
                     ;; Lisp preserves the NaN value, though not its payload.
                     0.0e+NaN))
                  (t (* (+ (ash 1 fraction-bits) fraction)
@@ -113,6 +113,104 @@
                      (* mantissa (expt 2.0 -9)))
                   (logior (ash (+ exponent 120) 23) (ash mantissa 20)))
                 (if (/= 0 (logand value 128)) #x80000000 0))))))
+
+(defconst nl-llm-ggml--iq1-s-code-grid
+  (let* ((hex (concat
+   "0000000200050008000a00110015002000220028002a00450051005400560065008000820088008a009500a000a200a8"
+   "00aa010401050111011401160119011a012501410146014901520155015a0161016401660168018501910194019601a5"
+   "020002020208020a0215022002220228022a02450251025902640269028002820288028a02910295029902a002a202a8"
+   "02aa0411041404160425044104490455045a046404650491049904a5050105040505050605150518051a052905400545"
+   "054a0550055105540555055605590560056205650568056a0581059105950598059a05a105a405a505a605a906140619"
+   "06410644065006520655065806600661066606690685069106940699080008020808080a0815082008220828082a0845"
+   "085108560865088008820888088a089508a008a208a808aa090509110914091909240925094109500951095509610964"
+   "0969099109940996099909a50a000a020a080a0a0a150a200a220a280a2a0a450a510a590a610a650a800a820a850a88"
+   "0a8a0a950aa00aa20aa80aaa101010111014101910241025104110441050105510581061106410651069109110941096"
+   "10a110a5110111041106110911101112111511181121112411291145114a115011511152115411551156115911601165"
+   "11841192119511a111a41211121412161225124012461249125212551258125a12641266128512911294129612a51401"
+   "140614091414141514181419142114261441144514461448144a14511454145514561459146214651468148414891490"
+   "1494149514981499149a14a114a414a514a915021505150a151115141515151615191520152215251528152a15411544"
+   "15451546155115521554155515561559155a1561156415651566156915801582158415851588158a1590159115941595"
+   "15961599159a15a015a215a51601160416051606161516161618161a1621162616401642164416451648164a16511655"
+   "16561658165916611664166516681669166a1686168a1692169516a416a9181118161825184118441846184918501855"
+   "1858185a1860186118641866186918851891189418a5191019121915191a192119251942194419451948195119541955"
+   "19561959195a19601965196a1989199119921995199819a119a619a91a091a161a241a261a441a461a491a501a521a55"
+   "1a581a611a661a691a851a911a961a9a200020022008200a20152020202220252028202a204520512059206120652080"
+   "20822088208a209520a020a220a520a820aa2105211121142119212521422144214921552158215a2161216421652166"
+   "218521902196219921a522012208220a22112215222022222228222a2245225122562259226522812288228a22912295"
+   "22a022a222a822aa240524142416241924252444244524462449245224552458245a2466248524912494249924a124a5"
+   "2509251525212529254025452548255125542555255925622565256825892590259425952598259a25a125a425a625a9"
+   "26052610261226192625264126492655266026612669268426862690269a280028022808280a2815282028222828282a"
+   "2845285128542865288028822888288a28a028a228a828aa290929112914291929252946294929522955296129642966"
+   "2969298529902996299929a429a52a002a022a082a0a2a202a222a282a2a2a452a512a562a592a652a802a822a882a8a"
+   "2a952aa02aa22aa82aaa40054011401640254049405240554058405a4061406440664094409940a140a6410041014104"
+   "410641094112411541164118411a41214126412941454148414a41514154415541564159415a41654168416a41814184"
+   "418641904192419541a041a141a242054211421442164225424142524255425a426442694289429442a5440144154419"
+   "442944454448444a44514454445544564461446244654468446a44814486448944904492449544a044a144a945014502"
+   "4505450a4511451445154516451945204525452a45414544454545464549455045514554455545564558455945614564"
+   "456545664569458245844585458845914594459545964599459a45a545a845aa460146054609461446154618461a4621"
+   "46244629464046424645464846504651465246554656465946624665466846814685468a4694469546a146a446a64805"
+   "48114815481a48254842484948504855485848614864486648694885489148944896489948a5490149054906490a4910"
+   "49144915491849214924492649404945494a4951495249544955495649594960496249654966496a4986498949924995"
+   "4996499849a149a449a649a94a164a444a464a494a554a584a5a4a644a694a944aa55001500450055006500950125015"
+   "501a5021502450295040504550485051505450555056505950655068508650895095509850a050a150a650a951055108"
+   "5109510a5111511451155116511851195120512551265128512a51415144514551465149515051515152515451555156"
+   "51585159515a51615164516551665169518251855191519451955196519951a051a551aa5201520652125215521a5221"
+   "522452425245524a525152545255525652595262526552855290529252955299529a52a4540454055411541454155416"
+   "54185419542154255428542a54415444544554465449544a5450545154545455545654585459545a5461546254645465"
+   "5466546954805488548a5491549454955496549954a154a454a554aa5501550255045505550655095510551155125514"
+   "551555165519551a55215524552555265529554055415542554455455546554855495550555155525554555555565558"
+   "5559555a5560556155645565556655685569556a5581558455855589558a559055915594559555965598559955a155a4"
+   "55a555a655a9560056015602560456065608560956115614561556185619562056215622562456255626562856295641"
+   "5645564656485649564a56505651565256545655565656585659565a566156645665566956825685568656885689568a"
+   "56915695569a56a256a556a656a856a958045805580658095810581558185821582a58455848584a5851585458555856"
+   "58585859586058625864586558825889589058925895589858a158a9590159025905590a591159145915591659195925"
+   "5941594459455946594959505951595259545955595659585959595a5961596459655966596959815985598959915994"
+   "599559965998599959a55a045a085a155a1a5a205a255a265a295a455a485a495a515a555a565a585a595a625a655a68"
+   "5a6a5a815a8a5a925a955a965a985a9a5aa16005601460166019602560446050605560566058605a6061606460666069"
+   "6081609660a5610161046106610961126115612161226126612961456149615161556156615961656166616a6184618a"
+   "6192619561a161a661a9621162166219624062416246625562566258626062856291629662a56411641264156416641a"
+   "6421642664296440644264456448644a64516454645564566459645a6460646264656484648564896490649264946495"
+   "64966498649a64a164a464a965056508650a651165156516651965446545654665496550655165546555655665596561"
+   "656465656566656965866589658a6591659565966599659a65a265a565a665a866026609661566206626662866296640"
+   "66456648664a66516654665566566658665a666066656668668066826685668a669466966698669966a066a466a666aa"
+   "681668196825684168526855685a6861686968856891689868a669016904691069156921692469266929694069416945"
+   "694669486951695469556956695969606965696a69826984698a699569a169a469a569a96a116a166a186a416a446a49"
+   "6a506a556a586a5a6a646a656a696a866a946a986a9a6aa6800080028008800a802080228028802a8045805080518054"
+   "805680598065808080828088808a809580a080a280a880aa810581118114811681198125814181448149815081528155"
+   "8156815881598164816681698185818981948196819981a5820082028208820a8215822082228228822a825182548259"
+   "8265828082828288828a829582a082a282a882aa841484198441844484518455845a8461846484698494849985018509"
+   "85128515851a85268529854085418545854885518554855585568559855a856585668568856a85818584858685898590"
+   "85928595859885a68611861686198625864186448649864a865086558659865a86618666866a86858691869a86a48800"
+   "88028808880a8815882088228828882a8841884588518854885988658869888088828888888a889588a088a288a888aa"
+   "8905890689118914891689258941894489468949895089528955895a8961896489858996899989a58a008a028a088a0a"
+   "8a158a208a228a288a2a8a458a518a548a568a808a828a888a8a8a958aa08aa28aa88aaa900590119016901890199025"
+   "90419046904990559058905a9069906a9085909190949096909990a59101910491069109911091159118911a91219124"
+   "9126912991409145915091519154915591569159916291659184918691929195919891a191a491a691a9920592119214"
+   "9219922592449246924992509252925592589266926992859294929692a994019404940694109415941894269440944a"
+   "945194549455945694589459946094619462946594849486949294949495949894a194a9950095059508950a95109511"
+   "9514951595169519952195259529952a9541954495459546954995509551955295549555955695589559955a95619564"
+   "956595669569958195859588959195929594959595969599959a95a095a295a595a895aa960196049610961596199620"
+   "962696299645964896499651965296559656965996659668968296849689968a96929694969596a496a696a998059816"
+   "98199825984198469850985298559856985a98649865988598919896989998a59904990699099910991299159918991a"
+   "99209921992499269940994299459948994a99519954995599569959996299659966996a99819984999099929995999a"
+   "99a199a69a059a159a259a449a469a499a509a559a589a619a859a919a949a959a96a000a002a008a00aa015a020a022"
+   "a028a02aa045a051a054a056a059a080a082a088a08aa095a0a0a0a2a0a8a0aaa105a109a111a114a116a119a11aa146"
+   "a149a151a155a158a15aa161a164a185a190a192a196a199a202a208a20aa210a219a222a228a22aa245a251a256a259"
+   "a265a280a282a288a28aa295a2a0a2a2a2a8a2aaa419a425a441a444a450a454a455a458a45aa461a465a466a468a469"
+   "a485a506a509a510a512a515a518a526a529a542a545a551a554a555a556a559a565a56aa581a584a585a586a589a592"
+   "a595a598a605a611a616a61aa621a625a644a646a64aa652a655a656a658a660a662a686a690a695a696a699a6a1a6a4"
+   "a6a6a800a802a808a80aa820a822a828a82aa851a854a856a859a880a882a888a88aa895a8a0a8a2a8a8a8aaa905a914"
+   "a919a921a925a941a950a955a95aa961a966a969a990a996aa00aa02aa08aa0aaa20aa22aa28aa2aaa51aa54aa56aa80"
+   "aa82aa88aa8aaa95aaa0aaa2aaa8aaaa"
+   ))
+         (result (make-vector 16384 0)))
+    (dotimes (i 2048)
+      (let ((code (string-to-number (substring hex (* i 4) (+ (* i 4) 4)) 16)))
+        (dotimes (j 8)
+          (aset result (+ (* i 8) j)
+                (+ 1 (* 2 (logand 3 (ash code (- (* 2 j))))))))))
+    result)
+  "Generated IQ1_S search grid from the b13726 kgrid_1bit_2048 table.")
 
 (defconst nl-llm-ggml--iq1-s-grid-hex
   (concat
@@ -2055,6 +2153,7 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
                             "iq3_s" "iq3_xxs"
                             "iq2_xxs"
                             "iq2_xs"
+                            "iq1_s"
                             "mxfp4" "nvfp4" "tq1_0" "tq2_0" "ptq1_0"
                             "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
       (error "IMATRIX encoding is not implemented for %s" name))
@@ -2114,6 +2213,9 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
     (when (string= name "iq2_xs")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq2-xs-reference floats imatrix)))
+    (when (string= name "iq1_s")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-iq1-s-reference floats imatrix)))
     (when (string= name "iq4_xs")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq4-xs-reference floats imatrix)))
@@ -5397,6 +5499,234 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
               (let ((word (aref qwords i)) (offset (+ dst 2 (* i 2))))
                 (aset result offset (logand word 255))
                 (aset result (1+ offset) (ash word -8))))))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--iq1-s-grid-code (grid start)
+  "Return the eight 2-bit levels packed at GRID START."
+  (let ((code 0) (i 0))
+    (while (< i 8)
+      (setq code (logior code
+                         (ash (/ (- (aref grid (+ start i)) 1) 2)
+                              (* 2 i)))
+            i (1+ i)))
+    code))
+
+(defun nl-llm-ggml--iq1-s-neighbours (code grid)
+  "Return the b13726 three distance shells around off-grid CODE."
+  (let ((target (make-vector 8 0)) (candidates nil) (last-distance nil)
+        (shells 0) (result nil))
+    (dotimes (i 8)
+      (aset target i (+ 1 (* 2 (logand 3 (ash code (- (* 2 i))))))))
+    (dotimes (g 2048)
+      (let ((distance 0))
+        (dotimes (i 8)
+          (let ((delta (- (aref grid (+ (* g 8) i)) (aref target i))))
+            (setq distance (+ distance (* delta delta)))))
+        (push (cons distance g) candidates)))
+    (setq candidates
+          (cl-stable-sort candidates
+                          (lambda (a b)
+                            (or (< (car a) (car b))
+                                (and (= (car a) (car b)) (< (cdr a) (cdr b)))))))
+    (while (and candidates (< shells 3))
+      (let ((distance (caar candidates)))
+        (unless (equal distance last-distance)
+          (setq shells (1+ shells) last-distance distance))
+        (when (<= shells 3) (push (cdar candidates) result)))
+      (setq candidates (cdr candidates)))
+    (nreverse result)))
+
+(defun nl-llm-ggml--iq1-s-best-neighbour (indices grid xval weight scale xgrid)
+  "Return the lowest weighted-distance b13726 IQ1_S neighbour index."
+  (unless (and (vectorp grid) (vectorp xval) (vectorp weight) (vectorp xgrid))
+    (error "IQ1_S neighbour arrays grid=%S x=%S w=%S xgrid=%S"
+           (vectorp grid) (vectorp xval) (vectorp weight) (vectorp xgrid)))
+  (let ((best-index nil) (best-distance nil))
+    (dolist (index indices)
+      (let ((distance 0.0))
+        (dotimes (i 8)
+          (let* ((q (aref xgrid (/ (- (aref grid (+ (* index 8) i)) 1) 2)))
+                 (diff (nl-llm-ggml--round-f32
+                        (- (nl-llm-ggml--round-f32 (* scale q))
+                           (aref xval i))))
+                 (term (nl-llm-ggml--round-f32
+                        (* (nl-llm-ggml--round-f32 (* (aref weight i) diff))
+                           diff))))
+            (setq distance (nl-llm-ggml--round-f32 (+ distance term)))))
+        (when (or (null best-distance) (< distance best-distance))
+          (setq best-index index best-distance distance))))
+    best-index))
+
+(defun nl-llm-ggml--iq1-s-search-sums (prefix-x prefix-w i1 i2 q)
+  "Return weighted IQ1_S fit sums for boundaries I1 and I2 and values Q."
+  (unless (and (vectorp prefix-x) (vectorp prefix-w) (vectorp q))
+    (error "IQ1_S split arrays x=%S w=%S q=%S"
+           (vectorp prefix-x) (vectorp prefix-w) (vectorp q)))
+  (let ((sumqx 0.0) (sumq2 0.0))
+    (dotimes (group 3)
+      (let* ((start (aref (vector 0 i1 i2) group))
+             (end (aref (vector i1 i2 32) group))
+             (_check (unless (and (<= 0 start 32) (<= 0 end 32))
+                       (error "IQ1_S split range %d %d group %d -> %d %d"
+                              i1 i2 group start end)))
+             (sx (nl-llm-ggml--round-f32
+                  (- (aref prefix-x end) (aref prefix-x start))))
+             (sw (nl-llm-ggml--round-f32
+                  (- (aref prefix-w end) (aref prefix-w start))))
+             (qv (aref q group)))
+        (setq sumqx (nl-llm-ggml--round-f32
+                     (+ sumqx (nl-llm-ggml--round-f32 (* sx qv))))
+              sumq2 (nl-llm-ggml--round-f32
+                     (+ sumq2 (nl-llm-ggml--round-f32 (* (nl-llm-ggml--round-f32 (* sw qv)) qv)))))))
+    (vector sumqx sumq2)))
+
+(defun nl-llm-ggml--encode-iq1-s-reference (floats imatrix)
+  "Encode FLOATS using the b13726 weighted IQ1_S implementation."
+  (unless imatrix (error "IQ1_S encoding requires an importance matrix"))
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 256) 50) 0))
+         (grid nl-llm-ggml--iq1-s-code-grid)
+         (map (make-vector 43692 -1))
+         (neighbor-cache (make-vector 43692 nil))
+         (x-plus [-0.875 0.125 1.125])
+         (x-minus [-1.125 -0.125 0.875]))
+    (unless (and (= (% count 256) 0) (= (length imatrix) count))
+      (error "IQ1_S imatrix requires matching 256-value rows and weights"))
+    (dotimes (g 2048)
+      (aset map (nl-llm-ggml--iq1-s-grid-code grid (* g 8)) g))
+    (dotimes (block (/ count 256))
+      (let* ((src (* block 256)) (dst (* block 50)) (sumx2 0.0)
+             (sigma2 0.0) (scales (make-vector 8 0.0))
+             (shifts (make-vector 8 1)) (grid-indices (make-vector 32 0))
+             (max-scale 0.0))
+        (dotimes (i 256)
+          (let ((x (aref floats (+ src i))))
+            (setq sumx2 (nl-llm-ggml--round-f32
+                         (+ sumx2 (nl-llm-ggml--round-f32 (* x x)))))))
+        (setq sigma2 (nl-llm-ggml--round-f32
+                      (/ (nl-llm-ggml--round-f32 (* 2.0 sumx2)) 256.0)))
+        (dotimes (ib 8)
+          (let ((xval (make-vector 32 0.0)) (weight (make-vector 32 0.0))
+                (pairs nil) (prefix-x (make-vector 33 0.0))
+                (prefix-w (make-vector 33 0.0)) (levels (make-vector 32 1))
+                (indices (make-vector 4 0)) (scale 0.0) (best-score -3.402823466e38)
+                (best-i1 -1) (best-i2 -1) (best-shift 0))
+            (dotimes (i 32)
+              (let* ((idx (+ src (* ib 32) i)) (x (aref floats idx))
+                     (root (nl-llm-ggml--round-f32
+                            (sqrt (nl-llm-ggml--round-f32
+                                   (+ sigma2 (nl-llm-ggml--round-f32 (* x x)))))))
+                     (w (nl-llm-ggml--round-f32 (* (aref imatrix idx) root))))
+                (aset xval i x) (aset weight i w)
+                (push (cons x i) pairs)))
+            (let ((maximum (abs (aref xval 0))))
+              (dotimes (i 31)
+                (setq maximum (max maximum (abs (aref xval (1+ i)))))
+                )
+              (if (< maximum 1.0e-15)
+                  (setq scale 0.0)
+                (let ((ordered (vconcat
+                                (cl-stable-sort (nreverse pairs)
+                                                (lambda (a b) (< (car a) (car b)))))))
+                  (dotimes (j 32)
+                    (let* ((idx (cdr (aref ordered j)))
+                           (wx (nl-llm-ggml--round-f32
+                                (* (aref weight idx) (aref xval idx)))))
+                      (aset prefix-x (1+ j)
+                            (nl-llm-ggml--round-f32 (+ (aref prefix-x j) wx)))
+                      (aset prefix-w (1+ j)
+                            (nl-llm-ggml--round-f32 (+ (aref prefix-w j) (aref weight idx))))))
+                  (dotimes (i1 33)
+                    (let ((i2 i1))
+                      (while (<= i2 32)
+                        (dolist (q (list x-plus x-minus))
+                          (let* ((sums (nl-llm-ggml--iq1-s-search-sums prefix-x prefix-w i1 i2 q))
+                                 (sumqx (aref sums 0)) (sumq2 (aref sums 1))
+                                 (score2 (nl-llm-ggml--round-f32 (* sumqx sumqx)))
+                                 (threshold (nl-llm-ggml--round-f32 (* best-score sumq2))))
+                            (when (and (> sumq2 0.0) (> score2 threshold))
+                              (setq scale (nl-llm-ggml--round-f32 (/ sumqx sumq2))
+                                    best-score (nl-llm-ggml--round-f32 (* scale sumqx))
+                                    best-i1 i1 best-i2 i2
+                                    best-shift (if (eq q x-plus) 1 -1)))))
+                        (setq i2 (1+ i2))))
+                  (if (or (< best-i1 0) (< best-i2 0) (= best-shift 0))
+                      (setq scale 0.0 best-shift 1)
+                    (dotimes (j best-i1)
+                      (aset levels (cdr (aref ordered j)) 0))
+                    (let ((j best-i1))
+                      (while (< j best-i2)
+                        (aset levels (cdr (aref ordered j)) 1) (setq j (1+ j))))
+                    (let ((j best-i2))
+                      (while (< j 32)
+                        (aset levels (cdr (aref ordered j)) 2) (setq j (1+ j))))
+                    (when (< scale 0.0)
+                      (setq scale (- scale) best-shift (- best-shift))
+                      (dotimes (i 32) (aset levels i (- 2 (aref levels i)))))
+                    (let* ((xg (if (= best-shift 1) x-plus x-minus))
+                           (all-on-grid t))
+                      (unless (vectorp xg) (error "IQ1_S missing shift grid %S" best-shift))
+                      (dotimes (k 4)
+                        (let ((code 0))
+                          (dotimes (j 8)
+                            (setq code (logior code (ash (aref levels (+ (* k 8) j)) (* 2 j)))))
+                          (let ((index (aref map code)))
+                            (when (< index 0)
+                              (let ((neighbours (aref neighbor-cache code)))
+                                (unless neighbours
+                                  (setq neighbours
+                                        (nl-llm-ggml--iq1-s-neighbours code grid))
+                                  (aset neighbor-cache code neighbours))
+                                (setq all-on-grid nil
+                                      index (nl-llm-ggml--iq1-s-best-neighbour
+                                             neighbours grid
+                                             (cl-subseq xval (* k 8) (+ (* k 8) 8))
+                                             (cl-subseq weight (* k 8) (+ (* k 8) 8))
+                                             scale xg))))
+                            (aset indices k index)
+                            (aset grid-indices (+ (* ib 4) k) index))))
+                      (unless all-on-grid
+                        (let ((sumqx 0.0) (sumq2 0.0))
+                          (dotimes (k 4)
+                            (dotimes (j 8)
+                              (let* ((i (+ (* k 8) j))
+                                     (q (aref xg (/ (- (aref grid (+ (* (aref indices k) 8) j)) 1) 2)))
+                                     (w (aref weight i)))
+                                (setq sumqx (nl-llm-ggml--round-f32
+                                             (+ sumqx (nl-llm-ggml--round-f32
+                                                       (* (nl-llm-ggml--round-f32 (* w q)) (aref xval i)))))
+                                      sumq2 (nl-llm-ggml--round-f32
+                                             (+ sumq2 (nl-llm-ggml--round-f32
+                                                       (* (nl-llm-ggml--round-f32 (* w q)) q)))))))
+                          (when (and (> sumqx 0.0) (> sumq2 0.0))
+                            (setq scale (nl-llm-ggml--round-f32 (/ sumqx sumq2))))))))))
+              (aset scales ib scale) (aset shifts ib best-shift)
+              (setq max-scale (max max-scale scale)))))
+        (when (> max-scale 0.0)
+          (let* ((d (nl-llm-ggml--round-f32 (/ max-scale 15.0)))
+                 (stored (nl-llm-ggml--round-f32 (* d 1.125)))
+                 (half (nl-llm-ggml--f32-bits-to-half
+                        (nl-llm-ggml--float-to-f32-bits stored)))
+                 (id (nl-llm-ggml--round-f32 (/ 1.0 d))))
+            (aset result dst (logand half 255))
+            (aset result (1+ dst) (ash half -8))
+            (dotimes (ib 8)
+              (let ((h 0))
+                (dotimes (k 4)
+                  (let* ((index (aref grid-indices (+ (* ib 4) k)))
+                         (offset (+ dst 2 (* ib 4) k)))
+                    (aset result offset (logand index 255))
+                    (setq h (logior h (ash (ash index -8) (* 3 k))))))
+                (let* ((l (max 0 (min 7
+                                      (nl-llm-ggml--nearest-int-f32
+                                       (nl-llm-ggml--round-f32
+                                        (* 0.5
+                                           (nl-llm-ggml--round-f32
+                                            (- (nl-llm-ggml--round-f32 (* id (aref scales ib))) 1.0))))))))
+                       (l (if (= (aref shifts ib) -1) (logior l 8) l)))
+                  (aset result (+ dst 34 (* ib 2)) (logand h 255))
+                  (aset result (+ dst 35 (* ib 2))
+                        (logior (ash h -8) (ash l 4))))))))))))
     (encode-coding-string result 'binary)))
 
 (provide 'nl-llm-quantize)
