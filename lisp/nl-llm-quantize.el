@@ -139,7 +139,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                       ((string= name "f8_e4m3") 1)
                       ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                                       "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
-                                      "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "iq4_xs" "q2_K" "q3_K"
+                                      "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K"
                                       "q6_K" "q4_K" "q5_K")) nil)
                       (t (error "Decoder not implemented for GGML type %s" name))))
          (required (if width (* n width)
@@ -154,6 +154,9 @@ Decodes implemented scalar and block GGML types to a float vector."
           (while (< base n)
             (let* ((d (cond ((string= name "mxfp4")
                             (nl-llm-ggml--e8m0-half (aref string offset)))
+                           ((string= name "q8_K")
+                            (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--read-u32le string offset) 8 23 127))
                            ((member name '("tq1_0" "tq2_0" "ptq1_0"))
                             (nl-llm-ggml--ieee-to-float
                              (nl-llm-ggml--read-u16le string
@@ -180,6 +183,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                                          ((string= name "q5_0") 6)
                                          ((string= name "q5_1") 8)
                                          ((string= name "mxfp4") 1)
+                                         ((string= name "q8_K") 4)
                                          ((string= name "nvfp4") 4)
                                          ((member name '("tq1_0" "tq2_0" "ptq1_0")) 0)
                                          ((string= name "iq4_nl") 2)
@@ -350,6 +354,11 @@ Decodes implemented scalar and block GGML types to a float vector."
                               (* (aref nl-llm-ggml--fp4-values (logand byte 15)) scale))
                         (aset result (+ base (* sub 16) j 8)
                               (* (aref nl-llm-ggml--fp4-values (ash byte -4)) scale)))))))
+               ((string= name "q8_K")
+                (dotimes (j 256)
+                  (let ((q (aref string (+ qoff j))))
+                    (aset result (+ base j)
+                          (* (if (>= q 128) (- q 256) q) d)))))
                ((member name '("q1_0" "q2_0"))
                 (dotimes (j block)
                   (let* ((bits-per (if (string= name "q1_0") 1 2))
@@ -451,7 +460,7 @@ Decodes implemented scalar and block GGML types to a float vector."
         (encode-coding-string result 'binary)))
      ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                      "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
-                     "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "iq4_xs" "q2_K" "q3_K" "q6_K"
+                     "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K" "q6_K"
                      "q4_K" "q5_K"))
       (nl-llm-ggml--vector-to-f32-string
        (nl-llm-ggml-decode type string n)))
