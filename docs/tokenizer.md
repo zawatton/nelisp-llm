@@ -130,9 +130,9 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest tokenizer runs measured 1.118 seconds in GNU Emacs 31.1 and
-1.198 seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2
-vocabulary.
+The latest full harness measured 1.156 seconds in GNU Emacs 31.1 and 1.295
+seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary;
+both runs reported zero differences across 1,437 model cases.
 The 14 checked-in tokenizer fixtures total 298,954 bytes. Vocabularies beyond
 the 19 shipped GGUF files and pretokenizer types without a corresponding
 reference vocab fixture still need additional parity probes.
