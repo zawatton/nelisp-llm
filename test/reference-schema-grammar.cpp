@@ -96,6 +96,7 @@ int main() {
         {"schema-unknown-type-enum-precedence", R"({"type":"mystery","enum":["fixed","other"]})"},
         {"schema-minitems-overflow-int", R"({"type":"array","minItems":2147483648})"},
         {"schema-minlength-overflow-int", R"({"type":"string","minLength":2147483648})"},
+        {"schema-type-array-invalid-integer-bound", R"({"type":["string","integer"],"minimum":"bad"})"},
         {"allof-nonnumeric", R"({"allOf":[{"type":"string"},{"type":"integer"}]})"},
         {"allof-number-only", R"({"allOf":[{"type":"number","minimum":1},{"type":"number","maximum":5}]})"},
         {"allof-disjoint-integers", R"({"allOf":[{"type":"integer","minimum":5},{"type":"integer","maximum":2}]})"},

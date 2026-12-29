@@ -1487,8 +1487,10 @@ Return the rule name."
                                   (car args) (format "%s-%d" (cadr args) index) branch
                                   nil root-schema
                                   (format "%s/%s/%d" schema-path
-                                          (substring
-                                           (symbol-name explicit-alternative-key) 1)
+                                          (if explicit-alternative-key
+                                              (substring
+                                               (symbol-name explicit-alternative-key) 1)
+                                            "type")
                                           index)))
                                 branch-names))
                    (mapconcat #'identity branch-names " | ")))
