@@ -57,7 +57,7 @@
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length" "count"
-                  "if" "elif" "for" "range" "slice" "for-else-empty" "for-else-values" "for-filter" "for-unpack" "set" "strftime-now" "method-split" "method-rsplit" "method-prefix" "method-alnum" "method-format" "method-array" "method-mapping" "macro-calls" "macro-unpack" "filter-block" "unary" "hex-escapes" "dict-call" "namespace-call" "namespace-set" "mapping-items" "mapping-list" "mapping-numeric-key" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
+                  "if" "elif" "for" "range" "slice" "for-else-empty" "for-else-values" "for-filter" "for-unpack" "set" "strftime-now" "method-split" "method-rsplit" "method-prefix" "method-alnum" "method-format" "method-array" "method-mapping" "macro-calls" "macro-unpack" "filter-block" "unary" "hex-escapes" "undefined-filters" "dict-call" "namespace-call" "namespace-set" "mapping-items" "mapping-list" "mapping-numeric-key" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "selectattr" "rejectattr" "select-odd" "reject-odd" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
@@ -151,6 +151,7 @@
                        ((equal case "filter-block")
                         '(("value" . "hello World") ("padded" . "  spaced _")))
                        ((equal case "unary") '(("n" . 3) ("x" . -1.5)))
+                       ((equal case "undefined-filters") nil)
                        ((equal case "hex-escapes")
                         '(("message" . (("content" . "\0a\0b\0")))))
                        ((equal case "set") nil)

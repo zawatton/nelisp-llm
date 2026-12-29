@@ -677,7 +677,8 @@
         (string-to-list (nl-llm-jinja--ascii-case
                          (nl-llm-jinja--string value) nil)) "")))
     ((or "length" "count")
-     (cond ((stringp value) (string-bytes value))
+     (cond ((eq value nl-llm-jinja--missing) 0)
+           ((stringp value) (string-bytes value))
            ((or (vectorp value) (listp value)) (length value))
            ((hash-table-p value) (hash-table-count value))
            (t (error "Jinja length filter requires a sequence or mapping"))))
@@ -928,6 +929,9 @@
            ((and (stringp value) (> (length value) 0))
             (substring value (1- (length value))))
            (t nl-llm-jinja--missing)))
+    ("wordcount"
+     (if (eq value nl-llm-jinja--missing) 0
+       (error "Unknown Jinja filter: wordcount")))
     ((or "string" "safe") (nl-llm-jinja--string value))
     ((or "list" "keys")
      (cond ((hash-table-p value) (vconcat (nl-llm-jinja--hash-keys value)))
