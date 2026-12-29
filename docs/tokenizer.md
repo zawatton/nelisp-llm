@@ -55,8 +55,8 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
 every BPE pre-tokenizer. Remaining open cases include the Spark2.5 rows below
 and full parity for Flint/Kimi K2, YouTu, Raon, Tekken and
-Tekken-num3, GPT-4o, Tiny Aya, Seed Coder,
-AFMOE, Laguna, ExaOne MoE, MiniCPM5, K2 Horizon, Soprano,
+Tekken-num3, GPT-4o, Tiny Aya, AFMOE, Laguna, ExaOne MoE, MiniCPM5,
+K2 Horizon, Soprano,
 Zonos3, whitespace, and custom tokenizers. The `deepseek-v3` path ports the source callback order for
 three-digit numbers, CJK runs, letters and marks, punctuation and symbols,
 optional prefixes, and whitespace. Its temporary b13726 fixture covers 127
@@ -176,14 +176,14 @@ setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
 split followed by right-aligned three-digit boundaries; 127 generated
 `superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
 latest full and filtered alias runs plus the SuperBPE and BailingMoE runs,
-6,771 distinct model cases were compared; 6,764 match. UFAKZEKA's
+6,771 distinct model cases were compared; 6,768 match. UFAKZEKA's
 contraction-free Qwen callback matches all 127 generated inputs in both
 runtimes. BailingMoE's case-insensitive contractions, one-digit numbers,
 punctuation linebreak tail, and newline-aware whitespace boundary now match
-all 127 generated inputs in both runtimes. Seed Coder's case-insensitive contractions and one-digit numeric
-matches are ported; both runtimes have four remaining mismatches:
-`random-4e454c495350-0000`, `random-00c0ffee-0050`,
-`random-5eed1234-0051`, and `random-deadbeef-0054`. Spark2.5 has three failures:
+all 127 generated inputs in both runtimes. Seed Coder's case-insensitive
+contractions and one-digit numeric matches, with the newline-aware whitespace
+boundary, also match all 127 generated inputs in both runtimes. Spark2.5 has
+three failures:
 `random-00b13726-0049`, `random-00c0ffee-0050`, and
 `random-deadbeef-0054`.
 

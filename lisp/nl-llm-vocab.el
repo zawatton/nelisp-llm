@@ -527,7 +527,7 @@
                 (let ((j i) (newline-end nil))
                   (while (and (< j n) (nl-llm-unicode-space-p (aref text j)))
                     (setq j (1+ j)))
-                  (when bailing
+                  (when (or bailing seed)
                     (let ((k j))
                       (while (and (> k i)
                                   (not (memq (aref text (1- k)) '(?\r ?\n))))
