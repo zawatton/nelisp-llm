@@ -49,8 +49,14 @@ program-specific options, and
 Windows config paths and legacy config migration. Float option values use
 `std::stof`-style prefix parsing, binary32 rounding, signed zero, and range
 checks; three seeds of 1,000 inputs across nine shapes matched a compiled
-b13726 `std::stof` oracle on Emacs and NeLisp. Handler-side postprocessing now clamps `--temp` at zero; nonpositive thread
-counts still need reference hardware-concurrency behavior. `--cpu-range` follows
+b13726 `std::stof` oracle on Emacs and NeLisp. Handler-side postprocessing now
+clamps `--temp` at zero. Nonpositive `--threads`, `--threads-batch`, and draft
+thread counts remain a named mismatch: b13726 replaces them with
+`std::thread::hardware_concurrency()`. On this host, Emacs and NeLisp both
+return 4 from `(num-processors)`, while a compiled C++ probe returns 5. The
+reference function has no portable plain-Elisp equivalent, so no exact
+cross-runtime value can be supplied without a forbidden C module or external
+runtime process. `--cpu-range` follows
 `common.cpp` `parse_cpu_range`, including first-dash splitting, omitted
 endpoints, `stoull` numeric-prefix behavior, and the 512-thread bound. Random
 CLI/reference comparisons covered seeds `1`, `17`, `1729`, and `8675309` with
