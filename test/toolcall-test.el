@@ -1595,6 +1595,23 @@
         (and call
              (equal '(:tags ("alpha" "beta") :entries ((:id 1 :label "one")))
                     (plist-get call :arguments)))))
+    (let* ((ns "]<]minimax[>[")
+           (schema '(:type "object" :properties
+                     (:integer (:type "integer")
+                      :text (:type "string")
+                      :enabled (:type "boolean"))))
+           (parser (nl-llm-toolcall-parser
+                    (concat ns "<tool_call> <invoke name=")
+                    (list :tools (list (list :name "typed" :parameters schema)))))
+           (input (concat ns "<tool_call>" ns "<invoke name=\"typed\">"
+                          ns "<integer>001" ns "</integer>"
+                          ns "<text>123" ns "</text>"
+                          ns "<enabled>false" ns "</enabled>"
+                          ns "</invoke>" ns "</tool_call>"))
+           (call (car (plist-get (nl-llm-toolcall-parse parser input nil) :tool-calls))))
+      (nl-llm-toolcall-test-check "MiniMax M3 declared scalar types"
+        (and call (equal '(:integer 1 :text "123" :enabled :false)
+                         (plist-get call :arguments)))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7

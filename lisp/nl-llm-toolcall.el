@@ -402,7 +402,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq at (+ section-end (length "</toolcalls>"))))))
     (list (nreverse calls) (nreverse spans))))
 
-(defun nl-llm-toolcall--minimax-children (text ns)
+(defun nl-llm-toolcall--minimax-children (text ns schema)
   "Parse direct namespaced XML children in TEXT using namespace NS."
   (let ((prefix (regexp-quote ns)) (cursor 0) children)
     (while (string-match (concat prefix "<\\([[:alnum:]_.-]+\\)>") text cursor)
@@ -412,16 +412,19 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
             (progn
               (push (cons (intern (concat ":" key))
                           (nl-llm-toolcall--minimax-value
-                           (substring text value-start close) ns)) children)
+                           (substring text value-start close) ns
+                           (if (equal key "item") (plist-get schema :items)
+                             (plist-get (plist-get schema :properties)
+                                        (intern (concat ":" key)))))) children)
               (setq cursor (+ close (length ns) (length key) 3)))
           (setq cursor (length text)))))
     (nreverse children)))
 
-(defun nl-llm-toolcall--minimax-value (text ns)
+(defun nl-llm-toolcall--minimax-value (text ns &optional schema)
   "Convert MiniMax M3 XML TEXT to a scalar, object, or repeated-item array."
   (let ((value (string-trim text)))
     (let ((children (and (string-match-p (regexp-quote (concat ns "<")) value)
-                         (nl-llm-toolcall--minimax-children value ns))))
+                         (nl-llm-toolcall--minimax-children value ns schema))))
       (cond (children
              (if (cl-every (lambda (child) (eq (car child) :item)) children)
                  (mapcar #'cdr children)
@@ -430,6 +433,14 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                    (setq object (append object (list (car child) (cdr child)))))
                  object)))
             ((string-empty-p value) "")
+            ((equal (plist-get schema :type) "string") value)
+            ((equal (plist-get schema :type) "integer")
+             (string-to-number value))
+            ((equal (plist-get schema :type) "number")
+             (string-to-number value))
+            ((equal (plist-get schema :type) "boolean")
+             (if (equal value "true") t :false))
+            ((equal (plist-get schema :type) "null") nil)
           ((member value '("true" "false" "null"))
            (cond ((string= value "true") t) ((string= value "false") :false) (t nil)))
           ((string-match-p "\\`[-+]?[0-9]+\\(?:\\.[0-9]+\\)?\\(?:[eE][-+]?[0-9]+\\)?\\'" value)
@@ -438,7 +449,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
            (condition-case nil (nl-llm-toolcall--json-read value) (error value)))
             (t value)))))
 
-(defun nl-llm-toolcall--scan-minimax-m3 (text)
+(defun nl-llm-toolcall--scan-minimax-m3 (parser text)
   "Scan MiniMax M3 namespaced invoke calls in TEXT."
   (let* ((ns-text "]<]minimax[>[") (ns (regexp-quote ns-text)) (at 0) calls spans)
     (while (string-match (concat ns "<tool_call>") text at)
@@ -449,6 +460,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (while (string-match (concat ns "<invoke name=\"\\([^\"]+\\)\">") text cursor)
             (let* ((name (match-string 1 text)) (arg-start (match-end 0))
                    (invoke-end (string-match (concat ns "</invoke") text arg-start))
+                   (schema (nl-llm-toolcall--schema-for parser name))
                    (args nil) (arg-cursor arg-start))
               (when (and invoke-end (< invoke-end end))
                 (while (string-match (concat ns "<\\([[:alnum:]_.-]+\\)>") text arg-cursor)
@@ -458,7 +470,9 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                         (progn
                           (setq args (append args (list (intern (concat ":" key))
                                                         (nl-llm-toolcall--minimax-value
-                                                        (substring text value-start close) ns-text))))
+                                                        (substring text value-start close) ns-text
+                                                        (plist-get (plist-get schema :properties)
+                                                                   (intern (concat ":" key)))))))
                           (setq arg-cursor (+ close (length ns-text) (length key) 3)))
                       (setq arg-cursor invoke-end))))
                 (push (nl-llm-toolcall--call nil name args) calls)
@@ -1553,7 +1567,7 @@ markers remain in content until their call can be parsed."
          (scanned (cond ((and (eq format 'minimax-m3)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
-                        (nl-llm-toolcall--scan-minimax-m3 text))
+                        (nl-llm-toolcall--scan-minimax-m3 parser text))
                         ((and (eq format 'olala)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
