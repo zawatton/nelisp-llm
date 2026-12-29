@@ -23,7 +23,8 @@ def main():
                "solar-open", "grok-2", "jais-2", "poro-chat", "bloom",
                "gpt3-finnish", "viking", "deepseek-r1-qwen", "kormo",
                "f2llmv2", "domyn-edge", "megrez", "qwen4", "jina-v1-en",
-               "jina-v2-code", "roberta-bpe", "exaone4")
+               "jina-v2-code", "roberta-bpe", "exaone4", "sarvam-moe",
+               "domyn-small", "mmbert", "granite-embed-multi-311m")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
         wanted = set(selected.split(","))

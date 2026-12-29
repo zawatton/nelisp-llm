@@ -35,7 +35,8 @@
   model pre pieces scores attrs ids merges pair-ranks byte-ids eog special special-trie special-ids
   trie add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
   byte-symbols symbol-bytes precompiled-charsmap ugm-user-trie special-rstrip
-  ugm-add-space ugm-merge-spaces ugm-escape-spaces ugm-space-suffix)
+  ugm-add-space ugm-merge-spaces ugm-escape-spaces ugm-space-suffix
+  escape-whitespaces)
 
 (defun nl-llm-vocab--get (getter name &optional default)
   "Read NAME from metadata GETTER, returning DEFAULT when absent."
@@ -294,7 +295,11 @@
             (when (and (= (length s) 6) (string-match "\\`<0x\\([[:xdigit:]][[:xdigit:]]\\)>\\'" s))
               (let ((byte (string-to-number (match-string 1 s) 16)))
                 (unless (aref byte-ids byte) (aset byte-ids byte i))))))))
-    (let ((byte-encode (member model '("gpt2" "hybriddna"))))
+    (let ((byte-encode
+           (and (member model '("gpt2" "hybriddna"))
+                (not (member pre '("gemma4" "granite-embed-multi-311m"
+                                   "sarvam-moe" "domyn-small" "mmbert"
+                                   "soprano" "whitespace"))))))
     (when byte-encode
       (let ((next 256))
         (dotimes (b 256)
@@ -381,6 +386,8 @@
        :ugm-merge-spaces (nl-llm-vocab--bool getter "remove_extra_whitespaces")
        :ugm-escape-spaces (nl-llm-vocab--bool-default getter "escape_whitespaces" t)
        :ugm-space-suffix (nl-llm-vocab--bool getter "treat_whitespace_as_suffix")
+       :escape-whitespaces (member pre '("gemma4" "granite-embed-multi-311m"
+                                         "sarvam-moe" "domyn-small" "mmbert"))
        :add-bos (nl-llm-vocab--bool-default getter "add_bos"
                                                (or (member model '("llama" "bert"))
                                                    (member pre '("llama3" "llama-v3" "llama-bpe"
@@ -1032,6 +1039,22 @@ When VIKING is non-nil, apply its final single-digit callback too."
           (nreverse digits))
       out)))
 
+(defun nl-llm-vocab--newline-chunks (text)
+  "Split TEXT into non-newline and consecutive newline runs."
+  (let ((i 0) (start 0) (n (length text)) out)
+    (while (< i n)
+      (if (= (aref text i) ?\n)
+          (progn
+            (when (< start i) (push (substring text start i) out))
+            (setq start i)
+            (while (and (< i n) (= (aref text i) ?\n))
+              (setq i (1+ i)))
+            (push (substring text start i) out)
+            (setq start i))
+        (setq i (1+ i))))
+    (when (< start n) (push (substring text start n) out))
+    (nreverse out)))
+
 (defun nl-llm-vocab--bpe (v text)
   "Apply ranked adjacent merges to TEXT and return ids."
   (let* ((bytes (nl-llm-vocab--bytes text))
@@ -1437,6 +1460,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
 
 (defun nl-llm-vocab--encode-gap (v text)
   "Encode ordinary, nonspecial TEXT for V."
+  (when (nl-llm-vocab-escape-whitespaces v)
+    (setq text (replace-regexp-in-string " " "▁" text t t)))
   (if (member (nl-llm-vocab-model v) '("llama" "llama-spm"))
       (nl-llm-vocab--spm v text)
     (if (equal (nl-llm-vocab-model v) "bert")
@@ -1499,6 +1524,10 @@ When VIKING is non-nil, apply its final single-digit callback too."
                (nl-llm-vocab--poro-chunks text))
               ((equal (nl-llm-vocab-pre v) "viking")
                (nl-llm-vocab--poro-chunks text t))
+              ((member (nl-llm-vocab-pre v)
+                       '("sarvam-moe" "domyn-small" "mmbert"
+                         "granite-embed-multi-311m"))
+               (nl-llm-vocab--newline-chunks text))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
