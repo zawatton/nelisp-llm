@@ -75,6 +75,7 @@ int main(int argc, char **argv) {
     if (!traits || ((encode || encode_imatrix) ? (!traits->from_float_ref && !q8k_encode && !q8k_encode_imatrix && !iq4nl_encode_imatrix && !iq4xs_encode_imatrix && !q2k_encode_imatrix && !q4_0_encode_imatrix && !q4_1_encode_imatrix && !q5_0_encode_imatrix && !q5_1_encode_imatrix && !q3k_encode_imatrix && !q4k_encode_imatrix && !q5k_encode_imatrix && !q6k_encode_imatrix) : (!traits->to_float && !q8k_decode && !q8_1_decode)) || n < 0 || n % traits->blck_size) return 3;
     size_t bytes = (size_t)(n / traits->blck_size) * traits->type_size;
     if (encode || encode_imatrix) {
+        ggml_quantize_init(type);
         float *src = malloc((size_t)n * sizeof(float));
         void *dst = malloc(bytes ? bytes : 1);
         if (!src || !dst || fread(src, sizeof(float), (size_t)n, stdin) != (size_t)n) return 4;

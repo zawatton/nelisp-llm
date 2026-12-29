@@ -128,6 +128,13 @@ that adapter.
 
 ## Open items
 
+- IQ3_XXS now has an encoder port and shared-raw-f32 coverage, but it is not
+  byte exact yet. On seed 657520, one uniform 256-float block differs at the
+  half-scale header (byte 0; Lisp `0x3675`, b13726 `0x35bc`) and several later
+  grid and scale bytes. The mismatch is present without an importance matrix;
+  weighted IQ3_XXS has not been compared. Do not treat IQ3_XXS as supported
+  until the broad random-shape differential passes on both runtimes.
+
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.
 - Q8_1 has no `to_float` callback in the b13726 `ggml_type_traits` table; its
