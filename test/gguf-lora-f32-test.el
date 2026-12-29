@@ -123,7 +123,7 @@
       (nl-llm-gguf-cli-lora-write adapter base output output-type)
       (unless (equal (gguf-lora-test-file-bytes reference)
                      (gguf-lora-test-file-bytes output))
-        (error "Phi-3 q LoRA output differs: %s" output-type))))
+        (error "Phi-3 attention LoRA output differs: %s" output-type))))
   (dolist (projection '("q" "k" "v" "o" "gate" "up" "down"))
     (dolist (output-type '(f32 f16 bf16 q8_0))
       (let* ((adapter (expand-file-name (concat "mistral-" projection) root))

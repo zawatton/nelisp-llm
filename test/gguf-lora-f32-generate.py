@@ -194,14 +194,16 @@ phi3_config = dict(config, model_type="phi3", architectures=["Phi3ForCausalLM"],
 adapter = root / "lora-phi3-q"
 adapter.mkdir(parents=True, exist_ok=True)
 (adapter / "adapter_config.json").write_text(json.dumps({
-    "base_model_name_or_path": str(phi3_base), "r": 3, "lora_alpha": 3.75,
-    "target_modules": ["q_proj"], "peft_type": "LORA", "task_type": "CAUSAL_LM",
+    "base_model_name_or_path": str(phi3_base), "r": 1, "lora_alpha": 3.75,
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj"],
+    "peft_type": "LORA", "task_type": "CAUSAL_LM",
 }))
 torch.manual_seed(91727)
-save_file({
-    "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(3, 16, dtype=torch.float64),
-    "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, 3, dtype=torch.float64),
-}, str(adapter / "adapter_model.safetensors"))
+phi3_tensors = {}
+for rank, projection in enumerate(("q", "k", "v", "o"), 1):
+    phi3_tensors[f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_A.weight"] = torch.randn(rank, 16, dtype=torch.float64)
+    phi3_tensors[f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_B.weight"] = torch.randn(16, rank, dtype=torch.float64)
+save_file(phi3_tensors, str(adapter / "adapter_model.safetensors"))
 for output_type in ("f32", "f16", "bf16", "q8_0"):
     subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                     str(adapter), "--base", str(phi3_base),
