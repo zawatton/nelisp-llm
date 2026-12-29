@@ -2423,7 +2423,11 @@ rule."
                  ('cohere-markdown (concat (funcall quote "Action:") " ws "
                                            (funcall quote "```json") " ws cohere-array ws "
                                            (funcall quote "```")))
-                 ('llm-jp-harmony "( llm-jp-role-call | llm-jp-channel-call )")
+                 ('llm-jp-harmony
+                  (if (nl-llm-toolcall-parser-parallel-tool-calls parser)
+                      (concat "llm-jp-tool-call ( " (funcall quote "<|end|>")
+                              " llm-jp-tool-call )*")
+                    "llm-jp-tool-call"))
                  ('harmony (concat "( "
                                    (funcall quote "<|assistant to=") " name "
                                    (funcall quote "|>") " arguments "
@@ -2513,6 +2517,7 @@ rule."
                    "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n") "")
               (if (eq format 'llm-jp-harmony)
                   (concat
+                   "llm-jp-tool-call ::= ( llm-jp-role-call | llm-jp-channel-call )\n"
                    "llm-jp-role-call ::= " (funcall quote "<|start|>") " ws "
                    (funcall quote "assistant to=functions.") " name "
                    (funcall quote "<|channel|>") " ws llm-jp-channel llm-jp-constraint "

@@ -2085,7 +2085,8 @@
              (equal "special_function" (plist-get (car (plist-get tool :tool-calls)) :name))
              (equal '(:arg1 1) (plist-get (car (plist-get tool :tool-calls)) :arguments)))))
     (let ((llm-jp (nl-llm-toolcall-parser "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
-                                           '(:tools ((:name "special_function")))))
+                                           '(:tools ((:name "special_function") (:name "search"))
+                                             :parallel-tool-calls t)))
           (count 0) (mismatches 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-llm-jp-harmony.tsv")
@@ -2097,19 +2098,26 @@
                  (actual (nl-llm-toolcall-parse llm-jp input nil))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
                  (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
-                 (call (car (plist-get actual :tool-calls))))
+                 (expected-calls nil) (index 4)
+                 (calls (plist-get actual :tool-calls)))
+            (while (< index (length fields))
+              (push (cons (nth index fields)
+                          (json-parse-string (nth (1+ index) fields)
+                                             :object-type 'plist :array-type 'list)) expected-calls)
+              (setq index (+ index 2)))
+            (setq expected-calls (nreverse expected-calls))
             (setq count (1+ count))
             (unless (and (equal content (plist-get actual :content))
                          (equal reasoning (plist-get actual :reasoning))
-                         (if (= (length fields) 4) (null call)
-                           (and (equal (nth 4 fields) (plist-get call :name))
-                                (equal (json-parse-string (nth 5 fields) :object-type 'plist)
-                                       (plist-get call :arguments)))))
+                         (= (length expected-calls) (length calls))
+                         (cl-loop for expected in expected-calls for call in calls
+                                  always (and (equal (car expected) (plist-get call :name))
+                                              (equal (cdr expected) (plist-get call :arguments)))))
               (setq mismatches (1+ mismatches))))
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
-       (and (= count 3) (= mismatches 0))))
+       (and (= count 4) (= mismatches 0))))
     (let* ((llm-jp (nl-llm-toolcall-parser
                     "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
                     '(:tools ((:name "special_function")))))
@@ -2120,6 +2128,8 @@
       (nl-llm-toolcall-test-check "LLM-jp grammar covers spaced role and channel recipient headers"
         (and (string-match-p (regexp-quote "llm-jp-role-call") grammar)
              (string-match-p (regexp-quote "llm-jp-channel-call") grammar)
+             (string-match-p (regexp-quote "llm-jp-tool-call") grammar)
+             (string-match-p (regexp-quote "<|end|>") grammar)
              (string-match-p (regexp-quote "<|channel|>") grammar)
              (string-match-p (regexp-quote "special_function") grammar)
              (string-empty-p (nl-llm-toolcall-grammar none)))))
@@ -2455,6 +2465,13 @@
                                "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
                                '(:tools ((:name "special_function"))))
                               " to=functions.special_function<|channel|>analysis<|message|>{\"arg1\":1}")
+                        (cons (nl-llm-toolcall-parser
+                               "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
+                               '(:tools ((:name "special_function") (:name "search"))
+                                 :parallel-tool-calls t))
+                              (concat "<|start|> assistant to=functions.special_function<|channel|> analysis"
+                                      "<|message|>{\"arg1\":1}<|end|><|start|> assistant<|channel|> analysis"
+                                      " to=functions.search<|message|>{\"arg1\":2}"))
                         (cons (nl-llm-toolcall-parser "<|tool_call_start|>" nil)
                               (car (split-string
                                     (car (with-temp-buffer
