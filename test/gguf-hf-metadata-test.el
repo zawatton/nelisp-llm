@@ -20,7 +20,7 @@
                    "llama-linear" "llama-longrope" "llama-norms"
                    "llama-special-flags" "llama-special-ids"
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"
-                   "mistral" "qwen2" "qwen3" "gemma" "gemma2"))
+                   "mistral" "qwen2" "qwen3" "gemma" "gemma2" "gemma3"))
     (let* ((directory (expand-file-name family root))
            (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))
            (output (expand-file-name (concat family ".actual.gguf") root)))
@@ -45,6 +45,6 @@
                      (error nil))))
     (unless (eq (if accepted t :false) (gethash "accepted" expected))
       (error "Qwen2 random BPE acceptance differs from b13726")))
-  (princ "GGUF HF metadata parity passed for 6 families and 11 Llama config variants\n"))
+  (princ "GGUF HF metadata parity passed for 7 families and 11 Llama config variants\n"))
 
 ;;; gguf-hf-metadata-test.el ends here
