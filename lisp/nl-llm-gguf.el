@@ -258,7 +258,7 @@ Return a list of `nl-llm-gguf-override' records in input order."
   (if (= type 8)
       (let* ((size (nl-llm-gguf--uint-bytes data pos 8))
              (start (+ pos 8)))
-        (cons (decode-coding-string (substring data start (+ start size)) 'utf-8 t)
+        (cons (decode-coding-string (substring data start (+ start size)) 'utf-8-unix t)
               (+ start size)))
     (let* ((size (aref [1 1 2 2 4 4 4 1 8 0 8 8 8] type))
            (raw (nl-llm-gguf--uint-bytes data pos size))
@@ -286,7 +286,10 @@ Return a list of `nl-llm-gguf-override' records in input order."
   "Read a GGUF string at POS; return (STRING . NEXT-POS)."
   (let* ((n (nl-llm-gguf--uint file pos 8)) (at (+ pos 8)))
     (when (> n (* 1024 1024 1024)) (error "nl-llm-gguf: excessive string length"))
-    (cons (decode-coding-string (nl-llm-gguf--read file at n) 'utf-8 t) (+ at n))))
+    ;; GGUF strings are byte-exact UTF-8; generic utf-8 performs EOL
+    ;; detection and would turn a literal CR vocabulary byte into LF.
+    (cons (decode-coding-string (nl-llm-gguf--read file at n) 'utf-8-unix t)
+          (+ at n))))
 
 (defun nl-llm-gguf--scalar (file pos type)
   "Decode a scalar metadata value TYPE at POS; return (VALUE . NEXT-POS)."
