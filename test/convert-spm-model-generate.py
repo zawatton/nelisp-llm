@@ -9,7 +9,7 @@ import struct
 import sys
 from pathlib import Path
 
-from gguf import GGUFReader
+from gguf import GGUFReader, GGUFWriter, SpecialVocab
 
 SOURCE = Path("/tmp/llama-ref/src/models/ggml-vocab-llama-spm.gguf")
 OUT = Path(sys.argv[1])
@@ -161,3 +161,32 @@ for seed in range(32):
 Path(sys.argv[1] + ".json").write_text(json.dumps(reference_cases, ensure_ascii=False),
                                          encoding="utf-8")
 print(f"generated {len(reference_cases)} SentencePiece ModelProto and sidecar cases from b13726 source")
+
+writer_dir = OUT / "writer-case"
+writer_dir.mkdir(exist_ok=True)
+writer_ids = list(range(64))
+writer_model = writer_dir / "tokenizer.model"
+writer_model.write_bytes(model_proto(writer_ids))
+writer_data = (
+    [str(pieces[i]) for i in writer_ids],
+    [float(scores[i]) for i in writer_ids],
+    [int(types[i]) for i in writer_ids],
+)
+writer_tokens, writer_scores, writer_types = source_create(
+    writer_dir, {"vocab_size": len(writer_ids)}, writer_data)
+expected_gguf = OUT / "sentencepiece-reference.gguf"
+writer = GGUFWriter(expected_gguf, "llama")
+writer.add_tokenizer_model("llama")
+writer.add_tokenizer_pre("default")
+writer.add_token_list([token.encode("utf-8") for token in writer_tokens])
+writer.add_token_scores(writer_scores)
+writer.add_token_types(writer_types)
+SpecialVocab(writer_dir, n_vocab=len(writer_tokens)).add_to_gguf(writer)
+writer.write_header_to_file()
+writer.write_kv_data_to_file()
+writer.write_tensors_to_file()
+writer.close()
+Path(sys.argv[1] + ".writer.json").write_text(
+    json.dumps({"model_dir": str(writer_dir), "reference": str(expected_gguf),
+                "vocab_size": len(writer_tokens)}), encoding="utf-8")
+print(f"generated b13726 SentencePiece GGUF writer comparison: {expected_gguf}")

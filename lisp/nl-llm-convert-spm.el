@@ -192,5 +192,21 @@ additional slots with the reference values."
        decoder))
     (list :tokens tokens :scores scores :types types)))
 
+(defun nl-llm-convert-spm-gguf-fields (path &optional vocab-size)
+  "Return GGUF metadata records for b13726's SentencePiece vocab writer.
+PATH is a model directory or tokenizer.model file.  Records use GGUF value
+types and can be passed to nl-llm-gguf-write-new."
+  (let ((data (nl-llm-convert-spm-create-vocab path vocab-size)))
+    (list
+     (list "general.architecture" 8 "llama")
+     (list "tokenizer.ggml.model" 8 "llama")
+     (list "tokenizer.ggml.pre" 8 "default")
+     (list "tokenizer.ggml.tokens" 9
+           (cons 8 (append (plist-get data :tokens) nil)))
+     (list "tokenizer.ggml.scores" 9
+           (cons 6 (append (plist-get data :scores) nil)))
+     (list "tokenizer.ggml.token_type" 9
+           (cons 5 (append (plist-get data :types) nil))))))
+
 (provide 'nl-llm-convert-spm)
 ;;; nl-llm-convert-spm.el ends here

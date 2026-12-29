@@ -807,6 +807,7 @@ test-convert: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-vocab.elc lisp/nl
 	CONVERT_VOCAB_JSON_CASE=/tmp/convert-vocab-json-case.json $(EMACS) -Q --batch -L lisp -l test/convert-vocab-json-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-spm-model-generate.py /tmp/convert-spm-model-cases
 	CONVERT_SPM_MODEL_CASES=/tmp/convert-spm-model-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-spm-model-test.el
+	CONVERT_SPM_WRITER_CASE=/tmp/convert-spm-model-cases.writer.json $(EMACS) -Q --batch -L lisp -l test/convert-spm-writer-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-data-generate.py --check
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-map-generate.py /tmp/convert-tensor-map-cases.json
 	CONVERT_TENSOR_MAP_CASES=/tmp/convert-tensor-map-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-tensor-map-test.el
@@ -872,6 +873,7 @@ test-convert-nelisp: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-vocab.elc 
 	CONVERT_VOCAB_JSON_CASE=/tmp/convert-vocab-json-case.json $(NELISP) -L lisp --load test/convert-vocab-json-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-spm-model-generate.py /tmp/convert-spm-model-cases
 	CONVERT_SPM_MODEL_CASES=/tmp/convert-spm-model-cases.json $(NELISP) -L lisp --load test/convert-spm-model-test.el
+	CONVERT_SPM_WRITER_CASE=/tmp/convert-spm-model-cases.writer.json $(NELISP) -L lisp --load test/convert-spm-writer-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-data-generate.py --check
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-map-generate.py /tmp/convert-tensor-map-cases.json
 	CONVERT_TENSOR_MAP_CASES=/tmp/convert-tensor-map-cases.json $(NELISP) -L lisp --load test/convert-tensor-map-test.el
