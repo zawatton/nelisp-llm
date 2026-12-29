@@ -16,7 +16,7 @@
   (dolist (item '(("q" "attn_q") ("k" "attn_k") ("v" "attn_v")
                   ("o" "attn_output") ("gate" "ffn_gate")
                   ("up" "ffn_up") ("down" "ffn_down")))
-   (dolist (output-type '(f32 f16))
+   (dolist (output-type '(f32 f16 bf16))
     (let* ((projection (car item))
            (adapter (expand-file-name (concat "lora-" projection) root))
            (reference (nl-llm-gguf-open
@@ -47,7 +47,7 @@
                    (gguf-lora-test-file-bytes output))
       (error "GGUF LoRA file bytes differ: %s %s" projection output-type)))
    ))
-  (dolist (output-type '(f32 f16))
+  (dolist (output-type '(f32 f16 bf16))
     (let* ((adapter (expand-file-name "lora-half" root))
            (reference (expand-file-name (format "reference-half-%s.gguf" output-type) root))
            (output (expand-file-name (format "actual-half-%s.gguf" output-type) root)))
@@ -55,8 +55,16 @@
       (unless (equal (gguf-lora-test-file-bytes reference)
                      (gguf-lora-test-file-bytes output))
         (error "F16 input LoRA output differs: %s" output-type))))
+  (dolist (output-type '(f32 f16 bf16))
+    (let* ((adapter (expand-file-name "lora-bfloat" root))
+           (reference (expand-file-name (format "reference-bfloat-%s.gguf" output-type) root))
+           (output (expand-file-name (format "actual-bfloat-%s.gguf" output-type) root)))
+      (nl-llm-gguf-cli-lora-write adapter base output output-type)
+      (unless (equal (gguf-lora-test-file-bytes reference)
+                     (gguf-lora-test-file-bytes output))
+        (error "BF16 input LoRA output differs: %s" output-type))))
   (dolist (projection '("q" "k"))
-    (dolist (output-type '(f32 f16))
+    (dolist (output-type '(f32 f16 bf16))
       (let* ((adapter (expand-file-name (concat "mistral-" projection) root))
              (base (expand-file-name "base-mistral" root))
              (reference (expand-file-name
@@ -67,6 +75,6 @@
         (unless (equal (gguf-lora-test-file-bytes reference)
                        (gguf-lora-test-file-bytes output))
           (error "Mistral LoRA output differs: %s %s" projection output-type)))))
-  (princ "GGUF Llama LoRA attention/MLP F32/F16 parity passed\n"))
+  (princ "GGUF Llama/Mistral LoRA F32/F16/BF16 parity passed\n"))
 
 ;;; gguf-lora-f32-test.el ends here

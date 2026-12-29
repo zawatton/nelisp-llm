@@ -885,6 +885,43 @@ config families with a SentencePiece tokenizer.model."
           (logior sign (ash (+ binary-exponent 127) 23) (ash fraction 13)))))
      (t (logior sign (ash (+ exponent 112) 23) (ash fraction 13))))))
 
+(defun nl-llm-gguf-cli--float32-bits-to-bf16 (bits)
+  "Convert IEEE binary32 BITS to bfloat16 with ties-to-even rounding."
+  (let* ((upper (ash bits -16)) (lower (logand bits #xffff))
+         (exponent (logand (ash bits -23) 255))
+         (fraction (logand bits #x7fffff)))
+    (if (= exponent 255)
+        (if (= fraction 0) upper
+          (logior upper (max 1 (logand (ash fraction -16) #x7f))))
+      (+ upper (if (or (> lower #x8000)
+                       (and (= lower #x8000) (= (logand upper 1) 1))) 1 0)))))
+
+(defun nl-llm-gguf-cli--convert-lora-float-data (data source-type output-type)
+  "Convert raw DATA from SOURCE-TYPE to OUTPUT-TYPE without float tolerance."
+  (if (eq source-type output-type) data
+    (let ((source-bytes (if (eq source-type 'f32) 4 2))
+          (output-bytes (if (eq output-type 'f32) 4 2))
+          (offset 0) (pieces nil))
+      (while (< offset (length data))
+        (let* ((source-bits (if (= source-bytes 4)
+                                (logior (aref data offset)
+                                        (ash (aref data (+ offset 1)) 8)
+                                        (ash (aref data (+ offset 2)) 16)
+                                        (ash (aref data (+ offset 3)) 24))
+                              (logior (aref data offset) (ash (aref data (+ offset 1)) 8))))
+               (float-bits (cond ((eq source-type 'f32) source-bits)
+                                 ((eq source-type 'f16)
+                                  (nl-llm-gguf-cli--float16-bits-to-f32 source-bits))
+                                 ((eq source-type 'bf16) (ash source-bits 16))))
+               (converted (cond ((eq output-type 'f32) float-bits)
+                                ((eq output-type 'f16)
+                                 (nl-llm-gguf-cli--float32-bits-to-f16 float-bits))
+                                ((eq output-type 'bf16)
+                                 (nl-llm-gguf-cli--float32-bits-to-bf16 float-bits)))))
+          (push (nl-llm-gguf-write--uint converted output-bytes) pieces))
+        (setq offset (+ offset source-bytes)))
+      (apply #'concat (nreverse pieces)))))
+
 (defun nl-llm-gguf-cli-lora-write (directory base-directory output output-type)
   "Convert one supported Llama attention/MLP F32 LoRA pair to OUTPUT.
 OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
@@ -898,8 +935,8 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
          (records nil))
     (unless (member (gethash "model_type" base) '("llama" "mistral"))
       (error "gguf-lora: supported base architectures are Llama and Mistral"))
-    (unless (memq output-type '(f32 f16))
-      (error "gguf-lora: output type must be f32 or f16"))
+    (unless (memq output-type '(f32 f16 bf16))
+      (error "gguf-lora: output type must be f32, f16, or bf16"))
     (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
     (dolist (name (nl-llm-gguf-safetensors-keys file))
       (unless (string-match
@@ -918,30 +955,13 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
              (destination (concat "blk." block "." target ".weight.lora_" which))
              (source (nl-llm-gguf-safetensors-tensor file name))
              (shape (plist-get source :shape)))
-        (unless (member (plist-get source :dtype) '("F32" "F16"))
-          (error "gguf-lora: adapter tensors must be F32 or F16"))
+        (unless (member (plist-get source :dtype) '("F32" "F16" "BF16"))
+          (error "gguf-lora: adapter tensors must be F32, F16, or BF16"))
         (when (/= (length shape) 2) (error "gguf-lora: adapter tensor must have rank two"))
-        (let* ((data (nl-llm-gguf-safetensors-string file name))
-               (element-bytes (if (eq output-type 'f16) 2 4)))
-          (when (and (eq output-type 'f16) (equal (plist-get source :dtype) "F32"))
-            (let ((offset 0) (pieces nil))
-              (while (< offset (length data))
-                (let ((bits (logior (aref data offset)
-                                    (ash (aref data (+ offset 1)) 8)
-                                    (ash (aref data (+ offset 2)) 16)
-                                    (ash (aref data (+ offset 3)) 24))))
-                  (push (nl-llm-gguf-write--uint
-                         (nl-llm-gguf-cli--float32-bits-to-f16 bits) 2) pieces))
-                (setq offset (+ offset 4)))
-              (setq data (apply #'concat (nreverse pieces)))))
-          (when (and (eq output-type 'f32) (equal (plist-get source :dtype) "F16"))
-            (let ((offset 0) (pieces nil))
-              (while (< offset (length data))
-                (let ((bits (logior (aref data offset) (ash (aref data (+ offset 1)) 8))))
-                  (push (nl-llm-gguf-write--uint
-                         (nl-llm-gguf-cli--float16-bits-to-f32 bits) 4) pieces))
-                (setq offset (+ offset 2)))
-              (setq data (apply #'concat (nreverse pieces)))))
+        (let* ((data (nl-llm-gguf-cli--convert-lora-float-data
+                      (nl-llm-gguf-safetensors-string file name)
+                      (intern (downcase (plist-get source :dtype))) output-type))
+               (element-bytes (if (eq output-type 'f32) 4 2)))
           (let ((permute-heads (and (equal section "self_attn")
                                     (cond ((equal projection "q") heads)
                                           ((equal projection "k") kv-heads)))))
@@ -957,7 +977,7 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
                     (let ((row (+ (* (+ (* head 2) half) chunk) column)))
                       (push (substring data (* row row-bytes) (* (1+ row) row-bytes)) pieces)))))
               (setq data (apply #'concat (nreverse pieces)))))
-          (push (list :name destination :type (if (eq output-type 'f16) 1 0)
+          (push (list :name destination :type (cdr (assq output-type '((f32 . 0) (f16 . 1) (bf16 . 30))))
                       :dims (vector (aref shape 1) (aref shape 0))
                       :data data) tensors)))))
     (setq tensors (sort tensors (lambda (a b) (string< (plist-get a :name) (plist-get b :name)))))
@@ -983,6 +1003,10 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
 (defun nl-llm-gguf-cli-lora-f16 (directory base-directory output)
   "Convert one supported Llama attention/MLP LoRA pair to F16 OUTPUT."
   (nl-llm-gguf-cli-lora-write directory base-directory output 'f16))
+
+(defun nl-llm-gguf-cli-lora-bf16 (directory base-directory output)
+  "Convert one supported Llama attention/MLP LoRA pair to BF16 OUTPUT."
+  (nl-llm-gguf-cli-lora-write directory base-directory output 'bf16))
 
 (defun nl-llm-gguf-cli-main (&optional arguments)
   "Run the GGUF split/merge command with ARGUMENTS."
@@ -1037,9 +1061,11 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
          ((equal option "--model-name")
           (unless args (error "gguf-hf: missing value for --model-name"))
           (setq hf-model-name (pop args)))
-         ((member option '("--convert-lora-f32" "--convert-lora-f16"))
+         ((member option '("--convert-lora-f32" "--convert-lora-f16" "--convert-lora-bf16"))
           (unless (>= (length args) 3) (error "gguf-lora: expected adapter directory, base directory, output"))
-          (setq lora-outtype (if (equal option "--convert-lora-f16") 'f16 'f32)
+          (setq lora-outtype (cond ((equal option "--convert-lora-f16") 'f16)
+                                   ((equal option "--convert-lora-bf16") 'bf16)
+                                   (t 'f32))
                 lora-directory (pop args) lora-base (pop args) lora-output (pop args)))
          ((member option '("--general-name" "--general-description" "--pre-tokenizer"))
           (unless args (error "gguf-new-metadata: missing value for %s" option))
@@ -1167,7 +1193,8 @@ OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
                      "--general-description" "--pre-tokenizer" "--remove-metadata" "--chat-template"
                      "--chat-template-file" "--chat-template-config"
                      "--special-token" "--special-token-by-id" "--convert-hf-metadata"
-                     "--convert-lora-f32" "--convert-lora-f16" "--model-name" "--force"
+                     "--convert-lora-f32" "--convert-lora-f16" "--convert-lora-bf16"
+                     "--model-name" "--force"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 
