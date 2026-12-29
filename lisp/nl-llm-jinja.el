@@ -38,7 +38,7 @@
                                           (memq (aref expression end)
                                                 '(32 9 10)))))))
               (let* ((left (string-trim (substring expression 0 position)))
-                     (unary-minus (and (equal operator "-")
+                     (unary-minus (and (member operator '("-" "+"))
                                        (or (string-empty-p left)
                                            (memq (aref left (1- (length left)))
                                                  '(43 45 42 47 37 126)))))
@@ -114,6 +114,10 @@
                          (cons t (substring base 1 -1)))))
                  (node
                   (cond
+                   ((and (> (length base) 1)
+                         (memq (aref base 0) '(?- ?+)))
+                    (list 'unary (char-to-string (aref base 0))
+                          (nl-llm-jinja--parse-expression (substring base 1))))
                    ((and (>= (length base) 2) (eq (aref base 0) ?\()
                          (eq (aref base (1- (length base))) ?\)))
                     (cons 'tuple
@@ -1160,6 +1164,11 @@
   (pcase (car-safe expression)
     ('var (nl-llm-jinja--resolve-path (cdr expression) vars))
     ('literal (cadr expression))
+    ('unary
+     (let ((value (nl-llm-jinja--eval (nth 2 expression) vars)))
+       (unless (numberp value)
+         (error "Jinja unary %s requires a number" (nth 1 expression)))
+       (if (equal (nth 1 expression) "-") (- value) value)))
     ('tuple (vconcat (mapcar (lambda (item)
                                (nl-llm-jinja--eval item vars))
                              (cdr expression))))
@@ -1584,7 +1593,7 @@
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'filters 'binary 'not 'test 'call 'method
+       ((or 'var 'literal 'unary 'filters 'binary 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if
