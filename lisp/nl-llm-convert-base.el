@@ -7,6 +7,7 @@
 (require 'cl-lib)
 (require 'nl-llm-gguf)
 (require 'nl-llm-convert-tensor-data)
+(require 'nl-llm-convert-model-data)
 
 (defun nl-llm-convert--python-space-p (character)
   "Return non-nil when CHARACTER is whitespace for Python `str.isspace'."
@@ -241,6 +242,19 @@ Return the rewritten name, or nil when the tensor is multimodal and skipped."
                                            "e_score_correction.bias" name t t)
                name)))
         (replace-regexp-in-string "language_model\\." "" rewritten t t)))))
+
+(defun nl-llm-convert-model-module (architecture &optional mmproj)
+  "Return the b13726 conversion module for ARCHITECTURE.
+When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
+TEXT_MODEL_MAP. Signal the same unsupported architecture message as
+`conversion.get_model_class'."
+  (let ((module (cdr (assoc architecture
+                            (if (and mmproj (not (eq mmproj :false)))
+                                nl-llm-convert--mmproj-model-modules
+                              nl-llm-convert--text-model-modules)))))
+    (or module
+        (error "Architecture %s not supported!"
+               (nl-llm-convert--python-repr architecture)))))
 
 (defun nl-llm-convert--python-truthy-p (value)
   "Return whether VALUE is truthy under Python container/scalar rules."

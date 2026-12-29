@@ -18,6 +18,8 @@ lisp/%.elc: lisp/%.el
 	  --eval '(setq byte-compile-warnings (quote (not docstrings)))' \
 	  -f batch-byte-compile $<
 
+lisp/nl-llm-convert-base.elc: lisp/nl-llm-convert-model-data.el
+
 # The siblings first: a call into interpreted photon or nelisp-gpu costs the
 # same whether or not this tree is compiled.
 compile-all:
@@ -751,7 +753,7 @@ test-gguf-hf-metadata-nelisp: test/gguf-hf-metadata-generate.py
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-hf-metadata-generate.py /tmp/gguf-hf-cases
 	GGUF_HF_CASE_DIR=/tmp/gguf-hf-cases $(NELISP) -L lisp -L tools --load test/gguf-hf-metadata-test.el
 
-test-convert: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-data.el test/convert-auto-ftype-generate.py test/convert-auto-ftype-test.el test/convert-qtype-generate.py test/convert-qtype-test.el test/convert-split-generate.py test/convert-split-test.el test/convert-text-hparams-generate.py test/convert-text-hparams-test.el test/convert-filter-tensors-generate.py test/convert-filter-tensors-test.el test/convert-gguf-parameters-generate.py test/convert-gguf-parameters-test.el test/convert-tensor-data-generate.py test/convert-tensor-map-generate.py test/convert-tensor-map-test.el test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-hparams-generate.py test/convert-hparams-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-index-generate.py test/convert-index-test.el test/convert-models-generate.py
+test-convert: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-data.el lisp/nl-llm-convert-model-data.el test/convert-auto-ftype-generate.py test/convert-auto-ftype-test.el test/convert-qtype-generate.py test/convert-qtype-test.el test/convert-split-generate.py test/convert-split-test.el test/convert-text-hparams-generate.py test/convert-text-hparams-test.el test/convert-filter-tensors-generate.py test/convert-filter-tensors-test.el test/convert-gguf-parameters-generate.py test/convert-gguf-parameters-test.el test/convert-model-map-generate.py test/convert-model-map-test.el test/convert-tensor-data-generate.py test/convert-tensor-map-generate.py test/convert-tensor-map-test.el test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-hparams-generate.py test/convert-hparams-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-index-generate.py test/convert-index-test.el test/convert-models-generate.py
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-auto-ftype-generate.py /tmp/convert-auto-ftype-cases.json
 	CONVERT_AUTO_FTYPE_CASES=/tmp/convert-auto-ftype-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-auto-ftype-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-qtype-generate.py /tmp/convert-qtype-cases.json
@@ -764,6 +766,8 @@ test-convert: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-data.el te
 	CONVERT_FILTER_TENSORS_CASES=/tmp/convert-filter-tensors-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-filter-tensors-test.el
 	python3 test/convert-gguf-parameters-generate.py /tmp/convert-gguf-parameters-cases.json
 	CONVERT_GGUF_PARAMETERS_CASES=/tmp/convert-gguf-parameters-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-gguf-parameters-test.el
+	python3 test/convert-model-map-generate.py /tmp/convert-model-map-cases.json
+	CONVERT_MODEL_MAP_CASES=/tmp/convert-model-map-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-model-map-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-data-generate.py --check
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-map-generate.py /tmp/convert-tensor-map-cases.json
 	CONVERT_TENSOR_MAP_CASES=/tmp/convert-tensor-map-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-tensor-map-test.el
@@ -779,7 +783,7 @@ test-convert: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-data.el te
 	CONVERT_INDEX_CASE_DIR=/tmp/convert-index-cases $(EMACS) -Q --batch -L lisp -l test/convert-index-test.el
 	python3 test/convert-models-generate.py --check
 
-test-convert-nelisp: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-data.el test/convert-auto-ftype-generate.py test/convert-auto-ftype-test.el test/convert-qtype-generate.py test/convert-qtype-test.el test/convert-split-generate.py test/convert-split-test.el test/convert-text-hparams-generate.py test/convert-text-hparams-test.el test/convert-filter-tensors-generate.py test/convert-filter-tensors-test.el test/convert-gguf-parameters-generate.py test/convert-gguf-parameters-test.el test/convert-tensor-data-generate.py test/convert-tensor-map-generate.py test/convert-tensor-map-test.el test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-hparams-generate.py test/convert-hparams-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-index-generate.py test/convert-index-test.el test/convert-models-generate.py
+test-convert-nelisp: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-data.el lisp/nl-llm-convert-model-data.el test/convert-auto-ftype-generate.py test/convert-auto-ftype-test.el test/convert-qtype-generate.py test/convert-qtype-test.el test/convert-split-generate.py test/convert-split-test.el test/convert-text-hparams-generate.py test/convert-text-hparams-test.el test/convert-filter-tensors-generate.py test/convert-filter-tensors-test.el test/convert-gguf-parameters-generate.py test/convert-gguf-parameters-test.el test/convert-model-map-generate.py test/convert-model-map-test.el test/convert-tensor-data-generate.py test/convert-tensor-map-generate.py test/convert-tensor-map-test.el test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-hparams-generate.py test/convert-hparams-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-index-generate.py test/convert-index-test.el test/convert-models-generate.py
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-auto-ftype-generate.py /tmp/convert-auto-ftype-cases.json
 	CONVERT_AUTO_FTYPE_CASES=/tmp/convert-auto-ftype-cases.json $(NELISP) -L lisp --load test/convert-auto-ftype-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-qtype-generate.py /tmp/convert-qtype-cases.json
@@ -792,6 +796,8 @@ test-convert-nelisp: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-dat
 	CONVERT_FILTER_TENSORS_CASES=/tmp/convert-filter-tensors-cases.json $(NELISP) -L lisp --load test/convert-filter-tensors-test.el
 	python3 test/convert-gguf-parameters-generate.py /tmp/convert-gguf-parameters-cases.json
 	CONVERT_GGUF_PARAMETERS_CASES=/tmp/convert-gguf-parameters-cases.json $(NELISP) -L lisp --load test/convert-gguf-parameters-test.el
+	python3 test/convert-model-map-generate.py /tmp/convert-model-map-cases.json
+	CONVERT_MODEL_MAP_CASES=/tmp/convert-model-map-cases.json $(NELISP) -L lisp --load test/convert-model-map-test.el
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-data-generate.py --check
 	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-map-generate.py /tmp/convert-tensor-map-cases.json
 	CONVERT_TENSOR_MAP_CASES=/tmp/convert-tensor-map-cases.json $(NELISP) -L lisp --load test/convert-tensor-map-test.el
