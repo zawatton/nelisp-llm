@@ -29,6 +29,7 @@ normalizes CRLF and CR to LF and applies that rule before compiling.
 The b13726 `generation`/`endgeneration` wrapper is ignored while its body is
 compiled and rendered. Inline `value if condition else fallback` and select-only expressions,
 including nested alternatives, follow the b13726 conditional-expression form. Computed indexes can be followed by a chain of dotted members, including loop-derived indexes. Loop `break` and `continue` match the b13726 behavior of discarding the active nested control body while preserving earlier loop-body output. Loop filters that use `not in` also work with tuple targets. Block `set` captures rendered content until `endset`. Assignment values can span multiple source lines. Function and method argument lists can also span source lines. Top-level method calls are split at top-level dots, so nested member dots in their object arguments stay attached. Outer function calls are parsed before nested method calls in their arguments. Function calls, mappings, lists, and tuples accept trailing commas. Tests include `boolean` and bare arguments such as `sameas false`.
+Slice bounds support nested computed indexes, and computed indexes can contain nested slices.
 The completed parser increments since the first scan have made forty-five additional model templates compile.
 Negated Jinja tests cover both bare tests and parameterized `divisibleby`,
 `equalto`, and `sameas`; `is not in` is normalized to the reference's
