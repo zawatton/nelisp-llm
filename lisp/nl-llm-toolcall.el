@@ -577,12 +577,10 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                    (span-start (or section-start call-start))
                    (span-end (if section-end (+ section-end (length section-close))
                                (if call-end (+ call-end (length call-close)) raw-end))))
-              (when (and valid json-start json-end
-                         (or call-end section-end (not partial)))
+              (when (and valid json-start (or json-end partial))
                 (push (nl-llm-toolcall--call
                        (concat "functions." name ":" index) name
-                       (nl-llm-toolcall--json-read
-                        (substring text json-start (or json-end raw-end)))) calls)
+                       (substring text json-start (or json-end raw-end))) calls)
                 (push (cons span-start span-end) spans))
               (setq cursor (cond (call-end (+ call-end (length call-close)))
                                  (json-end json-end)
@@ -794,11 +792,17 @@ markers remain in content until their call can be parsed."
             (setq pairs
                   (cl-remove-if-not
                    (lambda (pair)
-                     (let ((schema (nl-llm-toolcall--schema-for
-                                    parser (plist-get (car pair) :name))))
+                     (let* ((schema (nl-llm-toolcall--schema-for
+                                     parser (plist-get (car pair) :name)))
+                            (arguments (plist-get (car pair) :arguments))
+                            (arguments (if (stringp arguments)
+                                           (condition-case nil
+                                               (nl-llm-toolcall--json-read arguments)
+                                             (error arguments))
+                                         arguments)))
                        (or (null schema)
                            (nl-llm-toolcall--schema-valid-p
-                            (plist-get (car pair) :arguments) schema))))
+                            arguments schema))))
                    pairs))
             (unless (nl-llm-toolcall-parser-parallel-tool-calls parser)
               (setq pairs (and pairs (list (car pairs)))))

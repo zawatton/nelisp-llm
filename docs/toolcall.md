@@ -114,10 +114,10 @@ than writing expected output by hand.
 | 65 | LFM2 parallel bracket list with integer and string arguments | Pass | Match; b13726 fixture checks both calls, arguments, status, and end offset |
 | 66 | LFM2 single and parallel calls streamed at every character prefix | Pass | Match; concatenated deltas reproduce fixture-checked names and argument JSON |
 | 67 | LFM2 nested Python booleans/nulls in dict/list arguments | Pass | Match: Python `True`/`False`/`None` tokens are normalized outside quoted strings before parsing nested JSON values |
-| 68 | Kimi K2 section with one `functions.name:index` call and JSON object arguments | Pass | Match: reference `common_chat_peg_builder` fixture checks end offset, call name, ID, and arguments |
-| 69 | Kimi K2 section with two calls and distinct numeric suffixes | Pass | Match: reference fixture checks both calls, IDs, and arguments in order |
-| 70 | Kimi K2 output streamed at every character prefix | Pass | Match: section content is withheld until complete; accumulated content and call deltas equal the reference fixture parse |
-| 71 | Kimi K2 partial unclosed reasoning with `{"arg1": ` arguments (`test-chat.cpp`, partial tool call) | Pass | Open: reasoning is extracted and the partial call marker stays out of content, but `:tool-calls` is empty; b13726 maps the call with the raw partial JSON string |
+| 68 | Kimi K2 section with one `functions.name:index` call and JSON object arguments | Pass | Match: reference `common_chat_peg_builder` fixture checks end offset, call name, ID, and exact raw argument text |
+| 69 | Kimi K2 section with two calls and distinct numeric suffixes | Pass | Match: reference fixture checks both calls, IDs, and raw argument text in order |
+| 70 | Kimi K2 output streamed at every character prefix | Pass | Match: section content is withheld until complete; accumulated content and raw argument deltas equal the reference fixture parse |
+| 71 | Kimi K2 partial unclosed reasoning with `{"arg1": ` arguments (`test-chat.cpp`, partial tool call) | Pass | Match: call ID and raw JSON prefix are returned while reasoning is extracted and marker text is withheld |
 | 72 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

@@ -332,11 +332,7 @@
         (let* ((expected (split-string line "\t"))
                (parsed (nl-llm-toolcall-parse kimi (car expected) nil))
                (calls (plist-get parsed :tool-calls))
-               (expected-args
-                (mapconcat
-                 (lambda (raw)
-                   (json-serialize (json-parse-string raw)))
-                 (split-string (nth 5 expected) ";" t) ";")))
+               (expected-args (nth 5 expected)))
           (nl-llm-toolcall-test-check
            (if (= (length calls) 1) "Kimi K2 call and embedded function ID"
              "Kimi K2 parallel calls and IDs")
@@ -349,9 +345,7 @@
                 (equal (nth 4 expected)
                        (mapconcat (lambda (call) (plist-get call :id)) calls ";"))
                 (equal expected-args
-                       (mapconcat (lambda (call)
-                                    (json-serialize (plist-get call :arguments)))
-                                  calls ";")))))))
+                       (mapconcat (lambda (call) (plist-get call :arguments)) calls ";")))))))
     (let* ((kimi (nl-llm-toolcall-parser
                   "<|tool_calls_section_begin|><|tool_call_begin|>" nil))
            (text (concat "Hello"
@@ -362,17 +356,19 @@
       (nl-llm-toolcall-test-check "Kimi K2 optional section and call end markers"
         (and (equal (plist-get parsed :content) "Hello")
              (equal (plist-get call :id) "functions.special_function:0")
-             (equal (plist-get call :arguments) '(:arg1 1)))))
+             (equal (plist-get call :arguments) "{\"arg1\": 1}")))
     (let* ((kimi (nl-llm-toolcall-parser
                   "<|tool_calls_section_begin|><|tool_call_begin|>" nil))
            (text (concat "<think>unfinished thought"
                          "<|tool_call_begin|>functions.special_function:0"
                          "<|tool_call_argument_begin|>{\"arg1\": "))
-           (parsed (nl-llm-toolcall-parse kimi text t)))
+           (parsed (nl-llm-toolcall-parse kimi text t))
+           (call (car (plist-get parsed :tool-calls))))
       (nl-llm-toolcall-test-check "Kimi K2 partial unclosed reasoning and JSON"
         (and (equal (plist-get parsed :content) "")
              (equal (plist-get parsed :reasoning) "unfinished thought")
-             (null (plist-get parsed :tool-calls)))))
+             (equal (plist-get call :id) "functions.special_function:0")
+             (equal (plist-get call :arguments) "{\"arg1\": ")))))
     (let* ((rows (with-temp-buffer
                    (insert-file-contents "test/fixtures/llama-b13726-dsml.tsv")
                    (split-string (buffer-string) "\n" t)))
@@ -729,7 +725,11 @@
                                                                       (nl-llm-toolcall-parser-format p)))
             (and (equal content (plist-get final :content))
                  (equal reasoning (plist-get final :reasoning))
-                 (if call (equal arguments (json-serialize (plist-get call :arguments)))
+                 (if call
+                     (equal arguments
+                            (if (eq (nl-llm-toolcall-parser-format p) 'kimi-k2)
+                                (plist-get call :arguments)
+                              (json-serialize (plist-get call :arguments))))
                    (string-empty-p arguments)))))))
     (let ((fixture-dir (expand-file-name "fixtures"
                                          (file-name-directory (or load-file-name buffer-file-name)))))
