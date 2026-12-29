@@ -584,6 +584,37 @@
                           (string< result-key item-key))))
            (setq result item))))
        result))
+    ("sort"
+     (let* ((sequence (cond ((vectorp value) (append value nil))
+                            ((listp value) value)
+                            (t (error "Jinja sort filter requires a sequence"))))
+            (positional (cl-remove-if #'consp arguments))
+            (reverse-keyword (assoc-string "reverse" arguments))
+            (case-keyword (assoc-string "case_sensitive" arguments))
+            (attribute-keyword (assoc-string "attribute" arguments))
+            (reverse (if reverse-keyword (nl-llm-jinja--truthy-p
+                                          (cdr reverse-keyword))
+                       (and (car positional)
+                            (nl-llm-jinja--truthy-p (car positional)))))
+            (case-sensitive (if case-keyword (nl-llm-jinja--truthy-p
+                                              (cdr case-keyword))
+                              (and (cadr positional)
+                                   (nl-llm-jinja--truthy-p (cadr positional)))))
+            (attribute (if attribute-keyword (cdr attribute-keyword)
+                         (nth 2 positional))))
+       (vconcat
+        (cl-stable-sort
+         sequence
+         (lambda (left right)
+           (let ((a (if attribute (nl-llm-jinja--member left attribute) left))
+                 (b (if attribute (nl-llm-jinja--member right attribute) right)))
+             (when (and (stringp a) (stringp b) (not case-sensitive))
+               (setq a (downcase a) b (downcase b)))
+             (cond ((and (numberp a) (numberp b))
+                    (if reverse (> a b) (< a b)))
+                   ((and (stringp a) (stringp b))
+                    (if reverse (string< b a) (string< a b)))
+                   (t (error "Jinja sort requires comparable values")))))))))
     ("sum"
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
