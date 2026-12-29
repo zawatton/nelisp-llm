@@ -81,10 +81,24 @@ int main() {
             p.tool_open(p.literal(ns + "<invoke name=\"") + p.tool_name(p.literal("union_args")) +
                         p.literal("\">")) + p.space() + union_limit_arg + p.space() +
             p.tool_close(p.literal(ns + "</invoke>")));
+        auto union_array_item = p.rule("union-array-item",
+            p.tag(common_chat_peg_minimax_m3_mapper::TOOL_ARG_ITEM,
+                p.literal(ns + "<item>") +
+                p.through(p.tool_arg_string_value(p.until(ns + "</item>")),
+                          p.tool_arg_close(p.literal(ns + "</item>")))));
+        auto union_array_arg = p.tool_arg(
+            p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("filter")) + p.literal(">")) +
+            p.tag(common_chat_peg_minimax_m3_mapper::TOOL_ARG_ARRAY,
+                  p.zero_or_more(p.space() + union_array_item)) + p.space() +
+            p.tool_arg_close(p.literal(ns + "</filter>")));
+        auto union_array_invoke = p.tool(
+            p.tool_open(p.literal(ns + "<invoke name=\"") + p.tool_name(p.literal("union_args")) +
+                        p.literal("\">")) + p.space() + union_array_arg + p.space() +
+            p.tool_close(p.literal(ns + "</invoke>")));
         auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather"),
                                  special_invoke, empty_invoke, negative_invoke,
                                  decimal_invoke, boolean_invoke, union_string_invoke,
-                                 union_limit_invoke });
+                                 union_limit_invoke, union_array_invoke });
         auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke +
             p.zero_or_more(p.space() + invoke) + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
@@ -167,6 +181,23 @@ int main() {
         "]<]minimax[>[<limit>5]<]minimax[>[</limit>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
+        "<mm:think>Union array</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"union_args\">"
+        "]<]minimax[>[<filter>"
+        "]<]minimax[>[<item>alpha]<]minimax[>[</item>"
+        "]<]minimax[>[<item>beta]<]minimax[>[</item>"
+        "]<]minimax[>[</filter>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Union nested</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"union_args\">"
+        "]<]minimax[>[<limit>"
+        "]<]minimax[>[<max>10]<]minimax[>[</max>"
+        "]<]minimax[>[</limit>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
         "<mm:think>Calling both</mm:think>"
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"get_time\">"
@@ -181,7 +212,7 @@ int main() {
         common_peg_parse_context context(input);
         auto result = parser.parse(context);
         common_chat_msg message;
-        common_chat_peg_mapper mapper(message);
+        common_chat_peg_minimax_m3_mapper mapper(message);
         mapper.from_ast(context.ast, result);
         for (unsigned char c : input) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
         std::cout << std::dec << '\t' << (result.success() ? "success" : "fail") << '\t';

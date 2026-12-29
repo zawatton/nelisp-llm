@@ -1929,6 +1929,10 @@
               (:label (:oneOf ((:type "string")
                                (:type "object" :properties
                                 (:text (:type "string")))))
+               :filter (:anyOf ((:type "array" :items (:type "string"))
+                                (:type "object" :properties
+                                 (:field (:type "string") :op (:type "string"))
+                                 :required ("field" "op"))))
                :limit (:oneOf ((:type "integer")
                                (:type "object" :properties
                                 (:max (:type "integer")) :required ("max")))))))
@@ -1948,7 +1952,13 @@
                                      (line-beginning-position) (line-end-position)) "\t"))
                  (input (decode-coding-string (nl-llm-toolcall-test-unhex (nth 0 row)) 'utf-8))
                  (result (nl-llm-toolcall-parse minimax input nil))
-                 (calls (plist-get result :tool-calls)))
+                 (calls (plist-get result :tool-calls))
+                 (expected-arguments
+                  (if (> (length row) 5)
+                      (mapcar (lambda (text)
+                                (json-parse-string text :object-type 'plist :array-type 'list
+                                                   :null-object nil :false-object :false))
+                              (split-string (nth 5 row) ";" t)))))
             (setq count (1+ count))
             (unless (and (equal "success" (nth 1 row))
                          (equal (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 row)) 'utf-8)
@@ -1957,14 +1967,13 @@
                                 (plist-get result :reasoning))
                          (equal (if (> (length row) 4) (nth 4 row) "")
                                 (mapconcat (lambda (call) (plist-get call :name)) calls ","))
-                         (equal (if (> (length row) 5) (nth 5 row) "")
-                                (mapconcat (lambda (call) (json-serialize (plist-get call :arguments)))
-                                           calls ";")))
+                         (equal expected-arguments
+                                (mapcar (lambda (call) (plist-get call :arguments)) calls)))
               (setq mismatches (1+ mismatches))))
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
-       (and (= count 15) (= mismatches 0))))
+       (and (= count 17) (= mismatches 0))))
     (let ((count 0) (mismatches 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-minimax-schema.tsv")
