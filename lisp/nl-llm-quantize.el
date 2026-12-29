@@ -481,6 +481,17 @@ Decodes implemented scalar and block GGML types to a float vector."
               (aset result (* i 2) (logand bits 255))
               (aset result (1+ (* i 2)) (ash bits -8))))
           (encode-coding-string result 'binary))))
+    (when (string= name "bf16")
+      (cl-return-from nl-llm-ggml-encode
+        (let ((result (make-string (* count 2) 0)))
+          (dotimes (i count)
+            (let* ((f32 (nl-llm-ggml--float-to-f32-bits (aref floats i)))
+                   (bits (logand
+                          (ash (+ f32 #x7fff (logand (ash f32 -16) 1)) -16)
+                          #xffff)))
+              (aset result (* i 2) (logand bits 255))
+              (aset result (1+ (* i 2)) (ash bits -8))))
+          (encode-coding-string result 'binary))))
     (unless (member name '("q4_0" "q8_0" "q8_1"))
       (error "Encoder not implemented for GGML type %s" name))
     (unless (= (% count 32) 0)
