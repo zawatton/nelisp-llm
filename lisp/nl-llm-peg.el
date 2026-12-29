@@ -446,6 +446,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
               (constant (plist-member schema :const))
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
+              (type (plist-get schema :type))
               (expression
                (cond
                 (constant
@@ -455,14 +456,20 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                               (lambda (value)
                                 (nl-llm-peg--grammar-quote (json-serialize value)))
                               enum " | ") ")"))
+                ((member type '("string" "number" "boolean" "null" "array"))
+                 type)
+                ((equal type "object") "object")
                 (t child))))
-         (if (or constant enum-present)
-             (unless (member name nl-llm-peg--grammar-seen)
-               (push name nl-llm-peg--grammar-seen)
-               (push (cons name (cons :raw expression))
-                     nl-llm-peg--grammar-definitions)
-               name)
-           child)))
+         (cond
+          ((or constant enum-present (equal type "object"))
+           (unless (member name nl-llm-peg--grammar-seen)
+             (push name nl-llm-peg--grammar-seen)
+             (push (cons name (cons :raw expression))
+                   nl-llm-peg--grammar-definitions)
+             name))
+          ((member type '("string" "number" "boolean" "null" "array"))
+           type)
+          (t child))))
       ('rule-ref
        (let* ((name (nl-llm-peg--grammar-rule-name (car args)))
               (body (cdr args)))

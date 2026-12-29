@@ -18,6 +18,12 @@ int main() {
         {"const-string", R"({"const":"ready"})"},
         {"const-number", R"({"const":7})"},
         {"enum-string", R"({"enum":["ready","wait"]})"},
+        {"type-string", R"({"type":"string"})"},
+        {"type-number", R"({"type":"number"})"},
+        {"type-boolean", R"({"type":"boolean"})"},
+        {"type-null", R"({"type":"null"})"},
+        {"type-object", R"({"type":"object"})"},
+        {"type-array", R"({"type":"array"})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);

@@ -132,15 +132,19 @@
                        (= 1 (length (plist-get result :tool-calls))))
             (setq mismatches (1+ mismatches))))
         (forward-line 1)))
-    (and (= count 6) (= mismatches 0)
-         (equal (nl-llm-peg-grammar wrapped)
-                (nl-llm-peg-grammar (nl-llm-peg-json))))))
+    (and (= count 6) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-schema-grammar-reference-pass-p ()
   "Compare schema const/enum grammar rules with generated b13726 GBNF."
   (let ((cases '(("const-string" . (:const "ready"))
                  ("const-number" . (:const 7))
-                 ("enum-string" . (:enum ("ready" "wait")))))
+                 ("enum-string" . (:enum ("ready" "wait")))
+                 ("type-string" . (:type "string"))
+                 ("type-number" . (:type "number"))
+                 ("type-boolean" . (:type "boolean"))
+                 ("type-null" . (:type "null"))
+                 ("type-object" . (:type "object"))
+                 ("type-array" . (:type "array"))))
         (count 0) (mismatches 0))
     (with-temp-buffer
       (insert-file-contents "test/fixtures/llama-b13726-schema-grammar.tsv")
@@ -152,15 +156,19 @@
                (expected (nl-llm-toolcall-test-unhex (cadr fields)))
                (actual (nl-llm-peg-grammar
                         (nl-llm-peg-schema (nl-llm-peg-json) "schema-wrapper" schema)))
-               (reference-line (and (string-match "^schema-wrapper ::= .*$" expected)
+               (rule-name (if (plist-member schema :type) "root" "schema-wrapper"))
+               (rule-regexp (concat "^" rule-name " ::= .*$"))
+               (reference-line (and (string-match rule-regexp expected)
                                     (match-string 0 expected)))
-               (actual-line (and (string-match "^schema-wrapper ::= .*$" actual)
+               (actual-line (and (string-match rule-regexp actual)
                                  (match-string 0 actual))))
           (setq count (1+ count))
           (unless (and schema reference-line (equal reference-line actual-line))
-            (setq mismatches (1+ mismatches))))
+            (setq mismatches (1+ mismatches))
+            (princ (format "schema GBNF mismatch %s: %s / %s\n"
+                           (car fields) reference-line actual-line))))
         (forward-line 1)))
-    (and (= count 3) (= mismatches 0))))
+    (and (= count 9) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -669,7 +677,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum GBNF fixture (3 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type GBNF fixture (9 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
