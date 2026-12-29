@@ -628,6 +628,7 @@ test-quant:
 	  lisp/nl-llm-ggml-types.el lisp/nl-llm-quantize.el
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-random-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-edge-reference.py
+	python3 test/quant-int8-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-encode-reference.py
 	$(EMACS) -Q --batch -L lisp -l test/quant-test.el
 
@@ -637,6 +638,7 @@ test-quant-nelisp:
 	  lisp/nl-llm-ggml-types.el lisp/nl-llm-quantize.el
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-random-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-edge-reference.py
+	python3 test/quant-int8-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-encode-reference.py
 	$(NELISP) -Q --batch -L lisp -l test/quant-test.el
 

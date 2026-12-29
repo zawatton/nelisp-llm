@@ -20,6 +20,8 @@ that adapter.
 - IQ4_NL lookup-table decoding.
 - IQ4_XS super-block decoding.
 - Q8_0 and Q8_1 encoding without an importance matrix.
+- Per-row int8 conversion with the `nl-llm-wts-v1` exporter’s four-lane
+  payload padding and little-endian f32 row scales.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q6_K super-block decoding.

@@ -548,6 +548,42 @@ Decodes implemented scalar and block GGML types to a float vector."
           (setq src (+ src 32) dst (+ dst stride))))
       (encode-coding-string result 'binary))))))
 
+(defun nl-llm-ggml-to-int8-rows (type string rows cols)
+  "Decode STRING as TYPE and pack ROWS of COLS as per-row scaled int8.
+Return a plist with :payload, :scales, :words-per-row, :rows, and :cols.
+The payload uses four signed int8 lanes per little-endian u32, padding each
+row with zero lanes to a multiple of four; :scales is little-endian f32."
+  (unless (and (integerp rows) (> rows 0) (integerp cols) (> cols 0))
+    (error "Rows and columns must be positive integers"))
+  (let* ((count (* rows cols))
+         (values (nl-llm-ggml-decode type string count))
+         (words-per-row (/ (+ cols 3) 4))
+         (stride (* words-per-row 4))
+         (payload (make-string (* rows stride) 0))
+         (scales (make-string (* rows 4) 0)))
+    (dotimes (row rows)
+      (let ((maximum 0.0))
+        (dotimes (col cols)
+          (let ((value (aref values (+ (* row cols) col))))
+            (unless (and (= value value) (< (abs value) 3.4e38))
+              (error "Non-finite weight at row %d column %d" row col))
+            (setq maximum (max maximum (abs value)))))
+        (let* ((scale-bits
+                (nl-llm-ggml--float-to-f32-bits
+                 (if (= maximum 0.0) 1.0 (/ maximum 127.0))))
+               (scale (nl-llm-ggml--ieee-to-float scale-bits 8 23 127)))
+          (nl-llm-ggml--write-u32le scales (* row 4) scale-bits)
+          (dotimes (col cols)
+            (let* ((value (aref values (+ (* row cols) col)))
+                   (quotient (nl-llm-ggml--ieee-to-float
+                              (nl-llm-ggml--float-to-f32-bits (/ value scale))
+                              8 23 127))
+                   (quantized (max -127 (min 127 (round quotient)))))
+              (aset payload (+ (* row stride) col) (logand quantized 255)))))))
+    (list :payload (encode-coding-string payload 'binary)
+          :scales (encode-coding-string scales 'binary)
+          :words-per-row words-per-row :rows rows :cols cols)))
+
 (defun nl-llm-ggml--half-to-f32-bits (bits)
   "Expand IEEE binary16 BITS to the exact IEEE binary32 representation."
   (let* ((sign (logand bits #x8000))
