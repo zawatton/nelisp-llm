@@ -1,0 +1,63 @@
+;;; convert-chat-template-test.el --- chat template parity -*- lexical-binding: t; -*-
+(require 'json)
+(require 'nl-llm-convert-vocab)
+
+(defun convert-chat-template-test-value-equal (left right)
+  (cond
+   ((and (hash-table-p left) (hash-table-p right))
+    (and (= (hash-table-count left) (hash-table-count right))
+         (let ((same t) (missing (make-symbol "missing")))
+           (maphash (lambda (key value)
+                      (unless (and (not (eq (gethash key right missing) missing))
+                                   (convert-chat-template-test-value-equal value (gethash key right)))
+                        (setq same nil))) left)
+           same)))
+   ((and (consp left) (consp right))
+    (and (convert-chat-template-test-value-equal (car left) (car right))
+         (convert-chat-template-test-value-equal (cdr left) (cdr right))))
+   (t (equal left right))))
+
+(let* ((file (getenv "CONVERT_CHAT_TEMPLATE_CASES"))
+       (cases (with-temp-buffer
+                (insert-file-contents file)
+                (json-parse-buffer :array-type 'list :object-type 'hash-table
+                                   :false-object :false :null-object :null)))
+       (failed 0))
+  (dolist (case cases)
+    (let* ((directory (make-temp-file "nl-llm-chat-" t))
+           (config (gethash "config" case))
+           (main (gethash "main" case))
+           (json-template (gethash "json_template" case))
+           (actual nil)
+           (expected (gethash "expected" case)))
+      (unwind-protect
+          (progn
+            (unless (eq main :null)
+              (with-temp-file (expand-file-name "chat_template.jinja" directory)
+                (insert main)))
+            (unless (eq json-template :null)
+              (with-temp-file (expand-file-name "chat_template.json" directory)
+                (insert (gethash "json_file_content" case))))
+            (let ((extra (gethash "extra" case)))
+              (when extra
+                (let ((extra-dir (expand-file-name "additional_chat_templates" directory)))
+                  (make-directory extra-dir)
+                  (dolist (pair extra)
+                    (with-temp-file (expand-file-name (concat (car pair) ".jinja") extra-dir)
+                      (insert (cadr pair)))))))
+            (let ((vocab (nl-llm-convert-special-vocab-create)))
+              (setq actual (nl-llm-convert-special-vocab-chat-template vocab))
+              (nl-llm-convert-special-vocab-load-chat-template vocab config directory)
+              (setq actual (nl-llm-convert-special-vocab-chat-template vocab)))
+            (let ((wanted (gethash "expected" case)))
+              (unless (if (or (eq wanted :null) (null wanted))
+                          (or (eq actual :null) (null actual))
+                        (convert-chat-template-test-value-equal actual wanted))
+                (setq failed (1+ failed))
+                (when (< failed 6)
+                  (princ (format "Chat template mismatch %S expected=%S actual=%S\n"
+                                 (gethash "source" case) wanted actual))))))
+        (delete-directory directory t))))
+  (when (> failed 0) (error "%d chat-template cases failed" failed))
+  (princ (format "Chat template parity: %d cases\n" (length cases))))
+;;; convert-chat-template-test.el ends here

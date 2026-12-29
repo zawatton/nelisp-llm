@@ -5,6 +5,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'json)
 (require 'subr-x)
 
 (cl-defstruct (nl-llm-convert-special-vocab
@@ -164,6 +165,51 @@ TOKENIZER-PRESENT enables b13726 BOS/EOS fallback from CLS/SEP values."
                   (setq token-id (gethash "id" added) found t))))
             (when found
               (nl-llm-convert-special-vocab-set-token vocab type token-id)))))))
+  vocab)
+
+(defun nl-llm-convert-special-vocab-load-chat-template (vocab config directory)
+  "Apply b13726 chat-template file precedence under DIRECTORY.
+CONFIG is the decoded tokenizer_config.json object.  Return VOCAB."
+  (when (and (hash-table-p config) (> (hash-table-count config) 0))
+    (let* ((template (gethash "chat_template" config :null))
+           (jinja-file (expand-file-name "chat_template.jinja" directory))
+           (json-file (expand-file-name "chat_template.json" directory)))
+      (cond
+       ((file-exists-p jinja-file)
+        (let ((main (with-temp-buffer
+                      (insert-file-contents jinja-file)
+                      (buffer-string)))
+              (additional-dir (expand-file-name "additional_chat_templates" directory)))
+          (let ((additional (if (file-directory-p additional-dir)
+                                (nreverse (directory-files additional-dir t "\\.jinja\\'" t))
+                              nil)))
+            (setq template
+                  (if additional
+                      (cons (let ((entry (make-hash-table :test 'equal)))
+                              (puthash "name" "default" entry)
+                              (puthash "template" main entry)
+                              entry)
+                            (mapcar (lambda (file)
+                                      (let ((entry (make-hash-table :test 'equal)))
+                                        (puthash "name" (file-name-sans-extension
+                                                         (file-name-nondirectory file)) entry)
+                                        (puthash "template"
+                                                 (with-temp-buffer
+                                                   (insert-file-contents file)
+                                                   (buffer-string)) entry)
+                                        entry))
+                                    additional))
+                    main)))))
+       ((file-exists-p json-file)
+        (setq template
+              (with-temp-buffer
+                (insert-file-contents json-file)
+                (gethash "chat_template"
+                         (json-parse-buffer :object-type 'hash-table
+                                            :array-type 'list :false-object :false
+                                            :null-object :null) :null)))))
+      (when (or (eq template :null) (stringp template) (listp template))
+        (setf (nl-llm-convert-special-vocab-chat-template vocab) template))))
   vocab)
 
 (defun nl-llm-convert-special-vocab-parse-normalizer (vocab normalizer)
