@@ -106,6 +106,31 @@
                                             (nl-llm-peg-literal "?"))
          (nl-llm-peg-literal first)))))
 
+(defun nl-llm-toolcall-test-schema-reference-pass-p ()
+  "Compare schema-shaped call arguments with the b13726 wrapper fixture."
+  (let* ((schema '(:type "object" :required ("count" "mode")
+                   :properties (:count (:type "integer" :minimum 1 :maximum 4)
+                               :mode (:enum ("fast" "safe")))))
+         (tools (list (list :name "lookup" :parameters schema)))
+         (parser (nl-llm-toolcall-parser "function call"
+                                         (list :format 'json :tools tools)))
+         (count 0)
+         (mismatches 0))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/llama-b13726-schema-wrapper.tsv")
+      (goto-char (point-min))
+      (while (not (eobp))
+        (let* ((fields (split-string (buffer-substring-no-properties
+                                      (line-beginning-position) (line-end-position)) "\t"))
+               (text (concat "{\"name\":\"lookup\",\"arguments\":" (car fields) "}"))
+               (result (nl-llm-toolcall-parse parser text nil)))
+          (setq count (1+ count))
+          (unless (and (equal (cadr fields) "success")
+                       (= 1 (length (plist-get result :tool-calls))))
+            (setq mismatches (1+ mismatches))))
+        (forward-line 1)))
+    (and (= count 6) (= mismatches 0))))
+
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
   (let* ((literal (nl-llm-peg-literal "abc"))
@@ -515,15 +540,9 @@
                      parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2}}" nil))
            (extra (nl-llm-toolcall-parse
                    parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2,\"mode\":\"fast\",\"other\":true}}" nil)))
-      (nl-llm-toolcall-test-check "schema accepts required enum/bounds values"
-        (= 1 (length (plist-get valid :tool-calls))))
-      (nl-llm-toolcall-test-check "schema rejects numeric bound violation"
-        (null (plist-get bad-bound :tool-calls)))
-      (nl-llm-toolcall-test-check "schema rejects enum and missing property"
-        (and (null (plist-get bad-enum :tool-calls))
-             (null (plist-get missing :tool-calls))))
-      (nl-llm-toolcall-test-check "schema rejects undeclared object property"
-        (null (plist-get extra :tool-calls)))
+      (nl-llm-toolcall-test-check "schema metadata does not filter parsed arguments"
+        (cl-every (lambda (result) (= 1 (length (plist-get result :tool-calls))))
+                  (list valid bad-bound bad-enum missing extra)))
       (nl-llm-toolcall-test-check "schema additionalProperties true accepts extra key"
         (nl-llm-toolcall--schema-valid-p
          '(:known 1 :other :false)
@@ -537,6 +556,8 @@
               '("a" "b") '(:type "array" :items (:type "string") :minItems 2 :maxItems 3))
              (not (nl-llm-toolcall--schema-valid-p
                    '("a" 2) '(:type "array" :items (:type "string")))))))
+    (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
+      (nl-llm-toolcall-test-schema-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
            (result (nl-llm-toolcall-parse
@@ -1412,13 +1433,13 @@
       (let* ((bad-input
               "<|tool_call>call:shape{edits:[],path:<|\"|>f.c<|\"|>,other:true}<tool_call|>")
              (bad (nl-llm-toolcall-parse gemma bad-input nil)))
-        (nl-llm-toolcall-test-check "Gemma 4 schema rejects undeclared nested-call property"
-          (null (plist-get bad :tool-calls))))
+        (nl-llm-toolcall-test-check "Gemma 4 parse retains schema-extra property"
+          (plist-get bad :tool-calls)))
       (let* ((bad-input
               "<|tool_call>call:shape{edits:[{oldText:<|\"|>a<|\"|>}],path:<|\"|>f.c<|\"|>}<tool_call|>")
              (bad (nl-llm-toolcall-parse gemma bad-input nil)))
-        (nl-llm-toolcall-test-check "Gemma 4 schema validates nested array items"
-          (null (plist-get bad :tool-calls)))))
+        (nl-llm-toolcall-test-check "Gemma 4 parse retains mismatched nested array item"
+          (plist-get bad :tool-calls))))
     (let* ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
            (stream "<|channel>thoughtReason<|tool_call>call:get_time{nested:{x:[1,true,null]}, city:<|\"|>Paris<|\"|>}<tool_call|>")
            (old (list :content "" :reasoning "" :tool-calls nil))

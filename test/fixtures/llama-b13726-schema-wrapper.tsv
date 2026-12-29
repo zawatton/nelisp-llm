@@ -1,0 +1,6 @@
+{"count":2,"mode":"fast"}	success
+{"count":5,"mode":"fast"}	success
+{"count":2,"mode":"slow"}	success
+{"count":2}	success
+{"count":2,"mode":"fast","extra":true}	success
+[]	success

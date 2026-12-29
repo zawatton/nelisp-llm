@@ -1678,22 +1678,6 @@ markers remain in content until their call can be parsed."
                          (cl-remove-if-not
                           (lambda (pair) (member (plist-get (car pair) :name) allowed)) pairs))
                         (t pairs)))
-            (setq pairs
-                  (cl-remove-if-not
-                   (lambda (pair)
-                     (let* ((schema (nl-llm-toolcall--schema-for
-                                     parser (plist-get (car pair) :name)))
-                            (arguments (plist-get (car pair) :arguments))
-                            (arguments (if (stringp arguments)
-                                           (condition-case nil
-                                               (nl-llm-toolcall--json-read arguments)
-                                             (error arguments))
-                                         arguments)))
-                       (or (null schema)
-                           (and partial (stringp arguments))
-                           (nl-llm-toolcall--schema-valid-p
-                            arguments schema))))
-                   pairs))
             (unless (nl-llm-toolcall-parser-parallel-tool-calls parser)
               (setq pairs (and pairs (list (car pairs)))))
             pairs))
