@@ -495,8 +495,8 @@
         (push (substring text start i) out)))
     (nreverse out)))
 
-(defun nl-llm-vocab--gpt2-chunks (text &optional no-contractions bailing)
-  "Split TEXT with GPT-2 rules; BAILING selects BailingMoE differences."
+(defun nl-llm-vocab--gpt2-chunks (text &optional no-contractions bailing seed)
+  "Split TEXT with GPT-2 rules; BAILING and SEED select source variants."
   (let ((i 0) (n (length text)) out)
     (while (< i n)
       (let* ((start i) (c (aref text i))
@@ -508,7 +508,8 @@
                                   (<= (length suffix) (length rest))
                                   (equal suffix
                                          (let ((prefix (substring rest 0 (length suffix))))
-                                           (if bailing (downcase prefix) prefix))))
+                                           (if (or bailing seed)
+                                               (downcase prefix) prefix))))
                          (setq found suffix)))
                      found))))
         (if contraction
@@ -528,7 +529,7 @@
                     (setq j (1+ j)))
                   (setq i (if (and (< j n) (> (- j i) 1)) (1- j) j)))
               (setq i (1+ i))
-              (while (and (not (and bailing (= kind 2))) (< i n)
+              (while (and (not (and (or bailing seed) (= kind 2))) (< i n)
                           (pcase kind
                             (1 (nl-llm-unicode-letter-p (aref text i)))
                             (2 (nl-llm-unicode-digit-p (aref text i)))
@@ -1563,6 +1564,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
               ((member (nl-llm-vocab-pre v)
                        '("bailingmoe" "bailingmoe2" "llada-moe"))
                (nl-llm-vocab--gpt2-chunks text nil t))
+              ((equal (nl-llm-vocab-pre v) "seed-coder")
+               (nl-llm-vocab--gpt2-chunks text nil nil t))
               ((equal (nl-llm-vocab-pre v) "ufakzeka")
                (nl-llm-vocab--qwen-chunks text nil t))
               ((member (nl-llm-vocab-pre v)

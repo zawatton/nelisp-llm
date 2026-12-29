@@ -25,7 +25,7 @@ def main():
                "f2llmv2", "domyn-edge", "megrez", "qwen4", "jina-v1-en",
                "jina-v2-code", "roberta-bpe", "exaone4", "sarvam-moe",
                "domyn-small", "mmbert", "granite-embed-multi-311m",
-               "superbpe", "bailingmoe", "ufakzeka")
+               "superbpe", "bailingmoe", "ufakzeka", "seed-coder")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
         wanted = set(selected.split(","))

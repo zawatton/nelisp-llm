@@ -176,11 +176,14 @@ setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
 split followed by right-aligned three-digit boundaries; 127 generated
 `superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
 latest full and filtered alias runs plus the SuperBPE and BailingMoE runs,
-6,644 distinct model cases were compared; 6,638 match. UFAKZEKA's
+6,771 distinct model cases were compared; 6,761 match. UFAKZEKA's
 contraction-free Qwen callback matches all 127 generated inputs in both
-runtimes. BailingMoE's case
-insensitive contractions, one-digit number matches, and punctuation linebreak
-tail are ported; both runtimes have the same three whitespace-only failures:
+runtimes. Seed Coder's case-insensitive contractions and one-digit numeric
+matches are ported; both runtimes have four remaining mismatches:
+`random-4e454c495350-0000`, `random-00c0ffee-0050`,
+`random-5eed1234-0051`, and `random-deadbeef-0054`. BailingMoE's
+case-insensitive contractions, one-digit number matches, and punctuation
+linebreak tail are ported; both runtimes have the same three whitespace-only failures:
 `random-00c0ffee-0050`, `random-5eed1234-0051`, and
 `random-deadbeef-0054`. Spark2.5 has three failures:
 `random-00b13726-0049`, `random-00c0ffee-0050`, and
