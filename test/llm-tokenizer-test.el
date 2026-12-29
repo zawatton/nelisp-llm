@@ -74,6 +74,18 @@
     (goto-char (point-min))
     (read (current-buffer))))
 
+(defun llm-tok--expected-ids (expected)
+  "Expand compact reference EXPECTED token IDs when needed."
+  (if (and (consp expected) (eq (car expected) :rle))
+      (let* ((runs (cdr expected)) (total 0) result (at 0))
+        (dolist (run runs) (setq total (+ total (cadr run))))
+        (setq result (make-vector total nil))
+        (dolist (run runs result)
+          (dotimes (_ (cadr run))
+            (aset result at (car run))
+            (setq at (1+ at)))))
+    (vconcat expected)))
+
 (let* ((model (or (getenv "LLM_TOKENIZER_GGUF")
                   "/tmp/llama-ref/src/models/ggml-vocab-gpt-2.gguf"))
        (fixture (or (getenv "LLM_TOKENIZER_FIXTURE")
@@ -130,7 +142,7 @@
          (speed-bad 0))
     (dolist (case cases)
       (let ((actual (nl-llm-vocab-encode v (make-string (nth 1 case) ?a) nil nil)))
-        (unless (equal actual (vconcat (nth 2 case)))
+        (unless (equal actual (llm-tok--expected-ids (nth 2 case)))
           (setq speed-bad (1+ speed-bad))
           (princ (format "REPEAT FAIL %s expected=%d actual=%d\n"
                          (car case) (length (nth 2 case)) (length actual))))))
@@ -143,7 +155,7 @@
       (let* ((n (nth 1 case)) (text (make-string n ?a)))
         (dotimes (i (/ n 2)) (aset text (1+ (* i 2)) ?b))
         (unless (equal (nl-llm-vocab-encode v text nil nil)
-                       (vconcat (nth 2 case)))
+                       (llm-tok--expected-ids (nth 2 case)))
           (setq speed-bad (1+ speed-bad))
           (princ (format "REPEAT AB FAIL %s\n" (car case))))))
     (princ (format "alternating-run reference cases=%d differences=%d\n"

@@ -151,7 +151,7 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest harness measured 0.300 seconds in GNU Emacs 31.1 and 0.299 seconds
+The latest harness measured 0.479 seconds in GNU Emacs 31.1 and 0.324 seconds
 in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. A
 100 KB alternating `ab` input measured 0.514 seconds in Emacs and 0.342
 seconds in NeLisp, with exact 1024, 4096, and 100000 character reference
@@ -168,9 +168,10 @@ BOS when metadata does not set it, so the metadata fallback now covers both
 pre-tokenizer names. The focused rerun reports zero differences across 1,578
 model cases in Emacs and NeLisp; the other 14,628 vectors in the full Emacs
 run already matched before this narrowly scoped fix.
-The 12 checked-in tokenizer fixtures total 658,039 bytes, and each fixture is
-under 300 KB. Vocabularies beyond the 19 shipped GGUF files still need
-additional parity probes.
+The 12 checked-in tokenizer fixtures total 285,676 bytes, below the 300 KB
+task limit. The two speed fixtures use run-length encoded expected IDs and the
+test expands them before exact vector comparison. Vocabularies beyond the 19
+shipped GGUF files still need additional parity probes.
 
 The expanded GPT-2 corpus matches all 127 fixture inputs. The SPM tokenizer
 also matches all 127 inputs, including CR, LF, and CRLF cases from the seeded
@@ -205,7 +206,7 @@ was generated under `/tmp` and removed after comparison.
 `test/llm-tokenizer-nfd-fixtures.py` call the b13726 `llama-tokenize`
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
-setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
+setup. The 12 checked-in tokenizer fixtures total 285,676 bytes, below the
 300 KB task limit. SuperBPE's two source regexes are ported as a digit-run
 split followed by right-aligned three-digit boundaries; 127 generated
 `superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
