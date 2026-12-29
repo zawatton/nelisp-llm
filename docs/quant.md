@@ -490,3 +490,75 @@ imatrix file handling, and llama-quantize execution are still open.
   that can apply these options while choosing tensor types and writing output.
 - The type descriptors and codecs need an imatrix reader/merge/statistics
   surface before the quantizer can reproduce `llama-quantize` weighted flows.
+
+## Hand-picked type option cases
+
+These 60 hand-picked cases are taken from b13726 `ggml.h` and the
+`QUANT_OPTIONS` table in `tools/quantize/quantize.cpp`. “Reference” is the
+name/ID exposed by the b13726 adapter or `llama-quantize --help`; the Lisp
+column is the exact parser result. `test/quantize-options-reference.py`
+compares these parser domains plus all remaining ftype options and every
+target-exclude ordinal.
+
+| # | Input | Reference | Lisp |
+| ---: | --- | --- | --- |
+| 1 | `f32` | `f32` / 0 | equal |
+| 2 | `f16` | `f16` / 1 | equal |
+| 3 | `q4_0` | `q4_0` / 2 | equal |
+| 4 | `q4_1` | `q4_1` / 3 | equal |
+| 5 | `q5_0` | `q5_0` / 6 | equal |
+| 6 | `q5_1` | `q5_1` / 7 | equal |
+| 7 | `q8_0` | `q8_0` / 8 | equal |
+| 8 | `q8_1` | `q8_1` / 9 | equal |
+| 9 | `q2_K` | `q2_K` / 10 | equal |
+| 10 | `q3_K` | `q3_K` / 11 | equal |
+| 11 | `q4_K` | `q4_K` / 12 | equal |
+| 12 | `q5_K` | `q5_K` / 13 | equal |
+| 13 | `q6_K` | `q6_K` / 14 | equal |
+| 14 | `q8_K` | `q8_K` / 15 | equal |
+| 15 | `iq2_xxs` | `iq2_xxs` / 16 | equal |
+| 16 | `iq2_xs` | `iq2_xs` / 17 | equal |
+| 17 | `iq3_xxs` | `iq3_xxs` / 18 | equal |
+| 18 | `iq1_s` | `iq1_s` / 19 | equal |
+| 19 | `iq4_nl` | `iq4_nl` / 20 | equal |
+| 20 | `iq3_s` | `iq3_s` / 21 | equal |
+| 21 | `iq2_s` | `iq2_s` / 22 | equal |
+| 22 | `iq4_xs` | `iq4_xs` / 23 | equal |
+| 23 | `i8` | `i8` / 24 | equal |
+| 24 | `i16` | `i16` / 25 | equal |
+| 25 | `i32` | `i32` / 26 | equal |
+| 26 | `i64` | `i64` / 27 | equal |
+| 27 | `f64` | `f64` / 28 | equal |
+| 28 | `iq1_m` | `iq1_m` / 29 | equal |
+| 29 | `bf16` | `bf16` / 30 | equal |
+| 30 | `tq1_0` | `tq1_0` / 34 | equal |
+| 31 | `tq2_0` | `tq2_0` / 35 | equal |
+| 32 | `mxfp4` | `mxfp4` / 39 | equal |
+| 33 | `nvfp4` | `nvfp4` / 40 | equal |
+| 34 | `q1_0` | `q1_0` / 41 | equal |
+| 35 | `q2_0` | `q2_0` / 42 | equal |
+| 36 | `f8_e4m3` | `f8_e4m3` / 43 | equal |
+| 37 | `ptq1_0` | `ptq1_0` / 143 | equal |
+| 38 | `Q1_0` | `Q1_0` / 40 | equal |
+| 39 | `Q2_0` | `Q2_0` / 41 | equal |
+| 40 | `Q4_0` | `Q4_0` / 2 | equal |
+| 41 | `Q4_1` | `Q4_1` / 3 | equal |
+| 42 | `MXFP4_MOE` | `MXFP4_MOE` / 38 | equal |
+| 43 | `Q5_0` | `Q5_0` / 8 | equal |
+| 44 | `Q5_1` | `Q5_1` / 9 | equal |
+| 45 | `IQ2_XXS` | `IQ2_XXS` / 19 | equal |
+| 46 | `IQ2_XS` | `IQ2_XS` / 20 | equal |
+| 47 | `IQ2_S` | `IQ2_S` / 28 | equal |
+| 48 | `IQ2_M` | `IQ2_M` / 29 | equal |
+| 49 | `IQ1_S` | `IQ1_S` / 24 | equal |
+| 50 | `IQ1_M` | `IQ1_M` / 31 | equal |
+| 51 | `TQ1_0` | `TQ1_0` / 36 | equal |
+| 52 | `TQ2_0` | `TQ2_0` / 37 | equal |
+| 53 | `PTQ1_0` | `PTQ1_0` / 143 | equal |
+| 54 | `Q2_K` | `Q2_K` / 10 | equal |
+| 55 | `Q2_K_S` | `Q2_K_S` / 21 | equal |
+| 56 | `IQ3_XXS` | `IQ3_XXS` / 23 | equal |
+| 57 | `IQ3_S` | `IQ3_S` / 26 | equal |
+| 58 | `IQ3_M` | `IQ3_M` / 27 | equal |
+| 59 | `Q3_K` | `Q3_K` / 12 | equal |
+| 60 | `IQ3_XS` | `IQ3_XS` / 22 | equal |
