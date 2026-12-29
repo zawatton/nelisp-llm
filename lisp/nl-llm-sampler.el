@@ -487,7 +487,9 @@
          (n (length v)) (hist (nl-llm-sampler-history sampler))
          (lastn (plist-get p :repeat-last-n)) (counts (make-hash-table :test 'eql))
          (pairs nil) (i 0))
-    (dolist (id (if (and (> lastn 0) (> (length hist) lastn)) (nthcdr (- (length hist) lastn) hist) hist))
+    (dolist (id (if (<= lastn 0) nil
+                  (if (> (length hist) lastn)
+                      (nthcdr (- (length hist) lastn) hist) hist)))
       (puthash id (1+ (gethash id counts 0)) counts))
     (while (< i n)
       (let ((x (aref v i)))

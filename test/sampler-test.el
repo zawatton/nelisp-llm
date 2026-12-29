@@ -86,9 +86,11 @@
                                       "dry-multi-breaker")))
              (reasoning-case (member mode '("reasoning-basic" "reasoning-count"
                                             "reasoning-end")))
+             (penalty-case (member mode '("penalty-off" "penalty-active")))
              (samplers (cond (infill-fields "top-k; infill; greedy")
                              (default-fields (plist-get nl-llm-sampler--defaults :samplers))
                              ((string= mode "mirostat-mask") "mirostat")
+                             (penalty-case "penalties; greedy")
                              (reasoning-case "greedy")
                              (top-k "top-k; greedy")
                              (dry-case "dry; greedy")
@@ -132,6 +134,9 @@
                                      :reasoning-budget-start '(1 2)
                                      :reasoning-budget-end '((9))
                                      :reasoning-budget-forced '(7 8)))
+                             (when penalty-case
+                               (list :repeat-last-n (if (string= mode "penalty-off") 0 1)
+                                     :repeat-penalty 2.0))
                              (when infill-fields
                                (list :top-k 2
                                      :infill-eog-ids '(2)
@@ -184,6 +189,9 @@
                              (when temperature (list :temperature temperature))))
              (sampler (nl-llm-sampler-make params))
              (actual (cond
+                      (penalty-case
+                       (nl-llm-sampler-accept sampler 0)
+                       (nl-llm-sampler-sample sampler logits))
                       (reasoning-case
                        (nl-llm-sampler-accept sampler 1)
                        (nl-llm-sampler-accept sampler 2)

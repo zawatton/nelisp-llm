@@ -45,6 +45,12 @@ int main(int argc, char ** argv) {
     bool support = false;
     if (mode == "greedy") {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else if (mode == "penalty-off" || mode == "penalty-active") {
+        llama_sampler_chain_add(chain, llama_sampler_init_penalties(
+            (int32_t) data.size(), mode == "penalty-off" ? 0 : 1,
+            2.0f, 0.0f, 0.0f));
+        llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+        llama_sampler_accept(chain, 0);
     } else if (mode == "reasoning-basic" || mode == "reasoning-count" ||
                mode == "reasoning-end") {
         const int budget = mode == "reasoning-basic" ? 0 :

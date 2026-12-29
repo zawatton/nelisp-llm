@@ -90,6 +90,11 @@ top-k:5|-1,-2,-3,-4,-5
 top-k:0|5,4,3,2,1
 top-k:99|5,4,3,2,1
 CASES
+for mode in penalty-off penalty-active; do
+  logits="10,9"
+  expected=$("$tmp" "$mode" "$logits")
+  printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
+done
 for seed in $(seq 0 999); do
   a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))
   b=$(( (seed * 1664525 + 1013904223) % 2001 - 1000 ))
