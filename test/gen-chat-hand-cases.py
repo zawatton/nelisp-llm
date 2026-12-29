@@ -243,6 +243,8 @@ CASES = [
      "{{ data.get('a') }}|{{ data.get('missing', 'fallback') }}|"
      "{{ data|get('b') }}|{{ data|get('missing', 'other') }}",
      {"data": {"a": 1, "b": 2}}),
+    ("abs signed int64 minimum",
+     "{{ value|abs }}", {"value": -9223372036854775808}),
 ]
 
 

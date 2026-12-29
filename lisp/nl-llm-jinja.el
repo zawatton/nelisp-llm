@@ -1358,8 +1358,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (not (eq undefined-result nl-llm-jinja--not-handled)))
         undefined-result
       (pcase name
-    ("abs" (if (numberp value) (abs value)
-              (error "Jinja abs filter requires a number")))
+    ("abs" (if (and (integerp value)
+                    (= value -9223372036854775808))
+               value
+             (if (numberp value) (abs value)
+              (error "Jinja abs filter requires a number"))))
     ("int"
      (let* ((keyword-default (assoc-string "default" arguments))
             (keyword-base (assoc-string "base" arguments))
