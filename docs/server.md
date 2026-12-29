@@ -140,9 +140,13 @@ OpenAI completion routes now produce the requested `n` choices through the
 backend and validate its 1..slot-count range; two tests cover choices, usage,
 and reference type/range errors captured by
 `test/generate-server-completion-n-fixture.py` in
-`test/fixtures/server-completion-n.json`. They still lack non-empty generation parity,
-stop sequences, logprobs, real usage accounting, tool execution, and resumable
-streams.
+`test/fixtures/server-completion-n.json`. Streaming also emits `n` choices in
+reference order and includes per-token logprobs when requested; the captured
+frame shape is checked by `test/generate-server-completion-stream-n-fixture.py`.
+Completion streaming usage appears only when
+`stream_options.include_usage` is true. Non-streaming generation parity, stop
+sequences, exact usage accounting, tool execution, and resumable streams remain
+open.
 OpenAI `max_tokens` now maps to the backend `n_predict` limit, covered by
 zero and one token deterministic cases.
 Chat logprobs requests match b13726 validation for `top_logprobs` without

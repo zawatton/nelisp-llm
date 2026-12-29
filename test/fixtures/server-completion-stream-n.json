@@ -1,0 +1,57 @@
+{
+  "events": [
+    {
+      "index": 0,
+      "finish_reason": null,
+      "text_empty": false,
+      "logprobs_null": false,
+      "entry_keys": [
+        "bytes",
+        "id",
+        "logprob",
+        "token",
+        "top_logprobs"
+      ],
+      "top_entry_keys": [
+        "bytes",
+        "id",
+        "logprob",
+        "token"
+      ]
+    },
+    {
+      "index": 0,
+      "finish_reason": "length",
+      "text_empty": true,
+      "logprobs_null": true
+    },
+    {
+      "index": 1,
+      "finish_reason": null,
+      "text_empty": false,
+      "logprobs_null": false,
+      "entry_keys": [
+        "bytes",
+        "id",
+        "logprob",
+        "token",
+        "top_logprobs"
+      ],
+      "top_entry_keys": [
+        "bytes",
+        "id",
+        "logprob",
+        "token"
+      ]
+    },
+    {
+      "index": 1,
+      "finish_reason": "length",
+      "text_empty": true,
+      "logprobs_null": true
+    },
+    {
+      "done": true
+    }
+  ]
+}

@@ -147,7 +147,8 @@
                              :predicted-ms 0.0))))
          (route (nl-llm-server--route
                  "POST" "/v1/completions"
-                 '(:prompt "hi" :max_tokens 2 :stream t) nil))
+                 '(:prompt "hi" :max_tokens 2 :stream t
+                   :stream_options (:include_usage t)) nil))
          (frames (split-string (nth 1 route) "\n\n" t))
          (first (json-parse-string (substring (nth 0 frames) 6)
                                    :object-type 'plist :array-type 'list))
@@ -445,6 +446,78 @@
                                                        (setq tail (cddr tail)))
                                                      keys)) #'string<))))))
               (push event events))))))
+    (should (= (car route) 200))
+    (should (equal (nl-llm-server-test--canonical-json (nreverse events))
+                   (nl-llm-server-test--canonical-json
+                    (plist-get fixture :events))))))
+
+(ert-deftest nl-llm-server-completion-sse-n-logprobs-fixture ()
+  (let* ((fixture (json-parse-string
+                   (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "fixtures/server-completion-stream-n.json"
+                                        nl-llm-server-test--directory))
+                     (buffer-string))
+                   :object-type 'plist :array-type 'list
+                   :null-object :json-null :false-object :json-false))
+         (backend (nl-llm-server-test-backend 123))
+         (nl-llm-server-backend
+          (plist-put backend :generate
+                     (lambda (_ids _params callback)
+                       (funcall callback 111 "o"
+                                '(:prob 0.5
+                                  :top ((:id 66 :piece "B" :prob 0.25))))
+                       (list :stop-reason "limit" :predicted-ms 0.0))))
+         (route (nl-llm-server--route
+                 "POST" "/v1/completions"
+                 '(:prompt "hello" :stream t :n 2 :max_tokens 1 :logprobs 1
+                   :stream_options (:include_usage t)) nil))
+         (frames (split-string (nth 1 route) "\n\n" t)) events)
+    (dolist (frame frames)
+      (let ((payload (substring frame 6)))
+        (if (equal payload "[DONE]")
+            (push (list :done t) events)
+          (let* ((chunk (json-parse-string
+                         payload :object-type 'plist :array-type 'list
+                         :null-object :json-null :false-object :json-false))
+                 (choices (plist-get chunk :choices)))
+            (if (null choices)
+                (let ((usage (plist-get chunk :usage)) (keys nil) (tail nil))
+                  (setq tail usage)
+                  (while tail
+                    (push (substring (symbol-name (car tail)) 1) keys)
+                    (setq tail (cddr tail)))
+                  (push (list :usage_keys (vconcat (sort keys #'string<))
+                              :completion_tokens (plist-get usage :completion_tokens))
+                        events))
+              (let* ((choice (car choices))
+                     (logprobs (plist-get choice :logprobs))
+                     (entry (and logprobs (not (eq logprobs :json-null))
+                                 (car (plist-get logprobs :content))))
+                     (top (and entry (car (plist-get entry :top_logprobs))))
+                     (event (list :index (plist-get choice :index)
+                                  :finish_reason (plist-get choice :finish_reason)
+                                  :text_empty (if (string-empty-p
+                                                   (plist-get choice :text))
+                                                  t :json-false)
+                                  :logprobs_null (if (or (null logprobs)
+                                                        (eq logprobs :json-null))
+                                                     t :json-false))))
+                (when entry
+                  (let ((entry-keys nil) (entry-tail entry)
+                        (top-keys nil) (top-tail top))
+                    (while entry-tail
+                      (push (substring (symbol-name (car entry-tail)) 1) entry-keys)
+                      (setq entry-tail (cddr entry-tail)))
+                    (while top-tail
+                      (push (substring (symbol-name (car top-tail)) 1) top-keys)
+                      (setq top-tail (cddr top-tail)))
+                    (setq event (append event
+                                        (list :entry_keys
+                                              (vconcat (sort entry-keys #'string<))
+                                              :top_entry_keys
+                                              (vconcat (sort top-keys #'string<)))))))
+                (push event events)))))))
     (should (= (car route) 200))
     (should (equal (nl-llm-server-test--canonical-json (nreverse events))
                    (nl-llm-server-test--canonical-json
