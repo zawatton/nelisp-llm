@@ -61,6 +61,46 @@
   "Return non-nil when parsed JSON VALUE represents true."
   (and value (not (eq value :json-false)) (not (eq value :json-null))))
 
+(defun nl-llm-server--float32 (value)
+  "Round numeric VALUE to the nearest representable IEEE float32 value."
+  (if (or (not (floatp value)) (= value 0.0))
+      value
+    (let* ((negative (< value 0.0))
+           (absolute (abs value))
+           (exponent 0)
+           (scaled absolute))
+      (if (< absolute (expt 2.0 -126))
+          (* (if negative -1.0 1.0)
+             (/ (float (round (* absolute (expt 2.0 149))))
+                (expt 2.0 149)))
+        (while (>= scaled 2.0)
+          (setq scaled (/ scaled 2.0)
+                exponent (1+ exponent)))
+        (while (< scaled 1.0)
+          (setq scaled (* scaled 2.0)
+                exponent (1- exponent)))
+        (let ((mantissa (round (* scaled 8388608.0))))
+          (when (= mantissa 16777216)
+            (setq mantissa 8388608 exponent (1+ exponent)))
+          (* (if negative -1.0 1.0)
+             (* (float mantissa) (expt 2.0 (- exponent 23)))))))))
+
+(defun nl-llm-server--float32-tree (value)
+  "Round every float in VALUE's tree to IEEE float32 precision."
+  (cond
+   ((floatp value) (nl-llm-server--float32 value))
+   ((and (consp value) (keywordp (car value)))
+    (let ((result nil))
+      (while value
+        (setq result (nconc result
+                            (list (car value)
+                                  (nl-llm-server--float32-tree (cadr value))))
+              value (cddr value)))
+      result))
+   ((consp value) (mapcar #'nl-llm-server--float32-tree value))
+   ((vectorp value) (vconcat (mapcar #'nl-llm-server--float32-tree (append value nil))))
+   (t value)))
+
 (defun nl-llm-server--content-text (content)
   "Return the text part of message CONTENT for the test backend."
   (cond
@@ -395,7 +435,8 @@ This exercises the save file protocol without pretending to contain KV data."
 (defun nl-llm-server--embedding-base64 (embedding)
   "Encode numeric EMBEDDING values as little-endian float32 base64."
   (let* ((values (if (vectorp embedding) (append embedding nil) embedding))
-         (bytes (string-as-unibyte (make-string (* 4 (length values)) 0)))
+         (bytes (encode-coding-string
+                 (make-string (* 4 (length values)) 0) 'binary t))
          (offset 0))
     (dolist (value values)
       (let ((bits (nl-llm-server--float32-bits value)))
@@ -648,36 +689,77 @@ This exercises the save file protocol without pretending to contain KV data."
                (settings
                 (list :seed (or (plist-get params :seed) 4294967295)
                       :temperature (or (plist-get params :temperature) 0.800000011920929)
-                      :dynatemp_range 0.0 :dynatemp_exponent 1.0
+                      :dynatemp_range (or (plist-get params :dynatemp_range) 0.0)
+                      :dynatemp_exponent (or (plist-get params :dynatemp_exponent) 1.0)
                       :top_k (or (plist-get params :top_k) 40)
                       :top_p (or (plist-get params :top_p) 0.949999988079071)
                       :min_p (or (plist-get params :min_p) 0.05000000074505806)
-                      :top_n_sigma -1.0 :xtc_probability 0.0 :xtc_threshold 0.100000001490116120000000149011612
-                      :typical_p 1.0 :repeat_last_n (or (plist-get params :repeat_last_n) 64)
+                      :top_n_sigma (or (plist-get params :top_n_sigma) -1.0)
+                      :xtc_probability (or (plist-get params :xtc_probability) 0.0)
+                      :xtc_threshold (or (plist-get params :xtc_threshold) 0.100000001490116120000000149011612)
+                      :typical_p (or (plist-get params :typical_p) 1.0)
+                      :repeat_last_n (or (plist-get params :repeat_last_n) 64)
                       :repeat_penalty (or (plist-get params :repeat_penalty) 1.0)
                       :presence_penalty (or (plist-get params :presence_penalty) 0.0)
                       :frequency_penalty (or (plist-get params :frequency_penalty) 0.0)
-                      :dry_multiplier 0.0 :dry_base 1.75 :dry_allowed_length 2
-                      :dry_penalty_last_n 64 :dry_sequence_breakers ["\n" ":" "\"" "*"]
-                      :mirostat 0 :mirostat_tau 5.0 :mirostat_eta 0.100000001490116120000000149011612
-                      :adaptive_target -1.0 :adaptive_decay 0.8999999761581421
+                      :dry_multiplier (or (plist-get params :dry_multiplier) 0.0)
+                      :dry_base (or (plist-get params :dry_base) 1.75)
+                      :dry_allowed_length (or (plist-get params :dry_allowed_length) 2)
+                      :dry_penalty_last_n (or (plist-get params :dry_penalty_last_n) 64)
+                      :dry_sequence_breakers
+                      (or (plist-get params :dry_sequence_breakers) ["\n" ":" "\"" "*"])
+                      :mirostat (or (plist-get params :mirostat) 0)
+                      :mirostat_tau (or (plist-get params :mirostat_tau) 5.0)
+                      :mirostat_eta (or (plist-get params :mirostat_eta) 0.100000001490116120000000149011612)
+                      :adaptive_target (min 1.0 (or (plist-get params :adaptive_target) -1.0))
+                      :adaptive_decay (or (plist-get params :adaptive_decay) 0.8999999761581421)
                       :stop (vconcat (or (plist-get params :stop) nil))
                       :max_tokens (or (plist-get params :n_predict) 128)
                       :n_predict (or (plist-get params :n_predict) 128)
-                      :n_keep 0 :n_discard 0
+                      :n_keep (or (plist-get params :n_keep) 0)
+                      :n_discard (or (plist-get params :n_discard) 0)
                       :ignore_eos (and (nl-llm-server--json-true-p
                                         (plist-get params :ignore_eos)) t)
                       :stream (and (nl-llm-server--json-true-p
                                     (plist-get params :stream)) t)
-                      :logit_bias [] :n_probs (or (plist-get params :n_probs) 0)
-                      :min_keep 0 :grammar (or (plist-get params :grammar) "")
-                      :grammar_lazy nil :grammar_triggers [] :preserved_tokens []
-                      :chat_format "Content-only" :reasoning_format "deepseek"
-                      :reasoning_in_content nil :generation_prompt ""
-                      :samplers ["penalties" "dry" "top_n_sigma" "top_k" "typ_p"
-                                 "top_p" "min_p" "xtc" "temperature"]
-                      :speculative.types "none" :timings_per_token nil
-                       :post_sampling_probs nil :backend_sampling nil :lora [])))
+                      :logit_bias []
+                      :n_probs (or (plist-get params :n_probs) 0)
+                      :min_keep (or (plist-get params :min_keep) 0)
+                      :grammar (or (plist-get params :grammar) "")
+                      :grammar_lazy (and (nl-llm-server--json-true-p
+                                          (plist-get params :grammar_lazy)) t)
+                      :grammar_triggers (or (plist-get params :grammar_triggers) [])
+                      :preserved_tokens
+                      (let ((tokens (or (plist-get params :preserved_tokens) nil))
+                            (tokenize (plist-get nl-llm-server-backend :tokenize)))
+                        (vconcat
+                         (apply #'append
+                                (mapcar (lambda (token)
+                                          (if (stringp token)
+                                              (funcall tokenize token)
+                                            (list token)))
+                                        (if (vectorp tokens) (append tokens nil) tokens)))))
+                      :chat_format "Content-only"
+                      :reasoning_format (or (plist-get params :reasoning_format) "deepseek")
+                      :reasoning_in_content nil
+                      :generation_prompt ""
+                      :samplers (or (plist-get params :samplers)
+                                    ["penalties" "dry" "top_n_sigma" "top_k" "typ_p"
+                                     "top_p" "min_p" "xtc" "temperature"])
+                      :speculative.types (or (plist-get params :speculative.types) "none")
+                      :timings_per_token (and (nl-llm-server--json-true-p
+                                               (plist-get params :timings_per_token)) t)
+                      :post_sampling_probs (and (nl-llm-server--json-true-p
+                                                 (plist-get params :post_sampling_probs)) t)
+                      :backend_sampling (and (nl-llm-server--json-true-p
+                                              (plist-get params :backend_sampling)) t)
+                      :lora
+                      (let ((adapters (plist-get params :lora)))
+                        (if (null adapters) []
+                          (vconcat
+                           (mapcar (lambda (_adapter) (list :id -1 :scale 0.0))
+                                   (if (vectorp adapters) (append adapters nil) adapters))))))))
+          (setq settings (nl-llm-server--float32-tree settings))
           (list :index 0 :content text :tokens [] :id_slot 0
                 :stop (not (equal stop-reason "none")) :model (plist-get info :id)
                 :tokens_predicted n :tokens_evaluated (length ids)

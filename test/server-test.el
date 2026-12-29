@@ -786,6 +786,34 @@
     (should (equal (nl-llm-server-test--canonical-json (cadr route))
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
 
+(ert-deftest nl-llm-server-reference-completion-option-cases ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-completion-option-cases.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object nil :false-object nil))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key"))
+    (should (= (length (plist-get fixture :cases)) 62))
+    (dolist (case (plist-get fixture :cases))
+      (let ((route (nl-llm-server--route
+                    "POST" "/completion" (plist-get case :request)
+                    '(("Authorization" . "Bearer fixture-key")))))
+        (unless (= (car route) (plist-get case :status))
+          (ert-fail (format "case %s option %s=%S status %s, expected %s"
+                            (plist-get case :case) (plist-get case :option)
+                            (plist-get case :value) (car route)
+                            (plist-get case :status))))
+        (unless (equal (nl-llm-server-test--canonical-json
+                        (plist-get (cadr route) :generation_settings))
+                       (nl-llm-server-test--canonical-json
+                        (plist-get (plist-get case :body) :generation_settings)))
+          (ert-fail (format "case %s option %s=%S differs from b13726"
+                            (plist-get case :case) (plist-get case :option)
+                            (plist-get case :value))))))))
+
 (ert-deftest nl-llm-server-reference-post-only-methods ()
   (let* ((fixture-path (expand-file-name "fixtures/server-post-only-methods.json"
                                          nl-llm-server-test--directory))

@@ -179,7 +179,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 56 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 57 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
@@ -226,8 +226,9 @@ cases above.
 
 - Add async request scheduling, bounded slots, client disconnect cancellation,
   and per-request generation timers.
-- Match non-empty completion response settings and run llama.cpp b13726
-  generation option cases; the current completion fixture covers only `n_predict: 0`.
+- Match non-empty completion generation and response behavior. The 62-case
+  option table compares the b13726 `generation_settings` projection at
+  `n_predict: 0`; it does not prove sampled token output.
 - Match every remaining request/response/error field and run its
   Python server tests with the deterministic backend where applicable.
 - Implement OpenAI and Anthropic SSE byte-for-byte, `Last-Event-ID` resume,
@@ -238,9 +239,10 @@ cases above.
   null, and non-string filenames return their exact reference errors.
 - Implement LoRA adapter state, router presets, and load/unload using backend
   hooks.
-- Extend the random differential suite to remaining endpoints. The 80-row
-  HTTP table below covers health paths and header variants; it does not cover
-  the required 60 hand-picked generation options or server Python tests yet.
+- Extend the random differential suite to remaining endpoints and run the
+  applicable reference Python server tests. Random generators currently cover
+  tokenizer and message validation shapes, not random completion options or
+  sampled generation outputs.
 
 ## Reference HTTP hand-case table
 
@@ -328,6 +330,79 @@ These 80 hand-selected route/header combinations were captured from the b13726 r
 | path-09-headers-05 | `GET /v1/health?path=%2F` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
 | path-09-headers-06 | `GET /v1/health?path=%2F` | `Connection: close` | `200 {"status":"ok"}` | pass |
 | path-09-headers-07 | `GET /v1/health?path=%2F` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+
+## Reference completion option table
+
+These 62 hand-selected `/completion` option cases were captured from b13726 by
+`test/generate-server-completion-option-cases.py`. The deterministic test compares
+the full `generation_settings` projection and status for each case on Emacs and
+NeLisp. All 62 projections passed. The full response differs in `tokens_cached`
+for the empty prompt: the reference reports 11 while the test backend reports 0.
+
+| Case | Request option | Reference status and normalized setting | Local comparison |
+| --- | --- | --- | --- |
+| 00 | `seed=0` | `200; seed=0` | pass |
+| 01 | `seed=123456` | `200; seed=123456` | pass |
+| 02 | `temperature=0.0` | `200; temperature=0.0` | pass |
+| 03 | `temperature=0.35` | `200; temperature=0.3499999940395355` | pass |
+| 04 | `dynatemp_range=0.25` | `200; dynatemp_range=0.25` | pass |
+| 05 | `dynatemp_exponent=1.5` | `200; dynatemp_exponent=1.5` | pass |
+| 06 | `top_k=0` | `200; top_k=0` | pass |
+| 07 | `top_k=17` | `200; top_k=17` | pass |
+| 08 | `top_p=0.5` | `200; top_p=0.5` | pass |
+| 09 | `top_p=1.0` | `200; top_p=1.0` | pass |
+| 10 | `min_p=0.0` | `200; min_p=0.0` | pass |
+| 11 | `min_p=0.2` | `200; min_p=0.20000000298023224` | pass |
+| 12 | `top_n_sigma=2.5` | `200; top_n_sigma=2.5` | pass |
+| 13 | `xtc_probability=0.3` | `200; xtc_probability=0.30000001192092896` | pass |
+| 14 | `xtc_threshold=0.4` | `200; xtc_threshold=0.4000000059604645` | pass |
+| 15 | `typical_p=0.65` | `200; typical_p=0.6499999761581421` | pass |
+| 16 | `repeat_last_n=0` | `200; repeat_last_n=0` | pass |
+| 17 | `repeat_last_n=32` | `200; repeat_last_n=32` | pass |
+| 18 | `repeat_penalty=1.2` | `200; repeat_penalty=1.2000000476837158` | pass |
+| 19 | `presence_penalty=-0.2` | `200; presence_penalty=-0.20000000298023224` | pass |
+| 20 | `frequency_penalty=0.4` | `200; frequency_penalty=0.4000000059604645` | pass |
+| 21 | `dry_multiplier=0.7` | `200; dry_multiplier=0.699999988079071` | pass |
+| 22 | `dry_base=2.1` | `200; dry_base=2.0999999046325684` | pass |
+| 23 | `dry_allowed_length=4` | `200; dry_allowed_length=4` | pass |
+| 24 | `dry_penalty_last_n=24` | `200; dry_penalty_last_n=24` | pass |
+| 25 | `dry_sequence_breakers=[";","!"]` | `200; dry_sequence_breakers=[";","!"]` | pass |
+| 26 | `mirostat=2` | `200; mirostat=2` | pass |
+| 27 | `mirostat_tau=6.0` | `200; mirostat_tau=6.0` | pass |
+| 28 | `mirostat_eta=0.2` | `200; mirostat_eta=0.20000000298023224` | pass |
+| 29 | `adaptive_target=1.25` | `200; adaptive_target=1.0` | pass |
+| 30 | `adaptive_decay=0.75` | `200; adaptive_decay=0.75` | pass |
+| 31 | `stop=["STOP","END"]` | `200; stop=["STOP","END"]` | pass |
+| 32 | `max_tokens=0` | `200; max_tokens=0` | pass |
+| 33 | `n_keep=3` | `200; n_keep=3` | pass |
+| 34 | `n_discard=2` | `200; n_discard=2` | pass |
+| 35 | `ignore_eos=true` | `200; ignore_eos=true` | pass |
+| 36 | `stream=false` | `200; stream=false` | pass |
+| 37 | `logit_bias={"12":-1.5}` | `200; logit_bias=[]` | pass |
+| 38 | `n_probs=3` | `200; n_probs=3` | pass |
+| 39 | `min_keep=2` | `200; min_keep=2` | pass |
+| 40 | `grammar="root ::= \"x\""` | `200; grammar="root ::= \"x\""` | pass |
+| 41 | `grammar_lazy=true` | `200; grammar_lazy=true` | pass |
+| 42 | `grammar_triggers=[{"type":0,"token":3,"value":"go"}]` | `200; grammar_triggers=[{"type":0,"value":"go","token":3}]` | pass |
+| 43 | `preserved_tokens=["<x>"]` | `200; preserved_tokens=[2]` | pass |
+| 44 | `chat_format="chatml"` | `200; chat_format="Content-only"` | pass |
+| 45 | `reasoning_format="none"` | `200; reasoning_format="none"` | pass |
+| 46 | `reasoning_in_content=true` | `200; reasoning_in_content=false` | pass |
+| 47 | `generation_prompt="assistant:"` | `200; generation_prompt=""` | pass |
+| 48 | `samplers=["top_k","temperature"]` | `200; samplers=["top_k","temperature"]` | pass |
+| 49 | `timings_per_token=true` | `200; timings_per_token=true` | pass |
+| 50 | `post_sampling_probs=true` | `200; post_sampling_probs=true` | pass |
+| 51 | `backend_sampling=true` | `200; backend_sampling=true` | pass |
+| 52 | `lora=["adapter-a"]` | `200; lora=[{"id":-1,"scale":0.0}]` | pass |
+| 53 | `n_predict=0` | `200; n_predict=0` | pass |
+| 54 | `n_predict=1` | `200; n_predict=1` | pass |
+| 55 | `top_k=1` | `200; top_k=1` | pass |
+| 56 | `top_p=0.95` | `200; top_p=0.949999988079071` | pass |
+| 57 | `min_p=0.05` | `200; min_p=0.05000000074505806` | pass |
+| 58 | `typical_p=1.0` | `200; typical_p=1.0` | pass |
+| 59 | `repeat_penalty=1.0` | `200; repeat_penalty=1.0` | pass |
+| 60 | `presence_penalty=0.0` | `200; presence_penalty=0.0` | pass |
+| 61 | `frequency_penalty=0.0` | `200; frequency_penalty=0.0` | pass |
 
 ## Reference tokenizer hand-case table
 
