@@ -237,7 +237,14 @@ cases above.
 ## Hooks wanted
 
 - Add async request scheduling, bounded slots, client disconnect cancellation,
-  and per-request generation timers.
+  and per-request generation timers. The current backend contract has only a
+  synchronous `:generate` function that returns a result; it has no job handle,
+  polling callback, or cancellation function. The HTTP process filter runs that
+  function inline, so it cannot service a disconnect or a second generation
+  while generation is active. The named failing cases are a client disconnect
+  during `:generate`, concurrent generation requests while one callback blocks,
+  and reconnecting to an active stream. These need `:generate-start`, a
+  completion/poll hook, and `:generate-cancel` in the backend contract.
 - Match non-empty completion generation and response behavior. The 63-case
   option table compares the b13726 `generation_settings` projection at
   `n_predict: 0`; it does not prove sampled token output.
@@ -251,6 +258,11 @@ cases above.
   null, and non-string filenames return their exact reference errors.
 - Connect `:lora-get` and `:lora-set` to loaded adapter metadata, global scale
   changes, and KV cache clearing. Implement router presets and load/unload.
+- Router model presets and load/unload have no backend lifecycle hooks in the
+  specified contract. The named missing cases are listing multiple presets,
+  loading a preset, unloading the active preset, and routing a request by model
+  id. These require model-list/load/unload callbacks; external programs are
+  unavailable at runtime by project rule.
 - Extend random differential coverage to remaining endpoints and run the
   applicable reference Python server tests. Random generators cover tokenizer,
   message validation, and zero-token completion option combinations; sampled
