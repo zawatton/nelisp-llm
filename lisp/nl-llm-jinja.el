@@ -92,7 +92,7 @@
                   (nl-llm-jinja--parse-expression (match-string 1 expression))
                   (nl-llm-jinja--parse-expression (match-string 2 expression)))
           (if (string-match
-             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|string\\|true\\|false\\|odd\\|even\\)\\'"
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|string\\|mapping\\|sequence\\|true\\|false\\|odd\\|even\\)\\'"
              expression)
             (list 'test (match-string 2 expression)
                   (nl-llm-jinja--parse-expression (match-string 1 expression)))
@@ -579,7 +579,15 @@
              ("undefined" (eq value nl-llm-jinja--missing))
              ("none" (null value))
              ("number" (numberp value))
+             ("integer" (integerp value))
+             ("float" (floatp value))
              ("string" (stringp value))
+             ("mapping" (or (hash-table-p value)
+                            (and (consp value) (consp (car value)))))
+             ("sequence" (or (stringp value) (vectorp value)
+                             (and (listp value)
+                                  (not (and (consp value)
+                                            (consp (car value)))))))
              ("true" (eq value t))
              ("false" (eq value :false))
              ("odd" (and (integerp value) (/= (% value 2) 0)))
