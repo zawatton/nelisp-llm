@@ -1337,7 +1337,9 @@ def main():
            (string-match-p "CPU mask" message))
       "invalid cpumask")
      ((and (plist-get row :handler-errors)
-           (not (string-match-p "Invalid numeric value" message)))
+           (not (string-match-p
+                 "\\(?:Invalid numeric value\\|Float out of range\\|Float underflow\\|Integer out of range\\|Unsigned integer out of range\\)"
+                 message)))
       (car (plist-get row :handler-errors)))
      ((plist-get row :numeric-parser) (plist-get row :numeric-parser))
      ((and (equal kind "float") (string-match-p "Invalid value" message))

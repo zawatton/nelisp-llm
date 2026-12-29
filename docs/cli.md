@@ -65,13 +65,13 @@ remaining error-text differences:
 
 | Tool | Error-text differences | Named failing families |
 |---|---:|---|
-| `llama-cli` | 6 | JSON parser, non-UTF-8 parser, and tensor-buffer diagnostics |
-| `llama-completion` | 7 | JSON parser diagnostics, non-UTF-8 diagnostics |
+| `llama-cli` | 4 | JSON parser and tensor-buffer diagnostics |
+| `llama-completion` | 6 | JSON parser diagnostics |
 | `llama-perplexity` | 5 | JSON parser diagnostics |
-| `llama-imatrix` | 6 | JSON parser and numeric parse diagnostics |
+| `llama-imatrix` | 4 | JSON parser diagnostics |
 | `llama-bench` | 549 | benchmark-specific option and range diagnostics |
 | `llama-gguf-split` | 364 | split-tool parser messages and size validation |
-| `llama-batched-bench` | 9 | JSON parser diagnostics and numeric handler diagnostics |
+| `llama-batched-bench` | 6 | JSON parser diagnostics |
 
 The same 100-case CLI diagnostic seed `7` has one mismatch on both runtimes:
 the detailed nlohmann JSON parse error for `--chat-template-kwargs on`; random seed `104729` still exposes JSON parser diagnostics and tool-specific error wording listed above.
