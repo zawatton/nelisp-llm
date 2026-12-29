@@ -158,6 +158,9 @@
                                       '(:no_kv_offload nil))
                                (equal (nl-llm-args-parse '("--no-kv-offload"))
                                       '(:no_kv_offload t))))
+  (nl-llm-cli-test--check "standalone no-host flag maps directly"
+                          (equal (nl-llm-args-parse '("--no-host"))
+                                 '(:no_host t)))
   (nl-llm-cli-test--check "LLAMA_ARG_THREADS environment precedence"
                           (let ((process-environment
                                  (copy-sequence process-environment)))
@@ -203,4 +206,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=22 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=23 failures=%d\n" nl-llm-cli-test--failures))

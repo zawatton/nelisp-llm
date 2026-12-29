@@ -34,7 +34,8 @@ def main():
             argv = ["--ctx-size", value]
         elif family == 2:
             argv = [randomizer.choice(["--perf", "--no-perf", "--kv-offload",
-                                       "--no-kv-offload", "-nkvo", "-kvo"])]
+                                       "--no-kv-offload", "--no-host",
+                                       "-nkvo", "-kvo"])]
         elif family == 3:
             argv = ["--prompt", randomizer.choice(["hello", "two words", "π prompt"])]
         elif family == 4:

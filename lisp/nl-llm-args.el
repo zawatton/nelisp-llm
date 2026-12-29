@@ -1,4 +1,4 @@
-Warning: truncated output (original token count: 54029)
+Warning: truncated output (original token count: 54027)
 Total output lines: 468
 
 ;;; nl-llm-args.el --- llama.cpp command-line argument metadata  -*- lexical-binding: t; -*-
@@ -29,7 +29,7 @@ Total output lines: 468
    (:names ("--version") :negated () :parameter :version :syntax "--version" :value-hint nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text nil :value-range nil :description "show version and build info")
    (:names ("-cl" "--cache-list") :negated () :parameter :cache_list :syntax "-cl,   --cache-list" :value-hint nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text nil :value-range nil :description "show list of models in cache")
    (:names ("--completion-bash") :negated () :parameter :completion_bash :syntax "--completion-bash" :value-hint nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text nil :value-range nil :description "print source-able bash completion script for llama.cpp")
-   (:names ("-t" "--threads") :negated () :param…4029 tokens truncated…: LLAMA_ARG_NUMA)")
+   (:names ("-t" "--threads") :negated () :param…4027 tokens truncated…: LLAMA_ARG_NUMA)")
    (:names ("-dev" "--device") :negated () :parameter :device :syntax "-dev,  --device <dev1,dev2,..>" :value-hint "<dev1 dev2 ..>" :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_DEVICE" :default-text nil :value-range nil :description "comma-separated list of devices to use for offloading (none = don't\noffload)\nuse --list-devices to see a list of available devices\n(env: LLAMA_ARG_DEVICE)")
    (:names ("--list-devices") :negated () :parameter :list_devices :syntax "--list-devices" :value-hint nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text nil :value-range nil :description "print list of available devices and exit")
    (:names ("-ot" "--override-tensor") :negated () :parameter :override_tensor :syntax "-ot,   --override-tensor <tensor name pattern>=<buffer type>,..." :value-hint "<tensor name pattern>=<buffer type> ..." :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_OVERRIDE_TENSOR" :default-text nil :value-range nil :description "\noverride tensor buffer type\n(env: LLAMA_ARG_OVERRIDE_TENSOR)")

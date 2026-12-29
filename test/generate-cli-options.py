@@ -20,6 +20,7 @@ PARAMETER_OVERRIDES = {
     "--batch-size": "n_batch",
     "--ubatch-size": "n_ubatch",
     "--kv-offload": "no_kv_offload",
+    "--no-host": "no_host",
 }
 INVERTED_BOOLEAN_OPTIONS = {"--kv-offload"}
 
@@ -125,18 +126,24 @@ def main():
                        if value_range_match else "nil")
         positive = next((name for name in names
                          if name.startswith("--") and not name.startswith("--no-")), None)
-        parameter = PARAMETER_OVERRIDES.get(
-            positive, (positive or next((name for name in names
-                                         if name.startswith("--no-")), names[0])
-                       ).lstrip("-").removeprefix("no-").replace("-", "_"))
+        parameter_override = next((PARAMETER_OVERRIDES[name] for name in names
+                                   if name in PARAMETER_OVERRIDES), None)
+        parameter = (parameter_override or
+                     (positive or next((name for name in names
+                                        if name.startswith("--no-")), names[0])
+                      ).lstrip("-").removeprefix("no-").replace("-", "_"))
         value_hint = syntax
         for name in sorted(names, key=len, reverse=True):
             value_hint = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(name)
                                 + r"(?![A-Za-z0-9_-])", " ", value_hint)
         value_hint = re.sub(r"[ ,]+", " ", value_hint).strip()
-        negated = [name for name in names
-                   if name.startswith("--no-") or
-                   (name.startswith("-n") and any(x.startswith("--no-") for x in names))]
+        has_positive = any(name.startswith("--") and not name.startswith("--no-")
+                           for name in names)
+        negated = ([name for name in names
+                    if name.startswith("--no-") or
+                    (name.startswith("-n")
+                     and any(x.startswith("--no-") for x in names))]
+                   if has_positive else [])
         negated_lisp = " ".join(lisp_string(name) for name in negated)
         inverted = positive in INVERTED_BOOLEAN_OPTIONS
         rows.append(
