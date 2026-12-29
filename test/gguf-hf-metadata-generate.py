@@ -107,17 +107,18 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-special-flags.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-prefix_space = ROOT / "llama-prefix-space"
-prefix_space.mkdir(exist_ok=True)
-for filename in ("tokenizer.model", "special_tokens_map.json", "config.json"):
-    (prefix_space / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
-prefix_config = json.loads((ROOT / "llama" / "tokenizer_config.json").read_text())
-prefix_config["add_prefix_space"] = True
-(prefix_space / "tokenizer_config.json").write_text(json.dumps(prefix_config))
-subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
-                str(prefix_space), "--vocab-only", "--model-name", "Test",
-                "--outfile", str(ROOT / "llama-prefix-space.reference.gguf")], check=True,
-               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for label, value in (("true", True), ("false", False)):
+    prefix_space = ROOT / f"llama-prefix-space-{label}"
+    prefix_space.mkdir(exist_ok=True)
+    for filename in ("tokenizer.model", "special_tokens_map.json", "config.json"):
+        (prefix_space / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+    prefix_config = json.loads((ROOT / "llama" / "tokenizer_config.json").read_text())
+    prefix_config["add_prefix_space"] = value
+    (prefix_space / "tokenizer_config.json").write_text(json.dumps(prefix_config))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                    str(prefix_space), "--vocab-only", "--model-name", "Test",
+                    "--outfile", str(ROOT / f"llama-prefix-space-{label}.reference.gguf")],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 special_ids = ROOT / "llama-special-ids"
 special_ids.mkdir(exist_ok=True)
@@ -339,4 +340,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated twenty-eight reference metadata cases and one BPE reference verdict")
+print("generated twenty-nine reference metadata cases and one BPE reference verdict")
