@@ -415,6 +415,17 @@
               (unless matched (error "Invalid Jinja for statement: %s" header))
               (let* ((name (match-string 1 header))
                      (expression (match-string 2 header))
+                     (filter-position
+                      (nl-llm-jinja--find-operator expression '(" if ")))
+                     (filter-expression
+                      (and filter-position
+                           (nl-llm-jinja--parse-expression
+                            (substring expression
+                                       (+ (cdr filter-position) 4)))))
+                     (expression
+                      (if filter-position
+                          (string-trim (substring expression 0 (cdr filter-position)))
+                        expression))
                      (body-result (nl-llm-jinja--parse-sequence
                                    tokens (1+ index) '("else" "endfor")))
                      (body (car body-result))
@@ -428,7 +439,7 @@
                 (unless (equal (nth 2 end-result) "endfor")
                   (error "Jinja for block has no endfor"))
                 (push (list 'for name (nl-llm-jinja--expression expression)
-                            body else-body)
+                            body else-body filter-expression)
                       nodes)
                 (setq index (1+ (nth 1 end-result))))))
            ((equal tag "filter")
@@ -1677,12 +1688,22 @@
         "")
        ('for
         (let* ((items (nl-llm-jinja--eval (nth 2 node) vars))
-               (sequence (cond ((stringp items)
-                                (mapcar #'char-to-string (string-to-list items)))
-                               ((hash-table-p items) (nl-llm-jinja--hash-keys items))
-                               ((listp items) items)
-                               ((vectorp items) (append items nil))
-                               (t nil))))
+               (source-sequence
+                (cond ((stringp items)
+                       (mapcar #'char-to-string (string-to-list items)))
+                      ((hash-table-p items) (nl-llm-jinja--hash-keys items))
+                      ((listp items) items)
+                      ((vectorp items) (append items nil))
+                      (t nil)))
+               (filter-expression (nth 5 node))
+               (sequence
+                (if filter-expression
+                    (cl-loop for item in source-sequence
+                             for local = (nl-llm-jinja--bind vars (nth 1 node) item)
+                             when (nl-llm-jinja--truthy-p
+                                   (nl-llm-jinja--eval filter-expression local))
+                             collect item)
+                  source-sequence)))
           (if (null sequence)
               (nl-llm-jinja--render-nodes (nth 4 node) vars)
             (let ((length (length sequence)))
