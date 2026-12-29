@@ -567,6 +567,71 @@ ROOT selects the start rule and defaults to `root'."
                              base)))
           (nl-llm-grammar--advance grammar next-stack))))))
 
+(defun nl-llm-grammar--matches-token-p (symbol token)
+  "Return non-nil when token terminal SYMBOL accepts TOKEN."
+  (and (eq (car-safe symbol) :token)
+       (let ((match (nl-llm-grammar--range-match-p (cadr symbol) token)))
+         (if (nth 2 symbol) (not match) match))))
+
+(defun nl-llm-grammar--stack-accepts-token (grammar stack token)
+  "Advance GRAMMAR STACK after consuming TOKEN, or return nil."
+  (when stack
+    (let* ((position (car (last stack)))
+           (rule (aref (nl-llm-grammar--grammar-rules grammar)
+                       (aref position 0)))
+           (alternative (aref rule (aref position 1)))
+           (symbol (aref alternative (aref position 2))))
+      (when (nl-llm-grammar--matches-token-p symbol token)
+        (let* ((base (butlast stack))
+               (next-index (1+ (aref position 2)))
+               (next-stack (if (< next-index (length alternative))
+                               (append base
+                                       (list (nl-llm-grammar--position
+                                              (aref position 0) (aref position 1)
+                                              next-index)))
+                             base)))
+          (nl-llm-grammar--advance grammar next-stack))))))
+
+(defun nl-llm-grammar-accept-token (state token piece)
+  "Return STATE after accepting TOKEN with unibyte UTF-8 PIECE.
+TOKEN is an integer ID.  Token terminals consume IDs; other terminals
+consume the token's PIECE using `nl-llm-grammar-accept'."
+  (unless (and (integerp token) (<= 0 token) (<= token #xffffffff))
+    (error "Invalid grammar token ID"))
+  (unless (and (nl-llm-grammar--state-p state)
+               (equal (nl-llm-grammar--state-pending state) ""))
+    (error "Token acceptance requires a grammar state at a character boundary"))
+  (let* ((grammar (nl-llm-grammar--state-grammar state))
+         (stacks (nl-llm-grammar--state-stacks state))
+         next)
+    (dolist (stack stacks)
+      (setq next (nconc next
+                        (nl-llm-grammar--stack-accepts-token
+                         grammar stack token))))
+    (if next
+        (nl-llm-grammar--make-state
+         :grammar grammar :stacks (delete-dups next) :pending ""
+         :first-bytes (nl-llm-grammar--first-byte-map grammar next))
+      (nl-llm-grammar-accept state piece))))
+
+(defun nl-llm-grammar-allowed-tokens (state tokens)
+  "Return a bool-vector for candidate TOKENS in STATE.
+Each candidate is a cons of integer token ID and unibyte UTF-8 piece."
+  (unless (and (vectorp tokens) (not (stringp tokens)))
+    (error "TOKENS must be a vector"))
+  (let ((allowed (make-bool-vector (length tokens) nil)) (index 0))
+    (while (< index (length tokens))
+      (let ((candidate (aref tokens index)))
+        (when (and (consp candidate) (integerp (car candidate))
+                   (stringp (cdr candidate)))
+          (condition-case nil
+              (progn (nl-llm-grammar-accept-token state (car candidate)
+                                                  (cdr candidate))
+                     (aset allowed index t))
+            (error nil))))
+      (setq index (1+ index)))
+    allowed))
+
 
 (defun nl-llm-grammar--class-lead-p (ranges byte)
   "Return non-nil when a positive class RANGES can start with BYTE."

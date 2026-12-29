@@ -75,6 +75,20 @@
     (error (setq failed t)))
   (nl-llm-grammar-test--check "left recursion is rejected" failed))
 
+(let* ((grammar (nl-llm-grammar-parse "root ::= <[3,5-7]>\n"))
+       (initial (nl-llm-grammar-start grammar))
+       (tokens (vector (cons 2 (string-make-unibyte "x"))
+                       (cons 3 (string-make-unibyte ""))
+                       (cons 6 (string-make-unibyte "z"))))
+       (allowed (nl-llm-grammar-allowed-tokens initial tokens))
+       (accepted (nl-llm-grammar-accept-token initial 6
+                                               (string-make-unibyte "z"))))
+  (nl-llm-grammar-test--check "token IDs are masked by token ranges"
+                              (and (not (aref allowed 0)) (aref allowed 1)
+                                   (aref allowed 2)))
+  (nl-llm-grammar-test--check "token terminal consumes its ID atomically"
+                              (nl-llm-grammar-done-p accepted)))
+
 (let* ((grammar (nl-llm-grammar-parse
                  "root ::= \"a\"? \"b\"{2,3} .\n"))
        (empty (nl-llm-grammar-start grammar))
