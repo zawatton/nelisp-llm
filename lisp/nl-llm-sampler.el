@@ -7,6 +7,7 @@
 
 (cl-defstruct (nl-llm-sampler (:constructor nl-llm-sampler--create))
   params history history-tail history-reverse history-length
+  logit-bias-map
   rng xtc-rng adaptive-rng mirostat-rng
   adaptive-weighted adaptive-total adaptive-pending-id adaptive-pending-index adaptive-original-probs
   mirostat-mu reasoning-state reasoning-remaining reasoning-force-pos)
@@ -28,6 +29,13 @@
     :infill-token-to-piece nil :reasoning-budget-tokens -1
     :reasoning-budget-start nil :reasoning-budget-end nil
     :reasoning-budget-forced nil :reasoning-token-to-piece nil))
+
+(defun nl-llm-sampler--make-bias-map (biases)
+  "Build a token-id lookup table from BIASES."
+  (let ((map (make-hash-table :test 'eql)))
+    (dolist (bias biases)
+      (puthash (car bias) (cdr bias) map))
+    map))
 
 (defun nl-llm-sampler--parse-seq (sequence &optional chars)
   "Parse llama.cpp SEQUENCE names or compact sampler CHARS."
@@ -88,6 +96,8 @@
         (setq seed (logand (truncate (* 1000000 (float-time))) #xffffffff)))
       (nl-llm-sampler--create :params p :history nil :history-tail nil
                               :history-reverse nil :history-length 0
+                              :logit-bias-map
+                              (nl-llm-sampler--make-bias-map (plist-get p :logit-bias))
                               :rng (nl-llm-sampler--mt-seed seed)
                               :xtc-rng (nl-llm-sampler--mt-seed seed)
                               :adaptive-rng (nl-llm-sampler--mt-seed seed)
@@ -503,7 +513,8 @@
         (when (and (not (and (plist-get p :ignore-eos) (eql i (plist-get p :eos-id))))
                    (or (null (plist-get p :grammar-mask))
                        (funcall (plist-get p :grammar-mask) i)))
-          (let ((bias (assoc i (plist-get p :logit-bias)))) (when bias (setq x (+ x (cdr bias))))
+          (let ((bias (gethash i (nl-llm-sampler-logit-bias-map sampler))))
+            (when bias (setq x (+ x bias)))
             (push (cons x i) pairs))))
       (setq i (1+ i)))
     (setq pairs (nreverse pairs))
@@ -856,6 +867,9 @@
                             :history-reverse (copy-sequence
                                               (nl-llm-sampler-history-reverse sampler))
                             :history-length (nl-llm-sampler-history-length sampler)
+                            :logit-bias-map
+                            (nl-llm-sampler--make-bias-map
+                             (plist-get (nl-llm-sampler-params sampler) :logit-bias))
                             :rng (copy-sequence (nl-llm-sampler-rng sampler))
                             :xtc-rng (copy-sequence (nl-llm-sampler-xtc-rng sampler))
                             :adaptive-rng (copy-sequence (nl-llm-sampler-adaptive-rng sampler))

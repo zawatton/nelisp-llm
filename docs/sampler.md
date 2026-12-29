@@ -18,7 +18,9 @@ path uses a bounded heap, O(V log K), and does not sort the full vocabulary.
 Accepting a token appends through a stored list tail in O(1); clone copies the
 history once and rebuilds its tail. Penalty and DRY checks read at most their
 configured recent-token limits, and reasoning suffix checks read only the
-configured marker length.
+configured marker length. Logit biases are indexed once at sampler creation
+in O(B); each token pass then does O(1) lookups across the O(V) vocabulary
+scan, where B is the number of configured bias entries.
 Reasoning-budget start/end sequences and forced tokens use token ids supplied
 by the caller. `:reasoning-token-to-piece` can provide raw token pieces so the
 budget waits for a UTF-8 boundary before forcing its end sequence.
