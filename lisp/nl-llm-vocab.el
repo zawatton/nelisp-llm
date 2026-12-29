@@ -1093,8 +1093,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
     (when (< start n) (push (substring text start n) out))
     (nreverse out)))
 
-(defun nl-llm-vocab--tekken-chunks (text)
-  "Split TEXT with b13726's case-sensitive Tekken word regex and tail rules."
+(defun nl-llm-vocab--tekken-chunks (text &optional num3)
+  "Split TEXT with b13726's Tekken regex; NUM3 uses right-aligned triples."
   (let ((i 0) (n (length text)) out)
     (cl-labels ((letter (c) (nl-llm-unicode-letter-p c))
                 (mark (c) (nl-llm-unicode-mark-p c))
@@ -1128,7 +1128,22 @@ When VIKING is non-nil, apply its final single-digit callback too."
           (cond
            (end (setq i end) (push (substring text start i) out))
            ((nl-llm-unicode-digit-p c)
-            (setq i (1+ i)) (push (substring text start i) out))
+            (let ((run-end (1+ i)))
+              (while (and (< run-end n)
+                          (nl-llm-unicode-digit-p (aref text run-end)))
+                (setq run-end (1+ run-end)))
+              (if num3
+                (let ((first (mod (- run-end start) 3)))
+                  (when (= first 0) (setq first (min 3 (- run-end start))))
+                  (push (substring text start (+ start first)) out)
+                  (setq start (+ start first))
+                  (while (< start run-end)
+                    (push (substring text start (+ start 3)) out)
+                    (setq start (+ start 3))))
+                (while (< i run-end)
+                  (push (substring text i (1+ i)) out)
+                  (setq i (1+ i))))
+              (setq i run-end)))
            ((let ((j (if (and (= c ?\s) (< (1+ i) n)) (1+ i) i)))
               (and (< j n) (not (nl-llm-unicode-space-p (aref text j)))
                    (not (letter (aref text j)))
@@ -1643,6 +1658,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
               ((member (nl-llm-vocab-pre v) '("tekken" "pixtral"
                                                 "nemotron-3.5-embed"))
                (nl-llm-vocab--tekken-chunks text))
+              ((equal (nl-llm-vocab-pre v) "tekken-num3")
+               (nl-llm-vocab--tekken-chunks text t))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
