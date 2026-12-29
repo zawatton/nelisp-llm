@@ -369,11 +369,13 @@
            (t nl-llm-jinja--missing)))
     ("string" (nl-llm-jinja--string value))
     ("tojson"
-     (let ((ensure-ascii nil))
+     (let ((ensure-ascii nil) (sort-keys nil))
        (dolist (argument arguments)
-         (when (and (consp argument) (equal (car argument) "ensure_ascii"))
-           (setq ensure-ascii (cdr argument))))
-       (nl-llm-jinja--json value ensure-ascii)))
+         (when (consp argument)
+           (pcase (car argument)
+             ("ensure_ascii" (setq ensure-ascii (cdr argument)))
+             ("sort_keys" (setq sort-keys (cdr argument))))))
+       (nl-llm-jinja--json value ensure-ascii sort-keys)))
     (_ (error "Unknown Jinja filter: %s" name))))
 
 (defun nl-llm-jinja--json-string (string &optional ensure-ascii)
@@ -400,7 +402,7 @@
            (string-to-list string) "")
           "\""))
 
-(defun nl-llm-jinja--json (value &optional ensure-ascii)
+(defun nl-llm-jinja--json (value &optional ensure-ascii sort-keys)
   "Serialize VALUE with the default spacing used by llama.cpp tojson."
   (cond
    ((eq value :false) "false")
@@ -412,27 +414,35 @@
     (let (pairs)
       (maphash (lambda (key item)
                  (push (cons key item) pairs)) value)
+      (when sort-keys
+        (setq pairs (sort pairs (lambda (a b) (string< (car a) (car b))))))
       (concat "{" (mapconcat
                    (lambda (pair)
                      (concat (nl-llm-jinja--json-string (car pair) ensure-ascii) ": "
-                             (nl-llm-jinja--json (cdr pair) ensure-ascii)))
+                             (nl-llm-jinja--json (cdr pair) ensure-ascii sort-keys)))
                    (nreverse pairs) ", ") "}")))
    ((and (listp value)
          (or (null value) (consp (car-safe value))))
+    (let ((pairs value))
+      (when sort-keys
+        (setq pairs (sort (copy-sequence pairs)
+                          (lambda (a b)
+                            (string< (format "%s" (car a))
+                                     (format "%s" (car b)))))))
     (concat "{" (mapconcat
                  (lambda (pair)
                    (concat (nl-llm-jinja--json-string
                             (if (symbolp (car pair)) (symbol-name (car pair))
                               (car pair)) ensure-ascii) ": "
-                           (nl-llm-jinja--json (cdr pair) ensure-ascii)))
-                 value ", ") "}"))
+                           (nl-llm-jinja--json (cdr pair) ensure-ascii sort-keys)))
+                 pairs ", ") "}")))
    ((vectorp value)
     (concat "[" (mapconcat (lambda (item)
-                             (nl-llm-jinja--json item ensure-ascii))
+                             (nl-llm-jinja--json item ensure-ascii sort-keys))
                            (append value nil) ", ") "]"))
    ((listp value)
     (concat "[" (mapconcat (lambda (item)
-                             (nl-llm-jinja--json item ensure-ascii))
+                             (nl-llm-jinja--json item ensure-ascii sort-keys))
                            value ", ") "]"))
    (t (error "Unsupported value for Jinja tojson"))))
 
