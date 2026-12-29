@@ -126,6 +126,17 @@
          (tokens (nl-llm-vocab-encode v sample nil nil))
          (elapsed (- (float-time) started)))
     (princ (format "100KB encode: %.3fs, %d tokens\n" elapsed (length tokens))))
+  (let* ((cases (llm-tok--fixture "test/fixtures/llm-tokenizer-speed.eld"))
+         (speed-bad 0))
+    (dolist (case cases)
+      (let ((actual (nl-llm-vocab-encode v (make-string (nth 1 case) ?a) nil nil)))
+        (unless (equal actual (vconcat (nth 2 case)))
+          (setq speed-bad (1+ speed-bad))
+          (princ (format "REPEAT FAIL %s expected=%d actual=%d\n"
+                         (car case) (length (nth 2 case)) (length actual))))))
+    (princ (format "repeat-run reference cases=%d differences=%d\n"
+                   (length cases) speed-bad))
+    (setq bad (+ bad speed-bad)))
   (setq llm-tok-main-bad bad))
 
 (let* ((v (nl-llm-vocab-from-gguf-metadata

@@ -19,6 +19,11 @@ BPE families.  Generated Unicode tables keep character classification stable
 between Emacs and NeLisp.  New runtime code is limited to the two requested
 Lisp files.
 
+Long byte-encoded runs of one repeated character use a guarded BPE shortcut
+only when the vocabulary's pair-rank table proves the exact grouping and
+there are no lower-priority cross-boundary merges. Other text and vocabularies
+continue through the generic ranked-pair heap.
+
 ## API and current coverage
 
 `nl-llm-vocab-from-gguf-metadata` accepts `tokenizer.ggml.*` keys and builds
@@ -138,12 +143,13 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest harness measured 8.110 seconds in GNU Emacs 31.1 and 11.894 seconds
-in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. Both
-runs reported zero differences across 1,818 model cases. These measurements
-exceed the requested few-second target; performance remains open pending
-profiling and optimization.
-The 14 checked-in tokenizer fixtures total 298,954 bytes. Vocabularies beyond
+The latest harness measured 0.089 seconds in GNU Emacs 31.1 and 0.127 seconds
+in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. The
+compact speed fixture stores reference vectors for runs of 1,024, 1,025,
+1,026, 1,027, 4,096, and 100,000 characters; both runtimes matched all six.
+The full filtered harness reported zero differences across 1,830 model cases.
+The 11 checked-in tokenizer fixtures total 447,613 bytes, and each fixture is under
+300 KB. Vocabularies beyond
 the 19 shipped GGUF files and pretokenizer types without a corresponding
 reference vocab fixture still need additional parity probes.
 
