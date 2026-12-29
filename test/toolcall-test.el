@@ -1477,6 +1477,31 @@
       (nl-llm-toolcall-test-check
        (format "TranslateGemma b13726 fixture (%d cases)" count)
        (and (= count 2) (= mismatches 0))))
+    (let* ((ns "]<]minimax[>[")
+           (minimax (nl-llm-toolcall-parser (concat ns "<tool_call> <invoke name=")
+                                             '(:tools ((:name "get_time")))))
+           (result (nl-llm-toolcall-parse minimax
+                    (concat "<mm:think>Let me check the time</mm:think>" ns "<tool_call>\n"
+                            ns "<invoke name=\"get_time\">" ns "<city>Tokyo" ns "</city>"
+                            ns "</invoke>" ns "</tool_call>") nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "MiniMax M3 namespaced XML arguments and thought"
+        (and (eq 'minimax-m3 (nl-llm-toolcall-parser-format minimax))
+             (equal "Let me check the time" (plist-get result :reasoning))
+             (equal "get_time" (plist-get call :name))
+             (equal '(:city "Tokyo") (plist-get call :arguments)))))
+    (let* ((minimax (nl-llm-toolcall-parser (concat "]<]minimax[>[<tool_call> <invoke name=")
+                                              '(:tools ((:name "get_time")))))
+           (row (with-temp-buffer
+                  (insert-file-contents "test/fixtures/llama-b13726-minimax-m3.tsv")
+                  (split-string (car (split-string (buffer-string) "\n" t)) "\t")))
+           (input (decode-coding-string (nl-llm-toolcall-test-unhex (car row)) 'utf-8))
+           (result (nl-llm-toolcall-parse minimax input nil))
+           (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 row)) 'utf-8)))
+      (nl-llm-toolcall-test-check "MiniMax M3 b13726 content-only fixture"
+        (and (equal "success" (nth 1 row))
+             (equal content (plist-get result :content))
+             (equal "" (plist-get result :reasoning)))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
