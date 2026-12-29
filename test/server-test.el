@@ -1448,6 +1448,131 @@
                    (nl-llm-server-test--canonical-json
                     (plist-get fixture :missing_unload))))))
 
+(ert-deftest nl-llm-server-router-selects-several-loaded-child-backends ()
+  (let* ((children (make-hash-table :test #'equal))
+         (loaded (make-hash-table :test #'equal))
+         (make-child
+          (lambda (name text)
+            (let ((backend (nl-llm-server-test-backend)))
+              (setq backend
+                    (plist-put backend :model-info
+                               (lambda () (list :id name :created 0 :n-slots 1))))
+              (setq backend
+                    (plist-put backend :generate
+                               (lambda (_prompt _params callback)
+                                 (funcall callback 1 text nil)
+                                 (list :stop-reason "limit" :predicted-n 1
+                                       :prompt-ms 0.0 :predicted-ms 0.0))))
+              backend)))
+         (alpha (funcall make-child "alpha" "from-alpha"))
+         (beta (funcall make-child "beta" "from-beta"))
+         (router (nl-llm-server-test-backend)))
+    (puthash "alpha" alpha children)
+    (puthash "beta" beta children)
+    (setq router
+          (plist-put router :router-model-state
+                     (lambda (name)
+                       (when (gethash name children)
+                         (list :name name :status
+                               (if (gethash name loaded) "loaded" "unloaded"))))))
+    (setq router
+          (plist-put router :router-child-backend
+                     (lambda (name)
+                       (and (gethash name loaded) (gethash name children)))))
+    (setq router
+          (plist-put router :router-model-list
+                     (lambda (_query)
+                       (list :object "list"
+                             :data
+                             (vector
+                              (list :id "alpha" :status
+                                    (list :value (if (gethash "alpha" loaded)
+                                                     "loaded" "unloaded")))
+                              (list :id "beta" :status
+                                    (list :value (if (gethash "beta" loaded)
+                                                     "loaded" "unloaded"))))))))
+    (setq router
+          (plist-put router :router-load
+                     (lambda (body)
+                       (let ((name (plist-get body :model)))
+                         (if (gethash name children)
+                             (progn (puthash name t loaded)
+                                    (list 200 (list :success t) nil))
+                           (list 404 (cdr (nl-llm-server--error
+                                           404 "File Not Found" 404
+                                           "not_found_error")) nil))))))
+    (setq router
+          (plist-put router :router-unload
+                     (lambda (body _query)
+                       (let ((name (plist-get body :model)))
+                         (if (gethash name loaded)
+                             (progn (remhash name loaded)
+                                    (list 200 (list :success t) nil))
+                           (list 400 (cdr (nl-llm-server--error
+                                           400 "model is not running" 400
+                                           "invalid_request_error")) nil))))))
+    (let* ((nl-llm-server-backend router)
+           (headers nil)
+           (alpha-before (nl-llm-server--route
+                          "POST" "/v1/completions"
+                          '(:model "alpha" :prompt "hi") headers))
+           (load-alpha (nl-llm-server--route "POST" "/models/load"
+                                             '(:model "alpha") headers))
+           (load-beta (nl-llm-server--route "POST" "/models/load"
+                                            '(:model "beta") headers))
+           (listing (nl-llm-server--route "GET" "/models" nil headers))
+           (v1-listing (nl-llm-server--route "GET" "/v1/models" nil headers))
+           (alpha-response (nl-llm-server--route
+                            "POST" "/v1/completions"
+                            '(:model "alpha" :prompt "hi") headers))
+           (beta-response (nl-llm-server--route
+                           "POST" "/v1/completions"
+                           '(:model "beta" :prompt "hi") headers))
+           (unload-alpha (nl-llm-server--route "POST" "/models/unload"
+                                               '(:model "alpha") headers))
+           (alpha-after (nl-llm-server--route
+                         "POST" "/v1/completions"
+                         '(:model "alpha" :prompt "hi") headers))
+           (alpha-autoload (nl-llm-server--route
+                            "POST" "/v1/completions?autoload=true"
+                            '(:model "alpha" :prompt "hi") headers))
+           (beta-props (nl-llm-server--route
+                        "GET" "/props?model=beta" nil headers))
+           (beta-after (nl-llm-server--route
+                        "POST" "/v1/completions"
+                        '(:model "beta" :prompt "hi") headers))
+           (unknown (nl-llm-server--route
+                     "POST" "/v1/completions"
+                     '(:model "missing" :prompt "hi") headers)))
+      (should (= (car alpha-before) 400))
+      (should (equal (plist-get (plist-get (cadr alpha-before) :error) :message)
+                     "model is not loaded"))
+      (should (= (car load-alpha) 200))
+      (should (= (car load-beta) 200))
+      (should (equal (plist-get (aref (plist-get (cadr listing) :data) 0)
+                                :status)
+                     '(:value "loaded")))
+      (should (equal (plist-get (aref (plist-get (cadr listing) :data) 1)
+                                :status)
+                     '(:value "loaded")))
+      (should (equal (plist-get (aref (plist-get (cadr v1-listing) :data) 0)
+                                :id)
+                     "alpha"))
+      (should (equal (plist-get (cadr beta-props) :id) "beta"))
+      (should (equal (plist-get (aref (plist-get (cadr alpha-response) :choices) 0)
+                                :text) "from-alpha"))
+      (should (equal (plist-get (aref (plist-get (cadr beta-response) :choices) 0)
+                                :text) "from-beta"))
+      (should (= (car unload-alpha) 200))
+      (should (= (car alpha-after) 400))
+      (should (= (car alpha-autoload) 200))
+      (should (equal (plist-get (aref (plist-get (cadr beta-after) :choices) 0)
+                                :text) "from-beta"))
+      (should (= (car unknown) 400))
+      (should (string-match-p "model 'missing' not found"
+                              (plist-get (plist-get (cadr unknown) :error)
+                                         :message))))))
+
 (ert-deftest nl-llm-server-reference-props-update-disabled-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-props-update-disabled.json"
                                          nl-llm-server-test--directory))

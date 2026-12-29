@@ -30,6 +30,8 @@
   "Periodic timer that expires completed resumable streams.")
 (defvar nl-llm-server--active-stream-id nil
   "Conversation id for the streaming request currently being generated.")
+(defvar nl-llm-server--router-child-request nil
+  "Non-nil while dispatching a request to a selected router child backend.")
 (defvar nl-llm-server-cors t "Whether CORS response headers are enabled.")
 (defvar nl-llm-server-cors-origins "*" "Allowed CORS origins, comma separated, or `localhost'.")
 (defvar nl-llm-server-cors-credentials t "Whether CORS credentials are allowed.")
@@ -2355,6 +2357,87 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
           (nl-llm-server--stream-append conversation-id done))
         (concat (apply #'concat (nreverse frames)) done)))))
 
+(defun nl-llm-server--router-model-path-p (method path query)
+  "Return non-nil when METHOD and PATH may target a named model child.
+QUERY is the raw request query string."
+  (or (and (equal method "POST")
+           (member path '("/completion" "/v1/completions"
+                          "/v1/chat/completions"
+                          "/v1/chat/completions/control"
+                          "/v1/chat/completions/input_tokens"
+                          "/v1/responses" "/responses"
+                          "/v1/responses/input_tokens" "/responses/input_tokens"
+                          "/v1/messages" "/v1/messages/count_tokens"
+                          "/infill" "/tokenize" "/detokenize"
+                          "/apply-template" "/embedding" "/embeddings"
+                          "/v1/embeddings" "/rerank" "/reranking"
+                          "/v1/rerank" "/v1/reranking" "/v1/systemone"
+                          "/props" "/lora-adapters")))
+      (and (equal method "GET")
+           (member path '("/metrics" "/lora-adapters" "/slots" "/props"))
+           (or (not (equal path "/props"))
+               (nl-llm-server--query-value query "model")))
+      (and (equal method "POST")
+           (string-match-p "\\`/slots/[0-9]+\\'" path))))
+
+(defun nl-llm-server--router-proxy-route (method target path query body headers)
+  "Dispatch a model-targeted request to a selected child backend.
+Router backend callbacks are `:router-model-state' (NAME -> plist with
+`:name' and `:status') and `:router-child-backend' (NAME -> backend plist).
+Lifecycle callbacks are responsible for starting and stopping child work."
+  (let* ((model-name (if (equal method "GET")
+                         (nl-llm-server--query-value query "model")
+                       (plist-get body :model)))
+         (state-hook (plist-get nl-llm-server-backend :router-model-state))
+         (child-hook (plist-get nl-llm-server-backend :router-child-backend))
+         (load-hook (plist-get nl-llm-server-backend :router-load))
+         (autoload-text (nl-llm-server--query-value query "autoload"))
+         (autoload (if (string-empty-p (or autoload-text ""))
+                       (plist-get nl-llm-server-backend :router-autoload)
+                     (member autoload-text '("true" "1"))))
+         (state (and (stringp model-name) (funcall state-hook model-name))))
+    (cond
+     ((or (not (stringp model-name)) (string-empty-p model-name))
+      (list 400 (cdr (nl-llm-server--error
+                      400 "model name is missing from the request" 400
+                      "invalid_request_error")) nil))
+     ((null state)
+      (list 400 (cdr (nl-llm-server--error
+                      400 (format "model '%s' not found" model-name) 400
+                      "invalid_request_error")) nil))
+     ((not (equal (plist-get state :status) "loaded"))
+      (if (not autoload)
+          (list 400 (cdr (nl-llm-server--error
+                          400 "model is not loaded" 400
+                          "invalid_request_error")) nil)
+        (if (not load-hook)
+            (list 400 (cdr (nl-llm-server--error
+                            400 "model is not loaded" 400
+                            "invalid_request_error")) nil)
+          (let ((loaded (funcall load-hook (list :model model-name))))
+            (if (/= (car loaded) 200)
+                loaded
+              (let ((backend (funcall child-hook
+                                      (or (plist-get state :name) model-name))))
+                (if backend
+                    (let ((nl-llm-server-backend backend)
+                          (nl-llm-server--router-child-request t))
+                      (nl-llm-server--route method target body headers))
+                  (list 503
+                        (cdr (nl-llm-server--error
+                              503 "model is not running" 503 "server_error"))
+                        nil))))))))
+     (t
+      (let* ((canonical (or (plist-get state :name) model-name))
+             (backend (funcall child-hook canonical)))
+        (if backend
+            (let ((nl-llm-server-backend backend)
+                  (nl-llm-server--router-child-request t))
+              (nl-llm-server--route method target body headers))
+          (list 503
+                (cdr (nl-llm-server--error
+                      503 "model is not running" 503 "server_error")) nil)))))))
+
 (defun nl-llm-server--route (method target body headers)
   "Return (STATUS OBJECT CONTENT-TYPE) for one request."
   (let* ((query-start (string-match "?" target))
@@ -2387,6 +2470,10 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
      ((equal method "OPTIONS") (list 200 "" "text/html"))
      ((not (nl-llm-server--auth-p headers))
       (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
+     ((and (not nl-llm-server--router-child-request)
+           (plist-get nl-llm-server-backend :router-model-state)
+           (nl-llm-server--router-model-path-p method path query))
+      (nl-llm-server--router-proxy-route method target path query body headers))
      ((and (equal method "GET") (equal path "/v1/stream"))
       (let* ((conversation-id (nl-llm-server--query-value query "conv_id"))
              (session (and conversation-id
@@ -2463,7 +2550,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
       (let ((props (plist-get nl-llm-server-backend :props)))
         (list 200 (if props (funcall props)
                     (funcall (plist-get nl-llm-server-backend :model-info))) nil)))
-     ((and (equal method "GET") (equal path "/models")
+     ((and (equal method "GET") (member path '("/models" "/v1/models"))
            (plist-get nl-llm-server-backend :router-model-list))
       (list 200
             (funcall (plist-get nl-llm-server-backend :router-model-list) query)
