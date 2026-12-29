@@ -562,7 +562,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (t close-normal)))
                  (trim-right (and close-trim (= close close-trim))))
             (when (> open position)
-              (let ((text (substring template position open)))
+              (let* ((text (substring template position open))
+                     (line-start
+                      (1+ (or (cl-position ?\n template :end open :from-end t)
+                              -1))))
+                (when (and statement (not trim-left) (>= line-start position)
+                           (string-match-p
+                            "\\`[ \t]*\\'"
+                            (substring template line-start open)))
+                  (setq text (substring text 0 (- line-start position))))
                 (push (cons 'text (if trim-left
                                       (string-trim-right text)
                                     text)) tokens)))
@@ -575,6 +583,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                 (push (if statement (cons 'stmt content)
                         (nl-llm-jinja--expression content)) tokens)))
             (setq position (+ close (if trim-right 3 2)))
+            (when (and statement (not trim-right) (< position length)
+                       (= (aref template position) ?\n))
+              (setq position (1+ position)))
             (when trim-right
               (while (and (< position length)
                           (memq (aref template position) '(32 9 10 13)))
