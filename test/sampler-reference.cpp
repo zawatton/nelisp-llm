@@ -45,6 +45,11 @@ int main(int argc, char ** argv) {
     bool support = false;
     if (mode == "greedy") {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else if (mode == "logit-bias") {
+        const llama_logit_bias bias[] = {{0, -2.0f}};
+        llama_sampler_chain_add(chain, llama_sampler_init_logit_bias(
+            (int32_t) data.size(), 1, bias));
+        llama_sampler_chain_add(chain, llama_sampler_init_greedy());
     } else if (mode == "penalty-off" || mode == "penalty-active" ||
                mode == "penalty-frequency" || mode == "penalty-presence") {
         const bool frequency = mode == "penalty-frequency";

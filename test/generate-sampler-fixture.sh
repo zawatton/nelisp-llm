@@ -98,6 +98,9 @@ for mode in penalty-off penalty-active penalty-frequency penalty-presence; do
   expected=$("$tmp" "$mode" "$logits")
   printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
 done
+logits="10,9"
+expected=$("$tmp" logit-bias "$logits")
+printf '%s|%s|%s\n' "logit-bias" "$logits" "$expected" >> "$fixture"
 for seed in $(seq 0 999); do
   a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))
   b=$(( (seed * 1664525 + 1013904223) % 2001 - 1000 ))
