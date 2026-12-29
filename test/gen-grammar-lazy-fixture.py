@@ -13,6 +13,7 @@ CASES = [
     ("^JSON:(.*)$", "JSON:{\"ok\":true}"),
     ("x()([a-z]+)", "xabc"),
     ("^tool:(.*)$", "prefix tool:open"),
+    ("^tool:([a-z]+)$", "tool:open\n"),
     ("trigger", "prefix trigger suffix"),
 ]
 
@@ -33,7 +34,8 @@ def main():
                    str(source), str(library_dir / "libllama.so.1.2.0"),
                    f"-Wl,-rpath,{library_dir}", "-o", str(executable)]
         subprocess.run(command, check=True, capture_output=True, text=True)
-        payload = "".join(f"{pattern}\n{text}\n" for pattern, text in CASES)
+        payload = "".join(f"{pattern.encode().hex()}\n{text.encode().hex()}\n"
+                          for pattern, text in CASES)
         output = subprocess.run([str(executable)], input=payload, text=True,
                                 capture_output=True, check=True).stdout.splitlines()
     if len(output) != len(CASES) + 2:

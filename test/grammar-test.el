@@ -85,7 +85,7 @@
       (nl-llm-grammar-test--check
        (format "reference lazy pattern %d" count) (= actual (nth 2 row)))
       (setq count (1+ count))))
-  (nl-llm-grammar-test--check "reference lazy pattern fixture count" (= count 5)))
+  (nl-llm-grammar-test--check "reference lazy pattern fixture count" (= count 6)))
 
 (let* ((grammar (nl-llm-grammar-parse "root ::= <[3,5-7]>\n"))
        (initial (nl-llm-grammar-start grammar))

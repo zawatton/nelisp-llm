@@ -5,10 +5,20 @@
 #include <regex>
 #include <string>
 
+static std::string decode_hex(const std::string & encoded) {
+    std::string result;
+    for (size_t index = 0; index + 1 < encoded.size(); index += 2) {
+        result.push_back(static_cast<char>(std::stoi(encoded.substr(index, 2), nullptr, 16)));
+    }
+    return result;
+}
+
 int main() {
-    std::string pattern;
-    std::string input;
-    while (std::getline(std::cin, pattern) && std::getline(std::cin, input)) {
+    std::string pattern_hex;
+    std::string input_hex;
+    while (std::getline(std::cin, pattern_hex) && std::getline(std::cin, input_hex)) {
+        const std::string pattern = decode_hex(pattern_hex);
+        const std::string input = decode_hex(input_hex);
         llama_grammar_trigger_pattern trigger{pattern, std::regex(pattern)};
         const size_t start = trigger.find(input);
         if (start == std::string::npos) {
