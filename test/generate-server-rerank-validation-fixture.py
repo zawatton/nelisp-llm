@@ -45,6 +45,12 @@ cases = [
     ("top-n-int32-wrap-zero", {"query": "q", "documents": ["d1", "d2"], "top_n": 4294967296}),
     ("top-n-negative-wrap-positive", {"query": "q", "documents": ["d1", "d2"], "top_n": -2147483649}),
     ("top-n-negative-wrap-zero", {"query": "q", "documents": ["d1", "d2"], "top_n": -4294967296}),
+    ("top-n-int64-max-wrap-negative", {"query": "q", "documents": ["d1", "d2"], "top_n": 9223372036854775807}),
+    ("top-n-uint64-start-wrap-zero", {"query": "q", "documents": ["d1", "d2"], "top_n": 9223372036854775808}),
+    ("top-n-uint64-max-wrap-negative", {"query": "q", "documents": ["d1", "d2"], "top_n": 18446744073709551615}),
+    ("top-n-uint64-overflow-float", {"query": "q", "documents": ["d1", "d2"], "top_n": 18446744073709551616}),
+    ("top-n-int64-min-wrap-zero", {"query": "q", "documents": ["d1", "d2"], "top_n": -9223372036854775808}),
+    ("top-n-int64-underflow-float", {"query": "q", "documents": ["d1", "d2"], "top_n": -9223372036854775809}),
     ("top-n-float-int32-overflow", {"query": "q", "documents": ["d1", "d2"], "top_n": 2147483648.0}),
     ("top-n-float-max-truncate", {"query": "q", "documents": ["d1", "d2"], "top_n": 2147483647.9}),
     ("top-n-float-negative-overflow", {"query": "q", "documents": ["d1", "d2"], "top_n": -2147483649.0}),
@@ -112,6 +118,8 @@ for seed in seeds:
         top_n = rng.choice(["omitted", None, -1, -0.5, 0, 1, 2, 4,
                             1.5, 2.5, True, False, "2", [], {},
                             2147483648, 4294967296, -2147483649,
+                            9223372036854775808, 18446744073709551615,
+                            18446744073709551616, -9223372036854775809,
                             1e20, -1e20])
         if top_n != "omitted":
             body["top_n"] = top_n
@@ -151,6 +159,8 @@ for seed in seeds:
         top_n = rng.choice(["omitted", None, -1, 0, 1, 2, 4, 7,
                             1.5, 2.5, True, False, "2", [], {},
                             2147483648, 4294967296, -2147483649,
+                            9223372036854775808, 18446744073709551615,
+                            18446744073709551616, -9223372036854775809,
                             1e20, -1e20])
         if top_n != "omitted":
             body["top_n"] = top_n
@@ -173,6 +183,8 @@ def normalized_top_n(body):
     if isinstance(value, bool):
         return int(value)
     if isinstance(value, int):
+        if not -9223372036854775808 <= value <= 18446744073709551615:
+            return -2147483648
         wrapped = value & 0xffffffff
         return wrapped - 0x100000000 if wrapped >= 0x80000000 else wrapped
     if isinstance(value, float):
