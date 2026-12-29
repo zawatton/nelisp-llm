@@ -495,8 +495,8 @@
         (push (substring text start i) out)))
     (nreverse out)))
 
-(defun nl-llm-vocab--gpt2-chunks (text &optional no-contractions bailing seed)
-  "Split TEXT with GPT-2 rules; BAILING and SEED select source variants."
+(defun nl-llm-vocab--gpt2-chunks (text &optional no-contractions bailing seed minicpm)
+  "Split TEXT with GPT-2 rules; extra flags select source tokenizer variants."
   (let ((i 0) (n (length text)) out)
     (while (< i n)
       (let* ((start i) (c (aref text i))
@@ -508,7 +508,7 @@
                                   (<= (length suffix) (length rest))
                                   (equal suffix
                                          (let ((prefix (substring rest 0 (length suffix))))
-                                           (if (or bailing seed)
+                                           (if (or bailing seed minicpm)
                                                (downcase prefix) prefix))))
                          (setq found suffix)))
                      found))))
@@ -516,7 +516,10 @@
             (progn
               (setq i (+ i 1 (length contraction)))
               (push (substring text start i) out))
-          (let* ((space-prefix (and (= c ?\s) (< (1+ i) n)))
+          (let* ((space-prefix (and (= c ?\s) (< (1+ i) n)
+                                    (not (and minicpm
+                                              (nl-llm-unicode-digit-p
+                                               (aref text (1+ i)))))))
                  (base (if space-prefix (aref text (1+ i)) c))
                  (kind (cond ((nl-llm-unicode-letter-p base) 1)
                              ((nl-llm-unicode-digit-p base) 2)
@@ -527,16 +530,17 @@
                 (let ((j i) (newline-end nil))
                   (while (and (< j n) (nl-llm-unicode-space-p (aref text j)))
                     (setq j (1+ j)))
-                  (when (or bailing seed)
+                  (when (or bailing seed minicpm)
                     (let ((k j))
                       (while (and (> k i)
                                   (not (memq (aref text (1- k)) '(?\r ?\n))))
                         (setq k (1- k)))
                       (when (> k i) (setq newline-end k))))
                   (setq i (or newline-end
-                              (if (and (< j n) (> (- j i) 1)) (1- j) j))))
+                              (if (and (< j n) (> (- j i) 1)) (1- j) j)))
+                  (push (substring text start i) out))
               (setq i (1+ i))
-              (while (and (not (and (or bailing seed) (= kind 2))) (< i n)
+              (while (and (not (and (or bailing seed) (not minicpm) (= kind 2))) (< i n)
                           (pcase kind
                             (1 (nl-llm-unicode-letter-p (aref text i)))
                             (2 (nl-llm-unicode-digit-p (aref text i)))
@@ -544,11 +548,19 @@
                                         (nl-llm-unicode-letter-p (aref text i))
                                         (nl-llm-unicode-digit-p (aref text i)))))))
                 (setq i (1+ i)))
-              (when (and bailing (= kind 4))
+              (when (and (or bailing minicpm) (= kind 4))
                 (while (and (< i n) (or (= (aref text i) ?\r)
                                         (= (aref text i) ?\n)))
-                  (setq i (1+ i)))))
-            (push (substring text start i) out)))))
+                  (setq i (1+ i))))
+              (if (and minicpm (= kind 2))
+                  (let ((end i))
+                    (setq i start)
+                    (while (< i end)
+                      (let ((next (min end (+ i 3))))
+                        (push (substring text i next) out)
+                        (setq i next)))
+                    (setq i end))
+                (push (substring text start i) out)))))))
     (nreverse out)))
 
 (defun nl-llm-vocab--num1-chunks (text &optional split-newlines max-digits)
@@ -1688,6 +1700,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
                (nl-llm-vocab--tekken-chunks text t t))
               ((member (nl-llm-vocab-pre v) '("tiny_aya" "cohere2moe"))
                (nl-llm-vocab--tekken-chunks text t t t))
+              ((equal (nl-llm-vocab-pre v) "minicpm5")
+               (nl-llm-vocab--gpt2-chunks text nil nil nil t))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
