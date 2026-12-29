@@ -947,6 +947,9 @@
                   (setq j (1+ j))))
               (setq matched t))))
         (unless matched
+          (when (and spark (memq c '(?\r ?\n)))
+            (setq j (1+ i) matched t)))
+        (unless matched
           (when (nl-llm-unicode-space-p c)
             (let ((end (1+ i)) line-end)
               (while (and (< end n) (nl-llm-unicode-space-p (aref text end)))

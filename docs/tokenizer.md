@@ -65,11 +65,9 @@ plain GPT-2 callback passes for Trillion and Granite Docling. The Qwen2
 callback also passes for StableLM2, Hunyuan, Solar Open, and Grok 2.
 Jais-2 passes its 127 generated rows through the llama3 chunk path.
 `spark2_5` has code for
-its additional single-digit pass; both runtimes currently differ on these
-seven reference-generated whitespace-heavy rows: `random-00b13726-0049`,
-`random-00c0ffee-0050`, `random-0a11ce55-0012`,
-`random-4e454c495350-0000`, `random-5eed1234-0051`,
-`random-7f00c0de-0015`, and `random-deadbeef-0054`.
+its additional single-digit and CR/LF callbacks; both runtimes still differ
+on three reference-generated whitespace rows: `random-00c0ffee-0050`,
+`random-5eed1234-0051`, and `random-deadbeef-0054`.
 The 63-row edge table below is the GPT-2 reference table; it
 does not claim coverage of every pre-type.
 
@@ -125,8 +123,8 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest full tokenizer run measured 7.509 seconds in GNU Emacs 31.1 and
-13.845 seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2
+The latest full tokenizer run measured 8.947 seconds in GNU Emacs 31.1 and
+12.427 seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2
 vocabulary. Both exceed the few-second target and need further optimization.
 The 14 checked-in tokenizer fixtures total 298,954 bytes. Vocabularies beyond
 the 19 shipped GGUF files and pretokenizer types without a corresponding
@@ -167,8 +165,8 @@ executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-ne
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
 setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
 300 KB task limit. The latest full test includes 3,977 model cases after the
-temporary pre-tokenizer alias probe is generated; 3,970 match in each runtime,
-with seven `spark2_5` mismatches.
+temporary pre-tokenizer alias probe is generated; 3,974 match in each runtime,
+with three `spark2_5` mismatches.
 
 ## NeLisp notes
 
