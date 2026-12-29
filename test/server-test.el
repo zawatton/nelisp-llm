@@ -904,6 +904,27 @@
     (should (equal (nl-llm-server-test--canonical-json (cadr route))
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
 
+(ert-deftest nl-llm-server-reference-no-idle-slot-fixture ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-slots-no-slot.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend
+          (plist-put (nl-llm-server-test-backend)
+                     :slot-list
+                     (lambda ()
+                       (vector (list :id 0 :n_ctx 128 :speculative nil
+                                     :is_processing t)))))
+         (nl-llm-server-api-key "fixture-key")
+         (route (nl-llm-server--route (plist-get fixture :method)
+                                      (plist-get fixture :path) nil
+                                      '(("Authorization" . "Bearer fixture-key")))))
+    (should (= (car route) (plist-get fixture :status)))
+    (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                   (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
+
 (ert-deftest nl-llm-server-reference-props-update-disabled-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-props-update-disabled.json"
                                          nl-llm-server-test--directory))

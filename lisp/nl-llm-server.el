@@ -288,6 +288,12 @@ This exercises the save file protocol without pretending to contain KV data."
                             :prompt-ms 0.0 :predicted-ms 0.0)))
         :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
         :slot-action #'nl-llm-server-test--slot-action
+        :slot-list
+        (lambda ()
+          (vconcat
+           (cl-loop for id below 4
+                    collect (list :id id :n_ctx 128 :speculative nil
+                                  :is_processing nil))))
         :lora-get (lambda () lora-adapters)
         :lora-set (lambda (_entries) (list :success t))
         :props (and props (lambda () props)))))
@@ -2064,13 +2070,24 @@ This exercises the save file protocol without pretending to contain KV data."
                             501 "not_supported_error")) nil)))))
      ((and (equal method "GET") (equal path "/slots"))
       (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
+             (slot-list (plist-get nl-llm-server-backend :slot-list))
              (n-slots (or (plist-get info :n-slots) 1))
-             (n-ctx (or (plist-get info :n_ctx) 0)))
-        (list 200
-              (vconcat (cl-loop for id below n-slots
-                                collect (list :id id :n_ctx n-ctx
-                                              :speculative nil :is_processing nil)))
-              nil)))
+             (n-ctx (or (plist-get info :n_ctx) 0))
+             (slots (if slot-list
+                        (funcall slot-list)
+                      (vconcat (cl-loop for id below n-slots
+                                        collect (list :id id :n_ctx n-ctx
+                                                      :speculative nil
+                                                      :is_processing nil)))))
+             (fail-if-busy (nl-llm-server--query-value query "fail_on_no_slot")))
+        (if (and fail-if-busy
+                 (= 0 (cl-count-if (lambda (slot)
+                                     (not (nl-llm-server--json-true-p
+                                           (plist-get slot :is_processing))))
+                                   (append slots nil))))
+            (list 503 (cdr (nl-llm-server--error
+                            503 "no slot available" 503 "unavailable_error")) nil)
+          (list 200 slots nil))))
      ((equal path "/slots") (list 200 [] nil))
      ((and (equal path "/lora-adapters") (equal method "POST"))
       (let ((set-adapters (plist-get nl-llm-server-backend :lora-set)))

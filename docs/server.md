@@ -174,10 +174,12 @@ output text item, usage, and incomplete reason from backend generation. Its
 reference fixture test checks the item/content shape and output token count;
 IDs, timestamp, input token count, and generated text remain backend-specific.
 `GET /slots`
-matches the reference idle response for the test backend. POST slot actions
-return the exact b13726 501 error when no slot save path is
-configured. Enabled save/restore/erase, busy-state reporting, and slot queue
-behavior remain unimplemented.
+matches the reference idle response for the test backend. The
+`fail_on_no_slot` query returns the reference 503 object when every backend
+slot is busy; a reference fixture holds a generation open to capture that
+case. Backends can provide `:slot-list` for live slot state. POST slot actions
+return the exact b13726 501 error when no slot save path is configured.
+Enabled save/restore/erase and a live slot queue remain unimplemented.
 There is no queue, client-disconnect
 cancellation, timeout policy, unix socket, or router/preset management. The
 `/v1/messages` non-streaming route now renders the input, calls the injected
@@ -333,10 +335,11 @@ cases above.
   generation and reattaching before generation completes.
 - Match OpenAI and Anthropic SSE byte-for-byte, stop sequences, `n`, logprobs,
   and model-derived usage/timings.
-- Implement real KV cache serialization in the model backend's `:slot-action`
-  callback. The deterministic callback covers empty slots; query parsing, slot
-  ID checks, action checks, and safe filename checks match b13726. Missing,
-  null, and non-string filenames return their exact reference errors.
+- Implement real KV cache serialization and live queue state in the model
+  backend's slot callbacks. The deterministic callback covers empty slots and
+  static status; query parsing, `fail_on_no_slot`, slot ID checks, action
+  checks, and safe filename checks match b13726. Missing, null, and non-string
+  filenames return their exact reference errors.
 - Connect `:lora-get` and `:lora-set` to loaded adapter metadata, global scale
   changes, and KV cache clearing. Implement router presets and load/unload.
 - Connect the metrics backend to actual KV cache, slot load, and disk-cache
