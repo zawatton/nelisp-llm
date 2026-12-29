@@ -189,6 +189,45 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                             " " (nl-llm-schema--more-digits (1- length) less))
                   "")))))))
 
+(defun nl-llm-schema--not-strings (strings rules)
+  "Return the reference grammar for a string not in STRINGS.
+Add the required `char' production to RULES."
+  (let ((root (vector nil nil)))
+    (dolist (string strings)
+      (let ((node root))
+        (dolist (character (string-to-list string))
+          (let ((child (cdr (assq character (aref node 1)))))
+            (unless child
+              (setq child (vector nil nil))
+              (aset node 1 (cons (cons character child) (aref node 1))))
+            (setq node child)))
+        (aset node 0 t)))
+    (let ((char-rule (nl-llm-schema--add-primitive rules "char")))
+      (cl-labels
+          ((class-char (character)
+             (if (memq character '(?\" ?\\ ?\] ?-))
+                 (concat "\\" (char-to-string character))
+               (char-to-string character)))
+           (walk (node)
+             (let* ((children (sort (copy-sequence (aref node 1))
+                                    (lambda (left right) (< (car left) (car right)))))
+                    (parts nil)
+                    (rejects (apply #'concat
+                                    (mapcar (lambda (pair) (class-char (car pair)))
+                                            children))))
+               (dolist (pair children)
+                 (let ((character (car pair)) (child (cdr pair)))
+                   (push (concat "[" (class-char character) "] "
+                                 (if (aref child 1)
+                                     (concat "(" (walk child) ")")
+                                   (concat char-rule "+"))) parts)))
+               (when children
+                 (push (concat "[^\"" rejects "] " char-rule "*") parts))
+               (mapconcat #'identity (nreverse parts) " | "))))
+        (let ((body (walk root)))
+          (concat "[\"] ( " body " )"
+                  (if (aref root 0) "" "?") " [\"]"))))))
+
 (defconst nl-llm-schema--space-rule
   "| \" \" | \"\\n\"{1,2} [ \\t]{0,20}"
   "JSON whitespace production from llama.cpp b13726.")
@@ -456,8 +495,14 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (required (nl-llm-schema--get schema "required"))
              (required (mapcar (lambda (key)
                                  (if (symbolp key) (symbol-name key) key)) required))
-             (optional-one (and (null required) (= (length properties) 1)))
-             (optional-many (> (length properties) (length required)))
+             (additional-present (and (listp schema)
+                                      (assoc-string "additionalProperties" schema)))
+             (additional (nl-llm-schema--get schema "additionalProperties"))
+             (additional-p (and additional-present (not (eq additional :false))))
+             (optional-one (and (null required) (= (length properties) 1)
+                                (not additional-p)))
+             (optional-many (> (+ (length properties) (if additional-p 1 0))
+                               (length required)))
              (names nil) (required-rules nil))
         (dolist (property properties)
           (let* ((key (if (symbolp (car property))
@@ -483,6 +528,32 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
               (push key-rule names))))
         (setq names (nreverse names)
               required-rules (nreverse required-rules))
+        (when additional-p
+          (let ((value-rule
+                 (if (and (listp additional) (consp (car-safe additional)))
+                     (let ((additional-type
+                            (nl-llm-schema--get additional "type")))
+                       (if (member additional-type
+                                   '("string" "boolean" "number" "integer" "null"))
+                           (progn
+                             (nl-llm-schema--visit additional additional-type rules)
+                             additional-type)
+                         (nl-llm-schema--visit additional "additional-value" rules)
+                         "additional-value"))
+                   (nl-llm-schema--add-primitive rules "value"))))
+            (if (or names required-rules)
+                (nl-llm-schema--add-rule
+                 rules "additional-k"
+                 (nl-llm-schema--not-strings
+                  (mapcar (lambda (rule)
+                            (substring rule 0 (string-match "-kv\\'" rule)))
+                          (append required-rules names)) rules))
+              (nl-llm-schema--add-primitive rules "string"))
+            (nl-llm-schema--add-rule
+             rules "additional-kv"
+             (concat (if (or names required-rules) "additional-k" "string")
+                     " \":\" space " value-rule))
+            (setq names (append names '("additional-kv")))))
         (unless (or (= (+ (length names) (length required-rules))
                        (length properties))
                     optional-one optional-many)
@@ -504,14 +575,18 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                              (next-rest (add-rest (cdr tail))))
                         (nl-llm-schema--add-rule
                          rules rest
-                         (concat "( \",\" space " next " )?"
+                         (concat (if (equal next "additional-kv")
+                                     (concat "( \",\" space " next " )*")
+                                   (concat "( \",\" space " next " )?"))
                                  (if next-rest (concat " " next-rest) "")))
                         rest))))
                (let ((tail names))
                  (while tail
-                   (push (concat (car tail)
-                                 (if (cdr tail)
-                                     (concat " " (add-rest tail)) "")) suffixes)
+                   (push (if (equal (car tail) "additional-kv")
+                             "additional-kv ( \",\" space additional-kv )*"
+                           (concat (car tail)
+                                   (if (cdr tail)
+                                       (concat " " (add-rest tail)) ""))) suffixes)
                    (setq tail (cdr tail)))))
              (concat "\"{\" space "
                      (if required-rules
