@@ -33,6 +33,8 @@ def cases():
             output.append((f'E{number:02d}', label, grammar, text))
     output.append(('E61', 'invalid-repeat', 'root ::= "a"{,}\n', 'a'))
     output.append(('E62', 'invalid-range', 'root ::= <[9-5]>\n', ''))
+    long_alternation = 'root ::= ' + ' | '.join(['leaf'] * 520) + '\nleaf ::= "x"\n'
+    output.append(('E63', 'long duplicate references', long_alternation, 'x'))
     return output
 
 
@@ -75,7 +77,7 @@ def write_table(path, rows):
     hand = [row for row in rows if row[0].startswith('E')]
     content = [
         '## Reference edge-case comparison', '',
-        'The following 62 hand-selected inputs come from the b13726 grammar',
+        f'The following {len(hand)} hand-selected inputs come from the b13726 grammar',
         'parser and matcher test forms. Expected values were emitted by the',
         'compiled b13726 reference library; Lisp values are checked by the',
         'generated-fixture test. `P/A/D` mean parse, accepts the candidate as',

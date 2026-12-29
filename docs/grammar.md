@@ -87,7 +87,7 @@ warnings on Emacs 31.1.
 
 ## Reference edge-case comparison
 
-The following 62 hand-selected inputs come from the b13726 grammar
+The following 63 hand-selected inputs come from the b13726 grammar
 parser and matcher test forms. Expected values were emitted by the
 compiled b13726 reference library; Lisp values are checked by the
 generated-fixture test. `P/A/D` mean parse, accepts the candidate as
@@ -157,3 +157,4 @@ a viable prefix, and is complete. Values are `1` or `0`.
 | E60 | unicode | `\u65e5\U0001f642\nX` | 1/0/0 | 1/0/0 |
 | E61 | invalid-repeat | `a` | 0/0/0 | 0/0/0 |
 | E62 | invalid-range | `ε` | 0/0/0 | 0/0/0 |
+| E63 | long duplicate references | `x` | 1/1/1 | 1/1/1 |

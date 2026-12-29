@@ -490,12 +490,8 @@ ROOT selects the start rule and defaults to `root'."
 
 (defun nl-llm-grammar--advance (grammar stack)
   "Expand references at the top of STACK and return terminal stacks."
-  (let ((todo (list stack)) (seen (make-hash-table :test 'equal)) result
-        (steps 0))
+  (let ((todo (list stack)) (seen (make-hash-table :test 'equal)) result)
     (while todo
-      (setq steps (1+ steps))
-      (when (> steps 512)
-        (error "Grammar expansion exceeded stack limit"))
       (let* ((candidate (pop todo))
              (key candidate))
         (unless (gethash key seen)
@@ -987,9 +983,7 @@ Signal an error for malformed UTF-8."
                    (nl-llm-grammar--stack-accepts-char grammar stack char))
             (unless (gethash candidate seen)
               (puthash candidate t seen)
-              (push candidate next)
-              (when (> (length next) 65536)
-                (error "Grammar state expansion exceeded stack limit")))))
+              (push candidate next))))
         (unless next (error "Piece is not accepted by grammar"))
         (setq stacks (nreverse next))))
     (nl-llm-grammar--make-state
