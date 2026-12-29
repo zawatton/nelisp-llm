@@ -124,7 +124,7 @@
       (unless (equal (gguf-lora-test-file-bytes reference)
                      (gguf-lora-test-file-bytes output))
         (error "Phi-3 attention LoRA output differs: %s" output-type))))
-  (dolist (projection '("q" "k" "v" "o"))
+  (dolist (projection '("q" "k" "v" "o" "fc1" "fc2"))
     (dolist (output-type '(f32 f16 bf16 q8_0))
       (let* ((adapter (expand-file-name (concat "lora-phi2-" projection) root))
              (base (expand-file-name "base-phi2" root))

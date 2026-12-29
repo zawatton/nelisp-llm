@@ -1126,7 +1126,7 @@ supplies model config."
              (projection-match (and (not embedding)
                                     (not norm-match)
                                     (string-match
-                                     "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.\\(self_attn\\|mlp\\)\\.\\(q\\|k\\|v\\|o\\|gate\\|up\\|down\\)_proj\\.lora_\\([AB]\\)\\.weight\\'"
+                                     "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.\\(self_attn\\|mlp\\)\\.\\(q\\|k\\|v\\|o\\|gate\\|up\\|down\\|fc1\\|fc2\\)\\(?:_proj\\)?\\.lora_\\([AB]\\)\\.weight\\'"
                                      name)))
              (block (and (or projection-match norm-match)
                          (match-string 1 name)))
@@ -1144,7 +1144,9 @@ supplies model config."
                        (if (equal section "mlp")
                            (cdr (assoc projection '(("gate" . "ffn_gate")
                                                     ("up" . "ffn_up")
-                                                    ("down" . "ffn_down"))))
+                                                    ("down" . "ffn_down")
+                                                    ("fc1" . "ffn_up")
+                                                    ("fc2" . "ffn_down"))))
                          (if (equal projection "o") "attn_output" (concat "attn_" projection))))))
              (destination (concat (if embedding "" (concat "blk." block ".")) target ".weight"
                                   (if which (concat ".lora_" which) "")))
