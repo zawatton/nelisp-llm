@@ -18,7 +18,7 @@ program's output bytes rather than the terminal display.
 | --- | --- | --- |
 | Literal text and whitespace | Implemented | Empty and adjacent segments, explicit trim markers, comment delimiters, and default comment/block trimming match reference cases |
 | Expressions and operators | Partial | Variables, paths, indexes, literals (including uppercase Python spellings), arithmetic, membership, boolean operators, conditional expressions, slices, and comparisons have reference cases; complete parser and malformed-expression parity remains open |
-| Statements and control flow | Partial | `if`/`elif`/`else`, `for`/`else`, unpacking, filters, assignments, block `set`, macros, namespaces, and loop metadata are implemented; loop depth/cycle helpers, macro caller blocks, and malformed statement parity remain open |
+| Statements and control flow | Partial | `if`/`elif`/`else`, `for`/`else`, unpacking, filters, assignments, block `set`, macros, namespaces, loop metadata, caller blocks with caller arguments, and saved caller closures have reference fixtures; malformed statements and remaining caller argument/error combinations remain open |
 | Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; remaining option combinations and error behavior in b13726 `common/jinja/value.cpp` need broad differential coverage |
 | Chat API and built-in templates | Partial | Message plist/alist forms, tools, kwargs, BOS/EOS, thinking, prefill, continuation, and generation prompts are tested; all 54 built-in names match, but the required multi-shape render sweep is not complete |
 | Model template default rendering | Implemented for measured input | All 89 compile; 83 render successfully for the default two-message input and match b13726 byte for byte; six templates produce the same required-input exceptions in both engines |
@@ -38,6 +38,8 @@ behavior, and `dictsort` is available as both a mapping method and a filter.
 Macro calls now keep keyword arguments distinct from positional mapping values,
 including `*` and `**` expansions. Macros share the active template context,
 so assignments made after a macro declaration remain visible inside the macro.
+`call` blocks bind their caller closure into macros and preserve that closure
+when it is saved in a namespace and invoked after the enclosing macro returns.
 Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.

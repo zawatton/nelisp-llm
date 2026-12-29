@@ -601,7 +601,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 
 (defun nl-llm-jinja--tag-name (tag)
   "Return the statement name at the beginning of TAG."
-  (car (split-string tag "[[:space:]]+" t)))
+  (if (string-match "\\`[[:alpha:]_]+" tag)
+      (match-string 0 tag)
+    (car (split-string tag "[[:space:]]+" t))))
 
 (defun nl-llm-jinja--find-template-close (template start delimiter)
   "Find DELIMITER in TEMPLATE from START, skipping quoted occurrences."
@@ -744,6 +746,30 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                 (error "Jinja generation block has no endgeneration"))
               (setq nodes (append (reverse (car body-result)) nodes)
                     index (1+ (nth 1 body-result)))))
+           ((equal tag "call")
+            (let* ((header (string-trim (substring (cdr token) (length "call"))))
+                   (caller-parameters nil)
+                   (callee-source header))
+              (when (string-match
+                     "\\`(\\([^)]*\\))[[:space:]]+\\(.*\\)\\'" header)
+                (setq caller-parameters
+                      (if (string-empty-p (string-trim (match-string 1 header)))
+                          nil
+                        (mapcar #'string-trim
+                                (nl-llm-jinja--split-arguments
+                                 (match-string 1 header))))
+                      callee-source (match-string 2 header)))
+              (let* ((callee (nl-llm-jinja--expression callee-source))
+                     (body-result (nl-llm-jinja--parse-sequence
+                                   tokens (1+ index) '("endcall"))))
+                (unless (and (eq (car-safe callee) 'call)
+                             (stringp (cadr callee)))
+                  (error "Jinja call statement requires a macro call"))
+                (unless (equal (nth 2 body-result) "endcall")
+                  (error "Jinja call block has no endcall"))
+                (push (list 'call-block (cadr callee) (nth 2 callee)
+                            caller-parameters (car body-result)) nodes)
+                (setq index (1+ (nth 1 body-result))))))
            ((member tag '("break" "continue"))
             (push (list (intern tag)) nodes)
             (setq index (1+ index)))
@@ -1542,8 +1568,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                  (nconc result (list (nl-llm-jinja--eval argument vars)))))))
     result))
 
-(defun nl-llm-jinja--apply-macro (macro arguments)
-  "Apply compiled MACRO to evaluated ARGUMENTS and return its output."
+(defun nl-llm-jinja--apply-macro (macro arguments &optional caller)
+  "Apply compiled MACRO to evaluated ARGUMENTS and return its output.
+When CALLER is non-nil, bind it as the macro's caller function."
   (let* ((params (nth 1 macro))
          (body (nth 2 macro))
          (captured (nth 3 macro))
@@ -1562,6 +1589,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                    (copy-hash-table captured)
                  captured))
          (index 0))
+    (when caller
+      (setq vars (nl-llm-jinja--bind vars "caller" caller)))
     (dolist (parameter params)
       (let* ((name (car parameter))
              (keyword (assoc-string name keywords))
@@ -1577,6 +1606,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (when (or (< index (length positionals))
               (> (length keywords) (length params)))
       (error "Jinja macro received too many arguments"))
+    (nl-llm-jinja--render-nodes body vars)))
+
+(defun nl-llm-jinja--apply-caller (caller arguments)
+  "Render CALLER's block with evaluated positional ARGUMENTS."
+  (let* ((parameters (nth 1 caller))
+         (body (nth 2 caller))
+         (captured (nth 3 caller))
+         (vars (if (hash-table-p captured)
+                   (copy-hash-table captured)
+                 captured)))
+    (unless (= (length parameters) (length arguments))
+      (error "Jinja caller received the wrong number of arguments"))
+    (cl-loop for name in parameters for value in arguments do
+             (setq vars (nl-llm-jinja--bind vars name value)))
     (nl-llm-jinja--render-nodes body vars)))
 
 (defun nl-llm-jinja--eval-macro-arguments (arguments vars)
@@ -1686,10 +1729,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                        (nth index value))) indices)))))))
     ('call
      (let ((callee (nl-llm-jinja--lookup (cadr expression) vars)))
-       (if (and (consp callee) (eq (car callee) 'nl-llm-jinja-macro))
-           (nl-llm-jinja--apply-macro
-            callee (nl-llm-jinja--eval-macro-arguments
-                    (nth 2 expression) vars))
+       (if (and (consp callee)
+                (memq (car callee)
+                      '(nl-llm-jinja-macro nl-llm-jinja-caller)))
+           (if (eq (car callee) 'nl-llm-jinja-macro)
+               (nl-llm-jinja--apply-macro
+                callee (nl-llm-jinja--eval-macro-arguments
+                        (nth 2 expression) vars))
+             (nl-llm-jinja--apply-caller
+              callee (nl-llm-jinja--eval-call-arguments
+                      (nth 2 expression) vars)))
          (let ((arguments (nl-llm-jinja--eval-call-arguments
                            (nth 2 expression) vars)))
           (pcase (cadr expression)
@@ -1736,7 +1785,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            (cond
             ((or (hash-table-p value)
                  (and (consp value) (consp (car value))))
-             (nl-llm-jinja--mapping-method value name arguments))
+             (let ((member (nl-llm-jinja--member value name)))
+               (if (and (consp member)
+                        (eq (car member) 'nl-llm-jinja-caller))
+                   (nl-llm-jinja--apply-caller member arguments)
+                 (nl-llm-jinja--mapping-method value name arguments))))
             ((or (vectorp value) (listp value))
              (pcase name
                ((or "append" "pop")
@@ -2179,6 +2232,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                vars (nth 1 node)
                (list 'nl-llm-jinja-macro (nth 2 node) (nth 3 node) vars)))
         "")
+       ('call-block
+        (let ((macro (nl-llm-jinja--lookup (nth 1 node) vars))
+              (caller (list 'nl-llm-jinja-caller
+                            (nth 3 node) (nth 4 node) vars)))
+          (unless (and (consp macro)
+                       (eq (car macro) 'nl-llm-jinja-macro))
+            (error "Jinja call target is not a macro: %s" (nth 1 node)))
+          (nl-llm-jinja--apply-macro
+           macro (nl-llm-jinja--eval-macro-arguments (nth 2 node) vars)
+           caller)))
        ('break
         (unless (> nl-llm-jinja--loop-depth 0)
           (error "Jinja break outside loop"))
