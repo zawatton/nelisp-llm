@@ -6,6 +6,7 @@
 
 (require 'cl-lib)
 (require 'subr-x)
+(require 'json)
 
 (cl-defstruct (nl-llm-gguf (:constructor nl-llm-gguf--make))
   file size version alignment metadata metadata-types metadata-raw metadata-order
@@ -13,6 +14,112 @@
 
 (cl-defstruct (nl-llm-gguf-override (:constructor nl-llm-gguf-override--make))
   key type value)
+
+(cl-defstruct (nl-llm-gguf-safetensors (:constructor nl-llm-gguf-safetensors--make))
+  file data-start tensors metadata)
+
+(cl-defstruct (nl-llm-gguf-safetensors-index (:constructor nl-llm-gguf-safetensors-index--make))
+  directory weight-map shards)
+
+(defun nl-llm-gguf-safetensors-open (file)
+  "Open safetensors FILE and validate its JSON header and data ranges."
+  (let* ((size (file-attribute-size (file-attributes file)))
+         (header-size (nl-llm-gguf--uint file 0 8)))
+    (when (or (< size 8) (> header-size (- size 8)) (> header-size (* 100 1024 1024)))
+      (error "nl-llm-gguf: invalid safetensors header length"))
+    (let* ((header (json-parse-string
+                    (decode-coding-string
+                     (nl-llm-gguf--read file 8 header-size) 'utf-8 t)
+                    :object-type 'hash-table :array-type 'list))
+           (data-start (+ 8 header-size))
+           (data-size (- size data-start))
+           (tensors (make-hash-table :test 'equal))
+           (metadata (gethash "__metadata__" header))
+           (ranges nil))
+      (maphash
+       (lambda (name entry)
+         (unless (equal name "__metadata__")
+           (let* ((dtype (gethash "dtype" entry))
+                  (shape (gethash "shape" entry))
+                  (offsets (gethash "data_offsets" entry)))
+             (unless (and (stringp dtype) (listp shape) (= (length offsets) 2)
+                          (cl-every (lambda (dimension) (and (integerp dimension) (>= dimension 0))) shape)
+                          (cl-every (lambda (offset) (and (integerp offset) (>= offset 0))) offsets))
+               (error "nl-llm-gguf: invalid safetensors descriptor %s" name))
+             (let ((start (car offsets)) (end (cadr offsets)))
+               (unless (and (<= start end) (<= end data-size))
+                 (error "nl-llm-gguf: safetensors range outside data for %s" name))
+               (push (cons start end) ranges)
+               (puthash name (list :dtype dtype :shape (vconcat shape)
+                                   :offset start :bytes (- end start) :file file
+                                   :data-start data-start) tensors)))))
+       header)
+      (setq ranges (sort ranges (lambda (a b) (< (car a) (car b)))))
+      (let ((previous 0))
+        (dolist (range ranges)
+          (when (< (car range) previous)
+            (error "nl-llm-gguf: overlapping safetensors ranges"))
+          (setq previous (cdr range))))
+      (nl-llm-gguf-safetensors--make :file file :data-start data-start
+                                      :tensors tensors :metadata metadata))))
+
+(defun nl-llm-gguf-safetensors-tensor (file name)
+  "Return safetensors descriptor NAME from opened FILE object."
+  (gethash name (nl-llm-gguf-safetensors-tensors file)))
+
+(defun nl-llm-gguf-safetensors-keys (file)
+  "Return tensor names from opened safetensors FILE object."
+  (let (keys)
+    (maphash (lambda (key _value) (push key keys)) (nl-llm-gguf-safetensors-tensors file))
+    (nreverse keys)))
+
+(defun nl-llm-gguf-safetensors-string (file name &optional start bytes)
+  "Read BYTES from safetensors tensor NAME beginning at START."
+  (let* ((tensor (or (nl-llm-gguf-safetensors-tensor file name)
+                     (error "nl-llm-gguf: unknown safetensors tensor %s" name)))
+         (start (or start 0))
+         (count (or bytes (- (plist-get tensor :bytes) start))))
+    (unless (and (>= start 0) (>= count 0) (<= (+ start count) (plist-get tensor :bytes)))
+      (error "nl-llm-gguf: safetensors range outside %s" name))
+    (nl-llm-gguf--read (nl-llm-gguf-safetensors-file file)
+                       (+ (plist-get tensor :data-start) (plist-get tensor :offset) start) count)))
+
+(defun nl-llm-gguf-safetensors-index-open (file)
+  "Open Hugging Face safetensors sharded index FILE."
+  (let* ((index (json-parse-string (with-temp-buffer
+                                     (insert-file-contents file)
+                                     (buffer-string))
+                                   :object-type 'hash-table :array-type 'list))
+         (weight-map (gethash "weight_map" index)))
+    (unless (hash-table-p weight-map)
+      (error "nl-llm-gguf: safetensors index has no weight_map"))
+    (nl-llm-gguf-safetensors-index--make
+     :directory (file-name-directory (expand-file-name file))
+     :weight-map weight-map :shards (make-hash-table :test 'equal))))
+
+(defun nl-llm-gguf-safetensors-index-tensor (index name)
+  "Return NAME descriptor from sharded safetensors INDEX, or nil."
+  (let* ((shard (gethash name (nl-llm-gguf-safetensors-index-weight-map index)))
+         (files (nl-llm-gguf-safetensors-index-shards index)))
+    (when shard
+      (let ((file (or (gethash shard files)
+                      (let ((opened (nl-llm-gguf-safetensors-open
+                                     (expand-file-name shard
+                                                       (nl-llm-gguf-safetensors-index-directory index)))))
+                        (puthash shard opened files)
+                        opened))))
+        (nl-llm-gguf-safetensors-tensor file name)))))
+
+(defun nl-llm-gguf-safetensors-index-string (index name &optional start bytes)
+  "Read bytes from tensor NAME through sharded safetensors INDEX."
+  (let* ((tensor (or (nl-llm-gguf-safetensors-index-tensor index name)
+                     (error "nl-llm-gguf: unknown indexed tensor %s" name)))
+         (start (or start 0))
+         (count (or bytes (- (plist-get tensor :bytes) start))))
+    (unless (and (>= start 0) (>= count 0) (<= (+ start count) (plist-get tensor :bytes)))
+      (error "nl-llm-gguf: indexed safetensors range outside %s" name))
+    (nl-llm-gguf--read (plist-get tensor :file)
+                       (+ (plist-get tensor :data-start) (plist-get tensor :offset) start) count)))
 
 (defun nl-llm-gguf--csv-fields (string)
   "Split STRING as common.cpp's quoted CSV row parser does."

@@ -717,4 +717,9 @@ test-gguf-set-metadata: tools/gguf.elc test/fixtures/gguf-metadata.gguf
 test-gguf-new-metadata: tools/gguf.elc lisp/nl-llm-gguf-write.elc
 	python3 test/gguf-new-metadata-test.py
 
-.PHONY: test-gguf-new-metadata test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-new-writer
+test-gguf-safetensors: lisp/nl-llm-gguf.elc
+	python3 test/safetensors-fixture.py
+	$(EMACS) -Q --batch -L lisp -l test/safetensors-test.el
+	$(NELISP) -L lisp --load test/safetensors-test.el
+
+.PHONY: test-gguf-safetensors test-gguf-new-metadata test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-new-writer

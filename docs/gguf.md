@@ -539,3 +539,11 @@ and copies tensors unchanged. A b13726 generated metadata-only model with one
 replacement and one removal matches byte for byte on both runtimes. Chat
 templates and special-token options from `gguf_new_metadata.py` are not covered
 yet.
+
+A safetensors reader now parses the 8-byte little-endian JSON header length,
+metadata, dtype/shape descriptors, and tensor byte ranges, and exposes bounded
+raw range reads. Hugging Face `weight_map` indexes lazily open and cache shard
+files. Tiny two-shard tests pass in Emacs and NeLisp. The environment has no
+`safetensors`, `transformers`, or `sentencepiece` Python modules, so the b13726
+Hugging Face converter cannot currently run for conversion parity fixtures;
+this is an observed dependency limitation, not a converter implementation.
