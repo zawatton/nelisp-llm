@@ -539,6 +539,16 @@ validated and stored by BeamModel.__init__."
      (unless (or (eq softcap :missing) (eq softcap :null))
        (list (list 'add_final_logit_softcapping (float softcap)))))))
 
+(defun nl-llm-convert-beam-filter-tensor-name (name)
+  "Apply b13726 BeamModel, TextModel, and ModelBase filters to NAME."
+  (let ((rewritten
+         (if (string-suffix-p ".self_attn.gate_bias" name)
+             (replace-regexp-in-string
+              (regexp-quote ".self_attn.gate_bias")
+              ".self_attn.gate_proj.bias" name t t)
+           name)))
+    (nl-llm-convert-filter-text-tensor-name rewritten)))
+
 (defun nl-llm-convert--object-get (object key &optional default)
   "Read KEY from JSON OBJECT represented by a hash table or association list."
   (if (hash-table-p object)

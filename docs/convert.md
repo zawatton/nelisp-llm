@@ -89,6 +89,9 @@ lists, including duplicate contents, varied IDs, and both missing-key paths.
 The Beam `set_gguf_parameters` method body matches 1,284 generated cases for
 NoPE scaling constants, sliding attention patterns, dense-prefix metadata,
 expert routing fields, truthy top-k normalization, and optional logit softcap.
+The Beam tensor filter now matches the exact Beam/Text/ModelBase filter chain
+on 2,574 generated names, covering gate-bias rewrites, score-bias renames,
+language-model prefix removal, and multimodal tensor drops.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.
