@@ -288,9 +288,9 @@ non-ASCII input. The option generator marks source handlers that append to a
 vector; repeated `--reverse-prompt` values now accumulate like b13726's
 `antiprompt`, and the CLI adapter applies escape processing to every marker.
 
-Item 2 remains partial. Failing cases are multimodal file commands,
-model-specific reasoning tags beyond `<think>`, session replay formats, and exact tty
-autodetection on NeLisp. `/clear` prints the exact `Chat history cleared.`
+Item 2 remains partial. Open behavior includes model-specific reasoning tags
+beyond `<think>`, session replay formats, and exact tty autodetection on
+NeLisp. Media encoding remains a backend hook. `/clear` prints the exact `Chat history cleared.`
 message; `/quit` and `/help` fall through as prompt text, like the reference.
 Reverse-prompt detection now stops the backend token
 callback as soon as the marker completes, including markers spanning token
@@ -315,6 +315,10 @@ seeds on Emacs and NeLisp in about five seconds total on this runner; both
 reported zero mismatches. A 101-file fixture
 confirms the command stages exactly 100 files and writes the reference cap
 warning as its final message.
+Session output logs now also record successful `/read`, `/glob`, `/image`,
+`/audio`, and `/video` additions using the reference `User: Added ...` lines.
+Tests check those log records and use fake media encoder hooks, so actual model
+and image/audio/video encoders remain backend responsibilities.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
 single-turn plain text, positional/file prompts, conversation mode switches,

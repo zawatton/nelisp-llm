@@ -124,6 +124,13 @@ DeepSeek legacy chat format. Multiple complete reasoning blocks are joined."
         t)
     (file-error nil)))
 
+(defun nl-llm-cli--append-session-log (session text)
+  "Append TEXT to SESSION's output log when it has one."
+  (let ((path (plist-get (nl-llm-cli-session-options session) :session-log)))
+    (when path
+      (let ((coding-system-for-write 'utf-8-unix))
+        (write-region text nil path t 'silent)))))
+
 (defun nl-llm-cli--walk-files (directory)
   "Return regular files below DIRECTORY without launching a process."
   (let (files)
@@ -336,7 +343,10 @@ READER defaults to `read-string' and is injectable for tests."
    ((string-prefix-p "/read " input)
     (let ((path (string-trim (substring input 6))))
       (if (nl-llm-cli--stage-text-file session path)
-          (funcall writer (format "Loaded text from '%s'" path))
+          (progn
+            (nl-llm-cli--append-session-log
+             session (format "User: Added text file: %s\n" path))
+            (funcall writer (format "Loaded text from '%s'" path)))
         (funcall writer (format "file does not exist or cannot be opened: '%s'" path))))
     t)
    ((or (string-prefix-p "/image " input)
@@ -354,6 +364,8 @@ READER defaults to `read-string' and is injectable for tests."
           (setf (nl-llm-cli-session-pending-media session)
                 (append (nl-llm-cli-session-pending-media session)
                         (list (list :type kind :path path :encoded encoded))))
+          (nl-llm-cli--append-session-log
+           session (format "User: Added media: %s\n" path))
           (funcall writer (format "Loaded media from '%s'" path))))
     t))
    ((string-prefix-p "/glob " input)
@@ -368,7 +380,10 @@ READER defaults to `read-string' and is injectable for tests."
           (let ((relative (file-relative-name path root)))
             (when (nl-llm-cli--glob-match-p match-pattern relative)
               (if (nl-llm-cli--stage-text-file session path)
-                  (funcall writer (format "Loaded text from '%s'" path))
+                  (progn
+                    (nl-llm-cli--append-session-log
+                     session (format "User: Added text file: %s\n" path))
+                    (funcall writer (format "Loaded text from '%s'" path)))
                 (funcall writer
                          (format "file does not exist or cannot be opened: '%s'" path)))
               (setq count (1+ count))

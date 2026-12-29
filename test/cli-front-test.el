@@ -171,14 +171,16 @@
 
 (let* ((backend (nl-llm-cli-front--backend))
        (path (make-temp-file "nl-llm-cli-read-"))
-       (session (nl-llm-cli-session-new backend))
-       messages loaded missing)
+       (log-file (make-temp-file "nl-llm-cli-read-log-"))
+       (session (nl-llm-cli-session-new backend (list :session-log log-file)))
+       messages loaded missing read-log)
   (unwind-protect
       (progn
         (let ((coding-system-for-write 'utf-8-unix))
           (write-region "read content" nil path nil 'silent))
         (nl-llm-cli--command session (concat "/read " path)
                              (lambda (text) (setq loaded text)))
+        (setq read-log (nl-llm-cli-front--read-file log-file))
         (nl-llm-cli-session-turn session "question")
         (setq messages (nl-llm-cli-session-messages session))
         (nl-llm-cli--command session "/read /tmp/no-such-nl-llm-file"
@@ -190,14 +192,19 @@
                                         (concat "--- File: " path
                                                 " ---\nread contentquestion"))
                                        (plist-get (cadr messages) :content))))
+        (nl-llm-cli-front--check "read command is written to session log"
+                                 (equal read-log
+                                        (format "User: Added text file: %s\n" path)))
         (nl-llm-cli-front--check "read reports missing file"
                                  (equal missing
                                         "file does not exist or cannot be opened: '/tmp/no-such-nl-llm-file'")))
-    (delete-file path)))
+    (delete-file path)
+    (delete-file log-file)))
 
 (let* ((backend (nl-llm-cli-front--backend))
        (directory (file-name-as-directory (make-temp-file "nl-llm-cli-glob-" t)))
-       (session (nl-llm-cli-session-new backend))
+       (log-file (make-temp-file "nl-llm-cli-glob-log-"))
+       (session (nl-llm-cli-session-new backend (list :session-log log-file)))
        messages)
   (unwind-protect
       (let ((default-directory directory))
@@ -211,6 +218,12 @@
                         (expand-file-name "nested/deep.txt" directory)
                         nil 'silent))
         (nl-llm-cli--command session "/glob *.txt" (lambda (_text) nil))
+        (nl-llm-cli-front--check "glob match is written to session log"
+                                 (string-match-p
+                                  (regexp-quote
+                                   (format "User: Added text file: %s\n"
+                                           (expand-file-name "match.txt" directory)))
+                                  (nl-llm-cli-front--read-file log-file)))
         (nl-llm-cli-session-turn session "question")
         (setq messages (nl-llm-cli-session-messages session))
         (nl-llm-cli-front--check "glob stages only matching text files"
@@ -255,7 +268,8 @@
                                                         (plist-get (cadr messages) :content))
                                         (string-match-p "home glob"
                                                         (plist-get (cadr messages) :content)))))
-    (delete-directory directory t))
+    (delete-directory directory t)
+    (delete-file log-file))
 
 (let* ((backend (nl-llm-cli-front--logit-backend))
        (ppl (nl-llm-cli-perplexity backend '(0 1)))
@@ -709,8 +723,9 @@
                                                           #'ignore)))))
 
 (let* ((path (make-temp-file "nl-llm-cli-image-"))
+       (log-file (make-temp-file "nl-llm-cli-media-log-"))
        (backend (nl-llm-cli-front--backend))
-       observed encoded output)
+       observed encoded output media-log)
   (unwind-protect
       (progn
         (setq backend
@@ -729,11 +744,13 @@
                          (lambda (messages)
                            (setq observed messages)
                            "rendered")))
-        (let ((session (nl-llm-cli-session-new backend)))
+        (let ((session (nl-llm-cli-session-new
+                        backend (list :session-log log-file))))
           (nl-llm-cli--command session (concat "/image " path)
                                (lambda (text) (setq output text)))
           (nl-llm-cli--command session (concat "/audio " path) #'ignore)
           (nl-llm-cli--command session (concat "/video " path) #'ignore)
+          (setq media-log (nl-llm-cli-front--read-file log-file))
           (nl-llm-cli-session-turn session "describe")
           (let ((user (car (last observed))))
             (nl-llm-cli-front--check "image command delegates to fake encoder hook"
@@ -748,9 +765,14 @@
                                                            (plist-get media :type))
                                                          (plist-get user :media))
                                                  '("image" "audio" "video"))
+                                          (equal media-log
+                                                 (concat "User: Added media: " path "\n"
+                                                         "User: Added media: " path "\n"
+                                                         "User: Added media: " path "\n"))
                                           (null (nl-llm-cli-session-pending-media
                                                  session)))))))
-    (delete-file path)))
+    (delete-file path)
+    (delete-file log-file)))
 
 (let ((output ""))
   (nl-llm-cli-front--check "tool dispatch help without a model"
