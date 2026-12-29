@@ -35,6 +35,8 @@ def cases():
     output.append(('E62', 'invalid-range', 'root ::= <[9-5]>\n', ''))
     long_alternation = 'root ::= ' + ' | '.join(['leaf'] * 520) + '\nleaf ::= "x"\n'
     output.append(('E63', 'long duplicate references', long_alternation, 'x'))
+    nullable_cycle = ('root ::= . r\nr ::= (\"a\"?){1,} r{2} | \"z\"\n')
+    output.append(('E64', 'nullable recursive repetition', nullable_cycle, 'cb'))
     return output
 
 
@@ -110,7 +112,8 @@ def main():
     for index in range(1000):
         text = ''.join(random.choice(alphabet) for _ in range(random.randrange(7)))
         random_cases.append((f'R{index + 1:04d}', 'random-73191', random_grammar, text))
-    rows = reference_rows(args.reference, hand + random_cases)
+    rows = reference_rows(args.reference, hand[:-1] + random_cases)
+    rows.extend(reference_rows(args.reference, hand[-1:]))
     write_fixture(Path(args.fixture), rows)
     write_table(Path(args.table), rows)
     print(f'random seed: {SEED}; random cases: {len(random_cases)}')

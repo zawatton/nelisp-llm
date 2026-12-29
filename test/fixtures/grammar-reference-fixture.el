@@ -1065,4 +1065,5 @@
     ("R0998" "random-73191" "root ::= [a-c]{0,4}\n" "" 1 1 1)
     ("R0999" "random-73191" "root ::= [a-c]{0,4}\n" "cac" 1 1 1)
     ("R1000" "random-73191" "root ::= [a-c]{0,4}\n" "bbbd" 1 0 0)
+    ("E64" "nullable recursive repetition" "root ::= . r\nr ::= (\"a\"?){1,} r{2} | \"z\"\n" "cb" 1 0 0)
     ))

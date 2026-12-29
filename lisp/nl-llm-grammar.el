@@ -515,14 +515,15 @@ ROOT selects the start rule and defaults to `root'."
     (while todo
       (let* ((entry (pop todo))
              (candidate (car entry))
-             (path (cl-remove-if (lambda (call) (eq candidate (cdr call)))
+             (path (cl-remove-if (lambda (call) (eq candidate (aref call 1)))
                                  (cdr entry)))
              (key (cons (if candidate (gethash candidate stack-ids) 0)
                         (mapcar (lambda (call)
-                                  (cons (car call)
-                                        (if (cdr call)
-                                            (gethash (cdr call) stack-ids)
-                                          0)))
+                                  (list (aref call 0)
+                                        (if (aref call 1)
+                                            (gethash (aref call 1) stack-ids)
+                                          0)
+                                        (aref call 2)))
                                 path))))
         (unless (gethash key seen)
           (puthash key t seen)
@@ -544,9 +545,18 @@ ROOT selects the start rule and defaults to `root'."
                                    base))
                          (target (aref (nl-llm-grammar--grammar-rules grammar)
                                        rule-id)))
-                    (when (assq rule-id path)
-                      (error "Nullable recursive grammar expansion"))
-                    (let ((next-path (cons (cons rule-id suffix) path)))
+                    (let* ((active (cl-find-if
+                                    (lambda (call) (= rule-id (aref call 0)))
+                                    path))
+                           (next-path
+                            (if active
+                                (progn
+                                  (when (> (length candidate) (aref active 2))
+                                    (error "Stack-growing nullable recursion"))
+                                  path)
+                              (cons (vector rule-id suffix
+                                            (1+ (length suffix)))
+                                    path))))
                       (dotimes (alt-index (length target))
                         (let ((next-stack
                                (if (> (length (aref target alt-index)) 0)

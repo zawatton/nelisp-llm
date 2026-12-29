@@ -8,12 +8,13 @@ Schema converter are ports of llama.cpp b13726. Source and tests are in
 `test/`.
 
 The reference fixture generator is `test/gen-grammar-reference-fixture.py`;
-its 63 selected cases and 1,000 randomized cases were emitted by the built
+its 64 selected cases and 1,000 randomized cases were emitted by the built
 b13726 library. Seed `73191` is printed by the generator and test. Emacs and
-NeLisp both matched all 1,063 fixture rows. Grammar expansion stores stacks as interned immutable nodes in top-first order,
+NeLisp both matched all 1,064 fixture rows. Grammar expansion stores stacks as interned immutable nodes in top-first order,
 which keeps stack transitions constant-time. It deduplicates the interned nodes
-and has no fixed step or state-count cutoff. Case E63 exercises 520 duplicate
-reference expansions.
+and has no fixed step or state-count cutoff. It detects nullable recursive
+expansion only when revisiting an active rule grows the stack. Cases E63 and
+E64 exercise 520 duplicate references and stack-growing nullable recursion.
 
 The b13726 parser, matcher, and integration reference suites also pass.
 
@@ -55,12 +56,10 @@ character class. It was a changed generator, not a locale or stale bytecode
 issue; there were no `.elc` files in `lisp/`. The pattern is now included in
 the broad generator. With 20 Emacs seeds and 1,500 rounds per seed, schema has
 30,000 compared rows, zero differences, and zero reference-aborted rows.
-Grammar has 119,995 compared rows, three Emacs timeouts, and five
-reference-unavailable rows. The three runtime timeouts are seed 12 rows
-3465–3467; the reference returns `1/0/0` for row 3465. The shared grammar
-contains a nullable repeated alternative followed by recursive `r0{2}`; Emacs
-still exceeds 180 seconds on row 3465. The reference itself takes about 11
-seconds for that row. The reference-unavailable rows are seed 13 rows
+Grammar has 119,995 compared rows, zero differences, and five
+reference-unavailable rows. The depth-aware nullable-recursion fix resolves
+seed 12 rows 3465–3467, including the reference's `1/0/0` result for row
+3465. The reference-unavailable rows are seed 13 rows
 2704–2707 (SIGABRT) and seed 19 row 2187 (isolated-row timeout after 15s).
 
 | Seed | Grammar compared | Different | Reference unavailable | Schema compared | Different | Reference unavailable |
@@ -76,7 +75,7 @@ seconds for that row. The reference-unavailable rows are seed 13 rows
 | 9 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 | 10 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 | 11 | 6000 | 0 | 0 | 1500 | 0 | 0 |
-| 12 | 6000 | 3 | 0 | 1500 | 0 | 0 |
+| 12 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 | 13 | 5996 | 0 | 4 | 1500 | 0 | 0 |
 | 14 | 6000 | 0 | 0 | 1500 | 0 | 0 |
 | 15 | 6000 | 0 | 0 | 1500 | 0 | 0 |
@@ -134,7 +133,7 @@ warnings on Emacs 31.1.
 
 ## Reference edge-case comparison
 
-The following 63 hand-selected inputs come from the b13726 grammar
+The following 64 hand-selected inputs come from the b13726 grammar
 parser and matcher test forms. Expected values were emitted by the
 compiled b13726 reference library; Lisp values are checked by the
 generated-fixture test. `P/A/D` mean parse, accepts the candidate as
@@ -205,3 +204,4 @@ a viable prefix, and is complete. Values are `1` or `0`.
 | E61 | invalid-repeat | `a` | 0/0/0 | 0/0/0 |
 | E62 | invalid-range | `ε` | 0/0/0 | 0/0/0 |
 | E63 | long duplicate references | `x` | 1/1/1 | 1/1/1 |
+| E64 | nullable recursive repetition | `cb` | 1/0/0 | 1/0/0 |
