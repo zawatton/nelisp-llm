@@ -207,13 +207,20 @@ that adapter.
   each runtime, counting one full input traversal per tested type; the number
   includes Lisp startup and reference byte comparison.
 - Observed on 2026-12-29 for 16 encoder types and a 256,000-float shared input:
-  Emacs 1.88 MiB/s (8.32 s); NeLisp 0.22 MiB/s (70.53 s). These are end-to-end
-  differential harness measurements, not isolated kernel rates.
+  Emacs 1.88 MiB/s (8.32 s); NeLisp 0.22 MiB/s (70.53 s). On 2026-12-30, the
+  24-type all-encoder matrix at 100 blocks/type (25,600 floats) measured
+  Emacs 0.05 MiB/s (48.57 s) and NeLisp 0.01 MiB/s (370.40 s). These are
+  end-to-end differential harness measurements, not isolated kernel rates.
 - 290 hand-selected edge comparisons generated from the GGML layouts and
   compared byte-for-byte by `test/quant-edge-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large
   finite values, and BF16 normal, negative, subnormal, and large finite values.
-- `make test-quant` and `make test-quant-nelisp`.
+- `QUANT_ENCODER_BLOCKS=100 make test-quant` and
+  `QUANT_ENCODER_BLOCKS=100 make test-quant-nelisp` both pass. The environment
+  override bounds only the 24-type aggregate encoder matrix; both runs still
+  execute the five-seed varied-shape random encoder suite. The Emacs target
+  also runs the 35-case `quant-test.el`; the NeLisp target runs the same 35
+  cases under NeLisp.
 
 ## Open items
 
