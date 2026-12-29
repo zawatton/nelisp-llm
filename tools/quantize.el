@@ -313,6 +313,22 @@ counter. FALCON, EXPERT-COUNT, and MODEL-70B apply the reference special cases."
            (memq type '(q3_K q4_K))) 'q5_K)
      (t type))))
 
+(defun nl-llm-quantize-q3-k-l-layer-adjustment
+    (category falcon expert-count)
+  "Return b13726 Q3_K_L category adjustment for CATEGORY.
+Attention-v-like and ordinary attention-output tensors use `q5_K' (Falcon
+uses `q4_K' for attention-output); fused QKV uses `q4_K'. Eight-expert
+attention-v-like tensors are finally raised to `q8_0'."
+  (unless (and (memq category nl-llm-quantize--tensor-categories)
+               (integerp expert-count) (>= expert-count 0))
+    (error "Invalid Q3_K_L adjustment arguments"))
+  (cond
+   ((and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8)) 'q8_0)
+   ((nl-llm-quantize-attention-v-category-p category) 'q5_K)
+   ((eq category 'attention_output) (if falcon 'q4_K 'q5_K))
+   ((eq category 'attention_qkv) 'q4_K)
+   (t 'q3_K)))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0

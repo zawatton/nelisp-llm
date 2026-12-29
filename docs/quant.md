@@ -116,6 +116,9 @@ that adapter.
 - Q3_K_M attention-v, FFN-down, attention-output, and fused-QKV adjustment
   branches are ported, including the 70B and eight-expert overrides; 12,436
   source-rule boundary and seeded cases pass on both runtimes.
+- Q3_K_L attention-v, attention-output, and fused-QKV branches are ported,
+  including Falcon and eight-expert handling; 1,048 source-rule cases pass on
+  both runtimes.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -628,6 +631,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q5_K_M attention-v and FFN-down layer adjustments | exact results for 12,060 cases on Emacs and NeLisp |
 | Q4_K_S attention-v and FFN-down layer adjustments | exact results for 27,110 cases on Emacs and NeLisp |
 | Q3_K_M category adjustments and model overrides | exact results for 12,436 cases on Emacs and NeLisp |
+| Q3_K_L category adjustments and model overrides | exact results for 1,048 cases on Emacs and NeLisp |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |
 | Option parser timing | not measured |
