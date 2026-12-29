@@ -1030,6 +1030,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter 'sum' for type %s"
                           (nl-llm-jinja--value-type-name value)))))
+  (when (and (equal name "sort")
+             (not (eq value nl-llm-jinja--missing))
+             (not (or (and (vectorp value) (not (stringp value)))
+                      (and (consp value) (listp value)
+                           (not (consp (car value)))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'sort' for type %s"
+                          (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "safe")
              (or (vectorp value) (hash-table-p value)
                  (and (consp value) (consp (car value)))))
@@ -1235,9 +1243,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            (setq result item))))
        result))
     ("sort"
-     (let* ((sequence (cond ((vectorp value) (append value nil))
-                            ((listp value) value)
-                            (t (error "Jinja sort filter requires a sequence"))))
+     (when (> (length arguments) 3)
+       (signal 'error
+               (list (format "Function 'sort' expected between 1 and 4 arguments, got %d"
+                             (1+ (length arguments))))))
+     (let* ((sequence (cond ((and (vectorp value) (not (stringp value)))
+                             (append value nil))
+                            ((and (consp value) (listp value)
+                                  (not (consp (car value)))) value)
+                            (t nil)))
             (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (reverse-keyword (assoc-string "reverse" arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
@@ -1250,22 +1264,33 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                               (cdr case-keyword))
                               (and (cadr positional)
                                    (nl-llm-jinja--truthy-p (cadr positional)))))
+            (attribute-present (or attribute-keyword (> (length positional) 2)))
             (attribute (if attribute-keyword (cdr attribute-keyword)
                          (nth 2 positional))))
        (vconcat
         (cl-stable-sort
          sequence
          (lambda (left right)
-           (let ((a (if attribute (nl-llm-jinja--member left attribute) left))
-                 (b (if attribute (nl-llm-jinja--member right attribute) right)))
+           (let ((a (if attribute-present
+                        (if (and (hash-table-p left)
+                                 (not (or (stringp attribute)
+                                          (numberp attribute))))
+                            nl-llm-jinja--missing
+                          (nl-llm-jinja--member left attribute))
+                      left))
+                 (b (if attribute-present
+                        (if (and (hash-table-p right)
+                                 (not (or (stringp attribute)
+                                          (numberp attribute))))
+                            nl-llm-jinja--missing
+                          (nl-llm-jinja--member right attribute))
+                      right)))
              (when (and (stringp a) (stringp b) (not case-sensitive))
                (setq a (nl-llm-jinja--ascii-case a nil)
                      b (nl-llm-jinja--ascii-case b nil)))
-             (cond ((and (numberp a) (numberp b))
-                    (if reverse (> a b) (< a b)))
-                   ((and (stringp a) (stringp b))
-                    (if reverse (string< b a) (string< a b)))
-                   (t (error "Jinja sort requires comparable values")))))))))
+             (if reverse
+                 (nl-llm-jinja--value-sort-less-p b a)
+               (nl-llm-jinja--value-sort-less-p a b))))))))
     ("unique"
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
@@ -2974,6 +2999,14 @@ When CALLER is non-nil, bind it as the macro's caller function."
   (cond ((and (numberp left) (numberp right)) (< left right))
         ((and (stringp left) (stringp right)) (string< left right))
         (t (error "Jinja object dictsort values are not comparable"))))
+
+(defun nl-llm-jinja--value-sort-less-p (left right)
+  "Return b13726 `value_compare' less-than semantics for sort keys."
+  (cond ((and (numberp left) (numberp right)) (< left right))
+        ((and (or (stringp left) (numberp left))
+              (or (stringp right) (numberp right)))
+         (string< (nl-llm-jinja--string left) (nl-llm-jinja--string right)))
+        (t nil)))
 
 (defun nl-llm-jinja--bind-loop-target (vars target item)
   "Bind loop TARGET to ITEM in VARS, unpacking multiple names."

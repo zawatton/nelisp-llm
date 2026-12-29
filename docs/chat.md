@@ -241,3 +241,11 @@ Float. Coverage includes integer and float starts, record attributes, empty
 arrays, invalid starts, missing attributes, unexpected keywords, and Boolean
 members. The 16-seed shape generator also varies numeric arrays, record arrays,
 and integer or float starts; all outputs come from the b13726 reference.
+
+The `sort` filter enforces b13726's receiver and argument-count checks, ignores
+unrecognized keywords as the source does, keeps stable order for incomparable
+keys, compares numeric and string keys using the reference's string conversion,
+and handles explicit missing attributes. Reference fixtures cover mixed
+number/string keys, unknown keywords, explicit `None` attributes, `None`
+receivers, and excess arguments. Random shapes include scalar and record arrays
+with positional and keyword options.

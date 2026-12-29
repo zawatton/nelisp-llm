@@ -25,7 +25,9 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("sum-none-attribute", "sum: Integer has no attribute 'None'"),
                       ("sum-unknown-keyword", "Function 'sum' got an unexpected keyword argument 'unexpected'"),
                       ("sum-missing-attribute", "sum: Object has no attribute 'price'"),
-                      ("sum-boolean", "sum: unsupported operand type Boolean")):
+                      ("sum-boolean", "sum: unsupported operand type Boolean"),
+                      ("sort-none", "Unknown (built-in) filter 'sort' for type None"),
+                      ("sort-too-many", "Function 'sort' expected between 1 and 4 arguments, got 5")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],

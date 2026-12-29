@@ -164,6 +164,13 @@ CASES = [
      {"rows": [{"price": 3}, {"price": 7}]}),
     ("sum empty and zero start types",
      "{{ []|sum }}|{{ []|sum(start=2.5)|string }}", {}),
+    ("sort mixed scalar comparison and ignored keyword",
+     "{{ [1, 10, '2']|sort|tojson }}|"
+     "{{ [3, 1]|sort(unexpected=8)|tojson }}", {}),
+    ("sort explicit none attribute is missing on records",
+     "{{ rows|sort(attribute=none)|tojson }}|"
+     "{{ rows|sort(reverse=true, case_sensitive=true, attribute='rank')|tojson }}",
+     {"rows": [{"rank": 2}, {"rank": 1}, {"rank": 3}]}),
 ]
 
 
