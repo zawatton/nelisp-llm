@@ -48,8 +48,11 @@ int main() {
     auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         value_rules(p);
         auto tool_start = p.token("<|tool_call>");
-        auto tool = p.tool(p.tool_open(p.tool_name(p.literal("get_time")) + p.peek(p.literal("{"))) +
-                           p.tool_args(p.ref("gemma4-dict")) + p.tool_close(p.token("<tool_call|>")));
+        auto make_tool = [&](const std::string & name) {
+            return p.tool(p.tool_open(p.tool_name(p.literal(name)) + p.peek(p.literal("{"))) +
+                          p.tool_args(p.ref("gemma4-dict")) + p.tool_close(p.token("<tool_call|>")));
+        };
+        auto tool = p.choice({ make_tool("get_time"), make_tool("shape") });
         auto call = tool_start + p.literal("call:") + tool;
         auto calls = call + p.zero_or_more(call);
         auto thought = p.optional(p.literal("<|channel>thought") +
@@ -63,6 +66,7 @@ int main() {
         "<|channel>thoughtThinking<|tool_call>call:get_time{city:<|\"|>London<|\"|>, n:2}<tool_call|>",
         "<|tool_call>call:get_time{nested:{\"x\":[1,true,null]}, 'city':<|\"|>Tokyo<|\"|>}<tool_call|>",
         "<|tool_call>call:get_time{n:1}<tool_call|><|tool_call>call:get_time{n:2}<tool_call|>",
+        "<|tool_call>call:shape{edits:[{newText:<|\"|>b<|\"|>,oldText:<|\"|>a<|\"|>}],path:<|\"|>f.c<|\"|>}<tool_call|>",
     };
     const uint32_t seeds[] = { 0x00000539, 0x000007e9, 0x5eed1234, 0xc0ffee11 };
     std::cerr << "Gemma 4 random seeds: 1337,2025,1592594996,3237998097\n";

@@ -1350,8 +1350,18 @@
       (nl-llm-toolcall-test-check "Gemma 4 none choice leaves tool syntax as content"
         (and (equal input (plist-get none-result :content))
              (null (plist-get none-result :tool-calls)))))
-    (let ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
-          (count 0) (mismatches 0))
+    (let* ((shape-schema '(:type "object" :required ("path" "edits")
+                           :properties
+                           (:path (:type "string")
+                            :edits (:type "array" :items
+                                    (:type "object" :required ("oldText" "newText")
+                                     :properties (:oldText (:type "string")
+                                                  :newText (:type "string")))))))
+           (gemma (nl-llm-toolcall-parser
+                   "<|channel>thought<|tool_call>"
+                   (list :tools (list (list :name "get_time")
+                                      (list :name "shape" :parameters shape-schema)))))
+           (count 0) (mismatches 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
         (goto-char (point-min))
@@ -1381,7 +1391,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Gemma 4 b13726 dictionary and random fixture (%d cases)" count)
-       (and (= count 1004) (= mismatches 0))))
+       (and (= count 1005) (= mismatches 0))))
     (let* ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
            (stream "<|channel>thoughtReason<|tool_call>call:get_time{nested:{x:[1,true,null]}, city:<|\"|>Paris<|\"|>}<tool_call|>")
            (old (list :content "" :reasoning "" :tool-calls nil))
