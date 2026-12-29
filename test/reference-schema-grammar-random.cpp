@@ -60,7 +60,7 @@ int main() {
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int index = 0; index < 25; index++) {
-            const int shape = (index + static_cast<int>(rng() % 34)) % 34;
+            const int shape = (index + static_cast<int>(rng() % 37)) % 37;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -221,8 +221,18 @@ int main() {
                     schema_text = "{\"type\":\"object\",\"properties\":" +
                                   std::to_string(value) + "}";
                     break;
-                default:
+                case 33:
                     schema_text = "{\"$ref\":\"#/missing" + std::to_string(value) + "\"}";
+                    break;
+                case 34:
+                    schema_text = "{\"type\":[\"string\",\"integer\"],\"minimum\":\"bad" +
+                                  std::to_string(value) + "\"}";
+                    break;
+                case 35:
+                    schema_text = "{\"type\":[\"object\",\"array\"],\"properties\":{\"name\":{\"type\":\"string\"}},\"items\":{\"type\":\"integer\"}}";
+                    break;
+                default:
+                    schema_text = "{\"allOf\":[{\"type\":\"object\",\"properties\":{\"known\":{\"type\":\"string\"}}},false]}";
                     break;
             }
             const common_json schema = common_json::parse(schema_text);
