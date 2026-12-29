@@ -124,9 +124,10 @@ model tensor metadata and are handled by the quantize selection pass."
 (defun nl-llm-quantize-fallback-type-for (type)
   "Return b13726 fallback GGML TYPE, or nil when it has no smaller fallback.
 Signal an error for types wider than 32 elements without a defined fallback."
-  (let* ((name (nl-llm-ggml--type-name type))
+  (let* ((descriptor (nl-llm-ggml-type type))
+         (name (plist-get descriptor :name))
          (entry (assoc (intern name) nl-llm-quantize--fallback-types))
-         (block (plist-get (nl-llm-ggml-type type) :block)))
+         (block (plist-get descriptor :block)))
     (cond (entry (cdr entry))
           ((<= block 32) nil)
           (t (error "No tensor type fallback is defined for %s" name)))))
