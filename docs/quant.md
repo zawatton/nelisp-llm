@@ -19,11 +19,12 @@ that adapter.
 - TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
 - IQ4_NL lookup-table decoding.
 - Q2_K super-block decoding.
+- Q3_K super-block decoding.
 - Q6_K super-block decoding.
 - Q4_K and Q5_K super-block decoding.
 - Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
   Emacs and NeLisp by `test/quant-random-reference.py`.
-- 170 hand-selected edge comparisons generated from the GGML layouts and
+- 210 hand-selected edge comparisons generated from the GGML layouts and
   compared byte-for-byte by `test/quant-edge-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large
   finite values, and BF16 normal, negative, subnormal, and large finite values.
@@ -31,7 +32,7 @@ that adapter.
 
 ## Open items
 
-- Decoding remains unimplemented for Q3_K, IQ2_XXS,
+- Decoding remains unimplemented for IQ2_XXS,
   IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ4_XS, IQ1_M, F64, and
   the integer storage types.
 - Q8_1 and Q8_K have no `to_float` callback in the b13726 `ggml_type_traits`
@@ -49,7 +50,7 @@ may be needed for weight-table metadata once the row converter is implemented.
 
 ## Hand-selected b13726 edge cases
 
-These 180 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
+These 210 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
 
 | # | Type | Header-derived edge pattern | Result |
 |---:|---|---|---|
@@ -233,3 +234,33 @@ These 180 cases are compared byte-for-byte with the reference `to_float` output 
 | 178 | `q6_K` | descending | exact reference match |
 | 179 | `q6_K` | first-bit | exact reference match |
 | 180 | `q6_K` | last-bit | exact reference match |
+| 181 | `q3_K` | zero | exact reference match |
+| 182 | `q3_K` | all-ones | exact reference match |
+| 183 | `q3_K` | alternating-55 | exact reference match |
+| 184 | `q3_K` | alternating-aa | exact reference match |
+| 185 | `q3_K` | low-nibble | exact reference match |
+| 186 | `q3_K` | high-nibble | exact reference match |
+| 187 | `q3_K` | ascending | exact reference match |
+| 188 | `q3_K` | descending | exact reference match |
+| 189 | `q3_K` | first-bit | exact reference match |
+| 190 | `q3_K` | last-bit | exact reference match |
+| 191 | `q4_K` | zero | exact reference match |
+| 192 | `q4_K` | all-ones | exact reference match |
+| 193 | `q4_K` | alternating-55 | exact reference match |
+| 194 | `q4_K` | alternating-aa | exact reference match |
+| 195 | `q4_K` | low-nibble | exact reference match |
+| 196 | `q4_K` | high-nibble | exact reference match |
+| 197 | `q4_K` | ascending | exact reference match |
+| 198 | `q4_K` | descending | exact reference match |
+| 199 | `q4_K` | first-bit | exact reference match |
+| 200 | `q4_K` | last-bit | exact reference match |
+| 201 | `q5_K` | zero | exact reference match |
+| 202 | `q5_K` | all-ones | exact reference match |
+| 203 | `q5_K` | alternating-55 | exact reference match |
+| 204 | `q5_K` | alternating-aa | exact reference match |
+| 205 | `q5_K` | low-nibble | exact reference match |
+| 206 | `q5_K` | high-nibble | exact reference match |
+| 207 | `q5_K` | ascending | exact reference match |
+| 208 | `q5_K` | descending | exact reference match |
+| 209 | `q5_K` | first-bit | exact reference match |
+| 210 | `q5_K` | last-bit | exact reference match |

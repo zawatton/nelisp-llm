@@ -28,6 +28,7 @@ TYPE_INFO = {
     "iq4_nl": (20, 32, 18),
     "q2_K": (10, 256, 84),
     "q6_K": (14, 256, 210),
+    "q3_K": (11, 256, 110),
     "q4_K": (12, 256, 144), "q5_K": (13, 256, 176),
 }
 F8_VALUES = [0x00, 0x01, 0x02, 0x7E, 0x80, 0xFE, 0x7F, 0xFF, 0x38, 0xB8]
@@ -89,6 +90,11 @@ for name, (type_id, block, size) in TYPE_INFO.items():
             data = bytearray(size)
             data[:208] = payload(pattern, 208)
             struct.pack_into("<H", data, 208, HALF_SCALE[index])
+            data = bytes(data)
+        elif name == "q3_K":
+            data = bytearray(size)
+            data[:108] = payload(pattern, 108)
+            struct.pack_into("<H", data, 108, HALF_SCALE[index])
             data = bytes(data)
         elif name in ("q4_K", "q5_K"):
             data = bytearray(size)
