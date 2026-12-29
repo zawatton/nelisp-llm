@@ -958,7 +958,8 @@ config families with a SentencePiece tokenizer.model."
                     (nl-llm-gguf-cli--hf-add
                      records (concat "tokenizer.ggml." (cdr item)) 4 id)))))))
     (dolist (item '(("add_bos_token" . "tokenizer.ggml.add_bos_token")
-                    ("add_eos_token" . "tokenizer.ggml.add_eos_token")))
+                    ("add_eos_token" . "tokenizer.ggml.add_eos_token")
+                    ("add_sep_token" . "tokenizer.ggml.add_sep_token")))
       (let ((value (gethash (car item) tokenizer-config :missing)))
         (when (or (eq value t) (null value) (eq value :false))
           (unless (eq value :missing)
