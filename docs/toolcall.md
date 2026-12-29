@@ -51,10 +51,10 @@ than writing expected output by hand.
 | 14 | Python `name(query='cats', page=2)` arguments | Pass | Match |
 | 15 | Every prefix of a tagged call, streamed deltas | Pass | Match |
 | 16 | PEG literal prefix ending before the full literal | Pass | Match |
-| 17 | PEG choice backtracking after a partial first branch | Pass | Open: current choice reports the first pending branch even when a later branch may match after more input |
+| 17 | PEG choice backtracking after a partial first branch | Pass | Match: first non-failing branch retains `need-more` |
 | 18 | PEG `until` with multiple delimiters | Pass | Match |
 | 19 | PEG `through(content, delimiter, rest)` | Pass | Match for content through one delimiter |
-| 20 | PEG `permute` parser fields in any order | Pass | Open: no permutation combinator yet |
+| 20 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
 | 21 | PEG named recursive rule reference | Pass | Open: no rule table or recursive refs yet |
 | 22 | PEG trigger rule and lazy grammar generation | Pass | Open: trigger metadata/GBNF generation is absent |
 | 23 | PEG token ID registered in the builder | Pass | Open: token strings currently act as literals |
