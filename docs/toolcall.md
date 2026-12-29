@@ -135,6 +135,7 @@ than writing expected output by hand.
 | 85 | Cohere `Action:` JSON code block (single `tool_name`/`parameters` call, `test-chat.cpp`) | Pass | Content, empty ID, tool name, and argument object match a fixture generated through b13726 `standard_json_tools` |
 | 86 | Every character prefix of a Cohere markdown action block | Pass | Accumulated content, reasoning, and argument deltas equal the final parse |
 | 87 | Mistral `[TOOL_CALLS]` JSON array (reference ID, name, and arguments) | Pass | Fields match a fixture generated with b13726 `standard_json_tools`; every prefix reconstructs the final parse |
+| 88 | GPT-OSS recipient in role and channel headers (`test-chat.cpp`) | Pass | `functions.` is removed from the tool name, and both header forms keep deltas append-only at every prefix |
 | 72 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

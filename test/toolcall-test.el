@@ -582,6 +582,28 @@
       (nl-llm-toolcall-test-check "Harmony call name" (equal "python" (plist-get call :name)))
       (nl-llm-toolcall-test-check "Harmony call argument"
         (equal "x" (plist-get (plist-get call :arguments) :code))))
+    (let* ((gpt-oss (nl-llm-toolcall-parser
+                     "<|start|>assistant to=functions.<|channel|>" nil))
+           (text " to=functions.special_function<|channel|>analysis<|message|>{\"arg1\": 1}")
+           (result (nl-llm-toolcall-parse gpt-oss text nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "GPT-OSS recipient in role header"
+        (and (eq 'harmony (nl-llm-toolcall-parser-format gpt-oss))
+             (equal "" (plist-get result :content))
+             (equal "" (plist-get call :id))
+             (equal "special_function" (plist-get call :name))
+             (= 1 (plist-get (plist-get call :arguments) :arg1))))
+      (nl-llm-toolcall-test-check "GPT-OSS recipient in channel header"
+        (let* ((parsed (nl-llm-toolcall-parse
+                        gpt-oss
+                        "<|channel|>analysis to=functions.special_function<|message|>{\"arg1\": 1}"
+                        nil))
+               (channel-call (car (plist-get parsed :tool-calls))))
+          (and (equal "" (plist-get parsed :content))
+               (equal "special_function" (plist-get channel-call :name)))))
+      (nl-llm-toolcall-test-check "GPT-OSS forcing grammar has both header orders"
+        (and (string-match-p "gpt-oss-role ::= " (nl-llm-toolcall-grammar gpt-oss))
+             (string-match-p "gpt-oss-channel ::= " (nl-llm-toolcall-grammar gpt-oss)))))
     (let* ((result (nl-llm-toolcall-parse
                     python-parser "search(query='cats', page=2)" nil))
            (call (car (plist-get result :tool-calls))))
@@ -768,6 +790,10 @@
                               "[TOOL_CALLS][{\"name\":\"lookup\",\"arguments\":{\"q\":2},\"id\":\"c1\"}]")
                         (cons json-parser "{\"name\":\"find\",\"arguments\":{\"q\":2}}")
                         (cons harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>")
+                        (cons (nl-llm-toolcall-parser "<|start|>assistant to=functions.<|channel|>" nil)
+                              " to=functions.special_function<|channel|>analysis<|message|>{\"arg1\":1}")
+                        (cons (nl-llm-toolcall-parser "<|start|>assistant to=functions.<|channel|>" nil)
+                              "<|channel|>analysis to=functions.special_function<|message|>{\"arg1\":1}")
                         (cons (nl-llm-toolcall-parser "Command7" '(:format command7))
                               "<|START_ACTION|>[{\"tool_call_id\":\"call_0\",\"tool_name\":\"plan_trip\",\"parameters\":{\"days\":14}}]<|END_ACTION|>")
                         (cons (nl-llm-toolcall-parser "Action:\n```json" nil)

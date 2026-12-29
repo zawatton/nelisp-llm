@@ -33,7 +33,10 @@ when omitted.  The returned parser is immutable and safe to reuse."
                           ((string-match-p "<function=" template-text) 'tagged)
                           ((string-match-p "<tool_call>" template-text) 'qwen3)
                           ((string-match-p "<tool_call" template-text) 'tagged)
-                           ((string-match-p "<|assistant to=" template-text) 'harmony)
+                           ((or (string-match-p "<|assistant to=" template-text)
+                                (string-match-p "<|start|>assistant to=" template-text)
+                                (string-match-p "<|channel|>.*to=functions\\." template-text))
+                            'harmony)
                            ((string-match-p "\\[TOOL_CALLS\\]" template-text) 'marked-json)
                            ((string-match-p "function_call\\|tool_call_start" template-text) 'python)
                            ((string-match-p "function\\|tool_calls" template-text) 'json)
@@ -437,6 +440,40 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                                                   (nl-llm-toolcall--json-read body))) calls)
           (push (cons start span-end) spans))
         (setq i (max header-end span-end))))
+    ;; GPT-OSS writes the recipient before a channel marker or inside a
+    ;; channel header, then uses `<|message|>' rather than a `|>' header end.
+    (let ((cursor 0))
+      (while (string-match "to=functions\\.\\([[:alnum:]_.-]+\\)" text cursor)
+        (let* ((at (match-beginning 0))
+               (header-start (match-end 0))
+               (name (match-string 1 text))
+               (header-end (string-match "<|message|>" text header-start))
+               (body-start (and header-end (match-end 0)))
+               (end-match (and body-start
+                               (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\|end\\)|>"
+                                             text body-start)))
+               (body-end (or end-match (length text)))
+               (span-end (if end-match (match-end 0) body-end))
+               (body (and body-start (string-trim (substring text body-start body-end))))
+               (context-start nil)
+               (search 0))
+          (while (and (< search at)
+                      (string-match "<|start|>[ \t]*assistant\\|<|channel|>" text search)
+                      (< (match-beginning 0) at))
+            (setq context-start (match-beginning 0) search (match-end 0)))
+          (unless context-start
+            (setq context-start at)
+            (while (and (> context-start 0)
+                        (memq (aref text (1- context-start)) '(32 9 10 13)))
+              (setq context-start (1- context-start))))
+          (unless (cl-some (lambda (span) (and (<= (car span) at) (< at (cdr span)))) spans)
+            (when (and body-start (or end-match (not partial)))
+              (push (nl-llm-toolcall--call "" name
+                                           (if (string-empty-p body) nil
+                                             (nl-llm-toolcall--json-read body)))
+                    calls)
+              (push (cons context-start span-end) spans)))
+          (setq cursor (max (1+ at) (or end-match header-end (length text)))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--python-json-text (text)
@@ -700,7 +737,10 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('kimi-k2 (concat (regexp-quote "<|tool_calls_section_begin|>")
                                         "\\|" (regexp-quote "<|tool_call_begin|>")))
                       ('tagged "<\\(?:tool_call>\\|function=[^>]*>\\)")
-                      ('harmony "<|assistant[^|]*to=[^|]*")
+                      ('harmony (concat "<|assistant[^|]*to=[^|]*\\|"
+                                        "<|start|>assistant[^<]*to=functions\\.[^<]*\\|"
+                                        "<|channel|>[^<]*to=functions\\.[^<]*\\|"
+                                        "to=functions\\.[^<]*"))
                       ('python "\\b\\([[:alpha:]_][[:alnum:]_]*\\)[ \t]*(")
                       ('marked-json "\\[TOOL_CALLS\\]")
                       ('json "[\\[{]")
@@ -750,19 +790,37 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       "<mm:think>" "</mm:think>" "<|START_THINKING|>"
                       "<｜DSML｜function_calls>" "</｜DSML｜function_calls>"
                       "<|END_THINKING|>" "<|START_ACTION|>"
-                      "Action:\n```json" "```json"
+                      "Action:\n```json" "```json" "to=functions."
                       "<|channel|>analysis<|message|>"
+                      "<|start|>assistant to=functions."
+                      "<|channel|>analysis to=functions."
                       "[TOOL_CALLS]" "[ARGS]" "[CALL_ID]" "<|tool_call_start|>"
                       "<|tool_call_end|>" "<|tool_calls_section_begin|>"
                       "<|tool_call_begin|>" "<|tool_call_argument_begin|>"
                       "<|START_TEXT|>" "<|END_TEXT|>"))))
       (dolist (trigger triggers)
-        (let ((limit (min (length trigger) (length text))) (n 1) found)
-          (while (and (<= n limit) (null found))
+        (let ((n (min (length trigger) (length text))) found)
+          (while (and (> n 0) (null found))
             (when (string= (substring text (- (length text) n)) (substring trigger 0 n))
               (setq found (- (length text) n)))
-            (setq n (1+ n)))
+            (setq n (1- n)))
           (when found (setq start (if start (min start found) found)))))
+      (when (and start (eq format 'harmony))
+        (let ((context nil) (search 0))
+          (while (and (< search start)
+                      (string-match "<|start|>[ \t]*assistant\\|<|channel|>" text search)
+                      (< (match-beginning 0) start))
+            (setq context (match-beginning 0) search (match-end 0)))
+          (if context (setq start context)
+            (while (and (> start 0)
+                        (memq (aref text (1- start)) '(32 9 10 13)))
+              (setq start (1- start))))))
+      (when (and (null start) (eq format 'harmony) (> (length text) 0)
+                 (memq (aref text (1- (length text))) '(32 9 10 13)))
+        (setq start (1- (length text)))
+        (while (and (> start 0)
+                    (memq (aref text (1- start)) '(32 9 10 13)))
+          (setq start (1- start))))
       (when (eq format 'python)
         (when (string-match "\\([[:alpha:]_][[:alnum:]_]*\\)\\'" text)
           (let ((at (match-beginning 1)))
@@ -905,7 +963,8 @@ markers remain in content until their call can be parsed."
 (defun nl-llm-toolcall-trigger-words (parser)
   "Return trigger strings for PARSER's inferred chat format."
   (pcase (nl-llm-toolcall-parser-format parser)
-    ('harmony '("<|assistant to=" "<|call|>"))
+    ('harmony '("<|assistant to=" "<|start|>assistant to=" "to=functions."
+                "<|channel|>" "<|message|>" "<|call|>"))
     ('qwen3 '("<tool_call>"))
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
@@ -979,9 +1038,11 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('cohere-markdown (concat (funcall quote "Action:") " ws "
                                            (funcall quote "```json") " ws cohere-array ws "
                                            (funcall quote "```")))
-                 ('harmony (concat (funcall quote "<|assistant to=") " name "
+                 ('harmony (concat "( "
+                                   (funcall quote "<|assistant to=") " name "
                                    (funcall quote "|>") " arguments "
-                                   (funcall quote "<|call|>")))
+                                   (funcall quote "<|call|>") " | "
+                                   "gpt-oss-role | gpt-oss-channel )"))
                  ('tagged (concat (funcall quote "<tool_call><function=") " name "
                                   (funcall quote ">") " arguments "
                                   (funcall quote "</function></tool_call>")))
@@ -1021,6 +1082,15 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                    (funcall quote "\">") " json-value "
                    (funcall quote "</｜DSML｜parameter>") "\n"
                    "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
+                (if (eq format 'harmony)
+                    (concat "gpt-oss-role ::= " (funcall quote "<|start|>assistant to=functions.")
+                            " name " (funcall quote "<|channel|>")
+                            " (" (funcall quote "analysis") " | "
+                            (funcall quote "commentary") ") " (funcall quote "<|message|>")
+                            " object\ngpt-oss-channel ::= " (funcall quote "<|channel|>")
+                            " (" (funcall quote "analysis") " | "
+                            (funcall quote "commentary") ") " (funcall quote " to=functions.")
+                            " name " (funcall quote "<|message|>") " object\n")
                 (if (eq format 'kimi-k2)
                     (concat
                      "kimi-call ::= " (funcall quote "<|tool_call_begin|>functions.")
@@ -1056,7 +1126,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                             (funcall quote ">") " json-value "
                             (funcall quote "</parameter>") "\nparameter-name ::= "
                             (mapconcat quote parameter-names " | ") "\n")
-                    "arguments ::= object\n"))))))))
+                    "arguments ::= object\n")))))))))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)
