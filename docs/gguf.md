@@ -53,10 +53,8 @@ and it is not a meaningful throughput benchmark.
 
 This implementation is not yet a complete port of b13726 `gguf.cpp`. The
 reader still needs broader references for tensor type sizes and float special
-values, and does not yet reproduce every C++ validation case. Markdown dump,
-new-metadata chat templates and special-token options, array metadata edits,
-Hugging Face conversion for the four named families, and legacy converters
-remain unfinished. The writer supports primitive typed metadata arrays; duplicate-key overwrite
+values, and does not yet reproduce every C++ validation case. Markdown dump, array metadata edits, Hugging Face conversion for the four
+named families, and legacy converters remain unfinished. The writer supports primitive typed metadata arrays; duplicate-key overwrite
 behavior and unusual nested array encodings still need review.
 
 ## Hooks wanted
@@ -147,10 +145,9 @@ own repeated-option handling remains the responsibility of the caller.
 
 ## Remaining scope
 
-Remaining unfinished scope: the `gguf_dump.py --markdown` output, new-metadata
-chat templates and special-token options, array metadata edits, HF config and
-tokenizer conversion for Llama/Qwen2/Qwen3/Mistral/Gemma, and llama2c/LoRA/PEFT
-legacy converters. Reader validation still misses some gguf.cpp error cases and
+Remaining unfinished scope: the `gguf_dump.py --markdown` output, array
+metadata edits, HF config and tokenizer conversion for
+Llama/Qwen2/Qwen3/Mistral/Gemma, and llama2c/LoRA/PEFT legacy converters. Reader validation still misses some gguf.cpp error cases and
 not every tensor type has a reference fixture. Model-scale hashing/writer
 throughput is not measured.
 The writer now also creates new metadata-only or tensor-bearing files from typed
@@ -185,10 +182,13 @@ so tensor payload bytes are copied in bounded chunks while metadata is updated.
 file while replacing general name/description or tokenizer pre-tokenizer
 strings and removing selected keys. The implementation writes architecture
 first, suppresses `GGUF.*` virtual fields, preserves other raw metadata records,
-and copies tensors unchanged. A b13726 generated metadata-only model with one
-replacement and one removal matches byte for byte on both runtimes. Chat
-templates and special-token options from `gguf_new_metadata.py` are not covered
-yet.
+and copies tensors unchanged. A b13726 generated metadata-only model with replacement and removal matches
+byte for byte on both runtimes. `--chat-template`, its JSON template-list form,
+`--chat-template-config`, `--chat-template-file`, and `--special-token` /
+`--special-token-by-id` match b13726 byte for byte, including replacement of
+an existing output with `--force`. Supported special token names include the
+b13726 BOS/EOS/UNK/seperator/PAD/MASK/EOT/EOM, FIM, prefix, suffix, and middle
+keys.
 
 A safetensors reader now parses the 8-byte little-endian JSON header length,
 metadata, dtype/shape descriptors, and tensor byte ranges, and exposes bounded

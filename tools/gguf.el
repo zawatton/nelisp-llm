@@ -196,15 +196,94 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
          file (nl-llm-gguf-version gguf) (nl-llm-gguf-alignment gguf)
          (nreverse fields)
          (mapcar (lambda (name) (nl-llm-gguf-write--tensor-record gguf name))
-                 (nl-llm-gguf-tensor-order gguf))))
+                 (nl-llm-gguf-tensor-order gguf)))))
     new-value))
-)
-(defun nl-llm-gguf-cli-new-metadata (input output replacements removals)
+(defun nl-llm-gguf-cli--replacement-field (key value)
+  "Encode a new-metadata replacement KEY and VALUE."
+  (cond
+   ((stringp value) (nl-llm-gguf-write-field key 8 value))
+   ((integerp value) (nl-llm-gguf-write-field key 4 value))
+   ((and (consp value) (eq (car value) :array))
+    (nl-llm-gguf-write-field key 9 (cons (cadr value) (cddr value))))
+   (t (error "gguf-new-metadata: unsupported replacement for %s" key))))
+
+(defun nl-llm-gguf-cli--replace-alist (items key value)
+  "Return ITEMS with KEY replaced or appended as VALUE."
+  (append (cl-remove key items :key #'car :test #'equal)
+          (list (cons key value))))
+
+(defun nl-llm-gguf-cli--set-chat-template (replacements value)
+  "Add chat template VALUE to REPLACEMENTS using b13726 key names."
+  (if (stringp value)
+      (nl-llm-gguf-cli--replace-alist replacements "tokenizer.chat_template" value)
+    (let ((names nil) (default nil))
+      (dolist (choice value)
+        (let* ((name (or (gethash "name" choice) ""))
+               (template (gethash "template" choice))
+               (safe (replace-regexp-in-string "[^A-Za-z0-9]" "_" name)))
+          (when (and (not (string-empty-p name)) (stringp template))
+            (if (equal name "default")
+                (setq default template)
+              (setq replacements
+                    (nl-llm-gguf-cli--replace-alist
+                     replacements (concat "tokenizer.chat_template." safe) template))
+              (push safe names)))))
+      (when names
+        (setq replacements
+              (nl-llm-gguf-cli--replace-alist
+               replacements "tokenizer.chat_templates"
+               (cons :array (cons 8 (nreverse names))))))
+      (when default
+        (setq replacements
+              (nl-llm-gguf-cli--replace-alist
+               replacements "tokenizer.chat_template" default)))
+      replacements)))
+
+(defun nl-llm-gguf-cli--special-key (name)
+  "Return tokenizer metadata key for special-token NAME."
+  (cdr (assoc name '(("bos" . "tokenizer.ggml.bos_token_id")
+                     ("eos" . "tokenizer.ggml.eos_token_id")
+                     ("unk" . "tokenizer.ggml.unknown_token_id")
+                     ("seperator" . "tokenizer.ggml.seperator_token_id")
+                     ("pad" . "tokenizer.ggml.padding_token_id")
+                     ("mask" . "tokenizer.ggml.mask_token_id")
+                     ("eot" . "tokenizer.ggml.eot_token_id")
+                     ("eom" . "tokenizer.ggml.eom_token_id")
+                     ("fim_pre" . "tokenizer.ggml.fim_pre_token_id")
+                     ("fim_suf" . "tokenizer.ggml.fim_suf_token_id")
+                     ("fim_mid" . "tokenizer.ggml.fim_mid_token_id")
+                     ("fim_pad" . "tokenizer.ggml.fim_pad_token_id")
+                     ("fim_rep" . "tokenizer.ggml.fim_rep_token_id")
+                     ("fim_sep" . "tokenizer.ggml.fim_sep_token_id")
+                     ("prefix" . "tokenizer.ggml.prefix_token_id")
+                     ("suffix" . "tokenizer.ggml.suffix_token_id")
+                     ("middle" . "tokenizer.ggml.middle_token_id")))))
+
+(defun nl-llm-gguf-cli--special-token-id (input name token by-id)
+  "Resolve special token NAME and TOKEN from INPUT; BY-ID selects numeric ids."
+  (let* ((key (or (nl-llm-gguf-cli--special-key name)
+                  (error "gguf-new-metadata: unknown special token %s" name)))
+         (gguf (nl-llm-gguf-open input))
+         (tokens (nl-llm-gguf-get gguf "tokenizer.ggml.tokens")))
+    (unless (vectorp tokens) (error "gguf-new-metadata: input has no token list"))
+    (let ((id (if by-id
+                  (progn
+                    (unless (string-match-p "\\`[0-9]+\\'" token)
+                      (error "gguf-new-metadata: invalid token id %s" token))
+                    (string-to-number token))
+                (or (cl-position token tokens :test #'equal)
+                    (error "gguf-new-metadata: token not found: %s" token)))))
+      (unless (< id (length tokens)) (error "gguf-new-metadata: token id outside list"))
+      (cons key id))))
+
+(defun nl-llm-gguf-cli-new-metadata (input output replacements removals &optional force)
   "Copy INPUT to OUTPUT with string REPLACEMENTS and removed REMOVALS.
 REPLACEMENTS is an alist of metadata key to string value."
   (when (equal (expand-file-name input) (expand-file-name output))
     (error "gguf-new-metadata: input and output must differ"))
-  (when (file-exists-p output) (error "gguf-new-metadata: output exists"))
+  (when (and (file-exists-p output) (not force))
+    (error "gguf-new-metadata: output exists"))
+  (when (file-exists-p output) (delete-file output))
   (let* ((gguf (nl-llm-gguf-open input))
          (architecture (nl-llm-gguf-get gguf "general.architecture"))
          (remaining (copy-tree replacements))
@@ -212,15 +291,17 @@ REPLACEMENTS is an alist of metadata key to string value."
     (dolist (key (nl-llm-gguf-keys gguf))
       (unless (or (equal key "general.architecture")
                   (string-prefix-p "GGUF." key)
-                  (member key removals))
+                  (member key removals)
+                  (and (assoc "tokenizer.chat_template" replacements)
+                       (string-prefix-p "tokenizer.chat_template" key)))
         (let ((replacement (assoc key remaining)))
           (if replacement
               (progn
-                (setq fields (append fields (list (nl-llm-gguf-write-field key 8 (cdr replacement)))))
+                (setq fields (append fields (list (nl-llm-gguf-cli--replacement-field key (cdr replacement)))))
                 (setq remaining (delq replacement remaining)))
             (setq fields (append fields (list (gethash key (nl-llm-gguf-metadata-raw gguf)))))))))
     (dolist (replacement remaining)
-      (setq fields (append fields (list (nl-llm-gguf-write-field (car replacement) 8 (cdr replacement))))))
+      (setq fields (append fields (list (nl-llm-gguf-cli--replacement-field (car replacement) (cdr replacement))))))
     (nl-llm-gguf-write-records
      output (nl-llm-gguf-version gguf) (nl-llm-gguf-alignment gguf) fields
      (mapcar (lambda (name) (nl-llm-gguf-write--tensor-record gguf name))
@@ -432,7 +513,9 @@ REPLACEMENTS is an alist of metadata key to string value."
         (delete-splits nil) (report nil) (no-layer nil) (set-metadata nil)
         (force nil) (dry-set nil) (dump-json nil) (dump-array nil) (no-tensors nil)
         (new-input nil) (new-output nil)
-        (new-replacements nil) (new-removals nil) (positional nil))
+        (new-replacements nil) (new-removals nil) (chat-template nil)
+        (chat-config nil) (chat-file nil) (specials nil) (special-ids nil)
+        (positional nil))
     (while (and args (string-prefix-p "--" (car args)))
       (let ((option (replace-regexp-in-string "_" "-" (pop args))))
         (cond
@@ -472,6 +555,21 @@ REPLACEMENTS is an alist of metadata key to string value."
          ((equal option "--remove-metadata")
           (unless args (error "gguf-new-metadata: missing key for --remove-metadata"))
           (push (pop args) new-removals))
+         ((equal option "--chat-template")
+          (unless args (error "gguf-new-metadata: missing chat template"))
+          (setq chat-template (pop args)))
+         ((equal option "--chat-template-file")
+          (unless args (error "gguf-new-metadata: missing template file"))
+          (setq chat-file (pop args)))
+         ((equal option "--chat-template-config")
+          (unless args (error "gguf-new-metadata: missing config file"))
+          (setq chat-config (pop args)))
+         ((member option '("--special-token" "--special-token-by-id"))
+          (unless (>= (length args) 2)
+            (error "gguf-new-metadata: expected special token name and value"))
+          (let ((item (list (pop args) (pop args))))
+            (if (equal option "--special-token") (push item specials)
+              (push item special-ids))))
          ((equal option "--force") (setq force t))
          ((equal option "--dry-run") (setq dry-set t dry-run t))
          ((equal option "--no-tensor-first-split") (setq no-first t))
@@ -493,8 +591,37 @@ REPLACEMENTS is an alist of metadata key to string value."
     (cond
      (new-input
       (when positional (error "gguf-new-metadata: unexpected positional arguments"))
-      (nl-llm-gguf-cli-new-metadata new-input new-output
-                                    new-replacements (nreverse new-removals)))
+      (let ((replacements new-replacements))
+        (when chat-config
+          (let* ((config (json-parse-string
+                          (with-temp-buffer (insert-file-contents chat-config) (buffer-string))
+                          :object-type 'hash-table :array-type 'list))
+                 (template (gethash "chat_template" config)))
+            (when template
+              (setq replacements (nl-llm-gguf-cli--set-chat-template replacements template)))))
+        (when chat-file
+          (setq replacements
+                (nl-llm-gguf-cli--set-chat-template
+                 replacements (with-temp-buffer (insert-file-contents chat-file) (buffer-string)))))
+        (when chat-template
+          (setq replacements
+                (nl-llm-gguf-cli--set-chat-template
+                 replacements (if (string-prefix-p "[" chat-template)
+                                  (json-parse-string chat-template :object-type 'hash-table :array-type 'list)
+                                chat-template))))
+        (dolist (item (nreverse specials))
+          (let ((resolved (nl-llm-gguf-cli--special-token-id
+                           new-input (car item) (cadr item) nil)))
+            (setq replacements
+                  (nl-llm-gguf-cli--replace-alist
+                   replacements (car resolved) (cdr resolved)))))
+        (dolist (item (nreverse special-ids))
+          (let ((resolved (nl-llm-gguf-cli--special-token-id
+                           new-input (car item) (cadr item) t)))
+            (setq replacements
+                  (nl-llm-gguf-cli--replace-alist replacements (car resolved) (cdr resolved)))))
+        (nl-llm-gguf-cli-new-metadata new-input new-output replacements
+                                      (nreverse new-removals) force)))
      (set-metadata
       (unless (= (length positional) 3)
         (error "gguf-set-metadata: expected FILE KEY VALUE"))
@@ -533,7 +660,9 @@ REPLACEMENTS is an alist of metadata key to string value."
                      "--data-offset" "--data-alignment" "--hash" "--no-layer"
                      "--dump" "--json" "--json-array" "--no-tensors"
                      "--set-metadata" "--new-metadata" "--general-name"
-                     "--general-description" "--pre-tokenizer" "--remove-metadata" "--force"
+                     "--general-description" "--pre-tokenizer" "--remove-metadata" "--chat-template"
+                     "--chat-template-file" "--chat-template-config"
+                     "--special-token" "--special-token-by-id" "--force"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 
