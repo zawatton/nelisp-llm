@@ -64,6 +64,28 @@ SCENARIOS = {
         "bos_token": "<s>", "eos_token": "</s>",
         "add_generation_prompt": True,
     },
+    "image-reasoning-variants": {
+        "messages": [
+            {"role": "system", "content": "Describe the supplied media."},
+            {"role": "user", "content": [
+                {"type": "text", "text": "Compare these placeholders."},
+                {"type": "image_url", "image_url": "<image-url-string>"},
+                {"type": "input_image", "image_url": {
+                    "url": "<input-image-url>", "detail": "low"}},
+                {"type": "image", "image": "<image-payload>"},
+                {"type": "video", "video": "<video-payload>"}]},
+            {"role": "assistant", "content": "Three image placeholders.",
+             "reasoning_content": "I compared the supplied media.",
+             "reasoning": "alternate reasoning field"},
+            {"role": "assistant", "content": "Prefill"},
+        ],
+        "tools": [], "bos_token": "<s>", "eos_token": "</s>",
+        "add_generation_prompt": True,
+    },
+}
+
+SCENARIO_TEMPLATE_TOKENS = {
+    "image-reasoning-variants": ("image_url", "input_image", "reasoning_content"),
 }
 
 
@@ -97,7 +119,13 @@ with tempfile.TemporaryDirectory(prefix="llm-chat-sweep-") as temporary:
         input_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         good = size = 0
         failed = []
-        for template in sorted(TEMPLATES.glob("*.jinja")):
+        templates = sorted(TEMPLATES.glob("*.jinja"))
+        tokens = SCENARIO_TEMPLATE_TOKENS.get(scenario)
+        if tokens:
+            templates = [template for template in templates
+                         if any(token in template.read_text(encoding="utf-8")
+                                for token in tokens)]
+        for template in templates:
             output = work / "output"
             try:
                 proc = subprocess.run(
