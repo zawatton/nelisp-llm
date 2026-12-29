@@ -124,6 +124,7 @@ than writing expected output by hand.
 | 75 | Two token-prefixed trigger rules in one lazy grammar | Pass | Match: both rest branches, trie state numbers, and fallback rules are compared with a b13726 library experiment fixture |
 | 76 | Two-token trigger start and token-only fallback | Pass | Match: the token set is serialized with the reference negative-token grammar and compared with a b13726 fixture |
 | 77 | Multi-symbol token prefix falls back to a second trigger prefix | Pass | Match: token sequence failure links and resulting rest branches are compared with b13726 |
+| 78 | Trigger words preserve registered token spelling | Pass | Match: token text resolved through the caller vocabulary remains available on the PEG node |
 | 72 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

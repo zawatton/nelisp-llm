@@ -219,6 +219,12 @@
                          (nl-llm-peg-literal "y"))
                         nil)
                (error t)))))
+    (let* ((nl-llm-peg-token-id-map '(("<special>" . 42)))
+           (rule (nl-llm-peg-trigger-rule-start
+                  "token-call" (nl-llm-peg-token "<special>")
+                  (nl-llm-peg-literal "done"))))
+      (nl-llm-toolcall-test-check "PEG token trigger words retain registered spelling"
+        (equal (nl-llm-peg-trigger-words rule) '("<special>"))))
     (nl-llm-toolcall-test-check "PEG grammar serializes negated character token set"
       (string-match-p "\\[\\^xy\\]"
                       (nl-llm-peg-grammar (nl-llm-peg-token-set '("x" "y") t))))

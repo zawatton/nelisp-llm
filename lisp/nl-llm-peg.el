@@ -9,7 +9,7 @@
 (require 'json)
 
 (cl-defstruct (nl-llm-peg-parser (:constructor nl-llm-peg--parser (kind args)))
-  kind args trigger)
+  kind args trigger token-text)
 
 (defvar nl-llm-peg--token-ids nil
   "Dynamically bound per-character token IDs for one PEG parse.")
@@ -85,7 +85,11 @@ The return value is (DECODED INVALID-RUNS), where each invalid run is a
   (let ((id (if (hash-table-p nl-llm-peg-token-id-map)
                 (gethash string nl-llm-peg-token-id-map)
               (cdr (assoc-string string nl-llm-peg-token-id-map t)))))
-    (if (integerp id) (nl-llm-peg-token-id id) (nl-llm-peg-literal string))))
+    (if (integerp id)
+        (let ((parser (nl-llm-peg-token-id id)))
+          (setf (nl-llm-peg-parser-token-text parser) string)
+          parser)
+      (nl-llm-peg-literal string))))
 (defun nl-llm-peg-token-id (id)
   "Match token ID ID at the current offset using `nl-llm-peg-parse' input."
   (nl-llm-peg--parser 'token-id id))
@@ -126,6 +130,8 @@ Define it with `nl-llm-peg-define-rule'."
   (let ((kind (nl-llm-peg-parser-kind parser)) (args (nl-llm-peg-parser-args parser)))
     (pcase kind
       ('literal (list args))
+      ('token-id (and (stringp (nl-llm-peg-parser-token-text parser))
+                      (list (nl-llm-peg-parser-token-text parser))))
       ('choice (delete-dups (apply #'append
                                    (mapcar #'nl-llm-peg--literal-language args))))
       ('sequence
