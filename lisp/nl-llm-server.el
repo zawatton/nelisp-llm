@@ -197,6 +197,10 @@
                                           :families [""] :parameter_size ""
                                           :quantization_level ""))))
         (list 200 (list :object "list" :models (vector cached) :data (vector model)) nil)))
+     ((and (not (equal method "POST"))
+           (member path '("/completion" "/v1/completions"
+                          "/v1/chat/completions" "/tokenize")))
+      (list 404 (cdr (nl-llm-server--error 404 "File Not Found" 404 "not_found_error")) nil))
      ((and (equal method "POST")
            (member path '("/completion" "/v1/completions"))
            (not (plist-member body :prompt)))
@@ -209,6 +213,10 @@
       (list 400 (list :error
                       (list :code 400 :message "'messages' is required"
                             :type "invalid_request_error")) nil))
+     ((and (not (equal method "POST"))
+           (member path '("/completion" "/v1/completions"
+                          "/v1/chat/completions" "/tokenize")))
+      (list 404 (cdr (nl-llm-server--error 404 "File Not Found" 404 "not_found_error")) nil))
      ((and (equal method "POST")
            (member path '("/completion" "/v1/completions"))
            (not (plist-member body :prompt)))

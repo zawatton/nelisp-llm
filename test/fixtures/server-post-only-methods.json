@@ -1,0 +1,52 @@
+{
+  "cases": [
+    {
+      "method": "GET",
+      "path": "/completion",
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/completions",
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/chat/completions",
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/tokenize",
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    }
+  ]
+}

@@ -237,6 +237,23 @@
     (should (equal (nl-llm-server-test--canonical-json (cadr route))
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
 
+(ert-deftest nl-llm-server-reference-post-only-methods ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-post-only-methods.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key"))
+    (dolist (case (plist-get fixture :cases))
+      (let ((route (nl-llm-server--route (plist-get case :method)
+                                         (plist-get case :path) nil
+                                         '(("Authorization" . "Bearer fixture-key")))))
+        (should (= (car route) (plist-get case :status)))
+        (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                       (nl-llm-server-test--canonical-json (plist-get case :body))))))))
+
 (ert-deftest nl-llm-server-reference-required-completion-fields ()
   (let* ((fixture-path (expand-file-name "fixtures/server-required-fields.json"
                                          nl-llm-server-test--directory))
