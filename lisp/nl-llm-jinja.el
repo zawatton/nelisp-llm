@@ -1537,7 +1537,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                            (cl-remove-if-not (lambda (argument)
                                                (eq (car argument) 'kw))
                                              arguments)))
-         (vars captured)
+         (vars (if (hash-table-p captured)
+                   (copy-hash-table captured)
+                 captured))
          (index 0))
     (dolist (parameter params)
       (let* ((name (car parameter))
@@ -1697,7 +1699,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (dolist (field fields)
               (unless (stringp (car field))
                 (error "Jinja %s keys must be strings" (cadr expression))))
-            fields))
+            (if (equal (cadr expression) "namespace")
+                (let ((table (make-hash-table :test 'equal)))
+                  (dolist (field fields)
+                    (puthash (car field) (cdr field) table))
+                  table)
+              fields)))
          (_ (error "Unknown Jinja function: %s" (cadr expression))))))))
     ('method
      (let* ((value (nl-llm-jinja--eval (nth 1 expression) vars))
@@ -1933,9 +1940,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   "Return a context like VARS with NAME bound to VALUE."
   (cond
    ((hash-table-p vars)
-    (let ((copy (copy-hash-table vars)))
-      (puthash name value copy)
-      copy))
+    (puthash name value vars)
+    vars)
    ((and (listp vars) (keywordp (car-safe vars)))
     (let ((copy (copy-sequence vars)))
       (plist-put copy (intern (concat ":" name)) value)))
@@ -1952,9 +1958,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                      (cdr path) value)))
       (cond
        ((hash-table-p object)
-        (let ((copy (copy-hash-table object)))
-          (puthash key updated copy)
-          copy))
+        (puthash key updated object)
+        object)
        ((listp object)
         (let* ((copy (copy-tree object))
                (pair (assoc-string key copy)))
@@ -2091,6 +2096,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 
 (defun nl-llm-jinja--bind-loop-target (vars target item)
   "Bind loop TARGET to ITEM in VARS, unpacking multiple names."
+  (when (hash-table-p vars)
+    (setq vars (copy-hash-table vars)))
   (if (stringp target)
       (nl-llm-jinja--bind vars target item)
     (let ((values (cond ((vectorp item) (append item nil))
@@ -2132,10 +2139,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (nl-llm-jinja--string
            (nl-llm-jinja--filter body (car spec) arguments))))
        ('macro
-        (setq vars
-              (nl-llm-jinja--bind
-               vars (nth 1 node)
-               (list 'nl-llm-jinja-macro (nth 2 node) (nth 3 node) vars)))
+        (let ((captured (if (hash-table-p vars)
+                            (copy-hash-table vars)
+                          vars)))
+          (setq vars
+                (nl-llm-jinja--bind
+                 vars (nth 1 node)
+                 (list 'nl-llm-jinja-macro (nth 2 node) (nth 3 node)
+                       captured))))
         "")
        ('break
         (unless (> nl-llm-jinja--loop-depth 0)
@@ -2242,7 +2253,23 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                (or (= (length compiled) 0)
                    (consp (aref compiled 0))))
     (error "Invalid compiled Jinja template"))
-  (nl-llm-jinja--render-nodes compiled vars))
+  (let ((context (make-hash-table :test 'equal)))
+    (cond
+     ((hash-table-p vars)
+      (maphash (lambda (key value) (puthash key value context)) vars))
+     ((and (listp vars) (keywordp (car-safe vars)))
+      (while vars
+        (let ((key (pop vars))
+              (value (pop vars)))
+          (puthash (if (keywordp key) (substring (symbol-name key) 1)
+                     (if (symbolp key) (symbol-name key) key))
+                   value context))))
+     ((listp vars)
+      (dolist (pair vars)
+        (when (consp pair)
+          (puthash (if (symbolp (car pair)) (symbol-name (car pair)) (car pair))
+                   (cdr pair) context)))))
+    (nl-llm-jinja--render-nodes compiled context)))
 
 (provide 'nl-llm-jinja)
 

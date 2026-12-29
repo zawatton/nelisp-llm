@@ -1,0 +1,1 @@
+{% set ns = namespace(count=0) %}{% if flag is undefined %}{% set flag = "ready" %}{% endif %}{% for item in items %}{% set ns.count = ns.count + 1 %}{% endfor %}{{ flag }}|{{ ns.count }}
