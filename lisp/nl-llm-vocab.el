@@ -1025,6 +1025,57 @@
     (when (< pending n) (push (substring text pending n) out))
     (nreverse out)))
 
+(defun nl-llm-vocab--afmoe-script-p (c)
+  "Return non-nil when C belongs to an AFMOE grouped script range."
+  (or (and (<= #x4e00 c) (<= c #x9fff))
+      (and (<= #x3400 c) (<= c #x4dbf))
+      (and (<= #xf900 c) (<= c #xfaff))
+      (and (<= #x3040 c) (<= c #x30ff))
+      (and (<= #xff65 c) (<= c #xff9f))
+      (and (<= #x2f00 c) (<= c #x2f5f))
+      (and (<= #x0e00 c) (<= c #x0e7f))
+      (and (<= #x0e80 c) (<= c #x0eff))
+      (and (<= #x1780 c) (<= c #x17ff))
+      (and (<= #x1000 c) (<= c #x109f))
+      (and (<= #xa9e0 c) (<= c #xa9ff))
+      (and (<= #xaa60 c) (<= c #xaa7f))
+      (and (<= #x1100 c) (<= c #x11ff))
+      (and (<= #xac00 c) (<= c #xd7af))))
+
+(defun nl-llm-vocab--afmoe-chunks (text)
+  "Split TEXT with AFMOE digit-run, script-run, and DeepSeek3 callbacks."
+  (let ((i 0) (start 0) (n (length text)) out)
+    (while (< i n)
+      (let ((c (aref text i)))
+        (cond
+         ((nl-llm-unicode-digit-p c)
+          (when (< start i)
+            (setq out (nconc out
+                             (nl-llm-vocab--deepseek3-chunks
+                              (substring text start i)))))
+          (let ((end i))
+            (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
+              (setq i (1+ i)))
+            (setq out (nconc out (list (substring text end i))))
+            (setq start i)))
+         ((nl-llm-vocab--afmoe-script-p c)
+          (when (< start i)
+            (setq out (nconc out
+                             (nl-llm-vocab--deepseek3-chunks
+                              (substring text start i)))))
+          (let ((end i))
+            (while (and (< i n)
+                        (nl-llm-vocab--afmoe-script-p (aref text i)))
+              (setq i (1+ i)))
+            (setq out (nconc out (list (substring text end i))))
+            (setq start i)))
+         (t (setq i (1+ i))))))
+    (when (< start n)
+      (setq out (nconc out
+                       (nl-llm-vocab--deepseek3-chunks
+                        (substring text start n)))))
+    out))
+
 (defun nl-llm-vocab--spark2-5-chunks (text)
   "Split TEXT with the b13726 Spark2.5 callbacks, including final num1."
   (let (out)
@@ -1679,6 +1730,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
                (nl-llm-vocab--deepseek3-chunks text))
               ((equal (nl-llm-vocab-pre v) "spark2_5")
                (nl-llm-vocab--spark2-5-chunks text))
+              ((equal (nl-llm-vocab-pre v) "afmoe")
+               (nl-llm-vocab--afmoe-chunks text))
               ((member (nl-llm-vocab-pre v)
                        '("poro-chat" "bloom" "gpt3-finnish"))
                (nl-llm-vocab--poro-chunks text))
