@@ -1777,10 +1777,18 @@ When CALLER is non-nil, bind it as the macro's caller function."
                          (cl-loop for index from start below stop by step collect index)
                        (cl-loop for index from start above stop by (- step) collect index)))))
          ("raise_exception"
-          (let ((positional (cl-remove-if #'consp arguments)))
-            (unless (stringp (car positional))
-              (error "Jinja raise_exception requires a string"))
-            (error "Jinja Exception: %s" (car positional))))
+          (unless (<= 1 (length arguments) 999)
+            (signal 'error
+                    (list (format "Function 'raise_exception' expected between 1 and 999 arguments, got %d"
+                                  (length arguments)))))
+          (let ((message (if (consp (car arguments))
+                             nl-llm-jinja--missing
+                           (car arguments))))
+            (unless (stringp message)
+              (nl-llm-jinja--typed-argument-error
+               "St10shared_ptrIN5jinja14value_string_tEE"
+               message "raise_exception"))
+            (error "Jinja Exception: %s" message)))
          ("strftime_now"
           (let ((positional (cl-remove-if #'consp arguments)))
             (unless (stringp (car positional))
