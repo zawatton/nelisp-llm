@@ -293,6 +293,18 @@
                                 (= (length (plist-get hella-score :scores)) 4)
                                 (= (length (plist-get wino-score :scores)) 2))))
 
+(nl-llm-cli-front--check "reference CSV quote state machine"
+                          (and
+                           (equal (nl-llm-cli--csv-fields
+                                   "a,\"b,c\",\"d\"\"e\"")
+                                  '("a" "b,c" "d\"e"))
+                           (equal (nl-llm-cli--csv-fields "ab\"cd,\"x\"tail")
+                                  '("ab\"cd" "xtail"))
+                           (equal (nl-llm-cli--csv-fields "\"unterminated,x")
+                                  '("unterminated,x"))
+                           (equal (nl-llm-cli--csv-fields "\"\",z,")
+                                  '("" "z" ""))))
+
 (let* ((matrix (nl-llm-cli-bench-matrix '(:threads (1 2) :ctx-size (64 128))))
        (rows '((:model "tiny" :tokens 2) (:model "wide" :tokens 3))))
   (nl-llm-cli-front--check "benchmark parameter Cartesian product"
@@ -548,4 +560,4 @@
                                       nil)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=48 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=49 failures=%d\n" nl-llm-cli-front--failures))

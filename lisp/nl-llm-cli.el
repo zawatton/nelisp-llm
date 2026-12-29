@@ -413,16 +413,19 @@ When NORMALIZE is non-nil, select by mean log likelihood per token."
       (let ((char (aref line index)))
         (cond
          ((= char ?\")
-          (if (and quoted (< (1+ index) length)
-                   (= (aref line (1+ index)) ?\"))
-              (progn (push ?\" field) (setq index (1+ index)))
-            (setq quoted (not quoted))))
+          (cond
+           (quoted
+            (if (and (< (1+ index) length)
+                     (= (aref line (1+ index)) ?\"))
+                (progn (push ?\" field) (setq index (1+ index)))
+              (setq quoted nil)))
+           (field (push ?\" field))
+           (t (setq quoted t))))
          ((and (= char ?,) (not quoted))
           (push (apply #'string (nreverse field)) fields)
           (setq field nil))
          (t (push char field))))
       (setq index (1+ index)))
-    (when quoted (user-error "Unclosed quote in WinoGrande CSV row"))
     (push (apply #'string (nreverse field)) fields)
     (nreverse fields)))
 

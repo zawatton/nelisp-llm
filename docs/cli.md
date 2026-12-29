@@ -91,6 +91,11 @@ strings. It implements stable log-softmax, perplexity, continuation likelihood,
 multiple choice, HellaSwag and WinoGrande mean-token likelihood selection, and
 KL(base || test). Compact reference-layout readers now parse HellaSwag six-line
 records and WinoGrande CSV rows.
+The WinoGrande CSV scanner follows the `parse_csv_row` state machine from
+`common/arg.cpp` (including quotes in unquoted fields and unterminated quotes).
+`test/random-csv-reference.py` extracts that source function into a small C++
+oracle and compares 3,000 generated rows across nine shapes on each runtime;
+the checked seeds are `104729`, `104743`, and `8675309`.
 Benchmark helpers expand parameter dimensions, run repeated completions, and
 serialize generic result plists as md, csv, json, jsonl, or sql. These paths have
 deterministic numeric tests; they do not yet match all reference output lines.
