@@ -129,9 +129,14 @@
              (penalty-case (member mode '("penalty-off" "penalty-active"
                                           "penalty-frequency" "penalty-presence")))
              (bias-case (member mode '("logit-bias" "logit-bias-duplicates")))
-             (chain-fields (and (string-prefix-p "chain:" mode) (split-string mode ":")))
-             (chain-seed (and chain-fields (string-to-number (nth 1 chain-fields))))
-             (chain-variant (and chain-seed (% chain-seed 4)))
+             (chain-fuzz (string-prefix-p "fuzz-chain:" mode))
+             (chain-fields (and (or chain-fuzz (string-prefix-p "chain:" mode))
+                                (split-string mode ":")))
+             (chain-seed (and chain-fields
+                              (string-to-number (nth (if chain-fuzz 2 1) chain-fields))))
+             (chain-variant (and chain-seed
+                                 (if chain-fuzz (string-to-number (nth 1 chain-fields))
+                                   (% chain-seed 4))))
              (samplers (cond (infill-fields "top-k; infill; greedy")
                              (default-fields (plist-get nl-llm-sampler--defaults :samplers))
                              ((string= mode "mirostat-mask") "mirostat")
@@ -140,7 +145,20 @@
                              (top-k "top-k; greedy")
                              (dry-case "dry; greedy")
                              ((string-prefix-p "dist:" mode) "dist")
-                             (chain-fields "top-k; typical; top-p; min-p; temp; dist")
+                             (chain-fields
+                              (if chain-fuzz
+                                  (aref ["top-k; typical; top-p; min-p; temp; dist"
+                                         "top-k; top-p; min-p; temp; dist"
+                                         "top-p; top-k; typical; temp; dist"
+                                         "top-n-sigma; top-k; min-p; temp; dist"
+                                         "temp; top-k; typical; top-p; dist"
+                                         "typical; top-n-sigma; top-p; min-p; temp; dist"
+                                         "top-k; greedy" "top-p; typical; greedy"
+                                         "min-p; top-n-sigma; temp; dist"
+                                         "top-p; min-p; top-k; temp; dist"
+                                         "top-k; top-p; xtc; min-p; temp; dist"
+                                         "penalties; top-k; temp; dist"] chain-variant)
+                                "top-k; typical; top-p; min-p; temp; dist"))
                              ((string-prefix-p "dyn:" mode) "temp-ext; dist")
                              ((string-prefix-p "adaptive:" mode) "adaptive-p")
                              ((string-prefix-p "mirostat:" mode) "mirostat")
@@ -214,12 +232,25 @@
                              (when (string-prefix-p "dist:" mode)
                                (list :seed (string-to-number (substring mode 5))))
                              (when chain-fields
-                               (list :seed chain-seed :top-k (aref [2 3 4 99] chain-variant)
-                                     :typical-p (aref [0.7 1.0 0.8 0.9] chain-variant)
-                                     :top-p (aref [0.7 0.85 0.95 0.8] chain-variant)
-                                     :min-p (aref [0.05 0.1 0.01 0.2] chain-variant)
-                                     :min-keep 1
-                                     :temperature (aref [0.7 0.8 0.6 1.2] chain-variant)))
+                               (if chain-fuzz
+                                   (list :seed chain-seed
+                                         :top-k (% chain-seed (+ (length logits) 2))
+                                         :typical-p (aref [0.0 0.4 0.7 0.9 1.0] (% chain-seed 5))
+                                         :top-p (aref [0.2 0.35 0.5 0.65 0.8 0.95] (% chain-seed 6))
+                                         :min-p (aref [0.0 0.03 0.08 0.15 0.3] (% chain-seed 5))
+                                         :top-n-sigma (aref [0.25 0.5 1.0 2.0 3.0] (% chain-seed 5))
+                                         :min-keep (% chain-seed 3)
+                                         :temperature (aref [0.1 0.3 0.7 1.4] (% chain-seed 4))
+                                         :xtc-probability (if (= (% chain-seed 3) 0) 1.0 0.4)
+                                         :xtc-threshold 0.08
+                                         :repeat-last-n 8 :repeat-penalty 1.2
+                                         :frequency-penalty 0.3 :presence-penalty 0.2)
+                                 (list :seed chain-seed :top-k (aref [2 3 4 99] chain-variant)
+                                       :typical-p (aref [0.7 1.0 0.8 0.9] chain-variant)
+                                       :top-p (aref [0.7 0.85 0.95 0.8] chain-variant)
+                                       :min-p (aref [0.05 0.1 0.01 0.2] chain-variant)
+                                       :min-keep 1
+                                       :temperature (aref [0.7 0.8 0.6 1.2] chain-variant))))
                              (when dyn-fields
                                (list :temperature (string-to-number (nth 1 dyn-fields))
                                      :dynamic-temperature-range (string-to-number (nth 2 dyn-fields))
@@ -284,6 +315,12 @@
                            (push (nl-llm-sampler-sample sampler logits) ids)
                            (setq step (1+ step)))
                          (nreverse ids)))
+                      (chain-fuzz
+                       (when (= chain-variant 11)
+                         (dotimes (step (1+ (% chain-seed 3)))
+                           (nl-llm-sampler-accept
+                            sampler (% (+ chain-seed (* step 7)) (length logits)))))
+                       (nl-llm-sampler-sample sampler logits))
                       (t (nl-llm-sampler-sample sampler logits))))
              (expected (if (or support-p adaptive-fields mirostat-fields)
                            (if (string-empty-p (nth 2 columns)) nil

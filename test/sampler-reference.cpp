@@ -159,6 +159,45 @@ int main(int argc, char ** argv) {
         llama_sampler_chain_add(chain, llama_sampler_init_min_p(min_p[variant], 1));
         llama_sampler_chain_add(chain, llama_sampler_init_temp(temp[variant]));
         llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
+    } else if (mode.rfind("fuzz-chain:", 0) == 0) {
+        std::stringstream spec(mode.substr(11));
+        std::string variant_s, seed_s;
+        if (!std::getline(spec, variant_s, ':') || !std::getline(spec, seed_s, ':')) return 2;
+        const int variant = std::stoi(variant_s) % 12;
+        const uint32_t seed = (uint32_t) std::stoul(seed_s);
+        const int k = seed % (data.size() + 2);
+        const int keep = seed % 3;
+        const float top_p[] = {0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 0.95f};
+        const float min_p[] = {0.0f, 0.03f, 0.08f, 0.15f, 0.3f};
+        const float typical[] = {0.0f, 0.4f, 0.7f, 0.9f, 1.0f};
+        const float sigma[] = {0.25f, 0.5f, 1.0f, 2.0f, 3.0f};
+        const float temp[] = {0.1f, 0.3f, 0.7f, 1.4f};
+        auto add_top_k = [&]() { llama_sampler_chain_add(chain, llama_sampler_init_top_k(k)); };
+        auto add_top_p = [&]() { llama_sampler_chain_add(chain, llama_sampler_init_top_p(top_p[seed % 6], keep)); };
+        auto add_min_p = [&]() { llama_sampler_chain_add(chain, llama_sampler_init_min_p(min_p[seed % 5], keep)); };
+        auto add_typical = [&]() { llama_sampler_chain_add(chain, llama_sampler_init_typical(typical[seed % 5], keep)); };
+        auto add_sigma = [&]() { llama_sampler_chain_add(chain, llama_sampler_init_top_n_sigma(sigma[seed % 5])); };
+        auto add_temp = [&]() { llama_sampler_chain_add(chain, llama_sampler_init_temp(temp[seed % 4])); };
+        auto add_dist = [&]() { llama_sampler_chain_add(chain, llama_sampler_init_dist(seed)); };
+        switch (variant) {
+            case 0: add_top_k(); add_typical(); add_top_p(); add_min_p(); add_temp(); add_dist(); break;
+            case 1: add_top_k(); add_top_p(); add_min_p(); add_temp(); add_dist(); break;
+            case 2: add_top_p(); add_top_k(); add_typical(); add_temp(); add_dist(); break;
+            case 3: add_sigma(); add_top_k(); add_min_p(); add_temp(); add_dist(); break;
+            case 4: add_temp(); add_top_k(); add_typical(); add_top_p(); add_dist(); break;
+            case 5: add_typical(); add_sigma(); add_top_p(); add_min_p(); add_temp(); add_dist(); break;
+            case 6: add_top_k(); llama_sampler_chain_add(chain, llama_sampler_init_greedy()); break;
+            case 7: add_top_p(); add_typical(); llama_sampler_chain_add(chain, llama_sampler_init_greedy()); break;
+            case 8: add_min_p(); add_sigma(); add_temp(); add_dist(); break;
+            case 9: add_top_p(); add_min_p(); add_top_k(); add_temp(); add_dist(); break;
+            case 10: add_top_k(); add_top_p();
+                llama_sampler_chain_add(chain, llama_sampler_init_xtc(
+                    (seed % 3 == 0) ? 1.0f : 0.4f, 0.08f, keep, seed));
+                add_min_p(); add_temp(); add_dist(); break;
+            default: llama_sampler_chain_add(chain, llama_sampler_init_penalties(
+                    (int32_t) data.size(), 8, 1.2f, 0.3f, 0.2f));
+                add_top_k(); add_temp(); add_dist(); break;
+        }
     } else if (mode.rfind("default:", 0) == 0) {
         const uint32_t seed = (uint32_t) std::stoul(mode.substr(8));
         llama_sampler_chain_add(chain, llama_sampler_init_penalties(
@@ -222,6 +261,13 @@ int main(int argc, char ** argv) {
     } else {
         llama_sampler_free(chain);
         return 2;
+    }
+    if (mode.rfind("fuzz-chain:11:", 0) == 0) {
+        const uint32_t seed = (uint32_t) std::stoul(mode.substr(14));
+        const size_t count = seed % 3 + 1;
+        for (size_t i = 0; i < count; ++i) {
+            llama_sampler_accept(chain, (llama_token) ((seed + i * 7) % data.size()));
+        }
     }
     llama_token_data_array candidates{data.data(), data.size(), -1, false};
     if (mode.rfind("adaptive:", 0) == 0) {

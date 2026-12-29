@@ -9,6 +9,20 @@ g++ -std=c++17 -O2 -I"$ref/src/include" -I"$ref/src/ggml/include" -I"$ref/src/co
 fixture=test/fixtures/sampler-reference.tsv
 : > "$fixture"
 export LLAMA_VOCAB_GGUF="$ref/src/models/ggml-vocab-llama-spm.gguf"
+make_logits() {
+  local seed=$1 count=$2 shape=$3 i value values=""
+  for ((i = 0; i < count; i++)); do
+    case "$shape" in
+      0) value=$(( (seed * 1103515245 + i * 1664525 + 12345) % 2001 - 1000 )) ;;
+      1) value=$(( (seed + i) % 5 - 2 )) ;;
+      2) value=$(( count - i - 1 )) ;;
+      3) value=$(( i % 2 == 0 ? (seed % 19) : -(seed % 19) )) ;;
+      *) value=0 ;;
+    esac
+    values="${values:+$values,}$value"
+  done
+  LOGITS=$values
+}
 while IFS='|' read -r mode logits; do
   [ -n "$mode" ] || continue
   expected=$("$tmp" "$mode" "$logits")
@@ -128,6 +142,15 @@ for seed in $(seq 0 999); do
   mode="chain:$seed"
   expected=$("$tmp" "$mode" "$logits")
   printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
+done
+for seed in $(seq 0 1199); do
+  variant=$(( seed % 12 ))
+  count=$(( 1 + (seed / 12) % 32 ))
+  shape=$(( (seed / 7) % 5 ))
+  make_logits "$seed" "$count" "$shape"
+  mode="fuzz-chain:$variant:$seed"
+  expected=$("$tmp" "$mode" "$LOGITS")
+  printf '%s|%s|%s\n' "$mode" "$LOGITS" "$expected" >> "$fixture"
 done
 for seed in $(seq 0 99); do
   a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))
