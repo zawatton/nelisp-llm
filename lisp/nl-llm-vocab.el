@@ -52,29 +52,26 @@
 
 (defun nl-llm-vocab--rwkv-unescape (text)
   "Decode the b13726 RWKV escaped byte spelling TEXT."
-  (let* ((raw (nl-llm-vocab--bytes text)) (i 0) (n (length raw))
-         (out (unibyte-string)))
+  (let* ((raw (nl-llm-vocab--bytes text)) (i 0) (n (length raw)) out)
     (while (< i n)
       (let ((c (aref raw i)))
         (setq i (1+ i))
         (if (/= c ?\\)
-            (setq out (concat out (unibyte-string c)))
+            (push c out)
           (if (>= i n)
-              (setq out (concat out (unibyte-string ?\\)))
+              (push ?\\ out)
             (let ((e (aref raw i)))
               (setq i (1+ i))
               (cond
-               ((= e ?t) (setq out (concat out (unibyte-string ?\t))))
-               ((= e ?n) (setq out (concat out (unibyte-string ?\n))))
-               ((= e ?r) (setq out (concat out (unibyte-string ?\r))))
+               ((= e ?t) (push ?\t out))
+               ((= e ?n) (push ?\n out))
+               ((= e ?r) (push ?\r out))
                ((and (= e ?x) (<= (+ i 2) n))
-                (setq out (concat out
-                                  (unibyte-string
-                                   (string-to-number (decode-coding-string
-                                                      (substring raw i (+ i 2)) 'ascii) 16)))
-                      i (+ i 2)))
-               (t (setq out (concat out (unibyte-string e)))))))))
-    out)))
+                (push (string-to-number (decode-coding-string
+                                         (substring raw i (+ i 2)) 'ascii) 16) out)
+                (setq i (+ i 2)))
+               (t (push e out))))))))
+    (apply #'unibyte-string (nreverse out))))
 
 (defun nl-llm-vocab--build-ugm-trie (pieces attrs)
   "Build the UGM trie from normal, user-defined and unused PIECES."
@@ -904,13 +901,17 @@
 (defun nl-llm-vocab--rwkv (v text)
   "Encode TEXT by longest byte match with the b13726 RWKV trie."
   (let* ((bytes (nl-llm-vocab--bytes text)) (n (length bytes))
-         (trie (nl-llm-vocab-trie v)) (i 0) out)
+         (trie (nl-llm-vocab-trie v))
+         (unknown (gethash "unk_token_id" (nl-llm-vocab-special-ids v)))
+         (i 0) out)
     (while (< i n)
       (let ((node trie) (j i) (best nil) (best-end nil))
         (while (and (< j n) (setq node (gethash (aref bytes j) node)))
           (setq j (1+ j))
           (let ((id (gethash :id node))) (when id (setq best id best-end j))))
-        (unless best (error "RWKV vocabulary has no token at byte %d" i))
+        (unless best
+          (unless unknown (error "RWKV vocabulary has no token at byte %d" i))
+          (setq best unknown best-end (1+ i)))
         (push best out)
         (setq i best-end)))
     (nreverse out)))

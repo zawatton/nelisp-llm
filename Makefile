@@ -38,6 +38,7 @@ TOKENIZER_SPECIAL_FIXTURE := test/fixtures/llm-tokenizer-special.eld
 TOKENIZER_MODEL_FIXTURE := test/fixtures/llm-tokenizer-models.eld
 TOKENIZER_EXTRA_MODEL_FIXTURE := test/fixtures/llm-tokenizer-extra-models.eld
 TOKENIZER_PLAMO_FIXTURE := test/fixtures/llm-tokenizer-plamo.eld
+TOKENIZER_RWKV_FIXTURE := test/fixtures/llm-tokenizer-rwkv.eld
 LLAMA_BERT_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-bert-bge.gguf
 LLAMA_SPM_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-llama-spm.gguf
 
@@ -62,10 +63,13 @@ $(TOKENIZER_EXTRA_MODEL_FIXTURE): test/llm-tokenizer-extra-model-fixtures.py tes
 $(TOKENIZER_PLAMO_FIXTURE): test/llm-tokenizer-plamo-fixtures.py test/llm-tokenizer-fixtures.py
 	python3 $< $(LLAMA_TOKENIZE) $@
 
-test-tokenizer: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE)
+$(TOKENIZER_RWKV_FIXTURE): test/llm-tokenizer-rwkv-fixtures.py test/llm-tokenizer-fixtures.py
+	python3 $< $(LLAMA_TOKENIZE) $@
+
+test-tokenizer: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE) $(TOKENIZER_RWKV_FIXTURE)
 	$(EMACS) -Q --batch --eval '(setq load-prefer-newer t)' -L lisp -l test/llm-tokenizer-test.el
 
-test-tokenizer-nelisp: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE)
+test-tokenizer-nelisp: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE) $(TOKENIZER_RWKV_FIXTURE)
 	$(NELISP) -L lisp -L $(PHOTON) --eval '(setq load-prefer-newer t)' --load test/llm-tokenizer-test.el
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the

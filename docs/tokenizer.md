@@ -35,10 +35,12 @@ pre-tokenizer regex families and their exceptions, full WPM normalization
 compatibility, UGM precompiled normalization and Viterbi scoring, PLaMo2/3
 suffix-score algorithm, and all
 `tokenizer.ggml.*` special-token defaults outside the tested llama and BERT
-defaults are not implemented.  RWKV longest
-byte matching and escaped byte spellings are implemented from b13726 source,
-but no RWKV vocabulary fixture is available here to establish parity.  A
-mismatch is a failure; tests do not relax their comparisons.
+defaults are not implemented. RWKV longest byte matching, escaped byte
+spellings, and unknown-byte fallback match nine synthetic b13726 cases. The
+reference's synthetic RWKV vocab returns unknown IDs for multibyte input even
+when that vocab contains the corresponding escaped byte token, so those inputs
+are not counted as passing coverage. A mismatch is a failure; tests do not
+relax their comparisons.
 
 The SPM score-queue path is implemented and is exercised against 1,063 inputs
 from `llama-tokenize` using `ggml-vocab-llama-spm.gguf`; all ID vectors match.
@@ -51,8 +53,9 @@ pairs. The fixture generator re-runs each input through b13726
 writing expected vectors. Four additional vocabularies without bundled suites
 (Aquila, Baichuan, GPT-NeoX, and Nomic BERT MoE) run the same 63 edge inputs
 through a separate reference-generated fixture. Two generated PLaMo2/PLaMo3
-vocab-only GGUFs add 134 further b13726 cases. All 1,080 model cases match
-exactly. The Qwen2 and Qwen3.5 split callbacks, the llama3 no-contractions
+vocab-only GGUFs add 134 further b13726 cases, and a synthetic RWKV GGUF adds
+nine cases. All 1,089 model cases match exactly. The Qwen2 and Qwen3.5 split
+callbacks, the llama3 no-contractions
 callback, Falcon and default BPE chunk rules, UGM score segmentation, and
 PLaMo2/PLaMo3 score segmentation are implemented.
 
