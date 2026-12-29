@@ -784,7 +784,8 @@
                    (min-temp (nl-llm-sampler--f32-round (max 0.0 (- temp delta))))
                    (max-temp (nl-llm-sampler--f32-round (+ temp delta)))
                    (max-entropy (nl-llm-sampler--f32-round
-                                 (- (log (/ 1.0 (float (length pairs))))))))
+                                 (- (log (nl-llm-sampler--f32-round
+                                          (/ 1.0 (float (length pairs)))))))))
               (dolist (x ps)
                 (when (> (car x) 0.0)
                   (setq entropy (nl-llm-sampler--f32-round
