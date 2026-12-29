@@ -466,12 +466,21 @@ Decodes implemented scalar and block GGML types to a float vector."
           (setq result (1+ result)))
         (logior sign result))))))
 
-(defun nl-llm-ggml-encode (type floats &optional imatrix)
+(cl-defun nl-llm-ggml-encode (type floats &optional imatrix)
   "Encode FLOATS using GGML TYPE; IMATRIX is reserved for weighted codecs."
   (when imatrix (error "IMATRIX encoding is not implemented for %s"
                        (nl-llm-ggml--type-name type)))
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
+    (when (string= name "f16")
+      (cl-return-from nl-llm-ggml-encode
+        (let ((result (make-string (* count 2) 0)))
+          (dotimes (i count)
+            (let ((bits (nl-llm-ggml--f32-bits-to-half
+                         (nl-llm-ggml--float-to-f32-bits (aref floats i)))))
+              (aset result (* i 2) (logand bits 255))
+              (aset result (1+ (* i 2)) (ash bits -8))))
+          (encode-coding-string result 'binary))))
     (unless (member name '("q4_0" "q8_0" "q8_1"))
       (error "Encoder not implemented for GGML type %s" name))
     (unless (= (% count 32) 0)
