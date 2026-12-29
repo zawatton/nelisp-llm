@@ -629,7 +629,7 @@ markers remain in content until their call can be parsed."
     ('harmony '("<|assistant to=" "<|call|>"))
     ('qwen3 '("<tool_call>"))
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
-    ('command7 '("<|START_ACTION|>" "<|START_THINKING|>"))
+    ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
