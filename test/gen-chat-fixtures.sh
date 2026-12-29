@@ -73,7 +73,7 @@ for case in default join undefined-filters pipe-literal is-not negative-index ge
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \
     >/dev/null 2>&1
 done
-for case in filter escaped; do
+for case in filter escaped test; do
   test_case="test-$case-error"
   error_log=$(mktemp)
   if "$REF/build/bin/test-chat-template" --no-common \
@@ -84,8 +84,13 @@ for case in filter escaped; do
     echo "reference unexpectedly accepted Jinja $case test" >&2
     exit 1
   else
-    sed -n 's/.*NotImplemented: /NotImplemented: /p' "$error_log" | tail -n 1 \
-      > "test/fixtures/chat-$test_case.expected"
+    if [ "$case" = test ]; then
+      sed -n 's/^Error: //p' "$error_log" | tail -n 1 \
+        > "test/fixtures/chat-$test_case.expected"
+    else
+      sed -n 's/.*NotImplemented: /NotImplemented: /p' "$error_log" | tail -n 1 \
+        > "test/fixtures/chat-$test_case.expected"
+    fi
     rm -f "$error_log"
   fi
 done

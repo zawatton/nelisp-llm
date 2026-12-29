@@ -44,7 +44,8 @@ when it is saved in a namespace and invoked after the enclosing macro returns.
 of pairs as well as keyword fields, with later duplicate keys replacing prior
 values as in the b13726 global builtins.
 The `callable` and `test` tests, including b13726's exact `filter` and `escaped`
-not-implemented diagnostics, have reference fixtures.
+not-implemented diagnostics and the typed error for a non-string test name,
+have reference fixtures.
 Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.

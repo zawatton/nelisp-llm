@@ -1985,15 +1985,27 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                '("dict" "namespace" "raise_exception"
                                  "range" "strftime_now")))))
              ("test"
-              (and (stringp value)
-                   (member value
-                           '("boolean" "callable" "odd" "even" "false"
-                             "true" "divisibleby" "string" "integer"
-                             "float" "number" "iterable" "sequence"
-                             "mapping" "lower" "upper" "none" "defined"
-                             "undefined" "eq" "equalto" "ge" "gt"
-                             "greaterthan" "lt" "lessthan" "ne" "in"
-                             "test" "escaped" "filter"))))
+              (unless (stringp value)
+                (signal
+                 'error
+                 (list (format
+                        "Function %s expected value of type St10shared_ptrIN5jinja14value_string_tEE, got %s"
+                        "''"
+                        (cond ((integerp value) "Integer")
+                              ((floatp value) "Float")
+                              ((eq value :false) "Boolean")
+                              ((eq value t) "Boolean")
+                              ((null value) "None")
+                              ((vectorp value) "Array")
+                              ((hash-table-p value) "Object")
+                              (t "Undefined"))))))
+              (member value
+                      '("boolean" "callable" "odd" "even" "false"
+                        "true" "divisibleby" "string" "integer" "float"
+                        "number" "iterable" "sequence" "mapping" "lower"
+                        "upper" "none" "defined" "undefined" "eq"
+                        "equalto" "ge" "gt" "greaterthan" "lt"
+                        "lessthan" "ne" "in" "test" "escaped" "filter")))
              ("escaped" (error "NotImplemented: escaped test not implemented"))
              ("filter" (error "NotImplemented: filter test not implemented"))
              ("number" (numberp value))

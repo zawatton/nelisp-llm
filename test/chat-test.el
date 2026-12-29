@@ -64,7 +64,7 @@
               nil)
      (error (equal (error-message-string error-data) expected)))))
 
-(dolist (name '("filter" "escaped"))
+(dolist (name '("filter" "escaped" "test"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))
