@@ -82,6 +82,19 @@ def main():
     version_text = reference_output(args.ref, "--version")
     completion_text = reference_output(args.ref, "--completion-bash")
     options = options_from_help(help_text)
+    other_programs = ("llama-perplexity", "llama-imatrix", "llama-bench",
+                      "llama-gguf-split", "llama-batched-bench")
+    program_names = {}
+    program_names["llama-cli"] = list(dict.fromkeys(
+        name for names, _, _ in options for name in names))
+    for program_name in other_programs:
+        program = args.ref.with_name(program_name)
+        program_help = reference_output(program, "--help")
+        program_names[program_name] = list(dict.fromkeys(
+            name for names, _, _ in options_from_help(program_help)
+            for name in names))
+        (args.help_fixture.parent / f"{program_name}-help.txt").write_text(
+            program_help, encoding="utf-8")
     all_names = list(dict.fromkeys(name for names, _, _ in options for name in names))
     args.help_fixture.parent.mkdir(parents=True, exist_ok=True)
     args.help_fixture.write_text(help_text, encoding="utf-8")
@@ -137,6 +150,13 @@ def main():
         *rows,
         "  )",
         '  "Option rows generated from the pinned reference program output.")',
+        "",
+        "(defconst nl-llm-args-program-option-names",
+        "  '(",
+        *(f"    ({lisp_string(program)} . ({' '.join(lisp_string(name) for name in names)}))"
+          for program, names in program_names.items()),
+        "  )",
+        '  "Option spellings extracted from each reference program help output.")',
         "",
         "(defconst nl-llm-args--option-index",
         "  (let ((index (make-hash-table :test 'equal)))",
@@ -225,7 +245,7 @@ def main():
         "",
     ])
     (ROOT / "lisp/nl-llm-args.el").write_text(generated, encoding="utf-8")
-    print(f"options={len(options)} unique_names={len(set(n for row, _, _ in options for n in row))}")
+    print(f"options={len(options)} unique_names={len(set(n for row, _, _ in options for n in row))} programs={len(program_names)}")
 
 
 if __name__ == "__main__":

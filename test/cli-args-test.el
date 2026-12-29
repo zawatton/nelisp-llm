@@ -45,6 +45,22 @@
   (nl-llm-cli-test--check "all advertised option names"
                           (and (null (nl-llm-args-missing-options advertised parsed))
                                (null (nl-llm-args-missing-options parsed advertised))))
+  (nl-llm-cli-test--check "program option inventories"
+                          (let ((ok (= (length nl-llm-args-program-option-names) 6)))
+                            (dolist (entry nl-llm-args-program-option-names)
+                              (let ((file (expand-file-name
+                                           (concat (car entry) "-help.txt")
+                                           (expand-file-name "test/fixtures" root))))
+                                (let ((actual (and (file-readable-p file)
+                                                   (nl-llm-cli-test--advertised-names
+                                                    (nl-llm-cli-test--read file)))))
+                                  (unless (and actual
+                                               (null (nl-llm-args-missing-options
+                                                      (cdr entry) actual))
+                                               (null (nl-llm-args-missing-options
+                                                      actual (cdr entry))))
+                                    (setq ok nil)))))
+                            ok))
   (nl-llm-cli-test--check "missing-option negative control"
                           (let* ((without (cdr parsed))
                                  (missing (nl-llm-args-missing-options parsed without)))
@@ -87,4 +103,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=11 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=12 failures=%d\n" nl-llm-cli-test--failures))

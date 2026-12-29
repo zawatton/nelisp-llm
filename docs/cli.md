@@ -8,6 +8,9 @@ help and completion fixtures are under 300 KB each.
 
 `lisp/nl-llm-args.el` contains the complete `llama-cli --help` output, the
 reference option rows, the exact version output, and the bash completion script.
+It also contains option-name inventories for `llama-perplexity`, `llama-imatrix`,
+`llama-bench`, `llama-gguf-split`, and `llama-batched-bench`, each generated
+from that executable's own help output and compared with its stored fixture.
 The option rows retain spellings, argument syntax, CLI identity, environment
 variable names, help text, inferred value hints, negated aliases, and a
 parameter key. The parser handles aliases, `--`, positionals, `--name=value`,
