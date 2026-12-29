@@ -197,7 +197,7 @@ keys.
 A safetensors reader now parses the 8-byte little-endian JSON header length,
 metadata, dtype/shape descriptors, and tensor byte ranges, and exposes bounded
 raw range reads. Hugging Face `weight_map` indexes lazily open and cache shard
-files. Tiny two-shard tests pass in Emacs and NeLisp. The safetensors reader is implemented and covered by tiny two-shard tests.
+files. Tiny two-shard tests pass in Emacs and NeLisp.
 Hugging Face config/tokenizer conversion remains open: the reference
 `src/convert_hf_to_gguf.py --help` exits before argument parsing with
 `ModuleNotFoundError: No module named 'torch'`; `torch`, `transformers`,
@@ -205,10 +205,12 @@ Hugging Face config/tokenizer conversion remains open: the reference
 reference `src/convert_lora_to_gguf.py --help` also exits before argument
 parsing with `ModuleNotFoundError: No module named 'transformers'`. The
 llama2c reference implementation is present in
-`src/examples/convert-llama2c-to-ggml/convert-llama2c-to-ggml.cpp`, but its
-`llama-convert-llama2c-to-ggml` executable is absent from `/tmp/llama-ref/build`;
-there is no built executable for output parity. These are the named blockers for
-conversion parity, not implemented converters.
+`src/examples/convert-llama2c-to-ggml/convert-llama2c-to-ggml.cpp`; its CMake
+target builds successfully. That b13726 program writes the older GGML model
+format, not GGUF, so it cannot supply the requested llama2c-to-GGUF output
+parity. LoRA/PEFT remains blocked at reference import by the missing Python
+dependencies. These are the named blockers for conversion parity, not
+implemented converters.
 The default plain-text `gguf_dump.py` output is now also implemented and compared exactly with b13726 on the metadata and tensor fixtures, both with and without tensor rows. Markdown output is compared byte for byte against b13726 on metadata-only and tensor fixtures, with and without tensor rows, on Emacs and NeLisp.
 ## 63 hand-picked header cases
 
