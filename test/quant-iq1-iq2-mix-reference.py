@@ -79,9 +79,15 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-low-iq-mix-") as directory:
         f"(dolist (case '({rows}))\n"
         "  (let* ((type (nth (nth 0 case) '(iq2_xxs iq2_xs iq1_s iq2_s iq2_m iq1_m)))\n"
         "         (category (nth (nth 1 case) '(token_embd attention_q attention_v attention_k attention_qkv attention_kv_b attention_output attention_gate ffn_up ffn_gate ffn_down ffn_latent output other)))\n"
-        "         (actual (nl-llm-quantize-iq1-iq2-mix-adjustment type category (nth 2 case) (nth 3 case) (nth 4 case) (nth 5 case))))\n"
-        "    (unless (eq actual (nth 6 case)) (error \"low-IQ mix mismatch: %S got=%S\" case actual))))\n"
-        f'(princ "low-IQ mix PASS cases={len(cases)}\\n")\n'
+        "         (context (list :type type :gqa-count (nth 2 case) :expert-count (nth 3 case)\n"
+        "                        :ffn-down-index (nth 4 case) :ffn-down-count (nth 5 case)))\n"
+        "         (actual (nl-llm-quantize-iq1-iq2-mix-adjustment type category (nth 2 case) (nth 3 case) (nth 4 case) (nth 5 case)))\n"
+        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
+        "                    \"weight\" category 'f32 (if (eq type 'iq2_m) 'q2_K type) nil nil\n"
+        "                    (nl-llm-quantize-iq1-iq2-mix-function context))))\n"
+        "    (unless (eq actual (nth 6 case)) (error \"low-IQ mix mismatch: %S got=%S\" case actual))\n"
+        "    (unless (eq resolved (nth 6 case)) (error \"low-IQ resolver mismatch: %S got=%S\" case resolved))))\n"
+        f'(princ "low-IQ mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"), "-L", str(ROOT / "lisp"), "-l", str(ROOT / "tools/quantize.el")],

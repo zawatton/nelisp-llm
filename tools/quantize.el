@@ -599,6 +599,19 @@ model and ordered FFN-down context used by `llama-quant.cpp'."
           (t type)))
    (t type)))
 
+(defun nl-llm-quantize-iq1-iq2-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 low-bit IQ mixes.
+CONTEXT may contain :type, :gqa-count, :expert-count, :ffn-down-index, and
+:ffn-down-count. :type carries the llama.cpp ftype when it has no GGML type."
+  (let ((type (plist-get context :type))
+        (gqa (or (plist-get context :gqa-count) 0))
+        (experts (or (plist-get context :expert-count) 0))
+        (down-index (or (plist-get context :ffn-down-index) 0))
+        (down-count (or (plist-get context :ffn-down-count) 0)))
+    (lambda (default _tensor-name category)
+      (nl-llm-quantize-iq1-iq2-mix-adjustment
+       (or type default) category gqa experts down-index down-count))))
+
 (defun nl-llm-quantize-token-embedding-adjustment (type ftype &optional token-type)
   "Return b13726 token-embedding type for candidate TYPE and FTYPE.
 When TOKEN-TYPE is a valid GGML enum type it overrides the default mix.

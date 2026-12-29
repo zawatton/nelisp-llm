@@ -683,7 +683,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Tensor category precedence, expert predicate, and attention-v grouping | exact results for 1,034 names on Emacs and NeLisp |
 | Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |
 | Unused K/V tensor name and layer cutoff | exact results for 3,672 names and cutoffs on Emacs and NeLisp |
-| IQ1/IQ2 low-bit category mix | exact results for 18,492 cases on Emacs and NeLisp |
+| IQ1/IQ2 low-bit category mix and resolver callback | exact results for 18,492 cases per path on Emacs and NeLisp |
 | RAON1 Mini quantization floor | exact results for 19,317 cases on Emacs and NeLisp |
 | Attention-output ftype mix | exact results for 8,216 cases on Emacs and NeLisp |
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
