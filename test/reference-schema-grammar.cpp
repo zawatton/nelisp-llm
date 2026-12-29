@@ -34,6 +34,7 @@ int main() {
         {"type-union-integer", R"({"type":["integer","string"]})"},
         {"type-union-length", R"({"type":["integer","string"],"minLength":2,"maxLength":4})"},
         {"type-union-object-array", R"({"type":["object","array"],"properties":{"name":{"type":"string"}},"items":{"type":"integer"}})"},
+        {"type-union-anyof-precedence", R"({"type":["string","null"],"anyOf":[{"const":"only"}]})"},
         {"ref-local-definition", R"({"$defs":{"label":{"const":"ready"}},"$ref":"#/$defs/label"})"},
         {"ref-empty-path-segment", R"({"type":"object","properties":{"target":{"$ref":"#/$defs//label"}},"$defs":{"":{"label":{"const":"ready"}}}})"},
         {"ref-array-index-prefix", R"({"type":"object","properties":{"target":{"$ref":"#/$defs/1tail"}},"$defs":[{"const":0},{"const":1}]})"},

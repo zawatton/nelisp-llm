@@ -1177,15 +1177,14 @@ Return the rule name."
                     (or (listp type) (vectorp type))
                     (append type nil)))
               (alternatives
-               (or (and type-list
-                        (mapcar (lambda (item)
-                                  (plist-put (copy-sequence schema) :type item))
-                                type-list))
-                   (and (not type-list)
-                        (not (plist-member schema :properties))
+               (or (and (not (plist-member schema :properties))
                         (or (and (plist-member schema :oneOf)
                                  (plist-get schema :oneOf))
-                            (plist-get schema :anyOf)))))
+                            (plist-get schema :anyOf)))
+                   (and type-list
+                        (mapcar (lambda (item)
+                                  (plist-put (copy-sequence schema) :type item))
+                                type-list))))
               (all-of (plist-get schema :allOf))
               (single-all-of (and (listp all-of) (= (length all-of) 1)))
               (all-of-objects
