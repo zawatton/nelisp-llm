@@ -90,7 +90,10 @@
            rule (nl-llm-peg-choice
                  (nl-llm-peg-sequence (nl-llm-peg-literal first) rule)
                  (nl-llm-peg-literal first)))
-          rule))))
+          rule))
+    (26 (nl-llm-peg-trigger-rule-start
+         "trigger-call" (nl-llm-peg-literal "!")
+         (nl-llm-peg-literal first)))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -199,6 +202,20 @@
              (eq (plist-get (nl-llm-peg-parse rule "a?c") :status) 'success)
              (string-match-p "!" (nl-llm-peg-grammar rule))
              (string-match-p "?" (nl-llm-peg-grammar rule)))))
+    (nl-llm-toolcall-test-check "PEG trigger words and lazy root grammar"
+      (let* ((rule (nl-llm-peg-trigger-rule-start
+                    "trigger-call" (nl-llm-peg-literal "<call>")
+                    (nl-llm-peg-literal "done")))
+             (grammar (nl-llm-peg-grammar rule t)))
+        (and (equal (nl-llm-peg-trigger-words rule) '("<call>"))
+             (string-match-p "^root ::= trigger-call$" grammar)
+             (string-match-p "^trigger-call ::= " grammar)
+             (condition-case nil
+                 (progn (nl-llm-peg-trigger-rule-start
+                         "empty" (nl-llm-peg-optional (nl-llm-peg-literal "x"))
+                         (nl-llm-peg-literal "y"))
+                        nil)
+               (error t)))))
     (nl-llm-toolcall-test-check "PEG grammar serializes negated character token set"
       (string-match-p "\\[\\^xy\\]"
                       (nl-llm-peg-grammar (nl-llm-peg-token-set '("x" "y") t))))

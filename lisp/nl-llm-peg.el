@@ -9,7 +9,7 @@
 (require 'json)
 
 (cl-defstruct (nl-llm-peg-parser (:constructor nl-llm-peg--parser (kind args)))
-  kind args)
+  kind args trigger)
 
 (defvar nl-llm-peg--token-ids nil
   "Dynamically bound per-character token IDs for one PEG parse.")
@@ -23,6 +23,7 @@ This may be an alist or hash table and is consulted by `nl-llm-peg-token'.")
 
 (defvar nl-llm-peg--grammar-definitions nil)
 (defvar nl-llm-peg--grammar-seen nil)
+(defvar nl-llm-peg--grammar-triggers nil)
 
 (defun nl-llm-peg--normalize-utf8 (text partial)
   "Return decoded TEXT and invalid byte runs, withholding a partial tail.
@@ -104,6 +105,46 @@ Define it with `nl-llm-peg-define-rule'."
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser reference parser)))
   (setcdr (nl-llm-peg-parser-args reference) parser)
   reference)
+(defun nl-llm-peg-trigger-rule (name parser)
+  "Define a named trigger rule NAME around PARSER."
+  (let ((reference (nl-llm-peg-rule-ref name)))
+    (nl-llm-peg-define-rule reference parser)
+    (setf (nl-llm-peg-parser-trigger reference) t)
+    reference))
+(defun nl-llm-peg-trigger-rule-start (name start rest)
+  "Define trigger rule NAME from non-empty START followed by REST."
+  (unless (and (nl-llm-peg-parser-p start) (nl-llm-peg-parser-p rest))
+    (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p start rest)))
+  (when (eq (plist-get (nl-llm-peg-parse start "") :status) 'success)
+    (error "Trigger start must not match the empty string"))
+  (let ((reference (nl-llm-peg-trigger-rule
+                    name (nl-llm-peg-sequence start rest))))
+    (setf (nl-llm-peg-parser-trigger reference) start)
+    reference))
+(defun nl-llm-peg-trigger-words (parser)
+  "Return literal START strings from trigger rules reachable from PARSER."
+  (let ((seen nil) words)
+    (cl-labels ((visit (node)
+                  (when (and (nl-llm-peg-parser-p node) (not (memq node seen)))
+                    (push node seen)
+                    (let* ((kind (nl-llm-peg-parser-kind node))
+                           (args (nl-llm-peg-parser-args node))
+                           (start (nl-llm-peg-parser-trigger node)))
+                      (when (and (nl-llm-peg-parser-p start)
+                                 (eq (nl-llm-peg-parser-kind start) 'literal))
+                        (push (nl-llm-peg-parser-args start) words))
+                      (cond
+                       ((eq kind 'rule-ref) (visit (cdr args)))
+                       ((memq kind '(sequence choice)) (mapc #'visit args))
+                       ((eq kind 'tag) (visit (cdr args)))
+                       ((memq kind '(repeat atomic peek negate))
+                        (visit (if (eq kind 'repeat) (car args) args)))
+                       ((eq kind 'through) (visit (car args)) (visit (cadr args)))
+                       ((eq kind 'through-branches)
+                        (visit (car args))
+                        (dolist (branch (cadr args)) (mapc #'visit branch))))))))
+      (visit parser))
+    (delete-dups (nreverse words))))
 (defun nl-llm-peg-space () "Match zero or more spaces, tabs, or newlines." (nl-llm-peg--parser 'space nil))
 (defun nl-llm-peg-sequence (&rest parsers) "Match PARSERS in order." (nl-llm-peg--parser 'sequence parsers))
 (defun nl-llm-peg-choice (&rest parsers) "Match the first successful parser in PARSERS." (nl-llm-peg--parser 'choice parsers))
@@ -253,6 +294,8 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
        (let* ((name (nl-llm-peg--grammar-rule-name (car args)))
               (body (cdr args)))
          (unless body (error "Undefined PEG rule: %s" (car args)))
+         (when (nl-llm-peg-parser-trigger parser)
+           (cl-pushnew name nl-llm-peg--grammar-triggers :test #'equal))
          (unless (member name nl-llm-peg--grammar-seen)
            (push name nl-llm-peg--grammar-seen)
            (push (cons name body) nl-llm-peg--grammar-definitions))
@@ -334,20 +377,23 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
                                 (nreverse edges) "") "\n") rules)))
     (concat name " ::= " name "-0\n" (apply #'concat (nreverse rules))))))
 
-(defun nl-llm-peg-grammar (parser)
+(defun nl-llm-peg-grammar (parser &optional lazy)
   "Return GBNF for supported PARSER combinators.
 Tags and atomic nodes are erased. `until' accepts literal delimiters.
 `through' serializes its content and delimiter. Lookahead is rejected because
-plain GBNF cannot preserve that PEG behavior."
+plain GBNF cannot preserve that PEG behavior. LAZY uses trigger rules as root."
   (unless (nl-llm-peg-parser-p parser)
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
   (let* ((nl-llm-peg--grammar-definitions nil)
          (nl-llm-peg--grammar-seen nil)
+         (nl-llm-peg--grammar-triggers nil)
          (root (nl-llm-peg--grammar-expression parser))
          (rules nil))
     (while nl-llm-peg--grammar-definitions
       (let ((definition (pop nl-llm-peg--grammar-definitions)))
         (push (nl-llm-peg--grammar-definition (car definition) (cdr definition)) rules)))
+    (when (and lazy nl-llm-peg--grammar-triggers)
+      (setq root (mapconcat #'identity (nreverse nl-llm-peg--grammar-triggers) " | ")))
     (concat "root ::= " root "\n"
             (apply #'concat (nreverse rules))
             "string ::= \"\\\"\" ([^\"\\\\] | \"\\\\\" [\"\\\\/bfnrt\"] | \"\\\\u\" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])* \"\\\"\"\n"

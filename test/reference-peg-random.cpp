@@ -33,11 +33,11 @@ int main() {
     const std::string alphabet = "abxyz12 <>";
     std::cout << "# seeds=";
     for (size_t i = 0; i < seeds.size(); ++i) std::cout << (i ? "," : "") << seeds[i];
-    std::cout << " cases-per-seed=188 shapes=26\n";
+    std::cout << " cases-per-seed=188 shapes=27\n";
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int i = 0; i < 188; ++i) {
-            const int shape = rng() % 26;
+            const int shape = rng() % 27;
             const std::string a = words[rng() % words.size()];
             const std::string b = words[rng() % words.size()];
             const int mode = rng() % 5;
@@ -145,7 +145,7 @@ int main() {
                     target = a;
                     break;
                 }
-                default: {
+                case 25: {
                     const int repetitions = 1 + rng() % 3;
                     root = builder.rule("recursive-rule", [&]() {
                         return builder.choice({
@@ -154,6 +154,11 @@ int main() {
                         });
                     });
                     for (int n = 0; n < repetitions; ++n) target += a;
+                    break;
+                }
+                default: {
+                    root = builder.trigger_rule("trigger-call", builder.literal("!"), builder.literal(a));
+                    target = "!" + a;
                     break;
                 }
             }
