@@ -1869,7 +1869,8 @@
                       (expand-file-name "fixtures/server-stop.json"
                                         nl-llm-server-test--directory))
                      (buffer-string))
-                   :object-type 'plist :array-type 'list))
+                   :object-type 'plist :array-type 'list
+                   :false-object :json-false :null-object nil))
          (backend (nl-llm-server-test-backend)))
     (setq backend
           (plist-put backend :generate
@@ -1906,7 +1907,36 @@
           (should (= (car route) (plist-get case :status)))
           (should (equal (nl-llm-server-test--canonical-json (cadr route))
                          (nl-llm-server-test--canonical-json
-                          (plist-get case :expected)))))))))
+                          (plist-get case :expected)))))
+      (dolist (case (plist-get fixture :messages))
+        (let* ((request (list :model "test" :max_tokens 5 :temperature 0
+                              :messages (list (list :role "user" :content "hi"))))
+               (expected (plist-get case :expected))
+               route body)
+          (when (plist-member case :stop_sequences)
+            (setq request (plist-put request :stop_sequences
+                                     (plist-get case :stop_sequences))))
+          (setq route (nl-llm-server--route "POST" "/v1/messages" request nil)
+                body (cadr route))
+          (should (= (car route) 200))
+          (should (equal (plist-get body :stop_reason)
+                         (plist-get expected :stop_reason)))
+          (should (equal (plist-get body :stop_sequence)
+                         (plist-get expected :stop_sequence)))
+          (should (= (plist-get (plist-get body :usage) :output_tokens)
+                     (plist-get expected :output_tokens)))
+          (should (equal (mapconcat (lambda (block) (plist-get block :text))
+                                    (append (plist-get body :content) nil) "")
+                         (plist-get expected :text))))
+      (dolist (case (plist-get fixture :message_errors))
+        (let* ((request (list :model "test" :max_tokens 2
+                              :messages (list (list :role "user" :content "hi"))
+                              :stop_sequences (plist-get case :stop_sequences)))
+               (route (nl-llm-server--route "POST" "/v1/messages" request nil)))
+          (should (= (car route) (plist-get case :status)))
+          (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                         (nl-llm-server-test--canonical-json
+                          (plist-get case :expected)))))))))))
 
 (ert-deftest nl-llm-server-reference-token-shapes ()
   (let* ((fixture-path (expand-file-name "fixtures/server-token-shapes.json"

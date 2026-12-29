@@ -445,9 +445,10 @@ This exercises the save file protocol without pretending to contain KV data."
                                             (not (string-empty-p item)))) value))
      (t nil))))
 
-(defun nl-llm-server--stop-input-error (params)
-  "Return b13726's error for a non-string member of PARAMS stop arrays."
-  (let ((value (plist-get params :stop)))
+(defun nl-llm-server--stop-input-error (params &optional key)
+  "Return b13726's error for a non-string member of PARAMS stop arrays.
+KEY selects the field that carries the stop sequence list."
+  (let ((value (plist-get params (or key :stop))))
     (when (nl-llm-server--json-array-p value)
       (let ((items (if (vectorp value) (append value nil) value))
             invalid found)
@@ -1889,7 +1890,8 @@ The result is a cons of offset in the joined text and stop string."
           (and (equal method "POST")
                (member path '("/completion" "/v1/completions"
                               "/v1/chat/completions" "/v1/messages"))
-               (nl-llm-server--stop-input-error body))))
+               (nl-llm-server--stop-input-error
+                body (if (equal path "/v1/messages") :stop_sequences :stop)))))
     (cond
      ((and (equal method "GET") (member path '("/health" "/v1/health")))
       (list 200 (list :status "ok") nil))

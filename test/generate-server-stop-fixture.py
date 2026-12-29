@@ -93,6 +93,57 @@ for name, invalid_item in [
     error_cases.append({"name": name, "stop": stop,
                         "status": status, "expected": result})
 
+message_cases = []
+for name, stop in [
+        ("string", "7"), ("cross-token", ["77"]),
+        ("no-match", ["5"]), ("top-number", 5),
+        ("array-null", [None])]:
+    body = {"model": "test", "max_tokens": 5, "temperature": 0,
+            "seed": 42, "stop_sequences": stop,
+            "messages": [{"role": "user", "content": "hi"}]}
+    request = urllib.request.Request(
+        args.base_url.rstrip("/") + "/v1/messages",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=20) as response:
+        result = json.loads(response.read())
+    message_cases.append({
+        "name": name,
+        "stop_sequences": stop,
+        "expected": {
+            "stop_reason": result["stop_reason"],
+            "stop_sequence": result["stop_sequence"],
+            "output_tokens": result["usage"]["output_tokens"],
+            "text": "".join(block.get("text", "") for block in result["content"]),
+        },
+    })
+
+message_errors = []
+for name, invalid_item in [("number", 1), ("boolean", True),
+                           ("late-number", 1)]:
+    stop = ["7", invalid_item] if name == "late-number" else [invalid_item]
+    body = {"model": "test", "max_tokens": 2, "temperature": 0,
+            "stop_sequences": stop,
+            "messages": [{"role": "user", "content": "hi"}]}
+    request = urllib.request.Request(
+        args.base_url.rstrip("/") + "/v1/messages",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            status = response.status
+            result = json.loads(response.read())
+    except urllib.error.HTTPError as response:
+        status = response.code
+        result = json.loads(response.read())
+    message_errors.append({"name": name, "stop_sequences": stop,
+                           "status": status, "expected": result})
+
 Path(args.output).write_text(json.dumps({"cases": records,
-                                         "errors": error_cases}, indent=1) + "\n")
-print(f"captured {len(records)} stop and {len(error_cases)} error cases to {args.output}")
+                                         "errors": error_cases,
+                                         "messages": message_cases,
+                                         "message_errors": message_errors},
+                                        indent=1) + "\n")
+print(f"captured {len(records)} stop, {len(error_cases)} error, "
+      f"{len(message_cases)} Messages, and {len(message_errors)} Messages "
+      f"error cases to {args.output}")

@@ -15208,5 +15208,108 @@
     }
    }
   }
+ ],
+ "messages": [
+  {
+   "name": "string",
+   "stop_sequences": "7",
+   "expected": {
+    "stop_reason": "end_turn",
+    "stop_sequence": "7",
+    "output_tokens": 1,
+    "text": ""
+   }
+  },
+  {
+   "name": "cross-token",
+   "stop_sequences": [
+    "77"
+   ],
+   "expected": {
+    "stop_reason": "end_turn",
+    "stop_sequence": "77",
+    "output_tokens": 2,
+    "text": ""
+   }
+  },
+  {
+   "name": "no-match",
+   "stop_sequences": [
+    "5"
+   ],
+   "expected": {
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "output_tokens": 5,
+    "text": "77777"
+   }
+  },
+  {
+   "name": "top-number",
+   "stop_sequences": 5,
+   "expected": {
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "output_tokens": 5,
+    "text": "77777"
+   }
+  },
+  {
+   "name": "array-null",
+   "stop_sequences": [
+    null
+   ],
+   "expected": {
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "output_tokens": 5,
+    "text": "77777"
+   }
+  }
+ ],
+ "message_errors": [
+  {
+   "name": "number",
+   "stop_sequences": [
+    1
+   ],
+   "status": 400,
+   "expected": {
+    "error": {
+     "code": 400,
+     "message": "Field 'stop': [json.exception.type_error.302] type must be string, but is number",
+     "type": "invalid_request_error"
+    }
+   }
+  },
+  {
+   "name": "boolean",
+   "stop_sequences": [
+    true
+   ],
+   "status": 400,
+   "expected": {
+    "error": {
+     "code": 400,
+     "message": "Field 'stop': [json.exception.type_error.302] type must be string, but is boolean",
+     "type": "invalid_request_error"
+    }
+   }
+  },
+  {
+   "name": "late-number",
+   "stop_sequences": [
+    "7",
+    1
+   ],
+   "status": 400,
+   "expected": {
+    "error": {
+     "code": 400,
+     "message": "Field 'stop': [json.exception.type_error.302] type must be string, but is number",
+     "type": "invalid_request_error"
+    }
+   }
+  }
  ]
 }
