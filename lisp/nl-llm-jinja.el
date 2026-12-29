@@ -62,13 +62,16 @@
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
   (let ((expression (string-trim expression))
-        (groups '(("or") ("and") ("==" "!=" ">=" "<=" ">" "<" " in ")
+        (groups '(("or") ("and") ("==" "!=" ">=" "<=" ">" "<"
+                   " not in " " in ")
                   ("~") ("+" "-") ("*" "//" "/" "%")))
         (match nil))
     (when (and (> (length expression) 1)
                (= (aref expression 0) ?\()
                (= (aref expression (1- (length expression))) ?\)))
       (setq expression (substring expression 1 -1)))
+    (when (string-match " not in " expression)
+      (setq match (cons "not in" (1+ (match-beginning 0)))))
     (dolist (operators groups)
       (unless match
         (setq match (nl-llm-jinja--find-operator expression operators))))
@@ -614,12 +617,14 @@
         ((equal operator "<") (if (< left right) t :false))
         ((equal operator ">=") (if (>= left right) t :false))
         ((equal operator "<=") (if (<= left right) t :false))
-        ((equal operator "in")
-         (if (cond ((stringp right) (and (stringp left) (string-match-p
-                                                         (regexp-quote left) right)))
-                   ((vectorp right) (member left (append right nil)))
-                   ((listp right) (member left right))
-                   (t nil)) t :false))
+        ((or (equal operator "in") (equal operator "not in"))
+         (let ((found (cond ((stringp right)
+                            (and (stringp left)
+                                 (string-match-p (regexp-quote left) right)))
+                           ((vectorp right) (member left (append right nil)))
+                           ((listp right) (member left right))
+                           (t nil))))
+           (if (if (equal operator "in") found (not found)) t :false)))
         (t (error "Unsupported Jinja operator: %s" operator)))))
     (_ nl-llm-jinja--missing)))
 
