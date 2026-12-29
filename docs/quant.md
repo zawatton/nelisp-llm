@@ -636,3 +636,14 @@ target-exclude ordinal.
 | 58 | `IQ3_M` | `IQ3_M` / 27 | equal |
 | 59 | `Q3_K` | `Q3_K` / 12 | equal |
 | 60 | `IQ3_XS` | `IQ3_XS` / 22 | equal |
+
+### IQ2_XXS encoder status
+
+The weighted IQ2_XXS encoder is present and the `iq2_xxs` shared-raw-f32
+comparison is wired into both quant test targets. The b13726 reference adapter
+uses type ID 16 and 66 bytes per 256-value block. The current implementation
+does not yet match the reference: `LLAMA_REF=/tmp/llama-ref python3
+test/quant-iq2-xxs-imatrix-reference.py` fails under Emacs at seed 7851,
+two blocks, byte 42 (`got=251`, `want=116`). The first one-block case passed
+after adding the final grid projection/refit. IQ2_XXS remains open; the
+failure is retained as a named case for the next pass.
