@@ -679,6 +679,171 @@ REPLACEMENTS is an alist of metadata key to string value."
         (princ (format "%sTotal BPW for %s: undefined (no elements)\n"
                        (if no-tensors "\n" "") (file-name-nondirectory file)))))))
 
+(defun nl-llm-gguf-cli--hf-varint (bytes position)
+  "Read a protobuf varint from unibyte BYTES at POSITION."
+  (let ((value 0) (shift 0) (cursor position) (done nil))
+    (while (not done)
+      (when (>= cursor (length bytes)) (error "gguf-hf: truncated protobuf varint"))
+      (let ((byte (aref bytes cursor)))
+        (setq cursor (1+ cursor)
+              value (logior value (ash (logand byte 127) shift)))
+        (if (= 0 (logand byte 128)) (setq done t) (setq shift (+ shift 7)))
+        (when (> shift 63) (error "gguf-hf: excessive protobuf varint"))))
+    (cons value cursor)))
+
+(defun nl-llm-gguf-cli--hf-proto-skip (bytes wire position)
+  "Skip one protobuf field with WIRE type in BYTES from POSITION."
+  (pcase wire
+    (0 (cdr (nl-llm-gguf-cli--hf-varint bytes position)))
+    (1 (+ position 8))
+    (2 (let* ((length-pair (nl-llm-gguf-cli--hf-varint bytes position))
+              (end (+ (cdr length-pair) (car length-pair))))
+         (when (> end (length bytes)) (error "gguf-hf: truncated protobuf field"))
+         end))
+    (5 (+ position 4))
+    (_ (error "gguf-hf: unsupported protobuf wire type %d" wire))))
+
+(defun nl-llm-gguf-cli--hf-sp-piece (bytes)
+  "Decode a SentencePiece ModelProto piece from BYTES."
+  (let ((position 0) (piece "") (score 0.0) (kind 1))
+    (while (< position (length bytes))
+      (let* ((tag-pair (nl-llm-gguf-cli--hf-varint bytes position))
+             (tag (car tag-pair)) (field (ash tag -3)) (wire (logand tag 7)))
+        (setq position (cdr tag-pair))
+        (cond
+         ((and (= field 1) (= wire 2))
+          (let* ((length-pair (nl-llm-gguf-cli--hf-varint bytes position))
+                 (start (cdr length-pair)) (end (+ start (car length-pair))))
+            (when (> end (length bytes)) (error "gguf-hf: truncated SentencePiece text"))
+            (setq piece (decode-coding-string (substring bytes start end) 'utf-8 t)
+                  position end)))
+         ((and (= field 2) (= wire 5))
+          (when (> (+ position 4) (length bytes)) (error "gguf-hf: truncated SentencePiece score"))
+          (setq score (car (nl-llm-gguf--scalar-bytes bytes position 6))
+                position (+ position 4)))
+         ((and (= field 3) (= wire 0))
+          (let ((type-pair (nl-llm-gguf-cli--hf-varint bytes position)))
+            (setq kind (car type-pair) position (cdr type-pair))))
+         (t (setq position (nl-llm-gguf-cli--hf-proto-skip bytes wire position))))))
+    (list piece score kind)))
+
+(defun nl-llm-gguf-cli--hf-sentencepiece (file)
+  "Read SentencePiece FILE into token, score, and type vectors."
+  (let ((bytes (nl-llm-gguf--read file 0 (file-attribute-size (file-attributes file))))
+        (position 0) (tokens nil) (scores nil) (types nil))
+    (while (< position (length bytes))
+      (let* ((tag-pair (nl-llm-gguf-cli--hf-varint bytes position))
+             (tag (car tag-pair)) (field (ash tag -3)) (wire (logand tag 7)))
+        (setq position (cdr tag-pair))
+        (if (and (= field 1) (= wire 2))
+            (let* ((length-pair (nl-llm-gguf-cli--hf-varint bytes position))
+                   (start (cdr length-pair)) (end (+ start (car length-pair))))
+              (when (> end (length bytes)) (error "gguf-hf: truncated SentencePiece record"))
+              (let ((record (nl-llm-gguf-cli--hf-sp-piece (substring bytes start end))))
+                (push (nth 0 record) tokens)
+                (push (nth 1 record) scores)
+                (push (nth 2 record) types))
+              (setq position end))
+          (setq position (nl-llm-gguf-cli--hf-proto-skip bytes wire position)))))
+    (unless tokens (error "gguf-hf: tokenizer.model contains no pieces"))
+    (list (nreverse tokens) (nreverse scores) (nreverse types))))
+
+(defun nl-llm-gguf-cli--hf-json (file)
+  "Read JSON FILE as a hash table, or return an empty table if absent."
+  (if (file-exists-p file)
+      (with-temp-buffer
+        (insert-file-contents file)
+        (json-parse-buffer :object-type 'hash-table :array-type 'list))
+    (make-hash-table :test 'equal)))
+
+(defun nl-llm-gguf-cli--hf-token-content (value)
+  "Return the textual content of a Hugging Face special token VALUE."
+  (cond ((stringp value) value)
+        ((hash-table-p value) (gethash "content" value))
+        (t nil)))
+
+(defun nl-llm-gguf-cli--hf-add (records key type value)
+  "Append a typed metadata field to ordered RECORDS."
+  (append records (list (list key type value))))
+
+(defun nl-llm-gguf-cli-hf-metadata (directory output model-name)
+  "Write vocab-only HF metadata from DIRECTORY to OUTPUT.
+MODEL-NAME sets general.name. Supports Llama, Mistral, Qwen2/3, and Gemma
+config families with a SentencePiece tokenizer.model."
+  (let* ((config (nl-llm-gguf-cli--hf-json (expand-file-name "config.json" directory)))
+         (tokenizer-config (nl-llm-gguf-cli--hf-json (expand-file-name "tokenizer_config.json" directory)))
+         (special-map (nl-llm-gguf-cli--hf-json (expand-file-name "special_tokens_map.json" directory)))
+         (family (gethash "model_type" config))
+         (prefix (cond ((member family '("llama" "mistral")) "llama")
+                       ((member family '("qwen2" "qwen3" "gemma")) family)
+                       (t (error "gguf-hf: unsupported model_type %s" family))))
+         (sp (nl-llm-gguf-cli--hf-sentencepiece (expand-file-name "tokenizer.model" directory)))
+         (tokens (nth 0 sp)) (scores (nth 1 sp)) (token-types (nth 2 sp)) (records nil)
+         (head-count (gethash "num_attention_heads" config))
+         (head-dim (or (and (numberp (gethash "head_dim" config)) (gethash "head_dim" config))
+                       (and (numberp head-count) (/ (gethash "hidden_size" config) head-count))))
+         (kv-count (or (and (numberp (gethash "num_key_value_heads" config))
+                            (gethash "num_key_value_heads" config)) head-count)))
+    (setq records (nl-llm-gguf-cli--hf-add records "general.architecture" 8 prefix)
+          records (nl-llm-gguf-cli--hf-add records "general.type" 8 "model")
+          records (nl-llm-gguf-cli--hf-add records "general.name" 8 (or model-name "Hugging Face Model")))
+    (dolist (mapping (if (equal family "gemma")
+                         '(("context_length" "max_position_embeddings")
+                           ("embedding_length" "hidden_size")
+                           ("block_count" "num_hidden_layers")
+                           ("feed_forward_length" "intermediate_size")
+                           ("attention.head_count" "num_attention_heads"))
+                       '(("block_count" "num_hidden_layers")
+                         ("context_length" "max_position_embeddings")
+                         ("embedding_length" "hidden_size")
+                         ("feed_forward_length" "intermediate_size")
+                         ("attention.head_count" "num_attention_heads"))))
+      (let ((value (gethash (cadr mapping) config)))
+        (when (numberp value)
+          (setq records (nl-llm-gguf-cli--hf-add records (concat prefix "." (car mapping)) 4 value)))))
+    (when (numberp kv-count)
+      (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.head_count_kv") 4 kv-count)))
+    (when (and (not (equal family "gemma"))
+               (member family '("llama" "mistral" "qwen2" "qwen3")))
+      (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base") 6
+                                             (or (gethash "rope_theta" config) 10000.0))))
+    (let ((epsilon (or (gethash "rms_norm_eps" config) (gethash "layer_norm_epsilon" config))))
+      (when (numberp epsilon)
+        (setq records (nl-llm-gguf-cli--hf-add records
+                                               (concat prefix ".attention.layer_norm_rms_epsilon") 6 epsilon))))
+    (when (and head-dim (member family '("llama" "qwen3" "gemma")))
+      (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.key_length") 4 head-dim)
+            records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.value_length") 4 head-dim)))
+    (setq records (nl-llm-gguf-cli--hf-add records "general.file_type" 4 1))
+    (when (equal family "gemma")
+      (setq records (nl-llm-gguf-cli--hf-add records "gemma.rope.freq_base" 6
+                                             (or (gethash "rope_theta" config) 10000.0))))
+    (when (member family '("llama" "mistral"))
+      (setq records (nl-llm-gguf-cli--hf-add records "llama.vocab_size" 4
+                                             (or (gethash "vocab_size" config) (length tokens)))
+            records (nl-llm-gguf-cli--hf-add records "llama.rope.dimension_count" 4 head-dim)))
+    (setq records (nl-llm-gguf-cli--hf-add records "general.quantization_version" 4 2)
+          records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.model" 8 "llama")
+          records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.pre" 8 "default")
+          records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.tokens" 9 (cons 8 tokens))
+          records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.scores" 9 (cons 6 scores))
+          records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.token_type" 9 (cons 5 token-types)))
+    (when (member family '("llama" "mistral"))
+      (let* ((bos (nl-llm-gguf-cli--hf-token-content (or (gethash "bos_token" tokenizer-config)
+                                                         (gethash "bos_token" special-map))))
+             (eos (nl-llm-gguf-cli--hf-token-content (or (gethash "eos_token" tokenizer-config)
+                                                         (gethash "eos_token" special-map))))
+             (bos-id (and bos (cl-position bos tokens :test #'equal)))
+             (eos-id (and eos (cl-position eos tokens :test #'equal))))
+        (when bos-id (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.bos_token_id" 4 bos-id)))
+        (when eos-id (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.eos_token_id" 4 eos-id)))))
+    (when (equal family "gemma")
+      (dolist (item '(("tokenizer.ggml.bos_token_id" 2) ("tokenizer.ggml.eos_token_id" 1)
+                      ("tokenizer.ggml.padding_token_id" 0) ("tokenizer.ggml.eot_token_id" 107)))
+        (setq records (nl-llm-gguf-cli--hf-add records (car item) 4 (cadr item))))
+      (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
+    (nl-llm-gguf-write-new output records nil 3 32)))
+
 (defun nl-llm-gguf-cli-main (&optional arguments)
   "Run the GGUF split/merge command with ARGUMENTS."
   (catch 'finished
@@ -690,6 +855,7 @@ REPLACEMENTS is an alist of metadata key to string value."
         (delete-splits nil) (report nil) (no-layer nil) (set-metadata nil)
         (force nil) (dry-set nil) (dump-json nil) (dump-array nil) (no-tensors nil)
         (dump-markdown nil)
+        (hf-directory nil) (hf-output nil) (hf-model-name nil)
         (new-input nil) (new-output nil)
         (new-replacements nil) (new-removals nil) (chat-template nil)
         (chat-config nil) (chat-file nil) (specials nil) (special-ids nil)
@@ -724,6 +890,12 @@ REPLACEMENTS is an alist of metadata key to string value."
          ((equal option "--new-metadata")
           (unless (>= (length args) 2) (error "gguf-new-metadata: expected input and output"))
           (setq new-input (pop args) new-output (pop args)))
+         ((equal option "--convert-hf-metadata")
+          (unless (>= (length args) 2) (error "gguf-hf: expected model directory and output"))
+          (setq hf-directory (pop args) hf-output (pop args)))
+         ((equal option "--model-name")
+          (unless args (error "gguf-hf: missing value for --model-name"))
+          (setq hf-model-name (pop args)))
          ((member option '("--general-name" "--general-description" "--pre-tokenizer"))
           (unless args (error "gguf-new-metadata: missing value for %s" option))
           (let ((key (cond ((equal option "--general-name") "general.name")
@@ -768,6 +940,9 @@ REPLACEMENTS is an alist of metadata key to string value."
          (t (error "gguf-split: unknown argument %s" option)))))
     (setq positional args)
     (cond
+     (hf-directory
+      (when positional (error "gguf-hf: unexpected positional arguments"))
+      (nl-llm-gguf-cli-hf-metadata hf-directory hf-output hf-model-name))
      (new-input
       (when positional (error "gguf-new-metadata: unexpected positional arguments"))
       (let ((replacements new-replacements))
@@ -843,7 +1018,8 @@ REPLACEMENTS is an alist of metadata key to string value."
                      "--set-metadata" "--new-metadata" "--general-name"
                      "--general-description" "--pre-tokenizer" "--remove-metadata" "--chat-template"
                      "--chat-template-file" "--chat-template-config"
-                     "--special-token" "--special-token-by-id" "--force"
+                     "--special-token" "--special-token-by-id" "--convert-hf-metadata"
+                     "--model-name" "--force"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 

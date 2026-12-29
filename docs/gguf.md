@@ -285,6 +285,32 @@ The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emac
 | alignment-type-int32 | reject | reject | reject |
 | alignment-high-bit | accept | accept | accept |
 | typed-empty-array | accept | accept | accept |
+
+## HF vocabulary metadata conversion
+
+`tools/gguf.el` exposes `--convert-hf-metadata DIR OUT [--model-name NAME]`.
+It reads `config.json`, tokenizer special-token JSON, and the SentencePiece
+`tokenizer.model` directly in Lisp, and writes the same metadata key sequence
+and decoded values as the pinned `convert_hf_to_gguf.py --vocab-only` path for
+Llama, Mistral, Qwen2, Qwen3, and Gemma. The checked cases use freshly seeded
+tiny random model weights and generated 32-piece tokenizers. Tests compare each
+field in order and compare numeric values with zero tolerance; emitted GGUF
+bytes can differ where the Python writer preserves negative zero or uses a
+different final padding byte.
+
+Run `make test-gguf-hf-metadata` and `make test-gguf-hf-metadata-nelisp` in the
+cloud task environment. They each generate five tiny models and invoke the
+b13726 reference converter. Both passed here; generation plus comparison took
+about 15 seconds per runtime. The product implementation has no Python runtime
+dependency.
+
+This conversion slice currently covers SentencePiece tokenizers and the
+metadata exercised by these five family configs. Added-token vocabularies,
+tokenizer.json-only exports, other family-specific config variants, and
+converter remapping of weights remain open. Other task scope still includes
+the full safetensors shard-index and family conversion matrix, plus the
+llama2c and LoRA/PEFT legacy converters.
+
 ## 63 hand-picked header cases
 
 The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.

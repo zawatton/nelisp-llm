@@ -1,0 +1,33 @@
+;;; gguf-hf-metadata-test.el --- HF GGUF metadata parity -*- lexical-binding: t; -*-
+
+(require 'nl-llm-gguf)
+(require 'nl-llm-gguf-write)
+(load "gguf.el" nil t)
+
+(defun gguf-hf-test-equal (left right)
+  "Compare decoded scalar or vector LEFT and RIGHT without numeric tolerance."
+  (if (and (vectorp left) (vectorp right) (= (length left) (length right)))
+      (let ((index 0) (same t))
+        (while (and same (< index (length left)))
+          (let ((a (aref left index)) (b (aref right index)))
+            (setq same (if (and (numberp a) (numberp b)) (= a b) (equal a b))))
+          (setq index (1+ index)))
+        same)
+    (if (and (numberp left) (numberp right)) (= left right) (equal left right))))
+
+(let ((root (getenv "GGUF_HF_CASE_DIR")))
+  (dolist (family '("llama" "mistral" "qwen2" "qwen3" "gemma"))
+    (let* ((directory (expand-file-name family root))
+           (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))
+           (output (expand-file-name (concat family ".actual.gguf") root)))
+      (nl-llm-gguf-cli-hf-metadata directory output "Test")
+      (let ((actual (nl-llm-gguf-open output)))
+        (unless (equal (nl-llm-gguf-keys reference) (nl-llm-gguf-keys actual))
+          (error "GGUF HF metadata key/order mismatch: %s" family))
+        (dolist (key (nl-llm-gguf-keys reference))
+          (unless (gguf-hf-test-equal (nl-llm-gguf-get reference key)
+                                      (nl-llm-gguf-get actual key))
+            (error "GGUF HF metadata value mismatch: %s %s" family key))))))
+  (princ "GGUF HF metadata parity passed for 5 families\n"))
+
+;;; gguf-hf-metadata-test.el ends here
