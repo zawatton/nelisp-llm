@@ -327,27 +327,34 @@
     (:repeat
      (let* ((compiled (nl-llm-grammar--compile-node
                        (cadr node) store next-id names))
-            (child (car compiled))
+            (child-result (car compiled))
+            (child (if (and (consp child-result)
+                            (eq (car child-result) :inline))
+                       (cdr child-result)
+                     (vector child-result)))
             (minimum (nth 2 node))
             (maximum (nth 3 node))
-            (id (cdr compiled))
-            (following (1+ id)))
-       (if maximum
-           (let ((count minimum) alternatives)
-             (while (<= count maximum)
-               (push (vconcat (make-list count child)) alternatives)
-               (setq count (1+ count)))
-             (puthash id (vconcat (nreverse alternatives)) store))
-         (let ((suffix-id following)
-               (prefix (vconcat (make-list minimum child))))
-           (puthash suffix-id
-                    (vector (vector child (list :reference suffix-id)) []) store)
-           (puthash id
-                    (vector (vconcat (append (append prefix nil)
-                                             (list (list :reference suffix-id)))))
-                    store)
-           (setq following (1+ suffix-id))))
-       (cons (list :reference id) following)))
+            (following (cdr compiled))
+            (optional-count (if maximum (- maximum minimum) 1))
+            (last-id nil))
+       (dotimes (index optional-count)
+         (let* ((id following)
+                (tail (if (or (> index 0) (null maximum))
+                          (vector (list :reference
+                                        (if maximum (or last-id id) id)))
+                        []))
+                (production (vconcat child tail)))
+           (puthash id (vector production []) store)
+           (setq last-id id
+                 following (1+ following))))
+       (let ((prefix (apply #'vconcat
+                            (make-list minimum child))))
+         (cond
+          ((> optional-count 0)
+           (cons (cons :inline
+                       (vconcat prefix (vector (list :reference last-id))))
+                 following))
+          (t (cons (cons :inline prefix) following))))))
     (_ (error "Unknown grammar node %S" node))))
 
 (defun nl-llm-grammar--compile-sequence (sequence store next-id names)
@@ -355,8 +362,13 @@
   (let ((symbols nil) (next next-id))
     (dolist (node sequence)
       (let ((compiled (nl-llm-grammar--compile-node node store next names)))
-        (setq symbols (append symbols (list (car compiled)))
-              next (cdr compiled))))
+        (let ((value (car compiled)))
+          (setq symbols
+                (append symbols
+                        (if (and (consp value) (eq (car value) :inline))
+                            (append (cdr value) nil)
+                          (list value))))
+          (setq next (cdr compiled)))))
     (cons (vconcat symbols) next)))
 
 (defun nl-llm-grammar--visit-left-recursion
