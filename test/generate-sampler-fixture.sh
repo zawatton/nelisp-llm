@@ -90,8 +90,11 @@ top-k:5|-1,-2,-3,-4,-5
 top-k:0|5,4,3,2,1
 top-k:99|5,4,3,2,1
 CASES
-for mode in penalty-off penalty-active; do
-  logits="10,9"
+for mode in penalty-off penalty-active penalty-frequency penalty-presence; do
+  case "$mode" in
+    penalty-frequency|penalty-presence) logits="1,0" ;;
+    *) logits="10,9" ;;
+  esac
   expected=$("$tmp" "$mode" "$logits")
   printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
 done

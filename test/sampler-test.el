@@ -87,7 +87,8 @@
                                       "dry-multi-breaker")))
              (reasoning-case (member mode '("reasoning-basic" "reasoning-count"
                                             "reasoning-end")))
-             (penalty-case (member mode '("penalty-off" "penalty-active")))
+             (penalty-case (member mode '("penalty-off" "penalty-active"
+                                          "penalty-frequency" "penalty-presence")))
              (chain-fields (and (string-prefix-p "chain:" mode) (split-string mode ":")))
              (chain-seed (and chain-fields (string-to-number (nth 1 chain-fields))))
              (chain-variant (and chain-seed (% chain-seed 4)))
@@ -141,7 +142,10 @@
                                      :reasoning-budget-forced '(7 8)))
                              (when penalty-case
                                (list :repeat-last-n (if (string= mode "penalty-off") 0 1)
-                                     :repeat-penalty 2.0))
+                                     :repeat-penalty (if (member mode '("penalty-frequency"
+                                                                         "penalty-presence")) 1.0 2.0)
+                                     :frequency-penalty (if (string= mode "penalty-frequency") 2.0 0.0)
+                                     :presence-penalty (if (string= mode "penalty-presence") 2.0 0.0)))
                              (when infill-fields
                                (list :top-k 2
                                      :infill-eog-ids '(2)
