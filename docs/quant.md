@@ -52,6 +52,11 @@ that adapter.
   MXFP4, NVFP4, TQ1_0/TQ2_0, PTQ1_0). `test/quant-ignored-imatrix-reference.py`
   compares 72 shared-raw-f32 cases across two seeds and three shapes, on both
   runtimes.
+- Tensor compatibility fallbacks from b13726 `fallback_type_for` and
+  `compatible_type_for` are ported in `tools/quantize.el`. The differential
+  test extracts those exact C++ functions from the pinned source, links them
+  against `libggml-base`, and compares all 37 GGML types at 16 first-dimension
+  widths (592 cases) on Emacs and NeLisp.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -492,6 +497,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Quantization mix and tensor selection | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 12 no-weight quantizers with imatrix supplied, 72 varied cases | exact bytes on Emacs and NeLisp |
+| GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Imatrix merge/statistics | not implemented |
 | Option parser timing | not measured |
 

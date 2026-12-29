@@ -112,6 +112,40 @@ model tensor metadata and are handled by the quantize selection pass."
     (unless option (error "Invalid quantization ftype %S" text))
     (list :name (car option) :id (cadr option) :base-type (caddr option))))
 
+(defconst nl-llm-quantize--fallback-types
+  '((iq1_s . iq4_nl) (iq1_m . iq4_nl) (iq2_xxs . iq4_nl)
+    (iq2_xs . iq4_nl) (iq2_s . iq4_nl) (iq3_xxs . iq4_nl)
+    (iq3_s . iq4_nl) (iq4_xs . iq4_nl)
+    (q2_0 . q4_0) (q2_K . q4_0) (q3_K . q4_0)
+    (tq1_0 . q4_0) (tq2_0 . q4_0) (ptq1_0 . q4_0)
+    (q4_K . q5_0) (q5_K . q5_1) (q6_K . q8_0))
+  "b13726 llama-quant.cpp fallback_type_for map.")
+
+(defun nl-llm-quantize-fallback-type-for (type)
+  "Return b13726 fallback GGML TYPE, or nil when it has no smaller fallback.
+Signal an error for types wider than 32 elements without a defined fallback."
+  (let* ((name (nl-llm-ggml--type-name type))
+         (entry (assoc (intern name) nl-llm-quantize--fallback-types))
+         (block (plist-get (nl-llm-ggml-type type) :block)))
+    (cond (entry (cdr entry))
+          ((<= block 32) nil)
+          (t (error "No tensor type fallback is defined for %s" name)))))
+
+(defun nl-llm-quantize-compatible-type-for (type columns)
+  "Return b13726 compatible type for TYPE and tensor first dimension COLUMNS."
+  (unless (and (integerp columns) (>= columns 0))
+    (error "Tensor column count must be a nonnegative integer"))
+  (let ((block (plist-get (nl-llm-ggml-type type) :block)))
+    (if (or (<= block 1) (= (% columns block) 0))
+        type
+      (let ((fallback (nl-llm-quantize-fallback-type-for type)))
+        (if (and fallback
+                 (let ((fallback-block
+                        (plist-get (nl-llm-ggml-type fallback) :block)))
+                   (or (<= fallback-block 1) (= (% columns fallback-block) 0))))
+            fallback
+          'f16)))))
+
 (provide 'nl-llm-quantize-options)
 
 ;;; quantize.el ends here
