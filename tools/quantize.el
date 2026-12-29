@@ -925,6 +925,19 @@ attention-v may use `q4_K', and eight-expert overrides are applied."
         'q8_0
       type)))
 
+(defun nl-llm-quantize-iq3-xs-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 IQ3_XS using CONTEXT.
+CONTEXT may contain :layer-index, :layer-count, :gqa-count, :expert-count,
+and :falcon for the category-specific mix rules."
+  (let ((layer (or (plist-get context :layer-index) 0))
+        (count (or (plist-get context :layer-count) 0))
+        (gqa (or (plist-get context :gqa-count) 0))
+        (experts (or (plist-get context :expert-count) 1))
+        (falcon (plist-get context :falcon)))
+    (lambda (_default _tensor-name category)
+      (nl-llm-quantize-iq3-xs-adjustment
+       category layer count gqa experts falcon))))
+
 (defun nl-llm-quantize-iq3-xxs-adjustment
     (category layer layer-count gqa-count expert-count has-imatrix &optional falcon)
   "Return b13726 IQ3_XXS adjustment for CATEGORY and model context.

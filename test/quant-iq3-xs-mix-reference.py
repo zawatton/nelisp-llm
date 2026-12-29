@@ -85,11 +85,19 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-iq3xs-") as directory:
         f"(dolist (case '({rows}))\n"
         "  (let* ((category (nth (nth 0 case) "
         "'(token_embd attention_q attention_v attention_k attention_qkv attention_kv_b attention_output attention_gate ffn_up ffn_gate ffn_down ffn_latent output other)))\n"
+        "         (context (list :layer-index (nth 1 case) :layer-count (nth 2 case)\n"
+        "                        :gqa-count (nth 3 case) :expert-count (nth 4 case)\n"
+        "                        :falcon (= (nth 5 case) 1)))\n"
         "         (actual (nl-llm-quantize-iq3-xs-adjustment\n"
-        "                  category (nth 1 case) (nth 2 case) (nth 3 case) (nth 4 case) (= (nth 5 case) 1))))\n"
+        "                  category (nth 1 case) (nth 2 case) (nth 3 case) (nth 4 case) (= (nth 5 case) 1)))\n"
+        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
+        "                    \"weight\" category 'f32 'iq3_s nil nil\n"
+        "                    (nl-llm-quantize-iq3-xs-mix-function context))))\n"
         "    (unless (eq actual (nth 6 case))\n"
-        "      (error \"IQ3_XS adjustment mismatch: %S got=%S\" case actual))))\n"
-        f'(princ "IQ3_XS mix PASS cases={len(cases)}\\n")\n'
+        "      (error \"IQ3_XS adjustment mismatch: %S got=%S\" case actual))\n"
+        "    (unless (eq resolved (nth 6 case))\n"
+        "      (error \"IQ3_XS resolver mismatch: %S got=%S\" case resolved))))\n"
+        f'(princ "IQ3_XS mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"),
