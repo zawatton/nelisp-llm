@@ -149,6 +149,10 @@ CASES = [
     ("int radix prefixes and float fallback",
      "{{ '0xff'|int(base=16) }}|{{ '+0b101'|int(base=0) }}|"
      "{{ '.5'|int }}|{{ '1e3'|int }}|{{ '1.'|int }}", {}),
+    ("float stod string prefixes",
+     "{{ '3junk'|float|string }}|{{ '.5'|float|string }}|"
+     "{{ 'nan(foo)'|float|string }}|{{ '0x1.8p2'|float|string }}|"
+     "{{ '2e+'|float|string }}", {}),
 ]
 
 

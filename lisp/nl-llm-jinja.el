@@ -1077,10 +1077,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              ((eq value t) 1.0)
              ((or (null value) (eq value :false)) 0.0)
              ((stringp value)
-              (if (string-match
-                   "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?\\(?:[eE][-+]?[0-9]+\\)?"
-                   value)
-                  (float (string-to-number (match-string 0 value))) default))
+              (or (nl-llm-jinja--parse-float-prefix value) default))
              (t default))))
     ((or "upper" "lower" "trim" "strip")
      (let ((string (nl-llm-jinja--string value)))
@@ -1545,6 +1542,71 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                  (< number 9223372036854775808.0))
             (nl-llm-jinja--float-to-int (float number))
           default)))))
+
+(defun nl-llm-jinja--parse-float-prefix (string)
+  "Parse the leading floating value in STRING like C++ std::stod.
+Return nil when STRING has no valid numeric prefix."
+  (let ((case-fold-search t))
+    (cond
+     ((string-match "\\`[[:space:]]*\\([-+]?\\)inf\\(?:inity\\)?" string)
+      (read (if (equal (match-string 1 string) "-")
+                "-1.0e+INF" "1.0e+INF")))
+     ((string-match "\\`[[:space:]]*\\([-+]?\\)nan\\(?:([[:alnum:]_]+)\\)?" string)
+      (read (if (equal (match-string 1 string) "-")
+                "-0.0e+NaN" "0.0e+NaN")))
+     ((string-match
+       "\\`[[:space:]]*\\([-+]?\\)0x\\([[:xdigit:]]*\\(?:\\.[[:xdigit:]]*\\)?\\)\\(?:p\\([-+]?[0-9]+\\)\\)?"
+       string)
+      (let* ((sign (if (equal (match-string 1 string) "-") -1.0 1.0))
+             (mantissa (match-string 2 string))
+             (exponent (if (match-string 3 string)
+                           (string-to-number (match-string 3 string)) 0))
+             (dot (string-match "\\." mantissa))
+             (whole (if dot (substring mantissa 0 dot) mantissa))
+             (fraction (if dot (substring mantissa (1+ dot)) ""))
+             (number (if (string-empty-p whole) 0.0
+                       (float (string-to-number whole 16))))
+             (place 16.0))
+        (when (and (string-empty-p whole) (string-empty-p fraction))
+          (setq number 0.0))
+        (when number
+          (dolist (character (string-to-list fraction))
+            (setq number (+ number (* (/ (float (nl-llm-jinja--hex-digit character))
+                                       place)))
+                  place (* place 16.0)))
+          (setq number (* sign number))
+          (unless (= exponent 0)
+            (setq number
+                  (condition-case nil
+                      (* number (expt 2.0 exponent))
+                    (arith-error (if (> exponent 0)
+                                     (read "1.0e+INF") 0.0)))))
+          (unless (nl-llm-jinja--float-range-error-p
+                   number (string-match-p "[1-9a-f]" (downcase mantissa)))
+            number))))
+     ((string-match
+       "\\`[[:space:]]*[-+]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][-+]?[0-9]+\\)?"
+       string)
+      (let* ((number-text (match-string 0 string))
+             (number (float (string-to-number number-text)))
+             (mantissa (car (split-string number-text "[eE]"))))
+        (unless (nl-llm-jinja--float-range-error-p
+                 number (string-match-p "[1-9]" mantissa))
+          number))))))
+
+(defun nl-llm-jinja--float-range-error-p (number nonzero-mantissa)
+  "Return non-nil if parsed float NUMBER would make std::stod throw.
+NONZERO-MANTISSA says whether a zero result came from nonzero input."
+  (or (equal number (read "1.0e+INF"))
+      (equal number (read "-1.0e+INF"))
+      (and nonzero-mantissa
+           (< (abs number) 2.2250738585072014e-308))))
+
+(defun nl-llm-jinja--hex-digit (character)
+  "Return hexadecimal value of CHARACTER."
+  (cond ((and (>= character ?0) (<= character ?9)) (- character ?0))
+        ((and (>= character ?a) (<= character ?f)) (+ 10 (- character ?a)))
+        (t (+ 10 (- character ?A)))))
 
 (defun nl-llm-jinja--json-string (string &optional ensure-ascii)
   "Return STRING as a quoted JSON string, optionally escaping non-ASCII."

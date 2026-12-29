@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
          7, 99, 65537, 1234567, 9876543, 0xBAD5EED, 0x5EED, 0xDEADBEEF]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01"]
@@ -132,6 +132,15 @@ def make_cases(seed):
                                                "9223372036854775808"]),
                           "base": rng.choice([0, 2, 8, 10, 16, 36]),
                           "default": rng.choice([-7, 0, 7, 42])})
+        elif kind == "float-string":
+            cases.append({"kind": kind,
+                          "value": rng.choice(["", "3junk", ".5", "1.", "-0.5",
+                                               "1e3", "2e+", "nan", "NaN(foo)",
+                                               "inf", "Infinity", "-INF", "0x1.8p2",
+                                               "0x10", "0x1.8", "0x", "1e-308",
+                                               "1e-320", "1e309", "0x1p-2000",
+                                               "0x1p2000"]),
+                          "default": rng.choice([-1.5, 0.0, 7.0])})
         else:
             cases.append({"kind": kind})
     return cases
