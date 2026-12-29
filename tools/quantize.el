@@ -900,19 +900,25 @@ and FALCON control attention-v, FFN-down, and attention-output rules."
   "Resolve b13726 user pins and pure-mode precedence for one tensor.
 CATEGORY is `token_embd', `output', or another category symbol. OVERRIDES
 is an ordered tensor type regex list. OPTIONS is a plist supporting
-:target-active, :allows-quantization, :pure, :token-embedding-type,
-:output-tensor-type, and :columns. MIX-FUNCTION receives default type,
-tensor name, and category when automatic mix adjustment is enabled."
+:target-active, :target-bpw, :target-size, :allows-quantization, :pure,
+:token-embedding-type, :output-tensor-type, and :columns. MIX-FUNCTION
+receives default type, tensor name, and category when automatic mix adjustment
+is enabled."
   (let* ((allows (if (plist-member options :allows-quantization)
                      (plist-get options :allows-quantization) t))
          (token-type (plist-get options :token-embedding-type))
          (output-type (plist-get options :output-tensor-type))
+         (target-bpw (plist-get options :target-bpw))
+         (target-size (plist-get options :target-size))
+         (target-active (or (plist-get options :target-active)
+                            (and (numberp target-bpw) (/= target-bpw -1.0))
+                            (and (numberp target-size) (/= target-size -1))))
          (manual (nl-llm-quantize-tensor-type-override tensor-name overrides))
          (named-layer (and (eq category 'token_embd)
                            (string= tensor-name "per_layer_token_embd.weight")
                            manual)))
     (cond
-     ((or (plist-get options :target-active) (not allows)) source-type)
+     ((or target-active (not allows)) source-type)
      ((and (eq category 'token_embd) token-type (not named-layer)) token-type)
      ((and (eq category 'output) output-type) output-type)
      (t

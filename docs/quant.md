@@ -678,7 +678,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q2_K, Q4_K, Q5_K imatrix encoding, six seeds / 30 varied cases per type | exact bytes on Emacs and NeLisp |
 | Q6_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
-| Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
+| Pin, override, pure, target-sizing, sentinel, and fallback precedence | 13 Lisp cases and b13726 `type_flags` pass |
 | Automatic-mix `use_more_bits` layer predicate | exact boolean results for 32,896 pairs on Emacs and NeLisp |
 | Tensor category precedence, expert predicate, and attention-v grouping | exact results for 1,034 names on Emacs and NeLisp |
 | Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |

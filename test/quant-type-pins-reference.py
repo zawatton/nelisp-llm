@@ -2,6 +2,7 @@
 """Check user tensor type pin precedence against b13726 target tests."""
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -12,6 +13,11 @@ run = subprocess.run([str(REFERENCE_TEST), "type_flags"], text=True,
                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
 if "type_flags (20 assertion(s))" not in run.stdout or "failures   : 0" not in run.stdout:
     raise SystemExit("b13726 type_flags reference test did not pass")
+source = (LLAMA / "src/src/llama-quant.cpp").read_text()
+if not re.search(
+        r"if \(params->target_bpw != -1\.0f \|\| params->target_size != -1\) "
+        r"\{ return tensor->type; \}", source):
+    raise SystemExit("could not locate b13726 target-mode early return")
 
 forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize-options)"]
 cases = [
@@ -29,6 +35,12 @@ cases = [
      "'((\"attn_q\" . q5_0))", "nil", "q5_0"),
     ("target sizing retains source type", '"blk.0.attn_q.weight"', "attention", "f16", "q4_K",
      "'((\"attn_q\" . q5_0))", "'(:target-active t)", "f16"),
+    ("target bpw mode bypasses type pins", '"output.weight"', "output", "f16", "q4_K",
+     "'((\"output\\.weight\" . q5_0))", "'(:target-bpw 4.0 :output-tensor-type q8_0)", "f16"),
+    ("target size mode bypasses type pins", '"token_embd.weight"', "token_embd", "bf16", "q4_K",
+     "'((\"token_embd\\.weight\" . q5_0))", "'(:target-size 1024 :token-embedding-type q8_0)", "bf16"),
+    ("unset target sentinels preserve output pin", '"output.weight"', "output", "f16", "q4_K",
+     "nil", "'(:target-bpw -1.0 :target-size -1 :output-tensor-type q8_0)", "q8_0"),
     ("unquantizable tensor retains source", '"position_embd.weight"', "other", "f32", "q4_K",
      "nil", "'(:allows-quantization nil)", "f32"),
     ("block fallback applied after mix", '"blk.0.attn_q.weight"', "attention", "f16", "q4_K",
@@ -41,7 +53,7 @@ for label, tensor, category, source, default, overrides, options, expected in ca
     forms.append(
         f"(unless (eq (nl-llm-quantize-resolve-tensor-type {tensor} '{category} '{source} '{default} "
         f"{overrides} {options} {mix}) '{expected}) (error \"{label}\"))")
-forms.append('(princ "tensor pin precedence PASS cases=10; reference type_flags=20 assertions\\n")')
+forms.append('(princ "tensor pin precedence PASS cases=13; reference type_flags=20 assertions\\n")')
 
 with tempfile.TemporaryDirectory(prefix="nl-quant-pins-") as directory:
     script = Path(directory) / "pins.el"
