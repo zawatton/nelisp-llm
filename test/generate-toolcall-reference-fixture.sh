@@ -10,7 +10,8 @@ template=$(mktemp)
 chat=$(mktemp)
 random=$(mktemp)
 oracle=$(mktemp)
-trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle"' EXIT
+json=$(mktemp)
+trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$random.json"' EXIT
 "$ref" >"$out"
 grep -q '^failures *: 0$' "$out"
 # The reference test prints wall-clock benchmark numbers; normalize only those
@@ -33,11 +34,23 @@ c++ -std=c++17 -O2 \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$oracle"
 "$oracle" >"$random"
 test "$(wc -l < "$random")" -eq 1001
+c++ -std=c++17 -O2 \
+  -I/tmp/llama-ref/src/common \
+  -I/tmp/llama-ref/src/vendor/nlohmann/.. \
+  -I/tmp/llama-ref/src/src/../include \
+  -I/tmp/llama-ref/src/ggml/src/../include \
+  test/reference-peg-json.cpp \
+  -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
+  /tmp/llama-ref/build/common/libllama-common-base.a \
+  -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$json"
+"$json" >"$random.json"
+test "$(wc -l < "$random.json")" -eq 18
 mkdir -p test/fixtures
 cp "$out" test/fixtures/llama-b13726-chat-peg.txt
 cp "$auto" test/fixtures/llama-b13726-chat-auto-parser.txt
 cp "$template" test/fixtures/llama-b13726-chat-template.txt
 cp "$chat" test/fixtures/llama-b13726-chat.txt
 cp "$random" test/fixtures/llama-b13726-peg-random.tsv
+cp "$random.json" test/fixtures/llama-b13726-peg-json.tsv
 head -1 "$random"
 wc -c test/fixtures/llama-b13726-chat-*.txt

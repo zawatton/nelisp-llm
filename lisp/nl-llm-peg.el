@@ -258,6 +258,52 @@ the initial character offset.  The result has :status, :start, :end, :nodes."
     (when (and end (or (and (= open ?{) (= (aref text (1- end)) ?}))
                        (and (= open ?\[) (= (aref text (1- end)) ?\])))) end)))
 
+(defun nl-llm-peg--json-prefix-valid-p (text pos)
+  "Return non-nil when TEXT from POS can be completed into a JSON value."
+  (let ((tail (substring text pos)) (stack nil) (quoted nil) (escaped nil) (i 0))
+    (while (< i (length tail))
+      (let ((char (aref tail i)))
+        (cond (escaped (setq escaped nil))
+              ((and quoted (= char ?\\)) (setq escaped t))
+              ((= char ?\") (setq quoted (not quoted)))
+              ((not quoted)
+               (cond ((= char ?{) (push ?} stack))
+                     ((= char ?\[) (push ?\] stack))
+                     ((and stack (= char (car stack))) (pop stack))))))
+      (setq i (1+ i)))
+    (let* ((trim-end (length tail))
+           (fixed tail) trimmed)
+      (while (and (> trim-end 0)
+                  (memq (aref tail (1- trim-end)) '(32 9 10 13)))
+        (setq trim-end (1- trim-end)))
+      (setq trimmed (substring tail 0 trim-end))
+      (when (and (not quoted) (> trim-end 0)
+                 (= (aref trimmed (1- trim-end)) ?,))
+        (setq fixed (substring trimmed 0 (1- trim-end))
+              trimmed (substring fixed 0 (length fixed))))
+      (when (and (not quoted) (> (length trimmed) 0)
+                 (= (aref trimmed (1- (length trimmed))) ?:))
+        (setq fixed (concat trimmed "null") trimmed (concat trimmed "null")))
+      (when (and (not quoted) (> (length trimmed) 0)
+                 (= (aref trimmed (1- (length trimmed))) ?.))
+        (setq fixed (concat trimmed "0")))
+      (when (and (not quoted)
+                 (string-match-p "\\(?:-\\|[eE][+-]?\\)\\'" trimmed))
+        (setq fixed (concat trimmed "0")))
+      (condition-case nil
+          (progn
+            (ignore (json-parse-string
+                     (concat fixed (if quoted "\"" "") (apply #'string stack))))
+            t)
+        (error nil)))))
+
+(defun nl-llm-peg--json-number-prefix-p (text)
+  "Return non-nil when TEXT is an unfinished or complete numeric prefix."
+  (and (> (length text) 0)
+       (string-match-p
+        "\\`-?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\)?\\(?:[eE][+-]?[0-9]*\\)?\\'"
+        text)))
+
 (defun nl-llm-peg--parse-json (text pos partial)
   "Match one complete JSON value in TEXT at POS."
   (let* ((length (length text))
@@ -272,11 +318,19 @@ the initial character offset.  The result has :status, :start, :end, :nodes."
                                            (substring text pos))
                          (+ pos (match-end 0)))))))
     (if (null end)
-        (nl-llm-peg--result (if partial 'need-more 'fail) pos length nil partial)
-      (condition-case nil
-          (progn (ignore (json-parse-string (substring text pos end)))
-                 (nl-llm-peg--result 'success pos end))
-        (error (nl-llm-peg--result (if partial 'need-more 'fail) pos end nil partial))))))
+        (let ((status (if (and partial
+                               (or (= pos length)
+                                   (nl-llm-peg--json-prefix-valid-p text pos)))
+                          'need-more 'fail)))
+          (nl-llm-peg--result status pos
+                              (if (eq status 'need-more) length pos)
+                              nil (eq status 'need-more)))
+      (if (and partial (nl-llm-peg--json-number-prefix-p (substring text pos)))
+          (nl-llm-peg--result 'need-more pos length nil t)
+        (condition-case nil
+            (progn (ignore (json-parse-string (substring text pos end)))
+                   (nl-llm-peg--result 'success pos end))
+          (error (nl-llm-peg--result (if partial 'need-more 'fail) pos end nil partial)))))))
 
 (provide 'nl-llm-peg)
 ;;; nl-llm-peg.el ends here
