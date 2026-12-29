@@ -96,6 +96,30 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "qwen3-embedding-config.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+qwen3_embedding_null = ROOT / "qwen3-embedding-null"
+qwen3_embedding_null.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json", "config.json"):
+    (qwen3_embedding_null / filename).write_bytes((ROOT / "qwen3" / filename).read_bytes())
+(qwen3_embedding_null / "embedding_config.json").write_text(json.dumps({"pooling": None}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(qwen3_embedding_null), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "qwen3-embedding-null.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+qwen3_embedding_empty = ROOT / "qwen3-embedding-empty-array"
+qwen3_embedding_empty.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json", "config.json"):
+    (qwen3_embedding_empty / filename).write_bytes((ROOT / "qwen3" / filename).read_bytes())
+(qwen3_embedding_empty / "embedding_config.json").write_text(json.dumps({"pooling": []}))
+result = subprocess.run(
+    [sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+     str(qwen3_embedding_empty), "--vocab-only", "--model-name", "Test",
+     "--outfile", str(ROOT / "qwen3-embedding-empty-array.gguf")],
+    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
+(ROOT / "qwen3-embedding-empty-array.reference.json").write_text(json.dumps({
+    "accepted": result.returncode == 0,
+    "error": result.stderr.splitlines()[-1] if result.stderr else ""}))
+
 qwen3_pooling_mode = ROOT / "qwen3-pooling-mode"
 qwen3_pooling_mode.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
@@ -562,4 +586,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated forty-six reference metadata cases and seven reference verdicts")
+print("generated forty-seven reference metadata cases and eight reference verdicts")

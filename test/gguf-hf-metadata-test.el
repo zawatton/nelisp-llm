@@ -24,7 +24,8 @@
                    "llama-prefix-space-null" "llama-prefix-space-zero" "llama-prefix-space-empty-array"
                    "llama-rope-aliases"
                    "mistral" "qwen2" "qwen2-pooling" "qwen2-pooling-null-path"
-                   "qwen3" "qwen3-classifier-null" "qwen3-embedding-config" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
+                   "qwen3" "qwen3-classifier-null" "qwen3-embedding-config"
+                   "qwen3-embedding-null" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
                    "gemma3-defaults" "gemma3-rope-default"
                    "gemma3-window-missing-pattern" "gemma3-window-pattern-one"
                    "qwen3-mrope" "qwen3-mrope-empty"))
@@ -80,6 +81,19 @@
                        (error nil))))
       (unless (eq (if accepted t :false) (gethash "accepted" expected))
         (error "Qwen2 pooling %s path acceptance differs from b13726" kind))))
+  (let* ((expected (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "qwen3-embedding-empty-array.reference.json" root))
+                     (goto-char (point-min))
+                     (json-parse-buffer :object-type 'hash-table)))
+         (accepted (condition-case nil
+                       (progn (nl-llm-gguf-cli-hf-metadata
+                               (expand-file-name "qwen3-embedding-empty-array" root)
+                               (expand-file-name "qwen3-embedding-empty-array.actual.gguf" root)
+                               "Test") t)
+                     (error nil))))
+    (unless (eq (if accepted t :false) (gethash "accepted" expected))
+      (error "Qwen3 empty embedding pooling acceptance differs from b13726")))
   (princ "GGUF HF metadata parity passed for 7 families and generated config variants\n"))
 
 ;;; gguf-hf-metadata-test.el ends here

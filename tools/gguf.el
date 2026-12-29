@@ -808,9 +808,10 @@ REPLACEMENTS is an alist of metadata key to string value."
                 ((equal mode "lasttoken") 3)
                 (t (error "gguf-hf: only MEAN, CLS, and LAST pooling types supported"))))
       (let* ((file (expand-file-name "embedding_config.json" directory))
-             (pooling (and (file-exists-p file)
-                           (gethash "pooling" (nl-llm-gguf-cli--hf-json file)))))
-        (cond ((or (null pooling) (eq pooling :null)) nil)
+             (pooling (if (file-exists-p file)
+                          (gethash "pooling" (nl-llm-gguf-cli--hf-json file) :missing)
+                        :missing)))
+        (cond ((memq pooling '(:missing :null)) nil)
               ((equal pooling "last_token") 3)
               (t (error "gguf-hf: unsupported embedding_config.json pooling %S" pooling)))))))
 
