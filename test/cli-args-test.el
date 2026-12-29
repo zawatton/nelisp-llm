@@ -98,6 +98,20 @@
                                       '(:no_kv_offload nil))
                                (equal (nl-llm-args-parse '("--no-kv-offload"))
                                       '(:no_kv_offload t))))
+  (nl-llm-cli-test--check "LLAMA_ARG_THREADS environment precedence"
+                          (let ((process-environment
+                                 (copy-sequence process-environment)))
+                            (setenv "LLAMA_ARG_THREADS" "7")
+                            (and (equal (nl-llm-args-parse nil) '(:n_threads 7))
+                                 (equal (nl-llm-args-parse '("--threads" "4"))
+                                        '(:n_threads 4)))))
+  (nl-llm-cli-test--check "invalid thread environment rejected first"
+                          (let ((process-environment
+                                 (copy-sequence process-environment)))
+                            (setenv "LLAMA_ARG_THREADS" "bad")
+                            (condition-case nil
+                                (progn (nl-llm-args-parse '("--threads" "4")) nil)
+                              (user-error t))))
   (nl-llm-cli-test--check "missing and invalid values rejected"
                           (and (condition-case nil
                                    (progn (nl-llm-args-parse '("--threads")) nil)
@@ -108,4 +122,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=13 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=15 failures=%d\n" nl-llm-cli-test--failures))
