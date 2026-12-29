@@ -28,6 +28,19 @@
           (unless (gguf-hf-test-equal (nl-llm-gguf-get reference key)
                                       (nl-llm-gguf-get actual key))
             (error "GGUF HF metadata value mismatch: %s %s" family key))))))
+  (let* ((expected (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "qwen2-bpe-unknown.reference.json" root))
+                     (goto-char (point-min))
+                     (json-parse-buffer :object-type 'hash-table)))
+         (accepted (condition-case nil
+                       (progn (nl-llm-gguf-cli-hf-metadata
+                               (expand-file-name "qwen2-bpe-unknown" root)
+                               (expand-file-name "qwen2-bpe-unknown.actual.gguf" root) "Test")
+                              t)
+                     (error nil))))
+    (unless (eq (if accepted t :false) (gethash "accepted" expected))
+      (error "Qwen2 random BPE acceptance differs from b13726")))
   (princ "GGUF HF metadata parity passed for 5 families\n"))
 
 ;;; gguf-hf-metadata-test.el ends here

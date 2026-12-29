@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 import sentencepiece as spm
+from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 from transformers import (LlamaConfig, MistralConfig, Qwen2Config,
                           Qwen3Config, GemmaConfig, AutoModelForCausalLM)
 
@@ -50,4 +51,27 @@ with tempfile.TemporaryDirectory(prefix="gguf-hf-") as temporary:
                         str(directory), "--vocab-only", "--model-name", "Test",
                         "--outfile", str(expected)], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-print("generated five reference cases")
+
+bpe = ROOT / "qwen2-bpe-unknown"
+bpe.mkdir(exist_ok=True)
+(bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
+tokenizer = Tokenizer(models.BPE(
+    vocab={"<unk>": 0, "<s>": 1, "</s>": 2, "hello": 3, "world": 4, " ": 5, "x": 6},
+    merges=[], unk_token="<unk>"))
+tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+tokenizer.decoder = decoders.ByteLevel()
+tokenizer.save(str(bpe / "tokenizer.json"))
+(bpe / "tokenizer_config.json").write_text(json.dumps({
+    "tokenizer_class": "Qwen2TokenizerFast", "bos_token": "<s>",
+    "eos_token": "</s>", "unk_token": "<unk>",
+}))
+bpe_reference = ROOT / "qwen2-bpe-unknown.reference.json"
+result = subprocess.run(
+    [sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py", str(bpe),
+     "--vocab-only", "--outfile", str(ROOT / "qwen2-bpe-unknown.gguf")],
+    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
+bpe_reference.write_text(json.dumps({
+    "accepted": result.returncode == 0,
+    "error": result.stderr.splitlines()[-1] if result.stderr else "",
+}))
+print("generated five reference metadata cases and one BPE reference verdict")
