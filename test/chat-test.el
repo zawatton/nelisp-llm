@@ -65,7 +65,7 @@
      (error (equal (error-message-string error-data) expected)))))
 
 (dolist (name '("filter" "escaped" "test" "odd" "lower"
-                "divisibleby" "bad-divisor"))
+                "divisibleby" "bad-divisor" "range-zero"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))
