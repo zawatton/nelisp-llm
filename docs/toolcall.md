@@ -4,7 +4,10 @@ This work targets llama.cpp b13726. New Lisp files carry the requested MIT
 port notice. The public entry points are `nl-llm-toolcall-parser`,
 `nl-llm-toolcall-parse`, `nl-llm-toolcall-trigger-words`,
 `nl-llm-toolcall-grammar`, and `nl-llm-toolcall-delta`; PEG primitives live in
-`nl-llm-peg.el`.
+`nl-llm-peg.el`. For `continue_final_message`, the parser plist can provide
+`:continue-final-message` (`:content` or `:reasoning`),
+`:continuation-content`, and `:continuation-reasoning` to reconstruct the
+prefilled assistant state before parsing the generated suffix.
 
 ## Current implementation
 
@@ -152,7 +155,7 @@ than writing expected output by hand.
 | 97 | DeepSeek V3.2 forced-open thinking, content and DSML blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments; every-prefix deltas match |
 | 98 | DeepSeek V4 DSML `tool_calls`, content, reasoning and parallel invokes (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder plus the non-thinking content path compare content, reasoning and typed arguments |
 | 99 | DeepSeek V4.1 leading-space `calls`/`invoke`/`parameter` tags (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments |
-| 100 | Gemma 4 `<|channel>thought` and `<|tool_call>` dictionary syntax (`common/parsers/gemma4.cpp`) | Partial | 1,033 b13726 PEG-builder cases, including fixed cases from the Gemma block in `test-chat.cpp`, compare content, reasoning, and arguments for simple, parallel, scalar, nested, empty-container, schema-shaped, and empty-channel calls. Random seeds: 1337, 2025, 1592594996, 3237998097. Content, reasoning and nested argument JSON deltas pass every-prefix comparison. Required/none choices are tested. Required and optional object fields, arrays with and without item schemas, additional properties, source key spellings, shaped `anyOf`/`oneOf` alternatives, `type` arrays, single-child `allOf`, fixed-length tuple `items`/`prefixItems`, and local recursive `$ref` through object and array pointer paths shape the call grammar; `items` takes precedence over `prefixItems`. Multi-child `allOf` and string schemas, including string formats, fall back to the generic value rule as in b13726. Schema properties take precedence over `oneOf`/`anyOf` and `allOf`, matching the b13726 schema builder. Its two `continue_final_message` cases require the prior assistant prefill, which this parser API cannot receive |
+| 100 | Gemma 4 `<|channel>thought` and `<|tool_call>` dictionary syntax (`common/parsers/gemma4.cpp`) | Partial | 1,034 b13726 PEG-builder cases, including fixed cases from the Gemma block in `test-chat.cpp`, compare content, reasoning, and arguments for simple, parallel, scalar, nested, empty-container, schema-shaped, and empty-channel calls. Random seeds: 1337, 2025, 1592594996, 3237998097. Content, reasoning and nested argument JSON deltas pass every-prefix comparison. Required/none choices are tested. Required and optional object fields, arrays with and without item schemas, additional properties, source key spellings, shaped `anyOf`/`oneOf` alternatives, `type` arrays, single-child `allOf`, fixed-length tuple `items`/`prefixItems`, and local recursive `$ref` through object and array pointer paths shape the call grammar; `items` takes precedence over `prefixItems`. Multi-child `allOf` and string schemas, including string formats, fall back to the generic value rule as in b13726. Schema properties take precedence over `oneOf`/`anyOf` and `allOf`, matching the b13726 schema builder. The content continuation case matches the b13726 prefill output; reasoning continuation remains to be checked |
 | 101 | Functionary v3.2 `>>>recipient` content and JSON tool output (`common/parsers/functionary-v3-2.cpp`, `test-chat.cpp`) | Partial | 1,024 broad deterministic b13726 PEG-builder cases plus six fixed cases compare content, call counts, every call name, and nested argument values across four declared tools; seeds: 833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639, 610839776, 3735928559, 826366246, 655894552, 2882400001, 1985229328, 4207869677, 3221344269, 2416832525, 1806154430. Fixed cases include invalid recipient failure, content with JSON-shaped text, and nonparallel content followed by two calls, which the reference rejects. Tool-only output retains the reference's one-or-more calls even with `parallel_tool_calls=false`; the call-forcing grammar emits the repeated recipient/object form. Required, none, named-tool, and trigger-string checks pass. The generated grammar starts after the reference `>>>` generation prefix, and deltas reconstruct the call for every output prefix, including recipient-name prefixes and incomplete JSON. Continuation state remains unavailable as documented; trigger matching belongs to its separate matcher task |
 | 102 | Olala analysis/final channels and `<toolcalls>` JSON arguments (`common/parsers/olala.cpp`, `test-chat.cpp`) | Partial | Four b13726 PEG-builder outputs compare reasoning, final content, call IDs, nested JSON arguments, parallel calls, and tool-like markup retained as content. Parallel stream deltas reconstruct both calls at every prefix. Grammar checks compare declared and selected names, `none`, and the reference's one-call versus repeated-call bounds for nonparallel and parallel settings. Its continuation tests require prior assistant content/reasoning, which this parser API cannot receive |
 | 103 | LLM-jp Harmony spaces after special tokens and recipient calls (`common/parsers/llm-jp-harmony.cpp`, `test-chat.cpp`) | Partial | Four b13726 PEG-builder outputs compare analysis/final content, role-header calls, channel-header calls, and `<|end|>`-separated parallel calls. The grammar includes both spaced recipient routes and parallel message boundaries; output prefixes reconstruct arguments. Required single-call grammar, `none` producing no grammar, and named-tool filtering are checked. Its continuation tests require prior assistant content/reasoning, which this parser API cannot receive |
@@ -222,7 +225,7 @@ number of calls. This does not measure grammar construction.
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 222 checks.
+check fails against stale bytecode. The source run then passes all 223 checks.
 
 ## Hooks wanted
 
@@ -239,11 +242,8 @@ token-ID set. Full
 scanning lazy generation still needs duplicate starts mapped to different rest
 rules. Multiple token-bearing rules, token sequences, and token-plus-literal
 suffixes are checked against b13726 fixtures.
-The `continue_final_message` cases in `test-chat.cpp` for Gemma 4, Functionary
-v3.2, Olala, LLM-jp Harmony, and MiniMax M3 need a prior assistant content or
-reasoning message. The reference parser returns the prefilled text together
-with the newly generated suffix. `nl-llm-toolcall-parse` receives only the
-parser, output text, and partial flag; the parser constructor receives the
-template and tool options, but no prior assistant message. These named
-continuation cases therefore need a prefix/state input hook before their
-expected full-message results can be compared.
+Continuation state now comes from the optional parser plist keys documented
+above. Gemma 4 content continuation matches a b13726 PEG fixture. Gemma
+reasoning continuation and the Functionary v3.2, Olala, LLM-jp Harmony, and
+MiniMax M3 continuation cases remain to be ported and compared with their
+reference prefill states.

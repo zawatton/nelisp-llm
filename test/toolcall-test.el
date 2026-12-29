@@ -1897,7 +1897,44 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Gemma 4 b13726 dictionary and random fixture (%d cases)" count)
-       (and (= count 1033) (= mismatches 0)))
+       (and (= count 1034) (= mismatches 0)))
+      (let* ((source-input "<|channel>thought\nI'm thinking<channel|>Hello, world!\nWhat's up?")
+             (expected-content nil) (expected-reasoning nil)
+             (continuation
+              (nl-llm-toolcall-parser
+               "<|channel>thought<|tool_call>"
+               '(:reasoning-format auto :continue-final-message :content
+                 :continuation-content "Hello, " :continuation-reasoning "I'm thinking"))))
+        (with-temp-buffer
+          (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
+          (goto-char (point-min))
+          (while (and (not (eobp)) (null expected-content))
+            (let* ((fields (split-string (buffer-substring-no-properties
+                                          (line-beginning-position) (line-end-position)) "\t"))
+                   (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8)))
+              (when (equal input source-input)
+                (setq expected-content
+                      (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)
+                      expected-reasoning
+                      (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)))
+              (forward-line 1))))
+        (let ((suffix "world!\nWhat's up?")
+              (old (list :content "" :reasoning "" :tool-calls nil))
+              (content "") (reasoning "") (index 0))
+          (while (<= index (length suffix))
+            (let* ((current (nl-llm-toolcall-parse continuation (substring suffix 0 index)
+                                                   (< index (length suffix))))
+                   (delta (nl-llm-toolcall-delta old current)))
+              (setq content (concat content (plist-get delta :content))
+                    reasoning (concat reasoning (plist-get delta :reasoning))
+                    old current
+                    index (1+ index))))
+          (nl-llm-toolcall-test-check "Gemma continuation prefixes and deltas match b13726 prefill"
+            (and expected-content expected-reasoning
+                 (equal expected-content content)
+                 (equal expected-reasoning reasoning)
+                 (equal expected-content (plist-get old :content))
+                 (equal expected-reasoning (plist-get old :reasoning))))))
       (let* ((bad-input
               "<|tool_call>call:shape{edits:[],path:<|\"|>f.c<|\"|>,other:true}<tool_call|>")
              (bad (nl-llm-toolcall-parse gemma bad-input nil)))

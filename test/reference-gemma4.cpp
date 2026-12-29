@@ -79,6 +79,7 @@ int main() {
     });
     std::vector<std::string> inputs = {
         "<|channel>thoughtThinking<channel|>answer",
+        "<|channel>thought\nI'm thinking<channel|>Hello, world!\nWhat's up?",
         "<|channel>thoughtThinking<|tool_call>call:get_time{city:<|\"|>London<|\"|>, n:2}<tool_call|>",
         "<|tool_call>call:get_time{nested:{\"x\":[1,true,null]}, 'city':<|\"|>Tokyo<|\"|>}<tool_call|>",
         "<|tool_call>call:get_time{n:1}<tool_call|><|tool_call>call:get_time{n:2}<tool_call|>",

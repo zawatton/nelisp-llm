@@ -13,7 +13,7 @@
 
 (cl-defstruct (nl-llm-toolcall-parser (:constructor nl-llm-toolcall--make-parser))
   template format tools tool-choice parallel-tool-calls reasoning-format thinking-enabled
-  tool-names tool-name-set)
+  tool-names tool-name-set continue-final-message continuation-content continuation-reasoning)
 
 (defun nl-llm-toolcall--declared-name (tool)
   "Return TOOL's declared name from a normalized OpenAI-style tool value."
@@ -102,7 +102,10 @@ when omitted.  The returned parser is immutable and safe to reuse."
                                       (plist-get plist :parallel-tool-calls) t)
                                   :reasoning-format (plist-get plist :reasoning-format)
                                   :thinking-enabled (if (plist-member plist :thinking-enabled)
-                                                        (plist-get plist :thinking-enabled) t))))
+                                                        (plist-get plist :thinking-enabled) t)
+                                  :continue-final-message (plist-get plist :continue-final-message)
+                                  :continuation-content (plist-get plist :continuation-content)
+                                  :continuation-reasoning (plist-get plist :continuation-reasoning))))
 
 (defun nl-llm-toolcall--selected-name (choice)
   "Return a specific tool name encoded by CHOICE, if any."
@@ -1029,6 +1032,35 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
       (unless (and think extract) (setq content text)))
     (list content reasoning)))
 
+(defun nl-llm-toolcall--continuation-text (parser text)
+  "Prefix TEXT with PARSER's saved assistant state for final-message continuation."
+  (let* ((mode (nl-llm-toolcall-parser-continue-final-message parser))
+         (content (or (nl-llm-toolcall-parser-continuation-content parser) ""))
+         (reasoning (or (nl-llm-toolcall-parser-continuation-reasoning parser) ""))
+         (continue-content (member mode '(:content content "content")))
+         (continue-reasoning (member mode '(:reasoning reasoning "reasoning"))))
+    (cond
+     ((not (or continue-content continue-reasoning)) text)
+     ((eq (nl-llm-toolcall-parser-format parser) 'gemma4)
+      (concat "<|channel>thought\n" reasoning
+              (if continue-content (concat "<channel|>" content) "") text))
+     ((eq (nl-llm-toolcall-parser-format parser) 'functionary-v3-2)
+      (if continue-content (concat "all\n" content text) text))
+     ((eq (nl-llm-toolcall-parser-format parser) 'olala)
+      (concat "<|im_start|>assistant<|channel_start|>analysis<|content|>" reasoning
+              (if continue-content
+                  (concat "<|channel_end|><|channel_start|>final<|content|>" content) "")
+              text))
+     ((eq (nl-llm-toolcall-parser-format parser) 'llm-jp-harmony)
+      (concat "<|start|>assistant<|channel|>analysis<|message|>" reasoning
+              (if continue-content
+                  (concat "<|end|><|start|>assistant<|channel|>final<|message|>" content) "")
+              text))
+     ((eq (nl-llm-toolcall-parser-format parser) 'minimax-m3)
+      (concat "<mm:think>" reasoning
+              (if continue-content (concat "</mm:think>" content) "") text))
+     (t text))))
+
 (defun nl-llm-toolcall--ling3-content (text without-tools calls extract thinking)
   "Split Ling 3 TEXT after removing tools into content and reasoning."
   (let* ((clean (replace-regexp-in-string (regexp-opt '("</think>" "<|role_end|>"))
@@ -1773,7 +1805,7 @@ markers remain in content until their call can be parsed."
     (signal 'wrong-type-argument (list 'nl-llm-toolcall-parser-p parser)))
   (let* ((decoded (nl-llm-peg--normalize-utf8 text partial))
          (format (nl-llm-toolcall-parser-format parser))
-         (text (let* ((raw (car decoded))
+         (text (let* ((raw (nl-llm-toolcall--continuation-text parser (car decoded)))
                  (raw (if (and (eq format 'translate-gemma)
                                (string-prefix-p "<start_of_turn>model\n" raw))
                           (substring raw (length "<start_of_turn>model\n")) raw))
