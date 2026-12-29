@@ -37,6 +37,7 @@ int main() {
         "<|start|> assistant to=functions.special_function<|channel|> analysis<|message|>{\"arg1\":1}",
         "<|start|> assistant<|channel|> analysis to=functions.special_function<|message|>{\"arg1\":2}",
         "<|start|> assistant to=functions.special_function<|channel|> analysis<|message|>{\"arg1\":1}<|end|><|start|> assistant<|channel|> analysis to=functions.search<|message|>{\"arg1\":2}",
+        "<|start|>assistant<|channel|>analysis<|message|>I'm thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?<|end|>",
     };
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
