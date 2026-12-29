@@ -25,7 +25,7 @@ RANGES = {
     GGUFValueType.UINT64: (0, 18446744073709551615),
     GGUFValueType.INT64: (-9223372036854775808, 9223372036854775807),
 }
-SEEDS = [20260307 + n * 104729 for n in range(16)]
+SEEDS = [20260307 + n * 104729 for n in range(64)]
 
 
 def plain(value):

@@ -67,7 +67,7 @@
                        (equal raw (gguf-random-unhex (gethash "bytes_hex" item))))
             (error "seed %s random tensor mismatch: %s" seed name))))
       (setq total (+ total count) seed-count (1+ seed-count))))
-  (unless (= seed-count 16) (error "expected 16 random seeds, got %d" seed-count))
+  (unless (= seed-count 64) (error "expected 64 random seeds, got %d" seed-count))
   (princ (format "%d values and %d tensors match b13726 across %d seeds\n"
                  total (* seed-count 4) seed-count)))
 

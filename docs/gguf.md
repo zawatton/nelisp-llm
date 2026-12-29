@@ -21,8 +21,8 @@ payload bytes, and range checks match in both runtimes.
 `nl-llm-gguf-write` reproduces both the metadata-only and tensor fixtures
 byte-for-byte; this check passes in Emacs and NeLisp through `test-gguf-write`.
 
-`test-gguf-random` tests 3,072 seeded scalar/array metadata values and 64
-random tensor descriptors/payloads across 16 seeds. Fixtures vary GGUF v2/v3,
+`test-gguf-random` tests 12,288 seeded scalar/array metadata values and 256
+random tensor descriptors/payloads across 64 seeds. Fixtures vary GGUF v2/v3,
 all 12 scalar kinds, all array element kinds, array lengths from 0 through 128,
 integer boundaries, finite float bit patterns, UTF-8 strings up to 255 generated
 characters, all 37 b13726 tensor types, ranks 1 through 4, and zero through four
