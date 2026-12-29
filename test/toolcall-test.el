@@ -1619,7 +1619,7 @@
           (nl-llm-toolcall-parser (concat ns "<tool_call> <invoke name=")
                                   '(:tools ((:name "get_time")) :tool-choice none))))))
     (let ((minimax (nl-llm-toolcall-parser (concat "]<]minimax[>[<tool_call> <invoke name=")
-                                            '(:tools ((:name "get_time")))))
+                                            '(:tools ((:name "get_time") (:name "get_weather")))))
           (mismatches 0) (count 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-minimax-m3.tsv")
@@ -1645,7 +1645,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
-       (and (= count 2) (= mismatches 0))))
+       (and (= count 3) (= mismatches 0))))
     (let* ((ns "]<]minimax[>[")
            (parser (nl-llm-toolcall-parser (concat ns "<tool_call> <invoke name=")
                                           '(:tools ((:name "imaginary_number")))))

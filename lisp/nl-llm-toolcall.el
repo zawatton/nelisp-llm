@@ -497,7 +497,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                                                         (plist-get (plist-get schema :properties)
                                                                    (intern (concat ":" key)))))))
                           (setq arg-cursor (+ close (length ns-text) (length key) 3)))
-                      (setq arg-cursor invoke-end))))
+                      (setq arg-cursor (length text)))))
                 (push (nl-llm-toolcall--call nil name args) calls)
                 (setq cursor (+ invoke-end (length ns-text) (length "</invoke>"))))
               (unless (and invoke-end (< invoke-end end)) (setq cursor end))))

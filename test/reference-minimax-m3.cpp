@@ -16,10 +16,14 @@ int main() {
             p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("city")) + p.literal(">")) +
             p.through(p.tool_arg_string_value(p.until(close)),
                       p.tool_arg_close(p.literal(close))));
-        auto invoke = p.tool(p.tool_open(p.literal(ns + "<invoke name=\"") +
-            p.tool_name(p.literal("get_time")) + p.literal("\">")) + p.space() + arg + p.space() +
-            p.tool_close(p.literal(ns + "</invoke>")));
-        auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke + p.space() + p.literal(ns + "</tool_call>");
+        auto make_invoke = [&](const std::string & name) {
+            return p.tool(p.tool_open(p.literal(ns + "<invoke name=\"") +
+                p.tool_name(p.literal(name)) + p.literal("\">")) + p.space() + arg + p.space() +
+                p.tool_close(p.literal(ns + "</invoke>")));
+        };
+        auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather") });
+        auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke +
+            p.zero_or_more(p.space() + invoke) + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
         return bare_end + reasoning + content + p.optional(calls) + p.end();
     });
@@ -29,6 +33,15 @@ int main() {
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"get_time\">"
         "]<]minimax[>[<city>Tokyo]<]minimax[>[</city>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Calling both</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"get_time\">"
+        "]<]minimax[>[<city>Paris]<]minimax[>[</city>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[<invoke name=\"get_weather\">"
+        "]<]minimax[>[<city>Paris]<]minimax[>[</city>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>"
     };
