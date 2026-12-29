@@ -208,6 +208,18 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "gemma3.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+llama_bidirectional = ROOT / "llama-bidirectional"
+llama_bidirectional.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (llama_bidirectional / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+llama_bidirectional_config = json.loads((ROOT / "llama" / "config.json").read_text())
+llama_bidirectional_config["is_causal"] = False
+(llama_bidirectional / "config.json").write_text(json.dumps(llama_bidirectional_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(llama_bidirectional), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-bidirectional.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 qwen3_mrope = ROOT / "qwen3-mrope"
 qwen3_mrope.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
@@ -243,4 +255,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated nineteen reference metadata cases and one BPE reference verdict")
+print("generated twenty reference metadata cases and one BPE reference verdict")
