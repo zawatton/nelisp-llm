@@ -51,7 +51,7 @@ int main() {
     };
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
-        for (int index = 0; index < 18; index++) {
+        for (int index = 0; index < 36; index++) {
             const int shape = (index + static_cast<int>(rng() % 18)) % 18;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);

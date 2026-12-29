@@ -282,7 +282,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "reference randomized schema grammar seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 16) (= count 288) (= mismatches 0))))
+    (and (= (length seeds) 16) (= count 576) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
