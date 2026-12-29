@@ -52,6 +52,9 @@ that adapter.
   Q8_K, MXFP4, NVFP4, TQ1_0/TQ2_0, PTQ1_0). `test/quant-ignored-imatrix-reference.py`
   compares 78 shared-raw-f32 cases across two seeds and three shapes, on both
   runtimes.
+- The `ggml_quantize_requires_imatrix` predicate is ported: IQ2_XXS, IQ2_XS,
+  and IQ1_S require a matrix; all other 34 type descriptors do not. The test
+  compares all 37 b13726 type descriptors on Emacs and NeLisp.
 - Tensor compatibility fallbacks from b13726 `fallback_type_for` and
   `compatible_type_for` are ported in `tools/quantize.el`. The differential
   test extracts those exact C++ functions from the pinned source, links them

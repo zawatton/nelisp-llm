@@ -1412,6 +1412,12 @@ Decodes implemented scalar and block GGML types to a float vector."
         (setq offset (+ offset width) i (1+ i)))
       result)))
 
+(defun nl-llm-ggml-quantize-requires-imatrix (type)
+  "Return non-nil when b13726 requires an importance matrix for TYPE.
+The b13726 `ggml_quantize_requires_imatrix' predicate is true for IQ2_XXS,
+IQ2_XS, and IQ1_S only."
+  (member (nl-llm-ggml--type-name type) '("iq2_xxs" "iq2_xs" "iq1_s")))
+
 (defun nl-llm-ggml-decode-to-f32-string (type string n)
   "Return N decoded TYPE values as a little-endian f32 unibyte STRING."
   (let ((name (nl-llm-ggml--type-name type)))

@@ -29,6 +29,13 @@ extern size_t quantize_q5_K(const float * src, void * dst, int64_t nrow,
 extern float ggml_fp16_to_fp32(uint16_t x);
 
 int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--requires-imatrix") == 0) {
+        for (int type = 0; type < GGML_TYPE_COUNT; ++type) {
+            printf("%d\t%d\n", type,
+                   ggml_quantize_requires_imatrix((enum ggml_type)type) ? 1 : 0);
+        }
+        return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "--types") == 0) {
         for (int type = 0; type < GGML_TYPE_COUNT; ++type) {
             const struct ggml_type_traits *traits = ggml_get_type_traits((enum ggml_type)type);
