@@ -22,15 +22,15 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | `abs`, integer conversion with base and defaults, float conversion with defaults and exponent strings, sequence `min`/`max` with `attribute` and `case_sensitive`, sequence `sort` with `reverse`, `case_sensitive`, and `attribute`, `unique` with `case_sensitive` and `attribute`, `list` and `items` on mappings, `map` with attribute extraction or a named filter, `select`/`reject` and `selectattr`/`rejectattr` with truthiness or the implemented named tests, and `sum` with `attribute` and `start`, `string`/`safe`, `upper`, `lower`, `capitalize`, `title`, `trim` with character arguments, `length`/`count` (including undefined values), undefined `wordcount`, `default` with positional or keyword `boolean`, `join` with `d` and `attribute`, `first`, `last`, sequence `reverse`, `replace` with count, the string `indent` filter with width/first/blank options, and `tojson` with `ensure_ascii`, `sort_keys`, `indent`, and positional or keyword `separators` work; remaining filters/tests/functions remain open; general function calls for `dict`, `namespace`, `raise_exception`, and `strftime_now` are implemented, along with macros with positional and keyword arguments, default values, and `*`/`**` argument expansion, plus single-filter blocks with arguments. Macro `{% call %}` caller blocks remain open. A reference probe of `macro f(a, b=a + 1)` aborts with an undefined-value error, so parameter-dependent defaults use the reference error behavior; global defaults are supported. The direct `raise_exception` CLI probe aborts, so its fixture generator captures the final reference diagnostic line. A b13726 direct CLI probe of `join(attribute="user.name")` aborts, so no fixture is available for nested join attributes. |
 | Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, tools, kwargs, BOS/EOS, and generation-prompt options; the 54 built-in names match, but built-in rendering and tool-call normalization remain open. Assistant prefill is passed through for continuation. |
 | Whitespace and JSON | Partial | Final newline normalization, `{{-`/`-}}` and `{%-`/`-%}` whitespace trimming, and `tojson` separators, key sorting, ASCII escaping, and indentation match; remaining whitespace options remain open. The direct b13726 CLI aborts with `Unexpected token: }}` for the tested `{{+ name +}}` form, so it cannot produce a fixture for `+` expression controls. |
-| Runtime parity and performance | Partial | 62 hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; 8 of 89 model templates still fail local compilation |
+| Runtime parity and performance | Partial | 62 hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; 6 of 89 model templates still fail local compilation |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
 The b13726 `generation`/`endgeneration` wrapper is ignored while its body is
 compiled and rendered. Inline `value if condition else fallback` and select-only expressions,
-including nested alternatives, follow the b13726 conditional-expression form. Computed indexes can be followed by a chain of dotted members, including loop-derived indexes. Loop `break` and `continue` match the b13726 behavior of discarding the active nested control body while preserving earlier loop-body output. Loop filters that use `not in` also work with tuple targets. Block `set` captures rendered content until `endset`. Assignment values can span multiple source lines. Function and method argument lists can also span source lines. Top-level method calls are split at top-level dots, so nested member dots in their object arguments stay attached. Outer function calls are parsed before nested method calls in their arguments. Function calls, mappings, lists, and tuples accept trailing commas. Tests include `boolean` and bare arguments such as `sameas false`.
+including nested alternatives, follow the b13726 conditional-expression form. Computed indexes can be followed by a chain of dotted members, including loop-derived indexes. Loop `break` and `continue` match the b13726 behavior of discarding the active nested control body while preserving earlier loop-body output. Loop filters that use `not in` also work with tuple targets. Block `set` captures rendered content until `endset`. Assignment values can span multiple source lines. Function, method, and keyword argument values can span source lines. Top-level method calls are split at top-level dots, so nested member dots in their object arguments stay attached. Outer function calls are parsed before nested method calls in their arguments. Function calls, mappings, lists, and tuples accept trailing commas. Tests include `boolean` and bare arguments such as `sameas false`.
 Slice bounds support nested computed indexes, and computed indexes can contain nested slices. Parenthesized conditionals can be followed by chained member access. Template close delimiters inside quoted strings remain part of the expression. Negated tests are parsed at test precedence, before surrounding logical operators. Parenthesized method chains are distinct from tuple expressions unless the parens enclose the entire expression.
-The completed parser increments since the first scan have made fifty-seven additional model templates compile.
+The completed parser increments since the first scan have made fifty-nine additional model templates compile.
 Negated Jinja tests cover both bare tests and parameterized `divisibleby`,
 `equalto`, and `sameas`; `is not in` is normalized to the reference's
 membership operator form.
@@ -128,7 +128,7 @@ renders in the selected cloud environment.
 
 The b13726 reference direct-engine test ran 89 model templates with the default
 conversation and reported 6 failures. The Lisp compiler currently rejects
-8 at compile time. The table records each source file and its first
+6 at compile time. The table records each source file and its first
 local compile error. These are the concrete open cases for full model-template
 parity; templates not listed here compiled during this scan.
 
@@ -140,8 +140,6 @@ parity; templates not listed here compiled during this scan.
 | `mistralai-NemoChonk.jinja` | Unsupported Jinja expression: {'name': fn.name, 'description': fn.description |
 | `muse-glimmer.jinja` | Unsupported Jinja expression: |
 | `n4ze3m-tiny-voca-tts.jinja` | Unsupported Jinja expression: (n - c - 1 == 0 or body |
-| `poolside-Laguna-XS-2.1.jinja` | Invalid Jinja expression: tool_string="You may call functions to assist with the user query.\n" |
-| `poolside-Laguna-XS.2.jinja` | Invalid Jinja expression: tool_string="You may call functions to assist with the user query.\n" |
 
 ## Hooks wanted
 

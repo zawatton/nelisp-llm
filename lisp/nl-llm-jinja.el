@@ -475,7 +475,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (nl-llm-jinja--parse-argument-value
            (substring (string-trim-left source) 1))))
    ((string-match
-     "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
+     "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(\\(?:.\\|\n\\)+\\)\\'"
      source)
     (list 'kw (match-string 1 source)
           (nl-llm-jinja--parse-argument-value (match-string 2 source))))
