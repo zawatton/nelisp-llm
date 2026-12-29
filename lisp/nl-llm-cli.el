@@ -5,7 +5,7 @@
 (require 'subr-x)
 
 (cl-defstruct (nl-llm-cli-session (:constructor nl-llm-cli--session-create))
-  backend options messages last-generation pending-text)
+  backend options messages last-generation pending-text pending-media)
 
 (defun nl-llm-cli--call (backend key &rest arguments)
   "Call BACKEND function KEY with ARGUMENTS."
@@ -70,7 +70,8 @@ BACKEND is a plist with :render (messages to prompt), :tokenize, :generate
                             (nl-llm-cli--read-prompt-file file))))
     (unless (string-empty-p system)
       (push (list :role "system" :content system) messages))
-    (nl-llm-cli--session-create :backend backend :options opts :messages messages)))
+    (nl-llm-cli--session-create :backend backend :options opts :messages messages
+                                :pending-media nil)))
 
 (defun nl-llm-cli--clip-reverse-prompt (text marker)
   "Return TEXT truncated before the earliest string in MARKER, when present."
@@ -227,7 +228,12 @@ CALLBACK, when non-nil, receives each generated token id."
          (pending (nl-llm-cli-session-pending-text session))
          (user (concat (or pending "") (if initial (concat initial user-text) user-text)))
          (history (append (reverse (copy-sequence messages))
-                          (list (list :role "user" :content user))))
+                          (list (append (list :role "user" :content user)
+                                        (and (nl-llm-cli-session-pending-media session)
+                                             (list :media
+                                                   (nreverse
+                                                    (nl-llm-cli-session-pending-media
+                                                     session))))))))
          (prompt (nl-llm-cli--call backend :render history))
          (prompt-ids (nl-llm-cli--call backend :tokenize prompt))
          (marker-value (plist-get options :reverse-prompt))
@@ -274,6 +280,7 @@ CALLBACK, when non-nil, receives each generated token id."
                  session (if (plist-get options :show-reasoning)
                              (concat reasoning content) content))))
     (setf (nl-llm-cli-session-pending-text session) nil)
+    (setf (nl-llm-cli-session-pending-media session) nil)
     (when initial
       (setf (nl-llm-cli-session-options session)
             (plist-put options :initial-prompt nil)))
@@ -315,6 +322,7 @@ READER defaults to `read-string' and is injectable for tests."
                                  :test #'equal)))
             (and system (list system)))
           (nl-llm-cli-session-pending-text session) nil)
+    (setf (nl-llm-cli-session-pending-media session) nil)
     (funcall writer "Chat history cleared.") t)
    ((string-prefix-p "/regen" input)
     (let ((messages (nl-llm-cli-session-messages session)))
@@ -332,6 +340,23 @@ READER defaults to `read-string' and is injectable for tests."
           (funcall writer (format "Loaded text from '%s'" path))
         (funcall writer (format "file does not exist or cannot be opened: '%s'" path))))
     t)
+   ((or (string-prefix-p "/image " input)
+        (string-prefix-p "/audio " input)
+        (string-prefix-p "/video " input))
+    (let* ((kind (substring input 1 6))
+           (path (string-trim (substring input 7)))
+           (key (intern (concat ":encode-" kind)))
+           (encoder (plist-get (nl-llm-cli-session-backend session) key)))
+      (if (not (file-readable-p path))
+          (funcall writer (format "file does not exist or cannot be opened: '%s'" path))
+        (unless (functionp encoder)
+          (error "Backend lacks %s hook for %s command" key kind))
+        (let ((encoded (funcall encoder path)))
+          (setf (nl-llm-cli-session-pending-media session)
+                (append (nl-llm-cli-session-pending-media session)
+                        (list (list :type kind :path path :encoded encoded))))
+          (funcall writer (format "Loaded media from '%s'" path))))
+    t))
    ((string-prefix-p "/glob " input)
     (let* ((pattern (string-trim (substring input 6)))
            (root-and-pattern (nl-llm-cli--glob-root pattern))

@@ -708,6 +708,38 @@
                                 (null (nl-llm-cli--command session "/help"
                                                           #'ignore)))))
 
+(let* ((path (make-temp-file "nl-llm-cli-image-"))
+       (backend (nl-llm-cli-front--backend))
+       observed encoded output)
+  (unwind-protect
+      (progn
+        (setq backend
+              (plist-put backend :encode-image
+                         (lambda (file)
+                           (setq encoded file)
+                           '(:fixture-image t))))
+        (setq backend
+              (plist-put backend :render
+                         (lambda (messages)
+                           (setq observed messages)
+                           "rendered")))
+        (let ((session (nl-llm-cli-session-new backend)))
+          (nl-llm-cli--command session (concat "/image " path)
+                               (lambda (text) (setq output text)))
+          (nl-llm-cli-session-turn session "describe")
+          (let ((user (car (last observed))))
+            (nl-llm-cli-front--check "image command delegates to fake encoder hook"
+                                     (and (equal encoded path)
+                                          (equal output
+                                                 (format "Loaded media from '%s'" path))
+                                          (equal (plist-get user :content) "describe")
+                                          (equal (plist-get (car (plist-get user :media))
+                                                            :encoded)
+                                                 '(:fixture-image t))
+                                          (null (nl-llm-cli-session-pending-media
+                                                 session)))))))
+    (delete-file path)))
+
 (let ((output ""))
   (nl-llm-cli-front--check "tool dispatch help without a model"
                            (and (eq (nl-llm-cli-main nil '("--help")
@@ -1060,7 +1092,7 @@
                           (progn (nl-llm-args-parse (list exclusive)
                                                     "llama-completion")
                                  nil)
-                        (user-error (string-prefix-p "Unknown option:"
+                        (user-error (string-prefix-p "error: invalid argument:"
                                                       (error-message-string err)))))))
   (nl-llm-cli-front--check "completion rejects options absent from reference inventory"
                            rejected))

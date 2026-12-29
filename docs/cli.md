@@ -450,6 +450,13 @@ multiple prompt-id sequences and identifies the sequence for each callback.
 The current backend contract only defines one prompt-id sequence per
 `:generate` call, so exact batched-bench behavior cannot be expressed.
 
+The `/image`, `/audio`, and `/video` commands call `:encode-image`,
+`:encode-audio`, and `:encode-video` hooks on the backend. Each hook receives
+the file path and returns an opaque encoded value; the next rendered user
+message carries it in `:media` entries with `:type`, `:path`, and `:encoded`.
+The deterministic front-end test uses a fake `:encode-image` hook. Real
+encoders and model-specific media serialization remain backend work.
+
 ## Hooks wanted
 
 None identified in the existing Lisp files so far.
