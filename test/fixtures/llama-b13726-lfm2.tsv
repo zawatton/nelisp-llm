@@ -1,1 +1,2 @@
 <|tool_call_start|>[special_function(arg1=1)]<|tool_call_end|>	success	62	special_function	{"arg1":1}
+<|tool_call_start|>[special_function(arg1=1), get_time(city="Paris")]<|tool_call_end|>	success	86	special_function,get_time	{"arg1":1};{"city":"Paris"}

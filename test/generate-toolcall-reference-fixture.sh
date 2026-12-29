@@ -82,6 +82,7 @@ c++ -std=c++17 -O2 \
   /tmp/llama-ref/build/common/libllama-common-base.a \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$lfm2_oracle"
 "$lfm2_oracle" >"$lfm2"
+test "$(wc -l < "$lfm2")" -eq 2
 mkdir -p test/fixtures
 cp "$out" test/fixtures/llama-b13726-chat-peg.txt
 cp "$auto" test/fixtures/llama-b13726-chat-auto-parser.txt

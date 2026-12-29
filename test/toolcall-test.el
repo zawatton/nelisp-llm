@@ -287,7 +287,25 @@
              (equal (nth 4 row) (json-serialize (plist-get call :arguments)))))
       (nl-llm-toolcall-test-check "LFM2 trigger and call-forcing grammar"
         (and (member "<|tool_call_start|>" (nl-llm-toolcall-trigger-words lfm2))
-             (string-match-p "lfm2-list" (nl-llm-toolcall-grammar lfm2)))))
+             (string-match-p "lfm2-list" (nl-llm-toolcall-grammar lfm2))))
+      (let* ((parallel-row (split-string
+                            (nth 1 (with-temp-buffer
+                                     (insert-file-contents "test/fixtures/llama-b13726-lfm2.tsv")
+                                     (split-string (buffer-string) "\n" t)))
+                            "\t"))
+             (parallel-result
+              (nl-llm-toolcall-parse lfm2 (car parallel-row) nil))
+             (calls (plist-get parallel-result :tool-calls)))
+        (nl-llm-toolcall-test-check "LFM2 parallel calls match b13726 parser"
+          (and (equal "success" (nth 1 parallel-row))
+               (= (string-bytes (car parallel-row))
+                  (string-to-number (nth 2 parallel-row)))
+               (equal (nth 3 parallel-row)
+                      (mapconcat (lambda (call) (plist-get call :name)) calls ","))
+               (equal (nth 4 parallel-row)
+                      (mapconcat (lambda (call)
+                                   (json-serialize (plist-get call :arguments)))
+                                 calls ";"))))))
     (let* ((rows (with-temp-buffer
                    (insert-file-contents "test/fixtures/llama-b13726-dsml.tsv")
                    (split-string (buffer-string) "\n" t)))
@@ -606,6 +624,12 @@
                                     (car (with-temp-buffer
                                            (insert-file-contents "test/fixtures/llama-b13726-lfm2.tsv")
                                            (split-string (buffer-string) "\n" t)))
+                                    "\t")))
+                        (cons (nl-llm-toolcall-parser "<|tool_call_start|>" nil)
+                              (car (split-string
+                                    (nth 1 (with-temp-buffer
+                                             (insert-file-contents "test/fixtures/llama-b13726-lfm2.tsv")
+                                             (split-string (buffer-string) "\n" t)))
                                     "\t")))
                         (cons (nl-llm-toolcall-parser "｜DSML｜function_calls>" nil)
                               (car (split-string

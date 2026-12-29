@@ -108,6 +108,8 @@ than writing expected output by hand.
 | 62 | `<think>reason</think>` followed by a newline and content | Pass | Match; reference PEG fixture checks consumed whitespace and both output fields |
 | 63 | DSML single and parallel call prefixes streamed character by character | Pass | Match; concatenated local deltas equal the fixture-checked final parse |
 | 64 | LFM2 `<|tool_call_start|>[name(args)]` | Pass | Match; b13726 `python_style_tool_calls` fixture checks status, end, name, and JSON arguments |
+| 65 | LFM2 parallel bracket list with integer and string arguments | Pass | Match; b13726 fixture checks both calls, arguments, status, and end offset |
+| 66 | LFM2 single and parallel calls streamed at every character prefix | Pass | Match; concatenated deltas reproduce fixture-checked names and argument JSON |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and
