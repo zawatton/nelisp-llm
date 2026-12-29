@@ -982,11 +982,13 @@ def main():
                               (member (substring item (1+ equals)) allowed))))
                           (split-string value "," nil)))))
       (user-error "Invalid tensor buffer override for %s: %s" label value))
-    (when (and (equal validator "kv-override")
-               (not (and (not (string-empty-p value))
-                         (cl-every #'nl-llm-args--kv-override-valid-p
-                                   (nl-llm-args--csv-fields value)))))
-      (user-error "Invalid KV override for %s: %s" label value))
+    (when (equal validator "kv-override")
+      (let* ((items (nl-llm-args--csv-fields value))
+             (invalid (or (and (string-empty-p value) "")
+                          (cl-find-if-not #'nl-llm-args--kv-override-valid-p
+                                          items))))
+        (when invalid
+          (user-error "error: Invalid type for KV override: %s" invalid))))
     (when (equal validator "unsigned-list")
       (let ((items (split-string value "[,/]+" t))
             (limit (plist-get row :value-limit)))

@@ -113,6 +113,8 @@ extracts the b13726 handler and compares valid and malformed override rows.
 `string_parse_kv_override` helpers: each entry becomes `[key type value]`,
 repeated options append in order, integer and floating values follow `atol`
 and `atof` prefix parsing, and key/string limits count encoded bytes. The
+invalid-value path reports `error: Invalid type for KV override: ITEM` for
+the first malformed CSV item, matching the `common_arg` callback. The
 random oracle compiles those pinned helpers and covers malformed types, quoted
 CSV, boolean spellings, integer saturation, decimal and hex floats, signed
 zero, infinities, NaNs, and multibyte boundary lengths. Five seeds of 1,000

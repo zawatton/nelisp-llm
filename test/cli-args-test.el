@@ -638,6 +638,13 @@
            "--override-kv" "c=bool:true,d=str:text"))
         '(:kv_overrides (["a" "int" -2] ["b" "float" 1.5]
                          ["c" "bool" t] ["d" "str" "text"]))))
+(nl-llm-cli-test--check
+ "KV override error names the first reference CSV item"
+ (equal (condition-case err
+            (progn (nl-llm-args-parse
+                    '("--override-kv" "first=int:1,second=bool:maybe")) nil)
+          (user-error (error-message-string err)))
+        "error: Invalid type for KV override: second=bool:maybe"))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=44 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=45 failures=%d\n" nl-llm-cli-test--failures))
