@@ -1246,6 +1246,26 @@
                                  (substring text start n) t t nil t)) out)))
     (nreverse out)))
 
+(defun nl-llm-vocab--kimi-k2-chunks (text)
+  "Split TEXT into Kimi K2 Han runs and o200k-style word chunks."
+  (let ((i 0) (start 0) (n (length text)) out)
+    (while (< i n)
+      (if (nl-llm-vocab--han-p (aref text i))
+          (progn
+            (when (< start i)
+              (setq out (nconc (reverse (nl-llm-vocab--tekken-chunks
+                                         (substring text start i) t t)) out)))
+            (let ((end (1+ i)))
+              (while (and (< end n) (nl-llm-vocab--han-p (aref text end)))
+                (setq end (1+ end)))
+              (push (substring text i end) out)
+              (setq i end start end)))
+        (setq i (1+ i))))
+    (when (< start n)
+      (setq out (nconc (reverse (nl-llm-vocab--tekken-chunks
+                                 (substring text start n) t t)) out)))
+    (nreverse out)))
+
 (defun nl-llm-vocab--raon-cjk-p (c)
   "Return non-nil when C is in Raon's explicit CJK ranges."
   (or (and (<= #x4e00 c) (<= c #x9fa5))
@@ -1998,6 +2018,8 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                (nl-llm-vocab--zonos3-chunks text))
               ((equal (nl-llm-vocab-pre v) "flint")
                (nl-llm-vocab--flint-chunks text))
+              ((equal (nl-llm-vocab-pre v) "kimi-k2")
+               (nl-llm-vocab--kimi-k2-chunks text))
               ((equal (nl-llm-vocab-pre v) "raon")
                (nl-llm-vocab--raon-chunks text))
               ((member (nl-llm-vocab-pre v)

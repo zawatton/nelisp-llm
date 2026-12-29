@@ -53,8 +53,8 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 ## Open parity work
 
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
-every BPE pre-tokenizer. Remaining open cases include full parity for Kimi K2,
-YouTu, whitespace, and custom tokenizers. The `deepseek-v3` path ports the source callback order for
+every BPE pre-tokenizer. Remaining open cases include full parity for YouTu,
+whitespace, and custom tokenizers. The `deepseek-v3` path ports the source callback order for
 three-digit numbers, CJK runs, letters and marks, punctuation and symbols,
 optional prefixes, and whitespace. Its temporary b13726 fixture covers 127
 edge and seeded inputs; both runtimes match all of them. The same callback
@@ -214,6 +214,9 @@ before consuming a punctuation run and its CR/LF/slash tail.
 Flint's left-grouped numeric chunks, CJK runs, o200k words, contractions,
 strict punctuation and whitespace callbacks match all 127 generated cases in
 both runtimes.
+Kimi K2's Han runs and o200k-style words, including contractions, numeric
+chunks, punctuation, and whitespace, match all 127 generated cases in both
+runtimes.
 K2 Horizon's Qwen-style callback, including its joiner handling and
 three-codepoint numeric grouping, matches all 127 generated cases in both
 runtimes.

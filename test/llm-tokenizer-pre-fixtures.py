@@ -30,7 +30,8 @@ def main():
                "gpt-4o", "llama4", "kanana2", "talkie", "inkling2",
                "minimax-m2", "granite-embed-multi-97m", "tiny_aya",
                "cohere2moe", "minicpm5", "exaone-moe", "afmoe",
-               "soprano", "laguna", "zonos3", "k2-horizon", "raon", "flint")
+               "soprano", "laguna", "zonos3", "k2-horizon", "raon", "flint",
+               "kimi-k2")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
         wanted = set(selected.split(","))
