@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix="nl-q8-encode-") as temp:
     forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)",
              "(require 'base64)",
              f"(let ((values (nl-llm-ggml-decode 'f32 (base64-decode-string \"{base64.b64encode(raw).decode()}\") 4096)))"]
-    for name, type_id in (("q8_0", 8), ("q8_1", 9)):
+    for name, type_id in (("q4_0", 2), ("q8_0", 8), ("q8_1", 9)):
         expected = subprocess.run([str(helper), "--encode", str(type_id), "4096"],
                                   input=raw, stdout=subprocess.PIPE, check=True).stdout
         encoded = base64.b64encode(expected).decode()

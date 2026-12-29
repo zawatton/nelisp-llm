@@ -34,6 +34,8 @@ that adapter.
 
 ## Open items
 
+- Q4_0 encoding is implemented, but the seeded exact comparison still fails at
+  byte `0` (`seed=657520`, Lisp `252`, reference `240`).
 - Decoding remains unimplemented for IQ2_XXS,
   IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ1_M, F64, and
   the integer storage types.

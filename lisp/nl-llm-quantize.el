@@ -472,11 +472,41 @@ Decodes implemented scalar and block GGML types to a float vector."
                        (nl-llm-ggml--type-name type)))
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
-    (unless (member name '("q8_0" "q8_1"))
+    (unless (member name '("q4_0" "q8_0" "q8_1"))
       (error "Encoder not implemented for GGML type %s" name))
     (unless (= (% count 32) 0)
-      (error "Q8_0 input length must be a multiple of 32"))
-    (let* ((q8-1 (string= name "q8_1"))
+      (error "%s input length must be a multiple of 32" name))
+    (if (string= name "q4_0")
+        (let ((result (make-string (* (/ count 32) 18) 0)) (src 0) (dst 0))
+          (while (< src count)
+            (let ((amax 0.0) (maximum 0.0) (j 0))
+              (while (< j 32)
+                (let ((value (aref floats (+ src j))))
+                  (when (> (abs value) amax)
+                    (setq amax (abs value) maximum value)))
+                (setq j (1+ j)))
+              (let* ((d (nl-llm-ggml--ieee-to-float
+                        (nl-llm-ggml--float-to-f32-bits (/ maximum -8.0)) 8 23 127))
+                     (half (nl-llm-ggml--f32-bits-to-half
+                            (nl-llm-ggml--float-to-f32-bits d)))
+                     (inverse (if (= d 0.0) 0.0
+                                (nl-llm-ggml--ieee-to-float
+                                 (nl-llm-ggml--float-to-f32-bits (/ 1.0 d)) 8 23 127))))
+                (aset result dst (logand half 255))
+                (aset result (1+ dst) (ash half -8))
+                (dotimes (j 16)
+                  (let* ((x0 (nl-llm-ggml--ieee-to-float
+                              (nl-llm-ggml--float-to-f32-bits
+                               (* (aref floats (+ src j)) inverse)) 8 23 127))
+                         (x1 (nl-llm-ggml--ieee-to-float
+                              (nl-llm-ggml--float-to-f32-bits
+                               (* (aref floats (+ src 16 j)) inverse)) 8 23 127))
+                         (q0 (min 15 (truncate (+ x0 8.5))))
+                         (q1 (min 15 (truncate (+ x1 8.5)))))
+                    (aset result (+ dst 2 j) (logior q0 (ash q1 4)))))
+                (setq src (+ src 32) dst (+ dst 18))))
+          (encode-coding-string result 'binary))
+      (let* ((q8-1 (string= name "q8_1"))
            (stride (if q8-1 36 34))
            (result (make-string (* (/ count 32) stride) 0))
            (src 0) (dst 0))
@@ -516,7 +546,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                 (aset result (+ dst 2) (logand sum-half 255))
                 (aset result (+ dst 3) (ash sum-half -8))))))
           (setq src (+ src 32) dst (+ dst stride))))
-      (encode-coding-string result 'binary))))
+      (encode-coding-string result 'binary))))))
 
 (defun nl-llm-ggml--half-to-f32-bits (bits)
   "Expand IEEE binary16 BITS to the exact IEEE binary32 representation."
