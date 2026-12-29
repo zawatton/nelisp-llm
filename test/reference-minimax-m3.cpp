@@ -41,8 +41,22 @@ int main() {
             p.tool_open(p.literal(ns + "<invoke name=\"") +
                 p.tool_name(p.literal("magic_int")) + p.literal("\">")) + p.space() + negative_arg +
             p.space() + p.tool_close(p.literal(ns + "</invoke>")));
+        auto make_scalar_invoke = [&](const std::string & name, const std::string & tag,
+                                      common_peg_parser value) {
+            auto scalar_arg = p.tool_arg(
+                p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal(tag)) + p.literal(">")) +
+                p.tool_arg_json_value(value) +
+                p.tool_arg_close(p.literal(ns + "</" + tag + ">")));
+            return p.tool(
+                p.tool_open(p.literal(ns + "<invoke name=\"") + p.tool_name(p.literal(name)) +
+                            p.literal("\">")) + p.space() + scalar_arg + p.space() +
+                p.tool_close(p.literal(ns + "</invoke>")));
+        };
+        auto decimal_invoke = make_scalar_invoke("amount", "orig", p.json_number());
+        auto boolean_invoke = make_scalar_invoke("toggle", "enabled", p.json_bool());
         auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather"),
-                                 special_invoke, empty_invoke, negative_invoke });
+                                 special_invoke, empty_invoke, negative_invoke,
+                                 decimal_invoke, boolean_invoke });
         auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke +
             p.zero_or_more(p.space() + invoke) + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
@@ -55,6 +69,24 @@ int main() {
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"special_function\">"
         "]<]minimax[>[<arg1>1]<]minimax[>[</arg1>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Test decimal</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"amount\">"
+        "]<]minimax[>[<orig>3.14]<]minimax[>[</orig>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Test boolean</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"toggle\">"
+        "]<]minimax[>[<enabled>true]<]minimax[>[</enabled>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Test boolean</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"toggle\">"
+        "]<]minimax[>[<enabled>false]<]minimax[>[</enabled>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
         "<mm:think>Test negative</mm:think>"

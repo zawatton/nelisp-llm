@@ -1928,7 +1928,9 @@
                                             '(:tools ((:name "get_time") (:name "get_weather")
                                                       (:name "special_function")
                                                       (:name "empty_args")
-                                                      (:name "magic_int")))))
+                                                      (:name "magic_int")
+                                                      (:name "amount")
+                                                      (:name "toggle")))))
           (mismatches 0) (count 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-minimax-m3.tsv")
@@ -1954,7 +1956,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
-       (and (= count 7) (= mismatches 0))))
+       (and (= count 10) (= mismatches 0))))
     (let* ((ns "]<]minimax[>[")
            (parser (nl-llm-toolcall-parser
                     (concat ns "<tool_call> <invoke name=")
