@@ -1221,6 +1221,31 @@
       (setq out (nconc out (list (substring text start n)))))
     out))
 
+(defun nl-llm-vocab--flint-cjk-p (c)
+  "Return non-nil for the CJK ranges in the Flint regex."
+  (or (and (<= #x4e00 c) (<= c #x9fa5))
+      (and (<= #x3040 c) (<= c #x30ff))))
+
+(defun nl-llm-vocab--flint-chunks (text)
+  "Split TEXT into Flint CJK runs and its o200k word callbacks."
+  (let ((i 0) (start 0) (n (length text)) out)
+    (while (< i n)
+      (if (nl-llm-vocab--flint-cjk-p (aref text i))
+          (progn
+            (when (< start i)
+              (setq out (nconc (reverse (nl-llm-vocab--tekken-chunks
+                                         (substring text start i) t t nil t)) out)))
+            (let ((end (1+ i)))
+              (while (and (< end n) (nl-llm-vocab--flint-cjk-p (aref text end)))
+                (setq end (1+ end)))
+              (push (substring text i end) out)
+              (setq i end start end)))
+        (setq i (1+ i))))
+    (when (< start n)
+      (setq out (nconc (reverse (nl-llm-vocab--tekken-chunks
+                                 (substring text start n) t t nil t)) out)))
+    (nreverse out)))
+
 (defun nl-llm-vocab--raon-cjk-p (c)
   "Return non-nil when C is in Raon's explicit CJK ranges."
   (or (and (<= #x4e00 c) (<= c #x9fa5))
@@ -1376,7 +1401,7 @@ When VIKING is non-nil, apply its final single-digit callback too."
     (when (< start n) (push (substring text start n) out))
     (nreverse out)))
 
-(defun nl-llm-vocab--tekken-chunks (text &optional num3 o200k tiny)
+(defun nl-llm-vocab--tekken-chunks (text &optional num3 o200k tiny flint)
   "Split TEXT with Tekken rules; TINY selects its ASCII digit lookahead."
   (let ((i 0) (n (length text)) out)
     (cl-labels ((letter (c) (nl-llm-unicode-letter-p c))
@@ -1451,12 +1476,18 @@ When VIKING is non-nil, apply its final single-digit callback too."
               (setq i run-end)))
            ((let ((j (if (and (= c ?\s) (< (1+ i) n)) (1+ i) i)))
               (and (< j n) (not (nl-llm-unicode-space-p (aref text j)))
-                   (not (letter (aref text j)))
-                   (not (nl-llm-unicode-digit-p (aref text j)))))
+                   (if flint
+                       (or (nl-llm-unicode-punct-p (aref text j))
+                           (nl-llm-unicode-symbol-p (aref text j)))
+                     (and (not (letter (aref text j)))
+                          (not (nl-llm-unicode-digit-p (aref text j)))))))
             (when (= c ?\s) (setq i (1+ i)))
             (while (and (< i n) (not (nl-llm-unicode-space-p (aref text i)))
-                        (not (letter (aref text i)))
-                        (not (nl-llm-unicode-digit-p (aref text i))))
+                        (if flint
+                            (or (nl-llm-unicode-punct-p (aref text i))
+                                (nl-llm-unicode-symbol-p (aref text i)))
+                          (and (not (letter (aref text i)))
+                               (not (nl-llm-unicode-digit-p (aref text i))))))
               (setq i (1+ i)))
             (while (and (< i n) (or (= (aref text i) ?\r)
                                     (= (aref text i) ?\n)
@@ -1965,6 +1996,8 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                (nl-llm-vocab--qwen-chunks text t nil 3 t))
               ((equal (nl-llm-vocab-pre v) "zonos3")
                (nl-llm-vocab--zonos3-chunks text))
+              ((equal (nl-llm-vocab-pre v) "flint")
+               (nl-llm-vocab--flint-chunks text))
               ((equal (nl-llm-vocab-pre v) "raon")
                (nl-llm-vocab--raon-chunks text))
               ((member (nl-llm-vocab-pre v)
