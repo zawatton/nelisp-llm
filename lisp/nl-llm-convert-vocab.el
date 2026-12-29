@@ -254,6 +254,52 @@ TOKEN may be a multibyte string or an unibyte UTF-8 string."
         (error "BPE pre-tokenizer was not recognized - update get_vocab_base_pre()")
       result)))
 
+(defun nl-llm-convert-vocab-build-base
+    (vocab vocab-size added-vocab added-decoder pre encode-decode)
+  "Build b13726 `TextModel.get_vocab_base' token and type arrays.
+VOCAB is an ordered alist of (TOKEN . ID) entries.  VOCAB-SIZE is the
+configured size, or nil to use the number of entries.  ADDED-VOCAB is a
+string-keyed hash table; ADDED-DECODER maps IDs to hash tables with
+`normalized' and `special' fields.  PRE is the pre-tokenizer name.  Call ENCODE-DECODE for each added token not marked normalized.
+Return a plist with :tokens, :types, and :pre, matching b13726's base loop."
+  (let* ((reverse (make-hash-table :test 'eql))
+         (size (or vocab-size (length vocab)))
+         (added (or added-vocab (make-hash-table :test 'equal)))
+         (decoder (or added-decoder (make-hash-table :test 'eql)))
+         (max-id nil)
+         (tokens nil)
+         (types nil))
+    (dolist (entry vocab)
+      (unless (and (consp entry) (stringp (car entry)) (integerp (cdr entry)))
+        (error "invalid tokenizer vocabulary entry: %S" entry))
+      (puthash (cdr entry) (car entry) reverse)
+      (setq max-id (if max-id (max max-id (cdr entry)) (cdr entry))))
+    (unless max-id (error "max() arg is an empty sequence"))
+    (unless (< max-id size) (error "token ID %d exceeds vocabulary size %d" max-id size))
+    (dotimes (id size)
+      (let ((token (gethash id reverse :missing)))
+        (if (eq token :missing)
+            (progn
+              (push (format "[PAD%d]" id) tokens)
+              (push 5 types))
+            (let ((added-token (gethash token added :missing))
+                  (meta (gethash id decoder)))
+            (if (eq added-token :missing)
+                (push 1 types)
+              (unless meta
+                (error "missing added-token decoder entry for ID %d" id))
+              (unless (memq (gethash "normalized" meta) '(t :true))
+                (unless encode-decode
+                  (error "added token at ID %d requires tokenizer encode/decode" id))
+                (setq token (funcall encode-decode token)))
+              (if (or (and meta (memq (gethash "special" meta) '(t :true)))
+                      (nl-llm-convert-token-look-special-p token))
+                  (push 3 types)
+                (setq token (replace-regexp-in-string "▁" " " token t t))
+                (push 4 types)))
+            (push token tokens)))))
+    (list :tokens (nreverse tokens) :types (nreverse types) :pre pre)))
+
 (defun nl-llm-convert-special-vocab-apply-template-processing (vocab processor config)
   "Apply b13726 TemplateProcessing's simple BOS/SEP/EOS inference."
   (let* ((single (or (gethash "single" processor) nil))
