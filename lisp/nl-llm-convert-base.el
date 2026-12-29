@@ -154,6 +154,71 @@ the b13726 `find_hparam' missing-key message."
             (error "%s%s%s" quote-char message quote-char)))
       value)))
 
+(defun nl-llm-convert-prepare-text-hparams (hparams)
+  "Apply b13726 `TextModel.__init__' hparam and RoPE normalization.
+Return a plist containing :hparams, :block-count, and :rope-parameters."
+  (let* ((normalized (copy-hash-table hparams))
+         (text-config (gethash "text_config" normalized))
+         (block-count nil) (rope-parameters nil))
+    (when (and text-config (not (eq text-config :null))
+               (not (eq text-config :false)))
+      (unless (hash-table-p text-config)
+        (error "'text_config' object is not a mapping"))
+      (maphash (lambda (key value) (puthash key value normalized)) text-config))
+    (setq block-count
+          (nl-llm-convert-find-hparam
+           normalized '("n_layers" "num_hidden_layers" "n_layer" "num_layers")))
+    (setq rope-parameters
+          (let* ((missing (make-symbol "missing"))
+                 (candidate (gethash "rope_parameters" normalized missing))
+                 (candidate (if (eq candidate missing)
+                                (gethash "rope_scaling" normalized)
+                              candidate)))
+            (if (or (null candidate) (eq candidate :null) (eq candidate :false)
+                    (equal candidate 0) (equal candidate "")
+                    (and (hash-table-p candidate)
+                         (= (hash-table-count candidate) 0)))
+                (make-hash-table :test 'equal)
+              candidate)))
+    (unless (hash-table-p rope-parameters)
+      (error "'rope_parameters' object has no attribute 'get'"))
+    (let ((missing (make-symbol "missing"))
+          (rope-theta
+           (nl-llm-convert-find-hparam
+            normalized '("global_rope_theta" "rope_global_theta" "rope_theta_global"
+                         "rope_theta" "rotary_emb_base") t))
+          (local-rope-theta
+           (nl-llm-convert-find-hparam
+            normalized '("local_rope_theta" "rope_local_theta" "rope_theta_local"
+                         "swa_rope_theta" "rope_local_base_freq") t))
+          (partial-rotary-factor
+           (nl-llm-convert-find-hparam
+            normalized '("partial_rotary_factor" "rope_pct" "rope_percent") t))
+          (original-max
+           (nl-llm-convert-find-hparam
+            normalized '("original_max_position_embeddings") t)))
+      (unless (or (not (eq (gethash "full_attention" rope-parameters missing) missing))
+                  (not (eq (gethash "sliding_attention" rope-parameters missing) missing)))
+        (when (and local-rope-theta (not (eq local-rope-theta :null)))
+          (let ((sliding (make-hash-table :test 'equal)))
+            (puthash "rope_theta" local-rope-theta sliding)
+            (puthash "sliding_attention" sliding rope-parameters)))
+        (when (and (eq (gethash "rope_theta" rope-parameters missing) missing)
+                   rope-theta (not (eq rope-theta :null)))
+          (puthash "rope_theta" rope-theta rope-parameters))
+        (let ((rope-type (gethash "type" rope-parameters missing)))
+          (when (and (eq (gethash "rope_type" rope-parameters missing) missing)
+                     (not (eq rope-type missing)) (not (eq rope-type :null)))
+            (puthash "rope_type" rope-type rope-parameters)))
+        (when (and (eq (gethash "partial_rotary_factor" rope-parameters missing) missing)
+                   partial-rotary-factor (not (eq partial-rotary-factor :null)))
+          (puthash "partial_rotary_factor" partial-rotary-factor rope-parameters))
+        (when (and (eq (gethash "original_max_position_embeddings" rope-parameters missing) missing)
+                   original-max (not (eq original-max :null)))
+          (puthash "original_max_position_embeddings" original-max rope-parameters)))
+    (list :hparams normalized :block-count block-count
+          :rope-parameters rope-parameters))))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 
