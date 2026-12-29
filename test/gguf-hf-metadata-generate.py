@@ -710,4 +710,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated sixty-two reference metadata cases and eight reference verdicts")
+print("generated reference metadata cases and eight reference verdicts")

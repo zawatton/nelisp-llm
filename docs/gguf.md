@@ -222,11 +222,11 @@ field in order and compare numeric values with zero tolerance; emitted GGUF
 bytes can differ where the Python writer preserves negative zero or uses a
 different final padding byte.
 
-Run `make test-gguf-hf-metadata` and `make test-gguf-hf-metadata-nelisp` in the
-cloud task environment. They each generate five tiny models and invoke the
-b13726 reference converter. Both passed here; generation plus comparison took
-about 15 seconds per runtime. The product implementation has no Python runtime
-dependency.
+`make test-gguf-hf-metadata` regenerates the reference cases through the b13726
+converter and compares them on Emacs; the full target took about 145 seconds in
+this environment. The generated set also passed the NeLisp comparison, which
+took about 6 seconds after fixture generation. The product implementation has
+no Python runtime dependency.
 
 This conversion slice currently covers SentencePiece tokenizers and metadata
 for five family configs plus Gemma 2 sliding-window/soft-cap fields and Gemma 3 nested text configuration and reference defaults (context 131072, 8 query heads, 4 KV heads, 256 head width, 1e-6 RMS epsilon, 1,000,000 global RoPE base, and 10,000 sliding RoPE base), including Gemma 3 sliding-window pattern defaults, nested full-attention default RoPE theta, padded Qwen 3 mRoPE sections including empty lists, bidirectional attention flags, `no_rope_layers` patterns for integer, float, and mixed JSON entries, expert count/group metadata, and gating functions, plus reference-generated Llama linear, longrope, direct and nested YaRN
