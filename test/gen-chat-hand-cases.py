@@ -153,6 +153,8 @@ CASES = [
      "{{ '3junk'|float|string }}|{{ '.5'|float|string }}|"
      "{{ 'nan(foo)'|float|string }}|{{ '0x1.8p2'|float|string }}|"
      "{{ '2e+'|float|string }}", {}),
+    ("int nonfinite as_int default",
+     "{{ 'oops'|int(default=1.0 / 0.0) }}", {}),
 ]
 
 

@@ -1546,7 +1546,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 (defun nl-llm-jinja--as-int-argument (value)
   "Convert numeric VALUE as the b13726 `value::as_int' method does."
   (cond ((integerp value) value)
-        ((floatp value) (nl-llm-jinja--float-to-int value))
+        ((floatp value)
+         (if (or (isnan value)
+                 (equal value (read "1.0e+INF"))
+                 (equal value (read "-1.0e+INF")))
+             0
+           (nl-llm-jinja--float-to-int value)))
         ((eq value t) 1)
         ((eq value :false) 0)
         (t (error "%s is not an int value"
