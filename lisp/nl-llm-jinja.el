@@ -348,9 +348,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (let* ((parts (nl-llm-jinja--split-top-level-pipes expression))
                  (base (string-trim (car parts)))
                  (literal
-                  (cond ((equal base "true") (cons t t))
-                        ((equal base "false") (cons t :false))
-                        ((equal base "none") (cons t nil))
+                  (cond ((member base '("true" "True")) (cons t t))
+                        ((member base '("false" "False")) (cons t :false))
+                        ((member base '("none" "None")) (cons t nil))
                         ((string-match-p "\\`-?[0-9]+\\(?:\\.[0-9]+\\)?\\'" base)
                          (cons t (string-to-number base)))
                         ((and (> (length base) 1)

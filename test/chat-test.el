@@ -69,7 +69,7 @@
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "selectattr" "rejectattr" "select-odd" "reject-odd" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
                   "reverse" "first" "last"
                   "first-empty" "last-empty" "not-defined"
-                  "comment-whitespace" "global-defined"))
+                  "comment-whitespace" "global-defined" "python-literals"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
