@@ -152,8 +152,15 @@ strings. It implements stable log-softmax, perplexity, continuation likelihood,
 multiple choice, HellaSwag and WinoGrande mean-token likelihood selection, and
 KL(base || test). Multiple-choice candidates are tokenized as complete
 `question + space + answer` strings and scored from their common prefix, as in
-`multiple_choice_prepare_one_task`. Perplexity retains the sum of squared token losses and formats
-the reference final estimate line and both chunk output types.
+`multiple_choice_prepare_one_task`. Perplexity retains the sum of squared
+token losses and formats the reference final estimate line and both chunk
+output types.
+`test/random-cli-multiple-choice.py` compares a source-derived C++ scoring
+oracle against random questions and 2–6 answer sequences across eight seeds.
+The Emacs run covered 8,000 cases with zero mismatches; NeLisp covered 200
+cases across the same eight seeds with zero mismatches. NeLisp took roughly a
+minute per 25-case seed on this runner, so the per-seed sample was reduced from
+1,000 to keep the full multi-seed run practical.
 `test/generate-perplexity-report.py` and
 `test/generate-perplexity-chunk-report.py` extract those formulas from
 `tools/perplexity/perplexity.cpp` and write their fixtures.
