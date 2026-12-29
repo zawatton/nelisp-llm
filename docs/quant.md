@@ -86,12 +86,12 @@ that adapter.
   buffer `L`, then writes those indeterminate bytes. The C reference returned
   `0x88` at byte 2 while Lisp emitted `0x00`; the source has no deterministic
   byte output for this case.
-- Q2_K's fitted group helper had its candidate evaluation nested in the
-  per-value accumulation loop. Moving it to the loop boundary fixed the
-  `seed=657520`, block 0, byte 6 discrepancy. Seven varied blocks now match on
-  seeds 657520, 1, 2, 3, 17, 29, 65537, and 987654321 on both runtimes. It
-  still fails at `seed=101`, block 2, byte 48 (`got=35`, `want=47`), in the
-  sparse-block quantized payload.
+- Q2_K's fitted group helper had candidate evaluation nested in its per-value
+  accumulation loop. Moving it to the loop boundary fixed the fitted minimum
+  mismatch. The final quantization also preserves the fitted codes when a
+  quantized group scale is zero, as b13726 does. Seven varied blocks pass on
+  seeds 657520, 1, 2, 3, 4, 5, 17, 29, 101, 65537, and 987654321 on both
+  runtimes.
 - The K-quant fitted group helper had candidate evaluation nested in its
   per-value accumulation loop. Moving it to the loop boundary fixed the Q5_K
   ramp mismatch at `seed=657520`, block 3, byte 0. Q4_K and Q5_K each pass

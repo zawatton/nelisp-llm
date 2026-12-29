@@ -2473,7 +2473,8 @@ Decodes implemented scalar and block GGML types to a float vector."
                      (gm (nl-llm-ggml--round-f32 (* decoded-m (ash sb -4)))))
                 (dotimes (i 16)
                   (let* ((v (aref floats (+ src (* group 16) i)))
-                         (q (if (= gd 0.0) 0
+                         (q (if (= gd 0.0)
+                                (aref codes (+ (* group 16) i))
                               (max 0 (min 3 (nl-llm-ggml--nearest-int-f32
                                (nl-llm-ggml--round-f32
                                 (/ (nl-llm-ggml--round-f32 (+ v gm)) gd))))))))
