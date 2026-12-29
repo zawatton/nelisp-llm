@@ -125,8 +125,12 @@ model-backed reference response yet. `/v1/messages` streaming emits the
 Anthropic message, content block, delta, and stop events. Its six event names
 match the captured sequence in `test/fixtures/server-messages-sse.json`, made
 by `test/generate-server-messages-sse-fixture.py`; generated values and timings
-remain backend-specific. Streaming for completion, responses, and resumable
-streams is still open. `GET /slots` matches the reference idle response for the test backend. POST slot actions return the exact b13726 501 error when no slot save path is
+remain backend-specific. `/v1/completions` streaming now emits token chunks,
+a final usage/timings chunk, and `[DONE]`; a deterministic test checks that
+sequence. IDs, timestamps, and generation text remain backend-specific.
+Streaming for Responses and resumable streams is still open. `GET /slots`
+matches the reference idle response for the test backend. POST slot actions
+return the exact b13726 501 error when no slot save path is
 configured. Enabled save/restore/erase, busy-state reporting, and slot queue
 behavior remain unimplemented.
 There is no queue, client-disconnect
@@ -171,7 +175,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 54 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 55 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

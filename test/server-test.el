@@ -133,6 +133,33 @@
     (should (equal (plist-get top :token) "y"))
     (should (= (plist-get top :logprob) (log 0.25)))))
 
+(ert-deftest nl-llm-server-completion-stream-emits-token-final-and-done ()
+  (let* ((backend (nl-llm-server-test-backend 1))
+         (nl-llm-server-backend
+          (plist-put backend :generate
+                     (lambda (_ids _parameters callback)
+                       (funcall callback 65 "A" nil)
+                       (funcall callback 66 "B" nil)
+                       (list :stop-reason "limit" :prompt-ms 0.0
+                             :predicted-ms 0.0))))
+         (route (nl-llm-server--route
+                 "POST" "/v1/completions"
+                 '(:prompt "hi" :max_tokens 2 :stream t) nil))
+         (frames (split-string (nth 1 route) "\n\n" t))
+         (first (json-parse-string (substring (nth 0 frames) 6)
+                                   :object-type 'plist :array-type 'list))
+         (second (json-parse-string (substring (nth 1 frames) 6)
+                                    :object-type 'plist :array-type 'list))
+         (final (json-parse-string (substring (nth 2 frames) 6)
+                                   :object-type 'plist :array-type 'list)))
+    (should (= (car route) 200))
+    (should (equal (nth 3 frames) "data: [DONE]"))
+    (should (equal (plist-get (car (plist-get first :choices)) :text) "A"))
+    (should (equal (plist-get (car (plist-get second :choices)) :text) "B"))
+    (should (equal (plist-get (car (plist-get final :choices)) :finish_reason)
+                   "length"))
+    (should (= (plist-get (plist-get final :usage) :completion_tokens) 2))))
+
 (ert-deftest nl-llm-server-messages-zero-token-response ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

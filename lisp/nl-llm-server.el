@@ -720,6 +720,61 @@ This exercises the save file protocol without pretending to contain KV data."
       (push (event "message_stop" (list :type "message_stop")) frames)
       (apply #'concat (nreverse frames)))))
 
+(defun nl-llm-server--completion-stream (body)
+  "Return an OpenAI text completion SSE stream for BODY."
+  (let* ((prompt (plist-get body :prompt))
+         (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
+         (params (if (plist-member body :max_tokens)
+                     (plist-put (copy-sequence body) :n_predict
+                                (plist-get body :max_tokens))
+                   body))
+         (created (floor (float-time)))
+         (identifier "chatcmpl-test")
+         (token-count 0)
+         (frames nil)
+         (result
+          (funcall
+           (plist-get nl-llm-server-backend :generate) ids params
+           (lambda (_id piece _prob)
+             (setq token-count (1+ token-count))
+             (push
+              (concat "data: "
+                      (nl-llm-server--json
+                       (list :id identifier :object "text_completion"
+                             :created created :model "test-model"
+                             :system_fingerprint "b1-test"
+                             :choices (vector (list :text piece :index 0
+                                                    :logprobs nil
+                                                    :finish_reason nil))))
+                      "\n\n") frames))))
+         (prompt-ms (or (plist-get result :prompt-ms) 0.0))
+         (predicted-ms (or (plist-get result :predicted-ms) 0.0))
+         (finish (if (equal (plist-get result :stop-reason) "stop") "stop" "length"))
+         (timings
+          (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+                :prompt_per_token_ms (if (> (length ids) 0)
+                                         (/ prompt-ms (length ids)) 0.0)
+                :prompt_per_second (if (> prompt-ms 0)
+                                       (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                :predicted_n token-count :predicted_ms predicted-ms
+                :predicted_per_token_ms (if (> token-count 0)
+                                            (/ predicted-ms token-count) 0.0)
+                :predicted_per_second (if (> predicted-ms 0)
+                                          (/ (* 1000.0 token-count) predicted-ms) 0.0)))
+         (usage (list :completion_tokens token-count :prompt_tokens (length ids)
+                      :total_tokens (+ token-count (length ids))
+                      :prompt_tokens_details (list :cached_tokens 0))))
+    (push (concat "data: "
+                  (nl-llm-server--json
+                   (list :id identifier :object "text_completion"
+                         :created created :model "test-model"
+                         :system_fingerprint "b1-test"
+                         :choices (vector (list :text "" :index 0 :logprobs nil
+                                                :finish_reason finish))
+                         :usage usage :timings timings))
+                  "\n\n") frames)
+    (concat (apply #'concat (nreverse frames)) "data: [DONE]\n\n")))
+
 (defun nl-llm-server--chat-stream (body)
   "Return an OpenAI chat completion SSE body for BODY."
   (let* ((prompt (funcall (plist-get nl-llm-server-backend :render)
@@ -940,10 +995,14 @@ This exercises the save file protocol without pretending to contain KV data."
                                    :type "invalid_request_error")) nil)))
      ((or (equal path "/completion") (equal path "/v1/completions")
           (equal path "/v1/chat/completions"))
-      (if (and (equal path "/v1/chat/completions")
-               (nl-llm-server--json-true-p (plist-get body :stream)))
-          (list 200 (nl-llm-server--chat-stream body) "text/event-stream")
-        (list 200 (nl-llm-server--completion body path) nil)))
+      (cond
+       ((and (equal path "/v1/completions")
+             (nl-llm-server--json-true-p (plist-get body :stream)))
+        (list 200 (nl-llm-server--completion-stream body) "text/event-stream"))
+       ((and (equal path "/v1/chat/completions")
+             (nl-llm-server--json-true-p (plist-get body :stream)))
+        (list 200 (nl-llm-server--chat-stream body) "text/event-stream"))
+       (t (list 200 (nl-llm-server--completion body path) nil))))
      ((equal path "/v1/responses")
       (let* ((input (plist-get body :input))
              (messages (nl-llm-server--responses-messages input))
