@@ -176,6 +176,19 @@
                                            '("--chat-template" "0x" "--jinja")
                                            "llama-completion")
                                           :use_jinja)))
+  (nl-llm-cli-test--check "llama-cli help returns before template final validation"
+                          (and (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--chat-template" "0x" "--help")
+                                        "llama-cli")
+                                       :chat_template)
+                                      "0x")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--chat-template" "0x") "llama-cli")
+                                     nil)
+                                 (user-error t))))
   (nl-llm-cli-test--check "integer value options"
                           (and (equal (nl-llm-args-parse '("--threads" "4"))
                                       '(:cpuparams_n_threads 4))
@@ -706,4 +719,4 @@
           :batched_bench_output_jsonl t)))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=47 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=48 failures=%d\n" nl-llm-cli-test--failures))

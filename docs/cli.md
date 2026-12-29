@@ -38,9 +38,8 @@ every output byte. Seed: `104729`. `test/random-cli-options.py` samples varied
 aliases and values against a selected reference tool. Ten fresh seeds
 (`104729`, `8675309`, `3`, `29`, `101`, `2027`, `65537`, `11`, `131`, `9091`)
 ran 1,000 `llama-cli` cases each on Emacs and NeLisp with zero acceptance
-differences. Seed `104729` ran 100 cases for each of the seven tools on Emacs;
-non-CLI tools still differ where their tool-specific parser semantics diverge from
-`common_params_parse_ex`. The harness compares acceptance only; it does not yet
+differences. The same ten seeds ran 1,000 cases for every other tool on both
+runtimes, with zero acceptance differences. The harness compares acceptance only; it does not yet
 compare diagnostic text or resulting parameter plists. Use `--program`,
 `--seed`, and `--cases` to select a tool and corpus.
 
@@ -159,12 +158,12 @@ for that hint.
 
 The current cross-tool sample has these named acceptance differences:
 
-| Tool | Cases | Mismatches | Failing spellings |
+| Tool | Cases per runtime | Mismatches | Failing spellings |
 |---|---:|---:|---|
 | `llama-cli` | 10,000 | 0 | — |
 | `llama-completion` | 10,000 | 0 | — |
-| `llama-perplexity` | 20,000 | 0 | — |
-| `llama-imatrix` | 20,000 | 0 | — |
+| `llama-perplexity` | 10,000 | 0 | — |
+| `llama-imatrix` | 10,000 | 0 | — |
 | `llama-bench` | 10,000 | 0 | — |
 | `llama-gguf-split` | 10,000 | 0 | — |
 | `llama-batched-bench` | 10,000 | 0 | — |
