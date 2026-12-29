@@ -31,9 +31,11 @@ def option_rows_from_source(program):
         takes = re.search(r":takes-value (t|nil)", line)
         kind = re.search(r":numeric-kind (nil|\"[^\"]*\")", line)
         hint = re.search(r":value-hint (nil|\"[^\"]*\")", line)
+        environment = re.search(r":environment (nil|\"[^\"]*\")", line)
         allowed = re.search(r":allowed-values \(([^)]*)\)", line)
         programs = re.search(r":programs (\([^)]*\))", line)
-        if not (names and count and takes and kind and hint and allowed and programs):
+        if not (names and count and takes and kind and hint and allowed and programs
+                and environment):
             continue
         program_names = re.findall(r'"([^\"]+)"', programs.group(1))
         if program not in program_names:
@@ -46,6 +48,8 @@ def option_rows_from_source(program):
             "hint": hint.group(1).strip('"') if hint.group(1) != "nil" else "",
             "allowed": re.findall(r'"([^\"]+)"', allowed.group(1)),
             "programs": program_names,
+            "environment": (environment.group(1).strip('"')
+                            if environment.group(1) != "nil" else None),
         })
     if not rows:
         raise RuntimeError("generated option table was not readable")
@@ -300,6 +304,7 @@ def main():
                    if not key.startswith("LLAMA_ARG_")}
     result = subprocess.run(
         [args.runner, "-Q", "--batch", "-L", str(ROOT / "lisp"),
+         "--eval", "(setq load-prefer-newer t)",
          "--eval", "(require 'nl-llm-args)", "--eval",
          "(setq default-directory " + elisp_string(reference_cwd + "/") + ")",
          "--eval", expression],

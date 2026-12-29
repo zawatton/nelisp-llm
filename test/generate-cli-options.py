@@ -1605,7 +1605,7 @@ def main():
             (json-read-from-string value))
         (error (user-error "Invalid JSON for %s: %s" label value))))
     (when (equal validator "json-schema-object")
-      (unless (string-match-p "\\\\`[ \t\r\n]*{" value)
+      (unless (string-match-p "\\`[ \t\r\n]*{" value)
         (user-error "Invalid JSON schema for %s: %s" label value))
       (condition-case nil
           (if (fboundp 'json-parse-string)
@@ -1694,11 +1694,16 @@ def main():
         "(defun nl-llm-args--environment-value (row value)",
         '  "Convert VALUE read from ROW\'s reference environment variable."',
         "  (cond",
-        "     ((not (plist-get row :takes-value))",
-        "      (let ((truth (and (member value '(\"1\" \"true\" \"on\" \"enabled\")) t)))",
-        "        (unless (or truth (member value '(\"0\" \"false\" \"off\" \"disabled\")))",
-        "          (user-error \"Invalid %s value: %s\" (plist-get row :environment) value))",
-        "        (if (plist-get row :positive-value) truth (not truth))))",
+        '     ((equal (plist-get row :argument-kind) "void")',
+        '      (if (member value \'("1" "true" "on" "enabled"))',
+        '          (plist-get row :positive-value)',
+        '        :nl-llm-args-ignore-environment))',
+        '     ((equal (plist-get row :argument-kind) "bool")',
+        '      (cond ((member value \'("1" "true" "on" "enabled"))',
+        '             (plist-get row :positive-value))',
+        '            ((member value \'("0" "false" "off" "disabled"))',
+        '             (not (plist-get row :positive-value)))',
+        '            (t (user-error "invalid boolean value"))))',
         "     ((nl-llm-args--numeric-row-p row)",
         "      (nl-llm-args--number-value",
         "       row (nl-llm-args--validate-value row value (plist-get row :environment))",
@@ -1803,9 +1808,10 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
     (let* ((environment (plist-get row :environment))
            (value (and environment (getenv environment))))
       (when value
-        (setq result
-              (plist-put result (plist-get row :parameter)
-                         (nl-llm-args--environment-value row value))))))
+        (let ((parsed (nl-llm-args--environment-value row value)))
+          (unless (eq parsed :nl-llm-args-ignore-environment)
+            (setq result
+                  (plist-put result (plist-get row :parameter) parsed)))))))
   result)
 '''.splitlines()
     generated = "\n".join([

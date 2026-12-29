@@ -34,6 +34,7 @@ test-cli:
 	python3 test/generate-cli-options.py
 	python3 test/cli-source-options.py
 	python3 test/random-cli-option-mapping.py
+	python3 test/random-cli-env.py --runner $(EMACS) --program llama-cli
 	python3 test/generate-cli-bench-json-arrays.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-args.el
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-cli.el
@@ -57,11 +58,13 @@ test-cli:
 	python3 test/random-cli-bench-format.py --runner $(EMACS)
 	python3 test/random-cli-bench-md-row.py --runner $(EMACS)
 	python3 test/cli-edge-cases.py
+	python3 test/cli-hand-option-cases.py --runner $(EMACS)
 
 test-cli-nelisp:
 	python3 test/generate-cli-bench-json-arrays.py
 	python3 test/cli-source-options.py
 	python3 test/random-cli-option-mapping.py
+	python3 test/random-cli-env.py --runner $(NELISP) --program llama-cli
 	$(NELISP) --load test/cli-args-test.el
 	$(NELISP) --load test/cli-front-test.el
 	python3 test/random-cli-token-bias.py --runner $(NELISP) --seed 104729
@@ -79,6 +82,7 @@ test-cli-nelisp:
 	python3 test/random-cli-bench-instances.py --runner $(NELISP)
 	python3 test/random-cli-bench-format.py --runner $(NELISP)
 	python3 test/random-cli-bench-md-row.py --runner $(NELISP)
+	python3 test/cli-hand-option-cases.py --runner $(NELISP)
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the
 # .el is newer and only warns about it.  A test run after an edit but before a

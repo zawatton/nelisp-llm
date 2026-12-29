@@ -50,6 +50,15 @@ timings include system config checks.
 Reference default descriptions are retained as `:default-text` metadata; they
 are not yet expanded into a fully defaulted parameter plist.
 
+`test/random-cli-env.py` draws environment values from the generated source
+rows and compares the reference environment pass with the Lisp pass. It ports
+the source distinction between `handler_void` (call only for truthy strings;
+ignore other values) and `handler_bool` (`parse_bool_value`, including its
+invalid-value error). Ten seeds of 1,000 cases across the 108 `llama-cli`
+environment rows matched on Emacs and NeLisp (10,000 cases per runtime, zero
+acceptance differences). `LLAMA_ARG_DOCKER_REPO` is excluded because the
+reference can start a real model download from that environment variable.
+
 ## Remaining cases for item 1
 
 The option table is complete as an inventory, but parsing is not. The parser
@@ -611,3 +620,84 @@ truncation, odd code payloads, empty rows, and mismatched vocabulary sizes.
 | 72 | `--cache-type-k` | present | present | cache type value |
 | 73 | `-ctv` | present | present | cache V type alias |
 | 74 | `--cache-type-v` | present | present | cache V type value |
+
+## Hand reference option cases
+
+| # | Tool | argv | Reference | Lisp | Case |
+|---:|---|---|---|---|---|
+| 1 | `llama-cli` | `["--help"]` | accept | accept | help spelling |
+| 2 | `llama-cli` | `["-h"]` | accept | accept | help short alias |
+| 3 | `llama-cli` | `["--usage"]` | accept | accept | usage alias |
+| 4 | `llama-cli` | `["--version"]` | accept | accept | version flag |
+| 5 | `llama-cli` | `["--completion-bash"]` | accept | accept | completion flag |
+| 6 | `llama-cli` | `["--threads", "4"]` | accept | accept | positive integer |
+| 7 | `llama-cli` | `["-t", "-1"]` | accept | accept | negative thread sentinel |
+| 8 | `llama-cli` | `["--threads", "bad"]` | reject | reject | invalid integer |
+| 9 | `llama-cli` | `["--ctx-size", "0"]` | accept | accept | zero context sentinel |
+| 10 | `llama-cli` | `["--batch-size", "1024"]` | accept | accept | batch integer |
+| 11 | `llama-cli` | `["--ubatch-size", "512"]` | accept | accept | ubatch integer |
+| 12 | `llama-cli` | `["--keep", "-1"]` | accept | accept | keep sentinel |
+| 13 | `llama-cli` | `["--cpu-range", "1-4"]` | accept | accept | valid CPU range |
+| 14 | `llama-cli` | `["--cpu-range", "512-512"]` | reject | reject | CPU range boundary |
+| 15 | `llama-cli` | `["--cpu-mask", "0x"]` | accept | accept | empty CPU mask digits |
+| 16 | `llama-cli` | `["--cpu-mask", "0xg"]` | reject | reject | invalid CPU mask digit |
+| 17 | `llama-cli` | `["--cpu-strict", "1"]` | accept | accept | boolean integer |
+| 18 | `llama-cli` | `["--prio", "3"]` | accept | accept | priority maximum |
+| 19 | `llama-cli` | `["--prio", "4"]` | reject | reject | priority overflow |
+| 20 | `llama-cli` | `["--poll", "101"]` | accept | accept | polling has no parser range |
+| 21 | `llama-cli` | `["--flash-attn", "auto"]` | accept | accept | flash attention enum |
+| 22 | `llama-cli` | `["--flash-attn", "invalid"]` | reject | reject | invalid flash enum |
+| 23 | `llama-cli` | `["--perf"]` | accept | accept | positive bool flag |
+| 24 | `llama-cli` | `["--no-perf"]` | accept | accept | negative bool flag |
+| 25 | `llama-cli` | `["--rope-scaling", "yarn"]` | accept | accept | rope enum |
+| 26 | `llama-cli` | `["--rope-scaling", "invalid"]` | reject | reject | invalid rope enum |
+| 27 | `llama-cli` | `["--moe-cache-cpu-share", "0.5"]` | accept | accept | bounded float in range |
+| 28 | `llama-cli` | `["--moe-cache-cpu-share", "1.5suffix"]` | reject | reject | bounded float out of range |
+| 29 | `llama-cli` | `["--temp", "0.75"]` | accept | accept | sampling float |
+| 30 | `llama-cli` | `["--top-k", "40"]` | accept | accept | sampling integer |
+| 31 | `llama-cli` | `["--logit-bias", "12+0.5"]` | accept | accept | token bias pair |
+| 32 | `llama-cli` | `["--logit-bias", "bad"]` | reject | reject | invalid token bias |
+| 33 | `llama-cli` | `["--json-schema", "{\"type\":\"object\"}"]` | accept | accept | JSON schema object |
+| 34 | `llama-cli` | `["--json-schema", "not json"]` | reject | reject | invalid JSON schema |
+| 35 | `llama-cli` | `["--hf-repo", "owner/model"]` | accept | accept | valid HF repository |
+| 36 | `llama-cli` | `["--hf-repo", "invalid"]` | reject | reject | invalid HF repository |
+| 37 | `llama-cli` | `["--model-url", "https://"]` | reject | reject | URL without authority |
+| 38 | `llama-cli` | `["--chat-template", "0x"]` | accept | accept | help bypasses template check |
+| 39 | `llama-cli` | `["--jinja", "--chat-template", "0x"]` | accept | accept | jinja template |
+| 40 | `llama-completion` | `["--chat-template", "gemma"]` | accept | accept | built-in template |
+| 41 | `llama-completion` | `["--chat-template", "0x"]` | reject | reject | unsupported template |
+| 42 | `llama-cli` | `["--single-turn"]` | accept | accept | single turn flag |
+| 43 | `llama-cli` | `["--multiline-input"]` | accept | accept | multiline flag |
+| 44 | `llama-cli` | `["--prompt", "two words"]` | accept | accept | prompt with spaces |
+| 45 | `llama-cli` | `["--system-prompt", "be concise"]` | accept | accept | system prompt |
+| 46 | `llama-cli` | `["--reverse-prompt", "STOP"]` | accept | accept | reverse prompt |
+| 47 | `llama-cli` | `["--display-prompt"]` | accept | accept | display prompt flag |
+| 48 | `llama-cli` | `["--no-display-prompt"]` | accept | accept | hide prompt flag |
+| 49 | `llama-cli` | `["--file", "test/fixtures/llama-cli-help.txt"]` | accept | accept | readable prompt file |
+| 50 | `llama-cli` | `["--file", "missing-prompt-file"]` | reject | reject | missing prompt file |
+| 51 | `llama-cli` | `["--grammar-file", "test/fixtures/llama-cli-help.txt"]` | accept | accept | readable grammar file |
+| 52 | `llama-cli` | `["--kv-offload-dir", "/tmp"]` | accept | accept | K/V offload directory |
+| 53 | `llama-cli` | `["-ctk", "q8_0"]` | accept | accept | cache type enum |
+| 54 | `llama-cli` | `["--cache-type-k", "invalid"]` | reject | reject | invalid cache type |
+| 55 | `llama-cli` | `["--load-mode", "mmap"]` | accept | accept | load mode enum |
+| 56 | `llama-cli` | `["--load-mode", "invalid"]` | reject | reject | invalid load mode |
+| 57 | `llama-cli` | `["--lazy-mode", "auto"]` | accept | accept | lazy mode enum |
+| 58 | `llama-cli` | `["--lazy-mode", "invalid"]` | reject | reject | invalid lazy mode |
+| 59 | `llama-perplexity` | `["--ppl-stride", "2"]` | accept | accept | perplexity stride |
+| 60 | `llama-perplexity` | `["--ppl-stride", "bad"]` | reject | reject | invalid perplexity stride |
+| 61 | `llama-imatrix` | `["--in-file", "test/fixtures/llama-cli-help.txt"]` | accept | accept | readable imatrix input |
+| 62 | `llama-imatrix` | `["--in-file", "missing-imatrix-file"]` | reject | reject | missing imatrix input |
+| 63 | `llama-imatrix` | `["-m", "model.gguf"]` | accept | accept | model path does not load under help |
+| 64 | `llama-bench` | `["--repetitions", "1"]` | accept | accept | benchmark repetitions |
+| 65 | `llama-bench` | `["--output", "csv"]` | accept | accept | benchmark CSV format |
+| 66 | `llama-bench` | `["--output", "invalid"]` | accept | accept | deferred benchmark format |
+| 67 | `llama-bench` | `["--device", "none"]` | accept | accept | benchmark CPU device |
+| 68 | `llama-batched-bench` | `["-npp", "1,2"]` | accept | accept | batched prompt lengths |
+| 69 | `llama-batched-bench` | `["-npp", "1,bad"]` | reject | reject | invalid batched prompt lengths |
+| 70 | `llama-batched-bench` | `["--output-format", "jsonl"]` | accept | accept | batched JSONL |
+| 71 | `llama-batched-bench` | `["--output-format", "invalid"]` | reject | reject | invalid batched format |
+| 72 | `llama-gguf-split` | `["--split-max-size", "10M"]` | accept | accept | valid split size |
+| 73 | `llama-gguf-split` | `["--split-max-size", "10"]` | reject | reject | split size without unit |
+| 74 | `llama-gguf-split` | `["--split-max-tensors", "10"]` | accept | accept | split tensor count |
+| 75 | `llama-gguf-split` | `["--merge"]` | accept | accept | merge mode |
+| 76 | `llama-gguf-split` | `["-h"]` | reject | reject | split parser rejects short help |

@@ -676,6 +676,22 @@
          '(:validator "device-list" :allowed-values ("GPU")
            :value-transform "mmproj-device") "GPU" "--mmproj-device")
         t))
+  (nl-llm-cli-test--check "void environment values follow truthy-only source dispatch"
+                          (let ((process-environment
+                                 (copy-sequence process-environment)))
+                            (setenv "LLAMA_ARG_SWA_FULL" "auto")
+                            (let ((result (nl-llm-args-parse '("--help") "llama-cli")))
+                              (not (plist-member result :swa_full)))))
+  (nl-llm-cli-test--check "boolean environment values use parse_bool_value"
+                          (let ((process-environment
+                                 (copy-sequence process-environment)))
+                            (setenv "LLAMA_ARG_PERF" "bad")
+                            (equal (condition-case error-data
+                                       (progn
+                                         (nl-llm-args-parse '("--help") "llama-cli")
+                                         nil)
+                                     (user-error (error-message-string error-data)))
+                                    "invalid boolean value")))
 (nl-llm-cli-test--check
  "tensor buffer overrides append decoded pattern pairs"
  (equal (nl-llm-args-parse
@@ -719,4 +735,4 @@
           :batched_bench_output_jsonl t)))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=48 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=50 failures=%d\n" nl-llm-cli-test--failures))
