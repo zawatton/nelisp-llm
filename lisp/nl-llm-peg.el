@@ -176,6 +176,14 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
            (error "Negated token-set cannot be represented as GBNF")
          (concat "(" (mapconcat #'nl-llm-peg--grammar-quote (car args) " | ") ")")))
       ('token-id (error "Token ID GBNF needs a reverse vocabulary map"))
+      ('until
+       (unless (stringp args)
+         (error "GBNF until supports one literal delimiter"))
+       (let ((name (concat "until-" (substring (secure-hash 'sha1 args) 0 10))))
+         (unless (member name nl-llm-peg--grammar-seen)
+           (push name nl-llm-peg--grammar-seen)
+           (push (cons name (list :until args)) nl-llm-peg--grammar-definitions))
+         name))
       ('sequence
        (if args (mapconcat #'nl-llm-peg--grammar-expression args " ") "\"\""))
       ('choice
@@ -223,19 +231,56 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
 
 (defun nl-llm-peg--grammar-definition (name body)
   "Return the GBNF definition for NAME and parser BODY."
-  (pcase body
+  (cond
+   ((and (consp body) (eq (car body) :until))
+    (nl-llm-peg--grammar-until-definition name (cadr body)))
+   (t (pcase body
     ('json-value
      (concat name " ::= json-object | json-array | string | number | \"true\" | \"false\" | \"null\"\n"))
     ('json-object
      (concat name " ::= \"{\" ws (string ws \":\" ws json-value (ws \",\" ws string ws \":\" ws json-value)*)? ws \"}\"\n"))
     ('json-array
      (concat name " ::= \"[\" ws (json-value (ws \",\" ws json-value)*)? ws \"]\"\n"))
-    (_ (concat name " ::= " (nl-llm-peg--grammar-expression body) "\n"))))
+    (_ (concat name " ::= " (nl-llm-peg--grammar-expression body) "\n"))))))
+
+(defun nl-llm-peg--grammar-until-definition (name delimiter)
+  "Return GBNF rules excluding DELIMITER as a substring."
+  (let* ((length (length delimiter))
+         (alphabet (delete-dups (string-to-list delimiter)))
+         (class (concat "[^" (apply #'string alphabet) "]"))
+         (rules nil))
+    (dotimes (state length)
+      (let* ((prefix (substring delimiter 0 state))
+             (target (aref delimiter state)) (by-target nil))
+        (dolist (char alphabet)
+          (unless (= char target)
+            (let* ((candidate (concat prefix (char-to-string char)))
+                   (next 0)
+                   (size (min (1- length) (length candidate))))
+              (while (and (> size 0) (= next 0))
+                (when (string= (substring candidate (- (length candidate) size))
+                               (substring delimiter 0 size))
+                  (setq next size))
+                (setq size (1- size)))
+              (push (cons char next) by-target))))
+        (push (concat name "-" (number-to-string state) " ::= \"\" | " class " " name "-0"
+                      (mapconcat
+                       (lambda (edge)
+                         (concat " | " (nl-llm-peg--grammar-quote
+                                         (char-to-string (car edge))) " " name "-"
+                                 (number-to-string (cdr edge))))
+                       by-target "")
+                      (if (< state (1- length))
+                          (concat " | " (nl-llm-peg--grammar-quote (char-to-string target))
+                                  " " name "-" (number-to-string (1+ state)))
+                        "") "\n") rules)))
+    (concat name " ::= " name "-0\n" (apply #'concat (nreverse rules)))))
 
 (defun nl-llm-peg-grammar (parser)
   "Return GBNF for supported PARSER combinators.
-Tags and atomic nodes are erased.  `until', lookahead and negated sets are
-rejected because a plain GBNF expression cannot preserve their PEG behavior."
+Tags and atomic nodes are erased. `until' accepts one literal delimiter.
+Lookahead, negated sets and multi-delimiter `until' are rejected because a
+plain GBNF expression cannot preserve those PEG behaviors."
   (unless (nl-llm-peg-parser-p parser)
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
   (let* ((nl-llm-peg--grammar-definitions nil)

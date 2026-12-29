@@ -89,6 +89,9 @@
         (and (string-match-p "^root ::= " grammar)
              (string-match-p "\\\"a\\\" \\\"b\\\"" grammar)
              (string-match-p "\\\"b\\\" \\\"a\\\"" grammar))))
+    (nl-llm-toolcall-test-check "PEG grammar serializes until delimiter"
+      (string-match-p "^until-[a-f0-9]+ ::= "
+                      (nl-llm-peg-grammar (nl-llm-peg-until "</x>"))))
     (let* ((rule (nl-llm-peg-rule-ref "letters"))
            (_ (nl-llm-peg-define-rule
                rule (nl-llm-peg-choice
