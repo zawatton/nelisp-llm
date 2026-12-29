@@ -124,25 +124,29 @@
 
 (defun nl-llm-vocab--rwkv-unescape (text)
   "Decode the b13726 RWKV escaped byte spelling TEXT."
-  (let* ((raw (nl-llm-vocab--bytes text)) (i 0) (n (length raw)) out)
-    (while (< i n)
+  (let ((raw (nl-llm-vocab--bytes text)) (escaping nil)
+        (hex-remaining 0) (hex-acc 0) out)
+    (dotimes (i (length raw))
       (let ((c (aref raw i)))
-        (setq i (1+ i))
-        (if (/= c ?\\)
-            (push c out)
-          (if (>= i n)
-              (push ?\\ out)
-            (let ((e (aref raw i)))
-              (setq i (1+ i))
-              (cond
-               ((= e ?t) (push ?\t out))
-               ((= e ?n) (push ?\n out))
-               ((= e ?r) (push ?\r out))
-               ((and (= e ?x) (<= (+ i 2) n))
-                (push (string-to-number (decode-coding-string
-                                         (substring raw i (+ i 2)) 'ascii) 16) out)
-                (setq i (+ i 2)))
-               (t (push e out))))))))
+        (cond
+         ((> hex-remaining 0)
+          (setq hex-acc
+                (logand #xff
+                        (+ (ash hex-acc 4)
+                           (if (>= c ?a) (+ (- c ?a) 10) (- c ?0))))
+                hex-remaining (1- hex-remaining))
+          (when (= hex-remaining 0)
+            (push hex-acc out)
+            (setq hex-acc 0)))
+         (escaping
+          (cond ((= c ?t) (push ?\t out))
+                ((= c ?n) (push ?\n out))
+                ((= c ?r) (push ?\r out))
+                ((= c ?x) (setq hex-remaining 2))
+                (t (push c out)))
+          (setq escaping nil))
+         ((= c ?\\) (setq escaping t))
+         (t (push c out)))))
     (apply #'unibyte-string (nreverse out))))
 
 (defun nl-llm-vocab--build-ugm-trie (pieces attrs)

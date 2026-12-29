@@ -21,7 +21,11 @@ def arr(kind, values):
 def main():
     binary, output = map(Path, sys.argv[1:3])
     model = Path("test/fixtures/ggml-vocab-rwkv-synthetic.gguf")
-    tokens = ["<unk>", "<|rwkv:bos|>", "a", "b", "ab", "a\\x00", "a\\n", " "]
+    tokens = ["<unk>", "<|rwkv:bos|>", "a", "b", "ab", "a\\x00", "a\\n", " ",
+              "a\\xC3\\xA9", "\\xE2\\x98\\x83", "\\xF0\\x9F\\x99\\x82",
+              "a\\xC3", "a\\xc3\\xa9", "\\xc3\\xa9",
+              "\\xe2\\x98\\x83", "\\xf0\\x9f\\x99\\x82",
+              "a\\xc3"]
     attrs = [2, 3] + [1] * (len(tokens) - 2)
     entries = []
 
@@ -34,7 +38,9 @@ def main():
     add("tokenizer.ggml.tokens", 9, arr(8, [st(x) for x in tokens]))
     add("tokenizer.ggml.token_type", 9, arr(5, [struct.pack("<i", x) for x in attrs]))
     model.write_bytes(b"GGUF" + struct.pack("<IQQ", 3, 0, len(entries)) + b"".join(entries))
-    edge = ["", "a", "b", "ab", "aba", "a\x00", "a\n", " ", "unknown"]
+    edge = ["", "a", "b", "ab", "aba", "a\x00", "a\n", " ", "unknown",
+            "aé", "aé!", "☃", "🙂", "é☃🙂", "aÃ", "abé", "a\x00b",
+            "a3\x19", "a3", "é", "aé☃🙂"]
     records = []
     for i, text in enumerate(edge):
         result = subprocess.run(
