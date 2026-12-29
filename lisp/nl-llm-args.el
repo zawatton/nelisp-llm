@@ -1388,8 +1388,18 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
                 "invalid number")
                (t (format "invalid literal; last read: '%s'"
                           (substring value start (min length (1+ start))))))))
-        (format "[json.exception.parse_error.101] parse error at line 1, column %d: syntax error while parsing value - %s"
-                column detail)))))
+        (if (and token (> token 127))
+            (let* ((prefix (encode-coding-string
+                            (format "[json.exception.parse_error.101] parse error at line 1, column %d: syntax error while parsing value - invalid literal; last read: '"
+                                    column)
+                            'utf-8-unix t))
+                   (first-byte (substring
+                                (encode-coding-string (string token) 'utf-8-unix t)
+                                0 1))
+                   (suffix (encode-coding-string "'" 'utf-8-unix t)))
+              (concat prefix first-byte suffix))
+          (format "[json.exception.parse_error.101] parse error at line 1, column %d: syntax error while parsing value - %s"
+                  column detail))))))
 
 (defun nl-llm-args--gguf-size-error (value)
   "Format the invalid unit error from gguf-split's byte-oriented parser."
@@ -1784,15 +1794,23 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
             (nl-llm-args--number-value row validated name)
           validated))
     (error
-     (let ((detail (nl-llm-args--reference-error-detail
-                    row value (error-message-string err))))
+     (let* ((detail (nl-llm-args--reference-error-detail
+                     row value (error-message-string err)))
+            (binary-error (and (not (multibyte-string-p detail))
+                               (cl-some (lambda (byte) (> byte 127))
+                                        (string-to-list detail)))))
        (signal 'user-error
-               (list (cond
+               (list (if binary-error
+                         (if (equal (plist-get row :validator) "gguf-size")
+                             detail
+                           (concat (encode-coding-string (format "error while handling argument \"%s\": " name) 'utf-8-unix t)
+                                   detail))
+                       (cond
                      ((equal program "llama-bench")
                       (nl-llm-args--bench-error-detail row value name))
                      ((equal (plist-get row :validator) "gguf-size") detail)
                      (t (format "error while handling argument \"%s\": %s"
-                               name detail)))))))))
+                               name detail))))))))))
 
 (defun nl-llm-args-parse (arguments &optional program)
   "Parse the generated llama-cli option subset from ARGUMENTS.

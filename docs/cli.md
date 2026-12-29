@@ -66,21 +66,23 @@ remaining error-text differences:
 
 | Tool | Error-text differences | Named failing families |
 |---|---:|---|
-| `llama-cli` | 1 | non-ASCII JSON error bytes |
-| `llama-completion` | 2 | non-ASCII JSON error bytes |
+| `llama-cli` | 0 | none in this seed |
+| `llama-completion` | 0 | none in this seed |
 | `llama-perplexity` | 0 | none in this seed |
 | `llama-imatrix` | 0 | none in this seed |
 | `llama-bench` | 0 | none in this seed |
-| `llama-gguf-split` | 5 | non-ASCII size-unit error bytes |
-| `llama-batched-bench` | 1 | non-ASCII JSON error bytes |
+| `llama-gguf-split` | 0 | none in this seed |
+| `llama-batched-bench` | 0 | none in this seed |
 
 The JSON validator now uses Emacs JSON parser positions to format the common
 top-level nlohmann errors, including empty input, invalid literals, malformed
 negative numbers, and trailing tokens. The `--override-tensor` validators
-distinguish malformed entries from unknown buffer types. The split tool now
-ports its option-only prefix, positional input/output checks, unknown-option
-text, and size-unit errors. Seed `104729` still exposes non-ASCII JSON error
-bytes and non-ASCII split-unit error bytes. The benchmark's custom parser now
+distinguish malformed entries from unknown buffer types. The parser preserves
+raw non-UTF-8 diagnostic bytes in its error payload, and the differential
+harness compares those bytes as hexadecimal. The split tool now ports its
+option-only prefix, positional input/output checks, unknown-option text, and
+size-unit errors. Seed `104729` has zero diagnostic mismatches across all
+seven tools on both runtimes. The benchmark's custom parser now
 matches invalid-parameter, integer, float, boolean, device, and range
 diagnostics. Its 1,000-case diagnostic corpus ran on eleven seeds on both
 runtimes with zero differences.
