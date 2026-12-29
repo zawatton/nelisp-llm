@@ -217,6 +217,18 @@
                                         '("--moe-cache-cpu-share" "1.1"))
                                        nil)
                                    (user-error t)))))
+  (nl-llm-cli-test--check "float values round like std::stof"
+                          (and (= (plist-get
+                                   (nl-llm-args-parse
+                                    '("--rope-freq-base" "0.123456789"))
+                                   :rope_freq_base)
+                                  0.12345679104328156)
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--rope-freq-base" "1e-46"))
+                                     nil)
+                                 (user-error t))))
   (nl-llm-cli-test--check "generated enum value checks"
                           (and (equal (plist-get
                                        (nl-llm-args-parse

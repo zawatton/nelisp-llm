@@ -245,6 +245,16 @@ def main():
         (and hint (or (member hint '("N" "F" "P" "<0|1>"))
                       (string-match-p "[0-9]\\.\\.\\." hint))))))
 
+(defun nl-llm-args--float32-round (number)
+  "Round finite NUMBER to the nearest IEEE-754 binary32 value."
+  (if (= number 0) number
+    (let* ((magnitude (abs number))
+           (step (if (< magnitude 1.1754943508222875e-38)
+                     (expt 2.0 -149)
+                   (expt 2.0 (- (floor (/ (log magnitude) (log 2.0))) 23))))
+           (rounded (* (float (round (/ magnitude step))) step)))
+      (if (< number 0) (- rounded) rounded))))
+
 (defun nl-llm-args--number-value (row value label)
   "Convert VALUE using the numeric parser kind read from common/arg.cpp."
   (let* ((hint (plist-get row :value-hint))
@@ -259,12 +269,16 @@ def main():
     (let* ((literal (match-string 1 value))
            (lower (downcase literal))
            (negative (string-prefix-p "-" lower))
+           (raw-number (string-to-number literal))
            (number (cond
                     ((and float-p (string-match-p "nan" lower)) (log -1.0))
                     ((and float-p (string-match-p "inf" lower))
                      (string-to-number (if negative "-1e999" "1e999")))
+                    ((and float-p (= raw-number 0) negative) -0.0)
                     ((equal kind "unsigned")
                      (mod (string-to-number lower) 18446744073709551616))
+                    (float-p (nl-llm-args--float32-round
+                              (string-to-number literal)))
                     (t (string-to-number literal))))
            (range (plist-get row :value-range)))
       (when (and (equal kind "int")
@@ -273,6 +287,10 @@ def main():
       (when (and float-p (not (string-match-p "inf" lower))
                  (> (abs number) 3.4028234663852886e38))
         (user-error "Float out of range for %s: %s" label value))
+      (when (and float-p (not (string-match-p "inf\\|nan" lower))
+                 (/= raw-number 0)
+                 (< (abs raw-number) 1.1754943508222875e-38))
+        (user-error "Float underflow for %s: %s" label value))
       (when (and range (or (< number (car range)) (> number (cdr range))))
         (user-error "Invalid value for %s: %s" label value))
       number)))
