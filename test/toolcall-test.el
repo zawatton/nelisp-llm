@@ -1461,6 +1461,18 @@
              (list :tools (list (list :name "optional" :parameters optional-schema))
                    :tool-choice "optional")))
            (optional-grammar (nl-llm-toolcall-grammar optional-parser))
+           (ref-schema
+            '(:$ref "#/$defs/Node"
+              :$defs (:Node
+                      (:type "object" :required ("name")
+                       :properties (:name (:type "string")
+                                    :next (:$ref "#/$defs/Node"))))))
+           (ref-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "recursive" :parameters ref-schema))
+                   :tool-choice "recursive")))
+           (ref-grammar (nl-llm-toolcall-grammar ref-parser))
            (count 0) (mismatches 0))
       (nl-llm-toolcall-test-check "Gemma required object and array grammar keeps nested fields"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" shape-grammar)
@@ -1490,6 +1502,9 @@
              (string-match-p (regexp-quote "must:") optional-grammar)
              (string-match-p (regexp-quote "gemma4-required-0-rest-1") optional-grammar)
              (string-match-p " | " optional-grammar)))
+      (nl-llm-toolcall-test-check "Gemma local recursive $ref uses a reusable grammar rule"
+        (and (string-match-p (regexp-quote "gemma4-ref-0 ::= gemma4-required-1") ref-grammar)
+             (string-match-p (regexp-quote "next:") ref-grammar)))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
         (goto-char (point-min))
