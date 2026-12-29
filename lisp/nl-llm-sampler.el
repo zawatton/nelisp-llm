@@ -1018,7 +1018,7 @@
                (k (if (and (= k-value k-value) (> s-hat 0.0) (> base 0.0)
                            (<= k-value 2147483647.0))
                       (truncate k-value) 1)))
-          (setq pairs (append (nl-llm-sampler--std-partial-sort pairs (max k 1)) nil)
+          (setq pairs (cl-subseq pairs 0 (min (max k 1) (length pairs)))
                 probs (nl-llm-sampler--softmax-f32 pairs)))))
     (when (= version 2)
       (let ((kept nil) (ps probs) (candidate-pairs pairs))
