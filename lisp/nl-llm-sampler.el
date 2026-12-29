@@ -689,8 +689,10 @@
   "Apply b13726 MIN-P to PAIRS, preserving input order on its fast path."
   (if (null pairs) (list nil sorted)
     (let* ((log-p (nl-llm-sampler--f32-round (log probability)))
-           (threshold (nl-llm-sampler--f32-round
-                       (+ (apply #'max (mapcar #'car pairs)) log-p)))
+           (maximum -3.402823466e+38)
+           (_ (dolist (x pairs)
+                (when (> (car x) maximum) (setq maximum (car x)))))
+           (threshold (nl-llm-sampler--f32-round (+ maximum log-p)))
            (filtered (unless sorted
                        (cl-remove-if (lambda (x) (< (car x) threshold)) pairs))))
       (if (and filtered (>= (length filtered) min-keep))
