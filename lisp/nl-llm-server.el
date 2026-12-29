@@ -238,6 +238,10 @@
                         :output (vector (list :type "message" :role "assistant"
                                               :content (vector (list :type "output_text"
                                                                      :text (plist-get (plist-get (aref (plist-get answer :choices) 0) :message) :content)))))) nil)))
+     ((and (equal method "POST") (equal path "/v1/messages/count_tokens")
+           (not (plist-member body :messages)))
+      (list 500 (list :error (list :code 500 :message "'messages' is required"
+                                   :type "server_error")) nil))
      ((equal path "/v1/messages/count_tokens")
       (let* ((prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages)))
              (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt)))
@@ -266,7 +270,13 @@
                          (vconcat tokens))))
         (list 200 (list :tokens response) nil)))
      ((equal path "/detokenize") (list 200 (list :content (funcall (plist-get nl-llm-server-backend :detokenize) (append (plist-get body :tokens) nil))) nil))
-     ((equal path "/apply-template") (list 200 (list :prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages))) nil))
+     ((and (equal method "POST") (equal path "/apply-template")
+           (not (plist-member body :messages)))
+      (list 400 (list :error (list :code 400 :message "'messages' is required"
+                                   :type "invalid_request_error")) nil))
+     ((equal path "/apply-template")
+      (list 200 (list :prompt (funcall (plist-get nl-llm-server-backend :render)
+                                       (plist-get body :messages))) nil))
      ((or (equal path "/embeddings") (equal path "/v1/embeddings"))
       (if (not (plist-get nl-llm-server-backend :embeddings-enabled))
           (list 501 (list :error (list :code 501
