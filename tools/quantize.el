@@ -42,7 +42,7 @@ Signal an error for a name absent from the b13726 type table."
       (when (string-match-p "\\`[0-9]+\\'" text)
         (let* ((type (string-to-number text))
                (name (cdr (assq type nl-llm-ggml--enum-names))))
-          (and name name)))
+          (when (< type 144) (or name type))))
       (error "Invalid quant type %S" text)))
 
 (defun nl-llm-quantize-parse-tensor-type (text)

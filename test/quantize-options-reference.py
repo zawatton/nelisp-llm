@@ -19,15 +19,27 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-options-") as directory:
                           stdout=subprocess.PIPE, check=True).stdout.splitlines()
     forms = [";;; -*- lexical-binding: t; -*-",
              "(require 'nl-llm-quantize-options)"]
+    type_by_id = {}
     for row in rows:
         type_id, name, _block, _size = row.split("\t")
         symbol = name.replace("-", "_")
+        type_by_id[int(type_id)] = symbol
         forms.append(
             f"(unless (eq (nl-llm-quantize-parse-ggml-type \"{name.upper()}\") "
             f"'{symbol}) (error \"type name {name} mismatch\"))")
         forms.append(
             f"(unless (eq (nl-llm-quantize-parse-target-type \"{type_id}\") "
             f"'{symbol}) (error \"type ordinal {type_id} mismatch\"))")
+    for ordinal in range(144):
+        expected = f"'{type_by_id[ordinal]}" if ordinal in type_by_id else str(ordinal)
+        forms.append(
+            f'(unless (equal (nl-llm-quantize-parse-target-type "{ordinal}") {expected}) '
+            f'(error "target-exclude ordinal {ordinal} mismatch"))')
+    for ordinal in ("144", "999", "-1"):
+        forms.append(
+            f'(unless (condition-case nil '
+            f'(progn (nl-llm-quantize-parse-target-type "{ordinal}") nil) '
+            f'(error t)) (error "target-exclude ordinal {ordinal} accepted"))')
     quantize = LLAMA / "build/bin/llama-quantize"
     help_text = subprocess.run([str(quantize), "--help"], text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -47,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-options-") as directory:
             forms.append(
                 f'(unless (= (plist-get (nl-llm-quantize-parse-ftype "{ordinal}") :id) '
                 f'{ordinal}) (error "ftype ordinal {ordinal} mismatch"))')
-    forms.append(f'(princ "quantize option parse PASS ggml-types={len(rows)} ftypes={len(ftypes)}\\n")')
+    forms.append(f'(princ "quantize option parse PASS ggml-types={len(rows)} target-ordinals=144 ftypes={len(ftypes)}\\n")')
     script = Path(directory) / "options.el"
     script.write_text("\n".join(forms) + "\n")
     for label, runtime in (

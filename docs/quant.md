@@ -476,8 +476,8 @@ imatrix file handling, and llama-quantize execution are still open.
 
 | Check | Result |
 | --- | --- |
-| b13726 GGML type and ftype name/ID parse, Emacs | pass, 37 GGML types and 40 ftypes |
-| b13726 GGML type and ftype name/ID parse, NeLisp | pass, 37 GGML types and 40 ftypes |
+| b13726 GGML type names, all 144 target-exclude ordinals, and 40 ftype names/IDs, Emacs | pass |
+| b13726 GGML type names, all 144 target-exclude ordinals, and 40 ftype names/IDs, NeLisp | pass |
 | Tensor assignment and file parsing against reference executable | not yet compared |
 | Quantization mix and tensor selection | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
