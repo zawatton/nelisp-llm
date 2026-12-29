@@ -402,22 +402,45 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq at (+ section-end (length "</toolcalls>"))))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--minimax-children (text ns)
+  "Parse direct namespaced XML children in TEXT using namespace NS."
+  (let ((prefix (regexp-quote ns)) (cursor 0) children)
+    (while (string-match (concat prefix "<\\([[:alnum:]_.-]+\\)>") text cursor)
+      (let* ((key (match-string 1 text)) (value-start (match-end 0))
+             (close (string-match (concat prefix "</" (regexp-quote key) ">") text value-start)))
+        (if close
+            (progn
+              (push (cons (intern (concat ":" key))
+                          (nl-llm-toolcall--minimax-value
+                           (substring text value-start close) ns)) children)
+              (setq cursor (+ close (length ns) (length key) 3)))
+          (setq cursor (length text)))))
+    (nreverse children)))
+
 (defun nl-llm-toolcall--minimax-value (text ns)
   "Convert MiniMax M3 XML TEXT to a scalar, object, or repeated-item array."
-  (ignore ns)
   (let ((value (string-trim text)))
-    (cond ((string-empty-p value) "")
+    (let ((children (and (string-match-p (regexp-quote (concat ns "<")) value)
+                         (nl-llm-toolcall--minimax-children value ns))))
+      (cond (children
+             (if (cl-every (lambda (child) (eq (car child) :item)) children)
+                 (mapcar #'cdr children)
+               (let (object)
+                 (dolist (child children)
+                   (setq object (append object (list (car child) (cdr child)))))
+                 object)))
+            ((string-empty-p value) "")
           ((member value '("true" "false" "null"))
            (cond ((string= value "true") t) ((string= value "false") :false) (t nil)))
           ((string-match-p "\\`[-+]?[0-9]+\\(?:\\.[0-9]+\\)?\\(?:[eE][-+]?[0-9]+\\)?\\'" value)
            (nl-llm-toolcall--value value))
           ((or (string-prefix-p "{" value) (string-prefix-p "[" value))
            (condition-case nil (nl-llm-toolcall--json-read value) (error value)))
-          (t value))))
+            (t value)))))
 
 (defun nl-llm-toolcall--scan-minimax-m3 (text)
   "Scan MiniMax M3 namespaced invoke calls in TEXT."
-  (let ((ns (regexp-quote "]<]minimax[>[")) (at 0) calls spans)
+  (let* ((ns-text "]<]minimax[>[") (ns (regexp-quote ns-text)) (at 0) calls spans)
     (while (string-match (concat ns "<tool_call>") text at)
       (let* ((start (match-beginning 0)) (body (match-end 0))
              (end (string-match (concat ns "</tool_call>") text body))
@@ -435,14 +458,14 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                         (progn
                           (setq args (append args (list (intern (concat ":" key))
                                                         (nl-llm-toolcall--minimax-value
-                                                         (substring text value-start close) ns))))
-                          (setq arg-cursor (+ close (length ns) (length key) 3)))
+                                                        (substring text value-start close) ns-text))))
+                          (setq arg-cursor (+ close (length ns-text) (length key) 3)))
                       (setq arg-cursor invoke-end))))
                 (push (nl-llm-toolcall--call nil name args) calls)
-                (setq cursor (+ invoke-end (length ns) (length "</invoke>"))))
+                (setq cursor (+ invoke-end (length ns-text) (length "</invoke>"))))
               (unless (and invoke-end (< invoke-end end)) (setq cursor end))))
-          (push (cons start (min (length text) (+ end (length ns) (length "</tool_call>")))) spans)
-          (setq at (min (length text) (+ end (length ns) (length "</tool_call>")))))))
+          (push (cons start (min (length text) (+ end (length ns-text) (length "</tool_call>")))) spans)
+          (setq at (min (length text) (+ end (length ns-text) (length "</tool_call>")))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--scan-command7 (text partial)

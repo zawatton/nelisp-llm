@@ -1541,18 +1541,60 @@
              (equal "Let me check the time" (plist-get result :reasoning))
              (equal "get_time" (plist-get call :name))
              (equal '(:city "Tokyo") (plist-get call :arguments)))))
-    (let* ((minimax (nl-llm-toolcall-parser (concat "]<]minimax[>[<tool_call> <invoke name=")
-                                              '(:tools ((:name "get_time")))))
-           (row (with-temp-buffer
-                  (insert-file-contents "test/fixtures/llama-b13726-minimax-m3.tsv")
-                  (split-string (car (split-string (buffer-string) "\n" t)) "\t")))
-           (input (decode-coding-string (nl-llm-toolcall-test-unhex (car row)) 'utf-8))
-           (result (nl-llm-toolcall-parse minimax input nil))
-           (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 row)) 'utf-8)))
-      (nl-llm-toolcall-test-check "MiniMax M3 b13726 content-only fixture"
-        (and (equal "success" (nth 1 row))
-             (equal content (plist-get result :content))
-             (equal "" (plist-get result :reasoning)))))
+    (let ((minimax (nl-llm-toolcall-parser (concat "]<]minimax[>[<tool_call> <invoke name=")
+                                            '(:tools ((:name "get_time")))))
+          (mismatches 0) (count 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-minimax-m3.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((row (split-string (buffer-substring-no-properties
+                                     (line-beginning-position) (line-end-position)) "\t"))
+                 (input (decode-coding-string (nl-llm-toolcall-test-unhex (nth 0 row)) 'utf-8))
+                 (result (nl-llm-toolcall-parse minimax input nil))
+                 (calls (plist-get result :tool-calls)))
+            (setq count (1+ count))
+            (unless (and (equal "success" (nth 1 row))
+                         (equal (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 row)) 'utf-8)
+                                (plist-get result :content))
+                         (equal (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 row)) 'utf-8)
+                                (plist-get result :reasoning))
+                         (equal (if (> (length row) 4) (nth 4 row) "")
+                                (mapconcat (lambda (call) (plist-get call :name)) calls ","))
+                         (equal (if (> (length row) 5) (nth 5 row) "")
+                                (mapconcat (lambda (call) (json-serialize (plist-get call :arguments)))
+                                           calls ";")))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
+       (and (= count 2) (= mismatches 0))))
+    (let* ((ns "]<]minimax[>[")
+           (parser (nl-llm-toolcall-parser (concat ns "<tool_call> <invoke name=")
+                                          '(:tools ((:name "imaginary_number")))))
+           (input (concat ns "<tool_call>" ns "<invoke name=\"imaginary_number\">"
+                          ns "<number>" ns "<real>1.5" ns "</real>"
+                          ns "<imaginary>-2.5" ns "</imaginary>"
+                          ns "</number>" ns "</invoke>" ns "</tool_call>"))
+           (call (car (plist-get (nl-llm-toolcall-parse parser input nil) :tool-calls))))
+      (nl-llm-toolcall-test-check "MiniMax M3 nested object elements"
+        (and call (equal "imaginary_number" (plist-get call :name))
+             (equal '(:number (:real 1.5 :imaginary -2.5))
+                    (plist-get call :arguments)))))
+    (let* ((ns "]<]minimax[>[")
+           (parser (nl-llm-toolcall-parser (concat ns "<tool_call> <invoke name=")
+                                          '(:tools ((:name "nested_args")))))
+           (input (concat ns "<tool_call>" ns "<invoke name=\"nested_args\">"
+                          ns "<tags>" ns "<item>alpha" ns "</item>"
+                          ns "<item>beta" ns "</item>" ns "</tags>"
+                          ns "<entries>" ns "<item>" ns "<id>1" ns "</id>"
+                          ns "<label>one" ns "</label>" ns "</item>" ns "</entries>"
+                          ns "</invoke>" ns "</tool_call>"))
+           (call (car (plist-get (nl-llm-toolcall-parse parser input nil) :tool-calls))))
+      (nl-llm-toolcall-test-check "MiniMax M3 arrays and nested array objects"
+        (and call
+             (equal '(:tags ("alpha" "beta") :entries ((:id 1 :label "one")))
+                    (plist-get call :arguments)))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7

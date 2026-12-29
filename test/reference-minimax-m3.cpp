@@ -11,17 +11,27 @@ int main() {
         auto bare_end = p.optional(p.literal("</mm:think>"));
         auto reasoning = p.optional(p.literal("<mm:think>") +
             p.reasoning(p.until("</mm:think>")) + p.literal("</mm:think>"));
-        auto value = p.tool_arg_string_value(p.until(ns + "</city>"));
-        auto arg = p.tool_arg(p.tool_arg_open(p.literal(ns + "<city>") + p.tool_arg_name(p.literal("city"))) +
-                              value + p.tool_arg_close(p.literal(ns + "</city>")));
+        auto close = ns + "</city>";
+        auto arg = p.tool_arg(
+            p.tool_arg_open(p.literal(ns + "<") + p.tool_arg_name(p.literal("city")) + p.literal(">")) +
+            p.through(p.tool_arg_string_value(p.until(close)),
+                      p.tool_arg_close(p.literal(close))));
         auto invoke = p.tool(p.tool_open(p.literal(ns + "<invoke name=\"") +
-            p.tool_name(p.literal("get_time")) + p.literal("\">")) + arg +
+            p.tool_name(p.literal("get_time")) + p.literal("\">")) + p.space() + arg + p.space() +
             p.tool_close(p.literal(ns + "</invoke>")));
-        auto calls = p.literal(ns + "<tool_call>\n") + invoke + p.literal(ns + "</tool_call>");
+        auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
         return bare_end + reasoning + content + p.optional(calls) + p.end();
     });
-    const std::string inputs[] = { "</mm:think>Hello, world!\nWhat's up?" };
+    const std::string inputs[] = {
+        "</mm:think>Hello, world!\nWhat's up?",
+        "<mm:think>Let me check the time</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"get_time\">"
+        "]<]minimax[>[<city>Tokyo]<]minimax[>[</city>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>"
+    };
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
         auto result = parser.parse(context);
