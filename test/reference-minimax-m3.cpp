@@ -139,6 +139,12 @@ int main() {
         "]<]minimax[>[</label>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
+        "<mm:think>Union string</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"union_args\">"
+        "]<]minimax[>[<label>hi]<]minimax[>[</label>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
         "<mm:think>Calling both</mm:think>"
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"get_time\">"
