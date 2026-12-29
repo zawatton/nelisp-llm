@@ -88,6 +88,7 @@
                                             "reasoning-end")))
              (samplers (cond (infill-fields "top-k; infill; greedy")
                              (default-fields (plist-get nl-llm-sampler--defaults :samplers))
+                             ((string= mode "mirostat-mask") "mirostat")
                              (reasoning-case "greedy")
                              (top-k "top-k; greedy")
                              (dry-case "dry; greedy")
@@ -120,6 +121,10 @@
              (mirostat-fields (and (string-prefix-p "mirostat:" mode) (split-string mode ":")))
              (params (append `(:samplers ,samplers)
                              (when default-fields (list :seed default-fields))
+                             (when (string= mode "mirostat-mask")
+                               '(:mirostat 2 :mirostat-tau 5.0 :mirostat-eta 0.1
+                                 :seed 17 :temperature 0.8 :logit-bias ((4 . -100.0))
+                                 :ignore-eos t :eos-id 5))
                              (when reasoning-case
                                (list :reasoning-budget-tokens
                                      (cond ((string= mode "reasoning-basic") 0)

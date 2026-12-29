@@ -116,6 +116,12 @@ int main(int argc, char ** argv) {
         } else {
             llama_sampler_chain_add(chain, llama_sampler_init_mirostat_v2(seed, tau, eta));
         }
+    } else if (mode == "mirostat-mask") {
+        const llama_logit_bias biases[] = {{4, -100.0f}, {5, -INFINITY}};
+        llama_sampler_chain_add(chain, llama_sampler_init_logit_bias(
+            (int32_t) data.size(), 2, biases));
+        llama_sampler_chain_add(chain, llama_sampler_init_temp(0.8f));
+        llama_sampler_chain_add(chain, llama_sampler_init_mirostat_v2(17, 5.0f, 0.1f));
     } else if (mode.rfind("dist:", 0) == 0) {
         const uint32_t seed = (uint32_t) std::stoul(mode.substr(5));
         llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
