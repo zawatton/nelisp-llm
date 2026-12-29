@@ -80,7 +80,11 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("get-key-type", "get: second argument must be a string (key)"),
                       ("get-too-many", "Function 'get' expected between 2 and 3 arguments, got 4"),
                       ("get-filter-missing", "Function 'get' expected between 2 and 3 arguments, got 1"),
-                      ("get-filter-unknown-type", "Unknown (built-in) filter 'get' for type String")):
+                      ("get-filter-unknown-type", "Unknown (built-in) filter 'get' for type String"),
+                      ("dictsort-array", "Unknown (built-in) filter 'dictsort' for type Array"),
+                      ("dictsort-none", "Unknown (built-in) filter 'dictsort' for type None"),
+                      ("dictsort-number", "Unknown (built-in) filter 'dictsort' for type Integer"),
+                      ("dictsort-undefined", "Unknown (built-in) filter 'dictsort' for type Undefined (hint: 'absent')")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],

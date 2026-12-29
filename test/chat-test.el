@@ -116,7 +116,8 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "append-missing" "pop-too-many" "pop-type" "pop-oob"
                 "pop-negative-oob" "pop-empty-oob" "get-missing"
                 "get-key-type" "get-too-many" "get-filter-missing"
-                "get-filter-unknown-type"))
+                "get-filter-unknown-type" "dictsort-array" "dictsort-none"
+                "dictsort-number" "dictsort-undefined"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

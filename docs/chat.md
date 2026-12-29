@@ -340,3 +340,5 @@ arguments, string indexes, and empty-array bounds errors have direct fixtures.
 Object `get` works as a method and a filter, accepts string keys with an
 optional positional fallback, and matches the reference count and key-type
 diagnostics.
+The `dictsort` filter now rejects non-object receivers with b13726's typed
+unknown-filter diagnostic, including the undefined variable hint.
