@@ -33,6 +33,8 @@ when omitted.  The returned parser is immutable and safe to reuse."
                                 (string-match-p "<|message_sep|>" template-text)
                                 (not (string-match-p "<|function_call|>" template-text)))
                            'gigachat-v3)
+                          ((string-match-p "<|tools_prefix|>" template-text)
+                           'apertus)
                           ((and (string-match-p "Tool usage guidelines:" template-text)
                                 (string-match-p "<function name=\\\"" template-text))
                            'minicpm5)
@@ -402,6 +404,32 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                               (error nil))))
           (push call calls)
           (push (cons at end) spans))))
+    (list (nreverse calls) (nreverse spans))))
+
+(defun nl-llm-toolcall--scan-apertus (text &optional partial)
+  "Scan Apertus 1.5 JSON function arrays in TEXT."
+  (let ((at (string-match (regexp-quote "<|tools_prefix|>") text)) calls spans)
+    (when at
+      (let* ((array-start (string-match "\\[" text (+ at (length "<|tools_prefix|>"))))
+             (array-end (and array-start (nl-llm-toolcall--find-end text array-start ?\[ ?\])))
+             (raw (and array-start (substring text array-start array-end)))
+             (value (and raw (nl-llm-toolcall--json-read raw)))
+             (items (and (listp value) value (not (keywordp (car value))) value))
+             (suffix (and array-end (string-match (regexp-quote "<|tools_suffix|>") text array-end)))
+             (span-end (or (and suffix (+ suffix (length "<|tools_suffix|>"))) array-end (length text))))
+        (dolist (item items)
+          (let ((call (nl-llm-toolcall--json-call item)))
+            (when call
+              (push call calls)
+              (push (cons at span-end) spans))))
+        (when (and partial array-start (null array-end) (null calls))
+          (let ((fragment (substring text array-start)))
+            (when (string-match "\\`\\[[ \t\r\n]*{[ \t\r\n]*\"\\([^\"]+\\)\"[ \t\r\n]*:[ \t\r\n]*{"
+                                fragment)
+              (let ((name (match-string 1 fragment))
+                    (args-start (1- (match-end 0))))
+                (push (nl-llm-toolcall--call "" name (substring fragment args-start)) calls)
+                (push (cons at (length text)) spans)))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--tagged-arguments (body)
@@ -811,6 +839,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('tagged "<\\(?:tool_call>\\|function=[^>]*>\\)")
                       ('minicpm5 "<function name=\"[^\"]*\">")
                       ('gigachat-v3 "<|message_sep|>\\n\\nfunction call<|role_sep|>\\n")
+                      ('apertus "<|tools_prefix|>")
                       ('harmony (concat "<|assistant[^|]*to=[^|]*\\|"
                                         "<|start|>assistant[^<]*to=functions\\.[^<]*\\|"
                                         "<|channel|>[^<]*to=functions\\.[^<]*\\|"
@@ -842,6 +871,10 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                            (let ((json-start (string-match "{" text end)))
                              (and json-start
                                   (nl-llm-toolcall--find-end text json-start ?{ ?}))))
+                          ((eq format 'apertus)
+                           (let ((json-start (string-match "\\[" text end)))
+                             (and json-start
+                                  (nl-llm-toolcall--find-end text json-start ?\[ ?\]))))
                           ((string-prefix-p "<|assistant" (match-string 0 text))
                            (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\)|>" text end))
                           ((and (eq format 'python) (= (aref (match-string 0 text)
@@ -867,6 +900,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                        ('minicpm5 '("<function"))
                        ('gigachat-v3 '("assistant<|role_sep|>\n"
                                        "<|message_sep|>\n\nfunction call<|role_sep|>\n"))
+                       ('apertus '("<|assistant_start|>" "<|tools_prefix|>"))
                        ('harmony '("<|assistant to="))
                        (_ '("<tool_call>" "<function=" "<|assistant to=")))
                      '("<think>" "</think>" "<analysis>" "</analysis>"
@@ -923,6 +957,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
 (defun nl-llm-toolcall--reasoning (text)
   "Return (CONTENT REASONING) after extracting tag and channel markers."
   (let ((pairs '(("<think>" "</think>" reasoning)
+                 ("<|inner_prefix|>" "<|inner_suffix|>" reasoning)
                  ("<analysis>" "</analysis>" reasoning)
                  ("<mm:think>" "</mm:think>" reasoning)
                  ("<|START_THINKING|>" "<|END_THINKING|>" reasoning)
@@ -982,6 +1017,7 @@ markers remain in content until their call can be parsed."
                         ((eq format 'kimi-k2) (nl-llm-toolcall--scan-kimi-k2 text partial))
                         ((eq format 'minicpm5) (nl-llm-toolcall--scan-minicpm5 parser text partial))
                         ((eq format 'gigachat-v3) (nl-llm-toolcall--scan-gigachat-v3 text partial))
+                        ((eq format 'apertus) (nl-llm-toolcall--scan-apertus text partial))
                         ((eq format 'python) (nl-llm-toolcall--scan-python text partial))
                         ((eq format 'marked-json) (nl-llm-toolcall--scan-marked-json text partial))
                         (t (let ((json (nl-llm-toolcall--scan-json text))
@@ -1018,6 +1054,7 @@ markers remain in content until their call can be parsed."
                                              (error arguments))
                                          arguments)))
                        (or (null schema)
+                           (and partial (stringp arguments))
                            (nl-llm-toolcall--schema-valid-p
                             arguments schema))))
                    pairs))
@@ -1043,6 +1080,10 @@ markers remain in content until their call can be parsed."
                                 (substring without-tools (length "assistant<|role_sep|>\n"))
                               without-tools)
                           without-tools))
+         (without-tools (if (and (eq format 'apertus)
+                                 (string-prefix-p "<|assistant_start|>" without-tools))
+                            (substring without-tools (length "<|assistant_start|>"))
+                          without-tools))
          (reason (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
                      (list without-tools "")
                    (nl-llm-toolcall--reasoning without-tools))))
@@ -1064,6 +1105,7 @@ markers remain in content until their call can be parsed."
     ('kimi-k2 '("<|tool_call_begin|>"))
     ('minicpm5 '("<function" "<param"))
     ('gigachat-v3 '("<|message_sep|>\n\nfunction call<|role_sep|>\n"))
+    ('apertus '("<|tools_prefix|>" "<|tools_suffix|>" "<|inner_prefix|>"))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
@@ -1145,6 +1187,10 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                                        " content "
                                        (funcall quote "<|message_sep|>\n\nfunction call<|role_sep|>\n")
                                        " object"))
+                 ('apertus (concat (funcall quote "<|tools_prefix|>[")
+                                   " apertus-call (ws " (funcall quote ",")
+                                   " ws apertus-call)* ws " (funcall quote "]")
+                                   " " (funcall quote "<|tools_suffix|>") "?"))
                  ('qwen3 (concat (funcall quote "<tool_call>") " json-call "
                                 (funcall quote "</tool_call>")))
                  ('qwen3-coder (concat (funcall quote "<tool_call><function=") " name "
@@ -1170,7 +1216,10 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  (_ nil))))
     (if (or (null root) (memq choice '(:none none))) ""
       (concat "root ::= " root "\nname ::= " name-rule "\n"
-              (if (eq format 'minicpm5)
+              (if (eq format 'apertus)
+                  (concat "apertus-call ::= " (funcall quote "{") " name "
+                          (funcall quote ":") " object " (funcall quote "}\n"))
+                (if (eq format 'minicpm5)
                   (concat "minicpm-params ::= minicpm-param*\n"
                           "minicpm-param ::= " (funcall quote "<param name=\"")
                           " parameter-name " (funcall quote "\">")
@@ -1231,7 +1280,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                             (funcall quote ">") " json-value "
                             (funcall quote "</parameter>") "\nparameter-name ::= "
                             (mapconcat quote parameter-names " | ") "\n")
-                    "arguments ::= object\n"))))))))))
+                    "arguments ::= object\n")))))))))))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)

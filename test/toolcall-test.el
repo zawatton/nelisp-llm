@@ -792,6 +792,62 @@
             (member "<|message_sep|>\n\nfunction call<|role_sep|>\n"
                     (nl-llm-toolcall-trigger-words giga))
             (string-match-p "function call" (nl-llm-toolcall-grammar giga)))))
+    (let* ((tools (list
+                   (list :function (list :name "special_function" :parameters
+                                         (list :type "object" :properties
+                                               (list :arg1 (list :type "integer")))))
+                   (list :function (list :name "python" :parameters
+                                         (list :type "object" :properties
+                                               (list :code (list :type "string")))))))
+           (apertus (nl-llm-toolcall-parser "<|assistant_start|><|tools_prefix|><|inner_prefix|>"
+                                            (list :tools tools :parallel-tool-calls t)))
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-apertus.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (nl-llm-toolcall-test-unhex (nth 0 fields)))
+                 (actual (nl-llm-toolcall-parse apertus input nil))
+                 (calls (plist-get actual :tool-calls))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (expected-calls nil)
+                 (index 4))
+            (while (< index (length fields))
+              (push (cons (nth index fields)
+                          (json-parse-string (nth (1+ index) fields)
+                                             :object-type 'plist :array-type 'list))
+                    expected-calls)
+              (setq index (+ index 2)))
+            (setq expected-calls (nreverse expected-calls)
+                  count (1+ count))
+            (unless (and (equal "success" (nth 1 fields))
+                         (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (= (length expected-calls) (length calls))
+                         (cl-every (lambda (pair)
+                                     (let ((call (nth (cl-position pair expected-calls
+                                                                   :test #'equal) calls)))
+                                       (and (equal (car pair) (plist-get call :name))
+                                            (equal (cdr pair) (plist-get call :arguments)))))
+                                   expected-calls))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Apertus 1.5 blocks match b13726 (%d cases)" count)
+       (and (eq 'apertus (nl-llm-toolcall-parser-format apertus))
+            (= count 4) (= mismatches 0)
+            (member "<|tools_prefix|>" (nl-llm-toolcall-trigger-words apertus))
+            (string-match-p "apertus-call ::= " (nl-llm-toolcall-grammar apertus))))
+      (let* ((partial-text "<|tools_prefix|>[{\"special_function\": {\"arg1\": ")
+             (result (nl-llm-toolcall-parse apertus partial-text t))
+             (call (car (plist-get result :tool-calls))))
+        (nl-llm-toolcall-test-check "Apertus partial JSON keeps reference argument prefix"
+          (and call (equal "special_function" (plist-get call :name))
+               (equal "{\"arg1\": " (plist-get call :arguments))
+               (equal "" (plist-get result :content))))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
