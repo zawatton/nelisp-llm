@@ -61,4 +61,30 @@ for output_type in ("f32", "f16"):
                     "--outfile", str(root / f"reference-half-{output_type}.gguf"),
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
-print("generated pinned Llama LoRA attention/MLP F32/F16 cases")
+mistral_base = root / "base-mistral"
+mistral_base.mkdir(parents=True, exist_ok=True)
+mistral_config = dict(config)
+mistral_config["architectures"] = ["MistralForCausalLM"]
+mistral_config["model_type"] = "mistral"
+(mistral_base / "config.json").write_text(json.dumps(mistral_config))
+for seed, projection in enumerate(("q", "k")):
+    adapter = root / f"mistral-{projection}"
+    adapter.mkdir(parents=True, exist_ok=True)
+    rank = seed + 2
+    (adapter / "adapter_config.json").write_text(json.dumps({
+        "base_model_name_or_path": str(mistral_base), "r": rank,
+        "lora_alpha": rank + 0.25, "target_modules": [f"{projection}_proj"],
+        "peft_type": "LORA", "task_type": "CAUSAL_LM",
+    }))
+    torch.manual_seed(99101 + seed)
+    save_file({
+        f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_A.weight": torch.randn(rank, 16),
+        f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_B.weight": torch.randn(16, rank),
+    }, str(adapter / "adapter_model.safetensors"))
+    for output_type in ("f32", "f16"):
+        subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                        str(adapter), "--base", str(mistral_base),
+                        "--outfile", str(root / f"reference-mistral-{projection}-{output_type}.gguf"),
+                        "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+print("generated pinned Llama/Mistral LoRA attention/MLP F32/F16 cases")
