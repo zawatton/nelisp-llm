@@ -377,6 +377,79 @@
                    (nl-llm-server-test--canonical-json
                     (plist-get fixture :events))))))
 
+(ert-deftest nl-llm-server-chat-sse-logprobs-fixture ()
+  (let* ((fixture (json-parse-string
+                   (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "fixtures/server-chat-stream-logprobs.json"
+                                        nl-llm-server-test--directory))
+                     (buffer-string))
+                   :object-type 'plist :array-type 'list
+                   :null-object :json-null :false-object :json-false))
+         (backend (nl-llm-server-test-backend 123))
+         (nl-llm-server-backend
+          (plist-put backend :generate
+                     (lambda (_ids _params callback)
+                       (funcall callback 111 "o"
+                                '(:prob 0.5
+                                  :top ((:id 66 :piece "B" :prob 0.25))))
+                       (list :stop-reason "limit" :predicted-ms 0.0))))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:stream t :max_tokens 1 :logprobs t :top_logprobs 1
+                   :messages ((:role "user" :content "hello"))) nil))
+         (frames (split-string (nth 1 route) "\n\n" t)) events)
+    (dolist (frame frames)
+      (let ((payload (substring frame 6)))
+        (if (equal payload "[DONE]")
+            (push (list :done t) events)
+          (let* ((chunk (json-parse-string
+                         payload :object-type 'plist :array-type 'list
+                         :null-object :json-null :false-object :json-false))
+                 (choice (car (plist-get chunk :choices)))
+                 (delta (plist-get choice :delta))
+                 (tail delta) (delta-keys nil) (entry nil) (top nil)
+                 (logprobs (plist-get choice :logprobs)))
+            (while tail
+              (push (substring (symbol-name (car tail)) 1) delta-keys)
+              (setq tail (cddr tail)))
+            (when logprobs
+              (setq entry (car (plist-get logprobs :content))
+                    top (car (plist-get entry :top_logprobs))))
+            (let ((event
+                   (list :index (plist-get choice :index)
+                         :finish_reason (plist-get choice :finish_reason)
+                         :delta_keys (vconcat (sort delta-keys #'string<)))))
+              (when (plist-member delta :role)
+                (setq event (append event (list :role (plist-get delta :role)))))
+              (when logprobs
+                (setq event
+                      (append event
+                              (list :logprobs_keys ["content"]
+                                    :entry_keys
+                                    (vconcat
+                                     (sort (mapcar (lambda (key)
+                                                     (substring (symbol-name key) 1))
+                                                   (let ((keys nil) (tail entry))
+                                                     (while tail
+                                                       (push (car tail) keys)
+                                                       (setq tail (cddr tail)))
+                                                     keys)) #'string<))
+                                    :top_entry_keys
+                                    (vconcat
+                                     (sort (mapcar (lambda (key)
+                                                     (substring (symbol-name key) 1))
+                                                   (let ((keys nil) (tail top))
+                                                     (while tail
+                                                       (push (car tail) keys)
+                                                       (setq tail (cddr tail)))
+                                                     keys)) #'string<))))))
+              (push event events))))))
+    (should (= (car route) 200))
+    (should (equal (nl-llm-server-test--canonical-json (nreverse events))
+                   (nl-llm-server-test--canonical-json
+                    (plist-get fixture :events))))))
+
 (ert-deftest nl-llm-server-completion-n-choices ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

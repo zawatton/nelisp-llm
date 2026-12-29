@@ -1539,15 +1539,21 @@ This exercises the save file protocol without pretending to contain KV data."
                    body))
          (id "chatcmpl-test") (created (floor (float-time)))
          (count (truncate (max 1 (min 16 (or (plist-get body :n) 1)))))
+         (want-logprobs (nl-llm-server--json-true-p (plist-get body :logprobs)))
+         (top-count (plist-get body :top_logprobs))
          (choices nil) frames)
     (dotimes (index count)
-      (let ((pieces nil) (n 0) result)
+      (let ((pieces nil) (logprobs nil) (n 0) result)
         (setq result
               (nl-llm-server--generate ids params
-                       (lambda (_token piece _prob)
+                       (lambda (token piece probabilities)
                          (push piece pieces)
+                         (push (and want-logprobs
+                                    (nl-llm-server--token-logprob
+                                     token piece probabilities top-count))
+                               logprobs)
                          (setq n (1+ n)))))
-        (push (list index (nreverse pieces) n result) choices)))
+        (push (list index (nreverse pieces) n result (nreverse logprobs)) choices)))
     (setq choices (nreverse choices))
     (cl-labels ((frame (choice &optional timings)
                   (concat "data: "
@@ -1587,13 +1593,20 @@ This exercises the save file protocol without pretending to contain KV data."
       (dolist (candidate choices)
         (let ((index (nth 0 candidate))
               (pieces (nth 1 candidate))
+              (logprobs (nth 4 candidate))
               (result (nth 3 candidate))
               (timings (candidate-timings candidate)))
           (push (frame (list :finish_reason nil :index index
                              :delta (list :role "assistant" :content nil))) frames)
-          (dolist (piece pieces)
-            (push (frame (list :finish_reason nil :index index
-                               :delta (list :content piece))) frames))
+          (cl-loop for piece in pieces for logprob in logprobs do
+                   (push (frame
+                          (append (list :finish_reason nil :index index
+                                        :delta (list :content piece))
+                                  (when logprob
+                                    (list :logprobs
+                                          (list :content (vector logprob)))))
+                          )
+                         frames))
           (push (frame (list :finish_reason
                              (if (equal (plist-get result :stop-reason) "stop")
                                  "stop" "length")

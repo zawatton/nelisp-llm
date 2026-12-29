@@ -166,6 +166,9 @@ matched stop sequence into the final message delta, compared with the
 seeded b13726 fixture `server-messages-stop-stream.json`. `/v1/completions` streaming now emits token chunks,
 a final usage/timings chunk, and `[DONE]`; a deterministic test checks that
 sequence. IDs, timestamps, and generation text remain backend-specific.
+Chat SSE includes per-token `logprobs.content` entries when callback
+probabilities are available. A b13726 fixture compares the streamed field
+layout, including chosen-token and top-token byte/logprob keys.
 `/v1/responses` streaming emits the created, in-progress, item, content-part,
 text-delta, done, and completed/incomplete event sequence for simple text
 responses. A deterministic test checks the event order and usage count. Tool
@@ -340,8 +343,8 @@ cases above.
   `DELETE`, and expire sessions at the reference TTL. Completed-session replay
   and eviction exist; the named failing cases are disconnect during an active
   generation and reattaching before generation completes.
-- Match OpenAI and Anthropic SSE byte-for-byte, stop sequences, `n`, logprobs,
-  and model-derived usage/timings.
+- Match the remaining OpenAI and Anthropic SSE fields byte-for-byte, including
+  generated IDs, tool and stop metadata, and model-derived usage/timings.
 - Implement real KV cache serialization and live queue state in the model
   backend's slot callbacks. The deterministic callback covers empty slots and
   static status; query parsing, `fail_on_no_slot`, slot ID checks, action
