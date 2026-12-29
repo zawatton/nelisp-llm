@@ -63,7 +63,10 @@ cases = [
     ("file-url-without-media-path", {"query": {"image": "file:///tmp/image.png"}, "documents": ["d"], "top_n": -1}),
     ("image-array-media-error", {"query": {"image": ["YQ==", "x"]}, "documents": ["d"], "top_n": -1}),
 ]
-seeds = [3, 17, 29, 42, 81, 127, 313, 512, 1024, 2027, 9001]
+seeds = [3, 17, 29, 42, 81, 127, 313, 512, 1024, 2027, 9001,
+         1, 2, 5, 7, 11, 13, 19, 23, 31, 37, 43, 47, 53, 59, 61,
+         67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113,
+         131, 137, 139]
 print("rerank validation seeds: " + ", ".join(map(str, seeds)))
 
 
@@ -154,6 +157,8 @@ for seed in seeds:
         cases.append((f"seed-{seed}-valid-{index}", body))
 
 records = []
+expected_responses = []
+expected_response_ids = {}
 
 
 def normalized_top_n(body):
@@ -190,9 +195,17 @@ for name, body in cases:
         result = json.loads(response.read())
     result_count = (len(result.get("results", [])) if isinstance(result, dict)
                     else len(result) if isinstance(result, list) else 0)
-    records.append({"name": name, "request": body,
-                    "status": status, "expected": result,
-                    "result_count": result_count,
-                    "normalized_top_n": normalized_top_n(body)})
-Path(args.output).write_text(json.dumps({"cases": records}, indent=2) + "\n")
+    record = {"name": name, "request": body, "status": status,
+              "result_count": result_count,
+              "normalized_top_n": normalized_top_n(body)}
+    if status != 200:
+        key = json.dumps(result, sort_keys=True, separators=(",", ":"))
+        if key not in expected_response_ids:
+            expected_response_ids[key] = len(expected_responses)
+            expected_responses.append(result)
+        record["expected_id"] = expected_response_ids[key]
+    records.append(record)
+Path(args.output).write_text(json.dumps({"expected": expected_responses,
+                                         "cases": records},
+                                        separators=(",", ":")) + "\n")
 print(f"captured {len(records)} b13726 rerank validation cases: {args.output}")

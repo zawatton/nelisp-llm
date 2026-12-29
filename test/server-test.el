@@ -1514,7 +1514,8 @@
                 (should-not called)
                 (should (equal (nl-llm-server-test--reference-json (cadr route))
                                (nl-llm-server-test--reference-json
-                                (plist-get case :expected)))))
+                                (nth (plist-get case :expected_id)
+                                     (plist-get fixture :expected))))))
             (progn
               (unless called
                 (error "rerank callback was skipped for %s (status %s)"
