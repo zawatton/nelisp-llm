@@ -54,6 +54,7 @@ CASES = [
     ("string membership true", "{{ 'Ad' in name }}", {"name": "Ada"}),
     ("string membership false", "{{ 'xy' in name }}", {"name": "Ada"}),
     ("sequence membership", "{{ 'b' in items }}", {"items": ["a", "b"]}),
+    ("object key membership", "{{ 'a' in data }},{{ 'missing' not in data }}", {"data": {"a": 1}}),
     ("undefined membership", "{{ 'x' in absent }}|{{ 'x' not in absent }}", {}),
     ("and true", "{{ enabled and count > 1 }}", {"enabled": True, "count": 2}),
     ("and false", "{{ enabled and count > 1 }}", {"enabled": False, "count": 2}),

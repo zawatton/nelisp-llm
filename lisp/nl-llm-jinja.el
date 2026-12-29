@@ -2171,6 +2171,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                  (stringp left) (stringp right))))
                    (and (member operator '("in" "not in"))
                         (or (vectorp right) (hash-table-p right)
+                            (and (consp right) (consp (car right)))
                             (and (stringp left) (stringp right))
                             (and (eq right nl-llm-jinja--missing))))
                    (and (equal operator "~")
