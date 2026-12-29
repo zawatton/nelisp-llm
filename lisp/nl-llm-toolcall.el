@@ -960,7 +960,8 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       "<|channel|>analysis<|message|>"
                       "<|start|>assistant to=functions."
                       "<|channel|>analysis to=functions."
-                      "[TOOL_CALLS]" "[ARGS]" "[CALL_ID]" "<|tool_call_start|>"
+                      "[TOOL_CALLS]" "[ARGS]" "[CALL_ID]" "[THINK]" "[/THINK]"
+                      "<|tool_call_start|>"
                       "<|tool_call_end|>" "<|tool_calls_section_begin|>"
                       "<|tool_call_begin|>" "<|tool_call_argument_begin|>"
                       "<|START_TEXT|>" "<|END_TEXT|>"))))
@@ -1036,6 +1037,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
   (let ((pairs '(("<think>" "</think>" reasoning)
                  ("<|inner_prefix|>" "<|inner_suffix|>" reasoning)
                  ("<|content_thinking|>" "<|end_message|>" reasoning)
+                 ("[THINK]" ("[/THINK]" "[TOOL_CALLS]") reasoning ("[TOOL_CALLS]"))
                  ("<analysis>" "</analysis>" reasoning)
                  ("<mm:think>" "</mm:think>" reasoning)
                  ("<|START_THINKING|>" "<|END_THINKING|>" reasoning)
@@ -1046,15 +1048,21 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
         (cursor 0) (content "") (reasoning "") (active nil))
     (while (< cursor (length text))
       (if active
-          (let ((end (string-match (regexp-quote (nth 1 active)) text cursor)))
+          (let ((end nil) (delimiter nil))
+            (dolist (candidate (if (stringp (nth 1 active))
+                                   (list (nth 1 active)) (nth 1 active)))
+              (let ((at (string-match (regexp-quote candidate) text cursor)))
+                (when (and at (or (null end) (< at end)))
+                  (setq end at delimiter candidate))))
             (if end
                 (progn
                   (if (eq (nth 2 active) 'reasoning)
                       (setq reasoning (concat reasoning (substring text cursor end)))
                     (setq content (concat content (substring text cursor end))))
-                  (let ((reasoning-p (eq (nth 2 active) 'reasoning)))
-                    (setq cursor (+ end (length (nth 1 active))) active nil)
-                    (when reasoning-p
+                  (let ((reasoning-p (eq (nth 2 active) 'reasoning))
+                        (keep (member delimiter (nth 3 active))))
+                    (setq cursor (+ end (if keep 0 (length delimiter))) active nil)
+                    (when (and reasoning-p (not keep))
                       (while (and (< cursor (length text))
                                   (memq (aref text cursor) '(?\s ?\t ?\r ?\n)))
                         (setq cursor (1+ cursor))))))
