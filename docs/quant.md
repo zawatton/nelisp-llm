@@ -86,10 +86,12 @@ that adapter.
   buffer `L`, then writes those indeterminate bytes. The C reference returned
   `0x88` at byte 2 while Lisp emitted `0x00`; the source has no deterministic
   byte output for this case.
-- Q2_K encoding is present but fails the shared raw-f32 random differential at
-  `seed=657520`, block 0, byte 6 (`got=206`, `want=222`). The first differing
-  byte is a fitted group-scale field. Do not treat Q2_K as reference-correct
-  yet.
+- Q2_K's fitted group helper had its candidate evaluation nested in the
+  per-value accumulation loop. Moving it to the loop boundary fixed the
+  `seed=657520`, block 0, byte 6 discrepancy. Seven varied blocks now match on
+  seeds 657520, 1, 2, 3, 17, 29, 65537, and 987654321 on both runtimes. It
+  still fails at `seed=101`, block 2, byte 48 (`got=35`, `want=47`), in the
+  sparse-block quantized payload.
 - Q4_K passed seven varied blocks at seed 657520 after float32 helper updates.
   The run took 27.86 s in Emacs and 45.99 s in NeLisp; a 1,000-block run
   remains unverified.

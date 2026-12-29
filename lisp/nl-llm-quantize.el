@@ -2392,7 +2392,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                 (aset laux i q)
                 (setq sum-l (nl-llm-ggml--round-f32 (+ sum-l wl))
                       sum-l2 (nl-llm-ggml--round-f32 (+ sum-l2 wll))
-                      sum-xl (nl-llm-ggml--round-f32 (+ sum-xl wlx))))
+                      sum-xl (nl-llm-ggml--round-f32 (+ sum-xl wlx)))))
             (let* ((d (nl-llm-ggml--round-f32
                        (- (nl-llm-ggml--round-f32 (* sum-w sum-l2))
                           (nl-llm-ggml--round-f32 (* sum-l sum-l)))))
@@ -2425,7 +2425,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                   (when (< error-sum best-error)
                     (setq best-error error-sum scale new-scale minimum new-min)
                     (dotimes (i 16) (aset l i (aref laux i))))))))))
-        (vector scale (* -1.0 minimum) l)))))
+        (vector scale (* -1.0 minimum) l))))
 
 (defun nl-llm-ggml--encode-q2-k-reference (floats)
   "Encode FLOATS as Q2_K blocks following llama.cpp b13726."
