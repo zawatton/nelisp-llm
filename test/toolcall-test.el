@@ -1335,6 +1335,21 @@
       (nl-llm-toolcall-test-check "Gemma 4 trigger and call grammar"
         (and (member "<|tool_call>" (nl-llm-toolcall-trigger-words gemma))
              (string-match-p "gemma4-dict" (nl-llm-toolcall-grammar gemma)))))
+    (let* ((input "<|tool_call>call:get_time{city:<|\"|>Paris<|\"|>}<tool_call|>")
+           (required (nl-llm-toolcall-parser
+                      "<|channel>thought<|tool_call>"
+                      '(:tools ((:name "get_time")) :tool-choice required)))
+           (none (nl-llm-toolcall-parser
+                  "<|channel>thought<|tool_call>"
+                  '(:tools ((:name "get_time")) :tool-choice none)))
+           (required-result (nl-llm-toolcall-parse required input nil))
+           (none-result (nl-llm-toolcall-parse none input nil)))
+      (nl-llm-toolcall-test-check "Gemma 4 required choice accepts source test call"
+        (and (= 1 (length (plist-get required-result :tool-calls)))
+             (equal "get_time" (plist-get (car (plist-get required-result :tool-calls)) :name))))
+      (nl-llm-toolcall-test-check "Gemma 4 none choice leaves tool syntax as content"
+        (and (equal input (plist-get none-result :content))
+             (null (plist-get none-result :tool-calls)))))
     (let ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
           (count 0) (mismatches 0))
       (with-temp-buffer
