@@ -18,4 +18,21 @@
               (progn (nl-llm-gguf-safetensors-string single "first.weight" 3 2) nil)
             (error t))
     (error "safetensors out-of-range read was accepted"))
-  (princ "safetensors headers, ranges, and sharded index passed\n"))
+  (let* ((cases-dir (getenv "SAFETENSORS_CASE_DIR"))
+         (expected (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "reference.json" cases-dir))
+                     (json-parse-buffer :object-type 'hash-table :array-type 'list))))
+    (dolist (case (gethash "cases" expected))
+      (let* ((name (gethash "name" case))
+             (reference (gethash "accepted" case))
+             (accepted (condition-case nil
+                           (progn
+                             (nl-llm-gguf-safetensors-open
+                              (expand-file-name (concat name ".safetensors") cases-dir))
+                             t)
+                         (error nil))))
+        (unless (eq (if accepted t :false) reference)
+          (error "safetensors reference mismatch: %s expected %S got %S"
+                 name reference accepted)))))
+  (princ "safetensors headers, ranges, shards, and reference validation passed\n"))

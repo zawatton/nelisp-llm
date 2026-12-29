@@ -21,6 +21,27 @@
 (cl-defstruct (nl-llm-gguf-safetensors-index (:constructor nl-llm-gguf-safetensors-index--make))
   directory weight-map shards)
 
+(defun nl-llm-gguf--safetensors-byte-size (dtype shape)
+  "Return the byte size for safetensors DTYPE and SHAPE, or signal an error."
+  (let* ((bits (cdr (assoc dtype
+                           '(("BOOL" . 8) ("U8" . 8) ("I8" . 8)
+                             ("F8_E5M2" . 8) ("F8_E4M3" . 8)
+                             ("F8_E8M0" . 8) ("F8_E4M3FNUZ" . 8)
+                             ("F8_E5M2FNUZ" . 8)
+                             ("I16" . 16) ("U16" . 16) ("F16" . 16)
+                             ("BF16" . 16)
+                             ("I32" . 32) ("U32" . 32) ("F32" . 32)
+                             ("F4" . 4) ("F6_E2M3" . 6) ("F6_E3M2" . 6)
+                             ("I64" . 64) ("U64" . 64) ("F64" . 64)
+                             ("C64" . 64)))))
+         (elements 1))
+    (unless bits (error "nl-llm-gguf: unknown safetensors dtype %s" dtype))
+    (dolist (dimension shape)
+      (setq elements (* elements dimension)))
+    (when (and (< bits 8) (/= (% (* elements bits) 8) 0))
+      (error "nl-llm-gguf: safetensors sub-byte tensor has a partial byte"))
+    (/ (* elements bits) 8)))
+
 (defun nl-llm-gguf-safetensors-open (file)
   "Open safetensors FILE and validate its JSON header and data ranges."
   (let* ((size (file-attribute-size (file-attributes file)))
@@ -49,17 +70,25 @@
              (let ((start (car offsets)) (end (cadr offsets)))
                (unless (and (<= start end) (<= end data-size))
                  (error "nl-llm-gguf: safetensors range outside data for %s" name))
+               (unless (= (- end start) (nl-llm-gguf--safetensors-byte-size dtype shape))
+                 (error "nl-llm-gguf: safetensors shape or dtype size mismatch for %s" name))
                (push (cons start end) ranges)
                (puthash name (list :dtype dtype :shape (vconcat shape)
                                    :offset start :bytes (- end start) :file file
                                    :data-start data-start) tensors)))))
        header)
-      (setq ranges (sort ranges (lambda (a b) (< (car a) (car b)))))
+      (setq ranges
+            (sort ranges
+                  (lambda (a b)
+                    (or (< (car a) (car b))
+                        (and (= (car a) (car b)) (< (cdr a) (cdr b)))))))
       (let ((previous 0))
         (dolist (range ranges)
-          (when (< (car range) previous)
-            (error "nl-llm-gguf: overlapping safetensors ranges"))
+          (unless (= (car range) previous)
+            (error "nl-llm-gguf: safetensors data ranges have a gap or overlap"))
           (setq previous (cdr range))))
+      (unless (= (or (and ranges (cdar (last ranges))) 0) data-size)
+        (error "nl-llm-gguf: safetensors data is not fully covered"))
       (nl-llm-gguf-safetensors--make :file file :data-start data-start
                                       :tensors tensors :metadata metadata))))
 

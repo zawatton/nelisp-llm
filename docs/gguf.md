@@ -148,7 +148,11 @@ keys.
 A safetensors reader now parses the 8-byte little-endian JSON header length,
 metadata, dtype/shape descriptors, and tensor byte ranges, and exposes bounded
 raw range reads. Hugging Face `weight_map` indexes lazily open and cache shard
-files. Tiny two-shard tests pass in Emacs and NeLisp.
+files. `make test-gguf-safetensors` also compares 34 generated acceptance cases
+with `safetensors.safe_open` 0.8.0: every byte-aligned dtype, F4/F6 packing,
+shape-size mismatch, invalid dtype/dimension, gaps, overlap, trailing data, and
+zero-sized tensors. Emacs and NeLisp match every verdict. The run took under a
+second in this environment.
 The LoRA CLI includes `--convert-lora-f32`, `--convert-lora-f16`,
 `--convert-lora-bf16`, and `--convert-lora-q8-0` for Llama, Mistral, Qwen2, Qwen3, and Gemma
 attention/MLP A/B pairs, Phi-2 q/k/v/o/fc1/fc2 and Phi-3 q/k/v/o/up/down pairs, and Llama token embedding A/B pairs. F32, F16, BF16, and F64 inputs are

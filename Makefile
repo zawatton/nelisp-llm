@@ -724,10 +724,11 @@ test-gguf-set-metadata: tools/gguf.elc test/fixtures/gguf-metadata.gguf
 test-gguf-new-metadata: tools/gguf.elc lisp/nl-llm-gguf-write.elc
 	python3 test/gguf-new-metadata-test.py
 
-test-gguf-safetensors: lisp/nl-llm-gguf.elc
+test-gguf-safetensors: lisp/nl-llm-gguf.elc test/safetensors-validation-generate.py
 	python3 test/safetensors-fixture.py
-	$(EMACS) -Q --batch -L lisp -l test/safetensors-test.el
-	$(NELISP) -L lisp --load test/safetensors-test.el
+	PYTHONPATH=/tmp/llm/python-deps python3 test/safetensors-validation-generate.py /tmp/gguf-safetensors-cases
+	SAFETENSORS_CASE_DIR=/tmp/gguf-safetensors-cases $(EMACS) -Q --batch -L lisp -l test/safetensors-test.el
+	SAFETENSORS_CASE_DIR=/tmp/gguf-safetensors-cases $(NELISP) -L lisp --load test/safetensors-test.el
 
 test-gguf-dump: tools/gguf.elc test/fixtures/gguf-metadata.gguf test/fixtures/gguf-tensors.gguf
 	python3 test/gguf-dump-test.py
