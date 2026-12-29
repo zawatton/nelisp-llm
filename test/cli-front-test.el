@@ -324,13 +324,17 @@
         (delete-file prompt-file))))
 
 (let ((calls nil)
-      (response '((choices . (((message . ((content . "ok"))))))
-                  (usage . ((completion_tokens . 2)))))
+      (response '((choices . (((message . ((content . "ok")))
+                               (finish_reason . "stop"))))
+                  (usage . ((completion_tokens . 2)))
+                  (timings . ((predicted_per_second . 2.5)
+                              (predicted_ms . 800.0)))))
       result)
   (setq result
         (nl-llm-openai-benchmark
          "https://example.test/v1/" "test-model" '("one" "two") "secret"
-         '(:max-tokens 7 :timeout 9)
+         '(:max-tokens 7 :timeout 9 :temperature 0.2 :top-k 4 :top-p 0.9
+           :min-p 0.01 :reasoning-effort "high")
          (lambda (url headers body timeout)
            (push (list url headers body timeout) calls)
            response)))
@@ -339,7 +343,9 @@
                                 (equal (caar calls)
                                        "https://example.test/v1/chat/completions")
                                 (string-match-p "test-model" (nth 2 (car calls)))
-                                (string-match-p "max_tokens" (nth 2 (car calls)))
+                                (string-match-p "n_predict" (nth 2 (car calls)))
+                                (string-match-p "top_k" (nth 2 (car calls)))
+                                (string-match-p "reasoning_effort" (nth 2 (car calls)))
                                 (equal (cdr (assoc "Authorization" (nth 1 (car calls))))
                                        "Bearer secret")
                                 (= (nth 3 (car calls)) 9)))
@@ -347,6 +353,12 @@
                            (and (= (length (plist-get result :requests)) 2)
                                 (equal (plist-get (car (plist-get result :requests)) :text)
                                        "ok")
+                                (= (plist-get (car (plist-get result :requests))
+                                              :generation-ms)
+                                   800.0)
+                                (equal (plist-get (car (plist-get result :requests))
+                                                 :finish-reason)
+                                       "stop")
                                 (numberp (plist-get result :tokens-per-second)))))
 
 (let ((calls 0)

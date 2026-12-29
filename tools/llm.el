@@ -92,10 +92,13 @@ RETRIES is the number of resends. DELAY is the initial exponential delay."
 
 BASE-URL may be a server root, `/v1', or a complete completions endpoint.
 MODEL is sent in each request. API-KEY is optional. OPTIONS may set
-`:max-tokens' and `:timeout'. REQUEST is injectable and receives URL, HEADERS,
-and JSON BODY; the default performs an HTTP POST."
+  `:n-predict' (or the compatibility alias `:max-tokens'), `:temperature',
+  `:top-k', `:top-p', `:min-p', `:reasoning-effort', and `:timeout'. REQUEST
+is injectable and receives URL, HEADERS, and JSON BODY; the default performs
+an HTTP POST."
   (let* ((endpoint (nl-llm-openai--endpoint base-url))
-         (max-tokens (or (plist-get options :max-tokens) 128))
+         (n-predict (or (plist-get options :n-predict)
+                        (plist-get options :max-tokens) -1))
          (timeout (or (plist-get options :timeout) 120))
          (retries (or (plist-get options :retries) 5))
          (retry-delay (or (plist-get options :retry-delay) 10.0))
@@ -106,26 +109,43 @@ and JSON BODY; the default performs an HTTP POST."
                                            (concat "Bearer " api-key))))))
          rows (total-time 0.0) (total-tokens 0))
     (dolist (prompt prompts)
-      (let* ((body (json-encode
-                    `((model . ,model)
-                      (messages . [((role . "user") (content . ,prompt))])
-                      (max_tokens . ,max-tokens))))
+      (let* ((fields `((model . ,model)
+                       (messages . [((role . "user") (content . ,prompt))])
+                       (n_predict . ,n-predict)))
+             (body nil)
              (start (float-time))
-             (response (nl-llm-openai--post-with-retry
-                        post endpoint headers body timeout retries retry-delay))
-             (elapsed (- (float-time) start))
-             (choices (nl-llm-openai--field response 'choices))
-             (choice (car choices))
-             (message (nl-llm-openai--field choice 'message))
-             (text (or (nl-llm-openai--field message 'content)
-                       (nl-llm-openai--field choice 'text)))
-             (usage (nl-llm-openai--field response 'usage))
-             (tokens (or (nl-llm-openai--field usage 'completion_tokens) 0)))
+             response elapsed
+             (choices nil) (choice nil) (message nil) (text nil)
+             (usage nil) (tokens nil) (timings nil))
+        (dolist (mapping '((:temperature . temperature) (:top-k . top_k)
+                           (:top-p . top_p) (:min-p . min_p)
+                           (:reasoning-effort . reasoning_effort)))
+          (when (plist-member options (car mapping))
+            (setq fields (append fields
+                                 (list (cons (cdr mapping)
+                                             (plist-get options (car mapping))))))))
+        (setq body (json-encode fields)
+              response (nl-llm-openai--post-with-retry
+                        post endpoint headers body timeout retries retry-delay)
+              elapsed (- (float-time) start)
+              choices (nl-llm-openai--field response 'choices)
+              choice (car choices)
+              message (nl-llm-openai--field choice 'message)
+              text (or (nl-llm-openai--field message 'content)
+                       (nl-llm-openai--field choice 'text)
+                       (nl-llm-openai--field message 'reasoning_content))
+              usage (nl-llm-openai--field response 'usage)
+              tokens (or (nl-llm-openai--field usage 'completion_tokens) 0)
+              timings (nl-llm-openai--field response 'timings))
         (setq total-time (+ total-time elapsed)
               total-tokens (+ total-tokens tokens))
         (push (list :prompt prompt :text text :latency-ms (* elapsed 1000.0)
                     :completion-tokens tokens
-                    :tokens-per-second (if (> elapsed 0) (/ tokens elapsed) 0.0))
+                    :tokens-per-second (if (> elapsed 0) (/ tokens elapsed) 0.0)
+                    :generation-tokens-per-second
+                    (nl-llm-openai--field timings 'predicted_per_second)
+                    :generation-ms (nl-llm-openai--field timings 'predicted_ms)
+                    :finish-reason (nl-llm-openai--field choice 'finish_reason))
               rows)))
     (setq rows (nreverse rows))
     (list :endpoint endpoint :model model :requests rows
