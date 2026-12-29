@@ -5,7 +5,7 @@
 (require 'subr-x)
 
 (cl-defstruct (nl-llm-cli-session (:constructor nl-llm-cli--session-create))
-  backend options messages last-generation)
+  backend options messages last-generation pending-text)
 
 (defun nl-llm-cli--call (backend key &rest arguments)
   "Call BACKEND function KEY with ARGUMENTS."
@@ -63,7 +63,8 @@ CALLBACK, when non-nil, receives each generated token id."
          (options (nl-llm-cli-session-options session))
          (messages (nl-llm-cli-session-messages session))
          (initial (plist-get options :initial-prompt))
-         (user (if initial (concat initial user-text) user-text))
+         (pending (nl-llm-cli-session-pending-text session))
+         (user (concat (or pending "") (if initial (concat initial user-text) user-text)))
          (history (append (reverse (copy-sequence messages))
                           (list (list :role "user" :content user))))
          (prompt (nl-llm-cli--call backend :render history))
@@ -80,6 +81,7 @@ CALLBACK, when non-nil, receives each generated token id."
          (raw (nl-llm-cli--clip-reverse-prompt
                raw (plist-get options :reverse-prompt)))
          (shown (nl-llm-cli--display-text session raw)))
+    (setf (nl-llm-cli-session-pending-text session) nil)
     (when initial
       (setf (nl-llm-cli-session-options session)
             (plist-put options :initial-prompt nil)))
@@ -124,6 +126,17 @@ READER defaults to `read-string' and is injectable for tests."
             (funcall writer (nl-llm-cli-session-turn session user))
             t)
         (funcall writer "No previous user turn to regenerate.") t)))
+   ((string-prefix-p "/read " input)
+    (let ((path (string-trim (substring input 6))))
+      (condition-case nil
+          (let ((block (concat "--- File: " path " ---\n"
+                               (nl-llm-cli--read-file path))))
+            (setf (nl-llm-cli-session-pending-text session)
+                  (concat (or (nl-llm-cli-session-pending-text session) "") block))
+            (funcall writer (format "Loaded text from '%s'" path)))
+        (file-error
+         (funcall writer (format "file does not exist or cannot be opened: '%s'" path))))
+    t))
    ((equal input "/help")
     (funcall writer "Commands: /help, /clear, /regen, /exit") t)
    (t nil)))

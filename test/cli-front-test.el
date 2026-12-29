@@ -133,6 +133,32 @@
     (delete-file prompt-file)
     (delete-file log-file)))
 
+(let* ((backend (nl-llm-cli-front--backend))
+       (path (make-temp-file "nl-llm-cli-read-"))
+       (session (nl-llm-cli-session-new backend))
+       messages loaded missing)
+  (unwind-protect
+      (progn
+        (let ((coding-system-for-write 'utf-8-unix))
+          (write-region "read content" nil path nil 'silent))
+        (nl-llm-cli--command session (concat "/read " path)
+                             (lambda (text) (setq loaded text)))
+        (nl-llm-cli-session-turn session "question")
+        (setq messages (nl-llm-cli-session-messages session))
+        (nl-llm-cli--command session "/read /tmp/no-such-nl-llm-file"
+                             (lambda (text) (setq missing text)))
+        (nl-llm-cli-front--check "read stages file text into the next turn"
+                                 (and (equal loaded (format "Loaded text from '%s'" path))
+                                      (string-match-p
+                                       (regexp-quote
+                                        (concat "--- File: " path
+                                                " ---\nread contentquestion"))
+                                       (plist-get (cadr messages) :content))))
+        (nl-llm-cli-front--check "read reports missing file"
+                                 (equal missing
+                                        "file does not exist or cannot be opened: '/tmp/no-such-nl-llm-file'")))
+    (delete-file path)))
+
 (let* ((backend (nl-llm-cli-front--logit-backend))
        (ppl (nl-llm-cli-perplexity backend '(0 1)))
        (choice (nl-llm-cli-multiple-choice backend "p" '("a" "b") 0))
@@ -285,4 +311,4 @@
                                 (numberp (plist-get result :tokens-per-second)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=27 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=29 failures=%d\n" nl-llm-cli-front--failures))
