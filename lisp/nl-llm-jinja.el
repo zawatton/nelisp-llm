@@ -1085,9 +1085,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        (pcase name
          ("upper" (nl-llm-jinja--ascii-case string t))
          ("lower" (nl-llm-jinja--ascii-case string nil))
-         (_ (if (car arguments)
-                (let ((characters
-                       (string-to-list (nl-llm-jinja--string (car arguments))))
+         (_ (let ((chars (nl-llm-jinja--filter-argument arguments "chars" 0)))
+              (when (and chars (not (null chars)) (not (stringp chars)))
+                (signal 'error (list "strip() argument must be None or str")))
+              (if chars
+                (let ((characters (string-to-list chars))
                       (start 0) (end (length string)))
                   (while (and (< start end)
                               (memq (aref string start) characters))
@@ -1096,7 +1098,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (memq (aref string (1- end)) characters))
                     (setq end (1- end)))
                   (substring string start end))
-              (string-trim string))))))
+                (string-trim string)))))))
     ("capitalize"
      (let ((string (nl-llm-jinja--ascii-case
                     (nl-llm-jinja--string value) nil)))
@@ -2045,8 +2047,14 @@ When CALLER is non-nil, bind it as the macro's caller function."
          ("replace" (nl-llm-jinja--filter value "replace" arguments))
          ("strip" (nl-llm-jinja--filter value "trim" arguments))
          ((or "lstrip" "rstrip")
-          (let* ((characters (string-to-list
-                              (or (car arguments) " \t\n\r")))
+          (let* ((chars (nl-llm-jinja--filter-argument arguments "chars" 0))
+                 (characters
+                  (progn
+                    (when (and chars (not (null chars)) (not (stringp chars)))
+                      (signal 'error
+                              (list (format "%s() argument must be None or str"
+                                            name))))
+                    (string-to-list (or chars " \t\n\r"))))
                  (start 0)
                  (end (length value)))
             (when (equal name "lstrip")

@@ -124,6 +124,11 @@ CASES = [
     ("string slice filter arities",
      "{{ 'abcdef'|slice(1, 4, 2) }}|"
      "{{ 'abcdef'|slice(1, 6, 2) }}", {}),
+    ("strip keyword chars",
+     "{{ '. a._ .'|strip(chars=' .') }}|"
+     "{{ '. a._ .'|lstrip(chars=' .') }}|"
+     "{{ '. a._ .'|rstrip(chars=' .') }}|"
+     "{{ '. a._ .'|strip(chars=none) }}", {}),
 ]
 
 
