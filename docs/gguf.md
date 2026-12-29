@@ -92,7 +92,7 @@ own repeated-option handling remains the responsibility of the caller.
 
 Remaining unfinished scope: tokenizer.json/BPE paths (including Qwen2/Qwen3),
 broader Llama/Mistral/Gemma tokenizer variants, other LoRA/PEFT tensor names
-and dtypes, and sharded adapter weights.
+and dtypes.
 The b13726 llama2c command writes GGML and has no GGUF parity target. Scalar
 metadata updates match reference behavior: b13726 rejects array fields.
 Model-scale hashing and writer throughput are not measured.
@@ -150,16 +150,17 @@ uses `LlamaModel.permute` on q/k B tensors and leaves v/o/MLP tensors unchanged;
 the Lisp path applies those same head-group row permutations. The F16 path
 rounds binary32 to binary16 using round-to-nearest-even. `make test-gguf-lora-f32`
 and `make test-gguf-lora-f32-nelisp` generate random adapters at ranks 1, 2, 3,
-4, 5, 7, and 8 and compare all metadata fields, all 380 tensor byte strings,
+4, 5, 7, and 8 and compare all metadata fields, all 436 tensor byte strings,
 and whole output files byte for byte with `convert_lora_to_gguf.py`. Both
-targets pass. Other adapter architectures, sharded adapter weights, and PEFT
-variants remain unimplemented. Each family covers q/k/v/o/gate/up/down modules. The Q8_0
+targets pass. Other adapter architectures and PEFT variants remain unimplemented. Each family covers q/k/v/o/gate/up/down modules. The Q8_0
 cases exercise widths 16 (reference F16 fallback) and 64 (two Q8_0 blocks).
 F64 inputs are checked against all four output types with direct binary16 and
 bfloat16 rounding. Token embedding A is transposed per the reference; its pair
 is compared in all four output formats. Mergekit-style `input_layernorm` maps to
 `attn_norm.weight` and remains F32 in the reference for every selected output
-type; the mixed norm/q adapter is compared in all four formats. A single multi-pair adapter
+type; the mixed norm/q adapter is compared in all four formats. Sharded adapter
+indexes are also read with A and B in separate files and compared to the reference
+output for the same unsharded adapter, since b13726 accepts only one adapter file. A single multi-pair adapter
 contains all seven Llama projections at ranks 1 through 7 and is also compared
 for all four output types. Reference generation takes about 5 minutes; the Emacs comparison takes under a
 second and NeLisp about 4 seconds in this environment.

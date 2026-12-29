@@ -1069,13 +1069,42 @@ config families with a SentencePiece tokenizer.model."
           (push (substring data offset (+ offset element-bytes)) pieces))))
     (apply #'concat (nreverse pieces))))
 
+(defun nl-llm-gguf-cli--lora-safetensors-open (directory)
+  "Open the single or indexed adapter safetensors file in DIRECTORY."
+  (let ((single (expand-file-name "adapter_model.safetensors" directory))
+        (index (expand-file-name "adapter_model.safetensors.index.json" directory)))
+    (cond ((file-exists-p single) (nl-llm-gguf-safetensors-open single))
+          ((file-exists-p index) (nl-llm-gguf-safetensors-index-open index))
+          (t (error "gguf-lora: adapter safetensors file or index is missing")))))
+
+(defun nl-llm-gguf-cli--lora-safetensors-keys (file)
+  "Return adapter tensor names from single or indexed safetensors FILE."
+  (if (nl-llm-gguf-safetensors-index-p file)
+      (let (keys)
+        (maphash (lambda (key _shard) (push key keys))
+                 (nl-llm-gguf-safetensors-index-weight-map file))
+        (sort keys #'string<))
+    (nl-llm-gguf-safetensors-keys file)))
+
+(defun nl-llm-gguf-cli--lora-safetensors-tensor (file name)
+  "Return adapter tensor NAME descriptor from single or indexed FILE."
+  (if (nl-llm-gguf-safetensors-index-p file)
+      (nl-llm-gguf-safetensors-index-tensor file name)
+    (nl-llm-gguf-safetensors-tensor file name)))
+
+(defun nl-llm-gguf-cli--lora-safetensors-string (file name)
+  "Return adapter tensor NAME bytes from single or indexed FILE."
+  (if (nl-llm-gguf-safetensors-index-p file)
+      (nl-llm-gguf-safetensors-index-string file name)
+    (nl-llm-gguf-safetensors-string file name)))
+
 (defun nl-llm-gguf-cli-lora-write (directory base-directory output output-type)
   "Convert supported Llama or Mistral attention/MLP LoRA pairs to OUTPUT.
 OUTPUT-TYPE is one of `f32', `f16', `bf16', or `q8_0'. BASE-DIRECTORY
 supplies model config."
   (let* ((adapter (nl-llm-gguf-cli--hf-json (expand-file-name "adapter_config.json" directory)))
          (base (nl-llm-gguf-cli--hf-json (expand-file-name "config.json" base-directory)))
-         (file (nl-llm-gguf-safetensors-open (expand-file-name "adapter_model.safetensors" directory)))
+         (file (nl-llm-gguf-cli--lora-safetensors-open directory))
          (alpha (gethash "lora_alpha" adapter))
          (heads (gethash "num_attention_heads" base))
          (kv-heads (or (gethash "num_key_value_heads" base) heads))
@@ -1086,7 +1115,7 @@ supplies model config."
     (unless (memq output-type '(f32 f16 bf16 q8_0))
       (error "gguf-lora: output type must be f32, f16, bf16, or q8_0"))
     (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
-    (dolist (name (nl-llm-gguf-safetensors-keys file))
+    (dolist (name (nl-llm-gguf-cli--lora-safetensors-keys file))
       (let* ((embedding (string-match
                          "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?\\(?:model\\.\\)?embed_tokens\\.lora_embedding_\\([AB]\\)\\'"
                          name))
@@ -1119,7 +1148,7 @@ supplies model config."
                          (if (equal projection "o") "attn_output" (concat "attn_" projection))))))
              (destination (concat (if embedding "" (concat "blk." block ".")) target ".weight"
                                   (if which (concat ".lora_" which) "")))
-             (source (nl-llm-gguf-safetensors-tensor file name))
+             (source (nl-llm-gguf-cli--lora-safetensors-tensor file name))
              (shape (plist-get source :shape)))
         (unless (or embedding norm-match projection-match)
           (error "gguf-lora: unsupported adapter tensor name %s" name))
@@ -1128,7 +1157,7 @@ supplies model config."
         (unless (= (length shape) (if norm-match 1 2))
           (error "gguf-lora: adapter tensor has an invalid rank"))
         (let* ((source-type (intern (downcase (plist-get source :dtype))))
-               (raw (nl-llm-gguf-safetensors-string file name))
+               (raw (nl-llm-gguf-cli--lora-safetensors-string file name))
                (q8-columns (if (and embedding (equal which "a"))
                                (aref shape 0) (if norm-match (aref shape 0) (aref shape 1))))
                (tensor-output-type (if norm-match 'f32

@@ -113,6 +113,21 @@ for rank, projection in enumerate(("q", "k", "v", "o", "gate", "up", "down"), 1)
     multi[f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_A.weight"] = torch.randn(rank, input_size, dtype=torch.float64)
     multi[f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_B.weight"] = torch.randn(output_size, rank, dtype=torch.float64)
 save_file(multi, str(adapter / "adapter_model.safetensors"))
+sharded_adapter = root / "sharded" / "lora-multi"
+sharded_adapter.mkdir(parents=True, exist_ok=True)
+(sharded_adapter / "adapter_config.json").write_text(
+    (adapter / "adapter_config.json").read_text())
+shard_a = {name: tensor for name, tensor in multi.items() if ".lora_A." in name}
+shard_b = {name: tensor for name, tensor in multi.items() if ".lora_B." in name}
+save_file(shard_a, str(sharded_adapter / "adapter_model-00001-of-00002.safetensors"))
+save_file(shard_b, str(sharded_adapter / "adapter_model-00002-of-00002.safetensors"))
+(sharded_adapter / "adapter_model.safetensors.index.json").write_text(json.dumps({
+    "metadata": {"total_size": sum(t.numel() * t.element_size() for t in multi.values())},
+    "weight_map": {
+        **{name: "adapter_model-00001-of-00002.safetensors" for name in shard_a},
+        **{name: "adapter_model-00002-of-00002.safetensors" for name in shard_b},
+    },
+}))
 for output_type in ("f32", "f16", "bf16", "q8_0"):
     subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                     str(adapter), "--base", str(base),
