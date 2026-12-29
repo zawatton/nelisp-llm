@@ -759,7 +759,15 @@ test-gguf-lora-f32-nelisp: test/gguf-lora-f32-generate.py
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-lora-f32-generate.py /tmp/gguf-lora-cases
 	GGUF_LORA_CASE_DIR=/tmp/gguf-lora-cases $(NELISP) -L lisp -L tools --load test/gguf-lora-f32-test.el
 
+test-gguf-lora-f8: test/gguf-lora-f8-generate.py tools/gguf.elc
+	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-lora-f8-generate.py /tmp/gguf-lora-f8-cases
+	GGUF_LORA_F8_CASE_DIR=/tmp/gguf-lora-f8-cases $(EMACS) -Q --batch -L lisp -L tools -l test/gguf-lora-f8-test.el
+
+test-gguf-lora-f8-nelisp: test/gguf-lora-f8-generate.py
+	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-lora-f8-generate.py /tmp/gguf-lora-f8-cases
+	GGUF_LORA_F8_CASE_DIR=/tmp/gguf-lora-f8-cases $(NELISP) -L lisp -L tools --load test/gguf-lora-f8-test.el
+
 test-gguf-invalid-tensor: lisp/nl-llm-gguf.elc
 	python3 test/gguf-invalid-tensor-test.py
 
-.PHONY: test-gguf-dump test-gguf-safetensors test-gguf-new-metadata test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-hf-metadata test-gguf-hf-metadata-nelisp test-gguf-lora-f32 test-gguf-lora-f32-nelisp
+.PHONY: test-gguf-dump test-gguf-safetensors test-gguf-new-metadata test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-hf-metadata test-gguf-hf-metadata-nelisp test-gguf-lora-f32 test-gguf-lora-f32-nelisp test-gguf-lora-f8 test-gguf-lora-f8-nelisp

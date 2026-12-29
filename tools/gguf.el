@@ -1338,10 +1338,43 @@ config families with a SentencePiece tokenizer.model."
         (if (>= bf-exponent 255) (logior sign #x7f80)
           (logior sign (ash bf-exponent 7) bf-fraction)))))))
 
+(defun nl-llm-gguf-cli--float8-bits-to-f32 (bits exponent-bits fraction-bits bias finite-only)
+  "Decode 8-bit float BITS to binary32 value.
+EXPONENT-BITS and FRACTION-BITS select the encoding; FINITE-ONLY marks
+the e4m3fn encoding used by safetensors F8_E4M3."
+  (let* ((sign (if (/= 0 (logand bits #x80)) -1.0 1.0))
+         (fraction-mask (1- (ash 1 fraction-bits)))
+         (fraction (logand bits fraction-mask))
+         (exponent-mask (1- (ash 1 exponent-bits)))
+         (exponent (logand (ash bits (- fraction-bits)) exponent-mask)))
+    (cond
+     ((= exponent 0) (* sign fraction (expt 2 (- 1 bias fraction-bits))))
+     ((and (= exponent exponent-mask) (not finite-only))
+      (if (= fraction 0) (* sign 1.0e+INF) 0.0e+NaN))
+     ((and finite-only (= exponent exponent-mask) (= fraction fraction-mask)) 0.0e+NaN)
+     (t (* sign (+ 1.0 (/ fraction (float (ash 1 fraction-bits))))
+           (expt 2 (- exponent bias)))))))
+
+(defun nl-llm-gguf-cli--float8-bits-to-f32-bits (bits exponent-bits fraction-bits bias finite-only)
+  "Decode Float8 BITS to exact IEEE binary32 bits, retaining NaN payloads."
+  (let* ((fraction-mask (1- (ash 1 fraction-bits)))
+         (fraction (logand bits fraction-mask))
+         (exponent-mask (1- (ash 1 exponent-bits)))
+         (exponent (logand (ash bits (- fraction-bits)) exponent-mask))
+         (sign (if (/= 0 (logand bits #x80)) #x80000000 0)))
+    (if (and (= exponent exponent-mask)
+             (if finite-only (= fraction fraction-mask) (/= fraction 0)))
+        (logior sign #x7f800000 #x400000
+                (ash fraction (- 23 fraction-bits)))
+      (nl-llm-gguf-write--float-bits
+       (nl-llm-gguf-cli--float8-bits-to-f32
+        bits exponent-bits fraction-bits bias finite-only) 32))))
+
 (defun nl-llm-gguf-cli--convert-lora-float-data (data source-type output-type)
   "Convert raw DATA from SOURCE-TYPE to OUTPUT-TYPE without float tolerance."
   (if (eq source-type output-type) data
-    (let ((source-bytes (cond ((eq source-type 'f32) 4)
+    (let ((source-bytes (cond ((memq source-type '(f8_e4m3 f8_e5m2)) 1)
+                              ((eq source-type 'f32) 4)
                               ((eq source-type 'f64) 8) (t 2)))
           (output-bytes (if (eq output-type 'f32) 4 2))
           (offset 0) (pieces nil))
@@ -1354,12 +1387,19 @@ config families with a SentencePiece tokenizer.model."
                                         (ash (aref data (+ offset 2)) 16)
                                         (ash (aref data (+ offset 3)) 24))
                               (if (= source-bytes 8) 0
-                                (logior (aref data offset) (ash (aref data (+ offset 1)) 8)))))
+                                (if (= source-bytes 1) (aref data offset)
+                                  (logior (aref data offset) (ash (aref data (+ offset 1)) 8))))))
                (float-bits (cond ((eq source-type 'f64)
                                   (nl-llm-gguf-write--float-bits source-value 32))
                                  ((eq source-type 'f32) source-bits)
                                  ((eq source-type 'f16)
                                   (nl-llm-gguf-cli--float16-bits-to-f32 source-bits))
+                                 ((eq source-type 'f8_e4m3)
+                                  (nl-llm-gguf-cli--float8-bits-to-f32-bits
+                                   source-bits 4 3 7 t))
+                                 ((eq source-type 'f8_e5m2)
+                                  (nl-llm-gguf-cli--float8-bits-to-f32-bits
+                                   source-bits 5 2 15 nil))
                                  ((eq source-type 'bf16) (ash source-bits 16))))
                (converted (cond ((and (eq source-type 'f64) (eq output-type 'f16))
                                  (nl-llm-gguf-cli--float64-to-f16 source-value))
@@ -1810,8 +1850,9 @@ supplies model config."
              (shape (plist-get source :shape)))
         (unless (or embedding norm-match output-match projection-match)
           (error "gguf-lora: unsupported adapter tensor name %s" name))
-        (unless (member (plist-get source :dtype) '("F32" "F16" "BF16" "F64"))
-          (error "gguf-lora: adapter tensors must be F32, F16, BF16, or F64"))
+        (unless (member (plist-get source :dtype)
+                        '("F32" "F16" "BF16" "F64" "F8_E4M3" "F8_E5M2"))
+          (error "gguf-lora: adapter tensors have an unsupported floating-point dtype"))
         (unless (= (length shape) (if norm-match 1 2))
           (error "gguf-lora: adapter tensor has an invalid rank"))
         (let* ((source-type (intern (downcase (plist-get source :dtype))))
