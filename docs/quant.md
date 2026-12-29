@@ -114,6 +114,11 @@ that adapter.
   then fails at seed 657520, block 3, byte 48 (got 33, expected 32) in packed
   quantized values. The test also prints the first eight block bytes on mismatch.
   This test is in `test/quant-encode-reference.py` under the `iq4_xs` type entry.
+- Q5_K importance-matrix encoding and C reference support are ported. Its
+  shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
+  five weight patterns. It currently fails at seed 7851, one block, uniform
+  values, unit weights, byte 0 (got 62, expected 67), in the half-precision
+  superblock scale. The test is `test/quant-q5-imatrix-reference.py`.
 - Q4_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. It currently fails at seed 7851, one block, uniform
