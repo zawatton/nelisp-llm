@@ -61,6 +61,21 @@
                             "top_k;top-k;topk;typ_p;typ-p;typp;typ;temperature;temp")
                            '("top-k" "top-k" "top-k" "typical" "typical" "typical"
                              "typical" "temp-ext" "temp-ext")))
+(let* ((sampler (nl-llm-sampler-make
+                 '(:samplers "typ-p" :typ-p 0.4 :temp 0.2
+                   :dynatemp-range 0.1 :dynatemp-exponent 1.5
+                   :penalty-last-n 3 :penalty-repeat 1.2
+                   :penalty-freq 0.3 :penalty-present 0.4)))
+       (params (nl-llm-sampler-params sampler)))
+  (sampler-test-check "b13726 common sampling parameter aliases"
+                      (and (= (plist-get params :typical-p) 0.4)
+                           (= (plist-get params :temperature) 0.2)
+                           (= (plist-get params :dynamic-temperature-range) 0.1)
+                           (= (plist-get params :dynamic-temperature-exponent) 1.5)
+                           (= (plist-get params :repeat-last-n) 3)
+                           (= (plist-get params :repeat-penalty) 1.2)
+                           (= (plist-get params :frequency-penalty) 0.3)
+                           (= (plist-get params :presence-penalty) 0.4))))
 
 (let ((s (nl-llm-sampler-make '(:samplers "top-k; temp; greedy" :top-k 2 :seed 13))))
   (sampler-test-check "all-zero logits remain finite"

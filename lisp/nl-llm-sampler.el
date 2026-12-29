@@ -69,7 +69,19 @@
   (let* ((p (copy-sequence nl-llm-sampler--defaults))
          (tail plist))
     (while tail
-      (setq p (plist-put p (pop tail) (pop tail))))
+      (let* ((key (pop tail))
+             (value (pop tail))
+             (canonical (or (cdr (assq key
+                                       '((:typ-p . :typical-p)
+                                         (:temp . :temperature)
+                                         (:dynatemp-range . :dynamic-temperature-range)
+                                         (:dynatemp-exponent . :dynamic-temperature-exponent)
+                                         (:penalty-last-n . :repeat-last-n)
+                                         (:penalty-repeat . :repeat-penalty)
+                                         (:penalty-freq . :frequency-penalty)
+                                         (:penalty-present . :presence-penalty))))
+                            key)))
+        (setq p (plist-put p canonical value))))
     (setq p (plist-put p :adaptive-decay
                        (max 0.0 (min 0.99 (plist-get p :adaptive-decay)))))
     (when (> (plist-get p :dry-multiplier) 0.0)

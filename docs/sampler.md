@@ -3,6 +3,9 @@
 `lisp/nl-llm-sampler.el` accepts float vectors and little-endian f32 bytes.
 Parameters are a plist using llama.cpp names as keywords. `:samplers` accepts
 name lists and delimited names; `:sampling-seq` accepts compact aliases.
+The constructor accepts both descriptive keys and b13726 common-field keys:
+`:typ-p`, `:temp`, `:dynatemp-range`, `:dynatemp-exponent`, `:penalty-last-n`,
+`:penalty-repeat`, `:penalty-freq`, and `:penalty-present`.
 `:grammar-mask` is a predicate of candidate token ids.
 The grammar hook has direct tests proving it removes a higher-logit disallowed
 candidate from both greedy selection and `nl-llm-sampler-probs`.
