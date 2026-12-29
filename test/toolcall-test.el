@@ -531,7 +531,12 @@
            :additionalProperties t)))
       (nl-llm-toolcall-test-check "empty schema properties still reject extra keys"
         (not (nl-llm-toolcall--schema-valid-p
-              '(:other 1) '(:type "object" :properties nil)))))
+              '(:other 1) '(:type "object" :properties nil))))
+      (nl-llm-toolcall-test-check "schema validates array items and length bounds"
+        (and (nl-llm-toolcall--schema-valid-p
+              '("a" "b") '(:type "array" :items (:type "string") :minItems 2 :maxItems 3))
+             (not (nl-llm-toolcall--schema-valid-p
+                   '("a" 2) '(:type "array" :items (:type "string")))))))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
            (result (nl-llm-toolcall-parse
@@ -1408,6 +1413,11 @@
               "<|tool_call>call:shape{edits:[],path:<|\"|>f.c<|\"|>,other:true}<tool_call|>")
              (bad (nl-llm-toolcall-parse gemma bad-input nil)))
         (nl-llm-toolcall-test-check "Gemma 4 schema rejects undeclared nested-call property"
+          (null (plist-get bad :tool-calls))))
+      (let* ((bad-input
+              "<|tool_call>call:shape{edits:[{oldText:<|\"|>a<|\"|>}],path:<|\"|>f.c<|\"|>}<tool_call|>")
+             (bad (nl-llm-toolcall-parse gemma bad-input nil)))
+        (nl-llm-toolcall-test-check "Gemma 4 schema validates nested array items"
           (null (plist-get bad :tool-calls)))))
     (let* ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
            (stream "<|channel>thoughtReason<|tool_call>call:get_time{nested:{x:[1,true,null]}, city:<|\"|>Paris<|\"|>}<tool_call|>")
