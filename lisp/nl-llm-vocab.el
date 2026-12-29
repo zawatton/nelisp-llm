@@ -1093,8 +1093,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
     (when (< start n) (push (substring text start n) out))
     (nreverse out)))
 
-(defun nl-llm-vocab--tekken-chunks (text &optional num3)
-  "Split TEXT with b13726's Tekken regex; NUM3 uses right-aligned triples."
+(defun nl-llm-vocab--tekken-chunks (text &optional num3 o200k)
+  "Split TEXT with Tekken rules; NUM3 is right-aligned, O200K adds contractions."
   (let ((i 0) (n (length text)) out)
     (cl-labels ((letter (c) (nl-llm-unicode-letter-p c))
                 (mark (c) (nl-llm-unicode-mark-p c))
@@ -1125,6 +1125,16 @@ When VIKING is non-nil, apply its final single-digit callback too."
                   (setq j (1+ j)))
                 (setq end j))
             (when (> upper-end prefix-end) (setq end upper-end)))
+          (when (and end o200k (< end n) (= (aref text end) ?'))
+            (let ((tail (substring text end (min n (+ end 4)))) suffix)
+              (dolist (candidate '("re" "ve" "ll" "s" "t" "m" "d"))
+                (when (and (null suffix) (<= (1+ (length candidate))
+                                              (length tail))
+                           (equal candidate
+                                  (downcase (substring tail 1
+                                                       (1+ (length candidate))))))
+                  (setq suffix candidate)))
+              (when suffix (setq end (+ end 1 (length suffix))))))
           (cond
            (end (setq i end) (push (substring text start i) out))
            ((nl-llm-unicode-digit-p c)
@@ -1135,11 +1145,16 @@ When VIKING is non-nil, apply its final single-digit callback too."
               (if num3
                 (let ((first (mod (- run-end start) 3)))
                   (when (= first 0) (setq first (min 3 (- run-end start))))
-                  (push (substring text start (+ start first)) out)
-                  (setq start (+ start first))
-                  (while (< start run-end)
-                    (push (substring text start (+ start 3)) out)
-                    (setq start (+ start 3))))
+                  (if o200k
+                      (while (< start run-end)
+                        (let ((end (min run-end (+ start 3))))
+                          (push (substring text start end) out)
+                          (setq start end)))
+                    (push (substring text start (+ start first)) out)
+                    (setq start (+ start first))
+                    (while (< start run-end)
+                      (push (substring text start (+ start 3)) out)
+                      (setq start (+ start 3)))))
                 (while (< i run-end)
                   (push (substring text i (1+ i)) out)
                   (setq i (1+ i))))
@@ -1660,6 +1675,10 @@ When VIKING is non-nil, apply its final single-digit callback too."
                (nl-llm-vocab--tekken-chunks text))
               ((equal (nl-llm-vocab-pre v) "tekken-num3")
                (nl-llm-vocab--tekken-chunks text t))
+              ((member (nl-llm-vocab-pre v)
+                       '("gpt-4o" "llama4" "kanana2" "talkie" "inkling2"
+                         "minimax-m2" "granite-embed-multi-97m"))
+               (nl-llm-vocab--tekken-chunks text t t))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
