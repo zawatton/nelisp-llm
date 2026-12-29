@@ -52,10 +52,13 @@ def make_cases(seed):
             cases.append({"kind": kind, "numbers": [rng.randint(-50, 50)
                                                        for _ in range(rng.randint(0, 9))]})
         elif kind == "mapping":
-            keys = rng.sample(["a", "b", "c", "x", "z"], rng.randint(1, 4))
+            keys = rng.sample(["a", "b", "c", "x", "z", "A", "B"],
+                              rng.randint(1, 4))
             cases.append({"kind": kind,
-                          "data": {key: rng.choice([rng.randint(-9, 9), rng.choice(NAMES)])
-                                   for key in keys}})
+                          "data": {key: rng.choice(NAMES) for key in keys},
+                          "reverse": rng.choice([True, False]),
+                          "case_sensitive": rng.choice([True, False]),
+                          "by": rng.choice(["key", "value"])})
         elif kind == "records":
             rows = [{"name": rng.choice(NAMES), "active": rng.choice([True, False]),
                      "rank": rng.randint(-30, 30)}
