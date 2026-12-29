@@ -323,6 +323,18 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                 "--outfile", str(root / "reference-phi2-bin-compressed-f32.gguf"),
                 "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
                stderr=subprocess.DEVNULL)
+legacy_bin_adapter = root / "lora-phi2-bin-legacy"
+legacy_bin_adapter.mkdir(exist_ok=True)
+(legacy_bin_adapter / "adapter_config.json").write_text(
+    (root / "lora-phi2-q" / "adapter_config.json").read_text())
+torch.save(torch.load(bin_adapter / "adapter_model.bin", weights_only=True),
+           legacy_bin_adapter / "adapter_model.bin",
+           _use_new_zipfile_serialization=False)
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                str(legacy_bin_adapter), "--base", str(phi2_base),
+                "--outfile", str(root / "reference-phi2-bin-legacy-f32.gguf"),
+                "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
+               stderr=subprocess.DEVNULL)
 for source_name, source_dtype in (("f16", torch.float16),
                                   ("bf16", torch.bfloat16),
                                   ("f64", torch.float64)):
@@ -331,15 +343,22 @@ for source_name, source_dtype in (("f16", torch.float16),
     (typed_adapter / "adapter_config.json").write_text(
         (root / "lora-phi2-q" / "adapter_config.json").read_text())
     torch.manual_seed(91742 + len(source_name))
-    torch.save({
+    typed_state = {
         "model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(3, 8, dtype=source_dtype),
         "model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(8, 3, dtype=source_dtype),
-    }, typed_adapter / "adapter_model.bin")
+    }
+    torch.save(typed_state, typed_adapter / "adapter_model.bin")
     subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                     str(typed_adapter), "--base", str(phi2_base),
                     "--outfile", str(root / f"reference-phi2-bin-{source_name}-f32.gguf"),
                     "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
+    legacy_typed_adapter = root / f"lora-phi2-bin-{source_name}-legacy"
+    legacy_typed_adapter.mkdir(exist_ok=True)
+    (legacy_typed_adapter / "adapter_config.json").write_text(
+        (root / "lora-phi2-q" / "adapter_config.json").read_text())
+    torch.save(typed_state, legacy_typed_adapter / "adapter_model.bin",
+               _use_new_zipfile_serialization=False)
 multi_bin_adapter = root / "lora-phi2-bin-multi"
 multi_bin_adapter.mkdir(exist_ok=True)
 (multi_bin_adapter / "adapter_config.json").write_text(

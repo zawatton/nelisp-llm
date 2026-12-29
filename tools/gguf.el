@@ -1091,6 +1091,112 @@ config families with a SentencePiece tokenizer.model."
         ((string-suffix-p "DoubleStorage" class) "F64")
         (t (error "gguf-lora: unsupported PyTorch storage class %s" class))))
 
+(defun nl-llm-gguf-cli--lora-bin-pickle-end (bytes start)
+  "Return the byte after a protocol-2 pickle in BYTES at START."
+  (let ((position start) (size (length bytes)) done)
+    (while (and (< position size) (not done))
+      (let ((opcode (aref bytes position)))
+        (setq position (1+ position))
+        (pcase opcode
+          (46 (setq done t))
+          (128 (setq position (1+ position)))
+          (138 (let ((n (aref bytes position))) (setq position (+ position 1 n))))
+          ((or 74 114) (setq position (+ position 4)))
+          (77 (setq position (+ position 2)))
+          ((or 75 113 104) (setq position (1+ position)))
+          (88 (setq position (+ position 4
+                                (nl-llm-gguf-cli--lora-bin-u32 bytes position))))
+          (140 (let ((n (aref bytes position))) (setq position (+ position 1 n))))
+          (143 (setq position (+ position 8)))
+          (99 (let ((line1 (string-search (string 10) bytes position)))
+                (unless line1 (error "gguf-lora: malformed legacy pickle global"))
+                (let ((line2 (string-search (string 10) bytes (1+ line1))))
+                  (unless line2 (error "gguf-lora: malformed legacy pickle global"))
+                  (setq position (1+ line2)))))
+          ((or 40 41 82 81 78 116 117 101 93 125 136 137 134) nil)
+          (_ (error "gguf-lora: unsupported legacy pickle opcode %d" opcode)))))
+    (unless done (error "gguf-lora: truncated legacy PyTorch pickle"))
+    position))
+
+(defun nl-llm-gguf-cli--lora-bin-legacy-entries (path)
+  "Return entries from a protocol-2 legacy PyTorch archive PATH."
+  (let* ((bytes (nl-llm-gguf--read path 0 (file-attribute-size (file-attributes path))))
+         (ends (list 0)) (position 0) (entries (make-hash-table :test 'equal))
+         main storage-keys descriptors)
+    (dotimes (_ 5)
+      (setq position (nl-llm-gguf-cli--lora-bin-pickle-end bytes position))
+      (push position ends))
+    (setq ends (nreverse ends)
+          main (substring bytes (nth 3 ends) (nth 4 ends)))
+    (let ((scan (nth 4 ends)) (end (nth 5 ends)))
+      (while (< scan end)
+        (if (= (aref bytes scan) 88)
+            (let* ((length (nl-llm-gguf-cli--lora-bin-u32 bytes (1+ scan)))
+                   (finish (+ scan 5 length)))
+              (when (> finish end) (error "gguf-lora: malformed legacy storage list"))
+              (push (decode-coding-string (substring bytes (+ scan 5) finish) 'utf-8 t)
+                    storage-keys)
+              (setq scan finish))
+          (setq scan (1+ scan))))
+      (setq storage-keys (nreverse storage-keys)))
+    (let ((scan 0) storage-class storage-id storage-count after-cpu)
+      (while (< scan (length main))
+        (let ((opcode (aref main scan)))
+          (pcase opcode
+            (99
+             (let* ((line1 (string-search (string 10) main (1+ scan)))
+                    (line2 (and line1 (string-search (string 10) main (1+ line1)))))
+               (when line2
+                 (let ((global (concat (substring main (1+ scan) line1) " "
+                                       (substring main (1+ line1) line2))))
+                   (when (string-match "\\`torch \\(.*\\)Storage\\'" global)
+                     (setq storage-class (concat (match-string 1 global) "Storage"))))
+                 (setq scan (1+ line2)))))
+            (88
+             (let* ((length (nl-llm-gguf-cli--lora-bin-u32 main (1+ scan)))
+                    (finish (+ scan 5 length))
+                    (value (decode-coding-string
+                            (substring main (+ scan 5) finish) 'utf-8 t)))
+               (when (string-match-p "\\`[0-9]+\\'" value) (setq storage-id value))
+               (when (equal value "cpu") (setq after-cpu t))
+               (setq scan finish)))
+            ((or 75 77 74)
+             (let ((integer (nl-llm-gguf-cli--lora-bin-int main scan)))
+               (when (and storage-id after-cpu (null storage-count))
+                 (setq storage-count (car integer)))
+               (setq scan (cdr integer))))
+            (81
+             (when (and storage-id storage-class storage-count)
+               (push (cons storage-id (cons storage-class storage-count)) descriptors))
+             (setq storage-id nil storage-count nil after-cpu nil
+                   scan (1+ scan)))
+            (104
+             (when storage-id (setq after-cpu t))
+             (setq scan (+ scan 2)))
+            ((or 128 113 138 114 140 143 40 41 82 78 116 117 101 93 125 136 137 134)
+             (setq scan (1+ scan)))
+            (_ (setq scan (1+ scan)))))))
+    (setq descriptors (nreverse descriptors))
+    (let ((data-position (nth 5 ends)))
+      (dolist (key storage-keys)
+        (let* ((descriptor (cdr (assoc key descriptors)))
+               (dtype (and descriptor
+                           (nl-llm-gguf-cli--lora-bin-dtype (car descriptor))))
+               (bytes-per-element (and dtype
+                                       (cond ((member dtype '("F16" "BF16")) 2)
+                                             ((equal dtype "F64") 8) (t 4))))
+               (length (and descriptor (* (cdr descriptor) bytes-per-element)))
+               (stored-count (and (<= (+ data-position 8) (length bytes))
+                                  (nl-llm-gguf-cli--lora-bin-u32 bytes data-position))))
+          (unless (and descriptor length (= stored-count (cdr descriptor))
+                       (<= (+ data-position 8 length) (length bytes)))
+            (error "gguf-lora: malformed legacy PyTorch storage %s" key))
+          (puthash (concat "data/" key)
+                   (substring bytes (+ data-position 8) (+ data-position 8 length)) entries)
+          (setq data-position (+ data-position 8 length)))))
+    (puthash "data.pkl" main entries)
+    entries))
+
 (defun nl-llm-gguf-cli--lora-bin-zip (path)
   "Return entries from stored ZIP archive PATH as an equal hash table."
   (let* ((size (file-attribute-size (file-attributes path)))
@@ -1147,8 +1253,13 @@ config families with a SentencePiece tokenizer.model."
     entries))
 
 (defun nl-llm-gguf-cli--lora-bin-open (path)
-  "Read standard stored-ZIP PyTorch adapter archive PATH."
-  (let* ((entries (nl-llm-gguf-cli--lora-bin-zip path))
+  "Read stored/deflated ZIP and protocol-2 legacy PyTorch adapter archives."
+  (let* ((size (file-attribute-size (file-attributes path)))
+         (zip-p (and (>= size 2)
+                     (equal (nl-llm-gguf--read path 0 2) "PK")))
+         (entries (if zip-p
+                      (nl-llm-gguf-cli--lora-bin-zip path)
+                    (nl-llm-gguf-cli--lora-bin-legacy-entries path)))
          (pickle nil) (prefix nil) (position 0)
          (tensors (make-hash-table :test 'equal)) (tensor-order nil) storage-class)
     (maphash (lambda (name data)

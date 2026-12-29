@@ -93,12 +93,11 @@ Remaining unfinished scope: tokenizer.json/BPE paths (including Qwen2/Qwen3),
 broader Llama/Mistral/Gemma tokenizer variants, other LoRA/PEFT tensor names
 and dtypes. The generated random tokenizer.json has an unrecognized pre-tokenizer
 hash and b13726 raises `NotImplementedError`; it has no expected GGUF metadata.
-The `.bin` reader handles standard stored and deflated PyTorch ZIP archives and
-rank-two adapter tensors. The generated `lora-phi2-bin-legacy` case uses
-`torch.save(..., _use_new_zipfile_serialization=False)`: b13726 accepts it and
-writes `reference-phi2-bin-legacy.gguf` (608 bytes), while the Lisp ZIP reader
-rejects it because the archive has no ZIP directory. Supporting this legacy
-pickle-based storage is still open.
+The `.bin` reader handles stored and deflated PyTorch ZIP archives and
+protocol-2 pre-ZIP serialization for rank-two adapter tensors. Legacy F32
+conversion matches b13726 byte for byte on Emacs and NeLisp. Legacy F16, BF16,
+and F64 tensor records match the equivalent ZIP records; those ZIP conversion
+outputs are compared byte for byte with b13726.
 The reference rejects `lora_A.default.weight` as an unexpected tensor name. The
 b13726 llama2c command writes GGML and has no GGUF parity target.
 That converter cannot be ported as a GGUF output while matching this tag.
@@ -162,7 +161,7 @@ rounds binary32 to binary16 using round-to-nearest-even. `make test-gguf-lora-f3
 and `make test-gguf-lora-f32-nelisp` generate random adapters at ranks 1, 2, 3,
 4, 5, 7, and 8 and compare all metadata fields, all 562 tensor byte strings,
 and whole output files byte for byte with `convert_lora_to_gguf.py`. Both
-targets pass. Direct `alora_invocation_tokens` metadata matches b13726 byte for byte. Stored- and deflated-ZIP PyTorch `adapter_model.bin` adapters with F32, F16, BF16, and F64 rank-2 tensors, embeddings, strided tensors, and nonalphabetical multi-tensor order also match. Other adapter architectures and PEFT variants remain unimplemented. Llama, Mistral, Qwen2, Qwen3, and Gemma cover q/k/v/o/gate/up/down; Phi-2 q/k/v/o/fc1/fc2 and Phi-3 q/k/v/o/up/down are tested separately. The b13726 converter rejects Phi-3 `gate_proj` with `Can not map tensor`; other adapter architectures and PEFT variants remain unimplemented. The Q8_0
+targets pass. Direct `alora_invocation_tokens` metadata matches b13726 byte for byte. Stored- and deflated-ZIP and protocol-2 legacy PyTorch `adapter_model.bin` adapters with F32, F16, BF16, and F64 rank-2 tensors match; ZIP archives also cover embeddings, strided tensors, and nonalphabetical multi-tensor order. Other adapter architectures and PEFT variants remain unimplemented. Llama, Mistral, Qwen2, Qwen3, and Gemma cover q/k/v/o/gate/up/down; Phi-2 q/k/v/o/fc1/fc2 and Phi-3 q/k/v/o/up/down are tested separately. The b13726 converter rejects Phi-3 `gate_proj` with `Can not map tensor`; other adapter architectures and PEFT variants remain unimplemented. The Q8_0
 cases exercise widths 16 (reference F16 fallback) and 64 (two Q8_0 blocks).
 F64 inputs are checked against all four output types with direct binary16 and
 bfloat16 rounding. Token embedding A is transposed per the reference; its pair
