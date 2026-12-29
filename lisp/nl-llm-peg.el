@@ -32,10 +32,11 @@
             (push (cons item tail) result))))
       result)))
 (defun nl-llm-peg-permute (&rest parsers)
-  "Match every PARSER exactly once, in any order."
-  (apply #'nl-llm-peg-choice
-         (mapcar (lambda (order) (apply #'nl-llm-peg-sequence order))
-                 (nl-llm-peg--permutations parsers))))
+  "Match PARSERS in any order, expanding at most six fields like the reference."
+  (if (> (length parsers) 6) (apply #'nl-llm-peg-sequence parsers)
+    (apply #'nl-llm-peg-choice
+           (mapcar (lambda (order) (apply #'nl-llm-peg-sequence order))
+                   (nl-llm-peg--permutations parsers)))))
 (defun nl-llm-peg-repeat (parser min max) "Match PARSER from MIN through MAX times; nil MAX is unbounded." (nl-llm-peg--parser 'repeat (list parser min max)))
 (defun nl-llm-peg-one-or-more (parser) "Match PARSER at least once." (nl-llm-peg-repeat parser 1 nil))
 (defun nl-llm-peg-zero-or-more (parser) "Match PARSER zero or more times." (nl-llm-peg-repeat parser 0 nil))
@@ -114,15 +115,11 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                        (setq state 'need-more stopped t))))))
            (nl-llm-peg--result state pos (if failed pos cursor) nodes (eq state 'need-more))))
         ('choice
-         (let ((rest args) (best nil) (answer nil))
+         (let ((rest args) (answer nil))
            (while (and rest (null answer))
              (let ((r (nl-llm-peg--run (pop rest) text pos partial (1+ depth))))
-               (if (eq (plist-get r :status) 'success) (setq answer r)
-                 (when (and (eq (plist-get r :status) 'need-more)
-                            (or (null best)
-                                (> (plist-get r :end) (plist-get best :end))))
-                   (setq best r)))))
-           (or answer best (nl-llm-peg--result 'fail pos pos))))
+               (unless (eq (plist-get r :status) 'fail) (setq answer r))))
+           (or answer (nl-llm-peg--result 'fail pos pos))))
         ('repeat
          (let* ((child (nth 0 args)) (minimum (nth 1 args)) (maximum (nth 2 args))
                 (cursor pos) (count 0) (nodes nil) (pending nil) stop)

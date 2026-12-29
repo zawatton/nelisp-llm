@@ -32,6 +32,12 @@
       (eq 'need-more (plist-get (nl-llm-peg-parse literal "ab" t) :status)))
     (nl-llm-toolcall-test-check "PEG literal partial mismatch"
       (eq 'fail (plist-get (nl-llm-peg-parse literal "ax" t) :status)))
+    (nl-llm-toolcall-test-check "PEG choice preserves first pending branch"
+      (eq 'need-more (plist-get
+                      (nl-llm-peg-parse
+                       (nl-llm-peg-choice (nl-llm-peg-literal "abcd")
+                                          (nl-llm-peg-literal "ab")) "ab" t)
+                      :status)))
     (nl-llm-toolcall-test-check "PEG sequence"
       (= 3 (plist-get (nl-llm-peg-parse seq "abc") :end)))
     (nl-llm-toolcall-test-check "PEG tagged node"
