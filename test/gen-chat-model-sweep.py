@@ -79,6 +79,8 @@ def elisp(value):
     if isinstance(value, list):
         return "[" + " ".join(elisp(item) for item in value) + "]"
     if isinstance(value, dict):
+        if not value:
+            return "#s(hash-table test equal)"
         return "(" + " ".join(f"({elisp(key)} . {elisp(item)})"
                               for key, item in value.items()) + ")"
     return repr(value)

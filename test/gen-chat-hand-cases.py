@@ -145,6 +145,7 @@ CASES = [
      "{{ data|tojson(ensure_ascii=true, indent=1, "
      "separators=[',', ': '], sort_keys=true) }}",
      {"data": {"z": [1, "😀"], "a": {"é": False, "x": None}}}),
+    ("tojson empty object", "{{ data|tojson }}", {"data": {}}),
 ]
 
 
@@ -162,6 +163,8 @@ def elisp(value):
     if isinstance(value, list):
         return "[" + " ".join(elisp(item) for item in value) + "]"
     if isinstance(value, dict):
+        if not value:
+            return "#s(hash-table test equal)"
         return "(" + " ".join(
             "(" + elisp(key) + " . " + elisp(item) + ")"
             for key, item in value.items()) + ")"
