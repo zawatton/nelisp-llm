@@ -30,7 +30,7 @@ both runs had zero mismatches. Run it with `python3 test/random-cli-options.py
 --runner /path/to/emacs` or the corresponding NeLisp executable.
 
 Option and environment names use generated hash indexes. On this 351-spelling
-table, 1,000 parser cases took 50 ms on Emacs and 1.22 s on NeLisp; the 1,000
+table, 1,000 parser cases took 49 ms on Emacs and 1.38 s on NeLisp; the 1,000
 reference process invocations took about 4 s on this runner. The parser timings
 include system config checks and cover only the implemented argument slice.
 Reference default descriptions are retained as `:default-text` metadata; they
@@ -48,8 +48,8 @@ from advertised environment variables seed the plist, with command-line values
 taking precedence. Numeric validation supports integer `N`, float `F`/`P`, the
 `<0|1>` and numeric-range hints, and the reference `--moe-cache-cpu-share`
 interval. Boolean environment values use the reference spellings `0`, `1`,
-`true`, `false`, `on`, and `off`; other enum/string validation and per-option
-constraints remain unimplemented. The reference accepts
+`true`, `false`, `on`, `off`, `enabled`, and `disabled`; other enum/string
+validation and per-option constraints remain unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
 for that hint.

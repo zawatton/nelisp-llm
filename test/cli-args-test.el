@@ -181,13 +181,19 @@
                             (setenv "LLAMA_ARG_THREADS" nil)
                             (setenv "LLAMA_ARG_CTX_SIZE" "64")
                             (setenv "LLAMA_ARG_PERF" "0")
-                            (let ((defaults (nl-llm-args-parse nil))
-                                  (overridden (nl-llm-args-parse
-                                               '("--ctx-size" "9"))))
-                              (and (= (plist-get defaults :n_ctx) 64)
-                                   (plist-member defaults :perf)
-                                   (null (plist-get defaults :perf))
-                                   (= (plist-get overridden :n_ctx) 9)))))
+                            (let ((defaults (nl-llm-args-parse nil)))
+                              (setenv "LLAMA_ARG_PERF" "enabled")
+                              (let ((enabled (nl-llm-args-parse nil)))
+                                (setenv "LLAMA_ARG_PERF" "disabled")
+                                (let ((disabled (nl-llm-args-parse nil))
+                                      (overridden (nl-llm-args-parse
+                                                   '("--ctx-size" "9"))))
+                                  (and (= (plist-get defaults :n_ctx) 64)
+                                       (plist-member defaults :perf)
+                                       (null (plist-get defaults :perf))
+                                       (eq (plist-get enabled :perf) t)
+                                       (null (plist-get disabled :perf))
+                                       (= (plist-get overridden :n_ctx) 9)))))))
   (nl-llm-cli-test--check "invalid boolean environment is rejected"
                           (let ((process-environment
                                  (copy-sequence process-environment)))
