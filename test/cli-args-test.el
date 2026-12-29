@@ -433,6 +433,25 @@
                                    (progn (nl-llm-args-parse '("--threads" "nope")) nil)
                                  (user-error t)))))
 
+(let ((reference-count
+       (with-temp-buffer
+         (insert-file-contents
+          (expand-file-name "fixtures/thread-hardware-concurrency.txt"
+                            (file-name-directory (or load-file-name buffer-file-name))))
+         (string-to-number (string-trim (buffer-string))))))
+  (nl-llm-cli-test--check
+   "thread postprocessing matches hardware_concurrency"
+   (and (= (nl-llm-args--hardware-concurrency) reference-count)
+        (equal (nl-llm-args-parse
+                '("--threads" "0" "--threads-batch" "-2"
+                  "--spec-draft-threads" "-1"
+                  "--spec-draft-threads-batch" "3"))
+               (list :n_threads reference-count :n_threads_batch reference-count
+                     :spec_draft_threads reference-count
+                     :spec_draft_threads_batch 3))
+        (let ((process-environment (copy-sequence process-environment)))
+          (setenv "LLAMA_ARG_THREADS" "0")
+          (equal (nl-llm-args-parse nil) (list :n_threads reference-count))))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=31 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=32 failures=%d\n" nl-llm-cli-test--failures))
