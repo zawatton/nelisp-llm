@@ -341,21 +341,24 @@ Small finite requests still finish promptly, and disconnected requests cancel
 the fake job. A manual `/v1/messages` request with the default 4096-token
 budget timed out against both b13726 and the NeLisp server after two seconds,
 with both processes remaining available. The invalid 100-request seed-930 run
-was discarded. Five valid 1,000-request NeLisp runs on seeds 931–935 completed:
-seed 932 had zero differences; seeds 931, 933, and 934 each had one valid
-generation request where b13726 returned 200 and the fake backend timed out.
-The failing requests were respectively `/v1/completions` with
-`{"prompt":"hello","stop":null,"parallel_tool_calls":"1"}`, streamed
-`/v1/chat/completions`, and `/v1/completions` with an empty prompt. Seed 935
-had one validation precedence difference: b13726 reports unknown
-`reasoning_format` before the invalid `echo` type. That ordering is now ported
-from the reference schema and has a regression test, but the five runs have not
-been repeated after that fix. The remaining generation differences depend on
-whether the real model reaches its context limit or emits EOS before the
-harness's six-second timeout; the deterministic fake backend cannot infer that
-runtime outcome from request validation alone. The current workspace has no
-Emacs executable, so `make test-server` and strict Emacs byte compilation could
-not be rerun here.
+was discarded. Five valid 1,000-request NeLisp runs on seeds 931–935 completed
+before the latest fixes: seed 932 had zero differences; seeds 931, 933, and 934
+each had one valid generation request where b13726 returned 200 and the fake
+backend timed out. Seed 934's request had an empty prompt; empty prompts now
+complete immediately, and the exact request returns 200 on both runtimes. Seed
+935 had one validation precedence difference: b13726 reports unknown
+`reasoning_format` before an invalid `echo` type. That schema order is now
+ported and covered by a regression test.
+
+The remaining seed 931 completion and seed 933 streamed chat outcomes vary with
+reference generation and queue timing. Repeating the seed 931 completion input
+against b13726 produced three timeouts after the earlier run had returned 200.
+The same streamed chat input returned 200 in three runs, taking 39.35, 25.74,
+and 4.55 seconds. A deterministic fake backend cannot match a model's variable
+EOS/context completion time across runs from request validation alone. The five
+1,000-request seeds have not been repeated after the empty-prompt and schema
+fixes. Emacs and NeLisp each pass all 135 server tests, and strict Emacs
+byte-compilation passes with warnings treated as errors.
 
 The `/tokenize` route now matches b13726 for absent, scalar, object, and mixed
 string/token-array content. Its fixture covers 17 input shapes, including

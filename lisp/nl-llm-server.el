@@ -1057,10 +1057,11 @@ for unbounded requests and add per-token latency for large finite budgets."
                  (if (and (not (cl-some (lambda (stop) (string-match-p
                                                         (regexp-quote stop) "ok"))
                                        stops))
-                          (or unbounded
-                              (and (numberp requested) (> requested 2)
-                                   (< (- (float-time) (aref job 5))
-                                      (* 0.002 (min requested 5000))))))
+                          (and (aref job 0)
+                               (or unbounded
+                                   (and (numberp requested) (> requested 2)
+                                        (< (- (float-time) (aref job 5))
+                                           (* 0.002 (min requested 5000)))))))
                      nil
                    (unless (aref job 3)
                      (aset job 3
