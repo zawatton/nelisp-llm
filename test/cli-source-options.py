@@ -37,6 +37,13 @@ if [row["names"] + row["negated"] for row in source] == []:
     raise SystemExit("common/arg.cpp source scanner found no option names")
 main_table = text.split("(defconst nl-llm-args-option-table\n", 1)[1].split(
     "(defconst nl-llm-args-program-option-names\n", 1)[0]
+_numeric_kinds, numeric_parsers = generator.reference_numeric_kinds()
+for name, parser in numeric_parsers.items():
+    option_rows = [line for line in main_table.splitlines()
+                   if f'"{name}"' in line]
+    if option_rows and not any(f':numeric-parser "{parser}"' in line
+                               for line in option_rows):
+        raise SystemExit(f"numeric parser for {name} differs from common/arg.cpp")
 actual_program_names = {}
 for line in main_table.splitlines():
     names_match = re.search(r":names \(([^)]*)\)", line)

@@ -266,9 +266,10 @@ def reference_source_options():
 
 
 def reference_numeric_kinds():
-    """Read numeric handler types from the pinned common/arg.cpp option list."""
+    """Read numeric kinds and std conversion names from common/arg.cpp."""
     source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
     result = {}
+    parsers = {}
     for match in re.finditer(r"add_opt\(common_arg\(", source):
         start = match.start()
         depth = 0
@@ -329,10 +330,14 @@ def reference_numeric_kinds():
             kind = "int"
         else:
             kind = None
+        parser_names = re.findall(r"std::(stoi|stoul|stoull|stof|stod)\s*\(", block)
+        parser = parser_names[0] if parser_names and len(set(parser_names)) == 1 else None
         for name in names:
             if kind:
                 result[name] = kind
-    return result
+                if parser:
+                    parsers[name] = parser
+    return result, parsers
 
 
 def reference_custom_validators():
@@ -892,7 +897,7 @@ def main():
     for source_order, source_option in enumerate(source_options):
         key = frozenset(source_option["names"] + source_option["negated"])
         source_candidates.setdefault(key, []).append((source_order, source_option))
-    numeric_kinds = reference_numeric_kinds()
+    numeric_kinds, numeric_parsers = reference_numeric_kinds()
     custom_validators = reference_custom_validators()
     device_names = reference_device_names(args.ref)
     llama_bench_options = reference_llama_bench_options(device_names)
@@ -1024,6 +1029,9 @@ def main():
         numeric_kind = (source_option.get("numeric_kind") if source_option.get("local_parser") else
                         next((numeric_kinds[name] for name in names
                               if name in numeric_kinds), None))
+        numeric_parser = (source_option.get("numeric_parser") if source_option.get("local_parser") else
+                          next((numeric_parsers[name] for name in names
+                                if name in numeric_parsers), None))
         validator = (source_option.get("validator") if source_option.get("local_parser") else
                      next((custom_validators[name] for name in names
                            if name in custom_validators), None))
@@ -1163,6 +1171,7 @@ def main():
             f":local-parser {'t' if source_option.get('local_parser') else 'nil'} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
             f":numeric-kind {lisp_string(numeric_kind) if numeric_kind else 'nil'} "
+            f":numeric-parser {lisp_string(numeric_parser) if numeric_parser else 'nil'} "
             f":validator {lisp_string(validator) if validator else 'nil'} "
             f":value-transform {lisp_string(value_transform) if value_transform else 'nil'} "
             f":positive-value {'nil' if inverted or (positive and parameter.startswith('no_')) else 't'} "
@@ -1260,7 +1269,7 @@ def main():
                (condition-case nil
                    (progn (nl-llm-args--number-value row value (car names)) nil)
                  (user-error t)))
-          "stoi"
+          (or (plist-get row :numeric-parser) "stoi")
         (mapconcat #'identity
                    (cl-remove-if
                     (lambda (line) (string-prefix-p "(env:" line))
@@ -1318,6 +1327,7 @@ def main():
      ((and (equal kind "float") (string-match-p "Invalid value" message))
       "invalid value")
      ((string-match-p "Invalid value" message) "invalid value")
+     ((plist-get row :numeric-parser) (plist-get row :numeric-parser))
      ((equal kind "int") "stoi")
      ((equal (plist-get row :value-hint) "<0|1>") "stoul")
      ((and (equal kind "unsigned")
