@@ -195,7 +195,18 @@
              (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt)))
         (list 200 (list :input_tokens (length ids)) nil)))
      ((equal path "/v1/messages") (list 200 (list :id "msg-test" :type "message" :role "assistant" :model "test-model" :content [] :stop_reason "end_turn" :usage (list :input_tokens 0 :output_tokens 0)) nil))
-     ((equal path "/infill") (list 200 (list :content "" :stop t :tokens_predicted 0 :tokens_evaluated 0) nil))
+     ((equal path "/infill")
+      (let ((infill (plist-get nl-llm-server-backend :infill)))
+        (if infill
+            (list 200 (funcall infill body) nil)
+          (list 501
+                (list :error
+                      (list :code 501
+                            :message (concat "Infill is not supported by this model: "
+                                             "prefix token is missing. "
+                                             "suffix token is missing. "
+                                             "middle token is missing. ")
+                            :type "not_supported_error")) nil))))
      ((equal path "/tokenize")
       (let* ((tokens (funcall (plist-get nl-llm-server-backend :tokenize)
                               (or (plist-get body :content) "")))

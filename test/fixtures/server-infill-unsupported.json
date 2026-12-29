@@ -1,0 +1,18 @@
+{
+  "method": "POST",
+  "path": "/infill",
+  "request": {
+    "input_prefix": "",
+    "input_suffix": "",
+    "n_predict": 0,
+    "stream": false
+  },
+  "status": 501,
+  "body": {
+    "error": {
+      "code": 501,
+      "message": "Infill is not supported by this model: prefix token is missing. suffix token is missing. middle token is missing. ",
+      "type": "not_supported_error"
+    }
+  }
+}
