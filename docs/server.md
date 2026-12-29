@@ -128,7 +128,11 @@ by `test/generate-server-messages-sse-fixture.py`; generated values and timings
 remain backend-specific. `/v1/completions` streaming now emits token chunks,
 a final usage/timings chunk, and `[DONE]`; a deterministic test checks that
 sequence. IDs, timestamps, and generation text remain backend-specific.
-Streaming for Responses and resumable streams is still open. `GET /slots`
+`/v1/responses` streaming emits the created, in-progress, item, content-part,
+text-delta, done, and completed/incomplete event sequence for simple text
+responses. A deterministic test checks the event order and usage count. Tool
+calls and resumable event replay remain open; IDs, timestamps, and timings are
+backend-specific. `GET /slots`
 matches the reference idle response for the test backend. POST slot actions
 return the exact b13726 501 error when no slot save path is
 configured. Enabled save/restore/erase, busy-state reporting, and slot queue

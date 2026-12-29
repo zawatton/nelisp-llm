@@ -160,6 +160,39 @@
                    "length"))
     (should (= (plist-get (plist-get final :usage) :completion_tokens) 2))))
 
+(ert-deftest nl-llm-server-responses-stream-emits-message-events ()
+  (let* ((backend (nl-llm-server-test-backend 1))
+         (nl-llm-server-backend
+          (plist-put backend :generate
+                     (lambda (_ids _parameters callback)
+                       (funcall callback 65 "A" nil)
+                       (funcall callback 66 "B" nil)
+                       (list :stop-reason "stop" :prompt-ms 0.0
+                             :predicted-ms 0.0))))
+         (route (nl-llm-server--route
+                 "POST" "/v1/responses"
+                 '(:input "hi" :max_output_tokens 2 :stream t) nil))
+         (frames (split-string (nth 1 route) "\n\n" t))
+         (event-names (mapcar (lambda (frame) (substring frame 7
+                                                           (string-match "\n" frame)))
+                              frames))
+         (last-frame (car (last frames)))
+         (final (json-parse-string
+                 (substring last-frame (+ 6 (string-match "data: " last-frame)))
+                 :object-type 'plist :array-type 'list)))
+    (should (= (car route) 200))
+    (should (equal event-names
+                   '("response.created" "response.in_progress"
+                     "response.output_item.added" "response.content_part.added"
+                     "response.output_text.delta" "response.output_text.delta"
+                     "response.output_text.done" "response.content_part.done"
+                     "response.output_item.done" "response.completed")))
+    (should (equal (plist-get (plist-get final :response) :status) "completed"))
+    (should (= (plist-get (plist-get final :timings) :predicted_n) 2))
+    (should (equal (plist-get (car (plist-get (plist-get final :response) :output))
+                              :content)
+                   '((:type "output_text" :text "AB" :annotations nil :logprobs nil))))))
+
 (ert-deftest nl-llm-server-messages-zero-token-response ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

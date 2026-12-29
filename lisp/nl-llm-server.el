@@ -404,6 +404,106 @@ This exercises the save file protocol without pretending to contain KV data."
         (setq offset (+ offset 4))))
     (base64-encode-string bytes t)))
 
+(defun nl-llm-server--responses-event (event value)
+  "Format one Responses SSE EVENT carrying VALUE."
+  (concat "event: " event "\ndata: " (nl-llm-server--json value) "\n\n"))
+
+(defun nl-llm-server--responses-stream (body)
+  "Return a Responses SSE stream for simple text BODY input."
+  (let* ((messages (nl-llm-server--responses-messages (plist-get body :input)))
+         (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
+         (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
+         (params (copy-sequence body))
+         (_ (when (plist-member body :max_output_tokens)
+              (setq params (plist-put params :n_predict
+                                      (plist-get body :max_output_tokens)))))
+         (created (floor (float-time)))
+         (response-id "resp-test")
+         (message-id "msg-test")
+         (pieces nil)
+         (token-count 0)
+         (delta-frames nil)
+         (result
+          (funcall
+           (plist-get nl-llm-server-backend :generate) ids params
+           (lambda (_id piece _prob)
+             (push piece pieces)
+             (setq token-count (1+ token-count))
+             (push
+              (nl-llm-server--responses-event
+               "response.output_text.delta"
+               (list :type "response.output_text.delta"
+                     :item_id message-id :output_index 0 :content_index 0
+                     :delta piece)) delta-frames))))
+         (text (apply #'concat (nreverse pieces)))
+         (completed (equal (plist-get result :stop-reason) "stop"))
+         (status (if completed "completed" "incomplete"))
+         (prompt-ms (or (plist-get result :prompt-ms) 0.0))
+         (predicted-ms (or (plist-get result :predicted-ms) 0.0))
+         (timings
+          (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+                :prompt_per_token_ms (if (> (length ids) 0)
+                                         (/ prompt-ms (length ids)) 0.0)
+                :prompt_per_second (if (> prompt-ms 0)
+                                       (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                :predicted_n token-count :predicted_ms predicted-ms
+                :predicted_per_token_ms (if (> token-count 0)
+                                            (/ predicted-ms token-count) 0.0)
+                :predicted_per_second (if (> predicted-ms 0)
+                                          (/ (* 1000.0 token-count) predicted-ms) 0.0)))
+         (created-response (list :id response-id :object "response"
+                                 :status "in_progress"))
+         (part (list :type "output_text" :text text :annotations [] :logprobs []))
+         (item (list :type "message" :status status :id message-id
+                     :content (vector part) :role "assistant"))
+         (response
+          (append
+           (list :id response-id :object "response" :created_at created
+                 :completed_at (if completed created nil) :status status :model "test-model"
+                 :output (vector item)
+                 :usage (list :input_tokens (length ids) :output_tokens token-count
+                              :total_tokens (+ (length ids) token-count)
+                              :input_tokens_details (list :cached_tokens 0)))
+           (unless completed
+             (list :incomplete_details (list :reason "max_output_tokens")))))
+         (frames
+          (append
+           (list
+            (nl-llm-server--responses-event
+             "response.created"
+             (list :type "response.created" :response created-response))
+            (nl-llm-server--responses-event
+             "response.in_progress"
+             (list :type "response.in_progress" :response created-response))
+            (nl-llm-server--responses-event
+             "response.output_item.added"
+             (list :type "response.output_item.added" :output_index 0
+                   :item (list :type "message" :status "in_progress" :id message-id
+                               :content [] :role "assistant")))
+            (nl-llm-server--responses-event
+             "response.content_part.added"
+             (list :type "response.content_part.added" :item_id message-id
+                   :output_index 0 :content_index 0
+                   :part (list :type "output_text" :text ""))))
+           (nreverse delta-frames)
+           (list
+            (nl-llm-server--responses-event
+             "response.output_text.done"
+             (list :type "response.output_text.done" :item_id message-id
+                   :output_index 0 :content_index 0 :text text))
+            (nl-llm-server--responses-event
+             "response.content_part.done"
+             (list :type "response.content_part.done" :item_id message-id
+                   :output_index 0 :content_index 0 :part part))
+            (nl-llm-server--responses-event
+             "response.output_item.done"
+             (list :type "response.output_item.done" :output_index 0 :item item))
+            (nl-llm-server--responses-event
+             (if completed "response.completed" "response.incomplete")
+             (list :type (if completed "response.completed" "response.incomplete")
+                   :response response :timings timings))))))
+    (apply #'concat frames)))
+
 (defun nl-llm-server--query-value (query name)
   "Return parameter NAME from QUERY, or nil when it is absent."
   (when query
@@ -1004,19 +1104,21 @@ This exercises the save file protocol without pretending to contain KV data."
         (list 200 (nl-llm-server--chat-stream body) "text/event-stream"))
        (t (list 200 (nl-llm-server--completion body path) nil))))
      ((equal path "/v1/responses")
-      (let* ((input (plist-get body :input))
-             (messages (nl-llm-server--responses-messages input))
-             (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
-             (params (copy-sequence body))
-             (_ (setq params (plist-put params :prompt prompt)))
-             (_ (when (plist-member params :max_output_tokens)
-                  (setq params (plist-put params :max_tokens
-                                          (plist-get params :max_output_tokens)))))
-             (answer (nl-llm-server--completion params "/v1/chat/completions")))
-        (list 200 (list :id "resp-test" :object "response" :status "completed"
-                        :output (vector (list :type "message" :role "assistant"
-                                              :content (vector (list :type "output_text"
-                                                                     :text (plist-get (plist-get (aref (plist-get answer :choices) 0) :message) :content)))))) nil)))
+      (if (nl-llm-server--json-true-p (plist-get body :stream))
+          (list 200 (nl-llm-server--responses-stream body) "text/event-stream")
+        (let* ((input (plist-get body :input))
+               (messages (nl-llm-server--responses-messages input))
+               (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
+               (params (copy-sequence body))
+               (_ (setq params (plist-put params :prompt prompt)))
+               (_ (when (plist-member params :max_output_tokens)
+                    (setq params (plist-put params :max_tokens
+                                            (plist-get params :max_output_tokens)))))
+               (answer (nl-llm-server--completion params "/v1/chat/completions")))
+          (list 200 (list :id "resp-test" :object "response" :status "completed"
+                          :output (vector (list :type "message" :role "assistant"
+                                                :content (vector (list :type "output_text"
+                                                                       :text (plist-get (plist-get (aref (plist-get answer :choices) 0) :message) :content)))))) nil))))
      ((and (equal method "POST") (equal path "/v1/messages/count_tokens")
            (not (plist-member body :messages)))
       (list 500 (list :error (list :code 500 :message "'messages' is required"
