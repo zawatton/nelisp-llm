@@ -61,6 +61,9 @@ The `n_predict` field uses the reference's alias order
 integer conversion and `-1..INT32_MAX` validation match the schema, and
 `server-n-predict-schema.json` compares 23 captured effective settings and
 errors.
+The completion `n_probs` field follows its alias order `n_probs` > `logprobs`,
+including null fallthrough and `int32_t` conversion; the 16-case
+`server-n-probs-schema.json` fixture compares settings and type errors.
 Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.

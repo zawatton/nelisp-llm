@@ -907,6 +907,47 @@ The result is a cons of offset in the joined text and stop string."
                                         converted)
                                 :type "invalid_request_error")) nil)))))))))
 
+(defun nl-llm-server--n-probs-field (body)
+  "Return the first non-null n_probs schema field from BODY."
+  (catch 'found
+    (dolist (key '(:n_probs :logprobs))
+      (when (and (plist-member body key)
+                 (not (eq (plist-get body key) :json-null)))
+        (throw 'found (cons key (plist-get body key)))))))
+
+(defun nl-llm-server--n-probs-parameters (body)
+  "Copy BODY with its selected n_probs schema field converted."
+  (let ((field (nl-llm-server--n-probs-field body))
+        (params (copy-sequence body)))
+    (if field
+        (plist-put params :n_probs (nl-llm-server--json-int32 (cdr field)))
+      (if (eq (plist-get params :n_probs) :json-null)
+          (plist-put params :n_probs nil)
+        params))))
+
+(defun nl-llm-server--n-probs-schema-error (body)
+  "Return a reference-style validation response for BODY's n_probs field."
+  (let ((field (nl-llm-server--n-probs-field body)))
+    (when (and field (not (or (numberp (cdr field))
+                              (memq (cdr field) '(t :json-false)))))
+      (list 400
+            (list :error
+                  (list :code 400
+                        :message
+                        (concat "Field '"
+                                (substring (symbol-name (car field)) 1)
+                                "': [json.exception.type_error.302] "
+                                "type must be number, but is "
+                                (nl-llm-server--json-type (cdr field)))
+                        :type "invalid_request_error")) nil))))
+
+(defun nl-llm-server--completion-parameters (body path)
+  "Return normalized generation parameters for BODY and completion PATH."
+  (let ((params (nl-llm-server--n-predict-parameters body)))
+    (if (equal path "/v1/chat/completions")
+        params
+      (nl-llm-server--n-probs-parameters params))))
+
 (defun nl-llm-server--rerank-documents (body)
   "Return the selected documents value from rerank BODY.
 JSON null in `documents' falls back to `texts', matching b13726 `json_value'."
@@ -1425,20 +1466,18 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
               (nl-llm-server--completion-prompt-ids prompt)
             (list (funcall (plist-get nl-llm-server-backend :tokenize) prompt))))
          (ids (car prompt-id-lists))
-         (params (nl-llm-server--n-predict-parameters body))
+         (params (nl-llm-server--completion-parameters body path))
          (choice-count (if (equal path "/completion") 1
                          (nl-llm-server--choice-count body)))
          (want-probabilities
           (if (equal path "/v1/chat/completions")
               (nl-llm-server--json-true-p (plist-get body :logprobs))
-            (and (numberp (plist-get body :logprobs))
-                 (> (plist-get body :logprobs) 0))))
+            (> (or (plist-get params :n_probs) 0) 0)))
          (top-count
           (if (equal path "/v1/chat/completions")
               (let ((value (plist-get body :top_logprobs)))
                 (if (numberp value) (truncate value) 20))
-            (let ((value (plist-get body :logprobs)))
-              (if (numberp value) (truncate value) value)))))
+            (plist-get params :n_probs))))
     (let (choices result total-tokens (choice-index 0))
       (dolist (prompt-ids prompt-id-lists)
         (dotimes (_ choice-count)
@@ -1958,12 +1997,12 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
          (prompt-id-lists (nl-llm-server--completion-prompt-ids prompt))
          (ids (car prompt-id-lists))
          (prompt-count (length prompt-id-lists))
-         (params (nl-llm-server--n-predict-parameters body))
+         (params (nl-llm-server--n-probs-parameters
+                  (nl-llm-server--n-predict-parameters body)))
          (created (floor (float-time)))
          (identifier "chatcmpl-test")
          (choice-count (nl-llm-server--choice-count body))
-         (top-count (let ((value (plist-get body :logprobs)))
-                      (if (numberp value) (truncate value) value)))
+         (top-count (plist-get params :n_probs))
          (want-probabilities (and (numberp top-count) (> top-count 0)))
          (candidates nil) frames)
     (let ((prompt-index 0))
@@ -2334,6 +2373,10 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                           "/v1/chat/completions"))
            (nl-llm-server--n-predict-schema-error body))
       (nl-llm-server--n-predict-schema-error body))
+     ((and (equal method "POST")
+           (member path '("/completion" "/v1/completions"))
+           (nl-llm-server--n-probs-schema-error body))
+      (nl-llm-server--n-probs-schema-error body))
      ((and (equal method "POST")
            (member path '("/v1/completions" "/v1/chat/completions"))
            (plist-member body :n)
