@@ -12,7 +12,7 @@
   "Mutable special-token subset used while loading tokenizer metadata."
   n-vocab special-token-ids normalizer-nfc normalizer-lowercase
   normalizer-strip-accents metaspace-prepend-scheme special-token-types
-  merges load-merges)
+  merges load-merges add-special-token clean-spaces chat-template)
 
 (defun nl-llm-convert-special-vocab-set-token (vocab type token-id)
   "Apply b13726 `SpecialVocab._set_special_token' to TOKEN-ID.
@@ -104,6 +104,66 @@ The merge path is active only when VOCAB's `load-merges' field is non-nil."
                                        pair " "))
                           merges)))
            (t (error "Unknown tokenizer merges format")))))))
+  vocab)
+
+(defun nl-llm-convert-json-truthy-p (value)
+  "Return Python-style truth of JSON VALUE for b13726 compatibility."
+  (not (or (null value) (eq value :null) (eq value :false)
+           (and (stringp value) (string-empty-p value))
+           (and (hash-table-p value) (= (hash-table-count value) 0)))))
+
+(defun nl-llm-convert-special-vocab-apply-tokenizer-config
+    (vocab config added-tokens &optional tokenizer-present)
+  "Apply b13726 tokenizer-config metadata to VOCAB.
+CONFIG is decoded tokenizer_config.json and ADDED-TOKENS is the tokenizer.json list.
+TOKENIZER-PRESENT enables b13726 BOS/EOS fallback from CLS/SEP values."
+  (let ((chat-template (gethash "chat_template" config :missing))
+        (clean-spaces (gethash "clean_up_tokenization_spaces" config))
+        (types (or (nl-llm-convert-special-vocab-special-token-types vocab)
+                   '("bos" "eos" "unk" "sep" "pad" "cls" "mask"))))
+    (when (and tokenizer-present (not (eq tokenizer-present :false)))
+      (let ((bos (gethash "bos_token" config))
+            (cls (gethash "cls_token" config))
+            (eos (gethash "eos_token" config))
+            (sep (gethash "sep_token" config)))
+        (when (and (not (nl-llm-convert-json-truthy-p bos))
+                   (nl-llm-convert-json-truthy-p cls))
+          (puthash "bos_token" cls config))
+        (when (and (not (nl-llm-convert-json-truthy-p eos))
+                   (nl-llm-convert-json-truthy-p sep))
+          (puthash "eos_token" sep config))))
+    (when (or (eq chat-template :null) (stringp chat-template) (listp chat-template))
+      (unless (eq chat-template :missing)
+        (setf (nl-llm-convert-special-vocab-chat-template vocab) chat-template)))
+    (when (or (eq clean-spaces t) (eq clean-spaces :false))
+      (setf (nl-llm-convert-special-vocab-clean-spaces vocab) clean-spaces))
+    (dolist (type types)
+      (let* ((add-key (concat "add_" type "_token"))
+             (add-entry (gethash add-key config))
+             (add-map (or (nl-llm-convert-special-vocab-add-special-token vocab)
+                          (let ((table (make-hash-table :test 'equal)))
+                            (setf (nl-llm-convert-special-vocab-add-special-token vocab) table)
+                            table))))
+        (when (or (eq add-entry t) (eq add-entry :false))
+          (when (eq (gethash type add-map 'missing) 'missing)
+            (puthash type add-entry add-map)))
+        (let* ((entry (gethash (concat type "_token") config))
+               (content (cond ((stringp entry) entry)
+                              ((hash-table-p entry)
+                               (let ((value (gethash "content" entry)))
+                                 (and (stringp value) value)))))
+               (token-id nil)
+               (found nil)
+               (remaining added-tokens))
+          (when content
+            (while (and remaining (not found))
+              (let ((added (car remaining)))
+                (setq remaining (cdr remaining))
+                (when (and (hash-table-p added)
+                           (equal (gethash "content" added) content))
+                  (setq token-id (gethash "id" added) found t))))
+            (when found
+              (nl-llm-convert-special-vocab-set-token vocab type token-id)))))))
   vocab)
 
 (defun nl-llm-convert-special-vocab-parse-normalizer (vocab normalizer)

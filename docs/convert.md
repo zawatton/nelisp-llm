@@ -26,7 +26,8 @@ repository. The model registration inventory is generated separately in
   behavior, `SpecialVocab._try_load_from_config_json` root / `text_config`
   fallback, recursive tokenizer normalizer / pre-tokenizer metadata parsing,
   `merges.txt` header / whitespace / malformed-row handling, and tokenizer JSON
-  BPE merges in both legacy and pair-list forms;
+  BPE merges in both legacy and pair-list forms, plus tokenizer-config added
+  token lookup, BOS/EOS fallback, add flags, cleanup metadata, and chat templates;
 * b13726 tensor name mapping data and architecture/block lookup;
 * automatic output file type selection and tensor output type selection,
   including Q8_0 row-shape fallback;
@@ -50,7 +51,7 @@ hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
 safetensors index, order, dtype, shape, and byte-stream cases, 1,148 special
 token ID cases, 1,043 normalizer / pre-tokenizer cases, and 1,038 config token
 loading cases, 1,033 `merges.txt` parser cases, and 1,044 tokenizer JSON merge
-cases.
+cases, and 1,033 tokenizer-config metadata cases.
 
 ## Not implemented yet
 
