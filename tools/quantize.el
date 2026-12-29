@@ -160,6 +160,47 @@ are selected, along with every third position (offset two) in the middle."
         (>= layer last)
         (= (% (- layer first) 3) 2))))
 
+(defconst nl-llm-quantize--tensor-categories
+  '(token_embd attention_q attention_v attention_k attention_qkv attention_kv_b
+    attention_output attention_gate ffn_up ffn_gate ffn_down ffn_latent output
+    other)
+  "b13726 `tensor_category' enum names in declaration order.")
+
+(defun nl-llm-quantize-tensor-category (tensor-name)
+  "Return b13726's broad category for TENSOR-NAME.
+Matching is case-sensitive and follows `tensor_get_category' precedence."
+  (unless (stringp tensor-name) (error "Tensor name must be a string"))
+  (let ((case-fold-search nil))
+    (cond
+     ((member tensor-name '("output.weight")) 'output)
+     ((member tensor-name '("token_embd.weight" "per_layer_token_embd.weight"))
+      'token_embd)
+     ((or (string-match-p (regexp-quote "attn_qkv.weight") tensor-name)
+          (string-match-p (regexp-quote "attn_qkv_gate.weight") tensor-name))
+      'attention_qkv)
+     ((string-match-p (regexp-quote "attn_kv_b.weight") tensor-name) 'attention_kv_b)
+     ((string-match-p (regexp-quote "attn_v.weight") tensor-name) 'attention_v)
+     ((string-match-p (regexp-quote "attn_k.weight") tensor-name) 'attention_k)
+     ((string-match-p (regexp-quote "attn_q.weight") tensor-name) 'attention_q)
+     ((string-match-p (regexp-quote "attn_output.weight") tensor-name) 'attention_output)
+     ((string-match-p (regexp-quote "ffn_up") tensor-name) 'ffn_up)
+     ((string-match-p (regexp-quote "ffn_gate") tensor-name) 'ffn_gate)
+     ((string-match-p (regexp-quote "ffn_latent") tensor-name) 'ffn_latent)
+     ((string-match-p (regexp-quote "attn_gate.weight") tensor-name) 'attention_gate)
+     ((string-match-p (regexp-quote "ffn_down") tensor-name) 'ffn_down)
+     (t 'other))))
+
+(defun nl-llm-quantize-tensor-expert-p (tensor-name)
+  "Return non-nil if b13726 treats TENSOR-NAME as an expert tensor."
+  (unless (stringp tensor-name) (error "Tensor name must be a string"))
+  (let ((case-fold-search nil))
+    (or (string-match-p (regexp-quote "_exps.") tensor-name)
+        (string-match-p (regexp-quote "_chexps.") tensor-name))))
+
+(defun nl-llm-quantize-attention-v-category-p (category)
+  "Return whether b13726 treats CATEGORY as attention-v-like."
+  (memq category '(attention_v attention_qkv attention_kv_b)))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
