@@ -76,7 +76,7 @@ qwen2_pooling_config.update({"classifier_pooling": "cls", "classifier_activation
     {"idx": 1, "name": "1", "path": "1_Pooling", "type": "sentence_transformers.models.Pooling"}]))
 (qwen2_pooling / "1_Pooling").mkdir(exist_ok=True)
 (qwen2_pooling / "1_Pooling" / "config.json").write_text(json.dumps({
-    "pooling_mode_mean_tokens": True, "pooling_mode_cls_token": True,
+    "pooling_mode_mean_tokens": 1, "pooling_mode_cls_token": True,
     "pooling_mode_max_tokens": False, "pooling_mode_lasttoken": False}))
 subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 str(qwen2_pooling), "--vocab-only", "--model-name", "Test",

@@ -202,7 +202,7 @@ dependency.
 
 This conversion slice currently covers SentencePiece tokenizers and metadata
 for five family configs plus Gemma 2 sliding-window/soft-cap fields and Gemma 3 nested text configuration and reference defaults (context 131072, 8 query heads, 4 KV heads, 256 head width, 1e-6 RMS epsilon, 1,000,000 global RoPE base, and 10,000 sliding RoPE base), including Gemma 3 nested full-attention default RoPE theta, padded Qwen 3 mRoPE sections, bidirectional attention flags, `no_rope_layers` patterns, expert count/group metadata, and gating functions, plus reference-generated Llama linear, longrope, direct and nested YaRN
-configurations, global/local RoPE alias precedence, a Llama config without `head_dim` that checks b13726's inferred attention widths and RoPE width, and Qwen2/Qwen3 pooling and classifier metadata from sidecar configs, separate RMS and layer norm epsilon fields, and explicit BOS/EOS/separator
+configurations, global/local RoPE alias precedence, a Llama config without `head_dim` that checks b13726's inferred attention widths and RoPE width, and Qwen2/Qwen3 pooling and classifier metadata from sidecar configs, including Python-compatible truth tests and pooling precedence, separate RMS and layer norm epsilon fields, and explicit BOS/EOS/separator
 addition flags, explicit true and false `add_prefix_space` values, special token IDs for unknown, separator, padding, and mask, clean-space flags, and
 multiple chat-template metadata from tokenizer config, `chat_template.json`, and Jinja files with additional templates.
 Those cases check scaling type, factor, original context, truncation, extrapolation,

@@ -758,6 +758,14 @@ REPLACEMENTS is an alist of metadata key to string value."
         (json-parse-buffer :object-type 'hash-table :array-type 'list))
     (make-hash-table :test 'equal)))
 
+(defun nl-llm-gguf-cli--hf-truthy (value)
+  "Return whether JSON VALUE is truthy in Python, as used by b13726."
+  (not (or (null value) (eq value :false)
+           (and (numberp value) (= value 0))
+           (and (stringp value) (= (length value) 0))
+           (and (hash-table-p value) (= (hash-table-count value) 0))
+           (and (vectorp value) (= (length value) 0)))))
+
 (defun nl-llm-gguf-cli--hf-pooling-type (directory)
   "Return b13726 pooling enum for the first Pooling module in DIRECTORY."
   (let* ((modules-file (expand-file-name "modules.json" directory))
@@ -771,14 +779,14 @@ REPLACEMENTS is an alist of metadata key to string value."
         (when (and (null pooling-path) (stringp type)
                    (string-suffix-p "Pooling" type))
           (setq pooling-path (gethash "path" module)))))
-    (if pooling-path
+    (if (not (null pooling-path))
         (let* ((pooling (nl-llm-gguf-cli--hf-json
                          (expand-file-name "config.json"
                                            (expand-file-name pooling-path directory))))
                (mode (gethash "pooling_mode" pooling)))
-          (cond ((eq (gethash "pooling_mode_mean_tokens" pooling) t) 1)
-                ((eq (gethash "pooling_mode_cls_token" pooling) t) 2)
-                ((eq (gethash "pooling_mode_lasttoken" pooling) t) 3)
+          (cond ((nl-llm-gguf-cli--hf-truthy (gethash "pooling_mode_mean_tokens" pooling)) 1)
+                ((nl-llm-gguf-cli--hf-truthy (gethash "pooling_mode_cls_token" pooling)) 2)
+                ((nl-llm-gguf-cli--hf-truthy (gethash "pooling_mode_lasttoken" pooling)) 3)
                 ((equal mode "mean") 1)
                 ((equal mode "cls") 2)
                 ((equal mode "lasttoken") 3)
