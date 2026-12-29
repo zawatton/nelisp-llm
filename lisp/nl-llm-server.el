@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 34769)
-Total output lines: 2530
-
 ;;; nl-llm-server.el --- llama.cpp compatible HTTP service -*- lexical-binding: t; -*-
 
 ;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
@@ -434,19 +431,103 @@ This exercises the save file protocol without pretending to contain KV data."
    "llamacpp:prompt_cache_disk_skips_total{reason=\"min_tokens\"} 0\n"
    "llamacpp:prompt_cache_disk_skips_total{reason=\"quota\"} 0\n"))
 
+(defun nl-llm-server--stop-sequences (params)
+  "Return nonempty stop strings in generation PARAMS in request order."
+  (let ((value (plist-get params :stop)))
+    (cond
+     ((stringp value) (unless (string-empty-p value) (list value)))
+     ((and (vectorp value) (not (stringp value)))
+      (cl-remove-if-not (lambda (item) (and (stringp item)
+                                            (not (string-empty-p item))))
+                        (append value nil)))
+     ((listp value)
+      (cl-remove-if-not (lambda (item) (and (stringp item)
+                                            (not (string-empty-p item)))) value))
+     (t nil))))
+
+(defun nl-llm-server--stop-match (tail piece sequences)
+  "Return the earliest stop match in PIECE following TAIL.
+The result is a cons of offset in the joined text and stop string."
+  (let ((joined (concat tail piece))
+        (tail-length (length tail))
+        (best-position nil)
+        (best-sequence nil))
+    (dolist (sequence sequences)
+      (let ((position (string-match (regexp-quote sequence) joined)))
+        (while (and position
+                    (<= (+ position (length sequence)) tail-length))
+          (setq position
+                (string-match (regexp-quote sequence) joined (1+ position))))
+        (when (and position (or (null best-position) (< position best-position)))
+          (setq best-position position
+                best-sequence sequence))))
+    (and best-position (cons best-position best-sequence))))
+
 (defun nl-llm-server--generate (ids params callback)
-  "Call the backend generator and update cumulative metrics for IDS."
+  "Call the backend generator, apply stop strings, and update metrics for IDS."
   (nl-llm-server--metrics-ensure-state)
   (unless (hash-table-p nl-llm-server-prompt-cache)
     (setq nl-llm-server-prompt-cache (make-hash-table :test #'equal)))
   (let ((generated 0)
         (cache-n (or (gethash ids nl-llm-server-prompt-cache) 0))
+        (sequences (nl-llm-server--stop-sequences params))
+        (captured nil)
+        (tail "")
+        (max-stop-length 0)
+        (text-length 0)
+        (matched-stop nil)
         result)
+    (dolist (sequence sequences)
+      (setq max-stop-length (max max-stop-length (length sequence))))
     (setq result
           (funcall (plist-get nl-llm-server-backend :generate) ids params
                    (lambda (id piece probabilities)
-                     (cl-incf generated)
-                     (funcall callback id piece probabilities))))
+                     (unless matched-stop
+                       (if (null sequences)
+                           (progn
+                             (cl-incf generated)
+                             (funcall callback id piece probabilities))
+                         (let ((match (nl-llm-server--stop-match
+                                       tail piece sequences)))
+                           (push (list id piece probabilities text-length) captured)
+                           (setq text-length (+ text-length (length piece)))
+                           (if match
+                               (setq matched-stop
+                                     (list (+ (- text-length (length piece)
+                                                (length tail))
+                                              (car match))
+                                           (cdr match)
+                                           text-length))
+                             (setq tail
+                                   (if (> max-stop-length 1)
+                                       (let ((joined (concat tail piece)))
+                                         (substring joined
+                                                    (max 0 (- (length joined)
+                                                              (1- max-stop-length)))))
+                                     "")))))))))
+    (when matched-stop
+      (let ((stop-position (nth 0 matched-stop))
+            (stop-sequence (nth 1 matched-stop))
+            (stop-end (+ (nth 0 matched-stop) (length (nth 1 matched-stop))))
+            (offset 0))
+        (dolist (entry (nreverse captured))
+          (let* ((piece (nth 1 entry))
+                 (end (+ offset (length piece))))
+            (when (< offset stop-end)
+              (cl-incf generated)
+              (funcall callback (car entry)
+                       (if (<= stop-position offset) ""
+                         (substring piece 0 (min (length piece)
+                                                 (- stop-position offset))))
+                       (nth 2 entry)))
+            (setq offset end)))
+        (setq result (plist-put result :stop-reason "word")
+              result (plist-put result :stop-sequence stop-sequence))))
+    (unless matched-stop
+      (dolist (entry (nreverse captured))
+        (cl-incf generated)
+        (funcall callback (car entry) (nth 1 entry) (nth 2 entry))))
+    (setq result (plist-put result :predicted-n generated))
     (setq result (plist-put result :cache-n cache-n))
     (unless (gethash ids nl-llm-server-prompt-cache)
       (let ((key (copy-sequence ids)))
@@ -676,7 +757,8 @@ This exercises the save file protocol without pretending to contain KV data."
                      :item_id message-id :output_index 0 :content_index 0
                      :delta piece)) delta-frames))))
          (text (apply #'concat (nreverse pieces)))
-         (completed (equal (plist-get result :stop-reason) "stop"))
+         (completed (member (plist-get result :stop-reason)
+                            '("stop" "word" "eos")))
          (status (if completed "completed" "incomplete"))
          (prompt-ms (or (plist-get result :prompt-ms) 0.0))
          (predicted-ms (or (plist-get result :predicted-ms) 0.0))
@@ -1137,7 +1219,7 @@ This exercises the save file protocol without pretending to contain KV data."
                       :mirostat_eta (or (plist-get params :mirostat_eta) 0.100000001490116120000000149011612)
                       :adaptive_target (min 1.0 (or (plist-get params :adaptive_target) -1.0))
                       :adaptive_decay (or (plist-get params :adaptive_decay) 0.8999999761581421)
-                      :stop (vconcat (or (plist-get params :stop) nil))
+                      :stop (vconcat (nl-llm-server--stop-sequences params))
                       :max_tokens (or (plist-get params :n_predict) 128)
                       :n_predict (or (plist-get params :n_predict) 128)
                       :n_keep (or (plist-get params :n_keep) 0)
@@ -1169,7 +1251,341 @@ This exercises the save file protocol without pretending to contain KV data."
                       :generation_prompt ""
                       :samplers (or (plist-get params :samplers)
                                     ["penalties" "dry" "top_n_sigma" "top_k" "typ_p"
-                              …4769 tokens truncated… count :predicted_ms predicted-ms
+                                     "top_p" "min_p" "xtc" "temperature"])
+                      :speculative.types (or (plist-get params :speculative.types) "none")
+                      :timings_per_token (and (nl-llm-server--json-true-p
+                                               (plist-get params :timings_per_token)) t)
+                      :post_sampling_probs (and (nl-llm-server--json-true-p
+                                                 (plist-get params :post_sampling_probs)) t)
+                      :backend_sampling (and (nl-llm-server--json-true-p
+                                              (plist-get params :backend_sampling)) t)
+                      :lora
+                      (let ((adapters (plist-get params :lora)))
+                        (if (null adapters) []
+                          (vconcat
+                           (mapcar (lambda (_adapter) (list :id -1 :scale 0.0))
+                                   (if (vectorp adapters) (append adapters nil) adapters))))))))
+          (setq settings (nl-llm-server--float32-tree settings))
+          (list :index 0 :content text :tokens [] :id_slot 0
+                :stop (not (equal stop-reason "none")) :model (plist-get info :id)
+                :tokens_predicted n :tokens_evaluated (length ids)
+                :generation_settings settings :prompt prompt :has_new_line nil
+                :truncated nil :stop_type (if (= n 0) "none"
+                                              (if (equal stop-reason "stop")
+                                                  "eos" stop-reason))
+                :stopping_word (or (plist-get result :stop-sequence) "")
+                :tokens_cached (length ids)
+                :timings (list :cache_n (or (plist-get result :cache-n) 0)
+                               :prompt_n (- (length ids) (or (plist-get result :cache-n) 0))
+                               :prompt_ms prompt-ms
+                               :prompt_per_token_ms (if (> (length ids) 0) (/ prompt-ms (length ids)) 0.0)
+                               :prompt_per_second (if (> prompt-ms 0) (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                               :predicted_n n :predicted_ms predicted-ms
+                               :predicted_per_token_ms (if (> n 0) (/ predicted-ms n) 0.0)
+                               :predicted_per_second (if (> predicted-ms 0) (/ (* 1000.0 n) predicted-ms) 0.0)))))
+       ((equal path "/v1/completions")
+        (list :id "chatcmpl-test" :object "text_completion" :created (floor (float-time))
+              :system_fingerprint "b1-test"
+              :model "test-model"
+              :choices (vconcat (mapcar (lambda (choice)
+                                          (list :text (cadr choice) :index (car choice)
+                                                :logprobs
+                                                (nl-llm-server--choice-logprobs choice)
+                                                :finish_reason
+                                                (if (member (plist-get result :stop-reason)
+                                                            '("stop" "word" "eos"))
+                                                    "stop" "length")))
+                                        choices))
+              :timings timings
+              :usage usage))
+       (t
+        (list :id "chatcmpl-test" :object "chat.completion" :created (floor (float-time))
+              :system_fingerprint "b1-test"
+              :model "test-model"
+              :choices (vconcat (mapcar (lambda (choice)
+                                          (append
+                                           (list :index (car choice)
+                                                 :message (list :role "assistant" :content (cadr choice))
+                                                 :finish_reason
+                                                 (if (member (plist-get result :stop-reason)
+                                                             '("stop" "word" "eos"))
+                                                     "stop" "length"))
+                                           (when (nl-llm-server--choice-logprobs choice)
+                                             (list :logprobs
+                                                   (nl-llm-server--choice-logprobs choice)))))
+                                        choices))
+              :timings timings
+              :usage usage)))))))
+
+(defun nl-llm-server--anthropic-messages (body)
+  "Convert Anthropic BODY's system prompt and messages to backend messages."
+  (let ((system (plist-get body :system))
+        (messages (plist-get body :messages))
+        system-text converted)
+    (setq system-text
+          (cond
+           ((stringp system) system)
+           ((and (plist-member body :system)
+                 (nl-llm-server--json-array-p system))
+            (mapconcat
+             (lambda (block)
+               (if (and (nl-llm-server--json-object-p block)
+                        (equal (plist-get block :type) "text"))
+                   (or (plist-get block :text) "")
+                 ""))
+             system ""))
+           (t nil)))
+    (when (and system-text
+               (string-prefix-p "x-anthropic-billing-header:" system-text))
+      (let ((index (string-match "cch=" system-text 27)))
+        (when index
+          (let ((replace (+ index 4)))
+            (when (and (< (+ replace 5) (length system-text))
+                       (= (aref system-text (+ replace 5)) ?\;))
+              (dotimes (offset 5)
+                (aset system-text (+ replace offset) ?f)))))))
+    (when system-text
+      (push (list :role "system" :content system-text) converted))
+    (dolist (message (if (and (vectorp messages) (not (stringp messages)))
+                         (append messages nil) messages))
+      (let* ((role (or (plist-get message :role) ""))
+             (has-content (plist-member message :content))
+             (content (plist-get message :content)))
+        (cond
+         ((not has-content)
+          (unless (equal role "assistant")
+            (push message converted)))
+         ((not (nl-llm-server--json-array-p content))
+          (push message converted))
+         (t
+          (let (parts calls results reasoning)
+            (dolist (block (if (and (vectorp content) (not (stringp content)))
+                               (append content nil) content))
+              (let ((kind (and (nl-llm-server--json-object-p block)
+                               (plist-get block :type))))
+                (cond
+                 ((equal kind "text")
+                  (push (list :type "text" :text (or (plist-get block :text) "")) parts))
+                 ((equal kind "thinking")
+                  (push (or (plist-get block :thinking) "") reasoning))
+                 ((equal kind "image")
+                  (let* ((source (plist-get block :source))
+                         (source-type (plist-get source :type))
+                         (url (cond
+                               ((equal source-type "base64")
+                                (format "data:%s;base64,%s"
+                                        (or (plist-get source :media_type) "image/jpeg")
+                                        (or (plist-get source :data) "")))
+                               ((equal source-type "url") (plist-get source :url)))))
+                    (when url
+                      (push (list :type "image_url" :image_url (list :url url)) parts))))
+                 ((equal kind "tool_use")
+                  (push (list :id (or (plist-get block :id) "") :type "function"
+                              :function
+                              (list :name (or (plist-get block :name) "")
+                                    :arguments
+                                    (nl-llm-server--json-dump
+                                     (or (plist-get block :input) '(:json-object t)))))
+                        calls))
+                 ((equal kind "tool_result")
+                  (let* ((result (plist-get block :content))
+                         (items (if (and (vectorp result) (not (stringp result)))
+                                    (append result nil) result))
+                         result-text result-parts keep-parts)
+                    (cond
+                     ((stringp result)
+                      (push (list :role "tool"
+                                  :tool_call_id (or (plist-get block :tool_use_id) "")
+                                  :content result) results))
+                     ((nl-llm-server--json-array-p result)
+                      (dolist (item items)
+                        (let ((result-kind (and (nl-llm-server--json-object-p item)
+                                                (plist-get item :type))))
+                          (cond
+                           ((equal result-kind "text")
+                            (push (or (plist-get item :text) "") result-text)
+                            (push (list :type "text" :text
+                                        (or (plist-get item :text) "")) result-parts))
+                           ((equal result-kind "image")
+                            (let* ((source (plist-get item :source))
+                                   (source-type (plist-get source :type))
+                                   (url (cond
+                                         ((equal source-type "base64")
+                                          (format "data:%s;base64,%s"
+                                                  (or (plist-get source :media_type) "image/jpeg")
+                                                  (or (plist-get source :data) "")))
+                                         ((equal source-type "url")
+                                          (plist-get source :url)))))
+                              (when url
+                                (setq keep-parts t)
+                                (push (list :type "image_url" :image_url (list :url url))
+                                      result-parts))))
+                           ((equal result-kind "tool_reference")
+                            (setq keep-parts t)
+                            (push (list :type "tool_reference"
+                                        :name (or (plist-get item :tool_name) ""))
+                                  result-parts)))))
+                      (push (list :role "tool"
+                                  :tool_call_id (or (plist-get block :tool_use_id) "")
+                                  :content (if keep-parts
+                                               (nreverse result-parts)
+                                             (mapconcat #'identity
+                                                        (nreverse result-text) "")))
+                            results))
+                     (t
+                      (push (list :role "tool"
+                                  :tool_call_id (or (plist-get block :tool_use_id) "")
+                                  :content "") results))))))))
+            (setq parts (nreverse parts)
+                  calls (nreverse calls)
+                  results (nreverse results)
+                  reasoning (mapconcat #'identity (nreverse reasoning) ""))
+            (when (or parts calls (not (string-empty-p reasoning)))
+              (let ((converted-message (list :role role)))
+                (cond
+                 ((and (= (length parts) 1)
+                       (equal (plist-get (car parts) :type) "text"))
+                  (setq converted-message
+                        (plist-put converted-message :content
+                                   (plist-get (car parts) :text))))
+                 (parts
+                  (setq converted-message (plist-put converted-message :content parts)))
+                 (t
+                  (setq converted-message (plist-put converted-message :content ""))))
+                (when calls
+                  (setq converted-message (plist-put converted-message :tool_calls calls)))
+                (when (not (string-empty-p reasoning))
+                  (setq converted-message
+                        (plist-put converted-message :reasoning_content reasoning)))
+                (push converted-message converted)))
+            (dolist (result (nreverse results))
+              (push result converted)))))))
+    (nreverse converted)))
+
+(defun nl-llm-server--backend-parameter-key (key)
+  "Translate JSON PARAMETER key KEY to its backend plist key."
+  (or (cdr (assq key '((:max_tokens . :n_predict)
+                       (:top_p . :top-p) (:top_k . :top-k)
+                       (:stop_sequences . :stop)
+                       (:chat_template_kwargs . :chat-template-kwargs)
+                       (:id_slot . :id-slot)
+                       (:thinking_budget_tokens . :thinking-budget-tokens)
+                       (:reasoning_effort . :reasoning-effort)
+                       (:metadata_user_id . :metadata-user-id)
+                       (:__metadata_user_id . :metadata-user-id))))
+      (intern (concat ":" (replace-regexp-in-string "_" "-"
+                                                    (substring (symbol-name key) 1))))))
+
+(defun nl-llm-server--stop-sequence-value (result)
+  "Return nonempty stop sequence from generation RESULT, or nil."
+  (let ((sequence (plist-get result :stop-sequence)))
+    (if (and (stringp sequence) (string-empty-p sequence)) nil sequence)))
+
+(defun nl-llm-server--anthropic-generation-params (body)
+  "Convert Anthropic BODY generation settings like b13726's chat converter."
+  (let ((params (list :n_predict (or (plist-get body :max_tokens) 4096))))
+    (dolist (mapping '((:temperature . :temperature)
+                       (:top_p . :top-p)
+                       (:top_k . :top-k)
+                       (:stream . :stream)
+                       (:chat_template_kwargs . :chat-template-kwargs)
+                       (:id_slot . :id-slot)))
+      (when (plist-member body (car mapping))
+        (setq params (plist-put params (cdr mapping)
+                                (plist-get body (car mapping))))))
+    (when (plist-member body :stop_sequences)
+      (setq params (plist-put params :stop (plist-get body :stop_sequences))))
+    (let ((thinking (plist-get body :thinking)))
+      (when (and (nl-llm-server--json-object-p thinking)
+                 (equal (plist-get thinking :type) "enabled"))
+        (setq params (plist-put params :thinking-budget-tokens
+                                (or (plist-get thinking :budget_tokens) 10000)))))
+    (let* ((output (plist-get body :output_config))
+           (effort (and (nl-llm-server--json-object-p output)
+                        (plist-get output :effort))))
+      (when (and (stringp effort) (not (string-empty-p effort)))
+        (setq params (plist-put params :reasoning-effort effort))))
+    (let* ((metadata (plist-get body :metadata))
+           (user-id (and (nl-llm-server--json-object-p metadata)
+                         (plist-get metadata :user_id))))
+      (when (and (stringp user-id) (not (string-empty-p user-id)))
+        (setq params (plist-put params :metadata-user-id user-id))))
+    (let ((tools (plist-get body :tools)))
+      (when (and (plist-member body :tools)
+                 (nl-llm-server--json-array-p tools))
+        (setq params
+              (plist-put params :tools
+                         (mapcar
+                          (lambda (tool)
+                            (let ((converted
+                                   (list :type "function"
+                                         :function
+                                         (list :name (or (plist-get tool :name) "")
+                                               :description (or (plist-get tool :description) "")
+                                               :parameters (or (plist-get tool :input_schema)
+                                                               '(:json-object t))))))
+                              (when (plist-member tool :defer_loading)
+                                (setq converted
+                                      (plist-put converted :defer_loading
+                                                 (plist-get tool :defer_loading))))
+                              converted))
+                          tools)))))
+    (let ((choice (plist-get body :tool_choice)))
+      (when (nl-llm-server--json-object-p choice)
+        (pcase (plist-get choice :type)
+          ("auto" (setq params (plist-put params :tool-choice "auto")))
+          ("any" (setq params (plist-put params :tool-choice "required")))
+          ("tool" (setq params
+                         (plist-put params :tool-choice
+                                    (list :type "function"
+                                          :function (list :name
+                                                          (plist-get choice :name)))))))))
+    (let ((extra (plist-get body :extra_params)))
+      (when (nl-llm-server--json-object-p extra)
+        (let ((tail (if (eq (car extra) :json-object) (cddr extra) extra)))
+          (while tail
+            (setq params (plist-put params
+                                    (nl-llm-server--backend-parameter-key (car tail))
+                                    (cadr tail))
+                  tail (cddr tail))))))
+    params))
+
+(defun nl-llm-server--messages (body)
+  "Create a non-streaming Anthropic style message for BODY."
+  (let* ((messages (nl-llm-server--anthropic-messages body))
+         (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
+         (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
+         (pieces nil) (count 0)
+         (result (nl-llm-server--generate
+                          ids
+                          (nl-llm-server--anthropic-generation-params body)
+                          (lambda (_id piece _prob)
+                            (push piece pieces)
+                            (setq count (1+ count)))))
+         (info (funcall (plist-get nl-llm-server-backend :model-info)))
+         (text (apply #'concat (nreverse pieces)))
+         (stop-reason (if (member (plist-get result :stop-reason)
+                                  '("stop" "word" "eos"))
+                          "end_turn" "max_tokens")))
+    (list :id "msg-test" :type "message" :role "assistant"
+          :model (plist-get info :id)
+          :content (if (string-empty-p text) []
+                       (vector (list :type "text" :text text)))
+          :stop_reason stop-reason :stop_sequence
+          (nl-llm-server--stop-sequence-value result)
+          :usage (list :cache_read_input_tokens (or (plist-get result :cache-n) 0)
+                       :input_tokens (- (length ids) (or (plist-get result :cache-n) 0))
+                       :output_tokens count)
+          :timings (let ((prompt-ms (or (plist-get result :prompt-ms) 0.0))
+                         (predicted-ms (or (plist-get result :predicted-ms) 0.0)))
+                     (list :cache_n (or (plist-get result :cache-n) 0)
+                           :prompt_n (- (length ids) (or (plist-get result :cache-n) 0))
+                           :prompt_ms prompt-ms
+                           :prompt_per_token_ms (if (> (length ids) 0)
+                                                    (/ prompt-ms (length ids)) 0.0)
+                           :prompt_per_second (if (> prompt-ms 0)
+                                                  (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                           :predicted_n count :predicted_ms predicted-ms
                            :predicted_per_token_ms (if (> count 0)
                                                        (/ predicted-ms count) 0.0)
                            :predicted_per_second (if (> predicted-ms 0)
@@ -1216,7 +1632,8 @@ This exercises the save file protocol without pretending to contain KV data."
         (push (event "content_block_stop" (list :type "content_block_stop" :index 0)) frames))
       (let* ((prompt-ms (or (plist-get result :prompt-ms) 0.0))
              (predicted-ms (or (plist-get result :predicted-ms) 0.0))
-             (stop (if (equal (plist-get result :stop-reason) "stop")
+             (stop (if (member (plist-get result :stop-reason)
+                               '("stop" "word" "eos"))
                        "end_turn" "max_tokens")))
         (push (event "message_delta"
                      (list :type "message_delta"
@@ -1322,7 +1739,8 @@ This exercises the save file protocol without pretending to contain KV data."
           (push (frame
                  (list :text "" :index index :logprobs nil
                        :finish_reason
-                       (if (equal (plist-get result :stop-reason) "stop")
+                       (if (member (plist-get result :stop-reason)
+                                   '("stop" "word" "eos"))
                            "stop" "length"))
                  (list :completion_tokens token-count
                        :prompt_tokens (length ids)
@@ -1414,7 +1832,8 @@ This exercises the save file protocol without pretending to contain KV data."
                           )
                          frames))
           (push (frame (list :finish_reason
-                             (if (equal (plist-get result :stop-reason) "stop")
+                             (if (member (plist-get result :stop-reason)
+                                         '("stop" "word" "eos"))
                                  "stop" "length")
                              :index index
                              :delta (make-hash-table :test #'equal))

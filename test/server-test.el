@@ -1862,6 +1862,44 @@
     (should (equal (nl-llm-server-test--canonical-json (cadr route))
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
 
+(ert-deftest nl-llm-server-reference-stop-string-fixture ()
+  (let* ((fixture (json-parse-string
+                   (with-temp-buffer
+                     (insert-file-contents
+                      (expand-file-name "fixtures/server-stop.json"
+                                        nl-llm-server-test--directory))
+                     (buffer-string))
+                   :object-type 'plist :array-type 'list))
+         (backend (nl-llm-server-test-backend)))
+    (setq backend
+          (plist-put backend :generate
+                     (lambda (_ids params callback)
+                       (let ((count (or (plist-get params :n_predict) 5)))
+                         (dotimes (index count)
+                           (funcall callback (+ 100 index) "7" nil))
+                         (list :stop-reason "limit" :prompt-ms 0.0
+                               :predicted-ms 0.0)))))
+    (let ((nl-llm-server-backend backend))
+      (dolist (case (plist-get fixture :cases))
+        (let* ((request (list :prompt "hi" :n_predict 5 :temperature 0 :seed 42))
+               (expected (plist-get case :expected))
+               route body)
+          (when (eq (plist-get case :has_stop) t)
+            (setq request (plist-put request :stop (plist-get case :stop))))
+          (setq route (nl-llm-server--route "POST" "/completion" request nil)
+                body (cadr route))
+          (should (= (car route) 200))
+          (should (equal (plist-get body :content)
+                         (plist-get expected :content)))
+          (should (= (plist-get body :tokens_predicted)
+                     (plist-get expected :tokens_predicted)))
+          (should (equal (plist-get body :stop_type)
+                         (plist-get expected :stop_type)))
+          (should (equal (plist-get body :stopping_word)
+                         (plist-get expected :stopping_word)))
+          (should (= (plist-get (plist-get body :timings) :predicted_n)
+                     (plist-get expected :predicted_n))))))))
+
 (ert-deftest nl-llm-server-reference-token-shapes ()
   (let* ((fixture-path (expand-file-name "fixtures/server-token-shapes.json"
                                          nl-llm-server-test--directory))
