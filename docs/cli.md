@@ -128,7 +128,8 @@ matcher ports `common.cpp`'s recursive `glob_match` and `glob_class_match`,
 including slash boundaries, `**`, leading class negation, ranges, malformed
 classes, and the 128-recursion limit. `test/random-cli-glob.py` extracts those
 reference functions into a C++ oracle and compares 8,000 cases over eight
-seeds on Emacs and NeLisp; both reported zero mismatches. A 101-file fixture
+seeds on Emacs and NeLisp in about five seconds total on this runner; both
+reported zero mismatches. A 101-file fixture
 confirms the command stages exactly 100 files and writes the reference cap
 warning as its final message.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
