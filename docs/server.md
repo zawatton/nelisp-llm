@@ -154,6 +154,9 @@ Chat logprobs requests match b13726 validation for `top_logprobs` without
 callback probability can be a chosen probability number or a plist with
 `:prob` and `:top` candidate plists (`:id`, `:piece`, `:prob`). OpenAI chat and
 completion responses convert these to UTF-8 byte arrays and log probabilities.
+`/v1/completions` also matches b13726's `logprobs` type errors for string,
+array, and object values; numeric and boolean values remain accepted. The
+fixture is captured by `test/generate-server-completion-logprobs-types.py`.
 Non-streaming OpenAI responses also include reference-shaped fingerprint,
 timing, and prompt cache detail fields; the deterministic test checks their
 presence and zero cache count.

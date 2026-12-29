@@ -1,0 +1,40 @@
+{
+  "cases": [
+    {
+      "value": "words",
+      "kind": "string",
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Field 'logprobs': [json.exception.type_error.302] type must be number, but is string",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "value": [],
+      "kind": "array",
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Field 'logprobs': [json.exception.type_error.302] type must be number, but is array",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "value": {},
+      "kind": "object",
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Field 'logprobs': [json.exception.type_error.302] type must be number, but is object",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}
