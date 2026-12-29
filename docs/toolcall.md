@@ -172,11 +172,12 @@ Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and
 `:parallel-tool-calls` as a boolean. It filters parsed calls and preserves
 their text when rejected. JSON parameters check `type`, `required`, `enum`,
-`minimum`, `maximum`, and nested `properties`; `pattern`, `oneOf`, formats, and
-other JSON Schema keywords are not implemented. The PEG schema wrapper delegates
-parsing as b13726 does, but its grammar serializer still delegates to the child
-instead of generating schema-constrained GBNF. Gemma 4 has its own constrained
-grammar path for required properties and supported schema shapes.
+`minimum`, `maximum`, and nested `properties`. The PEG schema wrapper delegates
+parsing like b13726 and its grammar generation now covers constants, enums,
+primitive types, unions, and bounded string lengths. Generic constrained grammar
+for object properties, numeric bounds, arrays, patterns, formats, references,
+and `allOf` remains open. Gemma 4 has a separate constrained grammar path for
+required properties and supported schema shapes.
 
 The b13726 `test-chat-peg-parser` run passed 42 tests and 215 assertions;
 `test-chat-auto-parser` passed 113 tests and 531 assertions; `test-chat` and
