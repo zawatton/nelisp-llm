@@ -54,7 +54,7 @@ counts still need reference hardware-concurrency behavior. `--cpu-range` follows
 `common.cpp` `parse_cpu_range`, including first-dash splitting, omitted
 endpoints, `stoull` numeric-prefix behavior, and the 512-thread bound. Random
 CLI/reference comparisons covered seeds `1`, `17`, `1729`, and `8675309` with
-1,000 cases per seed on each runtime across 21 input shapes, including multi
+1,000 cases per seed on each runtime across 23 input shapes, including multi
 option orderings, duplicates, invalid names, positionals, inline forms,
 underscore aliases, CPU ranges, and CPU masks. `--cpu-mask` and its batch
 and draft variants follow `parse_cpu_mask`: optional lowercase `0x`, hexadecimal
@@ -62,6 +62,10 @@ digits, and the reference's 128-digit input cap. The same random cases include
 empty masks, prefixes, invalid bytes, and lengths on both sides of that cap.
 Handler numeric kinds are generated from the lambdas and conversions in
 `common/arg.cpp`; integer and float prefixes follow `std::stoi` and `std::stof`.
+Priority ranges are read from their handlers and the `ggml_sched_priority`
+enum in `ggml.h`: `--prio` accepts `-1..3`, while the batch and draft forms
+accept `0..3`. Single-sided nonnegative checks are generated from handlers
+for options such as `--repeat-last-n` and `--spec-ngram-simple-min-hits`.
 The INI parser supports
 global, default, and named preset sections;
 system defaults apply before environment values, then CLI arguments. Values

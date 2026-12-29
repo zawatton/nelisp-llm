@@ -78,7 +78,7 @@ def main():
     randomizer = random.Random(args.seed)
     cases = []
     for _ in range(args.cases):
-        family = randomizer.randrange(21)
+        family = randomizer.randrange(23)
         if family == 0:
             value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
             argv = ["--threads", value]
@@ -157,12 +157,28 @@ def main():
             argv = ["--threads", str(randomizer.choice(["bad", "3"])),
                     "--cpu-range", cpu_range_value(randomizer),
                     "--cpu-mask", cpu_mask_value(randomizer)]
-        else:
+        elif family == 20:
             argv = [randomizer.choice(["--threads", "--ctx-size", "--temp",
                                        "--moe-cache-cpu-share"]),
                     randomizer.choice(["  +2tail", "1.5suffix", "1e2rest",
                                        "nan", "-inf", "1e39", "2147483648",
                                        "bad", "1e", ".", "-0.25tail"])]
+        elif family == 21:
+            argv = [randomizer.choice([
+                "--prio", "--prio-batch", "--spec-draft-prio",
+                "--spec-draft-prio-batch", "--prio-batch-draft"]),
+                randomizer.choice([
+                    "-2", "-1", "-1tail", "0", "3", "3tail", "4",
+                    "2147483648", "bad", "1e2", "  +2suffix"])]
+        else:
+            argv = [randomizer.choice([
+                "--n-cpu-moe", "--moe-cache-mib", "--n-cpu-ffn",
+                "--repeat-last-n", "--dry-penalty-last-n",
+                "--spec-ngram-simple-min-hits", "--spec-ngram-map-k-size-n",
+                "--spec-ngram-map-k-min-hits", "--reasoning-budget"]),
+                randomizer.choice([
+                    "-2", "-1", "0", "1", "2", "1024", "1025",
+                    "2147483648", "bad", "1tail", "  +1suffix"])]
         ref = subprocess.run([str(REFERENCE), *argv, "--help"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              check=False)

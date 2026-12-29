@@ -217,6 +217,50 @@
                                         '("--moe-cache-cpu-share" "1.1"))
                                        nil)
                                    (user-error t)))))
+  (nl-llm-cli-test--check "priority handler range follows reference"
+                          (and (equal (plist-get
+                                       (gethash "--prio" nl-llm-args--option-index)
+                                       :value-range)
+                                      '(-1 . 3))
+                               (equal (nl-llm-args-parse '("--prio" "-1tail"))
+                                      '(:prio -1))
+                               (equal (nl-llm-args-parse '("--prio" "3"))
+                                      '(:prio 3))
+                               (condition-case nil
+                                   (progn (nl-llm-args-parse '("--prio" "-2")) nil)
+                                 (user-error t))
+                               (condition-case nil
+                                   (progn (nl-llm-args-parse '("--prio" "4tail")) nil)
+                                 (user-error t))
+                               (equal (plist-get
+                                       (nl-llm-args-parse '("--prio-batch" "3"))
+                                       :prio_batch)
+                                      3)
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse '("--prio-batch" "-1"))
+                                     nil)
+                                 (user-error t))
+                               (equal (plist-get
+                                       (nl-llm-args-parse '("--spec-draft-prio" "0"))
+                                       :spec_draft_prio)
+                                      0)
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse '("--repeat-last-n" "-1"))
+                                     nil)
+                                 (user-error t))
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--spec-ngram-simple-min-hits" "1"))
+                                       :spec_ngram_simple_min_hits)
+                                      1)
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--spec-ngram-simple-min-hits" "0"))
+                                     nil)
+                                 (user-error t))))
   (nl-llm-cli-test--check "temperature clamps at zero like reference"
                           (= (plist-get
                               (nl-llm-args-parse '("--temp" "-2.5"))

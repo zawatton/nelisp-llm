@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REF = Path("/tmp/llama-ref/build/bin/llama-cli")
 COMMON_ARG_SOURCE = Path("/tmp/llama-ref/common/arg.cpp")
+GGML_HEADER = Path("/tmp/llama-ref/ggml/include/ggml.h")
 FLAG = re.compile(r"(?<!\S)(--?[A-Za-z0-9][A-Za-z0-9-]*)")
 PARAMETER_OVERRIDES = {
     "--threads": "n_threads",
@@ -157,6 +158,51 @@ def reference_parameter_names():
     return result
 
 
+def reference_value_ranges():
+    """Read explicit numeric handler bounds from common/arg.cpp and ggml.h."""
+    source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
+    header = GGML_HEADER.read_text(encoding="utf-8")
+    enum_match = re.search(r"enum\s+ggml_sched_priority\s*\{([^}]+)\}", header, re.S)
+    if not enum_match:
+        raise SystemExit("ggml_sched_priority enum missing from ggml.h")
+    priorities = {}
+    next_value = 0
+    for name, explicit in re.findall(
+            r"(GGML_SCHED_PRIO_[A-Z]+)\s*(?:=\s*(-?\d+))?", enum_match.group(1)):
+        if explicit:
+            next_value = int(explicit)
+        priorities[name] = next_value
+        next_value += 1
+    result = {}
+    option_starts = [match.start() for match in
+                     re.finditer(r"add_opt\(common_arg\(", source)]
+    for index, start in enumerate(option_starts):
+        end = option_starts[index + 1] if index + 1 < len(option_starts) else len(source)
+        block = source[start:end]
+        names_match = re.search(r"common_arg\s*\(\s*\{([^}]*)\}", block, re.S)
+        bound = re.search(
+            r"\b(\w+)\s*<\s*(GGML_SCHED_PRIO_LOW)\s*\|\|\s*\1\s*>\s*(GGML_SCHED_PRIO_REALTIME)",
+            block)
+        if bound:
+            low, high = priorities[bound.group(2)], priorities[bound.group(3)]
+        else:
+            bound = re.search(
+                r"\b(\w+)\s*<\s*(-?\d+)\s*\|\|\s*\1\s*>\s*(-?\d+)",
+                block)
+            if bound:
+                low, high = int(bound.group(2)), int(bound.group(3))
+            else:
+                minimum = re.search(
+                    r"if\s*\(\s*value\s*<\s*(-?\d+)\s*\)", block)
+                if not minimum:
+                    continue
+                low, high = int(minimum.group(1)), None
+        if names_match:
+            for name in re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1)):
+                result[name] = (low, high)
+    return result
+
+
 def reference_output(program, argument):
     result = subprocess.run([str(program), argument], check=False,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -219,6 +265,7 @@ def main():
     options = options_from_help(help_text)
     numeric_kinds = reference_numeric_kinds()
     parameter_names = reference_parameter_names()
+    value_ranges = reference_value_ranges()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
                       "llama-gguf-split", "llama-batched-bench")
     program_names = {}
@@ -258,8 +305,14 @@ def main():
         default_text = (" ".join(default_match.group(1).split())
                         if default_match else None)
         value_range_match = re.search(r"from ([0-9.]+) to ([0-9.]+)", description)
-        value_range = (f"({value_range_match.group(1)} . {value_range_match.group(2)})"
+        handler_range = next((value_ranges[name] for name in names
+                              if name in value_ranges), None)
+        value_range = (f"({handler_range[0]} . {handler_range[1]})"
+                       if handler_range and handler_range[1] is not None else
+                       f"({value_range_match.group(1)} . {value_range_match.group(2)})"
                        if value_range_match else "nil")
+        value_min = (handler_range[0] if handler_range and
+                     handler_range[1] is None else "nil")
         positive = next((name for name in names
                          if name.startswith("--") and not name.startswith("--no-")), None)
         parameter_override = next((PARAMETER_OVERRIDES[name] for name in names
@@ -304,6 +357,7 @@ def main():
             f":program \"llama-cli\" :environment {environment} "
             f":default-text {lisp_string(default_text) if default_text is not None else 'nil'} "
             f":value-range {value_range} "
+            f":value-min {value_min} "
             f":allowed-values ({' '.join(lisp_string(value) for value in allowed_values)}) "
             f":description {lisp_string(description)})")
     numeric_value_source = r'''(defun nl-llm-args--numeric-row-p (row)
@@ -348,7 +402,8 @@ def main():
                     (float-p (nl-llm-args--float32-round
                               (string-to-number literal)))
                     (t (string-to-number literal))))
-           (range (plist-get row :value-range)))
+           (range (plist-get row :value-range))
+           (minimum (plist-get row :value-min)))
       (when (and (equal kind "int")
                  (or (< number -2147483648) (> number 2147483647)))
         (user-error "Integer out of range for %s: %s" label value))
@@ -360,6 +415,8 @@ def main():
                  (< (abs raw-number) 1.1754943508222875e-38))
         (user-error "Float underflow for %s: %s" label value))
       (when (and range (or (< number (car range)) (> number (cdr range))))
+        (user-error "Invalid value for %s: %s" label value))
+      (when (and minimum (< number minimum))
         (user-error "Invalid value for %s: %s" label value))
       (when (eq (plist-get row :parameter) :temp)
         (setq number (max number 0.0)))
