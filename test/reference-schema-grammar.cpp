@@ -2,8 +2,10 @@
 // Print b13726 schema-wrapper GBNF for small focused schema cases.
 #include "chat-peg-parser.h"
 #include "json-schema-to-grammar.h"
+#include <algorithm>
 #include <iostream>
 #include <string>
+#include <vector>
 #include <vector>
 
 static void hex_text(const std::string & text) {
@@ -11,6 +13,31 @@ static void hex_text(const std::string & text) {
     for (unsigned char c : text) {
         std::cout << digits[c >> 4] << digits[c & 15];
     }
+}
+
+static std::string relevant_rules(const std::string & grammar) {
+    static const std::vector<std::string> primitives = {
+        "space", "value", "object", "array", "boolean", "decimal-part",
+        "integral-part", "number", "integer", "char", "string", "null",
+        "uuid", "date", "time", "date-time", "date-string", "time-string",
+        "date-time-string",
+    };
+    std::string result;
+    size_t start = 0;
+    while (start < grammar.size()) {
+        const size_t end = grammar.find('\n', start);
+        const std::string line = grammar.substr(start, end == std::string::npos ? end : end - start);
+        const size_t separator = line.find(" ::=");
+        const std::string name = separator == std::string::npos ? "" : line.substr(0, separator);
+        if (name == "root" || name.rfind("schema-wrapper", 0) == 0 ||
+            name.rfind("ref", 0) == 0 ||
+            std::find(primitives.begin(), primitives.end(), name) != primitives.end()) {
+            result += line + "\n";
+        }
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return result;
 }
 
 int main() {
@@ -26,6 +53,7 @@ int main() {
         {"type-object", R"({"type":"object"})"},
         {"type-array", R"({"type":"array"})"},
         {"any-value", R"({})"},
+        {"schema-true", R"(true)"},
         {"allof-nonnumeric", R"({"allOf":[{"type":"string"},{"type":"integer"}]})"},
         {"allof-number-only", R"({"allOf":[{"type":"number","minimum":1},{"type":"number","maximum":5}]})"},
         {"allof-disjoint-enums", R"({"allOf":[{"enum":["x"]},{"enum":["y"]}]})"},
@@ -99,7 +127,7 @@ int main() {
             parser.build_grammar(builder);
         });
         std::cout << item.first << '\t';
-        hex_text(grammar);
+        hex_text(relevant_rules(grammar));
         std::cout << '\n';
     }
 }

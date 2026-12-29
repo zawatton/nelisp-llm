@@ -1166,9 +1166,11 @@ Return the rule name."
       ('schema
        (nl-llm-peg--grammar-schema-add-space)
        (let* ((name (nl-llm-peg--grammar-rule-name (cadr args)))
-              (schema (nth 2 args))
-              (any-schema (null schema))
-              (root-schema (or (nth 4 args) schema))
+              (raw-schema (nth 2 args))
+              (schema (if (memq raw-schema '(t :false)) nil raw-schema))
+              (false-schema (eq raw-schema :false))
+              (any-schema (or (null raw-schema) (eq raw-schema t)))
+              (root-schema (or (nth 4 args) raw-schema))
               (ref-present (plist-member schema :$ref))
               (reference (plist-get schema :$ref))
               (type (plist-get schema :type))
@@ -1307,6 +1309,7 @@ Return the rule name."
                      (plist-get schema :format))))
               (expression
                (cond
+                (false-schema (error "false schema is not supported"))
                 (ref-present
                  (nl-llm-peg--grammar-schema-ref
                   (car args) root-schema reference))
