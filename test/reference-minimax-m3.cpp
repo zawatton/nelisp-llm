@@ -168,6 +168,7 @@ int main() {
     const std::string inputs[] = {
         "</mm:think>Hello, world!\nWhat's up?",
         "<mm:think>I'm\nthinking</mm:think>Hello, world!\nWhat's up?",
+        "<mm:think>I'm thinking</mm:think>Hello, world!\nWhat's up?",
         "</mm:think>"
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"special_function\">"
