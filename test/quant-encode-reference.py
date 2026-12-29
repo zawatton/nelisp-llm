@@ -13,8 +13,11 @@ LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 LIB = LLAMA / "build/bin"
 SEED = 0xA0870
 rng = random.Random(SEED)
-values = [struct.unpack("<f", struct.pack("<f", rng.uniform(-12, 12)))[0]
-          for _ in range(32 * 128)]
+values = []
+for _ in range(1000):
+    sigma = 10.0 ** rng.uniform(-6, 3)
+    values.extend(struct.unpack("<f", struct.pack("<f", rng.uniform(-12, 12) * sigma))[0]
+                  for _ in range(256))
 raw = struct.pack("<" + "f" * len(values), *values)
 types = (("q4_0", 2, 18), ("q4_1", 3, 20), ("q5_0", 6, 22),
          ("q5_1", 7, 24), ("q1_0", 41, 18), ("q2_0", 42, 18),
@@ -49,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
             f"(unless (= i (length expected)) (princ (format \"seed={SEED} {name} block=%d byte=%d got=%d want=%d\\n\" "
             f"(/ i {block_bytes}) (% i {block_bytes}) (aref actual i) (aref expected i))) "
             "(kill-emacs 1)) "
-            f"(princ \"{name} ENCODE PASS seed={SEED} values={len(values)}\\n\"))"
+            f"(princ \"{name} ENCODE PASS seed={SEED} blocks=1000 values={len(values)}\\n\"))"
         )
     script = temp / "encode.el"
     script.write_text("\n".join(forms) + "\n")
