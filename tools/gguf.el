@@ -147,6 +147,50 @@
     (when (<= number 0) (error "gguf-split: size must be positive"))
     (* number (if (= unit ?M) 1000000 1000000000))))
 
+(defun nl-llm-gguf-cli--uuid-from-sha1 (hex)
+  "Render UUID v5 from SHA1 hex digest HEX, per gguf_hash.py."
+  (let ((bytes (make-vector 16 0)))
+    (dotimes (i 16) (aset bytes i (string-to-number (substring hex (* i 2) (+ (* i 2) 2)) 16)))
+    (aset bytes 6 (logior #x50 (logand #x0f (aref bytes 6))))
+    (aset bytes 8 (logior #x80 (logand #x3f (aref bytes 8))))
+    (format "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x"
+            (aref bytes 0) (aref bytes 1) (aref bytes 2) (aref bytes 3)
+            (aref bytes 4) (aref bytes 5) (aref bytes 6) (aref bytes 7)
+            (aref bytes 8) (aref bytes 9) (aref bytes 10) (aref bytes 11)
+            (aref bytes 12) (aref bytes 13) (aref bytes 14) (aref bytes 15))))
+
+(defun nl-llm-gguf-cli-hash (file &optional no-layer)
+  "Print b13726 gguf_hash.py tensor hashes for FILE."
+  (let* ((gguf (nl-llm-gguf-open file))
+         (names (cl-remove-if
+                 (lambda (name)
+                   (or (string-suffix-p ".attention.masked_bias" name)
+                       (string-suffix-p ".attention.bias" name)
+                       (string-suffix-p ".rotary_emb.inv_freq" name)))
+                 (nl-llm-gguf-tensor-order gguf)))
+         (aggregate (with-temp-buffer
+                      (set-buffer-multibyte nil)
+                      (dolist (name names)
+                        (let* ((tensor (nl-llm-gguf-tensor gguf name))
+                               (offset 0) (total (plist-get tensor :bytes)))
+                          (while (< offset total)
+                            (let ((count (min (* 1024 1024) (- total offset))))
+                              (insert (nl-llm-gguf-tensor-string gguf name offset count))
+                              (setq offset (+ offset count))))))
+                      (buffer-string)))
+         (sha1 (secure-hash 'sha1 aggregate))
+         (sha256 (secure-hash 'sha256 aggregate))
+(uuid-data (concat (unibyte-string #xef #x00 #x12 #x06 #xda #xdc #x5f #x6d #xa1 #x5f #x33 #x59 #xe5 #x77 #xd4 #xe5) aggregate)))
+    (unless no-layer
+      (dolist (name names)
+        (let ((data (nl-llm-gguf-tensor-string gguf name)))
+          (princ (format "sha1      %s  %s:%s\n" (secure-hash 'sha1 data) file name))
+          (princ (format "sha256    %s  %s:%s\n" (secure-hash 'sha256 data) file name)))))
+    (princ (format "sha1      %s  %s\n" sha1 file))
+    (princ (format "sha256    %s  %s\n" sha256 file))
+    (princ (format "uuid      %s  %s\n"
+                   (nl-llm-gguf-cli--uuid-from-sha1 (secure-hash 'sha1 uuid-data)) file))))
+
 (defun nl-llm-gguf-cli-main (&optional arguments)
   "Run the GGUF split/merge command with ARGUMENTS."
   (catch 'finished
@@ -155,7 +199,7 @@
                       (cdr command-line-args-left) command-line-args-left)))
         (operation nil) (max-tensors 128) (max-bytes nil)
         (max-tensors-set nil) (no-first nil) (dry-run nil)
-        (delete-splits nil) (report nil) (positional nil))
+        (delete-splits nil) (report nil) (no-layer nil) (positional nil))
     (while (and args (string-prefix-p "--" (car args)))
       (let ((option (replace-regexp-in-string "_" "-" (pop args))))
         (cond
@@ -175,6 +219,8 @@
          ((equal option "--delete-splits") (setq delete-splits t))
          ((equal option "--data-offset") (setq report 'data-offset))
          ((equal option "--data-alignment") (setq report 'data-alignment))
+         ((equal option "--hash") (setq report 'hash))
+         ((equal option "--no-layer") (setq no-layer t))
          ((equal option "--no-tensor-first-split") (setq no-first t))
          ((equal option "--split-max-tensors")
           (unless args (error "gguf-split: missing value for --split-max-tensors"))
@@ -195,10 +241,12 @@
         (progn
           (unless (= (length positional) 1)
             (error "gguf-dump: expected one input path"))
-          (let ((gguf (nl-llm-gguf-open (car positional))))
-            (princ (format "%d\n" (if (eq report 'data-offset)
-                                         (nl-llm-gguf-data-at gguf)
-                                       (nl-llm-gguf-alignment gguf))))))
+          (if (eq report 'hash)
+              (nl-llm-gguf-cli-hash (car positional) no-layer)
+            (let ((gguf (nl-llm-gguf-open (car positional))))
+              (princ (format "%d\n" (if (eq report 'data-offset)
+                                           (nl-llm-gguf-data-at gguf)
+                                         (nl-llm-gguf-alignment gguf)))))))
       (unless (= (length positional) 2) (error "gguf-split: expected input and output paths"))
       (if (eq operation 'merge)
         (progn (nl-llm-gguf-cli-merge (car positional) (cadr positional) dry-run delete-splits) nil)
@@ -214,7 +262,7 @@
                    '("--merge" "--split" "--split-max-tensors"
                      "--split_max_tensors" "--split-max-size" "--split_max_size"
                      "--no-tensor-first-split" "--delete-splits"
-                     "--data-offset" "--data-alignment"
+                     "--data-offset" "--data-alignment" "--hash" "--no-layer"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 

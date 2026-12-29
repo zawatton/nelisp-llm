@@ -708,4 +708,7 @@ test-gguf-new-writer: lisp/nl-llm-gguf-write.elc test/fixtures/gguf-writer-refer
 test-gguf-report: tools/gguf.elc test/fixtures/gguf-tensors.gguf
 	python3 test/gguf-report-test.py
 
-.PHONY: test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-new-writer
+test-gguf-hash: tools/gguf.elc test/fixtures/gguf-tensors.gguf
+	python3 test/gguf-hash-test.py
+
+.PHONY: test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-new-writer

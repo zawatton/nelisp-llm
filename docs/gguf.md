@@ -513,3 +513,12 @@ The `tools/gguf.el` CLI now supports `--data-offset` and `--data-alignment`
 from the b13726 `gguf_dump.py` options. The 160-byte tensor fixture reports
 offset 160 and alignment 32, matching the reference in Emacs and NeLisp.
 Other dump formats and hash output remain unimplemented.
+
+The CLI also implements the b13726 `gguf_hash.py` tensor-data SHA-1, SHA-256,
+UUID v5, per-tensor lines, excluded tensor suffixes, and `--no-layer`. Reference
+comparison uses the b13726 script with a no-op `tqdm` shim because this runtime
+does not have the optional progress package installed; hashing itself is the
+unchanged reference code. Both output modes match on the tensor fixture under
+Emacs and NeLisp. Current aggregate hashing buffers all included tensor bytes
+in memory; large model streaming has not been measured and remains a speed and
+memory limitation.
