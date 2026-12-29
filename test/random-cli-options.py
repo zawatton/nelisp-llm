@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Compare randomized option acceptance with the pinned llama-cli."""
+
+import argparse
+import json
+import os
+import random
+import subprocess
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+REFERENCE = Path(os.environ.get("LLAMA_CLI_REF", "/tmp/llama-ref/build/bin/llama-cli"))
+SEED = 104743
+
+
+def elisp_string(value):
+    return json.dumps(value, ensure_ascii=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--runner", required=True)
+    args = parser.parse_args()
+    randomizer = random.Random(SEED)
+    cases = []
+    for _ in range(1000):
+        family = randomizer.randrange(5)
+        if family == 0:
+            value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
+            argv = ["--threads", value]
+        elif family == 1:
+            value = randomizer.choice(["0", "1", "16", "256", "4096", "bad"])
+            argv = ["--ctx-size", value]
+        elif family == 2:
+            argv = [randomizer.choice(["--perf", "--no-perf", "--kv-offload",
+                                       "--no-kv-offload", "-nkvo", "-kvo"])]
+        elif family == 3:
+            argv = ["--prompt", randomizer.choice(["hello", "two words", "π prompt"])]
+        else:
+            argv = ["--not-a-reference-option"]
+        ref = subprocess.run([str(REFERENCE), *argv, "--help"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             check=False)
+        cases.append((argv, ref.returncode == 0))
+
+    entries = " ".join(
+        "(" + "(" + " ".join(elisp_string(arg) for arg in argv) + ") . "
+        + ("t" if accepted else "nil") + ")"
+        for argv, accepted in cases)
+    expression = (
+        "(let ((cases '(" + entries + ")) (failures 0)) "
+        "(dolist (case cases) "
+        "(let ((accepted (condition-case nil "
+        "(progn (nl-llm-args-parse (car case)) t) (error nil)))) "
+        "(unless (eq accepted (cdr case)) (setq failures (1+ failures))))) "
+        "(princ (format \"random_option_cases=%d seed=%d failures=%d\\n\" "
+        f"(length cases) {SEED} failures)) "
+        "(when (> failures 0) (kill-emacs 1)))"
+    )
+    environment = os.environ.copy()
+    environment.pop("LLAMA_ARG_THREADS", None)
+    result = subprocess.run(
+        [args.runner, "-Q", "--batch", "-L", str(ROOT / "lisp"),
+         "--eval", "(require 'nl-llm-args)", "--eval", expression],
+        env=environment, text=True, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, check=False)
+    print(result.stdout, end="")
+    if result.returncode:
+        raise SystemExit(result.returncode)
+
+
+if __name__ == "__main__":
+    main()

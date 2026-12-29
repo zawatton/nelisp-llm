@@ -23,7 +23,10 @@ member.
 `test/cli-args-test.el` checks the generated output, option inventory, aliases,
 and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
 1,000 seeded calls to the reference using the three help aliases and compares
-every output byte. Seed: `104729`.
+every output byte. Seed: `104729`. `test/random-cli-options.py` chooses 1,000
+seeded values/aliases, asks the reference for each acceptance status, and
+compares that status with `nl-llm-args-parse` on both runtimes. Seed: `104743`;
+both runs had zero mismatches.
 
 The option lookup comparison uses a hash table and runs in O(options) time. On
 this 351-spelling CLI table, the Emacs checks took under 0.2 seconds; the 1,000
