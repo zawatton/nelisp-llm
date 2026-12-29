@@ -871,20 +871,21 @@
     (when (>= target 0.0)
       (setq sample-pairs
             (cl-loop for x in pairs for prob in original
-                     if (= (car x) -1.0e+INF) collect x
-                     else
-                     for distance = (nl-llm-sampler--f32-round
-                                     (* (nl-llm-sampler--f32-round
-                                         (abs (nl-llm-sampler--f32-round
-                                               (- (car prob) adapted))))
-                                        (nl-llm-sampler--f32-round (/ 1.0 0.3))))
-                     for scaled = (nl-llm-sampler--f32-round (* 10.0 distance))
-                     for numerator = (nl-llm-sampler--f32-round (* scaled distance))
-                     for quotient = (nl-llm-sampler--f32-round
-                                     (/ numerator
-                                        (nl-llm-sampler--f32-round (+ 1.0 distance))))
-                     for score = (nl-llm-sampler--f32-round (- 5.0 quotient))
-                     collect (cons score (cdr x)))))
+                     collect
+                     (if (= (car x) -1.0e+INF)
+                         x
+                       (let* ((distance (nl-llm-sampler--f32-round
+                                         (* (nl-llm-sampler--f32-round
+                                             (abs (nl-llm-sampler--f32-round
+                                                   (- (car prob) adapted))))
+                                            (nl-llm-sampler--f32-round (/ 1.0 0.3)))))
+                              (scaled (nl-llm-sampler--f32-round (* 10.0 distance)))
+                              (numerator (nl-llm-sampler--f32-round (* scaled distance)))
+                              (quotient (nl-llm-sampler--f32-round
+                                         (/ numerator
+                                            (nl-llm-sampler--f32-round (+ 1.0 distance)))))
+                              (score (nl-llm-sampler--f32-round (- 5.0 quotient))))
+                         (cons score (cdr x)))))))
     (let* ((ps (nl-llm-sampler--probabilities sample-pairs))
            (r (nl-llm-sampler--uniform-from-state (nl-llm-sampler-adaptive-rng sampler)))
            (acc 0.0) (i 0))
