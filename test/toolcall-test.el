@@ -1510,6 +1510,15 @@
              (list :tools (list (list :name "object_union" :parameters object-union-schema))
                    :tool-choice "object_union")))
            (object-union-grammar (nl-llm-toolcall-grammar object-union-parser))
+           (type-list-schema
+            '(:type ("object" "string") :required ("path")
+              :properties (:path (:type "string"))))
+           (type-list-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "typed" :parameters type-list-schema))
+                   :tool-choice "typed")))
+           (type-list-grammar (nl-llm-toolcall-grammar type-list-parser))
            (tuple-schema
             '(:type "array" :prefixItems ((:type "string") (:type "integer"))))
            (tuple-parser
@@ -1608,6 +1617,11 @@
       (nl-llm-toolcall-test-check "Gemma properties take precedence over oneOf"
         (and (string-match-p (regexp-quote "fixed:") object-union-grammar)
              (not (string-match-p (regexp-quote "alternative:") object-union-grammar))))
+      (nl-llm-toolcall-test-check "Gemma type array expands to shaped alternatives"
+        (and (string-match-p (regexp-quote
+                              "gemma4-required-0 ::= ( gemma4-required-1 | gemma4-value )")
+                             type-list-grammar)
+             (string-match-p (regexp-quote "path:") type-list-grammar)))
       (nl-llm-toolcall-test-check "Gemma tuple schema requires ordered fixed-length items"
         (and (string-match-p "gemma4-required-0 ::=.*gemma4-value.*gemma4-value"
                              tuple-grammar)
