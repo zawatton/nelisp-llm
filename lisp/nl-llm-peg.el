@@ -460,14 +460,15 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
               (expression
                (cond
                 (alternatives
-                 (mapconcat
-                  #'identity
-                  (cl-loop for branch in alternatives for index from 0
-                           collect
-                           (nl-llm-peg--grammar-expression
-                            (nl-llm-peg-schema
-                             (car args) (format "%s-%d" (cadr args) index) branch)))
-                  " | "))
+                 (let (branch-names)
+                   (cl-loop for branch in (reverse alternatives)
+                            for index downfrom (1- (length alternatives))
+                            do (push
+                                (nl-llm-peg--grammar-expression
+                                 (nl-llm-peg-schema
+                                  (car args) (format "%s-%d" (cadr args) index) branch))
+                                branch-names))
+                   (mapconcat #'identity branch-names " | ")))
                 (constant
                  (nl-llm-peg--grammar-quote (json-serialize (plist-get schema :const))))
                 (enum-present

@@ -164,12 +164,26 @@
                (reference-line (and (string-match rule-regexp expected)
                                     (match-string 0 expected)))
                (actual-line (and (string-match rule-regexp actual)
-                                 (match-string 0 actual))))
+                                 (match-string 0 actual)))
+               (reference-schema-rules
+                (cl-remove-if-not (lambda (line)
+                                    (string-match-p "^schema-wrapper\\(?:-[0-9]+\\)? ::= "
+                                                    line))
+                                  (split-string expected "\n" t)))
+               (actual-schema-rules
+                (cl-remove-if-not (lambda (line)
+                                    (string-match-p "^schema-wrapper\\(?:-[0-9]+\\)? ::= "
+                                                    line))
+                                  (split-string actual "\n" t))))
           (setq count (1+ count))
-          (unless (and schema reference-line (equal reference-line actual-line))
+          (unless (and schema reference-line (equal reference-line actual-line)
+                       (equal reference-schema-rules actual-schema-rules))
             (setq mismatches (1+ mismatches))
             (princ (format "schema GBNF mismatch %s: %s / %s\n"
-                           (car fields) reference-line actual-line))))
+                           (car fields) reference-line actual-line))
+            (unless (equal reference-schema-rules actual-schema-rules)
+              (princ (format "  rules %S / %S\n"
+                             reference-schema-rules actual-schema-rules)))))
         (forward-line 1)))
     (and (= count 12) (= mismatches 0))))
 
