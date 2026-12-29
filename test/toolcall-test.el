@@ -106,6 +106,21 @@
       (nl-llm-toolcall-test-check "parameter tags become arguments"
         (and (equal "Oslo" (plist-get (plist-get call :arguments) :city))
              (= 2 (plist-get (plist-get call :arguments) :days)))))
+    (let* ((tool-spec '((:type "function" :function (:name "run" :parameters (:type "object")))
+                        (:type "function" :function (:name "runtime" :parameters (:type "object")))))
+           (collision-parser (nl-llm-toolcall-parser
+                              "tool call" (list :format 'tagged :tools tool-spec)))
+           (result (nl-llm-toolcall-parse
+                    collision-parser "<tool_call><function=runtime>{}</function></tool_call>" nil)))
+      (nl-llm-toolcall-test-check "prefix-colliding tool names remain exact"
+        (equal "runtime" (plist-get (car (plist-get result :tool-calls)) :name))))
+    (let* ((result (nl-llm-toolcall-parse
+                    parser "<tool_call><function=first>{\"x\":1}</function><function=second>{\"y\":2}</function></tool_call>" nil))
+           (calls (plist-get result :tool-calls)))
+      (nl-llm-toolcall-test-check "parallel nested function tags"
+        (and (= 2 (length calls))
+             (equal "first" (plist-get (car calls) :name))
+             (= 2 (plist-get (plist-get (cadr calls) :arguments) :y)))))
     (let* ((result (nl-llm-toolcall-parse
                     parser "<tool_call>get_time<arg_key>city</arg_key><arg_value>Paris</arg_value></tool_call>" nil))
            (call (car (plist-get result :tool-calls))))

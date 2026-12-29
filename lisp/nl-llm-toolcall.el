@@ -217,6 +217,19 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
             (setq i end)))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--nested-functions (body)
+  "Return ordered (NAME . ARGUMENT-TEXT) entries in a tool-call BODY."
+  (let ((at 0) entries)
+    (while (string-match "<function=\\([^>]+\\)>" body at)
+      (let* ((name (match-string 1 body))
+             (start (match-end 0))
+             (end (nl-llm-toolcall--find-close-tag body "</function>" start)))
+        (if (null end)
+            (setq at (length body))
+          (push (cons name (substring body start end)) entries)
+          (setq at (+ end (length "</function>"))))))
+    (nreverse entries)))
+
 (defun nl-llm-toolcall--scan-tagged (text &optional partial)
   "Scan common XML and function marker formats in TEXT."
   (let ((i 0) calls spans)
@@ -231,20 +244,29 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
              (close (or close-match (length text)))
              (close-end (if close-match (+ close-match (length close-tag)) close))
              (body (string-trim (substring text head-end close)))
+             (nested (and (string-prefix-p "<function=" body)
+                          (nl-llm-toolcall--nested-functions body)))
              (name tagged-name) (args nil))
-        (when (and (null name) (string-match "<function=\\([^>]+\\)>" body))
+        (when (and (null name) (null nested)
+                   (string-match "<function=\\([^>]+\\)>" body))
           (let* ((function-name (match-string 1 body))
                  (function-start (match-end 0))
                  (function-end (or (string-match "</function>" body function-start) (length body))))
             (setq name function-name
                   body (substring body function-start function-end))))
-        (unless name
+        (unless (or name nested)
           (when (string-match "\\`\\([^<[:space:]{]+\\)\\(?:[[:space:]]+\\|[[:space:]]*\\)" body)
             (setq name (match-string 1 body) body (substring body (match-end 0)))))
-        (when (and close-match (stringp name) (not (string-empty-p name)))
-          (setq args (nl-llm-toolcall--tagged-arguments body))
-          (push (nl-llm-toolcall--call nil name args) calls)
-          (push (cons start close-end) spans))
+        (when close-match
+          (if nested
+              (dolist (entry nested)
+                (push (nl-llm-toolcall--call
+                       nil (car entry) (nl-llm-toolcall--tagged-arguments (cdr entry))) calls)
+                (push (cons start close-end) spans))
+            (when (and (stringp name) (not (string-empty-p name)))
+              (setq args (nl-llm-toolcall--tagged-arguments body))
+              (push (nl-llm-toolcall--call nil name args) calls)
+              (push (cons start close-end) spans))))
         (setq i (max head-end (if (and partial (null close-match)) (length text) close-end)))))
     (list (nreverse calls) (nreverse spans))))
 
