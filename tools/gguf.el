@@ -1819,7 +1819,7 @@ supplies model config."
          (tensors nil)
          (records nil))
     (unless (member (gethash "model_type" base) '("llama" "mistral" "qwen2" "qwen2_moe"
-                                                    "qwen3" "gemma" "phi3" "phi"))
+                                                    "qwen3" "qwen3_moe" "gemma" "phi3" "phi"))
       (error "gguf-lora: unsupported base architecture %s" (gethash "model_type" base)))
     (unless (memq output-type '(f32 f16 bf16 q8_0))
       (error "gguf-lora: output type must be f32, f16, bf16, or q8_0"))
@@ -1955,7 +1955,9 @@ supplies model config."
                         (if (equal (gethash "model_type" base) "phi")
                             "phi2"
                           (if (equal (gethash "model_type" base) "qwen2_moe")
-                              "qwen2moe" (gethash "model_type" base)))))
+                              "qwen2moe"
+                            (if (equal (gethash "model_type" base) "qwen3_moe")
+                                "qwen3moe" (gethash "model_type" base))))))
                 (list "general.type" 8 "adapter")
                 (list "adapter.type" 8 "lora")
                 (list "general.name" 8 (capitalize (replace-regexp-in-string "[-_]" " " (file-name-nondirectory (directory-file-name directory)))))
