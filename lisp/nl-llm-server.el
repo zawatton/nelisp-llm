@@ -309,6 +309,12 @@ This exercises the save file protocol without pretending to contain KV data."
       (list 400 (list :error (list :code 400
                                    :message "'input' must be a string or array of objects"
                                    :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/v1/responses")
+           (listp (plist-get body :input))
+           (cl-some (lambda (item) (not (and (listp item) (keywordp (car item)))))
+                    (plist-get body :input)))
+      (list 400 (list :error (list :code 400 :message "Cannot determine type of 'item'"
+                                   :type "invalid_request_error")) nil))
      ((or (equal path "/completion") (equal path "/v1/completions")
           (equal path "/v1/chat/completions"))
       (list 200 (nl-llm-server--completion body path) nil))

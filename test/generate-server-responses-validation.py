@@ -5,7 +5,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-CASES = [{}, {"input": None}, {"input": 4}]
+CASES = [{}, {"input": None}, {"input": 4},
+         {"input": ["hello"]}, {"input": [{}]}]
 records = []
 for body in CASES:
     request = urllib.request.Request(
