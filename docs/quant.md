@@ -697,7 +697,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q4_0/Q5_0 initial FFN-down imatrix safeguard and resolver callback | exact results for 8,080 cases per path on Emacs and NeLisp |
 | IQ3_XS category adjustments, expert cases, and resolver callback | exact results for 5,055 cases per path on Emacs and NeLisp |
 | IQ3_XXS category adjustments, imatrix cases, and resolver callback | exact results for 3,988 cases per path on Emacs and NeLisp |
-| IQ3_S/IQ3_M category and model adjustments | exact results for 2,948 cases on Emacs and NeLisp |
+| IQ3_S/IQ3_M category and model adjustments plus resolver callback | exact results for 2,948 cases per path on Emacs and NeLisp; callback context carries ftype because GGML has no IQ3_M tensor type |
 | IQ4_NL/IQ4_XS category adjustments and model conditions | exact results for 5,556 cases on Emacs and NeLisp |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |

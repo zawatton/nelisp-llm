@@ -1007,6 +1007,20 @@ control the source's category and architecture upgrades."
            (memq type '(q3_K q4_K))) 'q5_K)
      (t type))))
 
+(defun nl-llm-quantize-iq3-s-m-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 IQ3_S/IQ3_M using CONTEXT.
+CONTEXT may contain :gqa-count, :expert-count, :falcon, and :model-70b.
+It may also contain :ftype to select IQ3_S versus IQ3_M; the resolver's
+DEFAULT is used when :ftype is absent."
+  (let ((gqa (or (plist-get context :gqa-count) 0))
+        (experts (or (plist-get context :expert-count) 1))
+        (falcon (plist-get context :falcon))
+        (model-70b (plist-get context :model-70b))
+        (ftype (plist-get context :ftype)))
+    (lambda (default _tensor-name category)
+      (nl-llm-quantize-iq3-s-m-adjustment
+       (or ftype default) category gqa experts falcon model-70b))))
+
 (defun nl-llm-quantize-iq4-nl-xs-adjustment
     (type category layer layer-count gqa-count expert-count has-imatrix &optional falcon)
   "Return b13726 IQ4_NL/IQ4_XS adjustment for CATEGORY.
