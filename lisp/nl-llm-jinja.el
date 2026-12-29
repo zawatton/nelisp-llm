@@ -14,6 +14,7 @@
 (defconst nl-llm-jinja--not-handled (make-symbol "nl-llm-jinja-not-handled"))
 (defvar nl-llm-jinja--loop-control nil)
 (defvar nl-llm-jinja--loop-depth 0)
+(defvar nl-llm-jinja--macro-depth 0)
 (defvar nl-llm-jinja--undefined-hint nil)
 
 (defun nl-llm-jinja--find-operator (expression operators &optional direction)
@@ -1766,7 +1767,11 @@ separators.  DEPTH tracks recursive containers."
 (defun nl-llm-jinja--apply-macro (macro arguments &optional caller)
   "Apply compiled MACRO to evaluated ARGUMENTS and return its output.
 When CALLER is non-nil, bind it as the macro's caller function."
-  (let* ((params (nth 1 macro))
+  (when (>= nl-llm-jinja--macro-depth 128)
+    (error "macro calls are nested more than 128 levels deep"))
+  (let ((nl-llm-jinja--macro-depth (1+ nl-llm-jinja--macro-depth))
+        (max-lisp-eval-depth (max max-lisp-eval-depth 10000)))
+    (let* ((params (nth 1 macro))
          (body (nth 2 macro))
          (captured (nth 3 macro))
          (positionals (mapcar (lambda (argument)
@@ -1801,7 +1806,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
     (when (or (< index (length positionals))
               (> (length keywords) (length params)))
       (error "Jinja macro received too many arguments"))
-    (nl-llm-jinja--render-nodes body vars)))
+      (nl-llm-jinja--render-nodes body vars))))
 
 (defun nl-llm-jinja--apply-caller (caller arguments)
   "Render CALLER's block with evaluated positional ARGUMENTS."
