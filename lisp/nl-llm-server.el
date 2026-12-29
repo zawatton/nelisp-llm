@@ -269,7 +269,14 @@ This exercises the save file protocol without pretending to contain KV data."
         (list 200 (list :object "list" :models (vector cached) :data (vector model)) nil)))
      ((and (not (equal method "POST"))
            (member path '("/completion" "/v1/completions"
-                          "/v1/chat/completions" "/tokenize")))
+                          "/v1/chat/completions" "/v1/responses"
+                          "/v1/messages" "/v1/messages/count_tokens"
+                          "/infill" "/tokenize" "/detokenize"
+                          "/apply-template" "/embeddings" "/v1/embeddings"
+                          "/rerank")))
+      (list 404 (cdr (nl-llm-server--error 404 "File Not Found" 404 "not_found_error")) nil))
+     ((and (not (equal method "POST"))
+           (string-match-p "\\`/slots/[0-9]+\\'" path))
       (list 404 (cdr (nl-llm-server--error 404 "File Not Found" 404 "not_found_error")) nil))
      ((and (equal method "POST")
            (member path '("/completion" "/v1/completions"))

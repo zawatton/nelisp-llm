@@ -38,6 +38,9 @@ when the backend exposes no infill hook; FIM-capable generation is not wired yet
 `/v1/responses` now matches the missing, null, and numeric `input` validation
 errors, and the reference error for arrays with unrecognized items; valid
 response generation remains scaffolding.
+GET requests to all documented POST-only routes now return the captured
+reference 404 body, including detokenize, templates, messages, responses,
+infill, embeddings, rerank, and slot actions.
 
 The chunked request decoder consumes both an empty trailer section and named
 trailers, then leaves any following keep-alive request at the correct byte
@@ -94,7 +97,7 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run 29 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 30 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

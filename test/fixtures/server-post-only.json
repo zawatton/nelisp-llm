@@ -1,0 +1,121 @@
+{
+  "cases": [
+    {
+      "method": "GET",
+      "path": "/detokenize",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/apply-template",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/infill",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/embeddings",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rerank",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/responses",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/messages",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/messages/count_tokens",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/slots/0?action=erase",
+      "request": null,
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "File Not Found",
+          "type": "not_found_error",
+          "code": 404
+        }
+      }
+    }
+  ]
+}
