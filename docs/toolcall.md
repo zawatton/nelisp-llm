@@ -80,8 +80,8 @@ than writing expected output by hand.
 | 36 | Command7 parser output comparison | Pass | Open: no tokenizer-aware parser entry point |
 | 37 | Prefix-colliding tool names | Pass | Open: tool-name trie/longest-prefix selection is absent |
 | 38 | Tagged arguments containing a quote | Pass | Open: string preservation is currently lexical, not reference-normalized |
-| 39 | Tagged argument containing embedded `</think>` text | Pass | Open: schema-delimited content disambiguation is absent |
-| 40 | Tagged argument containing embedded `<tool_call>` text | Pass | Open: nested marker escaping is absent |
+| 39 | Tagged argument containing embedded `</think>` text | Pass | Match inside quoted JSON arguments |
+| 40 | Tagged argument containing embedded `<tool_call>` text | Pass | Match inside quoted JSON arguments with nested close tags |
 | 41 | Multiple tool calls in one `<tool_call>` block | Pass | Open: direct XML block parallel-call grammar is absent |
 | 42 | Calls with required/optional parameters | Pass | Match for required and optional JSON object properties |
 | 43 | Empty-argument call | Pass | Match for JSON/tagged wrappers with empty body |
