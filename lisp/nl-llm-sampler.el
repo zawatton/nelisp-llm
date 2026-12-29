@@ -317,6 +317,8 @@
                                            (plist-get p :presence-penalty))))
                           (cons score id)))
                       pairs)))
+       ((string= name "greedy")
+        (setq pairs (nl-llm-sampler--top-k pairs 1)))
        ((string= name "top-k") (let ((k (plist-get p :top-k))) (when (> k 0) (setq pairs (nl-llm-sampler--top-k pairs k)))))
        ((string= name "top-p") (when (< (plist-get p :top-p) 1.0) (setq pairs (nl-llm-sampler--filter-p pairs (plist-get p :top-p) (plist-get p :min-keep)))))
        ((string= name "min-p") (when (> (plist-get p :min-p) 0)
