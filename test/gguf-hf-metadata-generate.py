@@ -140,6 +140,18 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-template-list.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+plain_template = ROOT / "llama-template-string"
+plain_template.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "special_tokens_map.json", "config.json"):
+    (plain_template / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+plain_config = json.loads((ROOT / "llama" / "tokenizer_config.json").read_text())
+plain_config["chat_template"] = "Plain {{ messages }}"
+(plain_template / "tokenizer_config.json").write_text(json.dumps(plain_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(plain_template), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-template-string.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 for family, source_name, template_value in (
         ("llama-jinja", "chat_template.jinja", "Jinja {{ messages }}"),
         ("llama-json-template", "chat_template.json", None)):
@@ -185,4 +197,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated fifteen reference metadata cases and one BPE reference verdict")
+print("generated sixteen reference metadata cases and one BPE reference verdict")
