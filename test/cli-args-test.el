@@ -167,6 +167,30 @@
                                       '("--flash-attn" "yes"))
                                      nil)
                                  (user-error t))))
+  (nl-llm-cli-test--check "enum values checked in environment and preset"
+                          (and
+                           (let ((process-environment
+                                  (copy-sequence process-environment)))
+                             (setenv "LLAMA_ARG_FLASH_ATTN" "auto")
+                             (equal (plist-get (nl-llm-args-parse nil)
+                                               :flash_attn)
+                                    "auto"))
+                           (condition-case nil
+                               (let ((process-environment
+                                      (copy-sequence process-environment)))
+                                 (setenv "LLAMA_ARG_FLASH_ATTN" "yes")
+                                 (nl-llm-args-parse nil)
+                                 nil)
+                             (user-error t))
+                           (equal (nl-llm-args-parse-ini
+                                   "[default]\nflash-attn=off\n")
+                                  '(:flash_attn "off"))
+                           (condition-case nil
+                               (progn
+                                 (nl-llm-args-parse-ini
+                                  "[default]\nflash-attn=yes\n")
+                                 nil)
+                             (user-error t))))
   (nl-llm-cli-test--check "boolean negation"
                           (and (equal (nl-llm-args-parse '("--perf")) '(:perf t))
                                (equal (nl-llm-args-parse '("--no-perf")) '(:perf nil))))
@@ -229,4 +253,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=24 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=25 failures=%d\n" nl-llm-cli-test--failures))
