@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 11236)
+Total output lines: 632
+
 # Server implementation notes
 
 ## Decision
@@ -218,7 +221,8 @@ cancellation, timeout policy, unix socket, or router/preset management. Idle `/s
 boolean typing. The b13726 Python security checks for public health, API-key
 headers, and CORS options passed 14 cases. The metrics disabled/Prometheus
 checks and idle-slot check passed after this correction (17 selected Python
-tests total).
+tests total). Another 24 reference Python CORS cases passed for localhost
+preflights, explicit origin lists, simple requests, and DNS-rebinding hosts.
 
 The
 `/v1/messages` non-streaming route now renders the input, calls the injected
@@ -296,82 +300,7 @@ both runtimes; the socket path is removed by `nl-llm-server-stop`. `/lora-adapte
 matches the b13726 empty-list GET, successful POST result, and non-array error.
 The backend hooks expose and accept adapter state, but the deterministic backend
 has no loaded adapter files and its scale update is a no-op.
-When metrics are disabled, `/metrics` returns the exact b13726 501 error. An
-enabled metrics response uses the b13726 Prometheus names and help strings,
-tracks prompt and generated token totals plus decode steps through the shared
-backend callback, uses the reference content type, and includes
-`Process-Start-Time-Unix`. A backend can override `:metrics` for model-specific
-cache and slot data. The deterministic backend tracks exact repeated prompts in
-a bounded 1,024-entry cache. `test_metrics_prometheus_format` and
-`test_metrics_prompt_processed_and_cached` pass. Prefix reuse and actual KV
-cache metrics still require the model backend. The remaining named metrics
-failure is `test_metrics_generation_rate_excludes_first_token`: its second
-request requires 16 generated tokens, while the deterministic backend emits at
-most two.
-
-CORS preflight responses now follow b13726's wildcard, credentials, and
-comma-separated origin-list rules. Ordinary requests also apply the reference
-origin and DNS-rebinding checks; `localhost` permits only local Host values and
-same-origin requests, and cross-site fetches are blocked except navigation to
-the root UI route. The reference's nine `test_cors_options` cases and 36
-additional CORS origin, simple-request, same-origin navigation, and
-DNS-rebinding cases passed when local test requests bypass the environment
-HTTP proxy. When tools or MCP are enabled without explicit origins, the
-launcher now selects `localhost`, matching b13726's argument post-processing.
-The accepted socket's local address is checked through `process-contact`,
-matching the reference's loopback/DNS-rebinding distinction.
-
-## Python server test status
-
-The reference Python suite now runs through `test/nelisp-server-test-launcher`,
-which ignores model-loading flags and starts the deterministic backend. These
-cases passed:
-
-- `unit/test_basic.py::test_server_start_simple` (HTTP health startup)
-- `unit/test_security.py::test_access_public_endpoint` (public health with API key configured)
-- `unit/test_security.py::test_incorrect_api_key` (both absent and invalid key cases)
-- `unit/test_security.py::test_correct_api_key` (legacy `/completions` alias)
-- `unit/test_security.py::test_correct_api_key_anthropic_header` (`X-Api-Key`)
-- `unit/test_security.py::test_openai_library_correct_api_key` (legacy `/chat/completions` alias)
-- `unit/test_metrics.py::test_metrics_disabled` (disabled metrics error)
-- `unit/test_metrics.py::test_metrics_prometheus_format` (enabled Prometheus names, types, and help)
-- `unit/test_metrics.py::test_metrics_prompt_processed_and_cached` (identical-prompt cache hit)
-- `unit/test_stream.py::test_stream_resume_and_stop_with_slashed_model_name` (completed stream replay and delete)
-- `unit/test_security.py::test_cors_options` (all nine preflight cases)
-- `unit/test_security.py::test_cors_origins_defaults_to_localhost` (tools and MCP proxy)
-- CORS, simple-request, same-origin navigation, and DNS-rebinding cases (36 passed)
-- Custom CORS methods, headers, origin, and credentials match the captured b13726 preflight fixture
-
-The remaining Python tests were not run. Generation, sampling, streaming,
-embeddings, tools, audio, model props, router directory discovery and model
-process management, LoRA, metrics, real slot cache, and lifecycle tests need
-model state, assets, CLI controls, or service behavior that the test backend
-does not provide. The Python harness otherwise launches
-an external `llama-server`, so the test launcher is needed to target this
-implementation. ERT remains the detailed protocol suite, including the 80
-HTTP header/path cases, 60 tokenizer option cases, and 1,000 seeded tokenizer
-cases above.
-
-## Hooks wanted
-
-- Add async request scheduling, bounded slots, client disconnect cancellation,
-  and per-request generation timers. The current backend contract has only a
-  synchronous `:generate` function that returns a result; it has no job handle,
-  polling callback, or cancellation function. The HTTP process filter runs that
-  function inline, so it cannot service a disconnect or a second generation
-  while generation is active. The named failing cases are a client disconnect
-  during `:generate`, concurrent generation requests while one callback blocks,
-  and reconnecting to an active stream. These need `:generate-start`, a
-  completion/poll hook, and `:generate-cancel` in the backend contract.
-- Match non-empty completion generation and response behavior. The 63-case
-  option table compares the b13726 `generation_settings` projection at
-  `n_predict: 0`; it does not prove sampled token output.
-- Match every remaining request/response/error field and run its
-  Python server tests with the deterministic backend where applicable.
-- Finish live resumable streaming: keep generation alive after a client
-  disconnect, stream newly appended bytes to attached readers, cancel only on
-  `DELETE`, and expire sessions at the reference TTL. Completed-session replay
-  and eviction exist; the named failing cases are disconnect during an active
+When metrics are disabled, `/metrics` returns the …1236 tokens truncated… named failing cases are disconnect during an active
   generation and reattaching before generation completes.
 - Match the remaining OpenAI and Anthropic SSE fields byte-for-byte, including
   generated IDs, tool and stop metadata, and model-derived usage/timings.
