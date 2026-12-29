@@ -1959,20 +1959,24 @@
                  (actual (nl-llm-toolcall-parse functionary input nil))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
                  (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
-                 (call (car (plist-get actual :tool-calls))))
+                 (calls (plist-get actual :tool-calls))
+                 (expected-calls
+                  (cl-loop for (name arguments) on (nthcdr 4 fields) by #'cddr
+                           collect (list name
+                                         (json-parse-string arguments :object-type 'plist))))
+                 (actual-calls
+                  (mapcar (lambda (call)
+                            (list (plist-get call :name) (plist-get call :arguments))) calls)))
             (setq count (1+ count))
-            (unless (and (equal content (plist-get actual :content))
+            (unless (and (equal "success" (nth 1 fields))
+                         (equal content (plist-get actual :content))
                          (equal reasoning (plist-get actual :reasoning))
-                         (if (= (length fields) 4)
-                             (null (plist-get actual :tool-calls))
-                           (and (equal (nth 4 fields) (plist-get call :name))
-                                (equal (json-parse-string (nth 5 fields) :object-type 'plist)
-                                       (plist-get call :arguments)))))
+                         (equal expected-calls actual-calls))
               (setq mismatches (1+ mismatches))))
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Functionary v3.2 b13726 fixture (%d cases)" count)
-       (and (= count 2) (= mismatches 0))))
+       (and (= count 3) (= mismatches 0))))
     (let* ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
                                            '(:tools ((:name "lookup") (:name "search"))
                                              :parallel-tool-calls t)))

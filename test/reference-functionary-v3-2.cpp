@@ -14,10 +14,14 @@ int main() {
         auto content = p.literal("all\n") + p.content(p.rest());
         auto tool = p.tool(p.tool_open(p.tool_name(p.literal("special_function")) + p.literal("\n")) +
                            p.tool_args(p.schema(p.json(), "tool-0-schema", schema)));
-        return generation_prompt + p.choice({content, tool}) + p.end();
+        return generation_prompt + p.choice({content, p.one_or_more(tool)}) + p.end();
     });
     const std::string prefix = "<|start_header_id|>assistant<|end_header_id|>\n\n>>>";
-    const std::string inputs[] = {prefix + "all\nHello, world!", prefix + "special_function\n{\"arg1\": 1}"};
+    const std::string inputs[] = {
+        prefix + "all\nHello, world!",
+        prefix + "special_function\n{\"arg1\": 1}",
+        prefix + "special_function\n{\"arg1\": 1}special_function\n{\"arg1\": 2}",
+    };
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
         auto result = parser.parse(context);
