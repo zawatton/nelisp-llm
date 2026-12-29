@@ -55,7 +55,11 @@ Anthropic `system` prompts now convert to a leading system message for
 `/v1/messages`, its SSE variant, and `count_tokens`. Text blocks concatenate,
 non-text blocks are skipped, and the b13726 `cch` billing header is normalized.
 Four input shapes are captured from the b13726 reference in
-`server-anthropic-count-tokens.json` and replayed on both runtimes.
+`server-anthropic-count-tokens.json` and replayed on both runtimes. The
+generation converter also ports b13726's max-token default, common sampling
+fields, tools, tool-choice, thinking/output metadata, and `extra_params` merge;
+`nl-llm-server-anthropic-generation-parameter-conversion` checks the converted
+backend plist including override precedence.
 `/v1/responses` now matches the missing, null, and numeric `input` validation
 errors, and the reference error for arrays with unrecognized items; valid
 response generation remains scaffolding. Recognized input messages are rendered

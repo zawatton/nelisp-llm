@@ -207,6 +207,53 @@
     (should (equal (plist-get payload :stop_reason) "max_tokens"))
     (should (= (plist-get (plist-get payload :usage) :output_tokens) 0))))
 
+(ert-deftest nl-llm-server-anthropic-generation-parameter-conversion ()
+  (let* ((backend (nl-llm-server-test-backend))
+         (captured nil)
+         (body '(:messages ((:role "user" :content "hello"))
+                 :temperature 0.2 :top_p 0.8 :top_k 7 :max_tokens 12
+                 :stop_sequences ("STOP")
+                 :tools ((:name "lookup" :description "Find a record"
+                          :input_schema (:type "object" :properties (:q (:type "string")))
+                          :defer_loading t))
+                 :tool_choice (:type "tool" :name "lookup")
+                 :thinking (:type "enabled" :budget_tokens 320)
+                 :output_config (:effort "high")
+                 :metadata (:user_id "caller-1")
+                 :chat_template_kwargs (:reasoning_effort "low")
+                 :id_slot 2
+                 :extra_params (:top_p 0.6 :seed 42))))
+    (setq backend
+          (plist-put backend :generate
+                     (lambda (_prompt params _callback)
+                       (setq captured params)
+                       (list :stop-reason "stop" :prompt-n 0 :predicted-n 0
+                             :prompt-ms 0.0 :predicted-ms 0.0))))
+    (let ((nl-llm-server-backend backend))
+      (should (= (car (nl-llm-server--route "POST" "/v1/messages" body nil)) 200)))
+    (should (= (plist-get captured :n_predict) 12))
+    (should (= (plist-get captured :temperature) 0.2))
+    (should (= (plist-get captured :top-p) 0.6))
+    (should (= (plist-get captured :top-k) 7))
+    (should (equal (plist-get captured :stop) '("STOP")))
+    (should (= (plist-get captured :thinking-budget-tokens) 320))
+    (should (equal (plist-get captured :reasoning-effort) "high"))
+    (should (equal (plist-get captured :metadata-user-id) "caller-1"))
+    (should (= (plist-get captured :seed) 42))
+    (should (= (plist-get captured :id-slot) 2))
+    (should (equal (plist-get captured :tool-choice)
+                   '(:type "function" :function (:name "lookup"))))
+    (should (equal (plist-get (car (plist-get captured :tools)) :function)
+                   '(:name "lookup" :description "Find a record"
+                     :parameters (:type "object" :properties (:q (:type "string"))))))
+    (should (= (plist-get (nl-llm-server--anthropic-generation-params nil)
+                          :n_predict) 4096))
+    (should (equal (plist-get
+                    (nl-llm-server--anthropic-generation-params
+                     '(:messages nil :tool_choice (:type "any")))
+                    :tool-choice)
+                   "required"))))
+
 (ert-deftest nl-llm-server-messages-sse-event-sequence ()
   (let* ((fixture-path (expand-file-name "fixtures/server-messages-sse.json"
                                          nl-llm-server-test--directory))
