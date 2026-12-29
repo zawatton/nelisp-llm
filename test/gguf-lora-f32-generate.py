@@ -277,6 +277,53 @@ for projection in ("fc1", "fc2"):
                         "--outfile", str(root / f"reference-phi2-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
+bin_adapter = root / "lora-phi2-bin"
+bin_adapter.mkdir(exist_ok=True)
+(bin_adapter / "adapter_config.json").write_text(
+    (root / "lora-phi2-q" / "adapter_config.json").read_text())
+torch.manual_seed(91741)
+torch.save({
+    "model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(3, 8),
+    "model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(8, 3),
+}, bin_adapter / "adapter_model.bin")
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                str(bin_adapter), "--base", str(phi2_base),
+                "--outfile", str(root / "reference-phi2-bin-f32.gguf"),
+                "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
+               stderr=subprocess.DEVNULL)
+for source_name, source_dtype in (("f16", torch.float16),
+                                  ("bf16", torch.bfloat16),
+                                  ("f64", torch.float64)):
+    typed_adapter = root / f"lora-phi2-bin-{source_name}"
+    typed_adapter.mkdir(exist_ok=True)
+    (typed_adapter / "adapter_config.json").write_text(
+        (root / "lora-phi2-q" / "adapter_config.json").read_text())
+    torch.manual_seed(91742 + len(source_name))
+    torch.save({
+        "model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(3, 8, dtype=source_dtype),
+        "model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(8, 3, dtype=source_dtype),
+    }, typed_adapter / "adapter_model.bin")
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(typed_adapter), "--base", str(phi2_base),
+                    "--outfile", str(root / f"reference-phi2-bin-{source_name}-f32.gguf"),
+                    "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+multi_bin_adapter = root / "lora-phi2-bin-multi"
+multi_bin_adapter.mkdir(exist_ok=True)
+(multi_bin_adapter / "adapter_config.json").write_text(
+    (root / "lora-phi2-q" / "adapter_config.json").read_text())
+torch.manual_seed(91748)
+torch.save({
+    "model.layers.0.self_attn.v_proj.lora_A.weight": torch.randn(3, 8),
+    "model.layers.0.self_attn.v_proj.lora_B.weight": torch.randn(8, 3),
+    "model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(3, 8),
+    "model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(8, 3),
+}, multi_bin_adapter / "adapter_model.bin")
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                str(multi_bin_adapter), "--base", str(phi2_base),
+                "--outfile", str(root / "reference-phi2-bin-multi-f32.gguf"),
+                "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
+               stderr=subprocess.DEVNULL)
 adapter = root / "lora-phi2-alora"
 adapter.mkdir(exist_ok=True)
 alora_config = json.loads((root / "lora-phi2-q" / "adapter_config.json").read_text())
