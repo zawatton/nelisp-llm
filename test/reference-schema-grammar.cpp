@@ -75,6 +75,7 @@ int main() {
         {"schema-array-invalid-format-ignored", R"({"items":{"type":"string"},"format":5})"},
         {"allof-nonnumeric", R"({"allOf":[{"type":"string"},{"type":"integer"}]})"},
         {"allof-number-only", R"({"allOf":[{"type":"number","minimum":1},{"type":"number","maximum":5}]})"},
+        {"allof-disjoint-integers", R"({"allOf":[{"type":"integer","minimum":5},{"type":"integer","maximum":2}]})"},
         {"allof-disjoint-enums", R"({"allOf":[{"enum":["x"]},{"enum":["y"]}]})"},
         {"allof-empty-schemas", R"({"allOf":[{},{}]})"},
         {"type-union", R"({"type":["string","null"]})"},

@@ -1418,6 +1418,8 @@ Return the rule name."
                                   (json-serialize value)))
                                merged-all-of-enum " | ") ")"))
                 (all-of-integers
+                 (when (> merged-integer-minimum merged-integer-maximum)
+                   (error "allOf has an empty numeric range"))
                  (nl-llm-peg--grammar-bounded-integer
                   merged-integer-minimum merged-integer-maximum))
                 (all-of-numbers
