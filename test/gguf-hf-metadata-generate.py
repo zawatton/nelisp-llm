@@ -106,6 +106,24 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-special-flags.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+special_ids = ROOT / "llama-special-ids"
+special_ids.mkdir(exist_ok=True)
+ids_config = json.loads((ROOT / "llama" / "config.json").read_text())
+ids_config["vocab_size"] = 35
+ids_config.update({"unk_token_id": 0, "sep_token_id": 32,
+                   "pad_token_id": 33, "mask_token_id": 34})
+(special_ids / "config.json").write_text(json.dumps(ids_config))
+(special_ids / "tokenizer.model").write_bytes((ROOT / "llama" / "tokenizer.model").read_bytes())
+ids_tokenizer_config = {"bos_token": "<s>", "eos_token": "</s>", "unk_token": "<unk>",
+                        "sep_token": "<sep>", "pad_token": "<pad>", "mask_token": "<mask>"}
+(special_ids / "tokenizer_config.json").write_text(json.dumps(ids_tokenizer_config))
+(special_ids / "special_tokens_map.json").write_text(json.dumps(ids_tokenizer_config))
+(special_ids / "added_tokens.json").write_text(json.dumps({"<sep>": 32, "<pad>": 33, "<mask>": 34}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(special_ids), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-special-ids.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -128,4 +146,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated eleven reference metadata cases and one BPE reference verdict")
+print("generated twelve reference metadata cases and one BPE reference verdict")

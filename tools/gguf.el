@@ -939,7 +939,22 @@ config families with a SentencePiece tokenizer.model."
              (bos-id (and bos (cl-position bos tokens :test #'equal)))
              (eos-id (and eos (cl-position eos tokens :test #'equal))))
         (when bos-id (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.bos_token_id" 4 bos-id)))
-        (when eos-id (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.eos_token_id" 4 eos-id)))))
+        (when eos-id (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.eos_token_id" 4 eos-id)))
+        (dolist (item '(("unk" . "unknown_token_id")
+                        ("sep" . "seperator_token_id")
+                        ("pad" . "padding_token_id")
+                        ("mask" . "mask_token_id")))
+          (let* ((name (car item))
+                 (field (concat name "_token"))
+                 (token (nl-llm-gguf-cli--hf-token-content
+                         (or (gethash field tokenizer-config)
+                             (gethash field special-map))))
+                 (id (or (gethash (concat name "_token_id") config)
+                         (and token (cl-position token tokens :test #'equal)))))
+            (when id
+              (setq records
+                    (nl-llm-gguf-cli--hf-add
+                     records (concat "tokenizer.ggml." (cdr item)) 4 id)))))))
     (dolist (item '(("add_bos_token" . "tokenizer.ggml.add_bos_token")
                     ("add_eos_token" . "tokenizer.ggml.add_eos_token")))
       (let ((value (gethash (car item) tokenizer-config :missing)))
