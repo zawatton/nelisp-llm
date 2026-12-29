@@ -89,7 +89,7 @@ than writing expected output by hand.
 | 36 | PEG invalid UTF-8 consumed and recorded | Pass | Match: unibyte byte runs become replacements and propagate to tagged AST nodes |
 | 37 | Qwen3 coder tool call with declared parameters | Pass | Match for parameter tags, declared parameter-name grammar, and supported schema checks |
 | 38 | Qwen3 non-coder tool call | Pass | Match for the JSON call wrapper and call-forcing grammar |
-| 39 | Command7 parser output comparison | Pass | Match: action array ID, name and parameters are extracted; reasoning and response markers are mapped |
+| 39 | Command7 parser output comparison | Pass | Action arrays preserve each call ID, name and parameter object; reasoning and response markers are mapped, including parallel calls |
 | 40 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
 | 41 | Tagged arguments containing a quote | Pass | Match for quoted and unquoted parameter strings |
 | 42 | Tagged argument containing embedded `</think>` text | Pass | Match inside quoted JSON arguments |
@@ -219,7 +219,7 @@ scan the vocabulary. It does not measure family grammar construction or a
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 207 checks.
+check fails against stale bytecode. The source run then passes all 208 checks.
 
 ## Hooks wanted
 

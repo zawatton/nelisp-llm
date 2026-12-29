@@ -761,6 +761,18 @@
       (nl-llm-toolcall-test-check "Command7 reasoning and action removed"
         (and (equal "think" (plist-get result :reasoning))
              (equal "" (plist-get result :content)))))
+    (let* ((command7 (nl-llm-toolcall-parser "Command7 <|START_ACTION|>" '(:format command7)))
+           (result (nl-llm-toolcall-parse
+                    command7
+                    "<|START_ACTION|>[{\"tool_call_id\":\"0\",\"tool_name\":\"special_function\",\"parameters\":{\"arg1\":1}},{\"tool_call_id\":\"1\",\"tool_name\":\"special_function\",\"parameters\":{\"arg1\":2}}]<|END_ACTION|>"
+                    nil))
+           (calls (plist-get result :tool-calls)))
+      (nl-llm-toolcall-test-check "Command7 parallel action array preserves every call"
+        (and (= 2 (length calls))
+             (equal "0" (plist-get (car calls) :id))
+             (equal "1" (plist-get (cadr calls) :id))
+             (= 1 (plist-get (plist-get (car calls) :arguments) :arg1))
+             (= 2 (plist-get (plist-get (cadr calls) :arguments) :arg1)))))
     (let* ((cohere (nl-llm-toolcall-parser "Action:\n```json" nil))
            (text (concat "Action:\n```json\n"
                          "[{\"tool_name\": \"special_function\", \"parameters\": {\"arg1\": 1}}]\n"
