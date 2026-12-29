@@ -4,6 +4,8 @@
 
 (defvar llm-tok-spm-bad 0)
 (defvar llm-tok-main-bad 0)
+(defvar llm-tok-model-bad 0)
+(defvar llm-tok-special-bad 0)
 
 (defun llm-tok--u (raw at n)
   "Read unsigned little-endian integer of N bytes from RAW at AT."
@@ -166,7 +168,38 @@
     (setq bad (1+ bad))
     (princ "SPECIAL FAIL SPM EOG default id 2\n"))
   (princ (format "special cases=%d differences=%d\n" (length cases) bad))
-  (when (or (> bad 0) (> llm-tok-spm-bad 0) (> llm-tok-main-bad 0))
+  (setq llm-tok-special-bad bad))
+
+(let ((cases (llm-tok--fixture "test/fixtures/llm-tokenizer-models.eld"))
+      (last-model nil) (v nil) (bad 0) (shown (make-hash-table :test 'equal)))
+  (dolist (case cases)
+    (let* ((model (nth 0 case)) (name (nth 1 case))
+           (text (apply #'string (nth 2 case)))
+           (expected (vconcat (nth 3 case))))
+      (condition-case err
+          (progn
+            (unless (equal model last-model)
+              (setq v (nl-llm-vocab-from-gguf-metadata
+                       (llm-tok--gguf-metadata
+                        (concat "/tmp/llama-ref/src/models/" model)))
+                    last-model model)
+              (garbage-collect))
+            (let ((actual (nl-llm-vocab-encode v text nil t)))
+              (unless (equal expected actual)
+                (setq bad (1+ bad))
+                (when (< (gethash model shown 0) 5)
+                  (puthash model (1+ (gethash model shown 0)) shown)
+                  (princ (format "MODEL FAIL %s/%s expected=%S actual=%S\n"
+                                 model name expected actual))))))
+        (error
+         (setq bad (1+ bad))
+         (when (< (gethash model shown 0) 5)
+           (puthash model (1+ (gethash model shown 0)) shown)
+           (princ (format "MODEL ERROR %s/%s %S\n" model name err)))))))
+  (setq llm-tok-model-bad bad)
+  (princ (format "model cases=%d differences=%d\n" (length cases) bad))
+  (when (or (> bad 0) (> llm-tok-special-bad 0)
+            (> llm-tok-spm-bad 0) (> llm-tok-main-bad 0))
     (kill-emacs 1)))
 
 ;;; llm-tokenizer-test.el ends here

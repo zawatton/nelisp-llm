@@ -35,6 +35,7 @@ TOKENIZER_FIXTURE := test/fixtures/llm-tokenizer-gpt2.eld
 TOKENIZER_WPM_FIXTURE := test/fixtures/llm-tokenizer-bert.eld
 TOKENIZER_SPM_FIXTURE := test/fixtures/llm-tokenizer-spm.eld
 TOKENIZER_SPECIAL_FIXTURE := test/fixtures/llm-tokenizer-special.eld
+TOKENIZER_MODEL_FIXTURE := test/fixtures/llm-tokenizer-models.eld
 LLAMA_BERT_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-bert-bge.gguf
 LLAMA_SPM_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-llama-spm.gguf
 
@@ -50,10 +51,13 @@ $(TOKENIZER_SPM_FIXTURE): test/llm-tokenizer-fixtures.py
 $(TOKENIZER_SPECIAL_FIXTURE): test/llm-tokenizer-special-fixtures.py
 	python3 $< $(LLAMA_TOKENIZE) $(LLAMA_BERT_VOCAB) $(LLAMA_SPM_VOCAB) $@
 
-test-tokenizer: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE)
+$(TOKENIZER_MODEL_FIXTURE): test/llm-tokenizer-model-fixtures.py
+	python3 $< $(LLAMA_TOKENIZE) /tmp/llama-ref/src/models $@
+
+test-tokenizer: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE)
 	$(EMACS) -Q --batch --eval '(setq load-prefer-newer t)' -L lisp -l test/llm-tokenizer-test.el
 
-test-tokenizer-nelisp: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE)
+test-tokenizer-nelisp: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE)
 	$(NELISP) -L lisp -L $(PHOTON) --eval '(setq load-prefer-newer t)' --load test/llm-tokenizer-test.el
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the

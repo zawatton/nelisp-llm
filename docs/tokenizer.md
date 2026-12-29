@@ -45,11 +45,19 @@ from `llama-tokenize` using `ggml-vocab-llama-spm.gguf`; all ID vectors match.
 Eight reference-generated special-token cases also verify default BOS and SEP
 handling and the SPM EOG default.
 
+The model matrix runs 694 inputs from all 15 available vocab `.inp`/`.out`
+pairs.  The fixture generator re-runs each input through b13726
+`llama-tokenize` and verifies those IDs against the paired `.out` before
+writing expected vectors.  The implementation currently differs on 11 cases:
+`ggml-vocab-falcon` cases 28 and 45; `ggml-vocab-llama-bpe` cases 21, 32, and
+45; and `ggml-vocab-qwen2` and `ggml-vocab-qwen35` cases 21, 32, and 45 each.
+The other 683 model-matrix cases match exactly.
+
 On this cloud environment, encoding 100 KB of repeated ASCII text with the
-GPT-2 vocabulary took 0.944 seconds in GNU Emacs 31.1 and 1.587 seconds in
+GPT-2 vocabulary took 1.033 seconds in GNU Emacs 31.1 and 1.582 seconds in
 NeLisp.  These are single-run measurements, not a benchmark distribution.
-All-model `.inp`/`.out` parity has not been established.  Do not treat this
-implementation as feature-complete for the llama.cpp goal.
+Full all-model parity is not established.  Do not treat this implementation
+as feature-complete for the llama.cpp goal.
 
 ## Test commands
 
@@ -58,7 +66,7 @@ implementation as feature-complete for the llama.cpp goal.
 the b13726 `llama-tokenize` executable; the GPT-2 generator prints the random
 seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
-setup.  All checked-in tokenizer fixtures total 216,484 bytes, below the
+setup.  All checked-in tokenizer fixtures total 233,252 bytes, below the
 300 KB task limit.
 
 ## NeLisp notes

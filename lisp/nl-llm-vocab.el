@@ -116,7 +116,7 @@
             (when (and (= (length s) 6) (string-match "\\`<0x\\([[:xdigit:]][[:xdigit:]]\\)>\\'" s))
               (let ((byte (string-to-number (match-string 1 s) 16)))
                 (unless (aref byte-ids byte) (aset byte-ids byte i))))))))
-    (let ((byte-encode (member model '("gpt2" "hybriddna" "gemma4"))))
+    (let ((byte-encode (member model '("gpt2" "hybriddna"))))
     (when byte-encode
       (let ((next 256))
         (dotimes (b 256)
@@ -204,6 +204,16 @@
 
 (defun nl-llm-vocab--id (v text)
   (gethash text (nl-llm-vocab-ids v)))
+
+(defun nl-llm-vocab--direct-id (v text)
+  "Return V's direct token id for raw TEXT, respecting byte encoding."
+  (if (nl-llm-vocab-byte-encode v)
+      (let* ((bytes (nl-llm-vocab--bytes text)) (i 0) (parts nil))
+        (while (< i (length bytes))
+          (push (aref (nl-llm-vocab-byte-symbols v) (aref bytes i)) parts)
+          (setq i (1+ i)))
+        (nl-llm-vocab--id v (apply #'concat (nreverse parts))))
+    (nl-llm-vocab--id v text)))
 
 (defun nl-llm-vocab--heap-put (heap size item)
   "Insert ITEM into rank min-heap HEAP and return the new SIZE."
@@ -296,7 +306,7 @@
                              ((nl-llm-unicode-digit-p base) 2)
                              ((nl-llm-unicode-space-p base) 3)
                              (t 4))))
-            (when (and space-prefix (/= kind 3)) (setq i (1+ i)))
+            (when (and space-prefix (/= kind 2) (/= kind 3)) (setq i (1+ i)))
             (if (= kind 3)
                 (let ((j i))
                   (while (and (< j n) (nl-llm-unicode-space-p (aref text j)))
@@ -313,6 +323,91 @@
                 (setq i (1+ i))))
             (push (substring text start i) out)))))
     (nreverse out)))
+
+(defun nl-llm-vocab--num1-chunks (text &optional split-newlines max-digits)
+  "Split number runs into MAX-DIGITS chunks around GPT-2 text chunks."
+  (let ((i 0) (start 0) (n (length text)) out)
+    (while (< i n)
+      (if (or (nl-llm-unicode-digit-p (aref text i))
+              (and split-newlines
+                   (or (= (aref text i) ?\n) (= (aref text i) ?\r))))
+          (progn
+            (when (< start i)
+              (setq out (nconc out (nl-llm-vocab--gpt2-chunks (substring text start i)))))
+            (if (nl-llm-unicode-digit-p (aref text i))
+                (let ((end i) (limit (or max-digits 1)))
+                  (while (and (< i n) (< (- i end) limit)
+                              (nl-llm-unicode-digit-p (aref text i)))
+                    (setq i (1+ i)))
+                  (setq out (nconc out (list (substring text end i))) start i))
+              (setq out (nconc out (list (char-to-string (aref text i)))))
+              (setq i (1+ i) start i)))
+        (setq i (1+ i))))
+    (when (< start n)
+      (setq out (nconc out (nl-llm-vocab--gpt2-chunks (substring text start n)))))
+    out))
+
+(defun nl-llm-vocab--falcon-chunks (text)
+  "Split Falcon input around newlines and groups of three numbers."
+  (let ((i 0) (n (length text)) out)
+    (while (< i n)
+      (let ((c (aref text i)) (start i))
+        (cond
+         ((nl-llm-unicode-space-p c)
+          (let ((end i))
+            (while (and (< end n) (nl-llm-unicode-space-p (aref text end)))
+              (setq end (1+ end)))
+            (if (string-match-p "[\r\n]" (substring text i end))
+                (progn
+                  (setq i end)
+                  (setq out (nconc out (list (substring text start i)))))
+              (progn
+              (if (and (< end n) (nl-llm-unicode-digit-p (aref text end)))
+                  (progn
+                    (setq i end)
+                    (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
+                      (setq i (1+ i)))
+                    (setq out (nconc out (nl-llm-vocab--gpt2-chunks
+                                          (substring text start i)))))
+                (setq i (1+ i))
+                (while (and (< i n) (not (nl-llm-unicode-digit-p (aref text i)))
+                            (/= (aref text i) ?\n) (/= (aref text i) ?\r))
+                  (setq i (1+ i)))
+                (setq out (nconc out (nl-llm-vocab--gpt2-chunks
+                                      (substring text start i)))))))))
+         ((or (= c ?\n) (= c ?\r))
+          (while (and (< i n) (or (= (aref text i) ?\n) (= (aref text i) ?\r)))
+            (setq i (1+ i)))
+          (setq out (nconc out (list (substring text start i)))))
+         ((nl-llm-unicode-digit-p c)
+          (while (and (< i n) (< (- i start) 3)
+                      (nl-llm-unicode-digit-p (aref text i)))
+            (setq i (1+ i)))
+          (setq out (nconc out (list (substring text start i)))))
+         (t
+          (setq i (1+ i))
+          (while (and (< i n) (not (nl-llm-unicode-digit-p (aref text i)))
+                      (/= (aref text i) ?\n) (/= (aref text i) ?\r))
+            (setq i (1+ i)))
+          (setq out (nconc out (nl-llm-vocab--gpt2-chunks (substring text start i))))))))
+    out))
+
+(defun nl-llm-vocab--gemma4 (v text)
+  "Encode Gemma 4 text by whole-line BPE after metaspace escaping."
+  (let* ((text (replace-regexp-in-string " " "▁" text t t))
+         (i 0) (n (length text)) (start 0) out)
+    (while (< i n)
+      (if (= (aref text i) ?\n)
+          (progn
+            (when (< start i)
+              (setq out (nconc out (nl-llm-vocab--bpe v (substring text start i)))))
+            (setq start i)
+            (while (and (< i n) (= (aref text i) ?\n)) (setq i (1+ i)))
+            (setq out (nconc out (nl-llm-vocab--bpe v (substring text start i))) start i))
+        (setq i (1+ i))))
+    (when (< start n)
+      (setq out (nconc out (nl-llm-vocab--bpe v (substring text start n)))))
+    out))
 
 (defun nl-llm-vocab--bpe (v text)
   "Apply ranked adjacent merges to TEXT and return ids."
@@ -525,15 +620,36 @@
       (nl-llm-vocab--wpm v text)
     (if (equal (nl-llm-vocab-model v) "rwkv")
         (nl-llm-vocab--rwkv v text)
+    (if (equal (nl-llm-vocab-model v) "gemma4")
+        (nl-llm-vocab--gemma4 v text)
+    (if (equal (nl-llm-vocab-pre v) "falcon")
+        (let (out)
+          (dolist (chunk (nl-llm-vocab--falcon-chunks text))
+            (setq out (nconc out (nl-llm-vocab--bpe v chunk))))
+          out)
     (let (out)
-    (dolist (chunk (if (equal (nl-llm-vocab-pre v) "gpt-2")
-                       (nl-llm-vocab--gpt2-chunks text)
-                     (nl-llm-vocab--word-chunks text)))
-      (let ((ids (if (member (nl-llm-vocab-model v) '("rwkv" "plamo2" "plamo3"))
-                     (let ((id (nl-llm-vocab--id v chunk))) (if id (list id) (nl-llm-vocab--bpe v chunk)))
+    (dolist (chunk (if (member (nl-llm-vocab-pre v)
+                               '("deepseek-llm" "deepseek-coder" "starcoder"
+                                 "refact" "command-r" "qwen2" "qwen35"
+                                 "llama-bpe"))
+                       (nl-llm-vocab--num1-chunks
+                        text (member (nl-llm-vocab-pre v)
+                                     '("deepseek-llm" "deepseek-coder"))
+                        (if (equal (nl-llm-vocab-pre v) "llama-bpe") 3 1))
+                     (if (equal (nl-llm-vocab-model v) "gpt2")
+                         (nl-llm-vocab--gpt2-chunks text)
+                       (nl-llm-vocab--word-chunks text))))
+      (let ((ids (if (or (member (nl-llm-vocab-model v) '("rwkv" "plamo2" "plamo3"))
+                         (member (nl-llm-vocab-pre v)
+                                 '("llama3" "llama-v3" "llama-bpe" "falcon3"
+                                   "falcon-h1" "midm-2.0" "jina-v5-nano" "lfm2"
+                                   "tekken" "pixtral" "tekken-num3" "chameleon"
+                                   "nemotron-3.5-embed")))
+                     (let ((id (nl-llm-vocab--direct-id v chunk)))
+                       (if id (list id) (nl-llm-vocab--bpe v chunk)))
                    (nl-llm-vocab--bpe v chunk))))
         (setq out (nconc out ids))))
-    out)))))
+    out)))))))
 
 ;;;###autoload
 (defun nl-llm-vocab-encode (v string &optional add-special parse-special)
