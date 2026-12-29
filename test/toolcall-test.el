@@ -1404,6 +1404,15 @@
                           (list :tools (list (list :name "shape" :parameters shape-schema))
                                 :tool-choice "shape")))
            (shape-grammar (nl-llm-toolcall-grammar shape-parser))
+           (punctuation-schema
+            '(:type "object" :required ("x-y")
+              :properties (:x-y (:type "string"))))
+           (punctuation-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "punctuation" :parameters punctuation-schema))
+                   :tool-choice "punctuation")))
+           (punctuation-grammar (nl-llm-toolcall-grammar punctuation-parser))
            (additional-parser
             (nl-llm-toolcall-parser
              "<|channel>thought<|tool_call>"
@@ -1509,6 +1518,21 @@
              (string-match-p (regexp-quote "edits:") shape-grammar)
              (string-match-p (regexp-quote "newText:") shape-grammar)
              (string-match-p (regexp-quote "oldText:") shape-grammar)))
+      (nl-llm-toolcall-test-check "Gemma identifier key uses its bare spelling only"
+        (and (string-match-p (regexp-quote "path:") shape-grammar)
+             (not (string-match-p (regexp-quote "<|\\\"|>path<|\\\"|>:") shape-grammar))
+             (not (string-match-p (regexp-quote "\\\"path\\\":" ) shape-grammar))
+             (not (string-match-p (regexp-quote "'path':") shape-grammar))))
+      (nl-llm-toolcall-test-check "Gemma punctuation key has the source's four spellings"
+        (let ((slashes (make-string 3 ?\\)))
+          (and (string-match-p (regexp-quote "x-y:") punctuation-grammar)
+               (string-match-p (regexp-quote
+                                (concat "<|" slashes "\"|>x-y<|" slashes "\"|>:"))
+                               punctuation-grammar)
+               (string-match-p (regexp-quote "'x-y':") punctuation-grammar)
+               (string-match-p (regexp-quote
+                                (concat slashes "\"x-y" slashes "\":"))
+                               punctuation-grammar))))
       (nl-llm-toolcall-test-check "Gemma additional properties grammar appends generic fields"
         (and (string-match-p "gemma4-dict-kv\*" additional-grammar)
              (string-match-p (regexp-quote "path:") additional-grammar)))

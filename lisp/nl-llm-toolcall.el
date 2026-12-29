@@ -2024,13 +2024,22 @@ markers remain in content until their call can be parsed."
                          (let* ((property (car field))
                                 (value (cadr field))
                                 (required-p (caddr field))
-                                (key (mapconcat
-                                      quote
-                                      (list (concat property ":")
-                                            (concat "<|\\\"|>" property "<|\\\"|>:")
-                                            (concat "\\\"" property "\\\":")
-                                            (concat "'" property "':"))
-                                      " | "))
+                                (identifier
+                                 (string-match-p
+                                  "\\`[A-Za-z_][A-Za-z0-9_]*\\'" property))
+                                (forms
+                                 (if identifier (list (concat property ":"))
+                                   (append
+                                    (and (> (length property) 0)
+                                         (not (string-match-p "[:}]" property))
+                                         (not (memq (aref property 0) '(?' ?\" ?<)))
+                                         (list (concat property ":")))
+                                    (list (concat "<|\\\"|>" property "<|\\\"|>:"))
+                                    (and (not (string-match-p "'" property))
+                                         (list (concat "'" property "':")))
+                                    (and (not (string-match-p "\\\"" property))
+                                         (list (concat "\\\"" property "\\\":"))))))
+                                (key (mapconcat quote forms " | "))
                                 (member-rule (concat "( " key " ) ws " value))
                                 (tail rest)
                                 (joined (if tail (concat member-rule " " tail)
