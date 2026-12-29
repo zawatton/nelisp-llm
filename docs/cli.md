@@ -13,7 +13,9 @@ It also contains option-name inventories for `llama-perplexity`, `llama-imatrix`
 from that executable's own help output and compared with its stored fixture.
 The option rows retain spellings, argument syntax, CLI identity, environment
 variable names, help text, inferred value hints, negated aliases, and a
-parameter key. The parser handles aliases, `--`, positionals, `--name=value`,
+parameter key. Direct assignments and nested handler paths are flattened to
+plist keys; overrides retain parser-facing fields where a handler transforms
+or consumes an input. The parser handles aliases, `--`, positionals, `--name=value`,
 numeric values, boolean negations, and unknown-option rejection. Reference
 checks cover `--threads` and `--ctx-size`, including invalid and missing
 values. Explicit overrides cover established aliases, and the generator reads
@@ -42,11 +44,12 @@ are not yet expanded into a fully defaulted parameter plist.
 The option table is complete as an inventory, but parsing is not. The parser
 now follows the reference argument loop: each token must name an option,
 long-option underscores normalize to hyphens, and positional tokens, `--`, and
-`--name=value` are rejected. Named
-remaining cases are exact mapping of every nested option to its flattened
-`common_params` plist key, full metadata and parser behavior for other
-program-specific options, and
-Windows config paths and legacy config migration. Float option values use
+`--name=value` are rejected. Handler field paths, including nested
+`common_params` assignments, are flattened into plist keys by the generator.
+`test/random-cli-option-mapping.py` checks all 351 spellings against those
+source-derived handler fields. Remaining cases are full metadata and parser
+behavior for other program-specific options, and Windows config paths and
+legacy config migration. Float option values use
 `std::stof`-style prefix parsing, binary32 rounding, signed zero, and range
 checks; three seeds of 1,000 inputs across nine shapes matched a compiled
 b13726 `std::stof` oracle on Emacs and NeLisp. Handler-side postprocessing now

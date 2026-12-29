@@ -15,8 +15,8 @@ COMMON_ARG_SOURCE = Path("/tmp/llama-ref/common/arg.cpp")
 GGML_HEADER = Path("/tmp/llama-ref/ggml/include/ggml.h")
 FLAG = re.compile(r"(?<!\S)(--?[A-Za-z0-9][A-Za-z0-9-]*)")
 PARAMETER_OVERRIDES = {
-    "--threads": "n_threads",
-    "--threads-batch": "n_threads_batch",
+    "--threads": "cpuparams_n_threads",
+    "--threads-batch": "cpuparams_batch_n_threads",
     "--ctx-size": "n_ctx",
     "--predict": "n_predict",
     "--batch-size": "n_batch",
@@ -25,6 +25,15 @@ PARAMETER_OVERRIDES = {
     "--no-host": "no_host",
     "--help": "help",
     "--completion-bash": "completion_bash",
+    "--file": "prompt_file",
+    "--binary-file": "prompt_file",
+    "--cpu-mask": "cpuparams_cpumask",
+    "--cpu-range": "cpuparams_cpumask",
+    "--cpu-mask-batch": "cpuparams_batch_cpumask",
+    "--cpu-range-batch": "cpuparams_batch_cpumask",
+    "--spec-draft-cpu-mask": "speculative_draft_cpuparams_cpumask",
+    "--spec-draft-cpu-range": "speculative_draft_cpuparams_cpumask",
+    "--spec-draft-cpu-mask-batch": "speculative_draft_cpuparams_batch_cpumask",
 }
 INVERTED_BOOLEAN_OPTIONS = {"--kv-offload"}
 
@@ -192,8 +201,16 @@ def reference_parameter_names():
         names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
         if not re.search(r"\[\]\s*\(\s*common_params\s*&\s*params\b", block):
             continue
-        targets = list(dict.fromkeys(re.findall(
-            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*)\s*=", block)))
+        targets = list(dict.fromkeys(
+            path.replace(".", "_")
+            for path in re.findall(
+                r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\s*=",
+                block)))
+        # A few list options mutate nested common_params fields instead of
+        # assigning them. Expose their flattened field as the plist key too.
+        targets.extend(path.replace(".", "_") for path in re.findall(
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back|clear)\s*\(",
+            block) if path.replace(".", "_") not in targets)
         if targets:
             for name in names:
                 result[name] = tuple(targets)
@@ -379,7 +396,7 @@ def main():
                                    if name in PARAMETER_OVERRIDES), None)
         handler_parameters = next((parameter_names[name] for name in names
                                    if name in parameter_names), ())
-        handler_parameter = handler_parameters[0] if len(handler_parameters) == 1 else None
+        handler_parameter = handler_parameters[0] if handler_parameters else None
         parameter_keys = (handler_parameters if value_count > 1
                           and len(handler_parameters) == value_count else ())
         parameter = (parameter_override or handler_parameter or
@@ -536,7 +553,7 @@ def main():
         (user-error "Invalid value for %s: %s" label value))
       (when (member number forbidden)
         (user-error "Invalid value for %s: %s" label value))
-      (when (eq (plist-get row :parameter) :temp)
+      (when (eq (plist-get row :parameter) :sampling_temp)
         (setq number (max number 0.0)))
       number)))
 '''.splitlines()
@@ -879,8 +896,9 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '',
         '(defun nl-llm-args--resolve-thread-counts (result)',
         '  "Apply b13726 post-handler behavior to nonpositive thread values."',
-        '  (let ((keys \'(:n_threads :n_threads_batch :spec_draft_threads',
-        '                :spec_draft_threads_batch)))',
+        '  (let ((keys \'(:cpuparams_n_threads :cpuparams_batch_n_threads',
+        '                :speculative_draft_cpuparams_n_threads',
+        '                :speculative_draft_cpuparams_batch_n_threads)))',
         '    (when (cl-some (lambda (key) (plist-member result key)) keys)',
         '      (let ((threads (nl-llm-args--hardware-concurrency)))',
         '        (dolist (key keys)',

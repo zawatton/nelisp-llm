@@ -59,9 +59,9 @@
                                         "test/fixtures/cli-preset.ini" root))
                                  (global-default (nl-llm-args-read-ini path))
                                  (named (nl-llm-args-read-ini path "small")))
-                            (and (= (plist-get global-default :n_threads) 2)
+                            (and (= (plist-get global-default :cpuparams_n_threads) 2)
                                  (= (plist-get global-default :n_ctx) 64)
-                                 (= (plist-get named :n_threads) 2)
+                                 (= (plist-get named :cpuparams_n_threads) 2)
                                  (= (plist-get named :n_ctx) 128)
                                  (plist-member named :no_perf)
                                  (eq (plist-get named :no_perf) t))))
@@ -76,9 +76,9 @@
                             (let ((env-result (nl-llm-args-parse nil))
                                   (cli-result (nl-llm-args-parse
                                                '("--threads" "8"))))
-                              (and (= (plist-get env-result :n_threads) 4)
+                              (and (= (plist-get env-result :cpuparams_n_threads) 4)
                                    (= (plist-get env-result :n_ctx) 72)
-                                   (= (plist-get cli-result :n_threads) 8)
+                                   (= (plist-get cli-result :cpuparams_n_threads) 8)
                                    (= (plist-get cli-result :n_ctx) 72)))))
   (nl-llm-cli-test--check "program option inventories"
                           (let ((ok (= (length nl-llm-args-program-option-names) 7)))
@@ -126,15 +126,15 @@
                             (user-error t)))
   (nl-llm-cli-test--check "integer value options"
                           (and (equal (nl-llm-args-parse '("--threads" "4"))
-                                      '(:n_threads 4))
+                                      '(:cpuparams_n_threads 4))
                                (equal (nl-llm-args-parse '("--ctx-size" "0"))
                                       '(:n_ctx 0))))
   (nl-llm-cli-test--check "numeric conversions follow common arg handlers"
                           (let ((values (nl-llm-args-parse
                                          '("--threads" "  +2tail"
                                            "--temp" "0.5suffix"))))
-                            (and (= (plist-get values :n_threads) 2)
-                                 (= (plist-get values :temp) 0.5)
+                            (and (= (plist-get values :cpuparams_n_threads) 2)
+                                 (= (plist-get values :sampling_temp) 0.5)
                                  (condition-case nil
                                      (progn
                                        (nl-llm-args-parse
@@ -143,11 +143,11 @@
                                    (user-error t)))))
   (nl-llm-cli-test--check "string range value option"
                           (equal (nl-llm-args-parse '("--cpu-range" "1-4"))
-                                 '(:cpu_range "1-4")))
+                                 '(:cpuparams_cpumask "1-4")))
   (nl-llm-cli-test--check "long option underscores normalize and equals reject"
                           (and (equal (nl-llm-args-parse
                                        '("--threads_batch" "3"))
-                                      '(:n_threads_batch 3))
+                                      '(:cpuparams_batch_n_threads 3))
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse '("--threads=3"))
@@ -156,7 +156,7 @@
   (nl-llm-cli-test--check "CPU range format follows reference"
                           (and (equal (plist-get
                                        (nl-llm-args-parse '("--cpu-range" "-1-4"))
-                                       :cpu_range)
+                                       :cpuparams_cpumask)
                                       "-1-4")
                                (condition-case nil
                                    (progn
@@ -184,10 +184,10 @@
   (nl-llm-cli-test--check "CPU mask validator reaches option families"
                           (and
                            (equal (nl-llm-args-parse '("--cpu-mask" "0x"))
-                                  '(:cpu_mask "0x"))
+                                  '(:cpuparams_cpumask "0x"))
                            (equal (nl-llm-args-parse
                                    '("--cpu-mask-batch" "deadbeef"))
-                                  '(:cpu_mask_batch "deadbeef"))
+                                  '(:cpuparams_batch_cpumask "deadbeef"))
                            (condition-case nil
                                (progn
                                  (nl-llm-args-parse
@@ -197,8 +197,7 @@
   (nl-llm-cli-test--check "CPU validators apply to preset values"
                           (let ((preset (nl-llm-args-parse-ini
                                          "[default]\ncpu-range=1x-2z\ncpu-mask=0xAf\n")))
-                            (and (equal (plist-get preset :cpu_range) "1x-2z")
-                                 (equal (plist-get preset :cpu_mask) "0xAf")
+                            (and (equal (plist-get preset :cpuparams_cpumask) "0xAf")
                                  (condition-case nil
                                      (progn
                                        (nl-llm-args-parse-ini
@@ -210,7 +209,7 @@
                                          '("--moe-cache-cpu-share" "0.5"
                                            "--spec-draft-p-split" "2.0"))))
                             (and (= (plist-get values :moe_cache_cpu_share) 0.5)
-                                 (= (plist-get values :spec_draft_p_split) 2.0)
+                                 (= (plist-get values :speculative_draft_p_split) 2.0)
                                  (condition-case nil
                                      (progn
                                        (nl-llm-args-parse
@@ -237,19 +236,19 @@
                                  (user-error t))))
   (nl-llm-cli-test--check "numeric boolean hints retain handler conversion"
                           (and (equal (nl-llm-args-parse '("--poll" "101"))
-                                      '(:poll 101))
+                                      '(:cpuparams_poll 101))
                                (equal (nl-llm-args-parse
                                        '("--cpu-strict" "2tail"))
-                                      '(:cpu_strict 2))))
+                                      '(:cpuparams_strict_cpu 2))))
   (nl-llm-cli-test--check "priority handler range follows reference"
                           (and (equal (plist-get
                                        (gethash "--prio" nl-llm-args--option-index)
                                        :value-range)
                                       '(-1 . 3))
                                (equal (nl-llm-args-parse '("--prio" "-1tail"))
-                                      '(:prio -1))
+                                      '(:cpuparams_priority -1))
                                (equal (nl-llm-args-parse '("--prio" "3"))
-                                      '(:prio 3))
+                                      '(:cpuparams_priority 3))
                                (condition-case nil
                                    (progn (nl-llm-args-parse '("--prio" "-2")) nil)
                                  (user-error t))
@@ -258,7 +257,7 @@
                                  (user-error t))
                                (equal (plist-get
                                        (nl-llm-args-parse '("--prio-batch" "3"))
-                                       :prio_batch)
+                                       :cpuparams_batch_priority)
                                       3)
                                (condition-case nil
                                    (progn
@@ -267,7 +266,7 @@
                                  (user-error t))
                                (equal (plist-get
                                        (nl-llm-args-parse '("--spec-draft-prio" "0"))
-                                       :spec_draft_prio)
+                                       :speculative_draft_cpuparams_priority)
                                       0)
                                (condition-case nil
                                    (progn
@@ -277,7 +276,7 @@
                                (equal (plist-get
                                        (nl-llm-args-parse
                                         '("--spec-ngram-simple-min-hits" "1"))
-                                       :spec_ngram_simple_min_hits)
+                                       :speculative_ngram_simple_min_hits)
                                       1)
                                (condition-case nil
                                    (progn
@@ -288,7 +287,7 @@
   (nl-llm-cli-test--check "temperature clamps at zero like reference"
                           (= (plist-get
                               (nl-llm-args-parse '("--temp" "-2.5"))
-                              :temp)
+                              :sampling_temp)
                              0.0))
   (nl-llm-cli-test--check "float values round like std::stof"
                           (and (= (plist-get
@@ -298,7 +297,7 @@
                                   0.12345679104328156)
                                (= (plist-get
                                    (nl-llm-args-parse '("--temp" "0x1p2tail"))
-                                   :temp)
+                                   :sampling_temp)
                                   4.0)
                                (condition-case nil
                                    (progn
@@ -341,7 +340,7 @@
                                        (nl-llm-args-parse
                                         '("--spec-draft-sampling"
                                           "probabilistic"))
-                                       :spec_draft_sampling)
+                                       :speculative_draft_probabilistic)
                                       "probabilistic")
                                (condition-case nil
                                    (progn
@@ -388,9 +387,9 @@
                           (let ((process-environment
                                  (copy-sequence process-environment)))
                             (setenv "LLAMA_ARG_THREADS" "7")
-                            (and (equal (nl-llm-args-parse nil) '(:n_threads 7))
+                            (and (equal (nl-llm-args-parse nil) '(:cpuparams_n_threads 7))
                                  (equal (nl-llm-args-parse '("--threads" "4"))
-                                        '(:n_threads 4)))))
+                                        '(:cpuparams_n_threads 4)))))
   (nl-llm-cli-test--check "invalid thread environment rejected first"
                           (let ((process-environment
                                  (copy-sequence process-environment)))
@@ -433,6 +432,22 @@
                                    (progn (nl-llm-args-parse '("--threads" "nope")) nil)
                                  (user-error t)))))
 
+(nl-llm-cli-test--check
+ "nested common parameter paths are flattened from reference handlers"
+ (let ((parsed (nl-llm-args-parse
+                '("--dry-multiplier" "1.25"
+                  "--dry-sequence-breaker" "END"
+                  "--file" "p.txt"
+                  "--model" "m.gguf" "--mmproj" "x.gguf"
+                  "--cpu-mask" "0x7" "--repeat-last-n" "17"))))
+   (and (= (plist-get parsed :sampling_dry_multiplier) 1.25)
+        (equal (plist-get parsed :sampling_dry_sequence_breakers) "END")
+        (equal (plist-get parsed :prompt_file) "p.txt")
+        (equal (plist-get parsed :model_path) "m.gguf")
+        (equal (plist-get parsed :mmproj_path) "x.gguf")
+        (equal (plist-get parsed :cpuparams_cpumask) "0x7")
+        (= (plist-get parsed :sampling_penalty_last_n) 17))))
+
 (let ((reference-count
        (with-temp-buffer
          (insert-file-contents
@@ -446,12 +461,14 @@
                 '("--threads" "0" "--threads-batch" "-2"
                   "--spec-draft-threads" "-1"
                   "--spec-draft-threads-batch" "3"))
-               (list :n_threads reference-count :n_threads_batch reference-count
-                     :spec_draft_threads reference-count
-                     :spec_draft_threads_batch 3))
+               (list :cpuparams_n_threads reference-count
+                     :cpuparams_batch_n_threads reference-count
+                     :speculative_draft_cpuparams_n_threads reference-count
+                     :speculative_draft_cpuparams_batch_n_threads 3))
         (let ((process-environment (copy-sequence process-environment)))
           (setenv "LLAMA_ARG_THREADS" "0")
-          (equal (nl-llm-args-parse nil) (list :n_threads reference-count))))))
+          (equal (nl-llm-args-parse nil)
+                 (list :cpuparams_n_threads reference-count))))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=32 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=33 failures=%d\n" nl-llm-cli-test--failures))

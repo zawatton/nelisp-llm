@@ -226,8 +226,9 @@ The prompt may come from `--prompt', `--file', or positional text."
            (prompt (or (plist-get parsed :prompt)
                        (and positionals (mapconcat #'identity positionals " "))))
            (prompt (or prompt
-                       (and (plist-get parsed :file)
-                            (nl-llm-cli--read-file (plist-get parsed :file)))))
+                       (and (plist-get parsed :prompt_file)
+                            (nl-llm-cli--read-file
+                             (plist-get parsed :prompt_file)))))
            (parameters (if conversation-set
                            (plist-put parsed :conversation-mode conversation)
                          parsed)))
@@ -266,7 +267,7 @@ interactive chat loop."
       :completion-bash)
      ((null backend) (user-error "A model backend is required for generation"))
      ((or (plist-get parsed :positionals) (plist-get parsed :prompt)
-          (plist-get parsed :file))
+          (plist-get parsed :prompt_file))
       (let* ((positionals (plist-get parsed :positionals))
              (prompt (or (plist-get parsed :prompt)
                          (and positionals (mapconcat #'identity positionals " "))))
@@ -277,8 +278,9 @@ interactive chat loop."
                                    (plist-get parsed :system_prompt))))
         (setq options (plist-put options :single-turn t))
         (when prompt (setq options (plist-put options :initial-prompt prompt)))
-        (when (plist-get parsed :file)
-          (setq options (plist-put options :prompt-file (plist-get parsed :file))))
+        (when (plist-get parsed :prompt_file)
+          (setq options (plist-put options :prompt-file
+                                  (plist-get parsed :prompt_file))))
         (nl-llm-cli-run backend options
                         (lambda (_prompt)
                           (unless used (setq used t) ""))
