@@ -14,3 +14,515 @@ None	0	success	4	1	2
 1.	1	need-more	2	1	2
 1e+	1	need-more	3	1	2
 None	1	success	4	1	2
+True	0	success	4	1	2
+{'oute	1	need-more	6	1	4
+[[], 750]	0	success	9	1	6
+{'key': None, 'next': None}	0	success	27	1	10
+[True, False, None, -7]	0	success	23	1	10
+{'bad' 686}	0	fail	0	0	2
+None, trailing	0	success	4	1	2
+{ 'space' : [ {'k0': None, 'k1': 250} , None ] }	0	success	48	1	18
+{'k0': None, '	1	need-more	14	1	8
+{'outer': {'	1	need-more	12	1	8
+["s622", {}]	0	success	12	1	7
+{'key': None, 'next': None}	0	success	27	1	10
+[True, False, None, -103]	0	success	25	1	10
+{'bad' {'k0': -376	1	fail	0	0	2
+None, trailing	0	success	4	1	2
+{ 'space' : [ None ,	1	fail	0	0	4
+6491.25e1	0	success	9	1	2
+{'outer': {'inner': [-892]}}	0	success	28	1	12
+[-9281.25e1, -129]	0	success	18	1	6
+{'key': True, 'next': None}	0	success	27	1	10
+[True, False, None, -64]	0	success	24	1	10
+{'bad' [981.25e1, 840, 466]}	0	fail	0	0	2
+None, trailing	0	success	4	1	2
+{ 'space' : [ -4368.25e1 , None ] }	0	fail	0	0	4
+True	0	success	4	1	2
+	1	need-more	0	1	2
+[None, [False, Non	1	need-more	18	1	10
+{'key': 9631.25e1, 'next': None}	0	success	32	1	10
+[True, Fa	1	need-more	9	1	6
+{'bad' [True, True]}	0	fail	0	0	2
+[None, False], trailing	0	success	13	1	6
+{ 'space' : [ [] , None ] }	0	success	27	1	10
+None	1	success	4	1	2
+{'outer': {'inner': [None]}}	0	success	28	1	12
+[[False],	1	need-more	9	1	8
+{'key': -482, 'next': None}	0	success	27	1	10
+[	1	need-more	1	1	2
+{'bad' 2431.25e1}	1	fail	0	0	2
+True, tr	1	success	4	1	2
+{ 'space' : [ -2800.25e1 , None ] }	0	fail	0	0	4
+["s379	1	need-more	6	1	5
+{'outer': {'inner': [{}]}}	0	success	26	1	12
+['s51', "s61"]	0	success	14	1	8
+{'key': [], 'next': None}	0	success	25	1	10
+[True, False, None, -124]	0	success	25	1	10
+{'	1	need-more	2	1	4
+"s48", t	1	success	5	1	3
+{ 'space' : [ [391, -121, -345] , None ] }	0	success	42	1	16
+{'k0': {'k0': None, 'k1': 4981.25e1}}	0	success	37	1	14
+{'outer': {'inner': [-4475.25e	1	need-more	30	1	12
+[["s641"], 7502.25e1]	0	success	21	1	9
+{'	1	need-more	2	1	4
+[True, False, None, -174]	0	success	25	1	10
+	1	need-more	0	1	2
+-11,	1	success	3	1	2
+{ 'spa	1	need-more	6	1	4
+{}	0	success	2	1	2
+{'outer': {'inner': ['s256']}}	0	success	30	1	13
+[{'k0': 	1	need-more	8	1	8
+{'key': {'k0': True}, 'next': None}	0	success	35	1	14
+[True, False, None, -122]	0	success	25	1	10
+{'bad' -9258.25e1}	0	fail	0	0	2
+8550.25e	1	need-more	8	1	2
+{ 'space' : [ -6569.	1	need-more	20	1	8
+False	0	success	5	1	2
+{'outer': {'inner': [{}]}}	0	success	26	1	12
+[637, 634	1	need-more	9	1	6
+{'key': 2084.25e1, 'next': None}	0	success	32	1	10
+[True	1	need-more	5	1	4
+{'bad' True}	0	fail	0	0	2
+[], trailing	0	success	2	1	2
+{ 'space	1	need-more	8	1	4
+-9668.25e1	0	success	10	1	2
+{'outer': {'inner': [[False, False, -806]]}}	0	success	44	1	18
+[{'k0': -720, 'k1': 357}, False]	0	success	32	1	14
+{'key': True, 'next': None}	0	success	27	1	10
+[True, False, None, -1	1	need-more	22	1	10
+{'bad' 219}	0	fail	0	0	2
+None, t	1	success	4	1	2
+{ 'space' : [ True , None ] }	0	fail	0	0	4
+[['s355', "s509", Fals	1	need-more	22	1	12
+{'	1	need-more	2	1	4
+[{'	1	need-more	3	1	6
+{'key': False, 'next': None}	0	success	28	1	10
+[True, False, None, -49]	0	success	24	1	10
+{'bad' -351}	0	fail	0	0	2
+No	1	need-more	2	1	2
+{ 'space' : [ [-112, 486.25e1] , None ] }	0	success	41	1	14
+False	0	success	5	1	2
+{'outer': {'inner': [[9168.25e1]]}}	0	success	35	1	14
+[[None], -7236.25e1]	0	success	20	1	8
+{'key': 632, 'next': None}	0	success	26	1	10
+[True, False, None, -47]	1	success	24	1	10
+{'bad' True}	0	fail	0	0	2
+"s861", trailin	1	success	6	1	3
+{ 'space' : [ -5279.25e1 , None ] }	0	fail	0	0	4
+7881.25e1	0	success	9	1	2
+{'outer': {'inner': [-895]}}	0	success	28	1	12
+[{}, None]	1	success	10	1	6
+{'key': None, 'next': None}	0	success	27	1	10
+[True, Fals	1	need-more	11	1	6
+{'bad' 658}	0	fail	0	0	2
+None	1	success	4	1	2
+{ 'space' : [ -438 , None ] }	0	fail	0	0	4
+[6351.25e1, None]	0	success	17	1	6
+{'outer': {'inner': ["s581"]}}	0	success	30	1	13
+[-339.25e1, {'k0': 43.25e1}]	0	success	28	1	10
+{'key': -4124.25e1, 'nex	1	need-more	24	1	8
+[True, F	1	need-more	8	1	6
+{'bad' -225}	0	fail	0	0	2
+[True, {}, []], trailing	0	success	14	1	8
+{ 'space' : [ {} , None ] }	0	success	27	1	10
+"s79	1	need-more	4	1	3
+{'outer': {'inner': [{'k0': -5454.25e1, 'k1': False}]}}	0	success	55	1	20
+['s119', 997]	0	success	13	1	7
+{'key': [False, None, 's306'], 'next'	1	need-more	37	1	15
+[True, False, None, -130]	0	success	25	1	10
+{'bad' 's261'}	0	fail	0	0	2
+693, trailing	0	success	3	1	2
+{ 'space' : [ "s186" , None ] 	1	fail	0	0	5
+{'k0': [925, None, None], 'k1': None}	0	success	37	1	16
+{'outer': {'inner': [None]}}	0	success	28	1	12
+[['s150', 's759'], -222.25e1]	0	success	29	1	12
+{'key': [], '	1	need-more	13	1	8
+[True, False, None, -156]	0	success	25	1	10
+{'bad' []}	0	fail	0	0	2
+{'k0': ["s745", False, 6120.25e1], 'k1': 187}, trailing	0	success	45	1	17
+{ 'space' : [ 's364' , None ] }	0	fail	0	0	5
+"s363"	0	success	6	1	3
+{'outer': {'inner': [{}]}}	0	success	26	1	12
+[{'k0': -107}, None]	0	success	20	1	10
+{'key': {'k0': None, 'k1': -500}, 'next': None}	0	success	47	1	18
+[True, False, None, -118]	0	success	25	1	10
+{'bad' {'k0': True}}	0	fail	0	0	2
+"	1	need-more	1	1	3
+{ '	1	need-more	3	1	4
+False	0	success	5	1	2
+{'outer': {'inner': [	1	need-more	21	1	10
+[{'k0': 's65'}, "s664"]	0	success	23	1	12
+{'key': [-7957.25e1, -854, None], 'next': None}	0	success	47	1	16
+[True, 	1	need-more	7	1	6
+{'bad' None}	0	fail	0	0	2
+No	1	need-more	2	1	2
+{ 'space' : [ -8255.25e1 	1	need-more	25	1	8
+	1	need-more	0	1	2
+{'outer': {'inner': [['s316']]}}	0	success	32	1	15
+[[None],	1	need-more	8	1	8
+{'key': {}, 'next': None}	0	success	25	1	10
+[True, False, No	1	need-more	16	1	8
+{'bad' True}	0	fail	0	0	2
+False, trailing	0	success	5	1	2
+{ 'space' : [ 's340' , None ] }	0	fail	0	0	5
+{}	1	success	2	1	2
+{'	1	need-more	2	1	4
+[True, -7876.25e1]	0	success	18	1	6
+{'key': [-895], 'next': None}	0	success	29	1	12
+[True	1	need-more	5	1	4
+{'	1	need-more	2	1	4
+{'k0': ['s708'], 'k1': [-3167.25e1, None, False]}, trailing	0	success	49	1	19
+{ 'space' : [ 1138.25e1 , None	1	fail	0	0	4
+"s55"	0	success	5	1	3
+{'outer': {'i	1	need-more	13	1	8
+[[None, N	1	need-more	9	1	8
+{'ke	1	need-more	4	1	4
+[True, Fa	1	need-more	9	1	6
+{'bad' 87}	0	fail	0	0	2
+'s797', trailing	0	success	6	1	3
+{ 'space' : [ [None] , None ] }	0	success	31	1	12
+[2	1	need-more	2	1	4
+{'outer': {'inner': ["s499"]}}	0	success	30	1	13
+[False, 436]	0	success	12	1	6
+{'key': 's495', 'next': None}	0	success	29	1	11
+[True, False, None, -7]	0	success	23	1	10
+{'bad' -629}	0	fail	0	0	2
+No	1	need-more	2	1	2
+{ 'space' : [ 4826.25e1 , None ] }	0	fail	0	0	4
+-999	0	success	4	1	2
+{	1	need-more	1	1	2
+['s202', "s8	1	need-more	12	1	8
+{'key': False, 'next': None}	0	success	28	1	10
+[Tru	1	need-more	4	1	4
+{'bad' {}}	1	fail	0	0	2
+{'k0': T	1	need-more	8	1	6
+{ 'space' : [ -4234.25e1 , None ] }	0	fail	0	0	4
+994	0	success	3	1	2
+{'outer': {'inner': [{'k0': None}]}}	0	success	36	1	16
+[None, True]	0	success	12	1	6
+{'key': None, 'next': None}	0	success	27	1	10
+[True	1	need-more	5	1	4
+{'bad' {'k0': False}}	0	fail	0	0	2
+[657, None, False], trailing	0	success	18	1	8
+{ 'space' : [ -681 , None ] }	0	fail	0	0	4
+[['s284', False, 2128.25e1]]	0	success	28	1	11
+{'outer': {'inner'	1	need-more	18	1	8
+[None, None]	0	success	12	1	6
+{'key': ["s180"], '	1	need-more	19	1	11
+[True, False, None, -187]	0	success	25	1	10
+{'bad' False}	0	fail	0	0	2
+None, 	1	success	4	1	2
+{ 'space' : [ 522 , None ] }	0	fail	0	0	4
+False	0	success	5	1	2
+{'outer': {	1	need-more	11	1	6
+[{}, -982]	0	success	10	1	6
+{'key': 613, 'next': None}	0	success	26	1	10
+[True, False, N	1	need-more	15	1	8
+{'bad' -4792.25e1}	1	fail	0	0	2
+None, tra	1	success	4	1	2
+{ 'space' : [ -174 	1	need-more	19	1	8
+'s282'	0	success	6	1	3
+{'outer': {'inner': [5287.25e1]}}	0	success	33	1	12
+[None, None]	0	success	12	1	6
+{'key': "s908", 'next': None}	0	success	29	1	11
+[T	1	need-more	2	1	4
+{'bad' -2794.25e1}	0	fail	0	0	2
+False, trailing	0	success	5	1	2
+{ 'space' : [ 877 , None ] }	0	fail	0	0	4
+"s260"	0	success	6	1	3
+{'outer': {'inner': ['s382']}}	0	success	30	1	13
+[None, True]	0	success	12	1	6
+{'key': False, 'next': None}	0	success	28	1	10
+[True, False, None, -2]	0	success	23	1	10
+{'bad' None}	0	fail	0	0	2
+["s928"], trailing	0	success	8	1	5
+{ 'space' : [ False , None ] }	0	fail	0	0	4
+-7864.25e1	0	success	10	1	2
+	1	need-more	0	1	2
+[False, 5650.25e1]	0	success	18	1	6
+{'key': 's951', 'next': None}	0	success	29	1	11
+[True, False, None, -36]	0	success	24	1	10
+{'bad' True}	0	fail	0	0	2
+6	1	need-more	1	1	2
+{ 'space' : [ [True, 385, -134] , None ] }	0	success	42	1	16
+Fa	1	need-more	2	1	2
+{'outer': {'inner	1	need-more	17	1	8
+[	1	need-more	1	1	2
+{'ke	1	need-more	4	1	4
+[True, False, None, -20]	0	success	24	1	10
+{'bad' {'k0': 142}}	0	fail	0	0	2
+"s738", trailing	0	success	6	1	3
+{ 'space' : [ True , N	1	fail	0	0	4
+'	1	need-more	1	1	3
+{'outer': {'inner': ['s866']}}	0	success	30	1	13
+[False, N	1	need-more	9	1	6
+{'key': False, 'next': None}	0	success	28	1	10
+[True, False, None, -178]	0	success	25	1	10
+{'bad' 4610.25e1}	0	fail	0	0	2
+["s588"], trailing	0	success	8	1	5
+{ 'space' : [ 's660' , None ] }	0	fail	0	0	5
+False	0	success	5	1	2
+{'outer': {'inner': [-83]}}	0	success	27	1	12
+[-926, "s72	1	need-more	11	1	7
+{'key': 's593', 'next': None}	0	success	29	1	11
+[True, False, None, -146]	0	success	25	1	10
+{'bad' 741.25e1}	0	fail	0	0	2
+False, trailing	0	success	5	1	2
+{ 'space' : [ -4293.25e1 , None ] }	0	fail	0	0	4
+None	0	success	4	1	2
+{'outer': {'inner': [None]}}	0	success	28	1	12
+[None, [244]]	0	success	13	1	8
+{'key': -6045.25e1, 'next': None}	0	success	33	1	10
+[True, False, No	1	need-more	16	1	8
+{'bad' {'k0': False}}	0	fail	0	0	2
+-6616.25e1, trailing	0	success	10	1	2
+{ 'space' : [ [False, 6719.25e1] , 	1	need-more	35	1	14
+None	0	success	4	1	2
+{'outer	1	need-more	7	1	4
+[-3477.25e1, 9445.25e1]	0	success	23	1	6
+{'key': [None, True, 's973'], 'next': None}	0	success	43	1	17
+[True, Fals	1	need-more	11	1	6
+{'bad' True}	0	fail	0	0	2
+None, trailing	0	success	4	1	2
+{ 'space' : [ '	1	need-more	15	1	9
+{	1	need-more	1	1	2
+{'outer': {'inner': ["s367"]}}	0	success	30	1	13
+[['s764', "s75	1	need-more	14	1	10
+{'key': {}, 'ne	1	need-more	15	1	8
+[True, False, None, -5]	0	success	23	1	10
+{'bad' 1804.25e1}	0	fail	0	0	2
+None, trailing	0	success	4	1	2
+{ 'space' : [ None , None	1	fail	0	0	4
+2381.25e1	1	need-more	9	1	2
+{'ou	1	need-more	4	1	4
+[-484	1	need-more	5	1	4
+{'key': "s993", 'next': None}	0	success	29	1	11
+[True, False, None, -178]	0	success	25	1	10
+{'bad' {'k0': False}}	0	fail	0	0	2
+{'k0': "s752", 'k1': -5323.25e1}, trailing	0	success	32	1	11
+{ 'space' : [ -357 , None ] }	0	fail	0	0	4
+["s499", [607, 's893'], True]	0	success	29	1	14
+{'outer': {'inner': 	1	need-more	20	1	10
+[False, 's852	1	need-more	13	1	7
+{'key': 304	1	need-more	11	1	6
+[True, False, None, -182]	0	success	25	1	10
+{'bad' "s298"}	0	fail	0	0	2
+{}, trailing	0	success	2	1	2
+{ 'space' : [ "s910" , None ] }	0	fail	0	0	5
+None	0	success	4	1	2
+{'outer': {'inner': [N	1	need-more	22	1	12
+[None, -3000.25e1]	0	success	18	1	6
+{'key': {'k0': 477}, 'next': None}	0	success	34	1	14
+[True, False, None,	1	need-more	19	1	10
+{'bad' {}}	1	fail	0	0	2
+None, trailing	0	success	4	1	2
+{ 'space' : [ -4695.25e1 , None ] }	0	fail	0	0	4
+None	0	success	4	1	2
+{'outer'	1	need-more	8	1	4
+[Non	1	need-more	4	1	4
+{'key': "s956", 'next': None}	0	success	29	1	11
+[	1	need-more	1	1	2
+{'bad' 's701'}	0	fail	0	0	2
+834, trailing	0	success	3	1	2
+{ 'space' : [ 's214' , None ] }	0	fail	0	0	5
+Non	1	need-more	3	1	2
+{'outer': {'inner': [531]}}	0	success	27	1	12
+[False, 262]	0	success	12	1	6
+{'key': [False], 'next': None}	0	success	30	1	12
+[True, False, Non	1	need-more	17	1	8
+{'bad' -511}	0	fail	0	0	2
+'s930', tr	1	success	6	1	3
+{ 'space' : [ 5423.25e1 , None ] }	0	fail	0	0	4
+-522	0	success	4	1	2
+{'outer': {'inner': [None]}}	0	success	28	1	12
+[[], Tr	1	need-more	7	1	6
+{'key': "s325", 'next': None}	0	success	29	1	11
+	1	need-more	0	1	2
+{'bad' -977}	0	fail	0	0	2
+"s168", trailing	0	success	6	1	3
+{ 'space' : [ -520 , None ] }	0	fail	0	0	4
+None	0	success	4	1	2
+{'outer': {'inner	1	need-more	17	1	8
+['s	1	need-more	3	1	5
+{'key': None, 'next': None}	0	success	27	1	10
+[True, Fals	1	need-more	11	1	6
+{'bad' -9038.25e1}	0	fail	0	0	2
+[589], trailing	0	success	5	1	4
+{ 'space' : [ None , None ]	1	fail	0	0	4
+"	1	need-more	1	1	3
+{'outer': {'inner': [[False, 7411.25e1, -7075.25e1]]}}	0	success	54	1	18
+[{'k0': "s26", 'k1': -2489.25e1}, {'k0': "s860"}]	0	success	49	1	20
+{'key': 244, 'next': None}	0	success	26	1	10
+[True, False, None, -186]	0	success	25	1	10
+{'bad' None}	0	fail	0	0	2
+[], trailing	0	success	2	1	2
+{ 'space'	1	need-more	9	1	4
+-9971.25e1	0	success	10	1	2
+{'outer': {'inner': [None]}}	0	success	28	1	12
+[7537.	1	need-more	6	1	4
+{'key': [], 'next': None}	0	success	25	1	10
+[True, False, None, -197]	0	success	25	1	10
+{'bad' N	1	fail	0	0	2
+{}, trailing	0	success	2	1	2
+{ 'space' 	1	need-more	10	1	4
+True	0	success	4	1	2
+{'outer': {'inner':	1	need-more	19	1	10
+[True, 2762.25	1	need-more	14	1	6
+{'key': -7727.25e1, 'next': None}	0	success	33	1	10
+[T	1	need-more	2	1	4
+{'bad' [	1	fail	0	0	2
+[{'k0': 's	1	need-more	10	1	9
+{ 'space' : [ None , None ] }	0	fail	0	0	4
+True	0	success	4	1	2
+{'out	1	need-more	5	1	4
+[{'k0': 887}, 9419.25e1]	0	success	24	1	10
+{'key': -3797.25e1, 'next': None}	0	success	33	1	10
+[True, False, None, -169]	0	success	25	1	10
+{'bad' -7020.25e1}	0	fail	0	0	2
+791, trailing	0	success	3	1	2
+{ 'space' : [ 	1	need-more	14	1	6
+'s399'	0	success	6	1	3
+{'outer': {'inner': [-4389.25e	1	need-more	30	1	12
+[{'k0': 6065.25e1, 'k1': 's511'}, True]	0	success	39	1	15
+{'key':	1	need-more	7	1	6
+[T	1	need-more	2	1	4
+{'bad' 1000}	0	fail	0	0	2
+{'k0': "s344", 'k1': True}, trailing	0	success	26	1	11
+{ 'space	1	need-more	8	1	4
+[	1	need-more	1	1	2
+{'outer': {'inner': [{}]}}	0	success	26	1	12
+["s237", False]	0	success	15	1	7
+{'key': True, 'next': None}	0	success	27	1	10
+[True, False, None, -52]	0	success	24	1	10
+{'bad' 	1	need-more	7	1	4
+[-1281.25e1, None], trailing	0	success	18	1	6
+{ 'space' : [ None , None ] }	0	fail	0	0	4
+T	1	need-more	1	1	2
+{'outer': {'inner': [{'k0': 1303.25e1}]}}	0	success	41	1	16
+[False, 6507.25e1]	0	success	18	1	6
+{'key': -4968.25e1, 'next': None}	0	success	33	1	10
+[True, False, None, -139]	0	success	25	1	10
+{'bad' [-732]}	0	fail	0	0	2
+4093.25e1, trailing	0	success	9	1	2
+{ 'space' : [ None , None ] }	0	fail	0	0	4
+-2566.25e1	0	success	10	1	2
+{'outer': {'inner': [False]}}	0	success	29	1	12
+[{}, 9428.25e1]	0	success	15	1	6
+{'key': "s879", 'next'	1	need-more	22	1	9
+[True, False, None,	1	need-more	19	1	10
+{'bad' 453}	0	fail	0	0	2
+-643, trailin	1	success	4	1	2
+{ 'space' : [ 9127.25e1 , None ] }	0	fail	0	0	4
+True	0	success	4	1	2
+{'outer': {'inner': [9996.25e1]}}	0	success	33	1	12
+[297, 2662.25e1]	0	success	16	1	6
+{'key': False, 'next': No	1	need-more	25	1	10
+[True, False, None, -124]	0	success	25	1	10
+{'bad' 's244'}	0	fail	0	0	2
+[], trailing	0	success	2	1	2
+{ 's	1	need-more	4	1	4
+Tr	1	need-more	2	1	2
+{'outer': {'inner': ['s935']}}	1	success	30	1	13
+[-586, [Tru	1	need-more	11	1	8
+{'key': 's782', 'next': None}	0	success	29	1	11
+[True, False, None, -72]	0	success	24	1	10
+{'bad' "s856"}	0	fail	0	0	2
+[], trailing	0	success	2	1	2
+{ 'space' : [ -156 , None ] }	0	fail	0	0	4
+False	0	success	5	1	2
+{'outer': {'inner': [-120]	1	need-more	26	1	12
+[-5167.25e1, None]	0	success	18	1	6
+{'key': None, 'next': None}	0	success	27	1	10
+[Tru	1	need-more	4	1	4
+{'bad'	1	need-more	6	1	4
+{'k0': True}, trailing	0	success	12	1	6
+{ 'space' : [ [694	1	need-more	18	1	10
+{'k0': -627, 'k1': "s705"}	0	success	26	1	11
+{'outer': {'inner': [["s327", -168, -6399.25e1]]}}	0	success	50	1	19
+[[-950],	1	need-more	8	1	8
+{'key': -831, 'next': None}	0	success	27	1	10
+[True, F	1	need-more	8	1	6
+{	1	need-more	1	1	2
+-1280.25e1, trailing	0	success	10	1	2
+{ 'space' : [ 1350.25e1 , None ] }	0	fail	0	0	4
+True	0	success	4	1	2
+{'outer': {'inner': [True]}}	0	success	28	1	12
+[False, [-2444.25e1, 170]]	0	success	26	1	10
+{'k	1	need-more	3	1	4
+[True, False, None, -115]	0	success	25	1	10
+{'b	1	need-more	3	1	4
+-947, tr	1	success	4	1	2
+{ 'space' : [ True , None ] }	0	fail	0	0	4
+	1	need-more	0	1	2
+{'outer': {'inner': ["s976"]}}	0	success	30	1	13
+[-464, [278, 's417', None]]	0	success	27	1	13
+{'key': 4212.25e1, 'next': None}	0	success	32	1	10
+[True, False, None, -182	1	need-more	24	1	10
+{'bad' -658}	0	fail	0	0	2
+683, trailing	0	success	3	1	2
+{ 'space	1	need-more	8	1	4
+-5189.25e1	0	success	10	1	2
+{'outer': {'inner': [-216]}}	0	success	28	1	12
+[No	1	need-more	3	1	4
+{'key': [None], 'next': None}	0	success	29	1	12
+[True, False, None, -24]	0	success	24	1	10
+{'bad' True}	0	fail	0	0	2
+8989.25e1,	1	success	9	1	2
+{ 'space' : [ None , None ] }	0	fail	0	0	4
+False	0	success	5	1	2
+{'outer': {'inner': [450]}}	0	success	27	1	12
+[{}, None]	0	success	10	1	6
+{'key': 236, 'next': N	1	need-more	22	1	10
+[True, False, None, -197]	0	success	25	1	10
+{'bad' {}}	0	fail	0	0	2
+-552.25e1, trailing	0	success	9	1	2
+{ 'space' : [ -1402.25e1 , None ] }	0	fail	0	0	4
+"s280"	0	success	6	1	3
+{'outer': {'inner': [257]}}	0	success	27	1	12
+[False, {'k0': "s59", 'k1': "s727"}]	0	success	36	1	16
+{'key': [-6486.25e1, None],	1	need-more	27	1	12
+[True, False, None, -53]	0	success	24	1	10
+{'bad	1	need-more	5	1	4
+{'k0': [162, None, -288]}, trailing	0	success	25	1	12
+{ 'space' : [ 962 , None ] }	0	fail	0	0	4
+None	0	success	4	1	2
+{'outer': {'inner': [[]]}}	0	success	26	1	12
+[{},	1	need-more	4	1	6
+{'key': "s46", 'next': None}	0	success	28	1	11
+[True, False, N	1	need-more	15	1	8
+{'bad' {}}	0	fail	0	0	2
+None, trailing	0	success	4	1	2
+{ 	1	need-more	2	1	2
+{}	0	success	2	1	2
+{'outer': {'inner': [["s891", 's752', -107]]}}	0	success	46	1	20
+[[], [-870]]	0	success	12	1	8
+{'key': -197, 'next': None}	0	success	27	1	10
+[True, False, None, -148]	0	success	25	1	10
+{'bad' {'k0': -796, 'k1': -553.25e1}}	0	fail	0	0	2
+{'k0': None}, 	1	success	12	1	6
+{ 'space' : [ [None, "s63", 879.25e1] , None ] }	0	success	48	1	17
+None	0	success	4	1	2
+{'outer': {'inner': [None]}}	0	success	28	1	12
+[None, 2744.25e1]	0	success	17	1	6
+{'key': [-9721.25e1], 'next': None}	0	success	35	1	12
+[True, False, None, -30]	0	success	24	1	10
+{'bad' {}}	1	fail	0	0	2
+None, trailing	0	success	4	1	2
+{ 'space' : [ True , None ] }	0	fail	0	0	4
+190.2	1	need-more	5	1	2
+{'outer': {'inner': [False]}}	0	success	29	1	12
+[[True, None], None]	0	success	20	1	10
+{'key': 1254.25e1, 'next': None}	0	success	32	1	10
+[True, False, None, -83]	0	success	24	1	10
+{'bad' True}	0	fail	0	0	2
+None, trailing	1	success	4	1	2
+{ 'space' : [ [] , None ] }	0	success	27	1	10
+{'k0': None}	0	success	12	1	6
+{'outer': {'inner': [{}]}}	0	success	26	1	12
+[{}, {'k0': "s229", 'k1': None}]	0	success	32	1	15
+{'key'	1	need-more	6	1	4
+[True, False, None, -91]	0	success	24	1	10
+{'bad' None}	0	fail	0	0	2
+[579, "s137", True], trailing	0	success	19	1	9
+{ 'space' : [ False , None ] }	0	fail	0	0	4

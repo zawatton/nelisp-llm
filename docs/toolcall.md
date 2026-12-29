@@ -88,7 +88,7 @@ than writing expected output by hand.
 | 30 | PEG incomplete JSON object prefix | Pass | Match for nested JSON rule nodes, repaired root value and reference AST counts across all 17 generated complete/partial JSON cases |
 | 31 | PEG partial number at end of stream | Pass | Match: 17 generated JSON cases pin ambiguous number prefixes to `need-more` |
 | 32 | PEG single-quoted Python string | Pass | Match for Python keyword-call argument values |
-| 33 | PEG Python `True`, `False`, and `None` | Pass | Recursive Python dict/list/string/number/bool/None rules match 16 b13726 complete, partial, and invalid cases, including nested values |
+| 33 | PEG Python `True`, `False`, and `None` | Pass | Recursive Python dict/list/string/number/bool/None rules match 528 b13726 cases: 16 fixed cases and 512 broad random values over 16 printed seeds, including nested shapes, truncation, and invalid input |
 | 34 | PEG schema-required object property | Pass | Match for declared JSON tool schemas |
 | 35 | PEG schema enum and numeric bounds | Pass | Match for declared JSON tool schemas |
 | 36 | PEG invalid UTF-8 consumed and recorded | Pass | Match: unibyte byte runs become replacements and propagate to tagged AST nodes |

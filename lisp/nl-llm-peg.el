@@ -926,12 +926,14 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                  (_ (if (= cursor (plist-get r :end)) (setq stop t)
                       (setq cursor (plist-get r :end) count (1+ count)
                             nodes (append nodes (plist-get r :nodes))))))))
-           (cond ((< count minimum)
-                  (or pending
-                      (nl-llm-peg--result
-                       (if (and partial (= cursor length)) 'need-more 'fail)
-                       pos cursor nil (and partial (= cursor length)))))
-                 (pending pending)
+           (cond (pending
+                  (nl-llm-peg--result
+                   'need-more pos (plist-get pending :end)
+                   (append nodes (plist-get pending :nodes)) t))
+                 ((< count minimum)
+                  (nl-llm-peg--result
+                   (if (and partial (= cursor length)) 'need-more 'fail)
+                   pos cursor nil (and partial (= cursor length))))
                  (t (nl-llm-peg--result 'success pos cursor nodes)))))
         ((or 'peek 'negate)
          (let* ((r (nl-llm-peg--run args text pos partial (1+ depth)))

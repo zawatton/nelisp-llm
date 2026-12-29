@@ -3149,11 +3149,16 @@
                              (and (= (length nodes) (string-to-number (nth 4 fields)))
                                   (= (nl-llm-toolcall-test-node-count nodes)
                                      (string-to-number (nth 5 fields))))))
+              (when (< mismatches 12)
+                (princ (format "Python mismatch %S expected %S/%s/%s got %S/%s/%s\n"
+                               (nth 0 fields) (nth 2 fields) (nth 3 fields) (nth 5 fields)
+                               (plist-get actual :status) (plist-get actual :end)
+                               (nl-llm-toolcall-test-node-count nodes))))
               (setq mismatches (1+ mismatches))))
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "reference recursive Python PEG cases (%d cases)" count)
-       (and (= count 16) (= mismatches 0))))
+       (and (= count 528) (= mismatches 0))))
     (let ((path (expand-file-name "fixtures/llama-b13726-peg-json-random.tsv"
                                   (file-name-directory (or load-file-name buffer-file-name))))
           (parser (nl-llm-peg-json)) (count 0) (mismatches 0) seeds)
