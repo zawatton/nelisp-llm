@@ -115,7 +115,9 @@ autodetection on NeLisp. `/clear` prints the exact `Chat history cleared.`
 message; `/quit` and `/help` fall through as prompt text, like the reference.
 Reverse-prompt detection now stops the backend token
 callback as soon as the marker completes, including markers spanning token
-boundaries.
+boundaries. Session log turns now use the reference `User:` and `Assistant:`
+labels and blank-line separation for plain text; split reasoning fields and
+model-specific reasoning delimiters remain open.
 `/read <file>` stages the reference `--- File: <file> ---` block into the next
 user message and reports missing-file errors. `/glob <pattern>` walks regular
 files and stages matching text with `*`, `**`, `?`, and bracket classes; the

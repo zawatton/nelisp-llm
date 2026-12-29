@@ -210,7 +210,8 @@ CALLBACK, when non-nil, receives each generated token id."
     (let ((path (plist-get options :session-log)))
       (when path
         (let ((coding-system-for-write 'utf-8-unix))
-          (write-region (format "user:\n%s\nassistant:\n%s\n" user shown)
+          (write-region (format "User:\n%s\n\nAssistant:\n%s%s\n"
+                                user shown (if (string-suffix-p "\n" shown) "" "\n"))
                         nil path t 'silent))))
     shown))
 

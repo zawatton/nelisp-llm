@@ -156,8 +156,8 @@
                                                                        :last-messages)))
                                               :content)
                                              "file prompt")
-                                      (string-match-p "user:\nfile prompt" log-text)
-                                      (string-match-p "assistant:\nready" log-text))))
+                                      (equal log-text
+                                             "User:\nfile prompt\n\nAssistant:\nready STOP\n\n"))))
     (delete-file prompt-file)
     (delete-file log-file)))
 
