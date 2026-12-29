@@ -1155,9 +1155,26 @@
             (arguments (mapcar (lambda (argument)
                                  (nl-llm-jinja--eval argument vars))
                                (nth 3 expression))))
-       (unless (stringp value)
-         (error "Jinja string method %s requires a string" name))
-       (pcase name
+       (if (not (stringp value))
+           (if (or (vectorp value) (listp value))
+               (pcase name
+                 ("length" (length value))
+                 ("list" (vconcat (if (vectorp value) (append value nil) value)))
+                 ("first" (if (and (vectorp value) (> (length value) 0))
+                              (aref value 0)
+                            (if (consp value) (car value)
+                              nl-llm-jinja--missing)))
+                 ("last" (if (and (vectorp value) (> (length value) 0))
+                             (aref value (1- (length value)))
+                           (if (consp value) (car (last value))
+                             nl-llm-jinja--missing)))
+                 ((or "reverse" "sort" "min" "max" "unique" "sum"
+                      "join" "map" "select" "reject" "selectattr"
+                      "rejectattr")
+                  (nl-llm-jinja--filter value name arguments))
+                 (_ (error "Unknown Jinja sequence method: %s" name)))
+             (error "Jinja method %s requires a string or sequence" name))
+         (pcase name
          ("length" (string-bytes value))
          ((or "upper" "lower" "title" "capitalize")
           (nl-llm-jinja--filter value name arguments))
@@ -1246,7 +1263,7 @@
                 (push (char-to-string (aref value position)) parts)
                 (setq position (1+ position))))
             (apply #'concat (nreverse parts))))
-         (_ (error "Unknown Jinja string method: %s" name)))))
+         (_ (error "Unknown Jinja string method: %s" name))))))
     ('kw (cons (cadr expression)
                (nl-llm-jinja--eval (nth 2 expression) vars)))
     ('test
