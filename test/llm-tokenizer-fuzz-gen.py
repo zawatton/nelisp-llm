@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Create metadata variants and broad byte-safe cases for the b13726 oracle."""
+import glob
+import os
+import random
+import re
+import struct
+import sys
+from pathlib import Path
+
+seed, outdir, nvar, ncase = int(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+root = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
+rnd = random.Random(seed)
+outdir.mkdir(parents=True, exist_ok=True)
+
+
+def parse(raw):
+    nt, nk = struct.unpack_from("<QQ", raw, 8)
+    p = 24
+    kv = []
+    sizes = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1,
+             10: 8, 11: 8, 12: 8}
+
+    def skip(kind, at):
+        if kind == 8:
+            return at + 8 + struct.unpack_from("<Q", raw, at)[0]
+        if kind == 9:
+            elem, count = struct.unpack_from("<IQ", raw, at)
+            at += 12
+            if elem in sizes:
+                return at + count * sizes[elem]
+            for _ in range(count):
+                at = skip(elem, at)
+            return at
+        return at + sizes[kind]
+
+    for _ in range(nk):
+        start = p
+        length = struct.unpack_from("<Q", raw, p)[0]
+        key = raw[p + 8:p + 8 + length].decode()
+        p += 8 + length
+        kind = struct.unpack_from("<I", raw, p)[0]
+        value_at = p + 4
+        end = skip(kind, value_at)
+        kv.append((key, kind, value_at, end, start))
+        p = end
+    return nt, kv
+
+
+def token_data(raw, kv):
+    data = {key: (kind, start, end) for key, kind, start, end, _ in kv}
+    _, start, _ = data["tokenizer.ggml.tokens"]
+    count = struct.unpack_from("<Q", raw, start + 4)[0]
+    at = start + 12
+    tokens = []
+    for _ in range(count):
+        length = struct.unpack_from("<Q", raw, at)[0]
+        tokens.append(raw[at + 8:at + 8 + length])
+        at += 8 + length
+    token_types = [1] * count
+    if "tokenizer.ggml.token_type" in data:
+        _, start, _ = data["tokenizer.ggml.token_type"]
+        token_types = list(struct.unpack_from("<%di" % count, raw, start + 12))
+    return tokens, token_types
+
+
+def gguf_string(text):
+    data = text.encode()
+    return struct.pack("<Q", len(data)) + data
+
+
+def build(raw, kv, overrides):
+    data = b""
+    count = 0
+    for key, kind, start, end, whole_start in kv:
+        if key in overrides:
+            continue
+        data += raw[whole_start:end]
+        count += 1
+    for key, value in overrides.items():
+        data += gguf_string(key)
+        if isinstance(value, bool):
+            data += struct.pack("<IB", 7, value)
+        else:
+            data += struct.pack("<I", 8) + gguf_string(value)
+        count += 1
+    return raw[:8] + struct.pack("<QQ", 0, count) + data
+
+
+source = (root / "src/src/llama-vocab.cpp").read_text()
+pres = sorted(set(re.findall(r'tokenizer_pre == "([^"]*)"', source)))
+bases = sorted(glob.glob(str(root / "src/models/ggml-vocab-*.gguf")))
+jobs = [(base, {}) for base in bases]
+bpe = [base for base in bases if re.search(r"gpt-2|llama-bpe|qwen2", base)]
+if not bpe:
+    raise RuntimeError("no GPT-2, Llama BPE, or Qwen2 vocab files found")
+for i in range(nvar):
+    if i % 4 == 3:
+        base, overrides = rnd.choice(bases), {}
+    else:
+        base = rnd.choice(bpe)
+        overrides = {"tokenizer.ggml.pre": rnd.choice(pres)}
+    for flag in ("add_bos_token", "add_eos_token", "add_sep_token",
+                 "add_space_prefix", "remove_extra_whitespaces"):
+        if rnd.random() < 0.35:
+            overrides["tokenizer.ggml." + flag] = bool(rnd.randrange(2))
+    jobs.append((base, overrides))
+
+ranges = [(0x20, 0x7e), (0xa0, 0x24f), (0x300, 0x36f), (0x370, 0x5ff),
+          (0x600, 0x6ff), (0x900, 0x97f), (0xe00, 0xe7f), (0x1100, 0x11ff),
+          (0x1e00, 0x1fff), (0x2000, 0x206f), (0x2070, 0x27bf),
+          (0x3000, 0x30ff), (0x4e00, 0x9fff), (0xac00, 0xd7a3),
+          (0xff00, 0xffef), (0x1f300, 0x1faff), (0x1d400, 0x1d7ff),
+          (0x20000, 0x20100), (0, 0x1f), (0x7f, 0x9f)]
+words = ("the The hello World don't I'm we'll YOU'RE it's 'S 'll 're ’s "
+         "123 1234567 3.14 1,000,000 foo_bar camelCase HTTPServer "
+         "http://a.b/c?d=e&f=1 user@host.com <b> </b> [INST] ``` #include "
+         "int main() { } \\n \\\\ == != -> => ... !!! ??? été naïve 你好 世界 "
+         "こんにちは カター 한국어 Привет مرحبا 😀 👨‍👩‍👧 ▁ ▁a \ufeff \u00a0 "
+         "\u200b ß İ ǅ ฅำ ٠١٢ ½ Ⅷ 〇").split()
+whitespace = [" ", "  ", "   ", "\n", "\n\n", "\t", "\r\n", "\r",
+              " \n", "\n ", "    ", "\u3000", "\u00a0", "\v", "\f",
+              "\u2028", "\u0085"]
+
+
+def text(specials):
+    out = []
+    for _ in range(rnd.choice([1, 2, 3, 5, 8, 15, 30])):
+        choice = rnd.random()
+        if choice < 0.33:
+            out.append(rnd.choice(words))
+        elif choice < 0.55:
+            out.append(rnd.choice(whitespace) * rnd.choice([1, 1, 1, 2, 5]))
+        elif choice < 0.75:
+            lo, hi = rnd.choice(ranges)
+            out.append("".join(chr(rnd.randint(lo, hi)) for _ in range(rnd.randint(1, 4))))
+        elif choice < 0.88 and specials:
+            spelling = rnd.choice(specials)
+            out.append(spelling if rnd.random() < 0.8 else spelling[:-1])
+        elif choice < 0.94:
+            out.append(rnd.choice("aA0 .!-=\n") * rnd.randint(2, 40))
+        else:
+            out.append(str(rnd.randint(0, 10 ** rnd.randint(1, 12))))
+    return "".join(ch for ch in "".join(out) if not 0xd800 <= ord(ch) < 0xe000)
+
+
+for index, (base, overrides) in enumerate(jobs):
+    raw = Path(base).read_bytes()
+    _, kv = parse(raw)
+    tokens, types = token_data(raw, kv)
+    if (overrides.get("tokenizer.ggml.pre") == "soprano"
+            and not any(kind == 2 for kind in types)):
+        print("SKIP soprano without unknown token: " + os.path.basename(base))
+        continue
+    specials = [token.decode("utf-8", "ignore") for token, kind in zip(tokens, types)
+                if kind in (2, 3, 4)][:400]
+    specials = [spelling for spelling in specials if spelling]
+    (outdir / (str(index) + ".gguf")).write_bytes(build(raw, kv, overrides))
+    with (outdir / (str(index) + ".in")).open("w", encoding="ascii") as stream:
+        for _ in range(ncase):
+            data = text(specials).encode().replace(b"\0", b"")
+            stream.write("%d %d %s\n" % (rnd.randrange(2), rnd.randrange(2), data.hex()))
+    description = {key.rsplit(".", 1)[-1]: value for key, value in overrides.items()}
+    (outdir / (str(index) + ".desc")).write_text(
+        os.path.basename(base) + " " + str(description), encoding="utf-8")
+
+print("%d models %d pre-tokenizer names" % (len(jobs), len(pres)))

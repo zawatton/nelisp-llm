@@ -33,7 +33,7 @@
 
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
   model pre pieces scores attrs ids merges pair-ranks byte-ids eog special special-trie special-ids
-  attr-bits trie add-bos add-eos add-sep add-space-prefix remove-extra-whitespaces clean-spaces
+  attr-bits trie add-bos add-eos add-sep special-order add-space-prefix remove-extra-whitespaces clean-spaces
   ignore-merges metaspace-prepend-scheme special-lstrip nfc lowercase strip-accents byte-encode
   byte-symbols symbol-bytes precompiled-charsmap ugm-user-trie special-rstrip
   ugm-add-space ugm-merge-spaces ugm-escape-spaces ugm-space-suffix
@@ -496,6 +496,15 @@ IDS maps token spellings to IDs."
       (nl-llm-vocab--make
        :model model :pre pre :pieces pieces :scores scores :attrs attrs
        :attr-bits attr-bits :special-lstrip special-lstrip
+       :special-order
+       (cl-stable-sort
+        (let (ordered)
+          (dotimes (id n)
+            (when (/= 0 (logand (aref attr-bits id) 14))
+              (push id ordered)))
+          ordered)
+        (lambda (a b)
+          (> (length (aref pieces a)) (length (aref pieces b)))))
        :ids ids :merges merges :byte-ids byte-ids :eog eog :special special
        :pair-ranks pair-ranks
        :special-trie (nl-llm-vocab--build-special-trie special)
@@ -528,7 +537,7 @@ IDS maps token spellings to IDs."
                                        "tekken-num3" "chameleon"
                                        "nemotron-3.5-embed")))))
        :add-space-prefix (nl-llm-vocab--bool-default getter "add_space_prefix"
-                                                     (equal model "llama"))
+                                                     (member model '("llama" "llama-spm")))
        :remove-extra-whitespaces (nl-llm-vocab--bool getter "remove_extra_whitespaces")
        :clean-spaces (nl-llm-vocab--bool-default
                       getter "clean_spaces"
@@ -554,12 +563,10 @@ IDS maps token spellings to IDs."
                        (nl-llm-vocab--bool-default getter "normalizer.lowercase" t)))))))
 
 (defun nl-llm-vocab-piece (v id)
-  "Return token ID from V as an unibyte string."
+  "Return ID's b13726 token-to-piece bytes from V."
   (unless (and (integerp id) (<= 0 id) (< id (length (nl-llm-vocab-pieces v))))
     (error "Token id out of range: %S" id))
-  (if (equal (nl-llm-vocab-model v) "rwkv")
-      (nl-llm-vocab--rwkv-unescape (aref (nl-llm-vocab-pieces v) id))
-    (nl-llm-vocab--bytes (aref (nl-llm-vocab-pieces v) id))))
+  (nl-llm-vocab--token-to-piece-bytes v id t 0))
 
 (defun nl-llm-vocab--id (v text)
   (gethash text (nl-llm-vocab-ids v)))
@@ -631,6 +638,47 @@ IDS maps token spellings to IDs."
       (let ((id (gethash :id node)))
         (when id (setq best (cons i id)))))
     best))
+
+(defun nl-llm-vocab--partition (v text parse-special)
+  "Partition TEXT into b13726 raw fragments and special token IDs.
+Each result is a cons whose car is `raw' or `token'."
+  (let ((fragments (if (string-empty-p text) nil (list (cons 'raw text))) )
+        (specials nil))
+    (setq specials (nl-llm-vocab-special-order v))
+    (dolist (id specials)
+      (let* ((bits (aref (nl-llm-vocab-attr-bits v) id))
+             (is-ignored (and (not parse-special)
+                              (/= 0 (logand bits 6))))
+             (needle (aref (nl-llm-vocab-pieces v) id)))
+        (unless is-ignored
+          (let (next)
+            (dolist (fragment fragments)
+              (if (not (eq (car fragment) 'raw))
+                  (push fragment next)
+                (let ((source (cdr fragment)) (start 0) (n (length (cdr fragment))))
+                  (while (and (< start n)
+                              (string-match (regexp-quote needle) source start))
+                    (let* ((match (match-beginning 0))
+                           (end (match-end 0))
+                           (left (substring source start match))
+                           (right (substring source end)))
+                      (when (or (/= 0 (logand bits 32))
+                                (gethash id (nl-llm-vocab-special-lstrip v)))
+                        (setq left (replace-regexp-in-string
+                                    "[ \t\n\r\v\f]+\\'" "" left)))
+                      (when (not (string-empty-p left))
+                        (push (cons 'raw left) next))
+                      (push (cons 'token id) next)
+                      (when (or (/= 0 (logand bits 64))
+                                (gethash id (nl-llm-vocab-special-rstrip v)))
+                        (setq right (replace-regexp-in-string
+                                     "\\`[ \t\n\r\v\f]+" "" right)))
+                      (setq source right start 0 n (length right))))
+                  (when (not (string-empty-p source))
+                    (push (cons 'raw source) next)))))
+            (setq fragments (nreverse next))))))
+    fragments))
+
 
 (defun nl-llm-vocab--word-chunks (text)
   "Split TEXT into pieces at basic llama.cpp pre-token boundaries."
@@ -2235,7 +2283,6 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
 (defun nl-llm-vocab--spm (v text)
   "Encode normalized SPM TEXT by b13726 score-priority merges."
   (let* ((normalized (replace-regexp-in-string " " "▁" text t t))
-         (normalized (if (> (length normalized) 0) (concat "▁" normalized) normalized))
          (n (length normalized)) (texts (make-vector n nil))
          (prev (make-vector n nil)) (next (make-vector n nil))
          (alive (make-vector n t)) (heap (make-vector (max 1 (* 3 n)) nil))
@@ -2449,72 +2496,121 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
 (defun nl-llm-vocab-encode (v string &optional add-special parse-special)
   "Encode STRING with V and return a vector of token ids.
 ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
-  (let ((gc-cons-threshold
-         (if (> (length string) 4096)
-             (max gc-cons-threshold (* 64 1024 1024))
-           gc-cons-threshold))
-        (i 0) (n (length string)) (out nil) (start 0))
-    (when (and add-special (nl-llm-vocab-add-bos v))
-      (let ((id (gethash "bos_token_id" (nl-llm-vocab-special-ids v)))) (when id (push id out))))
-    (while (< i n)
-      (let* ((candidate (nl-llm-vocab--special-at v string i))
-             (candidate-id (cdr-safe candidate))
-             (attrs (nl-llm-vocab-attrs v))
-             (user-defined (and candidate-id attrs (< candidate-id (length attrs))
-                                (eql (aref attrs candidate-id) 4)
-                                (not (gethash candidate-id (nl-llm-vocab-eog v)))))
-             (found (and (or parse-special user-defined) candidate)))
-        (if found
-            (progn
-              (let* ((end (car found)) (id (cdr found))
-                     (rstrip (gethash id (nl-llm-vocab-special-rstrip v))))
-                (when (> i start)
-                  (setq out (nconc out (nl-llm-vocab--encode-gap
-                                        v (substring string start i)))))
-                (setq out (nconc out (list id)) i end)
-                (when rstrip
-                  (while (and (< i n)
-                              (nl-llm-vocab--ascii-whitespace-p (aref string i)))
-                    (setq i (1+ i))))
-                (setq start i)))
-          (setq i (1+ i)))))
-    (when (< start n) (setq out (nconc out (nl-llm-vocab--encode-gap v (substring string start n)))))
-    (when (and add-special (nl-llm-vocab-add-eos v))
-      (let ((id (gethash "eos_token_id" (nl-llm-vocab-special-ids v))))
-        (when id (setq out (nconc out (list id))))))
-    (when (and add-special (nl-llm-vocab-add-sep v))
-      (let ((id (gethash "sep_token_id" (nl-llm-vocab-special-ids v))))
-        (when id (setq out (nconc out (list id)))))
-      )
+  (let* ((gc-cons-threshold (if (> (length string) 4096)
+                                (max gc-cons-threshold (* 64 1024 1024))
+                              gc-cons-threshold))
+         (model (nl-llm-vocab-model v))
+         (spm (member model '("llama" "llama-spm")))
+         (wpm (equal model "bert"))
+         (bos (gethash "bos_token_id" (nl-llm-vocab-special-ids v)))
+         (eos (gethash "eos_token_id" (nl-llm-vocab-special-ids v)))
+         (sep (gethash "sep_token_id" (nl-llm-vocab-special-ids v)))
+         (out nil))
+    (when (and add-special (or wpm (nl-llm-vocab-add-bos v)) bos) (push bos out))
+    (let ((prepend (nl-llm-vocab-add-space-prefix v))
+          (prepend-first (equal (nl-llm-vocab-metaspace-prepend-scheme v) "first"))
+          (first-raw t))
+      (dolist (fragment (nl-llm-vocab--partition v string parse-special))
+        (if (eq (car fragment) 'token)
+            (push (cdr fragment) out)
+          (let ((text (cdr fragment)))
+            (when spm
+              (setq text (replace-regexp-in-string " " "▁" text t t))
+              (when (and prepend (or (not prepend-first)
+                                     (not (string-prefix-p "▁" text))))
+                (setq text (concat "▁" text)))
+              (setq prepend (and (not prepend-first)
+                                 (nl-llm-vocab-add-space-prefix v))))
+            (when (and (equal (nl-llm-vocab-metaspace-prepend-scheme v) "first")
+                       first-raw (not (string-prefix-p "▁" text))
+                       (or spm (nl-llm-vocab-escape-whitespaces v)))
+              (setq text (concat "▁" text)))
+            (setq first-raw nil)
+            (when (and (not spm) (nl-llm-vocab-escape-whitespaces v))
+              (setq text (replace-regexp-in-string " " "▁" text t t)))
+            (dolist (id (nl-llm-vocab--encode-gap v text)) (push id out))))))
+    (setq out (nreverse out))
+    (when (and add-special (nl-llm-vocab-add-eos v) eos)
+      (setq out (append out (list eos))))
+    (when (and add-special (or wpm (nl-llm-vocab-add-sep v)) sep)
+      (setq out (append out (list sep))))
     (vconcat out)))
 
-(defun nl-llm-vocab--decode-bytes (v ids keep-special)
-  (let ((buf (unibyte-string)))
-    (dotimes (i (length ids))
-      (let* ((id (aref ids i)) (attr (and (nl-llm-vocab-attrs v) (< id (length (nl-llm-vocab-attrs v)))
-                                          (aref (nl-llm-vocab-attrs v) id))))
-        (let ((piece (nl-llm-vocab-piece v id)))
-          (cond
-           ((and attr (memq attr '(2 3 5)))
-            (when keep-special (setq buf (concat buf piece))))
-           ((and attr (= attr 6))
-            (let ((byte (aref (nl-llm-vocab-piece v id) 0)))
-              (setq buf (concat buf (unibyte-string byte)))))
-           ((nl-llm-vocab-byte-encode v)
-            (let ((mapped (decode-coding-string piece 'utf-8 t)))
-            (dotimes (j (length mapped))
-              (let ((byte (gethash (aref mapped j) (nl-llm-vocab-symbol-bytes v))))
-                (when byte (setq buf (concat buf (unibyte-string byte))))))))
-           ((member (nl-llm-vocab-model v) '("llama" "llama-spm"))
-            (setq buf (concat buf (replace-regexp-in-string "▁" " "
-                                                              (decode-coding-string piece 'utf-8 t) t t))))
-           (t (setq buf (concat buf piece)))))))
-    buf))
+(defun nl-llm-vocab--token-to-piece-bytes (v id unparse-special &optional lstrip)
+  "Render ID as bytes using b13726 token_to_piece rules."
+  (let* ((attr (aref (nl-llm-vocab-attrs v) id))
+         (bits (aref (nl-llm-vocab-attr-bits v) id))
+         (text (aref (nl-llm-vocab-pieces v) id))
+         (special (/= 0 (logand bits 6)))
+         (raw (cond
+               ((and special (not unparse-special)) (unibyte-string))
+               ((or special (= attr 4)) (nl-llm-vocab--bytes text))
+               ((= attr 6)
+                (let ((byte (and (< id (length (nl-llm-vocab-byte-ids v)))
+                                 (cl-position id (nl-llm-vocab-byte-ids v)))))
+                  (if byte (unibyte-string byte) (unibyte-string))))
+               ((equal (nl-llm-vocab-model v) "rwkv")
+                (nl-llm-vocab--rwkv-unescape text))
+               ((nl-llm-vocab-byte-encode v)
+                (let ((decoded (decode-coding-string (nl-llm-vocab--bytes text) 'utf-8 t))
+                      (out (unibyte-string)))
+                  (dotimes (i (length decoded))
+                    (let ((byte (gethash (aref decoded i) (nl-llm-vocab-symbol-bytes v))))
+                      (setq out (concat out (if byte (unibyte-string byte)
+                                              (nl-llm-vocab--bytes
+                                               (char-to-string (aref decoded i))))))))
+                  out))
+               ((or (member (nl-llm-vocab-model v) '("llama" "llama-spm" "t5"))
+                    (member (nl-llm-vocab-model v) '("plamo2" "plamo3")))
+                (nl-llm-vocab--bytes
+                 (replace-regexp-in-string "▁" " " text t t)))
+               (t (nl-llm-vocab--bytes text))))
+         (skip (or lstrip 0)))
+    (while (and (> skip 0) (> (length raw) 0) (= (aref raw 0) 32))
+      (setq raw (substring raw 1) skip (1- skip)))
+    raw))
+
+(defun nl-llm-vocab--detokenize-bytes (v ids remove-special unparse-special)
+  "Detokenize IDS to bytes with b13726 REMOVE-SPECIAL and UNPARSE-SPECIAL."
+  (let* ((count (length ids)) (start 0) (end count)
+         (remove-space (nl-llm-vocab-add-space-prefix v))
+         (first-space (and (member (nl-llm-vocab-model v) '("gpt2" "hybriddna" "whitespace" "gemma4" "llama" "llama-spm"))
+                           (equal (nl-llm-vocab-metaspace-prepend-scheme v) "first")))
+         (out (unibyte-string)))
+    (when (and remove-special (nl-llm-vocab-add-bos v) (> count 0)
+               (eql (aref ids 0) (gethash "bos_token_id" (nl-llm-vocab-special-ids v))))
+      (setq start 1 remove-space nil))
+    (when (and remove-special (nl-llm-vocab-add-eos v) (> end start)
+               (eql (aref ids (1- end)) (gethash "eos_token_id" (nl-llm-vocab-special-ids v))))
+      (setq end (1- end)))
+    (let ((i start))
+      (while (< i end)
+        (let* ((id (aref ids i))
+               (piece (nl-llm-vocab--token-to-piece-bytes
+                       v id unparse-special (if (or remove-space first-space) 1 0)))
+               (bits (aref (nl-llm-vocab-attr-bits v) id)))
+          (setq out (concat out piece) remove-space nil)
+          (when (or unparse-special (= 0 (logand bits 6))) (setq first-space nil)))
+        (setq i (1+ i))))
+    (when (nl-llm-vocab-clean-spaces v)
+      (setq out (nl-llm-vocab--clean-spaces-bytes out)))
+    out))
+
+(defun nl-llm-vocab--clean-spaces-bytes (bytes)
+  "Apply llama.cpp clean_spaces passes to BYTES."
+  (let ((text (decode-coding-string bytes 'utf-8 t)))
+    (setq text (replace-regexp-in-string " \\([?!.,]\\)" "\\1" text))
+    (setq text (replace-regexp-in-string " ' " "'" text))
+    (dolist (suffix '("s" "m" "re" "ve"))
+      (setq text (replace-regexp-in-string
+                  (concat " '\\(" suffix "\\)\\b") "'\\1" text)))
+    (nl-llm-vocab--bytes text)))
 
 ;;;###autoload
-(defun nl-llm-vocab-decode (v ids &optional keep-special)
-  "Decode vector IDS using V.  KEEP-SPECIAL retains special token pieces."
-  (decode-coding-string (nl-llm-vocab--decode-bytes v ids keep-special) 'utf-8 t))
+(defun nl-llm-vocab-decode (v ids &optional remove-special unparse-special)
+  "Decode vector IDS using V.  REMOVE-SPECIAL and UNPARSE-SPECIAL follow b13726."
+  (decode-coding-string
+   (nl-llm-vocab--detokenize-bytes v ids remove-special unparse-special) 'utf-8 t))
 
 ;;;###autoload
 (defun nl-llm-vocab-stream (v)
@@ -2522,7 +2618,7 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
 Call it with an id vector; call with nil once at end to flush pending bytes."
   (let ((pending (unibyte-string)))
     (lambda (&optional ids)
-      (let* ((bytes (concat pending (if ids (nl-llm-vocab--decode-bytes v ids nil) "")))
+      (let* ((bytes (concat pending (if ids (nl-llm-vocab--detokenize-bytes v ids nil nil) "")))
              (n (length bytes)))
         (if (null ids)
             (prog1 (decode-coding-string bytes 'utf-8 t)

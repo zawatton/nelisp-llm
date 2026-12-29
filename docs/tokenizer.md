@@ -1,5 +1,27 @@
 # GGUF tokenizer
 
+## b13726 parity work in progress
+
+The source port uses the b13726 partition ordering (special token IDs sorted by
+spelling length, then each spelling applied to every raw fragment) and the
+`token_to_piece`/`detokenize` flags. The cache is built once at vocabulary load;
+partition does not scan the full vocabulary for every request.
+
+The line oracle is `test/llm-tokenizer-fuzz-ref.cpp`, with generated broad input
+from `test/llm-tokenizer-fuzz-gen.py` and the Lisp runner in
+`test/llm-tokenizer-fuzz.el`. Seed 87321, 40 requested variants, 120 cases per
+model, produced 58 usable vocabularies (one invalid Soprano variant was skipped)
+and 6,960 cases. Emacs differed on 2,345 lines and NeLisp on 2,399. The
+`gpt-2` + `whitespace` variant aborts inside reference `find_bpe_rank` because
+its `token_left` contains a space; the runner records and excludes that oracle
+abort. The first isolated mismatch is Aquila whitespace pre-tokenization; later
+work must port the remaining `llama_vocab_regex_split` rules and tokenizer
+sessions before parity can be claimed.
+
+Existing suite timing before this parity pass: 100 KB encoding took 0.728 s in
+Emacs and 0.283 s in NeLisp. These measurements do not establish parity for the
+fuzz shapes.
+
 The tokenizer code is in `lisp/nl-llm-vocab.el`; Unicode category ranges are
 generated into `lisp/nl-llm-unicode-data.el` by
 `tools/gen-llm-unicode-data.py`.  The code header names llama.cpp b13726 and
