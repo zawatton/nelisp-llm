@@ -233,18 +233,16 @@ that adapter.
   11 blocks into each reference invocation to amortize b13726 IQ grid
   initialization.
 - IQ2_S now has weighted and unweighted 16-value encoders, a source-extracted
-  1024-entry search grid, and a shared-raw-f32 test. Parity remains open:
-  `test/quant-iq2-s-reference.py` currently fails on Emacs at seed 7851,
-  unweighted block 1, byte 11 (`got=0`, `want=13`) with the b13726 one-shell
-  neighbor table. A prior two-shell attempt passed that row but failed the
-  weighted discrete-tie row at seed 657520, block 4, byte 4 (`got=151`,
-  `want=240`). The source initializes IQ2_S with `nwant=1`; the implementation
-  keeps that behavior and both failing cases are retained for the next pass.
-  The test failure now includes both complete 82-byte blocks. A smaller
-  one-block reproducer is `IQ2S_SEEDS=7851 IQ2S_SHAPES=1 IQ2S_CASE_OFFSET=1`: plain
-  block 0 byte 0 is `got=36`, `want=248`, and the remaining block bytes also
-  differ, confirming this is a fitting/search mismatch rather than a write
-  confined to one packed field.
+  1024-entry search grid, and a shared-raw-f32 test. The reference comparison
+  `test/quant-iq2-s-reference.py` passes 48 cases on both runtimes. The seed
+  7851 mismatch was traced at raw float-bit level: for block 1, group 4,
+  subgroup 1, trial `is=-1`, C's code-1 neighbor list has nine entries
+  (`0 1 2 5 13 34 81 206 471`), while Lisp returned only grid 0. The source uses
+  `nwant=1`, meaning all candidates in the first equal-distance band, not only
+  its first entry. Lisp's loop condition stopped as soon as it added that
+  first entry; it now scans ties through the band and stops at the next
+  distance. The first differing choice, grid 13, now matches and all test rows
+  pass on Emacs and NeLisp.
 - IQ1_M now has a Lisp port of its 16-value split search and packed block
   layout. The zero-row case still passes in plain and weighted modes on both
   runtimes via `test/quant-iq1-m-zero-reference.py`. Nonzero parity remains
@@ -797,6 +795,19 @@ IQ2_XXS and IQ2_XS rows, a scratch object built with that command and another
 built with `-ffp-contract=off` both matched stock `libggml-base`. This is
 evidence for the captured rows, not a guarantee about every host build; tests
 continue to use the shipped b13726 library as their reference.
+
+### IQ2_S encoder status
+
+The IQ2_S weighted and unweighted encoder passes 48 shared-raw-f32 comparisons
+across six seeds and four row shapes on Emacs and NeLisp. To isolate the
+seed-7851 mismatch, an instrumented scratch copy of b13726 `ggml-quants.c`
+was first checked against the stock library and produced identical encoded
+bytes. Its float-bit trace and the Lisp trace matched input `xval`, weights,
+`waux`, and trial scales. The first difference was the neighbor list for
+packed pattern `1`: C retained all nine entries in the nearest distance band,
+while Lisp stopped after index 0. The loop now includes every candidate tied
+at the first distance, matching the C `nwant=1` table construction. The test
+also covers weighted and unweighted rows with varied shape and value families.
 
 ### IQ2_XS encoder status
 
