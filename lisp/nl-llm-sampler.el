@@ -312,7 +312,7 @@
                       (lambda (candidate)
                         (memq (cdr candidate) (plist-get p :infill-eog-ids)))
                       initial))
-               (sum (apply #'+ (mapcar #'car kept))))
+               (sum (nl-llm-sampler--sum-f32 (mapcar #'car kept))))
           (mapcar (lambda (candidate)
                     (cons (log (/ (car candidate) sum)) (cdr candidate))) kept))
       (let ((weights (vconcat (mapcar #'car initial)))
@@ -359,7 +359,7 @@
                          (or (memq (cdr candidate) (plist-get p :infill-eog-ids))
                              (>= (car candidate) threshold)))
                        kept)))
-              (setq sum (apply #'+ (mapcar #'car kept)))
+              (setq sum (nl-llm-sampler--sum-f32 (mapcar #'car kept)))
               (mapcar (lambda (candidate)
                         (cons (log (/ (car candidate) sum)) (cdr candidate))) kept))))))))
 
@@ -368,6 +368,12 @@
     (let ((mx (apply #'max (mapcar #'car pairs))) (sum 0.0))
     (setq pairs (mapcar (lambda (x) (let ((v (exp (- (car x) mx)))) (setq sum (+ sum v)) (cons v (cdr x)))) pairs))
       (mapcar (lambda (x) (cons (/ (car x) sum) (cdr x))) pairs))))
+
+(defun nl-llm-sampler--sum-f32 (values)
+  "Sum VALUES with b13726 float32 accumulation."
+  (let ((sum 0.0))
+    (dolist (value values sum)
+      (setq sum (nl-llm-sampler--f32-round (+ sum value))))))
 
 (defun nl-llm-sampler--mt-seed (seed)
   "Create the 624-word MT19937 state initialized from integer SEED."
@@ -549,9 +555,15 @@
 ;;;###autoload
 (defun nl-llm-sampler-probs (sampler logits n)
   "Return up to N (TOKEN . PROBABILITY) candidates for SAMPLER and LOGITS."
-  (let ((ps (nl-llm-sampler--probabilities (nl-llm-sampler--prepare sampler logits))))
-    (setq ps (sort ps (lambda (a b) (> (car a) (car b)))))
-    (cl-subseq ps 0 (min (max n 0) (length ps)))))
+  (let ((forced (and (eq (nl-llm-sampler-reasoning-state sampler) 'forcing)
+                     (nth (nl-llm-sampler-reasoning-force-pos sampler)
+                          (plist-get (nl-llm-sampler-params sampler)
+                                     :reasoning-budget-forced)))))
+    (if forced
+        (if (> n 0) (list (cons forced 1.0)) nil)
+      (let ((ps (nl-llm-sampler--probabilities (nl-llm-sampler--prepare sampler logits))))
+        (setq ps (sort ps (lambda (a b) (> (car a) (car b)))))
+        (cl-subseq ps 0 (min (max n 0) (length ps)))))))
 
 ;;;###autoload
 (defun nl-llm-sampler-sample (sampler logits)

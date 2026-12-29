@@ -171,6 +171,10 @@
                          (nl-llm-sampler-accept sampler 3))
                        (when (string= mode "reasoning-end")
                          (nl-llm-sampler-accept sampler 9))
+                       (when (string= mode "reasoning-basic")
+                         (sampler-test-check
+                          "reasoning forced probability output"
+                          (equal (nl-llm-sampler-probs sampler logits 4) '((7 . 1.0)))))
                        (nl-llm-sampler-sample sampler logits))
                       (dry-case
                        (dolist (id '(1 2 3 1 2 3))
