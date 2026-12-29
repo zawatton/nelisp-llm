@@ -632,7 +632,13 @@
                                 ("last" . ,(if (= index (1- length)) t :false))
                                 ("length" . ,length)
                                 ("revindex" . ,(- length index))
-                                ("revindex0" . ,(- length index 1))))
+                                ("revindex0" . ,(- length index 1))
+                                ("previtem" . ,(if (= index 0)
+                                                   nl-llm-jinja--missing
+                                                 (nth (1- index) sequence)))
+                                ("nextitem" . ,(if (= index (1- length))
+                                                   nl-llm-jinja--missing
+                                                 (nth (1+ index) sequence)))) )
                              (local (nl-llm-jinja--bind vars (nth 1 node) item)))
                         (nl-llm-jinja--render-nodes
                          (nth 3 node) (nl-llm-jinja--bind local "loop" loop-info))))

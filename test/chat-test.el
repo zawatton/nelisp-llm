@@ -178,11 +178,11 @@
 
 (let ((expected-file "test/fixtures/chat-loop.expected"))
   (nl-llm-chat-test-check
-   "loop index first last and length match b13726"
+   "loop metadata matches b13726"
    (equal
     (nl-llm-jinja-render
      (nl-llm-jinja-compile
-      "{% for item in items %}{{ loop.index }}:{{ loop.first }}:{{ loop.last }}:{{ loop.length }}={{ item }};{% endfor %}")
+      "{% for item in items %}{{ loop.index }}:{{ loop.first }}:{{ loop.last }}:{{ loop.length }}:{{ loop.revindex }}:{{ loop.revindex0 }}:{{ loop.previtem }}:{{ loop.nextitem }}={{ item }};{% endfor %}")
      '(("items" . ["a" "b"])))
     (with-temp-buffer
       (insert-file-contents expected-file)
