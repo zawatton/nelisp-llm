@@ -756,6 +756,61 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
                       denominator)))
       (list (- center margin) (+ center margin)))))
 
+(defun nl-llm-cli--float32-round (number)
+  "Round finite NUMBER to the nearest IEEE-754 binary32 value."
+  (if (= number 0.0) number
+    (let* ((magnitude (abs number))
+           (step (if (< magnitude 1.1754943508222875e-38)
+                     (expt 2.0 -149)
+                   (expt 2.0 (- (floor (/ (log magnitude) (log 2.0))) 23))))
+           (rounded (* (float (round (/ magnitude step))) step)))
+      (if (< number 0) (- rounded) rounded))))
+
+(defun nl-llm-cli--multiple-choice-error-percent (proportion sample-size)
+  "Return b13726's binary32 standard error percentage."
+  (let* ((one-minus (nl-llm-cli--float32-round (- 1.0 proportion)))
+         (product (nl-llm-cli--float32-round (* proportion one-minus)))
+         (variance (nl-llm-cli--float32-round (/ product (1- sample-size))))
+         (deviation (nl-llm-cli--float32-round (sqrt variance))))
+    (nl-llm-cli--float32-round (* 100.0 deviation))))
+
+(defun nl-llm-cli-multiple-choice-report (task-results)
+  "Format cumulative accuracy and final summary for TASK-RESULTS.
+Each result plist contains :correct and :scores, matching one scored
+`multiple_choice_task' in b13726."
+  (let ((done 0) (correct 0) (total-answers 0) progress)
+    (dolist (result task-results)
+      (setq done (1+ done)
+            correct (+ correct (if (plist-get result :correct) 1 0))
+            total-answers (+ total-answers (length (plist-get result :scores))))
+      (push (format "%d\t%.8f\n" done (* 100.0 (/ (float correct) done)))
+            progress))
+    (when (= done 0) (error "Multiple-choice report needs task results"))
+    (let* ((accuracy
+            (nl-llm-cli--float32-round
+             (/ (nl-llm-cli--float32-round (* 1.0 correct)) done)))
+           (accuracy-error
+            (if (= done 1) "nan"
+              (format "%.4f"
+                      (nl-llm-cli--multiple-choice-error-percent accuracy done))))
+           (chance
+            (nl-llm-cli--float32-round
+             (/ (nl-llm-cli--float32-round (* 1.0 done)) total-answers)))
+           (chance-error
+            (if (= done 1) "nan"
+              (format "%.4f"
+                      (nl-llm-cli--multiple-choice-error-percent chance done))))
+           (accuracy-text (format "%.4f"
+                                  (nl-llm-cli--float32-round (* 100.0 accuracy))))
+           (chance-text (format "%.4f"
+                                (nl-llm-cli--float32-round (* 100.0 chance)))))
+      (list :correct correct :tasks done :total-answers total-answers
+            :progress (nreverse progress)
+            :final-result (format "Final result: %s +/- %s\n"
+                                  accuracy-text accuracy-error)
+            :random-chance (format "Random chance: %s +/- %s\n"
+                                   chance-text chance-error)))))
+
 (defun nl-llm-cli-bench-matrix (dimensions)
   "Expand DIMENSIONS into a Cartesian list of parameter plists.
 

@@ -804,5 +804,24 @@
                                                "Maximum number of globbed files allowed (100) reached.")))))
     (delete-directory directory t)))
 
+(let* ((summary
+        (nl-llm-cli-multiple-choice-report
+         '((:correct t :scores (a b c d))
+           (:correct nil :scores (a b c d))
+           (:correct t :scores (a b)))))
+       (single
+        (nl-llm-cli-multiple-choice-report
+         '((:correct t :scores (a b c d))))))
+  (nl-llm-cli-front--check
+   "multiple-choice cumulative and final reference lines"
+   (and (equal (mapconcat #'identity (plist-get summary :progress) "")
+               "1\t100.00000000\n2\t50.00000000\n3\t66.66666667\n")
+        (equal (plist-get summary :final-result)
+               "Final result: 66.6667 +/- 33.3333\n")
+        (equal (plist-get summary :random-chance)
+               "Random chance: 30.0000 +/- 32.4037\n")
+        (equal (plist-get single :final-result)
+               "Final result: 100.0000 +/- nan\n"))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=57 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=58 failures=%d\n" nl-llm-cli-front--failures))

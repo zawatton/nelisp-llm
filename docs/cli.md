@@ -163,6 +163,10 @@ retains token logit/probability histories, and prints the cumulative progress
 values in both reference formats. Its deterministic window test passed under
 Emacs and NeLisp; the complete CLI targets took about 10 seconds on Emacs and
 about 12 seconds on NeLisp on this runner.
+`nl-llm-cli-multiple-choice-report` emits the reference cumulative accuracy,
+final accuracy deviation, and random-chance lines using the source's
+binary32 rounding. Its random oracle covered 1,000 varied task/choice shapes
+on each runtime over eight seeds with exact output-line matches.
 `test/random-cli-multiple-choice.py` compares a source-derived C++ scoring
 oracle against random questions and 2–6 answer sequences across eight seeds.
 The Emacs run covered 8,000 cases with zero mismatches; NeLisp covered 200
