@@ -167,6 +167,22 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
 
+bin_embedding = root / "lora-embedding-bin"
+bin_embedding.mkdir(exist_ok=True)
+(bin_embedding / "adapter_config.json").write_text(
+    (root / "lora-embedding" / "adapter_config.json").read_text())
+torch.manual_seed(91725)
+torch.save({
+    "base_model.model.model.embed_tokens.lora_embedding_A": torch.randn(2, 32),
+    "base_model.model.model.embed_tokens.lora_embedding_B": torch.randn(16, 2),
+}, bin_embedding / "adapter_model.bin")
+for output_type in ("f32", "f16", "bf16", "q8_0"):
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(bin_embedding), "--base", str(base),
+                    "--outfile", str(root / f"reference-embedding-bin-{output_type}.gguf"),
+                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
 adapter = root / "lora-norm"
 adapter.mkdir(parents=True, exist_ok=True)
 (adapter / "adapter_config.json").write_text(json.dumps({
@@ -322,6 +338,20 @@ torch.save({
 subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                 str(multi_bin_adapter), "--base", str(phi2_base),
                 "--outfile", str(root / "reference-phi2-bin-multi-f32.gguf"),
+                "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
+               stderr=subprocess.DEVNULL)
+strided_bin_adapter = root / "lora-phi2-bin-strided"
+strided_bin_adapter.mkdir(exist_ok=True)
+(strided_bin_adapter / "adapter_config.json").write_text(
+    (root / "lora-phi2-q" / "adapter_config.json").read_text())
+torch.manual_seed(91749)
+torch.save({
+    "model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(8, 3).t(),
+    "model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(8, 3),
+}, strided_bin_adapter / "adapter_model.bin")
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                str(strided_bin_adapter), "--base", str(phi2_base),
+                "--outfile", str(root / "reference-phi2-bin-strided-f32.gguf"),
                 "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
                stderr=subprocess.DEVNULL)
 adapter = root / "lora-phi2-alora"

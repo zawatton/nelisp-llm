@@ -91,9 +91,15 @@ own repeated-option handling remains the responsibility of the caller.
 
 Remaining unfinished scope: tokenizer.json/BPE paths (including Qwen2/Qwen3),
 broader Llama/Mistral/Gemma tokenizer variants, other LoRA/PEFT tensor names
-and dtypes.
-The b13726 llama2c command writes GGML and has no GGUF parity target. Scalar
-metadata updates match reference behavior: b13726 rejects array fields.
+and dtypes. The generated random tokenizer.json has an unrecognized pre-tokenizer
+hash and b13726 raises `NotImplementedError`; it has no expected GGUF metadata.
+The `.bin` reader handles ordinary stored ZIP archives and rank-two adapter
+tensors, but compressed ZIP entries remain open: b13726 accepts the named
+`lora-phi2-bin-compressed` case while the Lisp reader reports compressed entries
+unsupported. The reference rejects `lora_A.default.weight` as an unexpected
+tensor name. The b13726 llama2c command writes GGML and has no GGUF parity target.
+That converter cannot be ported as a GGUF output while matching this tag.
+Scalar metadata updates match reference behavior: b13726 rejects array fields.
 Model-scale hashing and writer throughput are not measured.
 The writer now also creates new metadata-only or tensor-bearing files from typed
 records through `nl-llm-gguf-write-new`. Emacs and NeLisp output matches the
@@ -151,7 +157,7 @@ uses `LlamaModel.permute` on q/k B tensors and leaves v/o/MLP tensors unchanged;
 the Lisp path applies those same head-group row permutations. The F16 path
 rounds binary32 to binary16 using round-to-nearest-even. `make test-gguf-lora-f32`
 and `make test-gguf-lora-f32-nelisp` generate random adapters at ranks 1, 2, 3,
-4, 5, 7, and 8 and compare all metadata fields, all 550 tensor byte strings,
+4, 5, 7, and 8 and compare all metadata fields, all 560 tensor byte strings,
 and whole output files byte for byte with `convert_lora_to_gguf.py`. Both
 targets pass. Direct `alora_invocation_tokens` metadata matches b13726 byte for byte. Stored-ZIP PyTorch `adapter_model.bin` adapters with F32, F16, BF16, and F64 rank-2 tensors also match. Other adapter architectures and PEFT variants remain unimplemented. Llama, Mistral, Qwen2, Qwen3, and Gemma cover q/k/v/o/gate/up/down; Phi-2 q/k/v/o/fc1/fc2 and Phi-3 q/k/v/o/up/down are tested separately. The b13726 converter rejects Phi-3 `gate_proj` with `Can not map tensor`; other adapter architectures and PEFT variants remain unimplemented. The Q8_0
 cases exercise widths 16 (reference F16 fallback) and 64 (two Q8_0 blocks).
