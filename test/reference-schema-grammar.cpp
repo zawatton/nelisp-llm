@@ -1,0 +1,34 @@
+// Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors
+// Print b13726 schema-wrapper GBNF for small focused schema cases.
+#include "chat-peg-parser.h"
+#include "json-schema-to-grammar.h"
+#include <iostream>
+#include <string>
+#include <vector>
+
+static void hex_text(const std::string & text) {
+    static constexpr char digits[] = "0123456789abcdef";
+    for (unsigned char c : text) {
+        std::cout << digits[c >> 4] << digits[c & 15];
+    }
+}
+
+int main() {
+    const std::vector<std::pair<std::string, std::string>> cases = {
+        {"const-string", R"({"const":"ready"})"},
+        {"const-number", R"({"const":7})"},
+        {"enum-string", R"({"enum":["ready","wait"]})"},
+    };
+    for (const auto & item : cases) {
+        const auto schema = common_json::parse(item.second);
+        auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), "schema-wrapper", schema);
+        });
+        const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+            parser.build_grammar(builder);
+        });
+        std::cout << item.first << '\t';
+        hex_text(grammar);
+        std::cout << '\n';
+    }
+}

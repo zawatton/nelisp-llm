@@ -18,8 +18,9 @@ references, token text sets, quoted strings and JSON values. Results distinguish
 `fail`, and `need-more`, and tagged
 nodes carry source offsets, text and child nodes. It does not yet port the full
 reference builder/arena API. It exposes direct parser values rather than C++
-arena IDs, and has no schema-wrapped parser constructor yet. Token ID lookup is
-provided by the caller's `nl-llm-peg-token-id-map`.
+arena IDs. The schema wrapper delegates parsing and supports `const` and `enum`
+in grammar generation; broader schema grammar generation is still incomplete.
+Token ID lookup is provided by the caller's `nl-llm-peg-token-id-map`.
 
 Tool parsing currently recognizes ordinary JSON calls, OpenAI `tool_calls`,
 function-name keys in JSON, Command7 action arrays, Cohere `Action:` JSON code
@@ -164,6 +165,7 @@ than writing expected output by hand.
 | 106 | CoHere2 MoE thinking, text and action wrappers (`common/parsers/cohere2moe.cpp`, `test-chat.cpp`) | Pass | Four b13726 PEG-builder cases compare content, reasoning, empty thinking, single and parallel action calls; every-prefix deltas reconstruct the parallel result |
 | 107 | Muse Glimmer/Spark recipient content, reasoning, ATEM calls, and constrained grammar (`common/parsers/muse.cpp`, `test-chat.cpp`) | Pass | Six b13726 PEG-builder outputs compare user content, reasoning, commentary/final content, single and parallel ATEM invokes, and quoted ATEM-looking reasoning text; recipient plus ATEM call grammar uses the reference generation prefix, and every-prefix content/reasoning/argument deltas reconstruct a call |
 | 108 | PEG schema wrapper parse delegation (`common/peg-parser.cpp`, `test-chat-peg-parser.cpp`) | Pass | `nl-llm-peg-schema` stores name/schema/raw metadata and delegates parse results to its child, matching all six b13726 schema-wrapper fixture inputs, including schema-invalid JSON |
+| 109 | PEG schema `const` and `enum` GBNF (`common/json-schema-to-grammar.cpp`) | Partial | Three generated b13726 grammar fixtures match the schema rule exactly for string and numeric constants and string enum alternatives; empty enums abort the b13726 grammar builder and remain unresolved |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

@@ -136,6 +136,32 @@
          (equal (nl-llm-peg-grammar wrapped)
                 (nl-llm-peg-grammar (nl-llm-peg-json))))))
 
+(defun nl-llm-toolcall-test-schema-grammar-reference-pass-p ()
+  "Compare schema const/enum grammar rules with generated b13726 GBNF."
+  (let ((cases '(("const-string" . (:const "ready"))
+                 ("const-number" . (:const 7))
+                 ("enum-string" . (:enum ("ready" "wait")))))
+        (count 0) (mismatches 0))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/llama-b13726-schema-grammar.tsv")
+      (goto-char (point-min))
+      (while (not (eobp))
+        (let* ((fields (split-string (buffer-substring-no-properties
+                                      (line-beginning-position) (line-end-position)) "\t"))
+               (schema (cdr (assoc (car fields) cases)))
+               (expected (nl-llm-toolcall-test-unhex (cadr fields)))
+               (actual (nl-llm-peg-grammar
+                        (nl-llm-peg-schema (nl-llm-peg-json) "schema-wrapper" schema)))
+               (reference-line (and (string-match "^schema-wrapper ::= .*$" expected)
+                                    (match-string 0 expected)))
+               (actual-line (and (string-match "^schema-wrapper ::= .*$" actual)
+                                 (match-string 0 actual))))
+          (setq count (1+ count))
+          (unless (and schema reference-line (equal reference-line actual-line))
+            (setq mismatches (1+ mismatches))))
+        (forward-line 1)))
+    (and (= count 3) (= mismatches 0))))
+
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
   (let* ((literal (nl-llm-peg-literal "abc"))
@@ -643,6 +669,8 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
+    (nl-llm-toolcall-test-check "b13726 schema const/enum GBNF fixture (3 cases)"
+      (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
            (result (nl-llm-toolcall-parse

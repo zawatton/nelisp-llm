@@ -439,7 +439,30 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                (t (nl-llm-peg--grammar-bounded child minimum (or maximum minimum))))))
       ('tag (nl-llm-peg--grammar-expression (cdr args)))
       ('atomic (nl-llm-peg--grammar-expression args))
-      ('schema (nl-llm-peg--grammar-expression (car args)))
+      ('schema
+       (let* ((child (nl-llm-peg--grammar-expression (car args)))
+              (name (nl-llm-peg--grammar-rule-name (cadr args)))
+              (schema (nth 2 args))
+              (constant (plist-member schema :const))
+              (enum-present (plist-member schema :enum))
+              (enum (plist-get schema :enum))
+              (expression
+               (cond
+                (constant
+                 (nl-llm-peg--grammar-quote (json-serialize (plist-get schema :const))))
+                (enum-present
+                 (concat "(" (mapconcat
+                              (lambda (value)
+                                (nl-llm-peg--grammar-quote (json-serialize value)))
+                              enum " | ") ")"))
+                (t child))))
+         (if (or constant enum-present)
+             (unless (member name nl-llm-peg--grammar-seen)
+               (push name nl-llm-peg--grammar-seen)
+               (push (cons name (cons :raw expression))
+                     nl-llm-peg--grammar-definitions)
+               name)
+           child)))
       ('rule-ref
        (let* ((name (nl-llm-peg--grammar-rule-name (car args)))
               (body (cdr args)))
