@@ -26,6 +26,8 @@
   "Active asynchronous backend jobs indexed by conversation id.")
 (defvar nl-llm-server-stream-cancelled (make-hash-table :test #'equal)
   "Conversation ids explicitly stopped before their current job returned.")
+(defvar nl-llm-server-stream-gc-timer nil
+  "Periodic timer that expires completed resumable streams.")
 (defvar nl-llm-server--active-stream-id nil
   "Conversation id for the streaming request currently being generated.")
 (defvar nl-llm-server-cors t "Whether CORS response headers are enabled.")
@@ -1310,18 +1312,18 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                        :started-at (or (plist-get previous :started-at)
                                        (floor (float-time)))
                        :completed-at (floor (float-time)))
-                 nl-llm-server-stream-sessions)
-        (when (> (hash-table-count nl-llm-server-stream-sessions) 64)
-          (let ((oldest nil))
-            (maphash (lambda (key session)
-                       (when (or (null oldest)
-                                 (< (plist-get session :started-at)
-                                    (plist-get (gethash oldest
-                                                        nl-llm-server-stream-sessions)
-                                               :started-at)))
-                         (setq oldest key)))
-                     nl-llm-server-stream-sessions)
-            (when oldest (remhash oldest nl-llm-server-stream-sessions))))))))
+                 nl-llm-server-stream-sessions)))))
+
+(defun nl-llm-server--stream-gc ()
+  "Expire completed stream sessions older than b13726's 300 second TTL."
+  (let ((cutoff (- (floor (float-time)) 300)) expired)
+    (maphash (lambda (id session)
+               (let ((completed (plist-get session :completed-at)))
+                 (when (and completed (<= completed cutoff))
+                   (push id expired))))
+             nl-llm-server-stream-sessions)
+    (dolist (id expired)
+      (remhash id nl-llm-server-stream-sessions))))
 
 (defun nl-llm-server--stream-delete (conversation-id)
   "Cancel active CONVERSATION-ID work and evict its replay session."
@@ -3054,6 +3056,10 @@ When SOCKET-PATH is non-nil, listen on that local socket instead."
         nl-llm-server-stream-sessions (make-hash-table :test #'equal)
         nl-llm-server-stream-jobs (make-hash-table :test #'equal)
         nl-llm-server-stream-cancelled (make-hash-table :test #'equal))
+  (when (timerp nl-llm-server-stream-gc-timer)
+    (cancel-timer nl-llm-server-stream-gc-timer))
+  (setq nl-llm-server-stream-gc-timer
+        (run-at-time 60 60 #'nl-llm-server--stream-gc))
   (setq nl-llm-server-socket-path socket-path)
   (setq nl-llm-server-process
         (if socket-path
@@ -3069,6 +3075,9 @@ When SOCKET-PATH is non-nil, listen on that local socket instead."
   "Stop the current HTTP server."
   (interactive)
   (when (process-live-p nl-llm-server-process) (delete-process nl-llm-server-process))
+  (when (timerp nl-llm-server-stream-gc-timer)
+    (cancel-timer nl-llm-server-stream-gc-timer))
+  (setq nl-llm-server-stream-gc-timer nil)
   (when (and nl-llm-server-socket-path (file-exists-p nl-llm-server-socket-path))
     (delete-file nl-llm-server-socket-path))
   (setq nl-llm-server-process nil nl-llm-server-socket-path nil))

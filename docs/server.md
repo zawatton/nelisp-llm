@@ -245,7 +245,8 @@ role, stop, usage, and terminal frames.
 text-delta, done, and completed/incomplete event sequence for simple text
 responses. A deterministic test checks the event order and usage count. Tool
 calls remain open; IDs, timestamps, and timings are backend-specific. Completed
-chat streams with `X-Conversation-Id` are retained in a bounded session table.
+chat streams with `X-Conversation-Id` retain up to 4 MiB of replay data per
+session and expire after the reference's 300 second TTL.
 `GET /v1/stream?conv_id=...&from=N` replays bytes, `DELETE` evicts the session
 and cancels a registered async backend job, and `POST /v1/streams/lookup`
 reports active and completed sessions. Async generation can finish and retain
