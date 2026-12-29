@@ -758,8 +758,9 @@ imatrix file handling, and llama-quantize execution are still open.
 | MXFP4_MOE expert tensor selection through resolver | matched the 592-case b13726 matrix for eligible quantized defaults on Emacs and NeLisp |
 | Unused K/V tensor name and layer cutoff | exact results for 3,672 names and cutoffs on Emacs and NeLisp |
 | IQ1/IQ2 low-bit category mix and resolver callback | exact results for 18,492 cases per path on Emacs and NeLisp |
-| RAON1 Mini quantization floor | exact results for 19,317 cases on Emacs and NeLisp |
+| RAON1 Mini quantization floor and resolver callback | exact direct results for 19,317 cases and resolver results for eligible quantized candidates on Emacs and NeLisp |
 | Attention-output ftype mix | exact results for 8,216 cases on Emacs and NeLisp |
+| Attention-output ftype mix through resolver | exact resolver results for quantized candidates across the same 8,216 b13726 cases on Emacs and NeLisp |
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
 | Tensor quantization eligibility | exact results for 5,576 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 35,788 cases per path on Emacs and NeLisp |

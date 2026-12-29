@@ -94,6 +94,12 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-raon-floor-") as directory:
     if len(expected) != len(cases):
         raise SystemExit("b13726 returned the wrong number of RAON1 floor results")
     forms = []
+    quantized = {
+        "q1_0", "q2_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q8_1",
+        "q2_K", "q3_K", "q4_K", "q5_K", "q6_K", "q8_K", "iq2_xxs",
+        "iq2_xs", "iq3_xxs", "iq1_s", "iq4_nl", "iq3_s", "iq2_s",
+        "iq4_xs", "iq1_m", "tq1_0", "tq2_0", "mxfp4", "nvfp4", "ptq1_0",
+    }
     for case, out in zip(cases, expected):
         type_id, ftype, cat, raon, name = case
         symbol = next((symbol for enum_id, symbol in type_data if enum_id == type_id), None)
@@ -101,6 +107,14 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-raon-floor-") as directory:
             f"(let ((actual (nl-llm-quantize-raon1-mini-floor-adjustment '{symbol} '{ftypes[ftype]} '{categories[cat]} {json.dumps(name)} '{'raon1_mini' if raon else 'llama'}))) "
             f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
             f"(error \"RAON floor type=%s ftype=%s category=%s name=%s actual=%S want={int(out)}\" '{symbol} '{ftypes[ftype]} '{categories[cat]} {json.dumps(name)} actual)))")
+        if symbol in quantized:
+            architecture = "'raon1_mini" if raon else "'llama"
+            forms.append(
+                f"(let* ((context (list :architecture {architecture})) "
+                f"(mix (nl-llm-quantize-raon1-mini-floor-mix-function '{ftypes[ftype]} context)) "
+                f"(actual (nl-llm-quantize-resolve-tensor-type {json.dumps(name)} '{categories[cat]} 'f32 '{symbol} nil nil mix))) "
+                f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
+                f"(error \"RAON floor resolver type=%s ftype=%s category=%s name=%s actual=%S want={int(out)}\" '{symbol} '{ftypes[ftype]} '{categories[cat]} {json.dumps(name)} actual)))")
     scripts = []
     for offset in range(0, len(forms), 500):
         chunk = forms[offset:offset + 500]

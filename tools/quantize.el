@@ -700,6 +700,14 @@ ARCHITECTURE defaults to `raon1_mini'."
           (setq candidate floor))))
     candidate))
 
+(defun nl-llm-quantize-raon1-mini-floor-mix-function (ftype context)
+  "Return a resolver MIX-FUNCTION for the b13726 RAON1 Mini floor.
+CONTEXT may contain :architecture; it defaults to `raon1_mini'."
+  (let ((architecture (or (plist-get context :architecture) 'raon1_mini)))
+    (lambda (default tensor-name category)
+      (nl-llm-quantize-raon1-mini-floor-adjustment
+       default ftype category tensor-name architecture))))
+
 (defun nl-llm-quantize-attention-output-adjustment (type ftype falcon expert-count)
   "Return b13726 attention-output adjustment for candidate TYPE.
 FTYPE is the original llama quantization mode; FALCON selects its architecture
@@ -723,6 +731,18 @@ branch and EXPERT-COUNT controls the eight-expert override."
             (t type)))
      ((and falcon (string= mode "q3_k_l")) 'q4_K)
      (t type))))
+
+(defun nl-llm-quantize-attention-output-mix-function (ftype context)
+  "Return a resolver MIX-FUNCTION for the b13726 attention-output rule.
+CONTEXT may contain :falcon and :expert-count. The callback applies the
+adjustment only to `attention_output' tensors."
+  (let ((falcon (plist-get context :falcon))
+        (experts (or (plist-get context :expert-count) 1)))
+    (lambda (default _tensor-name category)
+      (if (eq category 'attention_output)
+          (nl-llm-quantize-attention-output-adjustment
+           default ftype falcon experts)
+        default))))
 
 (defun nl-llm-quantize-architecture-adjustment
     (type source-type ftype category tensor-name architecture)
@@ -1095,8 +1115,9 @@ CONTEXT may contain :layer-index, :layer-count, :gqa-count, :expert-count,
   "Build the b13726 resolver callback for FTYPE and model CONTEXT.
 FTYPE is a symbol or string naming a llama quantization mode. CONTEXT is a
 plist consumed by the selected family rule; when it contains :architecture,
-the architecture rule is applied after the family-specific mix. Return nil
-when neither rule has a callback for FTYPE."
+the architecture rule is applied after family and attention-output rules.
+Return a callback even when the selected ftype needs no family adjustment;
+that callback preserves DEFAULT outside the reference's output rules."
   (unless (or (symbolp ftype) (stringp ftype))
     (error "Invalid quantization ftype %S" ftype))
   (let* ((name (downcase (if (symbolp ftype) (symbol-name ftype) ftype)))
@@ -1132,14 +1153,25 @@ when neither rule has a callback for FTYPE."
             #'nl-llm-quantize-mxfp4-moe-mix-function)
            (t nil)))
          (base (and family (funcall family context)))
-         (architecture (and (plist-get context :architecture)
+         (output (nl-llm-quantize-attention-output-mix-function
+                  (intern name) context))
+         (architecture-name (plist-get context :architecture))
+         (floor (and architecture-name
+                     (string= (downcase (if (symbolp architecture-name)
+                                            (symbol-name architecture-name)
+                                          architecture-name))
+                              "raon1_mini")
+                     (nl-llm-quantize-raon1-mini-floor-mix-function
+                      (intern name) context)))
+         (architecture (and architecture-name
                             (nl-llm-quantize-architecture-mix-function context))))
-    (when (or base architecture)
-      (lambda (default tensor-name category)
-        (let ((type (if base (funcall base default tensor-name category) default)))
-          (if architecture
-              (funcall architecture type tensor-name category)
-            type))))))
+    (lambda (default tensor-name category)
+      (let* ((type (if base (funcall base default tensor-name category) default))
+             (type (funcall output type tensor-name category))
+             (type (if floor (funcall floor type tensor-name category) type)))
+        (if architecture
+            (funcall architecture type tensor-name category)
+          type)))))
 
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K

@@ -79,6 +79,20 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-attn-output-") as directory:
             f"(let ((actual (nl-llm-quantize-attention-output-adjustment '{symbol} '{ftypes[ftype]} {'t' if falcon else 'nil'} {experts}))) "
             f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
             f"(error \"attention output type=%s ftype=%s falcon=%S experts=%d actual=%S want={int(out)}\" '{symbol} '{ftypes[ftype]} {'t' if falcon else 'nil'} {experts} actual)))")
+        quantized = {
+            "q1_0", "q2_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q8_1",
+            "q2_K", "q3_K", "q4_K", "q5_K", "q6_K", "q8_K", "iq2_xxs",
+            "iq2_xs", "iq3_xxs", "iq1_s", "iq4_nl", "iq3_s", "iq2_s",
+            "iq4_xs", "iq1_m", "tq1_0", "tq2_0", "mxfp4", "nvfp4", "ptq1_0",
+        }
+        if symbol in quantized:
+            falcon_value = "t" if falcon else "nil"
+            forms.append(
+                f"(let* ((context (list :falcon {falcon_value} :expert-count {experts})) "
+                f"(mix (nl-llm-quantize-attention-output-mix-function '{ftypes[ftype]} context)) "
+                f"(actual (nl-llm-quantize-resolve-tensor-type \"attn_output.weight\" 'attention_output 'f32 '{symbol} nil nil mix))) "
+                f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
+                f"(error \"attention output resolver type=%s ftype=%s falcon=%S experts=%d actual=%S want={int(out)}\" '{symbol} '{ftypes[ftype]} {falcon_value} {experts} actual)))")
     scripts = []
     for offset in range(0, len(forms), 500):
         chunk = forms[offset:offset + 500]
