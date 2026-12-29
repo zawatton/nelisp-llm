@@ -1493,9 +1493,8 @@
          (seen-top-n nil)
          (backend (plist-put (nl-llm-server-test-backend) :rerank
                              (lambda (body)
-                               (let* ((documents (if (plist-member body :documents)
-                                                     (plist-get body :documents)
-                                                   (plist-get body :texts)))
+                               (let* ((documents
+                                       (nl-llm-server--rerank-documents body))
                                       (items (if (vectorp documents)
                                                  (append documents nil) documents)))
                                  (setq called t

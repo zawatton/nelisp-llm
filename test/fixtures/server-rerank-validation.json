@@ -894,6 +894,63 @@
       "normalized_top_n": 0
     },
     {
+      "name": "null-documents-falls-back-texts",
+      "request": {
+        "query": "q",
+        "documents": null,
+        "texts": [
+          "d"
+        ]
+      },
+      "status": 200,
+      "expected": [
+        {
+          "index": 0,
+          "score": 0.0
+        }
+      ],
+      "result_count": 1,
+      "normalized_top_n": 1
+    },
+    {
+      "name": "null-documents-null-texts-empty",
+      "request": {
+        "query": "q",
+        "documents": null,
+        "texts": null
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 0
+    },
+    {
+      "name": "null-documents-invalid-texts-item",
+      "request": {
+        "query": "q",
+        "documents": null,
+        "texts": [
+          1
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      },
+      "result_count": 0,
+      "normalized_top_n": 1
+    },
+    {
       "name": "texts-fallback-bad-item",
       "request": {
         "query": "q",

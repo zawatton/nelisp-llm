@@ -834,12 +834,20 @@ The result is a cons of offset in the joined text and stop string."
         -2147483648)))
    (t document-count)))
 
+(defun nl-llm-server--rerank-documents (body)
+  "Return the selected documents value from rerank BODY.
+JSON null in `documents' falls back to `texts', matching b13726 `json_value'."
+  (let ((documents (plist-get body :documents))
+        (texts (plist-get body :texts)))
+    (cond
+     ((and (plist-member body :documents) (not (eq documents :json-null)))
+      documents)
+     ((and (plist-member body :texts) (not (eq texts :json-null))) texts)
+     (t []))))
+
 (defun nl-llm-server--rerank-input-error (body)
   "Return a b13726-compatible HTTP error route for invalid rerank BODY."
-  (let* ((documents (cond
-                     ((plist-member body :documents) (plist-get body :documents))
-                     ((plist-member body :texts) (plist-get body :texts))
-                     (t [])))
+  (let* ((documents (nl-llm-server--rerank-documents body))
          (items (if (vectorp documents) (append documents nil) documents))
          (message
           (cond
@@ -880,9 +888,7 @@ The result is a cons of offset in the joined text and stop string."
 
 (defun nl-llm-server--test-rerank (body)
   "Return deterministic lexical ranks for the protocol test backend BODY."
-  (let* ((documents (if (plist-member body :documents)
-                        (plist-get body :documents)
-                      (plist-get body :texts)))
+  (let* ((documents (nl-llm-server--rerank-documents body))
          (items (if (vectorp documents) (append documents nil) documents))
          (query-words (nl-llm-server--test-rerank-words
                        (nl-llm-server--rerank-item-text
@@ -2585,9 +2591,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                                        :type "not_supported_error")) nil))
          ((nl-llm-server--rerank-input-error body))
          (t
-          (let* ((documents (if (plist-member body :documents)
-                                (plist-get body :documents)
-                              (plist-get body :texts)))
+          (let* ((documents (nl-llm-server--rerank-documents body))
                  (items (if (vectorp documents) (append documents nil) documents))
                  (request (plist-put (copy-sequence body) :top_n
                                      (nl-llm-server--rerank-top-n
