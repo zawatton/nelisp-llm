@@ -170,8 +170,7 @@ model cases in Emacs and NeLisp; the other 14,628 vectors in the full Emacs
 run already matched before this narrowly scoped fix.
 The 12 checked-in tokenizer fixtures total 285,676 bytes, below the 300 KB
 task limit. The two speed fixtures use run-length encoded expected IDs and the
-test expands them before exact vector comparison. Vocabularies beyond the 19
-shipped GGUF files still need additional parity probes.
+test expands them before exact vector comparison.
 
 The expanded GPT-2 corpus matches all 127 fixture inputs. The SPM tokenizer
 also matches all 127 inputs, including CR, LF, and CRLF cases from the seeded
@@ -209,11 +208,7 @@ tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
 setup. The 12 checked-in tokenizer fixtures total 285,676 bytes, below the
 300 KB task limit. SuperBPE's two source regexes are ported as a digit-run
 split followed by right-aligned three-digit boundaries; 127 generated
-`superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
-earlier full and filtered alias runs plus the SuperBPE and BailingMoE runs,
-9,311 distinct model cases were compared; 9,257 matched at that point. That
-historical aggregate predates later callback fixes and is not a current
-all-alias result. UFAKZEKA's
+`superbpe` cases match the b13726 output in both Emacs and NeLisp. UFAKZEKA's
 contraction-free Qwen callback matches all 127 generated inputs in both
 runtimes. BailingMoE's case-insensitive contractions, one-digit numbers,
 punctuation linebreak tail, and newline-aware whitespace boundary now match
