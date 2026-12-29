@@ -569,8 +569,8 @@
       (if (nl-llm-unicode-digit-p (aref text i))
           (progn
             (when (< start i)
-              (setq out (nconc out (nl-llm-vocab--gpt2-chunks
-                                    (substring text start i) t))))
+              (setq out (nconc out (nl-llm-vocab--default-bpe-before-number
+                                    (substring text start i)))))
             (let ((end i))
               (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
                 (setq i (1+ i)))
@@ -595,6 +595,18 @@
         (setq i (1+ i)))))
     (when (< start n)
       (setq out (nconc out (nl-llm-vocab--gpt2-chunks (substring text start n) t))))
+    out))
+
+(defun nl-llm-vocab--default-bpe-before-number (text)
+  "Split default BPE TEXT before a following number run."
+  (let ((end (length text)) (start (length text)) out)
+    (while (and (> start 0) (nl-llm-unicode-space-p (aref text (1- start))))
+      (setq start (1- start)))
+    (when (> start 0)
+      (setq out (nl-llm-vocab--gpt2-chunks (substring text 0 start) t)))
+    (while (< start end)
+      (setq out (nconc out (list (char-to-string (aref text start)))))
+      (setq start (1+ start)))
     out))
 
 (defun nl-llm-vocab--qwen-chunks (text &optional marks)
@@ -1154,11 +1166,15 @@
             (aset starts j i)
             (aset tokens j unknown))))
       (setq i (1+ i)))
-    (let ((pos n) out)
+    (let ((pos n) (previous-unknown nil) out)
       (while (> pos 0)
-        (let ((id (aref tokens pos)) (start (aref starts pos)))
+        (let* ((id (aref tokens pos)) (start (aref starts pos))
+               (is-unknown (and id unknown (= id unknown))))
           (unless (and id start) (error "UGM has no path at character %d" pos))
-          (push id out)
+          (if (and is-unknown previous-unknown)
+              nil
+            (push id out))
+          (setq previous-unknown is-unknown)
           (setq pos start)))
       out)))
 
@@ -1344,7 +1360,11 @@
 (defun nl-llm-vocab-encode (v string &optional add-special parse-special)
   "Encode STRING with V and return a vector of token ids.
 ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
-  (let ((i 0) (n (length string)) (out nil) (start 0))
+  (let ((gc-cons-threshold
+         (if (> (length string) 4096)
+             (max gc-cons-threshold (* 64 1024 1024))
+           gc-cons-threshold))
+        (i 0) (n (length string)) (out nil) (start 0))
     (when (and add-special (nl-llm-vocab-add-bos v))
       (let ((id (gethash "bos_token_id" (nl-llm-vocab-special-ids v)))) (when id (push id out))))
     (while (< i n)

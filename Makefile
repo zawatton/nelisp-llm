@@ -42,6 +42,7 @@ TOKENIZER_RWKV_FIXTURE := test/fixtures/llm-tokenizer-rwkv.eld
 TOKENIZER_PRE_FIXTURE := /tmp/llm-tokenizer-pre-alias.eld
 LLAMA_BERT_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-bert-bge.gguf
 LLAMA_SPM_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-llama-spm.gguf
+LLAMA_NOMIC_VOCAB ?= /tmp/llama-ref/src/models/ggml-vocab-nomic-bert-moe.gguf
 
 $(TOKENIZER_FIXTURE): test/llm-tokenizer-fixtures.py
 	python3 $< $(LLAMA_TOKENIZE) $(LLAMA_GPT2_VOCAB) $@
@@ -67,8 +68,8 @@ $(TOKENIZER_PLAMO_FIXTURE): test/llm-tokenizer-plamo-fixtures.py test/llm-tokeni
 $(TOKENIZER_RWKV_FIXTURE): test/llm-tokenizer-rwkv-fixtures.py test/llm-tokenizer-fixtures.py
 	python3 $< $(LLAMA_TOKENIZE) $@
 
-$(TOKENIZER_PRE_FIXTURE): test/llm-tokenizer-pre-fixtures.py test/llm-tokenizer-fixtures.py $(LLAMA_GPT2_VOCAB)
-	python3 $< $(LLAMA_TOKENIZE) $(LLAMA_GPT2_VOCAB) $@
+$(TOKENIZER_PRE_FIXTURE): test/llm-tokenizer-pre-fixtures.py test/llm-tokenizer-fixtures.py $(LLAMA_GPT2_VOCAB) $(LLAMA_NOMIC_VOCAB)
+	python3 $< $(LLAMA_TOKENIZE) $(LLAMA_GPT2_VOCAB) $(LLAMA_NOMIC_VOCAB) $@
 
 test-tokenizer: $(TOKENIZER_FIXTURE) $(TOKENIZER_WPM_FIXTURE) $(TOKENIZER_SPM_FIXTURE) $(TOKENIZER_SPECIAL_FIXTURE) $(TOKENIZER_MODEL_FIXTURE) $(TOKENIZER_EXTRA_MODEL_FIXTURE) $(TOKENIZER_PLAMO_FIXTURE) $(TOKENIZER_RWKV_FIXTURE) $(TOKENIZER_PRE_FIXTURE)
 	$(EMACS) -Q --batch --eval '(setq load-prefer-newer t)' -L lisp -l test/llm-tokenizer-test.el
