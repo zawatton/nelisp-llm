@@ -1921,6 +1921,28 @@ markers remain in content until their call can be parsed."
                   (required (plist-get node :required))
                   (additional (plist-get node :additionalProperties)))
              (cond
+              ((or (plist-get node :oneOf) (plist-get node :anyOf))
+               (let* ((children (or (plist-get node :oneOf) (plist-get node :anyOf)))
+                      (shaped (lambda (child)
+                                (or (plist-get child :properties)
+                                    (plist-get child :items)
+                                    (plist-get child :prefixItems)))))
+                 (if (not (cl-some shaped children))
+                     "gemma4-value"
+                   (let* ((name (format "gemma4-required-%d" serial))
+                          (index serial))
+                     (setq serial (1+ serial))
+                     (let ((alternatives
+                            (mapcar (lambda (child)
+                                      (if (funcall shaped child)
+                                          (visit child) "gemma4-value"))
+                                    children)))
+                       (push (format "%s ::= ( %s )\n" name
+                                     (mapconcat #'identity alternatives " | ")) rules)
+                       (format "gemma4-required-%d" index))))))
+              ((and (plist-get node :allOf)
+                    (= (length (plist-get node :allOf)) 1))
+               (visit (car (plist-get node :allOf))))
               ((and (equal type "object") properties
                     (cl-every (lambda (entry)
                                 (member (substring (symbol-name (car entry)) 1) required))

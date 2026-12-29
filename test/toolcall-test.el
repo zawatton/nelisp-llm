@@ -1413,6 +1413,26 @@
                         :additionalProperties t)))
                :tool-choice "shape")))
            (additional-grammar (nl-llm-toolcall-grammar additional-parser))
+           (anyof-schema
+            '(:anyOf ((:type "object" :required ("city")
+                       :properties (:city (:type "string")))
+                      (:type "object" :required ("time")
+                       :properties (:time (:type "string"))))))
+           (anyof-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "choose" :parameters anyof-schema))
+                   :tool-choice "choose")))
+           (anyof-grammar (nl-llm-toolcall-grammar anyof-parser))
+           (allof-schema
+            '(:allOf ((:type "object" :required ("result")
+                       :properties (:result (:type "string"))))))
+           (allof-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "result" :parameters allof-schema))
+                   :tool-choice "result")))
+           (allof-grammar (nl-llm-toolcall-grammar allof-parser))
            (count 0) (mismatches 0))
       (nl-llm-toolcall-test-check "Gemma required object and array grammar keeps nested fields"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" shape-grammar)
@@ -1422,6 +1442,13 @@
       (nl-llm-toolcall-test-check "Gemma additional properties grammar appends generic fields"
         (and (string-match-p "gemma4-dict-kv\*" additional-grammar)
              (string-match-p (regexp-quote "path:") additional-grammar)))
+      (nl-llm-toolcall-test-check "Gemma anyOf grammar emits shaped alternatives"
+        (and (string-match-p "gemma4-required-0 ::= (" anyof-grammar)
+             (string-match-p (regexp-quote "city:") anyof-grammar)
+             (string-match-p (regexp-quote "time:") anyof-grammar)))
+      (nl-llm-toolcall-test-check "Gemma single-child allOf grammar uses its child shape"
+        (and (string-match-p "gemma4-arguments ::= gemma4-required-0" allof-grammar)
+             (string-match-p (regexp-quote "result:") allof-grammar)))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
         (goto-char (point-min))
