@@ -71,15 +71,17 @@ remaining error-text differences:
 | `llama-perplexity` | 0 | none in this seed |
 | `llama-imatrix` | 0 | none in this seed |
 | `llama-bench` | 549 | benchmark-specific option and range diagnostics |
-| `llama-gguf-split` | 364 | split-tool parser messages and size validation |
+| `llama-gguf-split` | 5 | non-ASCII size-unit error bytes |
 | `llama-batched-bench` | 1 | non-ASCII JSON error bytes |
 
 The JSON validator now uses Emacs JSON parser positions to format the common
 top-level nlohmann errors, including empty input, invalid literals, malformed
 negative numbers, and trailing tokens. The `--override-tensor` validators
-distinguish malformed entries from unknown buffer types. Seed `104729` still
-exposes non-ASCII JSON error bytes; the benchmark and split-tool families
-remain unchanged.
+distinguish malformed entries from unknown buffer types. The split tool now
+ports its option-only prefix, positional input/output checks, unknown-option
+text, and size-unit errors. Seed `104729` still exposes non-ASCII JSON error
+bytes and non-ASCII split-unit error bytes. The benchmark's custom parser and
+range diagnostic families remain open.
 Diagnostic mismatches can be written as JSON with `--mismatch-json`; the
 generated corpus records each argv and both error lines. Ten seeds of
 1,000 CLI cases each had zero removed-numeric-option diagnostic
@@ -102,10 +104,12 @@ sweep does not establish exact error-text or resulting-parameter parity.
 
 ## Remaining cases for item 1
 
-The option table is complete as an inventory, but parsing is not. The parser
-now follows the reference argument loop: each token must name an option,
+The option table is complete as an inventory, but parsing is not. The common
+parser follows the reference argument loop: each token must name an option,
 long-option underscores normalize to hyphens, and positional tokens, `--`, and
-`--name=value` are rejected. Handler field paths, including nested
+`--name=value` are rejected. `llama-gguf-split` separately ports its
+option-only prefix and two positional input/output arguments. Handler field
+paths, including nested
 `common_params` assignments, are flattened into plist keys by the generator.
 `test/random-cli-option-mapping.py` checks all 351 spellings against those
 source-derived handler fields and each tool's own help inventory. Remaining cases are full metadata and parser

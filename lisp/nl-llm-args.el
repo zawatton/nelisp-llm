@@ -1391,6 +1391,18 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         (format "[json.exception.parse_error.101] parse error at line 1, column %d: syntax error while parsing value - %s"
                 column detail)))))
 
+(defun nl-llm-args--gguf-size-error (value)
+  "Format the invalid unit error from gguf-split's byte-oriented parser."
+  (let* ((bytes (encode-coding-string value 'utf-8-unix t))
+         (last-byte (if (> (length bytes) 0)
+                        (substring bytes -1)
+                      ""))
+         (prefix (encode-coding-string
+                  "error: supported units are M (megabytes) or G (gigabytes), but got: "
+                  'utf-8-unix t)))
+    (concat (if (= (length bytes) 0) (substring prefix 0 -1) prefix)
+            last-byte)))
+
 (defun nl-llm-args--reference-error-detail (row value message)
   "Translate parser MESSAGE for ROW and VALUE to its b13726 exception text."
   (let ((kind (plist-get row :numeric-kind))
@@ -1424,6 +1436,8 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
            (or (string-match-p "Invalid positive value" message)
                (string-match-p "Non-finite value" message)))
       "error: repeat-penalty must be finite and greater than 0")
+     ((equal validator "gguf-size")
+      (nl-llm-args--gguf-size-error value))
      ((string-match "Cannot read file for .*: \\(.*\\)\\'" message)
       (let ((path (match-string 1 message)))
         (setq path (replace-regexp-in-string "\\`[‘’']+\\|[‘’']+\\'" "" path))
@@ -1726,10 +1740,13 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
             (nl-llm-args--number-value row validated name)
           validated))
     (error
-     (signal 'user-error
-             (list (format "error while handling argument \"%s\": %s"
-                           name (nl-llm-args--reference-error-detail
-                                 row value (error-message-string err))))))))
+     (let ((detail (nl-llm-args--reference-error-detail
+                    row value (error-message-string err))))
+       (signal 'user-error
+               (list (if (equal (plist-get row :validator) "gguf-size")
+                         detail
+                       (format "error while handling argument \"%s\": %s"
+                               name detail))))))))
 
 (defun nl-llm-args-parse (arguments &optional program)
   "Parse the generated llama-cli option subset from ARGUMENTS.
@@ -1739,6 +1756,7 @@ Value options are converted when their reference hint is numeric.
 "
   (let ((remaining arguments)
         (seen-args (make-hash-table :test 'equal))
+        (positionals nil)
         (result (nl-llm-args--environment-defaults
                  (nl-llm-args--system-ini-defaults))))
     (while remaining
@@ -1754,13 +1772,21 @@ Value options are converted when their reference hint is numeric.
                                       (member "llama-cli" (plist-get candidate :programs)))
                                     candidates)
                         (car candidates)))))
-            (unless (and row
-                         (or (null program)
-                             (member program (plist-get row :programs)))
-                         (not (and (equal program "llama-gguf-split")
-                                   (string-prefix-p "-" name)
-                                   (not (string-prefix-p "--" name)))))
-              (user-error "error: invalid argument: %s" name))
+            (unless (or (and row
+                             (or (null program)
+                                 (member program (plist-get row :programs)))
+                             (not (and (equal program "llama-gguf-split")
+                                       (string-prefix-p "-" name)
+                                       (not (string-prefix-p "--" name)))))
+                        (and (equal program "llama-gguf-split")
+                             (not (string-prefix-p "--" name))))
+              (user-error (if (equal program "llama-gguf-split")
+                              "error: unknown argument: %s"
+                            "error: invalid argument: %s") name))
+            (when (and (equal program "llama-gguf-split")
+                       (not (string-prefix-p "--" name)))
+              (setq positionals (cons arg remaining) remaining nil row nil))
+            (when row
             (when (gethash name seen-args)
               (unless (equal name "--spec-type")
                 (princ (format "DEPRECATED: argument '%s' specified multiple times, use comma-separated values instead (only last value will be used)\n" name))))
@@ -1801,7 +1827,18 @@ Value options are converted when their reference hint is numeric.
                     (setq result (plist-put result parameter
                                            (if (member name (plist-get row :negated))
                                                (not (plist-get row :positive-value))
-                                             (plist-get row :positive-value))))))))))
+                                             (plist-get row :positive-value)))))))))))
+    (when (equal program "llama-gguf-split")
+      (unless (or (gethash "--help" seen-args)
+                  (gethash "--version" seen-args)
+                  (= (length positionals) 2))
+        (user-error "error: bad arguments"))
+      (when (= (length positionals) 2)
+        (setq result (plist-put result :input (car positionals)))
+        (setq result (plist-put result :output (cadr positionals)))
+        (unless (file-readable-p (car positionals))
+          (user-error "gguf_split:  failed to open input GGUF from %s"
+                      (car positionals)))))
     (nl-llm-args--final-checks (nl-llm-args--resolve-thread-counts result) program)))
 
 (provide 'nl-llm-args)
