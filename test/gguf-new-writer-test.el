@@ -6,6 +6,7 @@
    out '(("general.architecture" 8 "test")
          ("sample.u16" 2 513)
          ("sample.flag" 7 t)
+         ("sample.au8" 9 (0 . (0 255)))
          ("sample.f32" 6 1.25)
          ("sample.f64" 12 -3.125)
          ("sample.f32sub" 6 1.0e-40)

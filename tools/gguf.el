@@ -271,6 +271,156 @@ REPLACEMENTS is an alist of metadata key to string value."
     (princ (format "uuid      %s  %s\n"
                    (nl-llm-gguf-cli--uuid-from-sha1 (secure-hash 'sha1 uuid-data)) file))))
 
+(defconst nl-llm-gguf-cli--value-type-names
+  ["UINT8" "INT8" "UINT16" "INT16" "UINT32" "INT32" "FLOAT32"
+   "BOOL" "STRING" "ARRAY" "UINT64" "INT64" "FLOAT64"]
+  "Names from b13726 GGUFValueType.")
+
+(defconst nl-llm-gguf-cli--tensor-type-names
+  '((0 . "F32") (1 . "F16") (2 . "Q4_0") (3 . "Q4_1") (6 . "Q5_0")
+    (7 . "Q5_1") (8 . "Q8_0") (9 . "Q8_1") (10 . "Q2_K") (11 . "Q3_K")
+    (12 . "Q4_K") (13 . "Q5_K") (14 . "Q6_K") (15 . "Q8_K")
+    (16 . "IQ2_XXS") (17 . "IQ2_XS") (18 . "IQ3_XXS") (19 . "IQ1_S")
+    (20 . "IQ4_NL") (21 . "IQ3_S") (22 . "IQ2_S") (23 . "IQ4_XS")
+    (24 . "I8") (25 . "I16") (26 . "I32") (27 . "I64") (28 . "F64")
+    (29 . "IQ1_M") (30 . "BF16") (34 . "TQ1_0") (35 . "TQ2_0")
+    (39 . "MXFP4") (40 . "NVFP4") (41 . "Q1_0") (42 . "Q2_0")
+    (43 . "F8_E4M3") (143 . "PTQ1_0"))
+  "Names from b13726 GGMLQuantizationType.")
+
+(defun nl-llm-gguf-cli--json-object (&rest pairs)
+  "Build a JSON object hash table from alternating key/value PAIRS."
+  (let ((object (make-hash-table :test 'equal)))
+    (while pairs (puthash (pop pairs) (pop pairs) object))
+    object))
+
+(defun nl-llm-gguf-cli--py-repr (value)
+  "Render scalar VALUE like Python repr for the simple dump output."
+  (cond ((eq value :json-false) "False")
+        ((eq value t) "True")
+        ((stringp value)
+         (concat "'" (replace-regexp-in-string
+                      "'" "\\\\'"
+                      (replace-regexp-in-string
+                       "\\\\" "\\\\\\\\"
+                       (replace-regexp-in-string "\n" "\\\\n" value t t) t t)) "'"))
+        (t (format "%s" value))))
+
+(defun nl-llm-gguf-cli--py-list (values &optional limit)
+  "Render VALUES like Python list repr, with optional item LIMIT."
+  (let* ((items (if (vectorp values) (append values nil) values))
+         (shown (if limit (cl-subseq items 0 (min limit (length items))) items))
+         (body (mapconcat #'nl-llm-gguf-cli--py-repr shown ", ")))
+    (concat "[" body (if (and limit (> (length items) limit)) ", ...]" "]"))))
+
+(defun nl-llm-gguf-cli-dump-text (file &optional no-tensors)
+  "Print b13726 `gguf_dump.py' default text output for FILE."
+  (let* ((gguf (nl-llm-gguf-open file))
+         (keys (nl-llm-gguf-keys gguf))
+         (field-count (+ 3 (length keys))))
+    (princ "* File is LITTLE endian, script is running on a LITTLE endian host.\n")
+    (princ (format "* Dumping %d key/value pair(s)\n" field-count))
+    (princ (format "  %5d: %-10s | %8d | %s = %d\n"
+                   1 "UINT32" 1 "GGUF.version" (nl-llm-gguf-version gguf)))
+    (princ (format "  %5d: %-10s | %8d | %s = %d\n"
+                   2 "UINT64" 1 "GGUF.tensor_count" (length (nl-llm-gguf-tensor-order gguf))))
+    (princ (format "  %5d: %-10s | %8d | %s = %d\n"
+                   3 "UINT64" 1 "GGUF.kv_count" (length keys)))
+    (let ((index 4))
+      (dolist (key keys)
+        (let* ((type (gethash key (nl-llm-gguf-metadata-types gguf)))
+               (array (= type 9))
+               (subtype (and array (nth 1 (gethash key (nl-llm-gguf-metadata gguf)))))
+               (name (aref nl-llm-gguf-cli--value-type-names
+                           (if array subtype type)))
+               (pretty (if array (format "[%s]" name) name))
+               (value (nl-llm-gguf-get gguf key))
+               (display-value
+                (if (and array (= subtype 7))
+                    (vconcat (mapcar (lambda (item) (if item item :json-false))
+                                     (if (vectorp value) (append value nil) value))) value))
+               (shown (if (and (not array) (= type 8) (> (length value) 60))
+                          (concat (substring value 0 57) "...") value))
+               (count (if array (length value) 1)))
+          (princ (format "  %5d: %-10s | %8d | %s" index pretty count key))
+          (cond
+           ((and array (<= (length value) 6))
+            (princ (format " = %s" (nl-llm-gguf-cli--py-list display-value))))
+           (array (princ (format " = %s" (nl-llm-gguf-cli--py-list display-value 6))))
+           ((= type 8) (princ (format " = %s" (nl-llm-gguf-cli--py-repr shown))))
+           ((= type 7) (princ (format " = %s" (nl-llm-gguf-cli--py-repr
+                                                (if value t :json-false)))))
+           (t (princ (format " = %s" value))))
+          (princ "\n")
+          (setq index (1+ index)))))
+    (unless no-tensors
+      (princ (format "* Dumping %d tensor(s)\n" (length (nl-llm-gguf-tensor-order gguf))))
+      (let ((index 1))
+        (dolist (name (nl-llm-gguf-tensor-order gguf))
+          (let* ((tensor (nl-llm-gguf-tensor gguf name))
+                 (dims (append (plist-get tensor :dims) nil))
+                 (count (cl-reduce #'* dims :initial-value 1))
+                 (padded (append dims (make-list (- 4 (length dims)) 1)))
+                 (dimensions (mapconcat (lambda (dim) (format "%5d" dim)) padded ", "))
+                 (type (or (cdr (assq (plist-get tensor :type)
+                                      nl-llm-gguf-cli--tensor-type-names)) "UNKNOWN")))
+            (princ (format "  %5d: %10d | %s | %-7s | %s\n"
+                           index count dimensions type name))
+            (setq index (1+ index))))))))
+
+(defun nl-llm-gguf-cli-dump-json (file &optional full-arrays no-tensors)
+  "Print the b13726 `gguf_dump.py --json' representation of FILE."
+  (let* ((gguf (nl-llm-gguf-open file))
+         (result (nl-llm-gguf-cli--json-object
+                  "filename" file "endian" "LITTLE"
+                  "metadata" (make-hash-table :test 'equal)
+                  "tensors" (make-hash-table :test 'equal)))
+         (metadata (gethash "metadata" result))
+         (tensors (gethash "tensors" result))
+         (offset 24) (index 3))
+    (puthash "GGUF.version"
+             (nl-llm-gguf-cli--json-object "index" 0 "type" "UINT32" "offset" 4
+                                            "value" (nl-llm-gguf-version gguf)) metadata)
+    (puthash "GGUF.tensor_count"
+             (nl-llm-gguf-cli--json-object "index" 1 "type" "UINT64" "offset" 8
+                                            "value" (length (nl-llm-gguf-tensor-order gguf))) metadata)
+    (puthash "GGUF.kv_count"
+             (nl-llm-gguf-cli--json-object "index" 2 "type" "UINT64" "offset" 16
+                                            "value" (length (nl-llm-gguf-keys gguf))) metadata)
+    (dolist (key (nl-llm-gguf-keys gguf))
+      (let* ((type (gethash key (nl-llm-gguf-metadata-types gguf)))
+             (field (nl-llm-gguf-cli--json-object
+                     "index" index "type" (aref nl-llm-gguf-cli--value-type-names type)
+                     "offset" offset)))
+        (if (= type 9)
+            (let* ((raw (gethash key (nl-llm-gguf-metadata gguf)))
+                   (subtype (nth 1 raw)))
+              (puthash "array_types" (vector (aref nl-llm-gguf-cli--value-type-names subtype)) field)
+              (when full-arrays
+                (let ((value (nl-llm-gguf-get gguf key)))
+                  (when (= subtype 7)
+                    (setq value (vconcat (mapcar (lambda (item) (if item item :json-false))
+                                                 (if (vectorp value) (append value nil) value)))))
+                  (puthash "value" value field))))
+          (let ((value (nl-llm-gguf-get gguf key)))
+            (when (and (= type 7) (null value)) (setq value :json-false))
+            (puthash "value" value field)))
+        (puthash key field metadata)
+        (setq offset (+ offset (length (gethash key (nl-llm-gguf-metadata-raw gguf))))
+              index (1+ index))))
+    (unless no-tensors
+      (setq index 0)
+      (dolist (name (nl-llm-gguf-tensor-order gguf))
+        (let* ((tensor (nl-llm-gguf-tensor gguf name))
+               (type (plist-get tensor :type))
+               (field (nl-llm-gguf-cli--json-object
+                       "index" index "shape" (plist-get tensor :dims)
+                       "type" (or (cdr (assq type nl-llm-gguf-cli--tensor-type-names)) "UNKNOWN")
+                       "offset" (plist-get tensor :header-offset))))
+          (puthash name field tensors)
+          (setq index (1+ index)))))
+    (princ (json-encode result))))
+
 (defun nl-llm-gguf-cli-main (&optional arguments)
   "Run the GGUF split/merge command with ARGUMENTS."
   (catch 'finished
@@ -280,7 +430,8 @@ REPLACEMENTS is an alist of metadata key to string value."
         (operation nil) (max-tensors 128) (max-bytes nil)
         (max-tensors-set nil) (no-first nil) (dry-run nil)
         (delete-splits nil) (report nil) (no-layer nil) (set-metadata nil)
-        (force nil) (dry-set nil) (new-input nil) (new-output nil)
+        (force nil) (dry-set nil) (dump-json nil) (dump-array nil) (no-tensors nil)
+        (new-input nil) (new-output nil)
         (new-replacements nil) (new-removals nil) (positional nil))
     (while (and args (string-prefix-p "--" (car args)))
       (let ((option (replace-regexp-in-string "_" "-" (pop args))))
@@ -300,6 +451,10 @@ REPLACEMENTS is an alist of metadata key to string value."
          ((equal option "--dry-run") (setq dry-set t dry-run t))
          ((equal option "--delete-splits") (setq delete-splits t))
          ((equal option "--data-offset") (setq report 'data-offset))
+         ((equal option "--dump") (setq report 'dump))
+         ((equal option "--json") (setq report 'dump dump-json t))
+         ((equal option "--json-array") (setq report 'dump dump-json t dump-array t))
+         ((equal option "--no-tensors") (setq no-tensors t))
          ((equal option "--data-alignment") (setq report 'data-alignment))
          ((equal option "--hash") (setq report 'hash))
          ((equal option "--no-layer") (setq no-layer t))
@@ -335,32 +490,38 @@ REPLACEMENTS is an alist of metadata key to string value."
           (setq max-bytes (nl-llm-gguf-cli--size (pop args))))
          (t (error "gguf-split: unknown argument %s" option)))))
     (setq positional args)
-    (if new-input
-        (progn
-          (when positional (error "gguf-new-metadata: unexpected positional arguments"))
-          (nl-llm-gguf-cli-new-metadata new-input new-output new-replacements (nreverse new-removals)))
-      (if set-metadata
-        (progn
-          (unless (= (length positional) 3) (error "gguf-set-metadata: expected FILE KEY VALUE"))
-          (nl-llm-gguf-cli-set-metadata (nth 0 positional) (nth 1 positional)
-                                        (nth 2 positional) dry-set force))
-      (if report
-        (progn
-          (unless (= (length positional) 1)
-            (error "gguf-dump: expected one input path"))
-          (if (eq report 'hash)
-              (nl-llm-gguf-cli-hash (car positional) no-layer)
-            (let ((gguf (nl-llm-gguf-open (car positional))))
-              (princ (format "%d\n" (if (eq report 'data-offset)
-                                           (nl-llm-gguf-data-at gguf)
-                                         (nl-llm-gguf-alignment gguf)))))))
-      (unless (= (length positional) 2) (error "gguf-split: expected input and output paths"))
+    (cond
+     (new-input
+      (when positional (error "gguf-new-metadata: unexpected positional arguments"))
+      (nl-llm-gguf-cli-new-metadata new-input new-output
+                                    new-replacements (nreverse new-removals)))
+     (set-metadata
+      (unless (= (length positional) 3)
+        (error "gguf-set-metadata: expected FILE KEY VALUE"))
+      (nl-llm-gguf-cli-set-metadata (nth 0 positional) (nth 1 positional)
+                                    (nth 2 positional) dry-set force))
+     (report
+      (unless (= (length positional) 1)
+        (error "gguf-dump: expected one input path"))
+      (cond
+       ((eq report 'hash) (nl-llm-gguf-cli-hash (car positional) no-layer))
+       ((or (eq report 'dump) dump-json)
+        (if dump-json
+            (nl-llm-gguf-cli-dump-json (car positional) dump-array no-tensors)
+          (nl-llm-gguf-cli-dump-text (car positional) no-tensors)))
+       (t
+        (let ((gguf (nl-llm-gguf-open (car positional))))
+          (princ (format "%d\n" (if (eq report 'data-offset)
+                                       (nl-llm-gguf-data-at gguf)
+                                     (nl-llm-gguf-alignment gguf))))))))
+     (t
+      (unless (= (length positional) 2)
+        (error "gguf-split: expected input and output paths"))
       (if (eq operation 'merge)
-        (progn (nl-llm-gguf-cli-merge (car positional) (cadr positional) dry-run delete-splits) nil)
-      (when (= max-tensors 0) (error "gguf-split: max tensor count must not be zero"))
-      (nl-llm-gguf-cli-split (car positional) (cadr positional)
-                             max-tensors max-bytes no-first dry-run)
-      nil)))))))
+          (nl-llm-gguf-cli-merge (car positional) (cadr positional) dry-run delete-splits)
+        (when (= max-tensors 0) (error "gguf-split: max tensor count must not be zero"))
+        (nl-llm-gguf-cli-split (car positional) (cadr positional)
+                               max-tensors max-bytes no-first dry-run)))))))
 
 (provide 'nl-llm-gguf-cli)
 
@@ -370,6 +531,7 @@ REPLACEMENTS is an alist of metadata key to string value."
                      "--split_max_tensors" "--split-max-size" "--split_max_size"
                      "--no-tensor-first-split" "--delete-splits"
                      "--data-offset" "--data-alignment" "--hash" "--no-layer"
+                     "--dump" "--json" "--json-array" "--no-tensors"
                      "--set-metadata" "--new-metadata" "--general-name"
                      "--general-description" "--pre-tokenizer" "--remove-metadata" "--force"
                      "--dry-run" "--help" "--version")))

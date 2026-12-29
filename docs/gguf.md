@@ -53,11 +53,11 @@ and it is not a meaningful throughput benchmark.
 
 This implementation is not yet a complete port of b13726 `gguf.cpp`. The
 reader still needs broader references for tensor type sizes and float special
-values, and does not yet reproduce every C++ validation case. Metadata
-override, hash/dump/metadata tools, safetensors/Hugging Face conversion, and
-legacy converters remain unimplemented. The writer currently supports
-byte-identical round trips and raw records for split/merge; creating or editing
-arbitrary metadata still needs a public writer interface.
+values, and does not yet reproduce every C++ validation case. Markdown dump,
+new-metadata chat templates and special-token options, array metadata edits,
+Hugging Face conversion for the four named families, and legacy converters
+remain unfinished. The writer supports primitive typed metadata arrays; duplicate-key overwrite
+behavior and unusual nested array encodings still need review.
 
 ## Hooks wanted
 
@@ -132,283 +132,6 @@ The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emac
 | alignment-type-int32 | reject | reject | reject |
 | alignment-high-bit | accept | accept | accept |
 | typed-empty-array | accept | accept | accept |
-## 63 hand-picked header cases
-
-The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
-
-| Case | b13726 | Emacs | NeLisp |
-| --- | --- | --- | --- |
-| magic-byte-0 | reject | reject | reject |
-| magic-byte-1 | reject | reject | reject |
-| magic-byte-2 | reject | reject | reject |
-| magic-byte-3 | reject | reject | reject |
-| version-0 | reject | reject | reject |
-| version-1 | reject | reject | reject |
-| version-2 | accept | accept | accept |
-| version-4 | reject | reject | reject |
-| version-4294967295 | reject | reject | reject |
-| truncated-0 | reject | reject | reject |
-| truncated-1 | reject | reject | reject |
-| truncated-2 | reject | reject | reject |
-| truncated-3 | reject | reject | reject |
-| truncated-4 | reject | reject | reject |
-| truncated-5 | reject | reject | reject |
-| truncated-6 | reject | reject | reject |
-| truncated-7 | reject | reject | reject |
-| truncated-8 | reject | reject | reject |
-| truncated-9 | reject | reject | reject |
-| truncated-10 | reject | reject | reject |
-| truncated-11 | reject | reject | reject |
-| truncated-12 | reject | reject | reject |
-| truncated-13 | reject | reject | reject |
-| truncated-14 | reject | reject | reject |
-| truncated-15 | reject | reject | reject |
-| truncated-16 | reject | reject | reject |
-| truncated-17 | reject | reject | reject |
-| truncated-18 | reject | reject | reject |
-| truncated-19 | reject | reject | reject |
-| tensor-count-one | reject | reject | reject |
-| tensor-count-two | reject | reject | reject |
-| tensor-count-max | reject | reject | reject |
-| kv-count-zero | accept | accept | accept |
-| kv-count-24 | accept | accept | accept |
-| kv-count-26 | reject | reject | reject |
-| kv-count-max | reject | reject | reject |
-| empty-first-key | reject | reject | reject |
-| huge-first-key | reject | reject | reject |
-| duplicate-first-key | reject | reject | reject |
-| nul-first-key | reject | reject | reject |
-| type-13 | reject | reject | reject |
-| type-max | reject | reject | reject |
-| u8-value-zero | accept | accept | accept |
-| bool-scalar-two | accept | accept | accept |
-| string-length-max | reject | reject | reject |
-| string-length-zero | reject | reject | reject |
-| string-invalid-utf8 | accept | accept | accept |
-| array-type-13 | reject | reject | reject |
-| nested-array-type | reject | reject | reject |
-| array-type-max | reject | reject | reject |
-| array-length-zero | reject | reject | reject |
-| array-length-one | reject | reject | reject |
-| array-length-max | reject | reject | reject |
-| bool-array-two | accept | accept | accept |
-| float32-positive-infinity | accept | accept | accept |
-| alignment-zero | reject | reject | reject |
-| alignment-three | reject | reject | reject |
-| alignment-one | accept | accept | accept |
-| alignment-32 | accept | accept | accept |
-| alignment-64 | accept | accept | accept |
-| alignment-type-int32 | reject | reject | reject |
-| alignment-high-bit | accept | accept | accept |
-| typed-empty-array | accept | accept | accept |
-## 63 hand-picked header cases
-
-The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
-
-| Case | b13726 | Emacs | NeLisp |
-| --- | --- | --- | --- |
-| magic-byte-0 | reject | reject | reject |
-| magic-byte-1 | reject | reject | reject |
-| magic-byte-2 | reject | reject | reject |
-| magic-byte-3 | reject | reject | reject |
-| version-0 | reject | reject | reject |
-| version-1 | reject | reject | reject |
-| version-2 | accept | accept | accept |
-| version-4 | reject | reject | reject |
-| version-4294967295 | reject | reject | reject |
-| truncated-0 | reject | reject | reject |
-| truncated-1 | reject | reject | reject |
-| truncated-2 | reject | reject | reject |
-| truncated-3 | reject | reject | reject |
-| truncated-4 | reject | reject | reject |
-| truncated-5 | reject | reject | reject |
-| truncated-6 | reject | reject | reject |
-| truncated-7 | reject | reject | reject |
-| truncated-8 | reject | reject | reject |
-| truncated-9 | reject | reject | reject |
-| truncated-10 | reject | reject | reject |
-| truncated-11 | reject | reject | reject |
-| truncated-12 | reject | reject | reject |
-| truncated-13 | reject | reject | reject |
-| truncated-14 | reject | reject | reject |
-| truncated-15 | reject | reject | reject |
-| truncated-16 | reject | reject | reject |
-| truncated-17 | reject | reject | reject |
-| truncated-18 | reject | reject | reject |
-| truncated-19 | reject | reject | reject |
-| tensor-count-one | reject | reject | reject |
-| tensor-count-two | reject | reject | reject |
-| tensor-count-max | reject | reject | reject |
-| kv-count-zero | accept | accept | accept |
-| kv-count-24 | accept | accept | accept |
-| kv-count-26 | reject | reject | reject |
-| kv-count-max | reject | reject | reject |
-| empty-first-key | reject | reject | reject |
-| huge-first-key | reject | reject | reject |
-| duplicate-first-key | reject | reject | reject |
-| nul-first-key | reject | reject | reject |
-| type-13 | reject | reject | reject |
-| type-max | reject | reject | reject |
-| u8-value-zero | accept | accept | accept |
-| bool-scalar-two | accept | accept | accept |
-| string-length-max | reject | reject | reject |
-| string-length-zero | reject | reject | reject |
-| string-invalid-utf8 | accept | accept | accept |
-| array-type-13 | reject | reject | reject |
-| nested-array-type | reject | reject | reject |
-| array-type-max | reject | reject | reject |
-| array-length-zero | reject | reject | reject |
-| array-length-one | reject | reject | reject |
-| array-length-max | reject | reject | reject |
-| bool-array-two | accept | accept | accept |
-| float32-positive-infinity | accept | accept | accept |
-| alignment-zero | reject | reject | reject |
-| alignment-three | reject | reject | reject |
-| alignment-one | accept | accept | accept |
-| alignment-32 | accept | accept | accept |
-| alignment-64 | accept | accept | accept |
-| alignment-type-int32 | reject | reject | reject |
-| alignment-high-bit | accept | accept | accept |
-| typed-empty-array | accept | accept | accept |
-## 63 hand-picked header cases
-
-The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
-
-| Case | b13726 | Emacs | NeLisp |
-| --- | --- | --- | --- |
-| magic-byte-0 | reject | reject | reject |
-| magic-byte-1 | reject | reject | reject |
-| magic-byte-2 | reject | reject | reject |
-| magic-byte-3 | reject | reject | reject |
-| version-0 | reject | reject | reject |
-| version-1 | reject | reject | reject |
-| version-2 | accept | accept | accept |
-| version-4 | reject | reject | reject |
-| version-4294967295 | reject | reject | reject |
-| truncated-0 | reject | reject | reject |
-| truncated-1 | reject | reject | reject |
-| truncated-2 | reject | reject | reject |
-| truncated-3 | reject | reject | reject |
-| truncated-4 | reject | reject | reject |
-| truncated-5 | reject | reject | reject |
-| truncated-6 | reject | reject | reject |
-| truncated-7 | reject | reject | reject |
-| truncated-8 | reject | reject | reject |
-| truncated-9 | reject | reject | reject |
-| truncated-10 | reject | reject | reject |
-| truncated-11 | reject | reject | reject |
-| truncated-12 | reject | reject | reject |
-| truncated-13 | reject | reject | reject |
-| truncated-14 | reject | reject | reject |
-| truncated-15 | reject | reject | reject |
-| truncated-16 | reject | reject | reject |
-| truncated-17 | reject | reject | reject |
-| truncated-18 | reject | reject | reject |
-| truncated-19 | reject | reject | reject |
-| tensor-count-one | reject | reject | reject |
-| tensor-count-two | reject | reject | reject |
-| tensor-count-max | reject | reject | reject |
-| kv-count-zero | accept | accept | accept |
-| kv-count-24 | accept | accept | accept |
-| kv-count-26 | reject | reject | reject |
-| kv-count-max | reject | reject | reject |
-| empty-first-key | reject | reject | reject |
-| huge-first-key | reject | reject | reject |
-| duplicate-first-key | reject | reject | reject |
-| nul-first-key | reject | reject | reject |
-| type-13 | reject | reject | reject |
-| type-max | reject | reject | reject |
-| u8-value-zero | accept | accept | accept |
-| bool-scalar-two | accept | accept | accept |
-| string-length-max | reject | reject | reject |
-| string-length-zero | reject | reject | reject |
-| string-invalid-utf8 | accept | accept | accept |
-| array-type-13 | reject | reject | reject |
-| nested-array-type | reject | reject | reject |
-| array-type-max | reject | reject | reject |
-| array-length-zero | reject | reject | reject |
-| array-length-one | reject | reject | reject |
-| array-length-max | reject | reject | reject |
-| bool-array-two | accept | accept | accept |
-| float32-positive-infinity | accept | accept | accept |
-| alignment-zero | reject | reject | reject |
-| alignment-three | reject | reject | reject |
-| alignment-one | accept | accept | accept |
-| alignment-32 | accept | accept | accept |
-| alignment-64 | accept | accept | accept |
-| alignment-type-int32 | reject | reject | reject |
-| alignment-high-bit | accept | accept | accept |
-| typed-empty-array | accept | accept | accept |
-## 63 hand-picked header cases
-
-The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
-
-| Case | b13726 | Emacs | NeLisp |
-| --- | --- | --- | --- |
-| magic-byte-0 | reject | reject | reject |
-| magic-byte-1 | reject | reject | reject |
-| magic-byte-2 | reject | reject | reject |
-| magic-byte-3 | reject | reject | reject |
-| version-0 | reject | reject | reject |
-| version-1 | reject | reject | reject |
-| version-2 | accept | accept | accept |
-| version-4 | reject | reject | reject |
-| version-4294967295 | reject | reject | reject |
-| truncated-0 | reject | reject | reject |
-| truncated-1 | reject | reject | reject |
-| truncated-2 | reject | reject | reject |
-| truncated-3 | reject | reject | reject |
-| truncated-4 | reject | reject | reject |
-| truncated-5 | reject | reject | reject |
-| truncated-6 | reject | reject | reject |
-| truncated-7 | reject | reject | reject |
-| truncated-8 | reject | reject | reject |
-| truncated-9 | reject | reject | reject |
-| truncated-10 | reject | reject | reject |
-| truncated-11 | reject | reject | reject |
-| truncated-12 | reject | reject | reject |
-| truncated-13 | reject | reject | reject |
-| truncated-14 | reject | reject | reject |
-| truncated-15 | reject | reject | reject |
-| truncated-16 | reject | reject | reject |
-| truncated-17 | reject | reject | reject |
-| truncated-18 | reject | reject | reject |
-| truncated-19 | reject | reject | reject |
-| tensor-count-one | reject | reject | reject |
-| tensor-count-two | reject | reject | reject |
-| tensor-count-max | reject | reject | reject |
-| kv-count-zero | accept | accept | accept |
-| kv-count-24 | accept | accept | accept |
-| kv-count-26 | reject | reject | reject |
-| kv-count-max | reject | reject | reject |
-| empty-first-key | reject | reject | reject |
-| huge-first-key | reject | reject | reject |
-| duplicate-first-key | reject | reject | reject |
-| nul-first-key | reject | reject | reject |
-| type-13 | reject | reject | reject |
-| type-max | reject | reject | reject |
-| u8-value-zero | accept | accept | accept |
-| bool-scalar-two | accept | accept | accept |
-| string-length-max | reject | reject | reject |
-| string-length-zero | reject | reject | reject |
-| string-invalid-utf8 | accept | accept | accept |
-| array-type-13 | reject | reject | reject |
-| nested-array-type | reject | reject | reject |
-| array-type-max | reject | reject | reject |
-| array-length-zero | reject | reject | reject |
-| array-length-one | reject | reject | reject |
-| array-length-max | reject | reject | reject |
-| bool-array-two | accept | accept | accept |
-| float32-positive-infinity | accept | accept | accept |
-| alignment-zero | reject | reject | reject |
-| alignment-three | reject | reject | reject |
-| alignment-one | accept | accept | accept |
-| alignment-32 | accept | accept | accept |
-| alignment-64 | accept | accept | accept |
-| alignment-type-int32 | reject | reject | reject |
-| alignment-high-bit | accept | accept | accept |
-| typed-empty-array | accept | accept | accept |
-
 ## Metadata overrides
 
 `nl-llm-gguf-open` accepts an optional comma-separated b13726 `--override-kv`
@@ -424,94 +147,23 @@ own repeated-option handling remains the responsibility of the caller.
 
 ## Remaining scope
 
-The requested arbitrary GGUF writer, hash/dump/set-metadata/new-metadata tools,
-safetensors and Hugging Face conversion for Llama/Qwen2/Qwen3/Mistral/Gemma,
-and llama2c/LoRA/PEFT legacy converters are not implemented yet. Reader
-validation also does not yet cover every gguf.cpp error path or every tensor
-type. The reader and clone writer currently have no per-tensor-type throughput
-measurement; the scalar reader timings above do not characterize model-sized
-files. No unavailable-feature item is being marked complete.
-## 63 hand-picked header cases
-
-The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
-
-| Case | b13726 | Emacs | NeLisp |
-| --- | --- | --- | --- |
-| magic-byte-0 | reject | reject | reject |
-| magic-byte-1 | reject | reject | reject |
-| magic-byte-2 | reject | reject | reject |
-| magic-byte-3 | reject | reject | reject |
-| version-0 | reject | reject | reject |
-| version-1 | reject | reject | reject |
-| version-2 | accept | accept | accept |
-| version-4 | reject | reject | reject |
-| version-4294967295 | reject | reject | reject |
-| truncated-0 | reject | reject | reject |
-| truncated-1 | reject | reject | reject |
-| truncated-2 | reject | reject | reject |
-| truncated-3 | reject | reject | reject |
-| truncated-4 | reject | reject | reject |
-| truncated-5 | reject | reject | reject |
-| truncated-6 | reject | reject | reject |
-| truncated-7 | reject | reject | reject |
-| truncated-8 | reject | reject | reject |
-| truncated-9 | reject | reject | reject |
-| truncated-10 | reject | reject | reject |
-| truncated-11 | reject | reject | reject |
-| truncated-12 | reject | reject | reject |
-| truncated-13 | reject | reject | reject |
-| truncated-14 | reject | reject | reject |
-| truncated-15 | reject | reject | reject |
-| truncated-16 | reject | reject | reject |
-| truncated-17 | reject | reject | reject |
-| truncated-18 | reject | reject | reject |
-| truncated-19 | reject | reject | reject |
-| tensor-count-one | reject | reject | reject |
-| tensor-count-two | reject | reject | reject |
-| tensor-count-max | reject | reject | reject |
-| kv-count-zero | accept | accept | accept |
-| kv-count-24 | accept | accept | accept |
-| kv-count-26 | reject | reject | reject |
-| kv-count-max | reject | reject | reject |
-| empty-first-key | reject | reject | reject |
-| huge-first-key | reject | reject | reject |
-| duplicate-first-key | reject | reject | reject |
-| nul-first-key | reject | reject | reject |
-| type-13 | reject | reject | reject |
-| type-max | reject | reject | reject |
-| u8-value-zero | accept | accept | accept |
-| bool-scalar-two | accept | accept | accept |
-| string-length-max | reject | reject | reject |
-| string-length-zero | reject | reject | reject |
-| string-invalid-utf8 | accept | accept | accept |
-| array-type-13 | reject | reject | reject |
-| nested-array-type | reject | reject | reject |
-| array-type-max | reject | reject | reject |
-| array-length-zero | reject | reject | reject |
-| array-length-one | reject | reject | reject |
-| array-length-max | reject | reject | reject |
-| bool-array-two | accept | accept | accept |
-| float32-positive-infinity | accept | accept | accept |
-| alignment-zero | reject | reject | reject |
-| alignment-three | reject | reject | reject |
-| alignment-one | accept | accept | accept |
-| alignment-32 | accept | accept | accept |
-| alignment-64 | accept | accept | accept |
-| alignment-type-int32 | reject | reject | reject |
-| alignment-high-bit | accept | accept | accept |
-| typed-empty-array | accept | accept | accept |
-
+Remaining unfinished scope: the `gguf_dump.py --markdown` output, new-metadata
+chat templates and special-token options, array metadata edits, HF config and
+tokenizer conversion for Llama/Qwen2/Qwen3/Mistral/Gemma, and llama2c/LoRA/PEFT
+legacy converters. Reader validation still misses some gguf.cpp error cases and
+not every tensor type has a reference fixture. Model-scale hashing/writer
+throughput is not measured.
 The writer now also creates new metadata-only or tensor-bearing files from typed
 records through `nl-llm-gguf-write-new`. Emacs and NeLisp output matches the
 b13726 Python writer byte for byte for architecture/string, integer, bool,
-finite float32/float64, subnormal, infinity, and NaN metadata values. A two-tensor
+finite float32/float64, primitive arrays, subnormal, infinity, and NaN metadata values. A two-tensor
 fixture also matches output bytes, offsets, alignment padding, and payloads. Tensor payloads are supplied as unibyte strings; the constructor validates
 rank, names, GGML type, and payload byte size before writing.
 
 The `tools/gguf.el` CLI now supports `--data-offset` and `--data-alignment`
 from the b13726 `gguf_dump.py` options. The 160-byte tensor fixture reports
 offset 160 and alignment 32, matching the reference in Emacs and NeLisp.
-Other dump formats and hash output remain unimplemented.
+The text and JSON dump modes are now implemented; Markdown remains unfinished.
 
 The CLI also implements the b13726 `gguf_hash.py` tensor-data SHA-1, SHA-256,
 UUID v5, per-tensor lines, excluded tensor suffixes, and `--no-layer`. Reference
@@ -545,3 +197,4 @@ files. Tiny two-shard tests pass in Emacs and NeLisp. The environment has no
 `safetensors`, `transformers`, or `sentencepiece` Python modules, so the b13726
 Hugging Face converter cannot currently run for conversion parity fixtures;
 this is an observed dependency limitation, not a converter implementation.
+The default plain-text `gguf_dump.py` output is now also implemented and compared exactly with b13726 on the metadata and tensor fixtures, both with and without tensor rows. The `--markdown` report remains unfinished.

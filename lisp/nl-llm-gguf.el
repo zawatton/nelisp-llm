@@ -327,7 +327,7 @@ If OVERRIDE-KV is non-nil, parse and retain its `--override-kv' string."
                    (shape (nreverse dims))
                    (nbytes (nl-llm-gguf--tensor-bytes type shape name)))
               (puthash name (list :type type :dims (vconcat shape) :offset off
-                                  :bytes nbytes :file file) tensors)
+                                  :header-offset p :bytes nbytes :file file) tensors)
               (push name tensor-names)
               (setq p (+ q 12)))))
         (let* ((data-at (* align (/ (+ p align -1) align))))

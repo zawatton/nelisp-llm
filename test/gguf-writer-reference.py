@@ -3,11 +3,12 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, "/tmp/llama-ref/src/gguf-py")
-from gguf import GGUFWriter  # noqa: E402
+from gguf import GGUFValueType, GGUFWriter  # noqa: E402
 path = Path("test/fixtures/gguf-writer-reference.gguf")
 writer = GGUFWriter(path, "test")
 writer.add_uint16("sample.u16", 513)
 writer.add_bool("sample.flag", True)
+writer.add_key_value("sample.au8", [0, 255], GGUFValueType.ARRAY, GGUFValueType.UINT8)
 writer.add_float32("sample.f32", 1.25)
 writer.add_float64("sample.f64", -3.125)
 writer.add_float32("sample.f32sub", 1e-40)
