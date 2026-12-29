@@ -149,12 +149,15 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest harness measured 0.303 seconds in GNU Emacs 31.1 and 0.250 seconds
-in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. The
-compact speed fixture stores reference vectors for runs of 1,024, 1,025,
-1,026, 1,027, 4,096, and 100,000 characters; both runtimes matched all six.
+The latest harness measured 0.341 seconds in GNU Emacs 31.1 and 0.305 seconds
+in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. A
+100 KB alternating `ab` input measured 0.514 seconds in Emacs and 0.342
+seconds in NeLisp, with exact 1024, 4096, and 100000 character reference
+vectors. The compact repeated-character fixture also covers runs of 1,024,
+1,025, 1,026, 1,027, 4,096, and 100,000 characters; both runtimes matched all
+six.
 The full filtered harness reported zero differences across 1,941 model cases.
-The 11 checked-in tokenizer fixtures total 447,613 bytes, and each fixture is
+The 12 checked-in tokenizer fixtures total 658,039 bytes, and each fixture is
 under 300 KB. Vocabularies beyond the 19 shipped GGUF files still need
 additional parity probes.
 

@@ -1716,6 +1716,35 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
         (setq i (aref next i))))
     (nreverse out)))
 
+(defun nl-llm-vocab--bpe-repeated-pair-run (v text unknown-token)
+  "Return a proven fast BPE result for a long repeated two-byte pattern."
+  (let ((n (length text)))
+    (when (and (not unknown-token) (nl-llm-vocab-byte-encode v) (>= n 1024)
+               (= (mod n 2) 0) (<= (aref text 0) 127) (<= (aref text 1) 127))
+      (let ((first (aref text 0)) (second (aref text 1)) (i 2) (same t))
+        (while (and same (< i n))
+          (unless (= (aref text i) (if (= (mod i 2) 0) first second))
+            (setq same nil))
+          (setq i (1+ i)))
+        (when same
+          (let* ((one (nl-llm-vocab--direct-id v (char-to-string first)))
+                 (two (nl-llm-vocab--direct-id v (char-to-string second)))
+                 (unit (nl-llm-vocab--direct-id v (substring text 0 2)))
+                 (width (length (nl-llm-vocab-pieces v)))
+                 (ranks (nl-llm-vocab-pair-ranks v))
+                 (pair (and one two (gethash (+ (* one width) two) ranks)))
+                 (safe (and one two unit pair (= unit (cdr pair)))))
+            (when safe
+              (dolist (left (list one two unit))
+                (dolist (right (list one two unit))
+                  (let ((entry (gethash (+ (* left width) right) ranks)))
+                    (when (and entry
+                               (not (and (= left one) (= right two)))
+                               (or (and (= left unit) (= right unit))
+                                   (<= (car entry) (car pair))))
+                      (setq safe nil))))))
+            (when safe (make-list (/ n 2) unit))))))))
+
 (defun nl-llm-vocab--bpe-repeated-run (v text unknown-token)
   "Return a proven fast BPE result for a long repeated-character TEXT."
   (let ((n (length text)))
@@ -1770,6 +1799,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
 (defun nl-llm-vocab--bpe (v text &optional unknown-token)
   "Apply ranked adjacent merges to TEXT and return ids."
   (or (nl-llm-vocab--bpe-repeated-run v text unknown-token)
+      (nl-llm-vocab--bpe-repeated-pair-run v text unknown-token)
       (nl-llm-vocab--bpe-generic v text unknown-token)))
 
 (defun nl-llm-vocab--han-p (c)

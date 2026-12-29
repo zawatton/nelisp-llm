@@ -137,6 +137,18 @@
     (princ (format "repeat-run reference cases=%d differences=%d\n"
                    (length cases) speed-bad))
     (setq bad (+ bad speed-bad)))
+  (let* ((cases (llm-tok--fixture "test/fixtures/llm-tokenizer-speed-ab.eld"))
+         (speed-bad 0))
+    (dolist (case cases)
+      (let* ((n (nth 1 case)) (text (make-string n ?a)))
+        (dotimes (i (/ n 2)) (aset text (1+ (* i 2)) ?b))
+        (unless (equal (nl-llm-vocab-encode v text nil nil)
+                       (vconcat (nth 2 case)))
+          (setq speed-bad (1+ speed-bad))
+          (princ (format "REPEAT AB FAIL %s\n" (car case))))))
+    (princ (format "alternating-run reference cases=%d differences=%d\n"
+                   (length cases) speed-bad))
+    (setq bad (+ bad speed-bad)))
   (setq llm-tok-main-bad bad))
 
 (let* ((v (nl-llm-vocab-from-gguf-metadata
