@@ -231,6 +231,10 @@ CASES = [
      {"data": {"a": 1, "b": 2}}),
     ("items none and undefined",
      "{{ none|items|tojson }}|{{ absent|items|tojson }}", {}),
+    ("empty mapping filters",
+     "{{ data|list|tojson }}|{{ data|keys|tojson }}|"
+     "{{ data|values|tojson }}|{{ data|items|tojson }}|"
+     "{{ data.dictsort()|tojson }}", {"data": {}}),
 ]
 
 
