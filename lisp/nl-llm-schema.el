@@ -303,6 +303,48 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
             (setq index (1+ index))))
         (nl-llm-schema--add-rule rules name
                                  (mapconcat #'identity (nreverse names) " | "))))
+     ((nl-llm-schema--get schema "allOf")
+      (let* ((components (nl-llm-schema--get schema "allOf"))
+             (resolved (mapcar (lambda (component)
+                                 (let ((reference (nl-llm-schema--get component "$ref")))
+                                   (if reference
+                                       (nl-llm-schema--resolve-ref reference)
+                                     component))) components))
+             (types (mapcar (lambda (component)
+                              (nl-llm-schema--get component "type")) resolved)))
+        (cond
+         ((and (= (length resolved) 1)
+               (not (nl-llm-schema--get (car resolved) "enum")))
+          (nl-llm-schema--visit (car resolved) name rules))
+         ((cl-every (lambda (type) (member type '("integer" "number"))) types)
+          (let ((minimum nil) (maximum nil) (integer-p nil))
+            (dolist (component resolved)
+              (when (equal (nl-llm-schema--get component "type") "integer")
+                (setq integer-p t)
+                (let ((lo (nl-llm-schema--get component "minimum"))
+                      (hi (nl-llm-schema--get component "maximum")))
+                  (when lo (setq minimum (if minimum (max minimum lo) lo)))
+                  (when hi (setq maximum (if maximum (min maximum hi) hi))))))
+            (if integer-p
+                (if (or minimum maximum)
+                    (nl-llm-schema--add-rule
+                     rules name
+                     (concat "(" (nl-llm-schema--integer-range minimum maximum) ")"))
+                  (nl-llm-schema--add-primitive rules "integer" name))
+              (nl-llm-schema--add-primitive rules "number" name))))
+         ((cl-every (lambda (component) (nl-llm-schema--get component "enum")) resolved)
+          (let ((intersection nil) (first t))
+            (dolist (component resolved)
+              (let ((values (mapcar #'nl-llm-schema--literal
+                                    (nl-llm-schema--get component "enum"))))
+                (setq intersection
+                      (if first values
+                        (cl-remove-if-not (lambda (value) (member value values))
+                                          intersection))
+                      first nil)))
+            (nl-llm-schema--add-rule
+             rules name (concat "(" (mapconcat #'identity (sort intersection #'string<) " | ") ")"))))
+         (t (error "Unsupported JSON Schema allOf")))))
      ((and (listp type) type)
       (let ((names nil) (index 0))
         (dolist (alternative type)
