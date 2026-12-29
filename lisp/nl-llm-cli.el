@@ -147,8 +147,8 @@ ROOT is the literal directory prefix before the last slash preceding a
 glob metacharacter, or `default-directory' when there is no such prefix."
   (let* ((start (string-match "[!*?\\[]" pattern))
          (slash (and start (> start 0)
-                     (string-match "\\(.*\\)/" (substring pattern 0 start))))
-         (prefix (and slash (match-string 1 (substring pattern 0 start)))))
+                     (cl-position ?/ pattern :end start :from-end t)))
+         (prefix (and slash (substring pattern 0 slash))))
     (if prefix
         (let ((root prefix)
               (match-pattern (substring pattern (+ (length prefix) 1))))
