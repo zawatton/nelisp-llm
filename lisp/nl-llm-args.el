@@ -1264,6 +1264,7 @@ When PROGRAM is non-nil, accept only its generated reference option names.
 Value options are converted when their reference hint is numeric.
 "
   (let ((remaining arguments)
+        (seen-args (make-hash-table :test 'equal))
         (result (nl-llm-args--environment-defaults
                  (nl-llm-args--system-ini-defaults))))
     (while remaining
@@ -1274,13 +1275,20 @@ Value options are converted when their reference hint is numeric.
             (unless (and row
                          (or (null program)
                              (member program (plist-get row :programs))))
-              (user-error "Unknown option: %s" name))
+              (user-error "error: invalid argument: %s" name))
+            (when (gethash name seen-args)
+              (unless (equal name "--spec-type")
+                (princ (format "DEPRECATED: argument '%s' specified multiple times, use comma-separated values instead (only last value will be used)\n" name))))
+            (puthash name t seen-args)
+            (let ((environment (plist-get row :environment)))
+              (when (and environment (getenv environment))
+                (princ (format "warn: %s environment variable is set, but will be overwritten by command line argument %s\n" environment name))))
             (let ((parameter (plist-get row :parameter)))
               (if (plist-get row :takes-value)
                   (let ((count (or (plist-get row :value-count) 1)) values)
                     (dotimes (_ count)
                       (let ((value (pop remaining)))
-                        (unless value (user-error "Option requires a value: %s" name))
+                        (unless value (user-error "expected value for argument"))
                         (setq value (nl-llm-args--validate-value row value name))
                         (when (nl-llm-args--numeric-row-p row)
                           (setq value (nl-llm-args--number-value row value name)))

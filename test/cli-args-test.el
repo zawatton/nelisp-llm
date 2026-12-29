@@ -120,10 +120,16 @@
                                (condition-case nil
                                    (progn (nl-llm-args-parse '("--" "prompt")) nil)
                                  (user-error t))))
-  (nl-llm-cli-test--check "unknown option rejected"
-                          (condition-case nil
-                              (progn (nl-llm-args-parse '("--not-a-real-option")) nil)
-                            (user-error t)))
+  (nl-llm-cli-test--check "unknown option diagnostic matches reference"
+                          (equal (condition-case error-data
+                                     (progn (nl-llm-args-parse '("--not-a-real-option")) nil)
+                                   (user-error (error-message-string error-data)))
+                                 "error: invalid argument: --not-a-real-option"))
+  (nl-llm-cli-test--check "missing option value diagnostic matches reference"
+                          (equal (condition-case error-data
+                                     (progn (nl-llm-args-parse '("--threads")) nil)
+                                   (user-error (error-message-string error-data)))
+                                 "expected value for argument"))
   (nl-llm-cli-test--check "integer value options"
                           (and (equal (nl-llm-args-parse '("--threads" "4"))
                                       '(:cpuparams_n_threads 4))
