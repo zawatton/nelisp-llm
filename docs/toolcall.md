@@ -80,7 +80,7 @@ than writing expected output by hand.
 | 22 | PEG `through(content, branches, optional)` | Pass | Match for ordered delimiter/rest branches and optional end-of-input |
 | 23 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
 | 24 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references and rule AST nodes |
-| 25 | PEG trigger rule and lazy grammar generation | Pass | Literal, token, and mixed starts use generated Aho-Corasick scanners; duplicate starts with different rest rules remain open |
+| 25 | PEG trigger rule and lazy grammar generation | Pass | Literal, token, and mixed starts use the generated Aho-Corasick scanner. Duplicate scanning starts with different rest rules are rejected, matching b13726 `peg-parser.cpp`'s `must not share a start` error |
 | 26 | PEG token ID registered in the builder | Pass | Match: host alist/hash table resolves special token strings; unmatched text stays literal |
 | 27 | PEG negated token set | Pass | Character sets and explicit token-ID negation; grammar matches b13726 |
 | 28 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
@@ -225,7 +225,7 @@ number of calls. This does not measure grammar construction.
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 231 checks.
+check fails against stale bytecode. The source run then passes all 232 checks.
 
 ## Hooks wanted
 
@@ -238,10 +238,9 @@ matching b13726's serializer. GBNF character-class escaping covers delimiter
 metacharacters, including a closing bracket. `nl-llm-peg-token-not` ports
 b13726's token-ID exclusion parser and `!<[...]>` grammar form. Multi-character
 negated text sets remain outside the serializer because their matcher is not a
-token-ID set. Full
-scanning lazy generation still needs duplicate starts mapped to different rest
-rules. Multiple token-bearing rules, token sequences, and token-plus-literal
-suffixes are checked against b13726 fixtures.
+token-ID set. Duplicate scanning starts with different rest rules are rejected
+as in b13726; multiple token-bearing rules, token sequences, and token-plus-
+literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill

@@ -246,14 +246,26 @@
                     (nl-llm-peg-literal "done")))
              (grammar (nl-llm-peg-grammar rule t)))
         (and (equal (nl-llm-peg-trigger-words rule) '("<call>" "<invoke>"))
-             (string-match-p "^root ::= until-" grammar)
-             (string-match-p "^trigger-call ::= " grammar)
+             (string-match-p "^root ::= trigger$" grammar)
+             (string-match-p "^trigger-call-rest ::= " grammar)
              (condition-case nil
                  (progn (nl-llm-peg-trigger-rule-start
                          "empty" (nl-llm-peg-optional (nl-llm-peg-literal "x"))
                          (nl-llm-peg-literal "y"))
                         nil)
                (error t)))))
+    (nl-llm-toolcall-test-check "PEG duplicate trigger starts match b13726 rejection"
+      (condition-case error-data
+          (let ((first (nl-llm-peg-trigger-rule-start
+                        "trigger-first" (nl-llm-peg-literal "<same>")
+                        (nl-llm-peg-literal "first-rest")))
+                (second (nl-llm-peg-trigger-rule-start
+                         "trigger-second" (nl-llm-peg-literal "<same>")
+                         (nl-llm-peg-literal "second-rest"))))
+            (nl-llm-peg-grammar (nl-llm-peg-choice first second) t)
+            nil)
+        (error (string-match-p "Trigger rules share a start pattern"
+                               (error-message-string error-data)))))
     (let* ((nl-llm-peg-token-id-map '(("<special>" . 42)))
            (rule (nl-llm-peg-trigger-rule-start
                   "token-call" (nl-llm-peg-token "<special>")

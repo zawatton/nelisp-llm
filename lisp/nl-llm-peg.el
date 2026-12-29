@@ -678,8 +678,7 @@ plain GBNF cannot preserve that PEG behavior. LAZY uses trigger rules as root."
                                (car (nl-llm-peg-parser-args rule)))) triggers))
              (starts (mapcar #'nl-llm-peg-parser-trigger triggers)))
         (cond
-         ((cl-some (lambda (start)
-                     (nl-llm-peg--grammar-token-ids start)) starts)
+         ((cl-some #'nl-llm-peg-parser-p starts)
           (setq root (nl-llm-peg--grammar-scan-root
                       parser triggers names starts)))
          ((cl-some #'nl-llm-peg-parser-p starts)
