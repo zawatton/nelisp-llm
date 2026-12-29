@@ -63,7 +63,7 @@
       (unless (equal (gguf-lora-test-file-bytes reference)
                      (gguf-lora-test-file-bytes output))
         (error "BF16 input LoRA output differs: %s" output-type))))
-  (dolist (projection '("q" "k"))
+  (dolist (projection '("q" "k" "v" "o" "gate" "up" "down"))
     (dolist (output-type '(f32 f16 bf16 q8_0))
       (let* ((adapter (expand-file-name (concat "mistral-" projection) root))
              (base (expand-file-name "base-mistral" root))
