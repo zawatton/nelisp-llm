@@ -26,7 +26,8 @@ and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
 every output byte. Seed: `104729`. `test/random-cli-options.py` chooses 1,000
 seeded values/aliases, asks the reference for each acceptance status, and
 compares that status with `nl-llm-args-parse` on both runtimes. Seed: `104743`;
-both runs had zero mismatches.
+both runs had zero mismatches. Run it with `python3 test/random-cli-options.py
+--runner /path/to/emacs` or the corresponding NeLisp executable.
 
 The option lookup comparison uses a hash table and runs in O(options) time. On
 this 351-spelling CLI table, the Emacs checks took under 0.2 seconds; the 1,000
