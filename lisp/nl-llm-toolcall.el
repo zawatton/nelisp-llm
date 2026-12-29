@@ -400,8 +400,9 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq at (+ section-end (length "</toolcalls>"))))))
     (list (nreverse calls) (nreverse spans))))
 
-(defun nl-llm-toolcall--minimax-value (text)
-  "Convert MiniMax M3 XML scalar TEXT to the corresponding JSON value."
+(defun nl-llm-toolcall--minimax-value (text ns)
+  "Convert MiniMax M3 XML TEXT to a scalar, object, or repeated-item array."
+  (ignore ns)
   (let ((value (string-trim text)))
     (cond ((string-empty-p value) "")
           ((member value '("true" "false" "null"))
@@ -432,7 +433,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                         (progn
                           (setq args (append args (list (intern (concat ":" key))
                                                         (nl-llm-toolcall--minimax-value
-                                                         (substring text value-start close)))))
+                                                         (substring text value-start close) ns))))
                           (setq arg-cursor (+ close (length ns) (length key) 3)))
                       (setq arg-cursor invoke-end))))
                 (push (nl-llm-toolcall--call nil name args) calls)
