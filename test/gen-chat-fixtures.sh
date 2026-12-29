@@ -59,7 +59,7 @@ mkdir -p test/fixtures
   --json test/chat-tools.json \
   --output test/fixtures/chat-tools.expected test/chat-tools.jinja \
   >/dev/null 2>&1
-for case in default join for-else-empty for-else-values for-filter; do
+for case in default join for-else-empty for-else-values for-filter for-unpack; do
   "$REF/build/bin/test-chat-template" --no-common \
     --json "test/chat-$case.json" \
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \

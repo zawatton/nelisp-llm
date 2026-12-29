@@ -410,11 +410,15 @@
            ((equal tag "for")
             (let* ((header (cdr token))
                    (matched (string-match
-                             "\\`for[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
+                             "\\`for[[:space:]]+\\(.+\\)[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
                              header)))
               (unless matched (error "Invalid Jinja for statement: %s" header))
-              (let* ((name (match-string 1 header))
-                     (expression (match-string 2 header))
+              (let* ((target-source (match-string 1 header))
+                     (source-expression (match-string 2 header))
+                     (targets (mapcar #'string-trim
+                                      (split-string target-source "," t)))
+                     (name (if (= (length targets) 1) (car targets) targets))
+                     (expression source-expression)
                      (filter-position
                       (nl-llm-jinja--find-operator expression '(" if ")))
                      (filter-expression
@@ -431,6 +435,11 @@
                      (body (car body-result))
                      (else-body nil)
                      (end-result body-result))
+                (unless (cl-every (lambda (target)
+                                    (string-match-p
+                                     "\\`[[:alpha:]_][[:alnum:]_]*\\'" target))
+                                  targets)
+                  (error "Invalid Jinja for target: %s" target-source))
                 (when (equal (nth 2 body-result) "else")
                   (setq end-result
                         (nl-llm-jinja--parse-sequence
@@ -1649,6 +1658,23 @@
         ((and (stringp left) (stringp right)) (string< left right))
         (t (error "Jinja object dictsort values are not comparable"))))
 
+(defun nl-llm-jinja--bind-loop-target (vars target item)
+  "Bind loop TARGET to ITEM in VARS, unpacking multiple names."
+  (if (stringp target)
+      (nl-llm-jinja--bind vars target item)
+    (let ((values (cond ((vectorp item) (append item nil))
+                        ((listp item) item)
+                        (t (error "Jinja loop target requires an iterable item"))))
+          (result vars))
+      (cl-loop for name in target
+               for index from 0
+               do (setq result
+                        (nl-llm-jinja--bind
+                         result name (if (< index (length values))
+                                         (nth index values)
+                                       nl-llm-jinja--missing))))
+      result)))
+
 (defun nl-llm-jinja--render-nodes (nodes vars)
   "Render compiled NODES in VARS."
   (mapconcat
@@ -1699,7 +1725,7 @@
                (sequence
                 (if filter-expression
                     (cl-loop for item in source-sequence
-                             for local = (nl-llm-jinja--bind vars (nth 1 node) item)
+                             for local = (nl-llm-jinja--bind-loop-target vars (nth 1 node) item)
                              when (nl-llm-jinja--truthy-p
                                    (nl-llm-jinja--eval filter-expression local))
                              collect item)
@@ -1726,7 +1752,7 @@
                                 ("nextitem" . ,(if (= index (1- length))
                                                    nl-llm-jinja--missing
                                                  (nth (1+ index) sequence)))) )
-                             (local (nl-llm-jinja--bind vars (nth 1 node) item)))
+                             (local (nl-llm-jinja--bind-loop-target vars (nth 1 node) item)))
                         (nl-llm-jinja--render-nodes
                          (nth 3 node) (nl-llm-jinja--bind local "loop" loop-info))))
                "")))))
