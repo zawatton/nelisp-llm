@@ -82,10 +82,10 @@
    (:names ("-ncffn" "--n-cpu-ffn") :negated () :parameter :n_cpu_ffn :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "-ncffn, --n-cpu-ffn N" :value-hint "N" :numeric-kind "int" :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_N_CPU_FFN" :default-text nil :value-range nil :value-min 0 :value-limit nil :value-forbidden () :allowed-values () :description "keep the dense FFN weights of the first N layers in the CPU\n(dense models; for MoE expert weights use --n-cpu-moe)\n(env: LLAMA_ARG_N_CPU_FFN)")
    (:names ("-ngl" "--gpu-layers" "--n-gpu-layers") :negated () :parameter :n_gpu_layers :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-ngl,  --gpu-layers, --n-gpu-layers N" :value-hint "N" :numeric-kind "int" :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_N_GPU_LAYERS" :default-text "auto" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "max. number of layers to store in VRAM, either an exact number,\n'auto', or 'all' (default: auto)\n(env: LLAMA_ARG_N_GPU_LAYERS)")
    (:names ("-sm" "--split-mode") :negated () :parameter :split_mode :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-sm,   --split-mode {none,layer,row,tensor}" :value-hint "{none layer row tensor}" :numeric-kind nil :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_SPLIT_MODE" :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("none" "layer" "row" "tensor") :description "\nhow to split the model across multiple GPUs, one of:\n- none: use one GPU only\n- layer (default): split layers and KV across GPUs (pipelined)\n- row: split weight across GPUs by rows (parallelized)\n- tensor: split weights and KV across GPUs (parallelized,\nEXPERIMENTAL)\n(env: LLAMA_ARG_SPLIT_MODE)")
-   (:names ("-ts" "--tensor-split") :negated () :parameter :tensor_split :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-ts,   --tensor-split N0,N1,N2,..." :value-hint "N0 N1 N2 ..." :numeric-kind nil :validator "float-list" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_TENSOR_SPLIT" :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "fraction of the model to offload to each GPU, comma-separated list of\nproportions, e.g. 3,1\n(env: LLAMA_ARG_TENSOR_SPLIT)")
+   (:names ("-ts" "--tensor-split") :negated () :parameter :tensor_split :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-ts,   --tensor-split N0,N1,N2,..." :value-hint "N0 N1 N2 ..." :numeric-kind nil :validator "float-list" :value-transform "tensor-split" :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_TENSOR_SPLIT" :default-text nil :value-range nil :value-min nil :value-limit 16 :value-forbidden () :allowed-values () :description "fraction of the model to offload to each GPU, comma-separated list of\nproportions, e.g. 3,1\n(env: LLAMA_ARG_TENSOR_SPLIT)")
    (:names ("-mg" "--main-gpu") :negated () :parameter :main_gpu :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-mg,   --main-gpu INDEX" :value-hint "INDEX" :numeric-kind "int" :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_MAIN_GPU" :default-text "0" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "the GPU to use for the model (with split-mode = none), or for\nintermediate results and KV (with split-mode = row) (default: 0)\n(env: LLAMA_ARG_MAIN_GPU)")
    (:names ("-fit" "--fit") :negated () :parameter :fit_params :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "-fit,  --fit [on|off]" :value-hint "[on|off]" :numeric-kind nil :validator "truthy-boolean" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_FIT" :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("on" "off" "enabled" "disabled" "true" "false" "1" "0") :description "whether to adjust unset arguments to fit in device memory ('on' or\n'off', default: 'on')\n(env: LLAMA_ARG_FIT)")
-   (:names ("-fitt" "--fit-target") :negated () :parameter :fit_target :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-fitt, --fit-target MiB0,MiB1,MiB2,..." :value-hint "MiB0 MiB1 MiB2 ..." :numeric-kind nil :validator "unsigned-list" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_FIT_TARGET" :default-text nil :value-range nil :value-min nil :value-limit 16 :value-forbidden () :allowed-values () :description "\ntarget margin per device for --fit, comma-separated list of values,\nsingle value is broadcast across all devices, default: 1024\n(env: LLAMA_ARG_FIT_TARGET)")
+   (:names ("-fitt" "--fit-target") :negated () :parameter :fit_params_target :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-fitt, --fit-target MiB0,MiB1,MiB2,..." :value-hint "MiB0 MiB1 MiB2 ..." :numeric-kind nil :validator "unsigned-list" :value-transform "fit-target" :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_FIT_TARGET" :default-text nil :value-range nil :value-min nil :value-limit 16 :value-forbidden () :allowed-values () :description "\ntarget margin per device for --fit, comma-separated list of values,\nsingle value is broadcast across all devices, default: 1024\n(env: LLAMA_ARG_FIT_TARGET)")
    (:names ("-fitc" "--fit-ctx") :negated () :parameter :fit_params_min_ctx :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-fitc, --fit-ctx N" :value-hint "N" :numeric-kind "int" :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_FIT_CTX" :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "minimum ctx size that can be set by --fit option, default: 4096\n(env: LLAMA_ARG_FIT_CTX)")
    (:names ("--check-tensors") :negated () :parameter :check_tensors :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--check-tensors" :value-hint nil :numeric-kind nil :validator nil :value-transform nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text "false" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "check model tensor data for invalid values (default: false)")
    (:names ("--override-kv") :negated () :parameter :override_kv :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--override-kv KEY=TYPE:VALUE,..." :value-hint "KEY=TYPE:VALUE ..." :numeric-kind nil :validator "kv-override" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "advanced option to override model metadata by key. to specify multiple\noverrides, either use comma-separated values.\ntypes: int, float, bool, str. example: --override-kv\ntokenizer.ggml.add_bos_token=bool:false,tokenizer.ggml.add_eos_token=bool:false")
@@ -384,6 +384,24 @@
     (if (equal text "none") '(nil)
       (append (nl-llm-args--csv-fields text) '(nil))))
    ((equal kind "mmproj-device") (not (equal text "none")))
+   ((member kind '("tensor-split" "fit-target"))
+    (let ((fields (split-string text "[,/]+" t)) values)
+      (when (or (string-empty-p text) (string-match-p "\\`[,/]" text)
+                (> (length fields) 16))
+        (user-error "Invalid per-device values for %s: %s" label text))
+      (dolist (field fields)
+        (let* ((row (if (equal kind "tensor-split")
+                        '(:numeric-kind "float" :value-hint "F")
+                      '(:numeric-kind "unsigned")))
+               (number (nl-llm-args--number-value row field label)))
+          (push (if (equal kind "tensor-split") (float number)
+                  (mod (* number 1048576) 18446744073709551616)) values)))
+      (setq values (nreverse values))
+      (if (equal kind "tensor-split")
+          (append values (make-list (- 16 (length values)) 0.0))
+        (if (= (length values) 1)
+            (make-list 16 (car values))
+          (append values (make-list (- 16 (length values)) 1073741824))))))
    (t (mapcar
    (lambda (item)
      (cond
@@ -446,9 +464,11 @@
                                    (nl-llm-args--csv-fields value)))))
       (user-error "Invalid KV override for %s: %s" label value))
     (when (equal validator "unsigned-list")
-      (let ((items (split-string value "[,/]+" nil))
+      (let ((items (split-string value "[,/]+" t))
             (limit (plist-get row :value-limit)))
-        (unless (and items (<= (length items) limit)
+        (unless (and (not (string-empty-p value))
+                     (not (string-match-p "\\`[,/]" value))
+                     items (<= (length items) limit)
                      (cl-every
                       (lambda (item)
                         (condition-case nil
@@ -490,8 +510,10 @@
                                    (split-string value "," nil)))))
       (user-error "Invalid numeric list for %s: %s" label value))
     (when (and (equal validator "float-list")
-               (not (cl-every #'nl-llm-args--stof-valid-p
-                              (split-string value "[,/]+" nil))))
+               (not (and (not (string-empty-p value))
+                         (not (string-match-p "\\`[,/]" value))
+                         (let ((items (split-string value "[,/]+" t)))
+                           (and items (cl-every #'nl-llm-args--stof-valid-p items))))))
       (user-error "Invalid float list for %s: %s" label value))
     (when (and (equal validator "scaled-csv")
                (not (cl-every
@@ -526,7 +548,8 @@
        ((member (plist-get row :value-transform)
                 '("scaled-lora" "scaled-control-vector"
                   "lora-list" "control-vector-list"
-                  "device-list" "mmproj-device"))
+                  "device-list" "mmproj-device"
+                  "tensor-split" "fit-target"))
         (nl-llm-args--handler-values
          validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")

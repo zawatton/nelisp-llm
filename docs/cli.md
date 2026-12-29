@@ -98,6 +98,13 @@ names and a trailing `nil` for the null backend handle; `none` maps to `(nil)`.
 `--mmproj-device` maps to its `mmproj_use_gpu` boolean, with `none` false, and
 rejects multiple devices as the source handler does. Backend pointers cannot
 be represented by plain Lisp values; the parser preserves their names.
+`--tensor-split` now returns the 16 binary32 proportions from b13726, padded
+with zeros, and `--fit-target` returns the 16 byte margins, including its
+single-value broadcast and untouched 1 GiB defaults. Their field limit comes
+from `llama_max_devices()` in the pinned source. The C++ handler oracle in
+`test/random-cli-per-device.py` covers numeric prefixes, comma and slash
+separators, empty fields, boundary counts, overflow, broadcast, and padding.
+Five seeds with 1,000 cases each matched on Emacs and NeLisp.
 Priority ranges are read from their handlers and the `ggml_sched_priority`
 enum in `ggml.h`: `--prio` accepts `-1..3`, while the batch and draft forms
 accept `0..3`. Single-sided nonnegative checks are generated from handlers

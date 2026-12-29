@@ -21,6 +21,7 @@ PARAMETER_OVERRIDES = {
     "--predict": "n_predict",
     "--batch-size": "n_batch",
     "--ubatch-size": "n_ubatch",
+    "--fit-target": "fit_params_target",
     "--kv-offload": "no_kv_offload",
     "--no-host": "no_host",
     "--help": "help",
@@ -215,6 +216,21 @@ def reference_max_devices():
     return int(match.group(1))
 
 
+def reference_fit_target_default():
+    """Read the default per-device margin from common_params in b13726."""
+    source = (Path(os.environ["LLAMA_REF"]) / "common/common.h").read_text(
+        encoding="utf-8")
+    match = re.search(
+        r"fit_params_target\s*=\s*std::vector<size_t>\(\s*llama_max_devices\(\)\s*,\s*([0-9\s*]+)\s*\)",
+        source)
+    if not match:
+        raise SystemExit("could not read fit_params_target default from b13726")
+    result = 1
+    for factor in re.findall(r"\d+", match.group(1)):
+        result *= int(factor)
+    return result
+
+
 def reference_value_transforms():
     """Read handler transformations that replace an input with file content."""
     source = COMMON_ARG_SOURCE.read_text(encoding="utf-8")
@@ -238,6 +254,12 @@ def reference_value_transforms():
         elif "params.mmproj_device  = devices.front()" in block:
             for name in names:
                 result[name] = "mmproj-device"
+        elif "params.tensor_split[i] = std::stof(split_arg[i])" in block:
+            for name in names:
+                result[name] = "tensor-split"
+        elif "params.fit_params_target[i] = std::stoull(split_arg[i])" in block:
+            for name in names:
+                result[name] = "fit-target"
         elif re.search(r"params\.lora_adapters\.push_back\(\{\s*parts\[0\],\s*std::stof\(parts\[1\]\)", block):
             for name in names:
                 result[name] = "scaled-lora"
@@ -610,7 +632,8 @@ def main():
         programs = [program for program, supported in program_sets.items()
                     if any(name in supported for name in names)]
         programs_lisp = "(" + " ".join(lisp_string(program) for program in programs) + ")"
-        value_limit = max_devices if validator == "unsigned-list" else "nil"
+        value_limit = (max_devices if validator == "unsigned-list" or
+                       value_transform == "tensor-split" else "nil")
         rows.append(
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
@@ -810,6 +833,24 @@ def main():
     (if (equal text "none") '(nil)
       (append (nl-llm-args--csv-fields text) '(nil))))
    ((equal kind "mmproj-device") (not (equal text "none")))
+   ((member kind '("tensor-split" "fit-target"))
+    (let ((fields (split-string text "[,/]+" t)) values)
+      (when (or (string-empty-p text) (string-match-p "\\`[,/]" text)
+                (> (length fields) __MAX_DEVICES__))
+        (user-error "Invalid per-device values for %s: %s" label text))
+      (dolist (field fields)
+        (let* ((row (if (equal kind "tensor-split")
+                        '(:numeric-kind "float" :value-hint "F")
+                      '(:numeric-kind "unsigned")))
+               (number (nl-llm-args--number-value row field label)))
+          (push (if (equal kind "tensor-split") (float number)
+                  (mod (* number 1048576) 18446744073709551616)) values)))
+      (setq values (nreverse values))
+      (if (equal kind "tensor-split")
+          (append values (make-list (- __MAX_DEVICES__ (length values)) 0.0))
+        (if (= (length values) 1)
+            (make-list __MAX_DEVICES__ (car values))
+          (append values (make-list (- __MAX_DEVICES__ (length values)) __FIT_TARGET_DEFAULT__))))))
    (t (mapcar
    (lambda (item)
      (cond
@@ -872,9 +913,11 @@ def main():
                                    (nl-llm-args--csv-fields value)))))
       (user-error "Invalid KV override for %s: %s" label value))
     (when (equal validator "unsigned-list")
-      (let ((items (split-string value "[,/]+" nil))
+      (let ((items (split-string value "[,/]+" t))
             (limit (plist-get row :value-limit)))
-        (unless (and items (<= (length items) limit)
+        (unless (and (not (string-empty-p value))
+                     (not (string-match-p "\\`[,/]" value))
+                     items (<= (length items) limit)
                      (cl-every
                       (lambda (item)
                         (condition-case nil
@@ -916,8 +959,10 @@ def main():
                                    (split-string value "," nil)))))
       (user-error "Invalid numeric list for %s: %s" label value))
     (when (and (equal validator "float-list")
-               (not (cl-every #'nl-llm-args--stof-valid-p
-                              (split-string value "[,/]+" nil))))
+               (not (and (not (string-empty-p value))
+                         (not (string-match-p "\\`[,/]" value))
+                         (let ((items (split-string value "[,/]+" t)))
+                           (and items (cl-every #'nl-llm-args--stof-valid-p items))))))
       (user-error "Invalid float list for %s: %s" label value))
     (when (and (equal validator "scaled-csv")
                (not (cl-every
@@ -952,7 +997,8 @@ def main():
        ((member (plist-get row :value-transform)
                 '("scaled-lora" "scaled-control-vector"
                   "lora-list" "control-vector-list"
-                  "device-list" "mmproj-device"))
+                  "device-list" "mmproj-device"
+                  "tensor-split" "fit-target"))
         (nl-llm-args--handler-values
          validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")
@@ -965,6 +1011,11 @@ def main():
               content))))
        (t validated)))))
 '''.splitlines()
+    fit_target_default = reference_fit_target_default()
+    value_check_source = [
+        line.replace("__MAX_DEVICES__", str(max_devices)).replace(
+            "__FIT_TARGET_DEFAULT__", str(fit_target_default))
+        for line in value_check_source]
     environment_source = [
         "(defun nl-llm-args--environment-value (row value)",
         '  "Convert VALUE read from ROW\'s reference environment variable."',
