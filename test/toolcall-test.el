@@ -2456,6 +2456,36 @@
         (nl-llm-toolcall-test-check
          (format "reference randomized PEG cases seed %s (%d cases)" (or seed "missing") count)
          (and (= count 3008) (= mismatches 0))))
+      (let ((path (expand-file-name "llama-b13726-peg-token-not-random.tsv" fixture-dir))
+            (count 0) (mismatches 0) seed)
+        (when (file-readable-p path)
+          (with-temp-buffer
+            (insert-file-contents path)
+            (goto-char (point-min))
+            (when (looking-at "# seeds=\\([^ ]+\\)") (setq seed (match-string 1)))
+            (forward-line 1)
+            (while (not (eobp))
+              (let ((fields (split-string (buffer-substring-no-properties
+                                           (line-beginning-position) (line-end-position)) "\t")))
+                (when (= (length fields) 6)
+                  (let* ((input (decode-coding-string (nl-llm-toolcall-test-unhex
+                                                       (nth 1 fields)) 'utf-8))
+                         (token-ids (mapcar #'string-to-number
+                                            (split-string (nth 2 fields) "," t)))
+                         (excluded (mapcar #'string-to-number
+                                           (split-string (nth 3 fields) "," t)))
+                         (partial (equal (car fields) "1"))
+                         (actual (nl-llm-peg-parse (nl-llm-peg-token-not excluded)
+                                                   input partial 0 (vconcat token-ids))))
+                    (setq count (1+ count))
+                    (unless (and (equal (symbol-name (plist-get actual :status))
+                                        (nth 4 fields))
+                                 (= (plist-get actual :end) (string-to-number (nth 5 fields))))
+                      (setq mismatches (1+ mismatches))))))
+              (forward-line 1))))
+        (nl-llm-toolcall-test-check
+         (format "reference token-not differential seeds %s (%d cases)" (or seed "missing") count)
+         (and (= count 1600) (= mismatches 0))))
       (let ((path (expand-file-name "llama-b13726-peg-json.tsv" fixture-dir))
             (count 0) (mismatches 0))
         (when (file-readable-p path)

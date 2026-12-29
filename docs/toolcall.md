@@ -192,7 +192,10 @@ prefixes, truncated containers, extra punctuation, byte mutations, and nested
 prefixes. The 1,024-case run matches status, end offset, top-level result count,
 and recursive reachable AST node count. On parse failure the reference arena
 may retain unreachable nodes; the fixture counts nodes reachable through the
-public parse result, which is the data returned by this Lisp API.
+public parse result, which is the data returned by this Lisp API. Token-ID
+negation has a separate differential fixture: 1,600 b13726 cases over 16 seeds
+vary token boundaries, exclusion sets, empty input, and partial mode, and match
+both status and consumed end offset.
 GigaChat v3 uses its exact message-separator function-call header and supports one declared JSON call. Python-style argument quote normalization is ported as a stateful character
 scan. Its seven source test cases plus 1,024 deterministic randomized inputs
 across eight quote and escape shapes match the b13726 test helper byte for byte.
@@ -212,7 +215,7 @@ scan the vocabulary. It does not measure family grammar construction or a
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 204 checks.
+check fails against stale bytecode. The source run then passes all 205 checks.
 
 ## Hooks wanted
 
