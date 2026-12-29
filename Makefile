@@ -27,7 +27,17 @@ compile-all:
 
 lisp-elc: $(LLM_ELC)
 
-.PHONY: test compile compile-all lisp-elc qwen-token-table distill-soft test-teacher-cache test-teacher-logprobs test-token-table test-student-soft test-distill-soft clean train train-modern train-modern-full gpu-test gpu-train-test gpu-ag-test gpu-block-test gpu-moe-test gpu-stack-test gpu-window-test gpu-gather-test gpu-adam-test gpu-tie-test gpu-sched-test agent-evolve-gpu-test bench-gpu bench-gpu-train bench-ondevice train-stacked-gpu train-corpus-gpu generate-gpu train-full-gpu checkpoint-gpu train-big-gpu stream-decode spec-decode bitnet-model bench-dp4a spec-chain integrated-decode bench-longctx agent-demo agent-model-demo agent-improve-demo agent-code-demo agent-sandbox-demo agent-tasks-demo agent-gpu-finetune-demo agent-ondevice-demo
+.PHONY: test compile compile-all lisp-elc qwen-token-table distill-soft test-teacher-cache test-teacher-logprobs test-token-table test-student-soft test-distill-soft clean train train-modern train-modern-full gpu-test gpu-train-test gpu-ag-test gpu-block-test gpu-moe-test gpu-stack-test gpu-window-test gpu-gather-test gpu-adam-test gpu-tie-test gpu-sched-test agent-evolve-gpu-test bench-gpu bench-gpu-train bench-ondevice train-stacked-gpu train-corpus-gpu generate-gpu train-full-gpu checkpoint-gpu train-big-gpu stream-decode spec-decode bitnet-model bench-dp4a spec-chain integrated-decode bench-longctx agent-demo agent-model-demo agent-improve-demo agent-code-demo agent-sandbox-demo agent-tasks-demo agent-gpu-finetune-demo agent-ondevice-demo test-grammar test-grammar-nelisp
+
+test-grammar:
+	$(EMACS) -Q --batch -L lisp -l test/grammar-test.el
+	$(EMACS) -Q --batch -L lisp -l test/grammar-files-test.el
+	$(EMACS) -Q --batch -L lisp -l test/schema-test.el
+
+test-grammar-nelisp:
+	$(NELISP) --batch -Q -L ../nelisp/src -L ../nelisp/lisp -L ../nelisp/packages/emacs-lib-core/src -L lisp -l test/grammar-test.el
+	$(NELISP) --batch -Q -L ../nelisp/src -L ../nelisp/lisp -L ../nelisp/packages/emacs-lib-core/src -L lisp -l test/grammar-files-test.el
+	$(NELISP) --batch -Q -L ../nelisp/src -L ../nelisp/lisp -L ../nelisp/packages/emacs-lib-core/src -L lisp -l test/schema-test.el
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the
 # .el is newer and only warns about it.  A test run after an edit but before a

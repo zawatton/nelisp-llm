@@ -21,11 +21,12 @@ and multibyte byte offsets, anchored and unanchored patterns, token ID
 acceptance, and partial UTF-8 pieces; the Emacs and NeLisp tests compare
 against those generated rows.
 
-The 150,000-piece mask benchmark ran 30 iterations on each runtime. Results
-in milliseconds per token:
+The original repeated-a/b mask benchmark ran 30 iterations on each runtime.
+The newer varied-piece JSON object-key benchmark uses 150,000 distinct strings
+and 3 iterations. Its Emacs result was 172.416 ms per token:
 
 ```json
-{"pieces":150000,"iterations":30,"milliseconds_per_token":{"emacs":261.416,"nelisp":278.549}}
+{"scenario":"json-object-key","pieces":150000,"varied":true,"iterations":3,"milliseconds_per_token":172.416}
 ```
 
 The schema converter matches all 80 cases in the b13726 schema test file,
@@ -35,6 +36,24 @@ inputs and stores exact output (or expected error); it passes strictly through
 The eight `.gbnf` files shipped by llama.cpp b13726 are captured by
 `test/gen-grammar-files-fixture.py` and pass `test/grammar-files-test.el` on
 both runtimes.
+
+The expanded random comparison is still open. A 10-round diagnostic run with
+seed 1 matched all 40 grammar rows and differed on 6 of 10 schema rows. The
+first schema mismatch is an array whose item is an object with nested
+properties; the current converter emits the generic `value` item production
+instead of visiting that object. Earlier coordinator results also identify
+type unions, const inside unions, general object-property schemas, tuple item
+schemas, and local references. A requested 20-seed, 1,500-round run was
+interrupted after more than six minutes without producing its buffered summary,
+so it is not reported as complete.
+
+The b13726 reference accepted a 1 MiB candidate against `root ::= "a"+` and
+reported parse/accept/done as `1/1/1`. It also converted a schema with a 1 MiB
+const string successfully. These are reference observations; matching Lisp
+runtime results for those input sizes have not yet been established.
+
+`make test-grammar` and `make test-grammar-nelisp` run the grammar parser,
+shipped grammar-file, and schema fixture suites on their respective runtimes.
 
 ## Token and lazy behavior
 

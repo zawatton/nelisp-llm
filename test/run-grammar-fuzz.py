@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Run generated grammar/schema rows against b13726 and a Lisp runtime."""
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(command, *, cwd, input_text=None, env=None):
+    result = subprocess.run(command, cwd=cwd, input=input_text, text=True,
+                            capture_output=True, check=True, env=env)
+    return result.stdout.splitlines()
+
+
+def compare(label, expected, actual, inputs):
+    differences = 0
+    first = None
+    if len(expected) != len(actual):
+        return abs(len(expected) - len(actual)) + min(len(expected), len(actual)), (
+            min(len(expected), len(actual)), "row count", len(expected), len(actual))
+    for index, (left, right) in enumerate(zip(expected, actual)):
+        if left != right:
+            differences += 1
+            if first is None:
+                first = (index, inputs[index][:96], left[:100], right[:100])
+    if first:
+        print(f"  {label}: {differences} differences; first={first}")
+    return differences, first
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reference-dir", required=True,
+                        help="directory containing b13726 grammar-reference and schema-reference")
+    parser.add_argument("--rounds", type=int, default=1500)
+    parser.add_argument("--seeds", type=int, default=20)
+    parser.add_argument("--first-seed", type=int, default=1)
+    parser.add_argument("--runtime", choices=("emacs", "nelisp"), default="emacs")
+    parser.add_argument("--nelisp", default=os.environ.get("NELISP", "../nelisp/target/nelisp"))
+    parser.add_argument("--nelisp-root", default=os.environ.get("NELISP_ROOT"))
+    args = parser.parse_args()
+    ref_dir = Path(args.reference_dir).resolve()
+    references = {mode: str(ref_dir / (mode + "-reference"))
+                  for mode in ("grammar", "schema")}
+    for path in references.values():
+        if not Path(path).is_file():
+            parser.error(f"missing reference program: {path}")
+
+    if args.runtime == "emacs":
+        runtime = [os.environ.get("EMACS", "emacs"), "-Q", "--batch",
+                   "-L", str(ROOT / "lisp"), "-l", str(ROOT / "test/fuzz-runtime.el")]
+        root_args = []
+    else:
+        runtime_bin = str(Path(args.nelisp).resolve())
+        nelisp_root = Path(args.nelisp_root).resolve() if args.nelisp_root else Path(runtime_bin).parent.parent
+        runtime = [runtime_bin, "--batch", "-Q", "-L", str(nelisp_root / "src"),
+                   "-L", str(nelisp_root / "lisp"), "-L",
+                   str(nelisp_root / "packages/emacs-lib-core/src"),
+                   "-L", str(ROOT / "lisp"), "-l", str(ROOT / "test/fuzz-runtime.el")]
+        root_args = []
+
+    totals = {"grammar": 0, "schema": 0}
+    for seed in range(args.first_seed, args.first_seed + args.seeds):
+        with tempfile.TemporaryDirectory(prefix=f"llm-grammar-fuzz-{seed}-") as directory:
+            work = Path(directory)
+            subprocess.run([sys.executable, str(ROOT / "test/fuzz-grammar.py"),
+                            str(seed), str(args.rounds)], cwd=work, check=True)
+            for mode, filename in (("grammar", "g.in"), ("schema", "s.in")):
+                source = work / filename
+                source_text = source.read_text(encoding="ascii")
+                inputs = source_text.splitlines()
+                expected = run([references[mode]], cwd=work, input_text=source_text)
+                env = os.environ.copy()
+                env["NELISP_FUZZ_MODE"] = mode
+                env["NELISP_FUZZ_INPUT"] = str(source)
+                actual = run(runtime + root_args, cwd=ROOT, env=env)
+                differences, first = compare(mode, expected, actual, inputs)
+                totals[mode] += differences
+                if differences and first and len(first) == 4:
+                    print(f"    seed={seed} row={first[0]} input={first[1]} ref={first[2]} lisp={first[3]}")
+        print(f"seed {seed}: grammar rows={args.rounds * 4}, schema rows={args.rounds}")
+    print(f"total differences: grammar={totals['grammar']} schema={totals['schema']}")
+    if totals["grammar"] or totals["schema"]:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
