@@ -24,7 +24,7 @@
                    "llama-prefix-space-null" "llama-prefix-space-zero" "llama-prefix-space-empty-array"
                    "llama-rope-aliases"
                    "mistral" "qwen2" "qwen2-pooling" "qwen2-pooling-null-path"
-                   "qwen3" "qwen3-embedding-config" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
+                   "qwen3" "qwen3-classifier-null" "qwen3-embedding-config" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
                    "gemma3-defaults" "gemma3-rope-default"
                    "gemma3-window-missing-pattern" "gemma3-window-pattern-one"
                    "qwen3-mrope" "qwen3-mrope-empty"))

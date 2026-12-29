@@ -1075,18 +1075,18 @@ config families with a SentencePiece tokenizer.model."
                                            (concat prefix "." (cdr item)) 4 value))))))
     (when (member family '("qwen2" "qwen3"))
       (let ((pooling (nl-llm-gguf-cli--hf-pooling-type directory))
-            (classifier-pooling (gethash "classifier_pooling" config))
-            (classifier-activation (gethash "classifier_activation" config)))
+            (classifier-pooling (gethash "classifier_pooling" config :missing))
+            (classifier-activation (gethash "classifier_activation" config :missing)))
         (when pooling
           (setq records
                 (nl-llm-gguf-cli--hf-add records (concat prefix ".pooling_type") 4 pooling)))
-        (when classifier-pooling
+        (when (not (memq classifier-pooling '(:missing :null)))
           (let ((enum (cdr (assoc classifier-pooling '(("mean" . 1) ("cls" . 2))))))
             (unless enum (error "gguf-hf: unsupported classifier_pooling: %s" classifier-pooling))
             (setq records
                   (nl-llm-gguf-cli--hf-add records
                                            (concat prefix ".classifier.pooling_type") 4 enum))))
-        (when classifier-activation
+        (when (not (memq classifier-activation '(:missing :null)))
           (unless (member classifier-activation '("gelu" "silu" "tanh"))
             (error "gguf-hf: unsupported classifier_activation: %s" classifier-activation))
           (setq records

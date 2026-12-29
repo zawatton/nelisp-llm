@@ -112,6 +112,18 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "qwen3-pooling-mode.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+qwen3_classifier_null = ROOT / "qwen3-classifier-null"
+qwen3_classifier_null.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (qwen3_classifier_null / filename).write_bytes((ROOT / "qwen3" / filename).read_bytes())
+qwen3_classifier_config = json.loads((ROOT / "qwen3" / "config.json").read_text())
+qwen3_classifier_config.update({"classifier_pooling": None, "classifier_activation": None})
+(qwen3_classifier_null / "config.json").write_text(json.dumps(qwen3_classifier_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(qwen3_classifier_null), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "qwen3-classifier-null.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 qwen2_pooling_missing = ROOT / "qwen2-pooling-missing-path"
 qwen2_pooling_missing.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json", "config.json"):
@@ -549,4 +561,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated forty-four reference metadata cases and seven reference verdicts")
+print("generated forty-five reference metadata cases and seven reference verdicts")
