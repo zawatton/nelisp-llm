@@ -1,5 +1,5 @@
-Warning: truncated output (original token count: 57930)
-Total output lines: 544
+Warning: truncated output (original token count: 57952)
+Total output lines: 546
 
 ;;; nl-llm-args.el --- llama.cpp command-line argument metadata  -*- lexical-binding: t; -*-
 ;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
@@ -28,7 +28,7 @@ Total output lines: 544
    (:names ("-h" "--help" "--usage") :negated () :parameter :help :syntax "-h,    --help, --usage" :value-hint nil :numeric-kind nil :validator nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text nil :value-range nil :allowed-values () :description "print usage and exit")
    (:names ("--version") :negated () :parameter :version :syntax "--version" :value-hint nil :numeric-kind nil :validator nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text nil :value-range nil :allowed-values () :description "show version and build info")
    (:names ("-cl" "--cache-list") :negated () :parameter :cache_list :syntax "-cl,   --cache-list" :value-hint nil :numeric-kind nil :validator nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text nil :value-range nil :allowed-values () :description "show list of models in cache")
-   (:names ("--completion-bash") :negated () :parameter :completion_bash :syntax "--completion-bash" :value-hint nil :numeric-kind nil :validator nil :positive-value t :takes-value nil :pr…7930 tokens truncated…a-cli" :environment "LLAMA_ARG_HF_REPO" :default-text "unused" :value-range nil :allowed-values () :description "\nHugging Face model repository; quant is optional, case-insensitive,\ndefault to Q4_K_M, or falls back to the first file in the repo if\nQ4_K_M doesn't exist.\nmmproj is also downloaded automatically if available. to disable, add\n--no-mmproj\nexample: ggml-org/GLM-4.7-Flash-GGUF:Q4_K_M\n(default: unused)\n(env: LLAMA_ARG_HF_REPO)")
+   (:names ("--completion-bash") :negated () :parameter :completion_bash :syntax "--completion-bash" :value-hint nil :numeric-kind nil :validator nil :positive-value t :takes-value nil :pr…7952 tokens truncated…alues () :description "\nHugging Face model repository; quant is optional, case-insensitive,\ndefault to Q4_K_M, or falls back to the first file in the repo if\nQ4_K_M doesn't exist.\nmmproj is also downloaded automatically if available. to disable, add\n--no-mmproj\nexample: ggml-org/GLM-4.7-Flash-GGUF:Q4_K_M\n(default: unused)\n(env: LLAMA_ARG_HF_REPO)")
    (:names ("-hff" "--hf-file") :negated () :parameter :hf_file :syntax "-hff,  --hf-file FILE" :value-hint "FILE" :numeric-kind nil :validator nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_HF_FILE" :default-text "unused" :value-range nil :allowed-values () :description "Hugging Face model file. If specified, it will override the quant in\n--hf-repo (default: unused)\n(env: LLAMA_ARG_HF_FILE)")
    (:names ("-hft" "--hf-token") :negated () :parameter :hf_token :syntax "-hft,  --hf-token TOKEN" :value-hint "TOKEN" :numeric-kind nil :validator nil :positive-value t :takes-value t :program "llama-cli" :environment "HF_TOKEN" :default-text "value from HF_TOKEN environment variable" :value-range nil :allowed-values () :description "Hugging Face access token (default: value from HF_TOKEN environment\nvariable)\n(env: HF_TOKEN)")
    (:names ("--log-disable") :negated () :parameter :log_disable :syntax "--log-disable" :value-hint nil :numeric-kind nil :validator nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text nil :value-range nil :allowed-values () :description "Log disable")
@@ -413,6 +413,8 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         (user-error "Float underflow for %s: %s" label value))
       (when (and range (or (< number (car range)) (> number (cdr range))))
         (user-error "Invalid value for %s: %s" label value))
+      (when (eq (plist-get row :parameter) :temp)
+        (setq number (max number 0.0)))
       number)))
 (defun nl-llm-args--cpu-range-endpoint (text)
   "Return a parsed CPU endpoint below 512, or nil like reference stoull."

@@ -217,6 +217,11 @@
                                         '("--moe-cache-cpu-share" "1.1"))
                                        nil)
                                    (user-error t)))))
+  (nl-llm-cli-test--check "temperature clamps at zero like reference"
+                          (= (plist-get
+                              (nl-llm-args-parse '("--temp" "-2.5"))
+                              :temp)
+                             0.0))
   (nl-llm-cli-test--check "float values round like std::stof"
                           (and (= (plist-get
                                    (nl-llm-args-parse

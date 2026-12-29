@@ -293,6 +293,8 @@ def main():
         (user-error "Float underflow for %s: %s" label value))
       (when (and range (or (< number (car range)) (> number (cdr range))))
         (user-error "Invalid value for %s: %s" label value))
+      (when (eq (plist-get row :parameter) :temp)
+        (setq number (max number 0.0)))
       number)))
 '''.splitlines()
     value_check_source = r'''(defun nl-llm-args--validate-value (row value label)
