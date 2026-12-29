@@ -108,6 +108,10 @@ CASES = [
      {"data": {"a": 1, "b": "ok"}}),
     ("parenthesized conditional expression", "{{ (item if enabled else fallback)|tojson }}",
      {"item": [1, 2], "enabled": True, "fallback": [3]}),
+    ("default keyword positional ordering",
+     "{{ none|default(boolean=true, 'fallback') }}|"
+     "{{ none|default(default='ignored') }}|"
+     "{{ none|default('fallback', x=true) }}", {}),
 ]
 
 
