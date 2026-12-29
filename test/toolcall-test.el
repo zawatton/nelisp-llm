@@ -1097,6 +1097,70 @@
             (and (equal content (plist-get final :content))
                  (equal reasoning (plist-get final :reasoning))
                  call (equal arguments (json-serialize (plist-get call :arguments))))))))
+    (let* ((tools (list (list :function (list :name "get_time" :parameters
+                                             (list :type "object" :properties
+                                                   (list :city (list :type "string"))
+                                                   :required '("city"))))))
+           (ling (nl-llm-toolcall-parser "<role>ASSISTANT</role><arg_key>"
+                                         (list :tools tools :reasoning-format 'deepseek)))
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-ling3.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (nl-llm-toolcall-test-unhex (nth 0 fields)))
+                 (actual (nl-llm-toolcall-parse ling input nil))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (expected-calls nil) (index 4))
+            (while (< index (length fields))
+              (push (cons (nth index fields)
+                          (json-parse-string (nth (1+ index) fields)
+                                             :object-type 'plist :array-type 'list))
+                    expected-calls)
+              (setq index (+ index 2)))
+            (setq expected-calls (nreverse expected-calls) count (1+ count))
+            (unless (and (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (= (length expected-calls) (length (plist-get actual :tool-calls)))
+                         (cl-loop for expected in expected-calls
+                                  for call in (plist-get actual :tool-calls)
+                                  always (and (equal (car expected) (plist-get call :name))
+                                              (equal (cdr expected) (plist-get call :arguments)))))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Ling 3 tagged calls and reasoning match b13726 (%d cases)" count)
+       (and (eq 'ling3 (nl-llm-toolcall-parser-format ling)) (= count 5) (= mismatches 0)
+            (member "</think>" (nl-llm-toolcall-trigger-words ling))
+            (string-match-p "<arg_key>" (nl-llm-toolcall-grammar ling))))
+      (let* ((stream "Think about it.\n</think>Checking.\n<tool_call>get_time\n<arg_key>city</arg_key>\n<arg_value>Paris</arg_value>\n</tool_call><|role_end|>")
+             (old (list :content "" :reasoning "" :tool-calls nil))
+             (content "") (reasoning "") (arguments "") (i 1))
+        (while (<= i (length stream))
+          (let* ((current (nl-llm-toolcall-parse ling (substring stream 0 i) (< i (length stream))))
+                 (delta (nl-llm-toolcall-delta old current))
+                 (calls (plist-get delta :tool-calls)))
+            (setq content (concat content (plist-get delta :content))
+                  reasoning (concat reasoning (plist-get delta :reasoning)))
+            (when calls (setq arguments (concat arguments (plist-get (car calls) :arguments))))
+            (setq old current i (1+ i))))
+        (let* ((final (nl-llm-toolcall-parse ling stream nil))
+               (call (car (plist-get final :tool-calls))))
+          (nl-llm-toolcall-test-check "Ling 3 every-prefix deltas match final"
+            (and (equal content (plist-get final :content))
+                 (equal reasoning (plist-get final :reasoning)) call
+                 (equal arguments (json-serialize (plist-get call :arguments)))))))
+      (let ((off (nl-llm-toolcall-parser "<role>ASSISTANT</role><arg_key>"
+                                         (list :tools tools :reasoning-format 'deepseek
+                                               :thinking-enabled nil))))
+        (let ((actual (nl-llm-toolcall-parse off "I need to check it.\n<tool_call>get_time\n<arg_key>city</arg_key>\n<arg_value>Paris</arg_value>\n</tool_call>" nil)))
+          (nl-llm-toolcall-test-check "Ling 3 disabled thinking leaves text in content"
+            (and (equal "I need to check it.\n" (plist-get actual :content))
+                 (equal "" (plist-get actual :reasoning))
+                 (= 1 (length (plist-get actual :tool-calls))))))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7

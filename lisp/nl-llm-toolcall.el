@@ -12,7 +12,7 @@
 (require 'nl-llm-peg)
 
 (cl-defstruct (nl-llm-toolcall-parser (:constructor nl-llm-toolcall--make-parser))
-  template format tools tool-choice parallel-tool-calls reasoning-format)
+  template format tools tool-choice parallel-tool-calls reasoning-format thinking-enabled)
 
 (defun nl-llm-toolcall-parser (template-text plist)
   "Build a tool-call parser for TEMPLATE-TEXT and configuration PLIST.
@@ -32,6 +32,8 @@ when omitted.  The returned parser is immutable and safe to reuse."
                           ((string-match-p "<|ifm|im_start|>" template-text) 'k2-horizon)
                           ((and (string-match-p "<|open|>" template-text)
                                 (string-match-p "<|end_of_msg|>" template-text)) 'kimi-k3)
+                          ((and (string-match-p "<role>ASSISTANT</role>" template-text)
+                                (string-match-p "<arg_key>" template-text)) 'ling3)
                           ((string-match-p "<|content_invoke_tool_json|>" template-text) 'inkling)
                           ((and (string-match-p "<|role_sep|>" template-text)
                                 (string-match-p "<|message_sep|>" template-text)
@@ -60,7 +62,9 @@ when omitted.  The returned parser is immutable and safe to reuse."
                                   :parallel-tool-calls
                                   (if (plist-member plist :parallel-tool-calls)
                                       (plist-get plist :parallel-tool-calls) t)
-                                  :reasoning-format (plist-get plist :reasoning-format))))
+                                  :reasoning-format (plist-get plist :reasoning-format)
+                                  :thinking-enabled (if (plist-member plist :thinking-enabled)
+                                                        (plist-get plist :thinking-enabled) t))))
 
 (defun nl-llm-toolcall--declared-name (tool)
   "Return TOOL's declared name from a normalized OpenAI-style tool value."
@@ -330,6 +334,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
         (unless (or name nested)
           (when (string-match "\\`\\([^<[:space:]{]+\\)\\(?:[[:space:]]+\\|[[:space:]]*\\)" body)
             (setq name (match-string 1 body) body (substring body (match-end 0)))))
+        (when (stringp name) (setq name (string-trim name)))
         (when close-match
           (cond
            (nested
@@ -608,6 +613,33 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                         (length text))))
           (setq content (substring text start end)))
       (unless (and think extract) (setq content text)))
+    (list content reasoning)))
+
+(defun nl-llm-toolcall--ling3-content (text without-tools calls extract thinking)
+  "Split Ling 3 TEXT after removing tools into content and reasoning."
+  (let* ((clean (replace-regexp-in-string (regexp-opt '("</think>" "<|role_end|>"))
+                                          "" without-tools t t))
+         (end (string-match (regexp-quote "</think>") text))
+         (call-at (and thinking (string-match (regexp-quote "<tool_call>") text)))
+         (reasoning "") (content clean))
+    (when (and extract thinking)
+      (cond
+       (end
+        (setq reasoning (substring text 0 end)
+              content (replace-regexp-in-string
+                       (regexp-opt '("</think>" "<|role_end|>")) ""
+                       (substring clean (min end (length clean))) t t)))
+       (call-at
+        (setq reasoning (substring text 0 call-at)
+              content (if calls
+                          (let* ((close (string-match (regexp-quote "</tool_call>") text call-at))
+                                 (tail (if close (substring text (+ close (length "</tool_call>"))) ""))
+                                 (tail-spans (cadr (nl-llm-toolcall--scan-tagged tail nil))))
+                            (replace-regexp-in-string
+                             (regexp-opt '("</think>" "<|role_end|>")) ""
+                             (nl-llm-toolcall--remove-spans tail tail-spans) t t))
+                        "")))
+       (t (setq reasoning clean content ""))))
     (list content reasoning)))
 
 (defun nl-llm-toolcall--tagged-arguments (body)
@@ -1020,6 +1052,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('apertus "<|tools_prefix|>")
                       ('inkling "<|content_invoke_tool_json|>")
                       ('k2-horizon "<ifm|tool_calls>")
+                      ('ling3 "<tool_call>")
                       ('harmony (concat "<|assistant[^|]*to=[^|]*\\|"
                                         "<|start|>assistant[^<]*to=functions\\.[^<]*\\|"
                                         "<|channel|>[^<]*to=functions\\.[^<]*\\|"
@@ -1120,6 +1153,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       "<|tool_call_end|>" "<|tool_calls_section_begin|>"
                       "<|tool_call_begin|>" "<|tool_call_argument_begin|>"
                       "<|open|>" "<|close|>" "<|sep|>" "<|end_of_msg|>"
+                      "<|role_end|>"
                       "<|START_TEXT|>" "<|END_TEXT|>"))))
       (dolist (trigger triggers)
         (let ((n (min (length trigger) (length text))) found)
@@ -1260,7 +1294,7 @@ markers remain in content until their call can be parsed."
                                  (concat "\n" raw)
                                (string-trim-left raw)))
                    raw)))
-         (scanned (cond ((memq format '(tagged qwen3 qwen3-coder))
+         (scanned (cond ((memq format '(tagged qwen3 qwen3-coder ling3))
                         (nl-llm-toolcall--scan-tagged text partial))
                         ((eq format 'dsml)
                          (nl-llm-toolcall--scan-dsml text partial))
@@ -1331,6 +1365,17 @@ markers remain in content until their call can be parsed."
             pairs))
          (calls (mapcar #'car call-spans))
          (raw-spans (mapcar #'cdr call-spans))
+         (raw-spans (if (eq format 'ling3)
+                        (cl-loop for span in raw-spans
+                                 for next in (append (cdr raw-spans) '(nil))
+                                 collect (if next
+                                             (let ((end (cdr span)))
+                                               (while (and (< end (car next))
+                                                           (memq (aref text end) '(?\s ?\t ?\r ?\n)))
+                                                 (setq end (1+ end)))
+                                               (cons (car span) end))
+                                           span))
+                      raw-spans))
          (pending (and partial (not (memq tool-choice '(:none none)))
                        (nl-llm-toolcall--pending-start text format)))
          (spans (if pending
@@ -1368,10 +1413,16 @@ markers remain in content until their call can be parsed."
                             (nl-llm-toolcall--kimi-k3-content
                              without-tools partial
                              (not (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)))))
+         (ling3-content (and (eq format 'ling3)
+                             (nl-llm-toolcall--ling3-content
+                              text without-tools calls
+                              (not (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none))
+                              (nl-llm-toolcall-parser-thinking-enabled parser))))
          (reason (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
                      (list without-tools "")
                    (nl-llm-toolcall--reasoning without-tools)))
          (reason (if kimi-content kimi-content reason))
+         (reason (if ling3-content ling3-content reason))
          (reason (if (and (eq format 'inkling)
                           (not (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)))
                      (list (replace-regexp-in-string
@@ -1400,6 +1451,7 @@ markers remain in content until their call can be parsed."
     ('k2-horizon '("<ifm|tool_calls>" "<ifm|tool_call>"))
     ('inkling '("<|content_invoke_tool_json|>" "<|end_message|>"))
     ('kimi-k3 '("<|open|>tools<|sep|>" "<|open|>call tool=\"" "<|open|>argument key=\""))
+    ('ling3 '("<tool_call>" "<arg_key>" "<arg_value>" "</think>" "<|role_end|>"))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
@@ -1504,6 +1556,12 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                                   (funcall quote "\\\"<|sep|>") " json-value* "
                                   (funcall quote "<|close|>call<|sep|>") " "
                                   (funcall quote "<|close|>tools<|sep|>")))
+                 ('ling3 (concat "content? " (funcall quote "<tool_call>") " name "
+                                 " ([\\t\\n] " (funcall quote "<arg_key>") " parameter-name "
+                                 (funcall quote "</arg_key>") " [\\t\\n] "
+                                 (funcall quote "<arg_value>") " json-value "
+                                 (funcall quote "</arg_value>") ")* "
+                                 (funcall quote "</tool_call>")))
                  ('inkling (concat "name? " (funcall quote "<|content_invoke_tool_json|>")
                                    " object " (funcall quote "<|end_message|>")))
                  ('qwen3 (concat (funcall quote "<tool_call>") " json-call "
