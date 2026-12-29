@@ -1660,12 +1660,14 @@ Decodes implemented scalar and block GGML types to a float vector."
               (when (> det 0.0)
                 (setq new-scale
                       (nl-llm-ggml--round-f32
-                       (/ (- (nl-llm-ggml--round-f32 (* sum-w sum-xl))
-                             (nl-llm-ggml--round-f32 (* sum-x sum-l))) det))
+                       (/ (nl-llm-ggml--round-f32
+                           (- (nl-llm-ggml--round-f32 (* sum-w sum-xl))
+                              (nl-llm-ggml--round-f32 (* sum-x sum-l)))) det))
                       new-min
                       (nl-llm-ggml--round-f32
-                       (/ (- (nl-llm-ggml--round-f32 (* sum-l2 sum-x))
-                             (nl-llm-ggml--round-f32 (* sum-l sum-xl))) det)))
+                       (/ (nl-llm-ggml--round-f32
+                           (- (nl-llm-ggml--round-f32 (* sum-l2 sum-x))
+                              (nl-llm-ggml--round-f32 (* sum-l sum-xl)))) det)))
                 (when (> new-min 0.0)
                   (setq new-min 0.0
                         new-scale (nl-llm-ggml--round-f32 (/ sum-xl sum-l2))))
@@ -1767,8 +1769,8 @@ Decodes implemented scalar and block GGML types to a float vector."
                                                gd)))))))
                       (aset lanes (+ (* group 32) i) q)))))
             (dotimes (i 12) (aset result (+ dst 4 i) (aref scales i)))
-            (aset result (+ dst 208) (logand dh 255))
-            (aset result (+ dst 209) (ash dh -8))
+            (aset result dst (logand dh 255))
+            (aset result (1+ dst) (ash dh -8))
             (aset result (+ dst 2) (logand mh 255))
             (aset result (+ dst 3) (ash mh -8))
             (dotimes (chunk 4)
@@ -1809,7 +1811,7 @@ Decodes implemented scalar and block GGML types to a float vector."
               (setq max-scale (max max-scale scale)
                     max-min (max max-min minimum))
               (dotimes (i 32)
-                (aset lanes (+ (* group 32) i) (aref (aref solution 2) i)))))
+                (aset lanes (+ (* group 32) i) (aref (aref solution 2) i))))))
         (let* ((inv-scale (if (> max-scale 0.0)
                               (nl-llm-ggml--round-f32 (/ 63.0 max-scale)) 0.0))
                (inv-min (if (> max-min 0.0)
@@ -1859,10 +1861,10 @@ Decodes implemented scalar and block GGML types to a float vector."
                                            (nl-llm-ggml--round-f32
                                             (/ (nl-llm-ggml--round-f32 (+ v gm))
                                                gd)))))))
-                      (aset lanes (+ (* group 32) i) q)))))
+                      (aset lanes (+ (* group 32) i) q))))))
             (dotimes (i 12) (aset result (+ dst 4 i) (aref scales i)))
-            (aset result (+ dst 208) (logand dh 255))
-            (aset result (+ dst 209) (ash dh -8))
+            (aset result dst (logand dh 255))
+            (aset result (1+ dst) (ash dh -8))
             (aset result (+ dst 2) (logand mh 255))
             (aset result (+ dst 3) (ash mh -8))
             (dotimes (chunk 4)
@@ -1879,7 +1881,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                     (aset result high-index
                           (logior (aref result high-index) (ash 2 (* 2 chunk)))))
                   (aset result (+ dst 48 (* chunk 32) i)
-                        (logior low1 (ash low2 4))))))))))))
+                        (logior low1 (ash low2 4))))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--make-qx-quants-q6-reference (floats start)

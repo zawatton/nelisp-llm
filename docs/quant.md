@@ -81,10 +81,10 @@ that adapter.
 - Q4_K matches the reference for the recorded 10 seed and seven-shape checks.
   Its 1,000-block run remains unverified: the seven-block NeLisp run took
   29.90 s, which projects to over an hour for 1,000 blocks at that rate.
-- Q5_K encoding is present but fails the shared raw-f32 random differential at
-  `seed=657520`, block 1, byte 20 (`got=6`, `want=4`) on the Gaussian block.
-  The port is not reference-correct yet; header fields match and the first
-  mismatch is in the packed high-bit plane.
+- Q5_K encoding is present and matches three varied blocks at `seed=657520`
+  on both runtimes. It fails on block 3, byte 0 (`got=137`, `want=138`) of the
+  ramp block; the scale/minimum header fields otherwise match. The reference
+  mismatch is one binary16 step in the super-block scale.
 - Q6_K passed 1,000 varied 256-float blocks at seed 657520 and seven blocks
   per seed for 1, 2, 3, 4, 5, 17, 29, 101, 65537, and 987654321 on both
   runtimes. Each run used identical raw f32 input for the C reference and Lisp.
