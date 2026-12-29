@@ -37,7 +37,7 @@ def main():
                "jina-de", "jina-es", "jina-v2-de", "jina-v2-es",
                "jina-v5-nano", "lfm2", "mellum", "midm-2.0", "modern-bert",
                "phi-2", "refact", "smaug-bpe", "starcoder", "chameleon",
-               "llama-bpe", "llama-v3", "qwen35")
+               "llama-bpe", "llama-v3", "qwen35", "whitespace")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
         wanted = set(selected.split(","))
@@ -58,6 +58,7 @@ def main():
     models_dir = output.with_suffix(".models")
     models_dir.mkdir(parents=True, exist_ok=True)
     records = []
+    reference_failures = []
     for alias in aliases:
         model = models_dir / (alias + ".gguf")
         model.write_bytes(data[:length_at] + struct.pack("<Q", len(alias)) +
@@ -79,10 +80,16 @@ def main():
             cases.append(("random-%08x-%04d" % (seed, i),
                           generator.SHAPES[shape](rngs[seed])))
         for name, text in cases:
-            run = subprocess.run(
-                [str(binary), "-m", str(model), "--stdin", "--ids", "--no-bos", "--no-escape"],
-                input=text.encode("utf-8"), stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, check=True)
+            try:
+                run = subprocess.run(
+                    [str(binary), "-m", str(model), "--stdin", "--ids", "--no-bos", "--no-escape"],
+                    input=text.encode("utf-8"), stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL, check=True)
+            except subprocess.CalledProcessError:
+                if alias != "whitespace":
+                    raise
+                reference_failures.append((name, text))
+                continue
             vectors = re.findall(r"\[(.*?)\]", run.stdout.decode("utf-8", "replace"), re.S)
             if not vectors:
                 raise RuntimeError("reference emitted no IDs for " + alias + "/" + name)
@@ -116,6 +123,8 @@ def main():
                       "\n ".join(records), encoding="utf-8")
     print("pre-alias and UGM cases=%d aliases=%d fixture_bytes=%d" %
           (len(records), len(aliases), output.stat().st_size))
+    for name, text in reference_failures:
+        print("reference-abort whitespace/%s" % name)
 
 
 if __name__ == "__main__":

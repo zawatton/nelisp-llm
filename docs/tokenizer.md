@@ -143,11 +143,11 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest harness measured 0.089 seconds in GNU Emacs 31.1 and 0.127 seconds
+The latest harness measured 0.303 seconds in GNU Emacs 31.1 and 0.250 seconds
 in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. The
 compact speed fixture stores reference vectors for runs of 1,024, 1,025,
 1,026, 1,027, 4,096, and 100,000 characters; both runtimes matched all six.
-The full filtered harness reported zero differences across 1,830 model cases.
+The full filtered harness reported zero differences across 1,941 model cases.
 The 11 checked-in tokenizer fixtures total 447,613 bytes, and each fixture is under
 300 KB. Vocabularies beyond
 the 19 shipped GGUF files and pretokenizer types without a corresponding
@@ -218,10 +218,18 @@ The Soprano lowercase and whitespace-normalization path matches all 127
 generated cases on both runtimes. It retains one unknown token for each
 unrecognized final BPE symbol and splits digits before underscore word runs,
 matching the source regex priority.
-The whitespace-only pre-tokenizer path is implemented but unverified: b13726's
-`llama-tokenize` aborts (SIGABRT) when the fixture generator changes the GPT-2
-vocab pre-type to `whitespace`, and `/tmp/llama-ref/src/models` has no
-`ggml-vocab-whitespace.gguf` to provide valid token pieces.
+The `whitespace` pre-tokenizer callback matches 111 synthetic-GGUF cases in
+both runtimes; the generator omits 16 inputs on which the b13726 reference
+itself aborts. The failed inputs are `edge-05`, `edge-10`, and
+`random-4e454c495350-0000`, `random-00c0ffee-0002`,
+`random-5eed1234-0003`, `random-0a11ce55-0004`,
+`random-31415926-0005`, `random-7f00c0de-0007`,
+`random-00c0ffee-0010`, `random-4e454c495350-0048`,
+`random-00b13726-0049`, `random-00c0ffee-0050`,
+`random-0a11ce55-0052`, `random-31415926-0053`,
+`random-deadbeef-0054`, and `random-7f00c0de-0055`; they contain repeated
+ASCII spaces or mixed whitespace runs. The reference exits with SIGABRT for
+these inputs, so no ID vector is available to compare.
 Laguna's regex sequence first cuts newline-led line prefixes, then applies
 Qwen2 splitting to each resulting segment. This preserves boundaries between
 newline tokens and following Unicode whitespace. It matches all 127 generated

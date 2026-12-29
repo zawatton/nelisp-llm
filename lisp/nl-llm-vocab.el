@@ -1137,15 +1137,17 @@
     (nreverse out)))
 
 (defun nl-llm-vocab--whitespace-chunks (text)
-  "Split TEXT into `\\S+' runs and intervening whitespace runs."
+  "Split TEXT into the non-whitespace runs selected by the reference regex."
   (let ((i 0) (n (length text)) out)
     (while (< i n)
-      (let* ((start i) (space (nl-llm-unicode-space-p (aref text i))))
-        (setq i (1+ i))
-        (while (and (< i n)
-                    (eq space (nl-llm-unicode-space-p (aref text i))))
-          (setq i (1+ i)))
-        (push (substring text start i) out)))
+      (if (nl-llm-unicode-space-p (aref text i))
+          (setq i (1+ i))
+        (let ((start i))
+          (setq i (1+ i))
+          (while (and (< i n)
+                      (not (nl-llm-unicode-space-p (aref text i))))
+            (setq i (1+ i)))
+          (push (substring text start i) out))))
     (nreverse out)))
 
 (defun nl-llm-vocab--laguna-chunks (text)
@@ -2129,7 +2131,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
             (setq out (nconc out
                              (if (equal (nl-llm-vocab-pre v) "soprano")
                                  (nl-llm-vocab--bpe v chunk t)
-                               (or (nl-llm-vocab--bpe v chunk) (list -1))))))
+                               (nl-llm-vocab--bpe v chunk)))))
           out)
     (if (equal (nl-llm-vocab-pre v) "falcon")
         (let (out)
