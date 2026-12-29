@@ -1414,10 +1414,10 @@
                   mapping))
          (positional (cl-remove-if #'consp arguments))
          (case-arg (or (assoc-string "case_sensitive" arguments)
-                       (nth 1 positional)))
-         (by-arg (or (assoc-string "by" arguments) (nth 2 positional)))
+                       (nth 0 positional)))
+         (by-arg (or (assoc-string "by" arguments) (nth 1 positional)))
          (reverse-arg (or (assoc-string "reverse" arguments)
-                          (nth 3 positional)))
+                          (nth 2 positional)))
          (case-sensitive (nl-llm-jinja--truthy-p
                           (if (consp case-arg) (cdr case-arg) case-arg)))
          (by (if (consp by-arg) (cdr by-arg) by-arg))
@@ -1429,11 +1429,12 @@
       ("length" (length pairs))
       ("get"
        (let* ((key (car positional))
-              (default (or (cadr positional) nl-llm-jinja--missing))
+              (default (if (> (length positional) 1) (cadr positional)
+                         nl-llm-jinja--missing))
               (pair (assoc key pairs)))
          (if pair (cdr pair)
            (if (eq default nl-llm-jinja--missing) nil default))))
-      ("string" (nl-llm-jinja--string mapping))
+      ("string" (nl-llm-jinja--object-string pairs))
       ("dictsort"
        (let ((index (if (equal by "value") 1 0)))
          (vconcat
@@ -1450,6 +1451,24 @@
                            (nl-llm-jinja--value-less-p b a)
                          (nl-llm-jinja--value-less-p a b)))))))))
       (_ (error "Unknown Jinja object method: %s" name)))))
+
+(defun nl-llm-jinja--object-string (pairs)
+  "Return the b13726 string representation for mapping PAIRS."
+  (concat "{"
+          (mapconcat (lambda (pair)
+                       (concat "'" (nl-llm-jinja--string (car pair)) "': "
+                               (nl-llm-jinja--value-repr (cdr pair))))
+                     pairs ", ")
+          "}"))
+
+(defun nl-llm-jinja--value-repr (value)
+  "Return the b13726 representation of VALUE inside an object string."
+  (cond ((stringp value) (concat "'" value "'"))
+        ((eq value t) "True")
+        ((eq value :false) "False")
+        ((null value) "None")
+        ((numberp value) (number-to-string value))
+        (t (nl-llm-jinja--string value))))
 
 (defun nl-llm-jinja--value-less-p (left right)
   "Return whether LEFT sorts before RIGHT as a Jinja value."

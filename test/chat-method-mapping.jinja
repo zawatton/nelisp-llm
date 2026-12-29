@@ -1,1 +1,1 @@
-{{ data.keys()|tojson }}|{{ data.list()|tojson }}|{{ data.values()|tojson }}|{{ data.items()|tojson }}|{{ data.length() }}|{{ data.get("z", 9) }}|{{ data.dictsort()|tojson }}|{{ data.dictsort(by="value", reverse=true)|tojson }}
+{{ data.keys()|tojson }}|{{ data.list()|tojson }}|{{ data.values()|tojson }}|{{ data.items()|tojson }}|{{ data.length() }}|{{ data.get("z", 9) }}|{{ data.string()|tojson }}|{{ data.dictsort()|tojson }}|{{ data.dictsort(by="value", reverse=true)|tojson }}|{{ data.dictsort(false, "key", false)|tojson }}
