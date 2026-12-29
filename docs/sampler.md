@@ -192,6 +192,20 @@ full-sort fallback when more than 1,024 candidates remain. Mirostat 2 still
 sorts and constructs pairs for the full vocabulary; its remaining measured
 cost is about 878 ms/token here.
 
+Against the requested ratios from the before measurements, the current
+defaults, greedy, penalties+DRY, and Mirostat 2 timings remain above their
+bounds; top-k=0 is below its bound, using the observed baseline over three
+minutes. One instrumented Mirostat 2 sample took 1,085.6 ms: vector decoding
+66.5 ms, full candidate partial sort 468.7 ms, softmax passes 344.3 ms, and
+candidate construction plus remaining work about 206.1 ms. The remaining cost
+is concentrated in full-vocabulary ordering and probability passes.
+
+The separate large-vocabulary generator uses the same broad parameter shapes
+at 5,000, 8,192, 12,000, and 20,000 candidates. Emacs matched the reference
+for 40 cases each on seeds 1–3. NeLisp matched on five seed-1 cases and one
+case each on seeds 2 and 3; those interpreter checks are intentionally small
+because full-vocabulary Mirostat sorting takes several minutes per case.
+
 ## NeLisp notes
 
 No NeLisp-specific workaround was needed for the implemented cases.
