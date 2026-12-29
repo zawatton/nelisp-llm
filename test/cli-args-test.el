@@ -90,6 +90,9 @@
                                       '(:n_threads 4))
                                (equal (nl-llm-args-parse '("--ctx-size=0"))
                                       '(:n_ctx 0))))
+  (nl-llm-cli-test--check "string range value option"
+                          (equal (nl-llm-args-parse '("--cpu-range=1-4"))
+                                 '(:cpu_range "1-4")))
   (nl-llm-cli-test--check "boolean negation"
                           (and (equal (nl-llm-args-parse '("--perf")) '(:perf t))
                                (equal (nl-llm-args-parse '("--no-perf")) '(:perf nil))))
@@ -122,4 +125,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=15 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=16 failures=%d\n" nl-llm-cli-test--failures))
