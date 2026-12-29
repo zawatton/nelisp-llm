@@ -251,9 +251,10 @@ session and expire after the reference's 300 second TTL.
 and cancels a registered async backend job, and `POST /v1/streams/lookup`
 reports active and completed sessions. Async generation can finish and retain
 the replay after its original client disconnects. Active `GET /v1/stream`
-currently returns the bytes buffered at request time rather than holding the
-connection open and following future bytes; token-by-token replay during an
-active generation remains open. Non-stream Responses now returns the reference envelope,
+returns the SSE bytes buffered at request time. A reattached reader gets the
+current prefix, but its connection does not stay open to receive later chunks;
+matching the reference's live follow behavior remains open.
+Non-stream Responses now returns the reference envelope,
 output text item, usage, and incomplete reason from backend generation. Its
 reference fixture test checks the item/content shape and output token count;
 IDs, timestamp, input token count, and generated text remain backend-specific.
@@ -412,9 +413,11 @@ cases above.
   `:generate-cancel`; the server yields while polling, handles other socket
   events, and cancels a job when its HTTP client disconnects. ERT covers normal
   completion and disconnect cancellation. The named remaining cases are slot
-  saturation and queue fairness with a real backend, partial SSE delivery while
-  a job is active, and model-side cancellation latency. The backend must supply
-  the scheduler and cancellation implementation.
+  saturation and queue fairness with a real backend, live SSE delivery to an
+  already attached reader, and model-side cancellation latency. Conversation
+  replay buffers append token frames while generation runs, but readers receive
+  a snapshot rather than a live follow. The backend must supply the scheduler
+  and cancellation implementation.
 - Match non-empty completion generation and response behavior. The 63-case
   option table compares the b13726 `generation_settings` projection at
   `n_predict: 0`; it does not prove sampled token output.

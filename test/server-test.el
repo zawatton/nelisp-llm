@@ -2530,6 +2530,47 @@
     (should (string-match-p "resumed" (cadr replay)))
     (should (eq (plist-get (aref (cadr lookup) 0) :is_done) t))))
 
+(ert-deftest nl-llm-server-active-stream-replay-includes-current-sse-prefix ()
+  (let* ((poll-count 0)
+         (active-replay nil)
+         (conversation-id "resume::active-stream")
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params callback) (vector callback))))
+         (backend (plist-put backend :generate-poll
+                             (lambda (job)
+                               (setq poll-count (1+ poll-count))
+                               (if (= poll-count 1)
+                                   (progn
+                                     (funcall (aref job 0) 120 "partial" nil)
+                                     (setq active-replay
+                                           (nl-llm-server--route
+                                            "GET"
+                                            "/v1/stream?conv_id=resume%3A%3Aactive-stream&from=0"
+                                            nil nil))
+                                     nil)
+                                 (funcall (aref job 0) 121 "finished" nil)
+                                 (list :stop-reason "limit" :predicted-ms 0.0)))))
+         (nl-llm-server-backend backend)
+         (nl-llm-server-stream-sessions (make-hash-table :test #'equal))
+         (nl-llm-server-stream-jobs (make-hash-table :test #'equal))
+         (nl-llm-server-stream-cancelled (make-hash-table :test #'equal))
+         (nl-llm-server--active-stream-id conversation-id)
+         (created (nl-llm-server--route
+                   "POST" "/v1/chat/completions"
+                   '(:stream t :messages [(:role "user" :content "hello")])
+                   (list (cons "X-Conversation-Id" conversation-id))))
+         (replay (nl-llm-server--route
+                  "GET" "/v1/stream?conv_id=resume%3A%3Aactive-stream&from=0"
+                  nil nil)))
+    (should (= (car active-replay) 200))
+    (should (string-match-p "partial" (cadr active-replay)))
+    (should-not (string-match-p (regexp-quote "[DONE]") (cadr active-replay)))
+    (should (= (car created) 200))
+    (should (= (car replay) 200))
+    (should (equal (cadr replay) (cadr created)))
+    (should (string-match-p "finished" (cadr replay)))
+    (should (string-match-p (regexp-quote "[DONE]") (cadr replay)))))
+
 (ert-deftest nl-llm-server-http-stream-id-is-bound-to-async-job ()
   (let* ((poll-count 0)
          (conversation-id "http::model/with/slash")

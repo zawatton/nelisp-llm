@@ -1314,6 +1314,26 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                        :completed-at (floor (float-time)))
                  nl-llm-server-stream-sessions)))))
 
+(defun nl-llm-server--stream-append (conversation-id data)
+  "Append UTF-8 SSE DATA to the active CONVERSATION-ID replay buffer."
+  (unless (gethash conversation-id nl-llm-server-stream-cancelled)
+    (let* ((previous (gethash conversation-id nl-llm-server-stream-sessions))
+           (chunk (encode-coding-string data 'utf-8 t))
+           (old-data (or (plist-get previous :data) ""))
+           (combined (concat old-data chunk))
+           (overflow (max 0 (- (string-bytes combined) (* 4 1024 1024))))
+           (data (substring combined overflow)))
+      (puthash conversation-id
+               (list :data data
+                     :dropped-prefix (+ (or (plist-get previous :dropped-prefix) 0)
+                                        overflow)
+                     :total-bytes (+ (or (plist-get previous :total-bytes) 0)
+                                     (string-bytes chunk))
+                     :started-at (or (plist-get previous :started-at)
+                                     (floor (float-time)))
+                     :completed-at nil)
+               nl-llm-server-stream-sessions))))
+
 (defun nl-llm-server--stream-gc ()
   "Expire completed stream sessions older than b13726's 300 second TTL."
   (let ((cutoff (- (floor (float-time)) 300)) expired)
@@ -2174,20 +2194,8 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
          (count (nl-llm-server--choice-count body))
          (want-logprobs (> (or (plist-get params :n_probs) 0) 0))
          (top-count (plist-get params :n_probs))
-         (choices nil) frames)
-    (dotimes (index count)
-      (let ((pieces nil) (logprobs nil) (n 0) result)
-        (setq result
-              (nl-llm-server--generate ids params
-                       (lambda (token piece probabilities)
-                         (push piece pieces)
-                         (push (and want-logprobs
-                                    (nl-llm-server--token-logprob
-                                     token piece probabilities top-count))
-                               logprobs)
-                         (setq n (1+ n)))))
-        (push (list index (nreverse pieces) n result (nreverse logprobs)) choices)))
-    (setq choices (nreverse choices))
+         (conversation-id nl-llm-server--active-stream-id)
+         frames)
     (cl-labels ((frame (choice &optional timings)
                   (concat "data: "
                           (nl-llm-server--json
@@ -2223,41 +2231,67 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                           :predicted_per_token_ms (if (> n 0) (/ predicted-ms n) 0.0)
                           :predicted_per_second (if (> predicted-ms 0)
                                                     (/ (* 1000.0 n) predicted-ms) 0.0)))))
-      (dolist (candidate choices)
-        (let ((index (nth 0 candidate))
-              (pieces (nth 1 candidate))
-              (logprobs (nth 4 candidate))
-              (result (nth 3 candidate))
-              (timings (candidate-timings candidate)))
-          (push (frame (list :finish_reason nil :index index
-                             :delta (list :role "assistant" :content nil))) frames)
-          (cl-loop for piece in pieces for logprob in logprobs
-                   unless (string-empty-p piece) do
-                   (push (frame
-                          (append (list :finish_reason nil :index index
-                                        :delta (list :content piece))
-                                  (when logprob
-                                    (list :logprobs
-                                          (list :content (vector logprob)))))
-                          )
-                         frames))
-          (push (frame (list :finish_reason
-                             (if (member (plist-get result :stop-reason)
-                                         '("stop" "word" "eos"))
-                                 "stop" "length")
-                             :index index
-                             :delta (make-hash-table :test #'equal))
-                       (unless (plist-get (plist-get body :stream_options)
-                                          :include_usage)
-                         timings)) frames)
-          (when (plist-get (plist-get body :stream_options) :include_usage)
-            (push (usage-frame
-                   (list :prompt_tokens (length ids)
-                         :completion_tokens (nth 2 candidate)
-                         :total_tokens (+ (length ids) (nth 2 candidate))
-                         :prompt_tokens_details (list :cached_tokens 0))
-                   timings) frames))))
-      (concat (apply #'concat (nreverse frames)) "data: [DONE]\n\n"))))
+      (dotimes (index count)
+        (let ((pieces nil) (logprobs nil) (n 0) result)
+          (let ((chunk (frame (list :finish_reason nil :index index
+                                    :delta (list :role "assistant" :content nil)))))
+            (push chunk frames)
+            (when conversation-id
+              (nl-llm-server--stream-append conversation-id chunk)))
+          (setq result
+                (nl-llm-server--generate ids params
+                         (lambda (token piece probabilities)
+                           (push piece pieces)
+                           (let ((logprob
+                                  (and want-logprobs
+                                       (nl-llm-server--token-logprob
+                                        token piece probabilities top-count))))
+                             (push logprob logprobs)
+                             (unless (string-empty-p piece)
+                               (let ((chunk
+                                      (frame
+                                       (append (list :finish_reason nil :index index
+                                                     :delta (list :content piece))
+                                               (when logprob
+                                                 (list :logprobs
+                                                       (list :content
+                                                             (vector logprob))))))))
+                                 (push chunk frames)
+                                 (when conversation-id
+                                   (nl-llm-server--stream-append
+                                    conversation-id chunk)))))
+                           (setq n (1+ n)))))
+          (let* ((candidate (list index (nreverse pieces) n result
+                                  (nreverse logprobs)))
+                 (timings (candidate-timings candidate))
+                 (finish
+                  (frame (list :finish_reason
+                               (if (member (plist-get result :stop-reason)
+                                           '("stop" "word" "eos"))
+                                   "stop" "length")
+                               :index index
+                               :delta (make-hash-table :test #'equal))
+                         (unless (plist-get (plist-get body :stream_options)
+                                            :include_usage)
+                           timings))))
+            (push finish frames)
+            (when conversation-id
+              (nl-llm-server--stream-append conversation-id finish))
+            (when (plist-get (plist-get body :stream_options) :include_usage)
+              (let ((chunk
+                     (usage-frame
+                      (list :prompt_tokens (length ids)
+                            :completion_tokens n
+                            :total_tokens (+ (length ids) n)
+                            :prompt_tokens_details (list :cached_tokens 0))
+                      timings)))
+                (push chunk frames)
+                (when conversation-id
+                  (nl-llm-server--stream-append conversation-id chunk)))))))
+      (let ((done "data: [DONE]\n\n"))
+        (when conversation-id
+          (nl-llm-server--stream-append conversation-id done))
+        (concat (apply #'concat (nreverse frames)) done)))))
 
 (defun nl-llm-server--route (method target body headers)
   "Return (STATUS OBJECT CONTENT-TYPE) for one request."
