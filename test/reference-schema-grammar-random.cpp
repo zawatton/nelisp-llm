@@ -53,7 +53,7 @@ int main() {
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int index = 0; index < 25; index++) {
-            const int shape = (index + static_cast<int>(rng() % 27)) % 27;
+            const int shape = (index + static_cast<int>(rng() % 28)) % 28;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -173,7 +173,7 @@ int main() {
                 case 25:
                     schema_text = "{\"allOf\":[{\"const\":\"merged" + std::to_string(value) + "\"}]}";
                     break;
-                default: {
+                case 26: {
                     const int pattern_shape = static_cast<int>(rng() % 5);
                     const int upper = 1 + static_cast<int>(rng() % 4);
                     const std::string pattern = pattern_shape == 0 ? "^word[0-9]+$" :
@@ -181,6 +181,17 @@ int main() {
                                                 pattern_shape == 2 ? "^(?:a|b)+$" :
                                                 pattern_shape == 3 ? "^id-[0-9]+$" : "^a\\\\.b$";
                     schema_text = "{\"type\":\"string\",\"pattern\":\"" + pattern + "\"}";
+                    break;
+                }
+                default: {
+                    static constexpr std::array<const char *, 5> selectors = {
+                        "0tail", "1tail", " +1tail", "-0tail",
+                        "-18446744073709551615",
+                    };
+                    const char * selector = selectors[rng() % selectors.size()];
+                    schema_text = std::string("{\"type\":\"object\",\"properties\":{\"target\":{\"$ref\":\"#/$defs/") +
+                                  selector + "\"}},\"$defs\":[{\"const\":0},{\"const\":" +
+                                  std::to_string(value) + "}]}";
                     break;
                 }
             }
