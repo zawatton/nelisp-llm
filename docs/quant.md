@@ -192,7 +192,8 @@ that adapter.
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. After correcting the 32-value helper length, it first
   fails at seed 7851, three blocks, sparse values, random positive weights,
-  byte 17 (got 107, expected 111), in packed quantized values. The test is
+  block 0 byte 17 (got 107, expected 111). Header and scale bytes match; the
+  mismatch is the low nibble in the packed lane payload. The test is
   `test/quant-q4-imatrix-reference.py`.
 - Q2_K importance-matrix encoding now passes its shared-raw-f32 test on both
   runtimes: six seeds, five row sizes, six value shapes, and five weight

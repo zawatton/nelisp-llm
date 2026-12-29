@@ -83,8 +83,16 @@ with tempfile.TemporaryDirectory(prefix="nl-q4-imatrix-") as directory:
                 f"(while (and (< i (length expected)) (= (aref actual i) (aref expected i))) "
                 f"(setq i (1+ i))) "
                 f"(unless (= i (length expected)) (error \"seed={seed} blocks={shape} "
-                f"distribution={distribution} weights={weight_pattern} byte=%d got=%d want=%d\" "
-                f"i (aref actual i) (aref expected i))))")
+                f"distribution={distribution} weights={weight_pattern} block=%d byte=%d "
+                f"got=%d want=%d header=%S expected-header=%S scales=%S expected-scales=%S "
+                f"payload=%S expected-payload=%S\" "
+                f"(/ i 144) i (aref actual i) (aref expected i) "
+                f"(substring actual (* (/ i 144) 144) (+ (* (/ i 144) 144) 4)) "
+                f"(substring expected (* (/ i 144) 144) (+ (* (/ i 144) 144) 4)) "
+                f"(substring actual (+ (* (/ i 144) 144) 4) (+ (* (/ i 144) 144) 16)) "
+                f"(substring expected (+ (* (/ i 144) 144) 4) (+ (* (/ i 144) 144) 16)) "
+                f"(substring actual (+ (* (/ i 144) 144) 16) (+ (* (/ i 144) 144) 24)) "
+                f"(substring expected (+ (* (/ i 144) 144) 16) (+ (* (/ i 144) 144) 24)))))")
             case_count += 1
     forms.append(f'(princ "Q4_K IMATRIX PASS seeds={len(SEEDS)} cases={case_count}\\n")')
     script = tmp / "q2-imatrix.el"
