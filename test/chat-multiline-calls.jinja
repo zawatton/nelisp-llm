@@ -1,0 +1,7 @@
+{% set data = dict(
+  alpha=1,
+  beta=2
+) %}{{ data.alpha + data.beta }}|{{ "alpha".replace(
+  "a",
+  "X"
+) }}

@@ -211,6 +211,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                  (not (string-match-p "\\`in[[:space:]]" (cdr negative-test)))
                  (not (string-match-p "[[:space:]]else[[:space:]]"
                                       (cdr negative-test)))
+                 (not (string-match-p
+                       "\\`\\(?:divisibleby\\|equalto\\|sameas\\)[[:space:]]+.+"
+                       (cdr negative-test)))
                  (not (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*[[:space:]]*("
                                       (cdr negative-test))))
         (setq expression
@@ -251,6 +254,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                     (nl-llm-jinja--parse-expression left)
                     (nl-llm-jinja--parse-expression right))))
         (if (string-match
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)[[:space:]]+\\(.+\\)\\'"
+             expression)
+            (let ((test-name (match-string 2 expression))
+                  (left (match-string 1 expression))
+                  (argument (match-string 3 expression)))
+              (list 'not
+                    (list 'test test-name
+                          (nl-llm-jinja--parse-expression left)
+                          (nl-llm-jinja--parse-expression argument))))
+          (if (string-match
              "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)(\\(.+\\))\\'"
              expression)
             (let ((test-name (match-string 2 expression))
@@ -267,7 +280,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                   (nl-llm-jinja--parse-expression (match-string 1 expression))
                   (nl-llm-jinja--parse-expression (match-string 3 expression)))
           (if (string-match
-             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
+               "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(divisibleby\\|equalto\\|sameas\\)[[:space:]]+\\(.+\\)\\'"
+               expression)
+              (let ((test-name (match-string 2 expression))
+                    (left (match-string 1 expression))
+                    (argument (match-string 3 expression)))
+                (list 'test test-name
+                      (nl-llm-jinja--parse-expression left)
+                      (nl-llm-jinja--parse-expression argument)))
+          (if (string-match
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
              expression)
             (list 'test (match-string 2 expression)
                   (nl-llm-jinja--parse-expression (match-string 1 expression)))
@@ -297,14 +319,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           (mapcar #'nl-llm-jinja--parse-expression
                                   (nl-llm-jinja--split-arguments
                                    (substring base 1 -1)))))
-                   ((string-match "\\`range[[:space:]]*(\\(.*\\))\\'" base)
-                    (list 'call "range"
-                          (unless (string-empty-p (string-trim (match-string 1 base)))
-                            (mapcar #'nl-llm-jinja--parse-argument
-                                    (nl-llm-jinja--split-arguments
-                                     (match-string 1 base))))))
+                   ((string-match "\\`range[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'" base)
+                    (let ((arguments (match-string 1 base)))
+                      (list 'call "range"
+                            (unless (string-empty-p (string-trim arguments))
+                              (mapcar #'nl-llm-jinja--parse-argument
+                                      (nl-llm-jinja--split-arguments
+                                       arguments))))))
                    ((string-match
-                     "\\`\\(.+\\)\\.\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))\\'"
+                     "\\`\\(.+\\)\\.\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
                      base)
                     (let ((object (match-string 1 base))
                           (method (match-string 2 base))
@@ -315,13 +338,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (mapcar #'nl-llm-jinja--parse-argument
                                       (nl-llm-jinja--split-arguments arguments))))))
                    ((string-match
-                     "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))\\'"
+                     "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
                      base)
-                    (list 'call (match-string 1 base)
-                          (unless (string-empty-p (string-trim (match-string 2 base)))
-                            (mapcar #'nl-llm-jinja--parse-argument
-                                    (nl-llm-jinja--split-arguments
-                                     (match-string 2 base))))))
+                    (let ((name (match-string 1 base))
+                          (arguments (match-string 2 base)))
+                      (list 'call name
+                            (unless (string-empty-p (string-trim arguments))
+                              (mapcar #'nl-llm-jinja--parse-argument
+                                      (nl-llm-jinja--split-arguments
+                                       arguments))))))
                    ((nl-llm-jinja--trailing-member-parts base)
                     (let ((parts (nl-llm-jinja--trailing-member-parts base)))
                       (list 'member
@@ -375,13 +400,13 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (if (cdr parts)
                 (list 'filters node (mapcar #'nl-llm-jinja--parse-filter
                                             (cdr parts)))
-              node))))))))))
+              node))))))))))))
 
 (defun nl-llm-jinja--parse-filter (source)
   "Compile a filter SOURCE with optional simple positional arguments."
   (let ((source (string-trim source)))
-    (if (string-match
-         "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))\\'"
+        (if (string-match
+         "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
          source)
         (let ((name (match-string 1 source))
               (arguments (match-string 2 source)))
@@ -616,7 +641,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (setq index (1+ index)))
            ((equal tag "macro")
             (unless (string-match
-                     "\\`macro[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))[[:space:]]*\\'"
+                     "\\`macro[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))[[:space:]]*\\'"
                      (cdr token))
               (error "Invalid Jinja macro statement: %s" (cdr token)))
             (let* ((name (match-string 1 (cdr token)))
@@ -1685,6 +1710,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              ("number" (numberp value))
              ("integer" (integerp value))
              ("float" (floatp value))
+             ("boolean" (memq value '(t :false)))
              ("string" (stringp value))
              ("lower" (and (stringp value)
                            (equal value (nl-llm-jinja--ascii-case value nil))))
