@@ -38,14 +38,19 @@ are not yet expanded into a fully defaulted parameter plist.
 
 ## Remaining cases for item 1
 
-The option table is complete as an inventory, but parsing is not. Named
+The option table is complete as an inventory, but parsing is not. The parser
+now follows the reference argument loop: each token must name an option,
+long-option underscores normalize to hyphens, and positional tokens, `--`, and
+`--name=value` are rejected. Named
 remaining cases are exact mapping of every option to its `common_params` plist
 key, full metadata and parser behavior for other program-specific options, and
 Windows config paths and legacy config migration. `--cpu-range` follows
 `common.cpp` `parse_cpu_range`, including first-dash splitting, omitted
 endpoints, `stoull` numeric-prefix behavior, and the 512-thread bound. Random
 CLI/reference comparisons covered seeds `1`, `17`, `1729`, and `8675309` with
-1,000 mixed-shape cases per seed on each runtime. `--cpu-mask` and its batch
+1,000 cases per seed on each runtime across 20 input shapes, including multi
+option orderings, duplicates, invalid names, positionals, inline forms,
+underscore aliases, CPU ranges, and CPU masks. `--cpu-mask` and its batch
 and draft variants follow `parse_cpu_mask`: optional lowercase `0x`, hexadecimal
 digits, and the reference's 128-digit input cap. The same random cases include
 empty masks, prefixes, invalid bytes, and lengths on both sides of that cap.

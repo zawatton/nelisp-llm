@@ -78,7 +78,7 @@ def main():
     randomizer = random.Random(args.seed)
     cases = []
     for _ in range(args.cases):
-        family = randomizer.randrange(10)
+        family = randomizer.randrange(20)
         if family == 0:
             value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
             argv = ["--threads", value]
@@ -119,8 +119,44 @@ def main():
                 ("--spec-draft-sampling", "probabilistic"),
                 ("--spec-draft-sampling", "random")])
             argv = [option, value]
-        else:
+        elif family == 9:
             argv = ["--cpu-mask", cpu_mask_value(randomizer)]
+        elif family == 10:
+            argv = ["--threads", str(randomizer.choice([-1, 0, 2, 8])),
+                    "--ctx-size", str(randomizer.choice([0, 16, 64, 512]))]
+        elif family == 11:
+            argv = ["--threads", str(randomizer.choice([1, 2, 4])),
+                    "-t", str(randomizer.choice([3, 5, 7])),
+                    "--ctx-size", str(randomizer.choice([0, 32]))]
+        elif family == 12:
+            argv = ["--perf", "--no-perf", "--color",
+                    randomizer.choice(["auto", "enabled", "off"]),
+                    "--prompt", randomizer.choice(["plain", "--value", "two words"])]
+        elif family == 13:
+            argv = ["--threads_batch", "3", "--ctx_size", "64",
+                    "--cpu_mask", randomizer.choice(["0x", "deadbeef"])]
+        elif family == 14:
+            argv = [randomizer.choice(["--threads=3", "--ctx-size=64",
+                                       "--prompt=word", "--perf=true"])]
+        elif family == 15:
+            argv = randomizer.choice([["plain prompt"], ["--", "plain"],
+                                      ["prompt", "--threads", "3"]])
+        elif family == 16:
+            argv = ["--threads", "3",
+                    randomizer.choice(["--bad-option", "--ctx-size=8",
+                                       "--missing_value"])]
+        elif family == 17:
+            argv = ["--prompt", randomizer.choice(["--threads", "-t", "-1", ""]),
+                    "--threads", str(randomizer.choice([1, 2, 4]))]
+        elif family == 18:
+            parts = [["--threads", "4"], ["--ctx-size", "128"],
+                     ["--prompt", "mixed shape"]]
+            randomizer.shuffle(parts)
+            argv = [part for group in parts for part in group]
+        else:
+            argv = ["--threads", str(randomizer.choice(["bad", "3"])),
+                    "--cpu-range", cpu_range_value(randomizer),
+                    "--cpu-mask", cpu_mask_value(randomizer)]
         ref = subprocess.run([str(REFERENCE), *argv, "--help"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              check=False)
