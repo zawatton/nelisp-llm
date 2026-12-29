@@ -96,6 +96,29 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
                     "--outfile", str(root / f"reference-double-{output_type}.gguf"),
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
+
+adapter = root / "lora-multi"
+adapter.mkdir(parents=True, exist_ok=True)
+(adapter / "adapter_config.json").write_text(json.dumps({
+    "base_model_name_or_path": str(base), "r": 1, "lora_alpha": 3.5,
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+    "peft_type": "LORA", "task_type": "CAUSAL_LM",
+}))
+multi = {}
+torch.manual_seed(91724)
+for rank, projection in enumerate(("q", "k", "v", "o", "gate", "up", "down"), 1):
+    section = "mlp" if projection in ("gate", "up", "down") else "self_attn"
+    input_size = 64 if projection == "down" else 16
+    output_size = 64 if projection in ("gate", "up") else 16
+    multi[f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_A.weight"] = torch.randn(rank, input_size, dtype=torch.float64)
+    multi[f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_B.weight"] = torch.randn(output_size, rank, dtype=torch.float64)
+save_file(multi, str(adapter / "adapter_model.safetensors"))
+for output_type in ("f32", "f16", "bf16", "q8_0"):
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(adapter), "--base", str(base),
+                    "--outfile", str(root / f"reference-multi-{output_type}.gguf"),
+                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
 mistral_base = root / "base-mistral"
 mistral_base.mkdir(parents=True, exist_ok=True)
 mistral_config = dict(config)
@@ -125,4 +148,4 @@ for seed, projection in enumerate(("q", "k", "v", "o", "gate", "up", "down")):
                         "--outfile", str(root / f"reference-mistral-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
-print("generated pinned Llama/Mistral LoRA F32/F16/BF16/F64 inputs and F32/F16/BF16/Q8_0 outputs")
+print("generated pinned Llama/Mistral LoRA F32/F16/BF16/F64 inputs and multi-pair F32/F16/BF16/Q8_0 outputs")

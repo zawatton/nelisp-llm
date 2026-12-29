@@ -1017,7 +1017,7 @@ config families with a SentencePiece tokenizer.model."
     (apply #'concat (nreverse blocks))))
 
 (defun nl-llm-gguf-cli-lora-write (directory base-directory output output-type)
-  "Convert one supported Llama or Mistral attention/MLP LoRA pair to OUTPUT.
+  "Convert supported Llama or Mistral attention/MLP LoRA pairs to OUTPUT.
 OUTPUT-TYPE is one of `f32', `f16', `bf16', or `q8_0'. BASE-DIRECTORY
 supplies model config."
   (let* ((adapter (nl-llm-gguf-cli--hf-json (expand-file-name "adapter_config.json" directory)))
@@ -1087,13 +1087,26 @@ supplies model config."
                                       '((f32 . 0) (f16 . 1) (bf16 . 30) (q8_0 . 8))))
                       :dims (vector (aref shape 1) (aref shape 0))
                       :data data) tensors)))))
-    (setq tensors (sort tensors (lambda (a b) (string< (plist-get a :name) (plist-get b :name)))))
-    (unless (= (length tensors) 2) (error "gguf-lora: expected exactly one supported Llama A/B pair"))
-    (unless (and (string-suffix-p ".lora_a" (plist-get (nth 0 tensors) :name))
-                 (string-suffix-p ".lora_b" (plist-get (nth 1 tensors) :name))
-                 (equal (aref (plist-get (nth 0 tensors) :dims) 1)
-                        (aref (plist-get (nth 1 tensors) :dims) 0)))
-      (error "gguf-lora: A/B tensors do not form one compatible pair"))
+    (setq tensors (nreverse tensors))
+    (let ((pairs (make-hash-table :test 'equal)))
+      (dolist (tensor tensors)
+        (let ((name (plist-get tensor :name)))
+          (unless (string-match "\\`\\(.*\\)\\.lora_\\([ab]\\)\\'" name)
+            (error "gguf-lora: invalid mapped tensor name %s" name))
+          (let* ((key (match-string 1 name))
+                 (which (if (equal (match-string 2 name) "a") :a :b))
+                 (pair (or (gethash key pairs) (list :name key))))
+            (when (plist-get pair which)
+              (error "gguf-lora: duplicate mapped A/B tensor %s" name))
+            (puthash key (plist-put pair which tensor) pairs))))
+      (maphash
+       (lambda (key pair)
+         (let ((a (plist-get pair :a)) (b (plist-get pair :b)))
+           (unless (and a b
+                        (= (aref (plist-get a :dims) 1)
+                           (aref (plist-get b :dims) 0)))
+             (error "gguf-lora: incomplete or incompatible A/B pair %s" key))))
+       pairs))
     (setq records
           (list (list "general.architecture" 8 "llama")
                 (list "general.type" 8 "adapter")
