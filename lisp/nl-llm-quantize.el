@@ -559,6 +559,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "q5_K")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q5-k-reference floats)))
+    (when (string= name "q6_K")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-q6-k-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (with-no-warnings
@@ -1877,6 +1880,121 @@ Decodes implemented scalar and block GGML types to a float vector."
                           (logior (aref result high-index) (ash 2 (* 2 chunk)))))
                   (aset result (+ dst 48 (* chunk 32) i)
                         (logior low1 (ash low2 4))))))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--make-qx-quants-q6-reference (floats start)
+  "Return b13726 Q6_K group scale and unsigned centered codes."
+  (let ((maximum 0.0) (amax 0.0) (lanes (make-vector 16 32)))
+    (dotimes (i 16)
+      (let ((x (aref floats (+ start i))))
+        (when (> (abs x) amax)
+          (setq amax (abs x) maximum x))))
+    (if (< amax 1e-15)
+        (vector 0.0 lanes)
+      (let ((iscale (nl-llm-ggml--round-f32 (/ -32.0 maximum)))
+            (sum-lx 0.0) (sum-l2 0.0) (scale 0.0))
+        (dotimes (i 16)
+          (let* ((x (aref floats (+ start i)))
+                 (l (max -32 (min 31
+                                 (nl-llm-ggml--nearest-int-f32
+                                  (nl-llm-ggml--round-f32 (* iscale x))))))
+                 (w (nl-llm-ggml--round-f32 (* x x)))
+                 (wlx (nl-llm-ggml--round-f32 (* (nl-llm-ggml--round-f32 (* w x)) l)))
+                 (wl2 (nl-llm-ggml--round-f32 (* (nl-llm-ggml--round-f32 (* w l)) l))))
+            (aset lanes i (+ l 32))
+            (setq sum-lx (nl-llm-ggml--round-f32 (+ sum-lx wlx))
+                  sum-l2 (nl-llm-ggml--round-f32 (+ sum-l2 wl2)))))
+        (setq scale (if (= sum-l2 0.0) 0.0
+                      (nl-llm-ggml--round-f32 (/ sum-lx sum-l2))))
+        (let ((best (nl-llm-ggml--round-f32 (* scale sum-lx))))
+          (dotimes (pass 18)
+            (let ((step (- pass 9)))
+              (unless (= step 0)
+                (setq iscale
+                      (nl-llm-ggml--round-f32
+                       (/ (- (+ 32.0 (* 0.1 step))) maximum))
+                      sum-lx 0.0 sum-l2 0.0)
+                (let ((trial (make-vector 16 32)))
+                  (dotimes (i 16)
+                    (let* ((x (aref floats (+ start i)))
+                           (l (max -32 (min 31
+                                           (nl-llm-ggml--nearest-int-f32
+                                            (nl-llm-ggml--round-f32 (* iscale x))))))
+                           (w (nl-llm-ggml--round-f32 (* x x)))
+                           (wlx (nl-llm-ggml--round-f32
+                                 (* (nl-llm-ggml--round-f32 (* w x)) l)))
+                           (wl2 (nl-llm-ggml--round-f32
+                                 (* (nl-llm-ggml--round-f32 (* w l)) l))))
+                      (aset trial i (+ l 32))
+                      (setq sum-lx (nl-llm-ggml--round-f32 (+ sum-lx wlx))
+                            sum-l2 (nl-llm-ggml--round-f32 (+ sum-l2 wl2)))))
+                  (when (and (> sum-l2 0.0)
+                             (> (nl-llm-ggml--round-f32 (* sum-lx sum-lx))
+                                (nl-llm-ggml--round-f32 (* best sum-l2))))
+                    (setq scale (nl-llm-ggml--round-f32 (/ sum-lx sum-l2))
+                          best (nl-llm-ggml--round-f32 (* scale sum-lx))
+                          lanes trial))))))
+        (vector scale lanes))))))
+
+(defun nl-llm-ggml--encode-q6-k-reference (floats)
+  "Encode FLOATS as Q6_K blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 256) 210) 0)))
+    (unless (= (% count 256) 0)
+      (error "Q6_K input length must be a multiple of 256"))
+    (dotimes (block (/ count 256))
+      (let ((src (* block 256)) (dst (* block 210))
+            (scales (make-vector 16 0)) (group-scales (make-vector 16 0.0))
+            (lanes (make-vector 256 32)) (max-scale 0.0) (max-abs-scale 0.0))
+        (dotimes (group 16)
+          (let* ((solution (nl-llm-ggml--make-qx-quants-q6-reference
+                            floats (+ src (* group 16))))
+                 (scale (aref solution 0)) (absolute (abs scale)))
+            (aset group-scales group scale)
+            (when (> absolute max-abs-scale)
+              (setq max-abs-scale absolute max-scale scale))
+            (dotimes (i 16)
+              (aset lanes (+ (* group 16) i) (aref (aref solution 1) i)))))
+        (if (< max-abs-scale 1e-15)
+            nil
+          (let* ((iscale (nl-llm-ggml--round-f32 (/ -128.0 max-scale)))
+                 (d (nl-llm-ggml--round-f32 (/ 1.0 iscale)))
+                 (dh (nl-llm-ggml--f32-bits-to-half
+                      (nl-llm-ggml--float-to-f32-bits d)))
+                 (decoded-d (nl-llm-ggml--ieee-to-float dh 5 10 15)))
+            (aset result dst (logand dh 255))
+            (aset result (1+ dst) (ash dh -8))
+            (dotimes (group 16)
+              (let ((scale (max -128 (min 127
+                                          (nl-llm-ggml--nearest-int-f32
+                                           (nl-llm-ggml--round-f32
+                                            (* iscale (aref group-scales group))))))))
+                (aset scales group (logand scale 255))))
+            (dotimes (group 16)
+              (let ((d-group (nl-llm-ggml--round-f32
+                              (* decoded-d
+                                 (let ((v (aref scales group)))
+                                   (if (>= v 128) (- v 256) v))))))
+                (unless (= d-group 0.0)
+                  (dotimes (i 16)
+                    (let* ((x (aref floats (+ src (* group 16) i)))
+                           (q (max -32 (min 31
+                                           (nl-llm-ggml--nearest-int-f32
+                                            (nl-llm-ggml--round-f32 (/ x d-group)))))))
+                      (aset lanes (+ (* group 16) i) (+ q 32))))))
+            (dotimes (i 16) (aset result (+ dst 194 i) (aref scales i)))
+            (dotimes (chunk 2)
+              (dotimes (j 32)
+                (let* ((base (+ (* chunk 128) j))
+                       (q1 (aref lanes base)) (q2 (aref lanes (+ base 32)))
+                       (q3 (aref lanes (+ base 64))) (q4 (aref lanes (+ base 96)))
+                       (ql0 (logior (logand q1 15) (ash (logand q3 15) 4)))
+                       (ql1 (logior (logand q2 15) (ash (logand q4 15) 4)))
+                       (qh (logior (ash q1 -4) (ash (ash q2 -4) 2)
+                                   (ash (ash q3 -4) 4) (ash (ash q4 -4) 6))))
+                  (aset result (+ dst 2 (* chunk 64) j) ql0)
+                  (aset result (+ dst 2 (* chunk 64) 32 j) ql1)
+                  (aset result (+ dst 130 (* chunk 32) j) qh)))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)

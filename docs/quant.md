@@ -85,8 +85,11 @@ that adapter.
   `seed=657520`, block 1, byte 20 (`got=6`, `want=4`) on the Gaussian block.
   The port is not reference-correct yet; header fields match and the first
   mismatch is in the packed high-bit plane.
-- Encoders for Q6_K, remaining IQ kinds, and every importance matrix path remain
-  open, along with quantize tensor mixes, command-line overrides, and imatrix
+- Q6_K encoding is present but fails the shared raw-f32 random differential
+  at `seed=657520`, block 0, byte 0 (`got=243`, `want=37`); the first mismatch
+  is the binary16 block scale.
+- Encoders for remaining IQ kinds and every importance matrix path remain open,
+  along with quantize tensor mixes, command-line overrides, and imatrix
   parsing/merge/statistics.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
