@@ -265,3 +265,6 @@ Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
 cases. The 117-case schema fixture and full suite pass in Emacs and NeLisp.
+Full `make test-toolcall` runs measured 6.438 s in Emacs and 55.179 s in
+NeLisp in this Cloud environment (237 checks each, including the 3,008-case
+PEG, 1,024-case JSON, and 400-case schema differentials).
