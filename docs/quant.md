@@ -22,7 +22,7 @@ that adapter.
 - TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
 - IQ4_NL lookup-table decoding.
 - IQ4_XS super-block decoding.
-- Q1_0, Q2_0, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q8_1, Q8_K, TQ1_0, TQ2_0, PTQ1_0, IQ4_NL, F8_E4M3, MXFP4, and NVFP4 encoding without an importance matrix.
+- Q1_0, Q2_0, Q3_K, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q8_1, Q8_K, TQ1_0, TQ2_0, PTQ1_0, IQ4_NL, F8_E4M3, MXFP4, and NVFP4 encoding without an importance matrix.
 - F16 encoding with IEEE binary16 round-to-nearest-even.
 - BF16 encoding with exact upper binary32 bits.
 - Per-row int8 conversion with the `nl-llm-wts-v1` exporter’s four-lane
@@ -41,7 +41,10 @@ that adapter.
   `QUANT_ENCODER_SEED` selects the
   deterministic seed and `QUANT_ENCODER_BLOCKS` reduces the run for quick
   checks.
-- All 16 currently passing encoder types passed 7 varied 256-float blocks each
+- Q3_K passed 1,000 varied blocks on seed 657520 and seven blocks each for the
+  same ten seeds, on both runtimes. The 1,000-block run took 14.81 s in Emacs
+  and 45.09 s in NeLisp (including startup and byte comparison).
+- All 17 currently passing encoder types passed 7 varied 256-float blocks each
   on seed 657520 in both runtimes. This set excludes Q2_K, which has its own
   recorded differential failure below.
 - Broader random-shape preflight: Q4_0 passed 10 seeds (1, 2, 3, 4, 5, 17, 29,

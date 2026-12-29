@@ -42,7 +42,7 @@ all_types = (("q4_0", 2, 18), ("q4_1", 3, 20), ("q5_0", 6, 22),
              ("f8_e4m3", 43, 1), ("mxfp4", 39, 17), ("nvfp4", 40, 36),
              ("tq2_0", 35, 66), ("tq1_0", 34, 54), ("ptq1_0", 143, 28),
              ("iq4_nl", 20, 18), ("q8_K", 15, 292), ("q2_K", 10, 84),
-             ("q8_0", 8, 34), ("q8_1", 9, 36))
+             ("q8_0", 8, 34), ("q8_1", 9, 36), ("q3_K", 11, 110))
 selected = os.environ.get("QUANT_ENCODER_FILTER")
 types = tuple(item for item in all_types if not selected or item[0] == selected)
 with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
