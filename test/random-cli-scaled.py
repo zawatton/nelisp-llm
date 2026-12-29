@@ -85,15 +85,18 @@ def cases_for(seed, count):
         else:
             items = [f'{rng.randrange(1, 100)}:{rng.choice(scales)}']
         value = ",".join(items)
-        cases.append((rng.choice(["--lora-scaled", "--control-vector-scaled"]), value))
+        cases.append((rng.choice(["--lora", "--lora-scaled",
+                                  "--control-vector", "--control-vector-scaled"]), value))
     return cases
 
 
 def compile_oracle(directory):
     source = SOURCE.read_text(encoding="utf-8")
     csv_body = function_body(source, "static std::vector<std::string> parse_csv_row(")
-    lora = body_for(source, "--lora-scaled")
-    control = body_for(source, "--control-vector-scaled")
+    lora = body_for(source, "--lora")
+    scaled_lora = body_for(source, "--lora-scaled")
+    control = body_for(source, "--control-vector")
+    scaled_control = body_for(source, "--control-vector-scaled")
     code = r'''#include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -118,8 +121,14 @@ struct common_params {
 static void lora_handler(common_params & params, const std::string & value) {
 ''' + lora + r'''
 }
+static void scaled_lora_handler(common_params & params, const std::string & value) {
+''' + scaled_lora + r'''
+}
 static void control_handler(common_params & params, const std::string & value) {
 ''' + control + r'''
+}
+static void scaled_control_handler(common_params & params, const std::string & value) {
+''' + scaled_control + r'''
 }
 static std::string unhex(const std::string & line) {
     std::string value;
@@ -140,9 +149,12 @@ int main() {
         std::string option = line.substr(0, split), value = unhex(line.substr(split + 1));
         common_params params;
         try {
-            if (option == "l") lora_handler(params, value); else control_handler(params, value);
+            if (option == "l") lora_handler(params, value);
+            else if (option == "ls") scaled_lora_handler(params, value);
+            else if (option == "c") control_handler(params, value);
+            else scaled_control_handler(params, value);
             std::cout << "OK" << std::setprecision(9);
-            if (option == "l") for (const auto & item : params.lora_adapters)
+            if (option[0] == 'l') for (const auto & item : params.lora_adapters)
                 std::cout << " L " << hex(item.name) << " " << item.scale;
             else for (const auto & item : params.control_vectors)
                 std::cout << " C " << item.scale << " " << hex(item.name);
@@ -164,7 +176,9 @@ def main():
     parser.add_argument("--cases", type=int, default=1000)
     args = parser.parse_args()
     cases = cases_for(args.seed, args.cases)
-    lines = [("l" if option == "--lora-scaled" else "c") + " " + value.encode().hex()
+    codes = {"--lora": "l", "--lora-scaled": "ls",
+             "--control-vector": "c", "--control-vector-scaled": "cs"}
+    lines = [codes[option] + " " + value.encode().hex()
              for option, value in cases]
     with tempfile.TemporaryDirectory(prefix="llm-scaled-adapter-") as directory:
         oracle = compile_oracle(directory)
@@ -175,7 +189,7 @@ def main():
         expression = (
             "(progn "
             "(defun nl-llm-scaled-test-render (option item) "
-            "(if (equal option \"--lora-scaled\") "
+            "(if (member option '(\"--lora\" \"--lora-scaled\")) "
             "(format \" L %s %s\" (mapconcat (lambda (char) (format \"%02x\" char)) "
             "(string-to-list (aref item 0)) \"\") (nl-llm-scaled-test-number (aref item 1))) "
             "(format \" C %s %s\" (nl-llm-scaled-test-number (aref item 0)) "
@@ -189,7 +203,7 @@ def main():
             "(let ((actual (condition-case nil "
             "(let* ((option (car case)) "
             "(parsed (nl-llm-args-parse (list option (cadr case)))) "
-            "(items (plist-get parsed (if (equal option \"--lora-scaled\") "
+            "(items (plist-get parsed (if (member option '(\"--lora\" \"--lora-scaled\")) "
             ":lora_adapters :control_vectors)))) "
             "(concat \"OK\" (mapconcat (lambda (item) "
             "(nl-llm-scaled-test-render option item)) items \"\"))) "

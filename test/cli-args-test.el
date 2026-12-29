@@ -584,6 +584,12 @@
         '(:lora_adapters (["a" 1.5] ["b" 2.0])
           :control_vectors ([-0.25 "c"]))))
 (nl-llm-cli-test--check
+ "unscaled adapter handlers supply reference default scales"
+ (equal (nl-llm-args-parse
+         '("--lora" "a,b" "--control-vector" "x,y"))
+        '(:lora_adapters (["a" 1.0] ["b" 1.0])
+          :control_vectors ([1.0 "x"] [1.0 "y"]))))
+(nl-llm-cli-test--check
  "repeated scaled adapters append after CSV fields"
  (equal (nl-llm-args-parse
          '("--lora-scaled" "a:1,b:2" "--lora-scaled" "c:3"
@@ -592,4 +598,4 @@
           :control_vectors ([4.0 "x"] [5.0 "y"] [6.0 "z"]))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=37 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=38 failures=%d\n" nl-llm-cli-test--failures))

@@ -84,9 +84,10 @@ mismatches across 8,000 cases per runtime. It also
 checks complete `std::stod` fields, float and double lists, token bias and
 scaled-file syntax, removed arguments, unsigned overflow, and the two-value
 `--control-vector-layer-range` form.
-The scaled adapter transforms now port both `--lora-scaled` and
-`--control-vector-scaled`: the source CSV splitter, colon field count,
-`std::stof` prefix conversion, and path/scale field order are retained.
+The adapter transforms now port `--lora`, `--lora-scaled`, `--control-vector`,
+and `--control-vector-scaled`: the source CSV splitter, colon field count,
+`std::stof` prefix conversion, default scale, and path/scale field order are
+retained.
 `test/random-cli-scaled.py` compiles both reference handlers and compares
 1,000 varied inputs for each of five seeds on each runtime (10,000 total),
 including quoted CSV fields, repeated entries, malformed pairs, NaN, hex

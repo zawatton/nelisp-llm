@@ -237,6 +237,12 @@ def reference_value_transforms():
         elif re.search(r"params\.control_vectors\.push_back\(\{\s*std::stof\(parts\[1\]\),\s*parts\[0\]\s*\}\)", block):
             for name in names:
                 result[name] = "scaled-control-vector"
+        elif re.search(r"params\.lora_adapters\.push_back\(\{\s*item,\s*1\.0,", block):
+            for name in names:
+                result[name] = "lora-list"
+        elif re.search(r"params\.control_vectors\.push_back\(\{\s*1\.0f,\s*item", block):
+            for name in names:
+                result[name] = "control-vector-list"
     return result
 
 
@@ -791,18 +797,22 @@ def main():
         (vector token (if (= sign ?-) (- bias) bias))))))
 
 (defun nl-llm-args--scaled-vector-values (text label kind)
-  "Parse the scaled adapter/vector CSV in TEXT like b13726 for KIND."
+  "Parse adapter/vector CSV TEXT like b13726 for transformation KIND."
   (mapcar
    (lambda (item)
-     (let ((parts (split-string item ":" nil)))
-       (unless (= (length parts) 2)
-         (user-error "Invalid scaled value for %s: %s" label item))
-       (let ((scale (float (nl-llm-args--number-value
-                            '(:numeric-kind "float" :value-hint "F")
-                            (cadr parts) label))))
-         (if (equal kind "scaled-lora")
-             (vector (car parts) scale)
-           (vector scale (car parts))))))
+     (cond
+      ((equal kind "lora-list") (vector item 1.0))
+      ((equal kind "control-vector-list") (vector 1.0 item))
+      (t
+       (let ((parts (split-string item ":" nil)))
+         (unless (= (length parts) 2)
+           (user-error "Invalid scaled value for %s: %s" label item))
+         (let ((scale (float (nl-llm-args--number-value
+                              '(:numeric-kind "float" :value-hint "F")
+                              (cadr parts) label))))
+           (if (equal kind "scaled-lora")
+               (vector (car parts) scale)
+             (vector scale (car parts))))))))
    (nl-llm-args--csv-fields text)))
 
 (defun nl-llm-args--kv-override-valid-p (item)
@@ -924,7 +934,8 @@ def main():
        ((equal validator "token-bias")
         (nl-llm-args--token-bias-value validated label))
        ((member (plist-get row :value-transform)
-                '("scaled-lora" "scaled-control-vector"))
+                '("scaled-lora" "scaled-control-vector"
+                  "lora-list" "control-vector-list"))
         (nl-llm-args--scaled-vector-values
          validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")
