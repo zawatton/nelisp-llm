@@ -210,6 +210,21 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
                     "--outfile", str(root / f"reference-phi3-q-{output_type}.gguf"),
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
+for projection in ("up", "down"):
+    adapter = root / f"lora-phi3-{projection}"
+    adapter.mkdir(exist_ok=True)
+    (adapter / "adapter_config.json").write_text((root / "lora-phi3-q" / "adapter_config.json").read_text())
+    torch.manual_seed(91750 + len(projection))
+    save_file({
+        f"model.layers.0.mlp.{projection}_proj.lora_A.weight": torch.randn(3, 16),
+        f"model.layers.0.mlp.{projection}_proj.lora_B.weight": torch.randn(16, 3),
+    }, str(adapter / "adapter_model.safetensors"))
+    for output_type in ("f32", "f16", "bf16", "q8_0"):
+        subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                        str(adapter), "--base", str(phi3_base),
+                        "--outfile", str(root / f"reference-phi3-{projection}-{output_type}.gguf"),
+                        "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
 
 phi2_base = root / "base-phi2"
 phi2_base.mkdir(exist_ok=True)
