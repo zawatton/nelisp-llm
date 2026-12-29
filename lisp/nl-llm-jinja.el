@@ -332,6 +332,16 @@
   (pcase name
     ("abs" (if (numberp value) (abs value)
               (error "Jinja abs filter requires a number")))
+    ("int"
+     (cond ((numberp value) (truncate value))
+           ((eq value t) 1)
+           ((or (null value) (eq value :false)) 0)
+           ((stringp value)
+            (if (string-match
+                 "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?"
+                 value)
+                (truncate (string-to-number (match-string 0 value))) 0))
+           (t 0)))
     ((or "upper" "lower" "trim" "strip")
      (let ((string (nl-llm-jinja--string value)))
        (pcase name
