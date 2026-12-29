@@ -52,6 +52,18 @@ with tempfile.TemporaryDirectory(prefix="gguf-hf-") as temporary:
                         "--outfile", str(expected)], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+llama_derived_rope = ROOT / "llama-derived-rope-dim"
+llama_derived_rope.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (llama_derived_rope / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+llama_derived_config = json.loads((ROOT / "llama" / "config.json").read_text())
+llama_derived_config.pop("head_dim", None)
+(llama_derived_rope / "config.json").write_text(json.dumps(llama_derived_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(llama_derived_rope), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-derived-rope-dim.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 for variant, rope_type, nested in (("llama-yarn", "yarn", False),
                                   ("llama-yarn-nested", "yarn", True),
                                   ("llama-linear", "linear", False),
@@ -370,4 +382,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated thirty-one reference metadata cases and one BPE reference verdict")
+print("generated thirty-two reference metadata cases and one BPE reference verdict")
