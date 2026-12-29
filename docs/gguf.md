@@ -106,7 +106,10 @@ parity would require porting or embedding that implementation. The product
 runtime rules prohibit C modules and external programs, so this exact
 normal-ICDF detail is left open with the mismatching seeds named. The generated random
 tokenizer.json has an unrecognized pre-tokenizer hash, so b13726 raises
-`NotImplementedError`; it has no expected GGUF metadata.
+`NotImplementedError`; it has no expected GGUF metadata. The Qwen2 case now
+compares the full error string on both runtimes. This checks the failure branch
+only: positive tokenizer.json/BPE conversion remains unfinished, including
+reference-supported tokenizer hashes.
 The `.bin` reader handles stored and deflated PyTorch ZIP archives and
 protocol-2 pre-ZIP serialization for rank-two adapter tensors. Legacy F32
 conversion matches b13726 byte for byte on Emacs and NeLisp. Legacy F16, BF16,
