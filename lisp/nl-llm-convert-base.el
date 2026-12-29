@@ -133,6 +133,57 @@ b13726 `TensorNameMap.get_type_and_name'."
   "Return mapped GGUF tensor type name for KEY, or nil."
   (car (nl-llm-convert-tensor-type-and-name tensor-map key try-suffixes)))
 
+(defun nl-llm-convert-tensor-output-type
+    (file-type name dimensions &optional forced-type requires-f32 embedding)
+  "Select the b13726 GGML output type for tensor NAME.
+
+FILE-TYPE is a `LlamaFileType' enum name, DIMENSIONS is a shape list or rank.
+FORCED-TYPE is nil, t, or an explicit GGML type name.  The final two optional
+arguments model the base class's F32 requirement and embedding-name test."
+  (let* ((rank (if (numberp dimensions) dimensions (length dimensions)))
+         (file-type (if (symbolp file-type) (symbol-name file-type) file-type))
+         (choice (cond ((equal file-type "ALL_F32") "F32")
+                       ((equal file-type "MOSTLY_F16") "F16")
+                       ((equal file-type "MOSTLY_BF16") "BF16")
+                       ((equal file-type "MOSTLY_Q8_0") "Q8_0")
+                       ((equal file-type "MOSTLY_TQ1_0") "TQ1_0")
+                       ((equal file-type "MOSTLY_TQ2_0") "TQ2_0")
+                       (t nil))))
+    (cond ((or (<= rank 1) (string-suffix-p "_norm.weight" name)) "F32")
+          ((and (null forced-type) requires-f32) "F32")
+          ((and (null forced-type) embedding
+                (member file-type '("MOSTLY_TQ1_0" "MOSTLY_TQ2_0")))
+           "F16")
+          ((and (stringp forced-type) forced-type) forced-type)
+          ((or (null forced-type) (eq forced-type t))
+           (or choice (error "Unknown file type: %s" file-type)))
+          (t (error "Unsupported forced tensor type: %s" forced-type)))))
+
+(defun nl-llm-convert-quantized-type-fallback (type shape)
+  "Return TYPE after b13726's F16 fallback for invalid Q8_0 row shapes."
+  (if (and (equal type "Q8_0")
+           (consp shape)
+           (not (zerop (% (car (last shape)) 32))))
+      "F16"
+    type))
+
+(defun nl-llm-convert-detect-auto-ftype (file-type tensor-summaries)
+  "Apply b13726's auto output-type heuristic.
+
+TENSOR-SUMMARIES is ordered (DTYPE . RANK) pairs such as (\"BF16\" . 2).
+Only the first tensor with rank at least two can select BF16 or F16."
+  (if (not (equal (if (symbolp file-type) (symbol-name file-type) file-type)
+                  "GUESSED"))
+      (if (symbolp file-type) (symbol-name file-type) file-type)
+    (let ((selected nil))
+      (while (and tensor-summaries (not selected))
+        (let ((summary (pop tensor-summaries)))
+          (when (>= (cdr summary) 2)
+            (cond ((equal (car summary) "BF16") (setq selected "MOSTLY_BF16"))
+                  ((equal (car summary) "F16") (setq selected "MOSTLY_F16"))
+                  (t nil)))))
+      (or selected "MOSTLY_F16"))))
+
 (defun nl-llm-convert--python-string-list (strings)
   "Format STRINGS as Python's repr for a list of ordinary strings."
   (concat "[" (mapconcat (lambda (string)
