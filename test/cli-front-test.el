@@ -214,6 +214,36 @@
                                     :completion-bash)
                                 (equal output (nl-llm-args-bash-completion)))))
 
+(let* ((backend (nl-llm-cli-front--backend))
+       (output nil)
+       (session (nl-llm-cli-main
+                 backend '("--prompt" "hello" "--system-prompt" "rules")
+                 (lambda (text) (push text output))))
+       (messages (nl-llm-cli-session-messages session)))
+  (nl-llm-cli-front--check "CLI prompt and system prompt are single turn"
+                           (and (= (length messages) 3)
+                                (equal (plist-get (car (last messages 2)) :content)
+                                       "hello")
+                                (= (length output) 1))))
+
+(let* ((backend (nl-llm-cli-front--backend))
+       (prompt-file (make-temp-file "nl-llm-cli-main-prompt-"))
+       (session nil))
+  (unwind-protect
+      (progn
+        (let ((coding-system-for-write 'utf-8-unix))
+          (write-region "from file" nil prompt-file nil 'silent))
+        (setq session (nl-llm-cli-main backend (list "--file" prompt-file)
+                                       (lambda (_text) nil)))
+        (nl-llm-cli-front--check "CLI prompt file starts one turn"
+                                 (and (= (length (nl-llm-cli-session-messages session)) 2)
+                                      (equal (plist-get (cadr
+                                                         (nl-llm-cli-session-messages
+                                                          session))
+                                                        :content)
+                                             "from file")))
+        (delete-file prompt-file))))
+
 (let ((calls nil)
       (response '((choices . (((message . ((content . "ok"))))))
                   (usage . ((completion_tokens . 2)))))
@@ -241,4 +271,4 @@
                                 (numberp (plist-get result :tokens-per-second)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=24 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=26 failures=%d\n" nl-llm-cli-front--failures))

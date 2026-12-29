@@ -55,8 +55,10 @@ chat rendering. A deterministic test backend covers these paths.
 Item 2 remains partial. Failing cases are llama.cpp `/regen`, `/read`, `/glob`,
 multimodal file commands, model-specific reasoning tags, reverse-prompt
 interruption during generation (the current implementation clips after
-generation), command-line prompt and session replay formats, and exact tty
-autodetection on NeLisp. Item 3 remains partial: the library completion call is
+generation), session replay formats, and exact tty autodetection on NeLisp.
+`tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
+chat, with deterministic CLI integration tests. Item 3 remains partial: the
+library completion call is
 present, but the command-line completion front end and its exact output formats
 are not implemented.
 
