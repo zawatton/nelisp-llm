@@ -2012,9 +2012,8 @@ markers remain in content until their call can be parsed."
                  (format "gemma4-required-%d" index)))
               (t "gemma4-value")))))
       (let ((root (visit schema)))
-        (if (equal root "gemma4-value") ""
-          (concat "gemma4-arguments ::= " root "\n"
-                  (mapconcat #'identity (nreverse rules) "")))))))
+        (concat "gemma4-arguments ::= " root "\n"
+                (mapconcat #'identity (nreverse rules) ""))))))
 
 (defun nl-llm-toolcall-grammar (parser)
   "Return GBNF that requires one call in PARSER's format.

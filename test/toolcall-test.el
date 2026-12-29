@@ -1433,6 +1433,17 @@
              (list :tools (list (list :name "result" :parameters allof-schema))
                    :tool-choice "result")))
            (allof-grammar (nl-llm-toolcall-grammar allof-parser))
+           (multi-allof-schema
+            '(:allOf ((:type "object" :required ("left")
+                      :properties (:left (:type "string")))
+                     (:type "object" :required ("right")
+                      :properties (:right (:type "integer"))))))
+           (multi-allof-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "combined" :parameters multi-allof-schema))
+                   :tool-choice "combined")))
+           (multi-allof-grammar (nl-llm-toolcall-grammar multi-allof-parser))
            (tuple-schema
             '(:type "array" :prefixItems ((:type "string") (:type "integer"))))
            (tuple-parser
@@ -1457,6 +1468,10 @@
       (nl-llm-toolcall-test-check "Gemma single-child allOf grammar uses its child shape"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" allof-grammar)
              (string-match-p (regexp-quote "result:") allof-grammar)))
+      (nl-llm-toolcall-test-check "Gemma multi-child allOf falls back to generic value"
+        (and (string-match-p "gemma4-arguments ::= gemma4-value" multi-allof-grammar)
+             (not (string-match-p (regexp-quote "left:") multi-allof-grammar))
+             (not (string-match-p (regexp-quote "right:") multi-allof-grammar))))
       (nl-llm-toolcall-test-check "Gemma tuple schema requires ordered fixed-length items"
         (and (string-match-p "gemma4-required-0 ::=.*gemma4-value.*gemma4-value"
                              tuple-grammar)
