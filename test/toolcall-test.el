@@ -1974,7 +1974,8 @@
        (format "Functionary v3.2 b13726 fixture (%d cases)" count)
        (and (= count 2) (= mismatches 0))))
     (let* ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
-                                           '(:tools ((:name "lookup")))))
+                                           '(:tools ((:name "lookup") (:name "search"))
+                                             :parallel-tool-calls t)))
            (result (nl-llm-toolcall-parse
                     olala
                     "<|im_start|>assistant<|channel_start|>analysis<|content|>consider<|channel_end|><|channel_start|>final<|content|>answer<|channel_end|><|channel_start|>tools<|content|><toolcalls><call id=\"c1\"><name>lookup</name><arguments>{\"q\":\"x\"}</arguments></call></toolcalls><|channel_end|>"
@@ -1987,8 +1988,21 @@
              (equal "c1" (plist-get call :id))
              (equal "lookup" (plist-get call :name))
              (equal '(:q "x") (plist-get call :arguments)))))
+    (let* ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
+                                           '(:tools ((:name "lookup") (:name "search"))
+                                             :parallel-tool-calls t)))
+           (grammar (nl-llm-toolcall-grammar olala))
+           (none (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
+                                         '(:tools ((:name "lookup")) :tool-choice :none))))
+      (nl-llm-toolcall-test-check "Olala grammar forces a declared tool in the tools channel"
+        (and (string-match-p (regexp-quote "<|channel_start|>tools<|content|><toolcalls>") grammar)
+             (string-match-p (regexp-quote "olala-call+") grammar)
+             (string-match-p (regexp-quote "lookup") grammar)
+             (string-match-p (regexp-quote "search") grammar)
+             (string-empty-p (nl-llm-toolcall-grammar none)))))
     (let ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
-                                          '(:tools ((:name "lookup")))))
+                                          '(:tools ((:name "lookup") (:name "search"))
+                                            :parallel-tool-calls t)))
           (count 0) (mismatches 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-olala.tsv")
@@ -2000,19 +2014,64 @@
                  (actual (nl-llm-toolcall-parse olala input nil))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
                  (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
-                 (call (car (plist-get actual :tool-calls))))
+                 (expected-calls nil) (index 4)
+                 (calls (plist-get actual :tool-calls)))
+            (while (< index (length fields))
+              (push (list :id (nth index fields) :name (nth (1+ index) fields)
+                          :arguments (json-parse-string (nth (+ index 2) fields)
+                                                        :object-type 'plist :array-type 'list))
+                    expected-calls)
+              (setq index (+ index 3)))
+            (setq expected-calls (nreverse expected-calls))
             (setq count (1+ count))
             (unless (and (equal content (plist-get actual :content))
                          (equal reasoning (plist-get actual :reasoning))
-                         (if (= (length fields) 4) (null call)
-                           (and (equal (nth 4 fields) (plist-get call :name))
-                                (equal (json-parse-string (nth 5 fields) :object-type 'plist)
-                                       (plist-get call :arguments)))))
+                         (= (length expected-calls) (length calls))
+                         (cl-loop for expected in expected-calls
+                                  for call in calls
+                                  always (and (equal (plist-get expected :id) (plist-get call :id))
+                                              (equal (plist-get expected :name) (plist-get call :name))
+                                              (equal (plist-get expected :arguments)
+                                                     (plist-get call :arguments)))))
               (setq mismatches (1+ mismatches))))
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Olala b13726 fixture (%d cases)" count)
-       (and (= count 2) (= mismatches 0))))
+       (and (= count 4) (= mismatches 0))))
+    (let* ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
+                                           '(:tools ((:name "lookup") (:name "search"))
+                                             :parallel-tool-calls t)))
+           (stream (with-temp-buffer
+                     (insert-file-contents "test/fixtures/llama-b13726-olala.tsv")
+                     (goto-char (point-min)) (forward-line 2)
+                     (decode-coding-string
+                      (nl-llm-toolcall-test-unhex
+                       (car (split-string (buffer-substring-no-properties
+                                           (line-beginning-position) (line-end-position)) "\t")))
+                      'utf-8)))
+           (old (list :content "" :reasoning "" :tool-calls nil))
+           (content "") (reasoning "")
+           (args (make-hash-table :test 'eql)) (index 1))
+      (while (<= index (length stream))
+        (let* ((current (nl-llm-toolcall-parse olala (substring stream 0 index)
+                                               (< index (length stream))))
+               (delta (nl-llm-toolcall-delta old current)))
+          (setq content (concat content (plist-get delta :content))
+                reasoning (concat reasoning (plist-get delta :reasoning)))
+          (dolist (call (plist-get delta :tool-calls))
+            (let ((call-index (plist-get call :index)))
+              (puthash call-index
+                       (concat (gethash call-index args "") (plist-get call :arguments)) args)))
+          (setq old current index (1+ index))))
+      (let* ((final (nl-llm-toolcall-parse olala stream nil))
+             (calls (plist-get final :tool-calls)))
+        (nl-llm-toolcall-test-check "Olala every-prefix parallel deltas match b13726 calls"
+          (and (equal content (plist-get final :content))
+               (equal reasoning (plist-get final :reasoning))
+               (= (length calls) 2)
+               (cl-loop for call in calls for call-index from 0
+                        always (equal (gethash call-index args)
+                                      (json-serialize (plist-get call :arguments))))))))
     (let* ((llm-jp (nl-llm-toolcall-parser "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
                                             '(:tools ((:name "special_function")))))
            (text "<|start|> assistant<|channel|> analysis<|message|>Think<|end|><|start|> assistant<|channel|> final<|message|>Hi<|end|>")

@@ -429,6 +429,17 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq at (+ section-end (length "</toolcalls>"))))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--olala-open-channel-start (text)
+  "Return the start of the last unclosed Olala analysis, final, or tools channel."
+  (let ((cursor 0) open)
+    (while (string-match "<|channel_start|>\\(?:analysis\\|final\\|tools\\)<|content|>"
+                         text cursor)
+      (let ((start (match-beginning 0)) (body (match-end 0)))
+        (if (string-match (regexp-quote "<|channel_end|>") text body)
+            (setq cursor (match-end 0))
+          (setq open start cursor (length text)))))
+    open))
+
 (defun nl-llm-toolcall--minimax-children (text ns schema &optional root-schema)
   "Parse direct namespaced XML children in TEXT using namespace NS."
   (let ((prefix (regexp-quote ns)) (cursor 0) children)
@@ -1837,6 +1848,10 @@ markers remain in content until their call can be parsed."
                              (list (append (car json) (car tagged))
                                    (sort (append (cadr json) (cadr tagged))
                                          (lambda (a b) (< (car a) (car b)))))))))
+         (scanned (if (and (eq format 'olala) (car scanned) (cadr scanned))
+                      (list (car scanned)
+                            (make-list (length (car scanned)) (car (cadr scanned))))
+                    scanned))
          (tool-choice (nl-llm-toolcall-parser-tool-choice parser))
          (allowed (unless (and (eq format 'inkling)
                               (not (eq (nl-llm-toolcall-parser-tool-choice parser) 'required)))
@@ -1935,6 +1950,8 @@ markers remain in content until their call can be parsed."
                               text without-tools calls
                               (not (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none))
                               (nl-llm-toolcall-parser-thinking-enabled parser))))
+         (olala-open (and partial (eq format 'olala)
+                          (nl-llm-toolcall--olala-open-channel-start without-tools)))
          (reasoning-markers
           (append '("<|channel>thought" "<channel|>" "<|tool_call>"
                               "<think>" "</think>" "<｜DSML｜function_calls>"
@@ -1942,6 +1959,12 @@ markers remain in content until their call can be parsed."
                               "<|inner_prefix|>" "<|inner_suffix|>"
                               "<|content_thinking|>" "<|end_message|>"
                               "[THINK]" "[/THINK]" "[TOOL_CALLS]"
+                              "<|im_start|>assistant" "<|channel_start|>analysis"
+                              "<|channel_start|>final" "<|channel_start|>tools"
+                              "<|channel_start|>analysis<|content|>"
+                              "<|channel_start|>final<|content|>"
+                              "<|channel_start|>tools<|content|><toolcalls>"
+                              "<|channel_end|>" "<|content|>" "<toolcalls>"
                               "<ifm|think>" "</ifm|think>" "<ifm|tool_calls>"
                               "<ifm|think_fast>" "</ifm|think_fast>"
                               "<ifm|think_faster>" "</ifm|think_faster>"
@@ -1962,7 +1985,8 @@ markers remain in content until their call can be parsed."
          (reasoning-text
           (if partial
               (let ((pending (nl-llm-toolcall--pending-marker-prefix without-tools reasoning-markers)))
-                (substring without-tools 0 (- (length without-tools) pending)))
+                (substring without-tools 0 (min (or olala-open (length without-tools))
+                                                (- (length without-tools) pending))))
             without-tools))
          (reason (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
                      (list without-tools "")
