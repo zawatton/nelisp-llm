@@ -733,11 +733,19 @@
               (mapcar (lambda (pair)
                         (let* ((id (cdr pair)) (count (gethash id counts 0)) (score (car pair)))
                           (when (> count 0)
-                            (setq score (if (> score 0.0)
-                                            (/ score (plist-get p :repeat-penalty))
-                                          (* score (plist-get p :repeat-penalty))))
-                            (setq score (- score (* count (plist-get p :frequency-penalty))
-                                           (plist-get p :presence-penalty))))
+                            (setq score
+                                  (nl-llm-sampler--f32-round
+                                   (if (> score 0.0)
+                                       (/ score (plist-get p :repeat-penalty))
+                                     (* score (plist-get p :repeat-penalty)))))
+                            (let* ((frequency
+                                    (nl-llm-sampler--f32-round
+                                     (* (float count) (plist-get p :frequency-penalty))))
+                                   (presence
+                                    (nl-llm-sampler--f32-round
+                                     (* 1.0 (plist-get p :presence-penalty))))
+                                   (penalty (nl-llm-sampler--f32-round (+ frequency presence))))
+                              (setq score (nl-llm-sampler--f32-round (- score penalty)))))
                           (cons score id)))
                       pairs)
               sorted nil))
