@@ -89,6 +89,10 @@ lists, including duplicate contents, varied IDs, and both missing-key paths.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.
+The Arctic `added_tokens_decoder` loop matches 1,159 reference-generated
+overlays covering token types, unknown-token scores, truthy and false special
+flags, out-of-range IDs, negative indexing, duplicate index spellings, and
+missing required fields.
 
 ## Not implemented yet
 

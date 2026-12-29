@@ -511,6 +511,50 @@ HPARAMS supplies vocab_size, hidden_size, and num_attention_heads."
               (floor (gethash "hidden_size" hparams)
                      (gethash "num_attention_heads" hparams)))))
 
+(defun nl-llm-convert--object-get (object key &optional default)
+  "Read KEY from JSON OBJECT represented by a hash table or association list."
+  (if (hash-table-p object)
+      (gethash key object default)
+    (let ((entry (assoc key object)))
+      (if entry (cdr entry) default))))
+
+(defun nl-llm-convert-arctic-added-token-overlays (decoder config vocab-size)
+  "Return b13726 ArcticModel.set_vocab overlays from DECODER and CONFIG.
+Each result is (ID CONTENT TYPE SCORE), with negative IDs normalized like
+Python list indices and IDs at or above VOCAB-SIZE ignored.  DECODER may be a
+hash table or an insertion-ordered association list; use the latter to retain
+Python's last-write behavior when differently-spelled integer keys collide."
+  (let ((by-index (make-hash-table :test 'eql))
+        (missing (make-symbol "missing")))
+    (cl-labels ((process (id-text token-json)
+       (let* ((ascii-id (nl-llm-convert--python-int-text id-text))
+              (id (and ascii-id (string-to-number ascii-id))))
+         (unless id
+           (error "invalid literal for int() with base 10: %s"
+                  (nl-llm-convert--python-repr id-text)))
+         (unless (>= id vocab-size)
+           (let* ((index (if (< id 0) (+ vocab-size id) id))
+                  (content (nl-llm-convert--object-get token-json "content" missing))
+                  (special (nl-llm-convert--python-truthy-p
+                            (nl-llm-convert--object-get token-json "special")))
+                  (unk (nl-llm-convert--object-get config "unk_token" missing))
+                  (type nil)
+                  (score (if special 0.0 -10000.0)))
+             (when (eq content missing)
+               (error "KeyError: %s" (nl-llm-convert--python-repr "content")))
+             (when (and special (eq unk missing))
+               (error "KeyError: %s" (nl-llm-convert--python-repr "unk_token")))
+             (setq type (if special (if (equal content unk) 2 3) 4))
+             (when (< index 0)
+               (error "list assignment index out of range"))
+             (puthash index (list index content type score) by-index))))))
+      (if (hash-table-p decoder)
+          (maphash #'process decoder)
+        (dolist (entry decoder) (process (car entry) (cdr entry))))
+      (let (overlays)
+        (maphash (lambda (_index overlay) (push overlay overlays)) by-index)
+        (sort overlays (lambda (left right) (< (car left) (car right))))))))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 
