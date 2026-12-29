@@ -1547,8 +1547,12 @@ supplies model config."
                               (string-match
                                "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.\\(input_layernorm\\|post_attention_layernorm\\)\\.weight\\'"
                                name)))
+             (output-match (and (not embedding) (not norm-match)
+                                (string-match
+                                 "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?lm_head\\.lora_\\([AB]\\)\\.weight\\'"
+                                 name)))
              (projection-match (and (not embedding)
-                                    (not norm-match)
+                                    (not norm-match) (not output-match)
                                     (string-match
                                      "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.\\(self_attn\\|mlp\\)\\.\\(q\\|k\\|v\\|o\\|gate\\|up\\|down\\|fc1\\|fc2\\)\\(?:_proj\\)?\\.lora_\\([AB]\\)\\.weight\\'"
                                      name)))
@@ -1556,12 +1560,15 @@ supplies model config."
                          (match-string 1 name)))
              (section (cond (embedding "embedding")
                             (norm-match "norm")
+                            (output-match "output")
                             (projection-match (match-string 2 name))))
              (projection (if embedding "embedding" (and projection-match (match-string 3 name))))
              (which (and (not norm-match)
-                         (downcase (if embedding (match-string 1 name)
-                                     (and projection-match (match-string 4 name))))))
+                         (downcase (cond (embedding (match-string 1 name))
+                                         (output-match (match-string 1 name))
+                                         (projection-match (match-string 4 name))))))
              (target (cond (embedding "token_embd")
+                           (output-match "output")
                            (norm-match (if (equal (match-string 2 name) "input_layernorm")
                                            "attn_norm" "ffn_norm"))
                            (t
@@ -1572,11 +1579,11 @@ supplies model config."
                                                     ("fc1" . "ffn_up")
                                                     ("fc2" . "ffn_down"))))
                          (if (equal projection "o") "attn_output" (concat "attn_" projection))))))
-             (destination (concat (if embedding "" (concat "blk." block ".")) target ".weight"
+             (destination (concat (if (or embedding output-match) "" (concat "blk." block ".")) target ".weight"
                                   (if which (concat ".lora_" which) "")))
              (source (nl-llm-gguf-cli--lora-safetensors-tensor file name))
              (shape (plist-get source :shape)))
-        (unless (or embedding norm-match projection-match)
+        (unless (or embedding norm-match output-match projection-match)
           (error "gguf-lora: unsupported adapter tensor name %s" name))
         (unless (member (plist-get source :dtype) '("F32" "F16" "BF16" "F64"))
           (error "gguf-lora: adapter tensors must be F32, F16, BF16, or F64"))

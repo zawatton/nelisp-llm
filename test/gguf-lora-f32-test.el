@@ -237,6 +237,14 @@
         (unless (equal (gguf-lora-test-file-bytes reference)
                        (gguf-lora-test-file-bytes output))
           (error "Mistral LoRA output differs: %s %s" projection output-type)))))
-  (princ "GGUF Llama/Mistral/Qwen2/Qwen3/Gemma/Phi-2/Phi-3 LoRA F32/F16/BF16/Q8_0 parity passed\n"))
+  (dolist (output-type '(f32 f16 bf16 q8_0))
+    (let* ((adapter (expand-file-name "lora-lm-head" root))
+           (reference (expand-file-name (format "reference-lm-head-%s.gguf" output-type) root))
+           (output (expand-file-name (format "actual-lm-head-%s.gguf" output-type) root)))
+      (nl-llm-gguf-cli-lora-write adapter base output output-type)
+      (unless (equal (gguf-lora-test-file-bytes reference)
+                     (gguf-lora-test-file-bytes output))
+        (error "LM-head LoRA output differs: %s" output-type))))
+  (princ "GGUF Llama/Mistral/Qwen2/Qwen3/Gemma/Phi-2/Phi-3 LoRA and lm_head F32/F16/BF16/Q8_0 parity passed\n"))
 
 ;;; gguf-lora-f32-test.el ends here

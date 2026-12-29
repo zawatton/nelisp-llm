@@ -433,4 +433,22 @@ for seed, projection in enumerate(("q", "k", "v", "o", "gate", "up", "down")):
                         "--outfile", str(root / f"reference-mistral-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
-print("generated pinned Llama/Mistral/Qwen2/Qwen3/Gemma/Phi-2/Phi-3 LoRA, embeddings, norms, sharded pairs, and F32/F16/BF16/Q8_0 outputs")
+lm_head = root / "lora-lm-head"
+lm_head.mkdir(exist_ok=True)
+(lm_head / "adapter_config.json").write_text(json.dumps({
+    "base_model_name_or_path": str(base), "r": 3, "lora_alpha": 4.5,
+    "target_modules": ["lm_head"], "peft_type": "LORA", "task_type": "CAUSAL_LM",
+}))
+torch.manual_seed(602319)
+save_file({
+    "base_model.model.lm_head.lora_A.weight": torch.randn(3, 16),
+    "base_model.model.lm_head.lora_B.weight": torch.randn(32, 3),
+}, str(lm_head / "adapter_model.safetensors"))
+for output_type in ("f32", "f16", "bf16", "q8_0"):
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(lm_head), "--base", str(base),
+                    "--outfile", str(root / f"reference-lm-head-{output_type}.gguf"),
+                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
+print("generated pinned Llama/Mistral/Qwen2/Qwen3/Gemma/Phi-2/Phi-3 LoRA, lm_head, embeddings, norms, sharded pairs, and F32/F16/BF16/Q8_0 outputs")
