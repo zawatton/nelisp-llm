@@ -40,7 +40,7 @@
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length"
-                  "if" "for" "defined" "tests" "parity" "divisibleby" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
+                  "if" "for" "range" "defined" "tests" "parity" "divisibleby" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "join" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "replace" "capitalize"
                   "title" "abs" "int" "float" "safe" "min" "max"

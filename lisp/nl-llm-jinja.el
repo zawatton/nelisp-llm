@@ -110,8 +110,15 @@
                               (memq (aref base 0) '(39 34))
                               (eq (aref base 0) (aref base (1- (length base)))))
                          (cons t (substring base 1 -1)))))
-                 (node (if literal (list 'literal (cdr literal))
-                         (cons 'var (nl-llm-jinja--parse-path base)))))
+                 (node
+                  (if (string-match "\\`range[[:space:]]*(\\(.*\\))\\'" base)
+                      (list 'call "range"
+                            (unless (string-empty-p (string-trim (match-string 1 base)))
+                              (mapcar #'nl-llm-jinja--parse-argument
+                                      (nl-llm-jinja--split-arguments
+                                       (match-string 1 base)))))
+                    (if literal (list 'literal (cdr literal))
+                      (cons 'var (nl-llm-jinja--parse-path base))))))
             (if (cdr parts)
                 (list 'filters node (mapcar #'nl-llm-jinja--parse-filter
                                             (cdr parts)))
@@ -570,6 +577,23 @@
   (pcase (car-safe expression)
     ('var (nl-llm-jinja--resolve-path (cdr expression) vars))
     ('literal (cadr expression))
+    ('call
+     (let ((arguments (mapcar (lambda (argument)
+                                (nl-llm-jinja--eval argument vars))
+                              (nth 2 expression))))
+       (unless (equal (cadr expression) "range")
+         (error "Unknown Jinja function: %s" (cadr expression)))
+       (unless (<= 1 (length arguments) 3)
+         (error "Jinja range expects one to three arguments"))
+       (unless (cl-every #'integerp arguments)
+         (error "Jinja range arguments must be integers"))
+       (let* ((start (if (= (length arguments) 1) 0 (car arguments)))
+              (stop (if (= (length arguments) 1) (car arguments) (cadr arguments)))
+              (step (if (= (length arguments) 3) (nth 2 arguments) 1)))
+         (when (= step 0) (error "Jinja range step cannot be zero"))
+         (vconcat (if (> step 0)
+                      (cl-loop for index from start below stop by step collect index)
+                    (cl-loop for index from start above stop by (- step) collect index))))))
     ('kw (cons (cadr expression)
                (nl-llm-jinja--eval (nth 2 expression) vars)))
     ('test
@@ -680,7 +704,7 @@
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'filters 'binary 'not 'test)
+       ((or 'var 'literal 'filters 'binary 'not 'test 'call)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if
         (nl-llm-jinja--render-nodes
