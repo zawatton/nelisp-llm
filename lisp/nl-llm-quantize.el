@@ -1391,9 +1391,9 @@ Decodes implemented scalar and block GGML types to a float vector."
               (imin (if (> max-min 0.0)
                         (nl-llm-ggml--round-f32 (/ 15.0 max-min)) 0.0)))
           (dotimes (group 16)
-            (let* ((a (if (= iscale 0.0) 0 (max 0 (min 15 (round
+            (let* ((a (if (= iscale 0.0) 0 (max 0 (min 15 (nl-llm-ggml--nearest-int-f32
                        (nl-llm-ggml--round-f32 (* iscale (aref group-scales group))))))))
-                   (b (if (= imin 0.0) 0 (max 0 (min 15 (round
+                   (b (if (= imin 0.0) 0 (max 0 (min 15 (nl-llm-ggml--nearest-int-f32
                        (nl-llm-ggml--round-f32 (* imin (aref mins group)))))))))
               (aset scales group (logior a (ash b 4)))))
           (let* ((d (if (= iscale 0.0) 0.0
@@ -1413,7 +1413,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                 (dotimes (i 16)
                   (let* ((v (aref floats (+ src (* group 16) i)))
                          (q (if (= gd 0.0) 0
-                              (max 0 (min 3 (round
+                              (max 0 (min 3 (nl-llm-ggml--nearest-int-f32
                                (nl-llm-ggml--round-f32
                                 (/ (nl-llm-ggml--round-f32 (+ v gm)) gd))))))))
                     (aset codes (+ (* group 16) i) q)))
