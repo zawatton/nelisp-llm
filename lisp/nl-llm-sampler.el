@@ -289,9 +289,10 @@
 
 (defun nl-llm-sampler--std-partial-sort (pairs count)
   "Emulate b13726's bucketed partial sort of PAIRS to COUNT."
-  (if (<= count 128)
-      (nl-llm-sampler--std-partial-sort-heap pairs count)
-    (nl-llm-sampler--partial-sort-bucket pairs count)))
+  (let ((needed (min (max count 0) (length pairs))))
+    (if (<= needed 128)
+        (nl-llm-sampler--std-partial-sort-heap pairs needed)
+      (nl-llm-sampler--partial-sort-bucket pairs needed))))
 
 (defun nl-llm-sampler--top-k (pairs k &optional sorted)
   "Return top K PAIRS in descending score order using a bounded heap."

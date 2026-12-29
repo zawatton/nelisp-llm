@@ -140,8 +140,10 @@ varied chain cases from the b13726 reference. Inputs rotate among pseudo-random,
 repeated, descending, alternating-tie, and all-equal logits; chain order varies
 across twelve combinations and seeds are printed by the generator. Twenty more
 reference cases use 129–224 candidates and exercise the b13726 bucketed
-partial-sort path above its 128-candidate threshold. The fixture is 203,416
-bytes. `make test-sampler` and `make test-sampler-nelisp` pass all fixture and
+partial-sort path above its 128-candidate threshold; ten more cases request
+K above 128 with fewer than 128 candidates to check the reference's clamp
+before path selection. The fixture is 206,701 bytes. `make test-sampler` and
+`make test-sampler-nelisp` pass all fixture and
 random checks, including 1,000 dist seeds, 200 dynamic-temperature cases, 200
 adaptive-p cases, and 200 Mirostat cases. No differential mismatch remains in
 the tested matrix.

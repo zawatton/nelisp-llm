@@ -161,6 +161,15 @@ for seed in $(seq 0 19); do
   expected=$("$tmp" "$mode" "$LOGITS")
   printf '%s|%s|%s\n' "$mode" "$LOGITS" "$expected" >> "$fixture"
 done
+for seed in $(seq 0 9); do
+  count=$((97 + seed * 3))
+  shape=$(((seed + 2) % 5))
+  k=$((129 + seed * 3))
+  make_logits "$seed" "$count" "$shape"
+  mode="top-k:$k"
+  expected=$("$tmp" "$mode" "$LOGITS")
+  printf '%s|%s|%s\n' "$mode" "$LOGITS" "$expected" >> "$fixture"
+done
 for seed in $(seq 0 99); do
   a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))
   b=$(( (seed * 1664525 + 1013904223) % 2001 - 1000 ))
