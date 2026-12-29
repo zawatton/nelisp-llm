@@ -214,6 +214,11 @@ CASES = [
      "{{ [1, 2, 3, 4]|select('divisibleby', 2)|tojson }}", {}),
     ("reverse ignores extras and none returns empty array",
      "{{ [1, 2, 3]|reverse('ignored')|tojson }}", {}),
+    ("first last ignore extras on arrays",
+     "{{ [1, 2, 3]|first('ignored') }}|"
+     "{{ [1, 2, 3]|last('ignored') }}|"
+     "{{ []|first|default('empty') }}|"
+     "{{ []|last|default('empty') }}", {}),
 ]
 
 

@@ -278,3 +278,7 @@ mapping, missing keys, explicit `None`, and defaults.
 `reverse` rejects unsupported receiver types using the reference diagnostic
 and ignores extra positional arguments as b13726 does. Hand fixtures and the
 seeded sequence shapes cover its ordering and receiver cases.
+
+`first` and `last` return the undefined sentinel for empty arrays, ignore extra
+arguments, and reject receivers that are not arrays. Reference fixtures cover
+both non-empty and empty arrays plus `None` and numeric receiver errors.
