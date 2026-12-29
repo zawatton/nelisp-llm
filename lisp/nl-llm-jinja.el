@@ -3142,9 +3142,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
              (eq value :false)) nil)
         ((eq value t) t)
         ((numberp value) (not (= value 0)))
-        ((stringp value)
-         (error "%s is not a bool value"
-                (nl-llm-jinja--value-type-name value)))
+        ((stringp value) (not (string-empty-p value)))
         ((hash-table-p value) (> (hash-table-count value) 0))
         ((vectorp value) (> (length value) 0))
         ((and (consp value) (consp (car value))) t)

@@ -266,6 +266,10 @@ CASES = [
      "{{ data|tojson(ensure_ascii=0, sort_keys=0) }}|"
      "{{ data|tojson(ensure_ascii=[1], sort_keys={'x': 1}) }}",
      {"data": {"z": 1, "é": 2}}),
+    ("tojson string options use as_bool",
+     "{{ data|tojson(ensure_ascii='', sort_keys='') }}|"
+     "{{ data|tojson(ensure_ascii='yes', sort_keys='yes') }}",
+     {"data": {"z": 1, "é": 2}}),
 ]
 
 
