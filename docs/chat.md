@@ -22,7 +22,7 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; `default` preserves b13726's argument-slot behavior with keywords; string method filters cover split/rsplit argument coercions, keyword-slot/count/type errors, and error order, strip sides with `chars` keywords and b13726's exact Unicode whitespace set, slicing, alphanumeric and prefix/suffix checks, and formatting; `strftime_now` matches empty-argument, non-string, keyword-only, formatting, empty-output, and 100-byte buffer errors; `int` radix parsing, float fallback, Boolean/Float `as_int` coercion, and invalid base/default type errors are covered; float string parsing matches `std::stod` prefixes and range errors, and float defaults use the reference's Boolean/Integer coercions and type errors; float formatting, `replace` count semantics, `tojson` exponent, shortest-digit, nonfinite spellings, keyword/position slots, argument count, indent narrowing, receiver-type errors, and negative-width allocation error, boolean coercions, separator string conversions, undefined separator errors, and the 128-level recursion limit; macro calls match the 128-level recursion error; string rejection diagnostics match for first/last, `safe` on arrays, and 16 sequence/mapping filters; remaining option combinations and errors in `common/jinja/value.cpp` need differential coverage |
 | Chat API and built-in templates | Partial | Message plist/alist forms, JSON array indexing/slicing, tools, kwargs, BOS/EOS, thinking, prefill, and continuation are tested; `:add-generation-prompt` defaults to b13726's `true` and explicit nil disables it; all 54 built-in names match; all-template sweeps include `image_url`, `image` blocks, reasoning, empty content, and prefill; a reference-generated variant sweep checks image URL strings, `input_image` objects, image and video placeholders, and separate reasoning fields on every template that inspects image or reasoning data |
 | Model template rendering | Partial | All 89 compile; the default two-message sweep matches 83 successful outputs; direct-Jinja sweeps match 82 multi-turn, 80 tool-cycle, 78 multimodal/reasoning/prefill, 78 image-block, and 32 alternate image/reasoning outputs byte for byte, plus exact diagnostics for all 52 reference errors |
-| Runtime parity and performance | Partial | 149 reference hand outputs, 1,000 seeded arithmetic cases, 1,024 Jinja cases across 16 seeds and 27 random shapes, and 384 random chat messages across 16 seeds and sixteen message shapes pass on both runtimes; the named runtime diagnostics, including `indent` receiver types, are compared byte for byte; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, int64 arithmetic and float formatting have boundary-focused shapes, and the tojson shape generates nested JSON values, non-boolean option coercions, int narrowing, and scalar/container separator conversions; int-string and float-string shapes generate radix prefixes, stod prefixes, fallback and range cases; measured compiled 50-message rendering is under one millisecond |
+| Runtime parity and performance | Partial | 164 reference hand outputs, 1,000 seeded arithmetic cases, 1,024 Jinja cases across 16 seeds and 27 random shapes, and 384 random chat messages across 16 seeds and sixteen message shapes pass on both runtimes; the named runtime diagnostics, including `indent` receiver types, are compared byte for byte; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, int64 arithmetic and float formatting have boundary-focused shapes, and the tojson shape generates nested JSON values, non-boolean option coercions, int narrowing, and scalar/container separator conversions; int-string and float-string shapes generate radix prefixes, stod prefixes, fallback and range cases; measured compiled 50-message rendering is under one millisecond |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -233,6 +233,21 @@ output string byte for byte.
 | `chat-hand-147` | macro and filter arguments accept unpacking | Byte-identical |
 | `chat-hand-148` | caller accepts keyword arguments | Byte-identical |
 | `chat-hand-149` | caller ignores extra arguments | Byte-identical |
+| `chat-hand-150` | indent default subsequent lines | Byte-identical |
+| `chat-hand-151` | indent first and subsequent lines | Byte-identical |
+| `chat-hand-152` | indent blank and first lines | Byte-identical |
+| `chat-hand-153` | indent default width | Byte-identical |
+| `chat-hand-154` | indent single line | Byte-identical |
+| `chat-hand-155` | indent trailing newline blank | Byte-identical |
+| `chat-hand-156` | indent leading newline | Byte-identical |
+| `chat-hand-157` | indent leading blank lines | Byte-identical |
+| `chat-hand-158` | indent blank with leading blank lines | Byte-identical |
+| `chat-hand-159` | indent first with leading newline | Byte-identical |
+| `chat-hand-160` | indent first and blank with leading lines | Byte-identical |
+| `chat-hand-161` | indent only newlines | Byte-identical |
+| `chat-hand-162` | indent blank only newlines | Byte-identical |
+| `chat-hand-163` | indent first only newlines | Byte-identical |
+| `chat-hand-164` | indent custom string width | Byte-identical |
 
 The seeded arithmetic check uses seed `20260608` and compares 1,000 random
 integer additions against b13726. A second differential corpus covers 384 inputs
