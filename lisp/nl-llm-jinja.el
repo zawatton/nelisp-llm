@@ -59,6 +59,49 @@
       (setq position (1+ position)))
     found))
 
+(defun nl-llm-jinja--decode-string-literal (source)
+  "Decode Jinja string literal SOURCE contents, including b13726 hex escapes."
+  (let ((position 0)
+        (source-length (length source))
+        parts)
+    (while (< position source-length)
+      (let ((character (aref source position)))
+        (if (/= character ?\\)
+            (progn
+              (push (char-to-string character) parts)
+              (setq position (1+ position)))
+          (when (>= (1+ position) source-length)
+            (error "Invalid Jinja string escape"))
+          (let ((escape (aref source (1+ position))))
+            (cond
+             ((= escape ?x)
+              (unless (and (< (+ position 3) source-length)
+                           (string-match-p
+                            "\\`[[:xdigit:]]\\{2\\}\\'"
+                            (substring source (+ position 2) (+ position 4))))
+                (error "Invalid Jinja hexadecimal escape"))
+              (push (char-to-string
+                     (string-to-number
+                      (substring source (+ position 2) (+ position 4)) 16))
+                    parts)
+              (setq position (+ position 4)))
+             ((= escape ?n)
+              (push "\n" parts)
+              (setq position (+ position 2)))
+             ((= escape ?r)
+              (push "\r" parts)
+              (setq position (+ position 2)))
+             ((= escape ?t)
+              (push "\t" parts)
+              (setq position (+ position 2)))
+             ((memq escape '(?\\ ?\' ?\"))
+              (push (char-to-string escape) parts)
+              (setq position (+ position 2)))
+             (t
+              (push (concat "\\" (char-to-string escape)) parts)
+              (setq position (+ position 2))))))))
+    (apply #'concat (nreverse parts))))
+
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
   (let ((expression (string-trim expression))
@@ -111,7 +154,7 @@
                         ((and (> (length base) 1)
                               (memq (aref base 0) '(39 34))
                               (eq (aref base 0) (aref base (1- (length base)))))
-                         (cons t (substring base 1 -1)))))
+                         (cons t (nl-llm-jinja--decode-string-literal (substring base 1 -1))))))
                  (node
                   (cond
                    ((and (> (length base) 1)
