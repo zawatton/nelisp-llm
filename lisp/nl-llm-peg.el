@@ -379,6 +379,37 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
         "\\`-?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\)?\\(?:[eE][+-]?[0-9]*\\)?\\'"
         text)))
 
+(defun nl-llm-peg--repair-json-prefix (text)
+  "Return a syntactically complete JSON approximation of partial TEXT."
+  (let ((stack nil) (quoted nil) (escaped nil) (i 0) (trim-end (length text)))
+    (while (< i (length text))
+      (let ((char (aref text i)))
+        (cond (escaped (setq escaped nil))
+              ((and quoted (= char ?\\)) (setq escaped t))
+              ((= char ?\") (setq quoted (not quoted)))
+              ((not quoted)
+               (cond ((= char ?{) (push ?} stack))
+                     ((= char ?\[) (push ?\] stack))
+                     ((and stack (= char (car stack))) (pop stack))))))
+      (setq i (1+ i)))
+    (while (and (> trim-end 0)
+                (memq (aref text (1- trim-end)) '(32 9 10 13)))
+      (setq trim-end (1- trim-end)))
+    (let ((fixed (substring text 0 trim-end)))
+      (when (and (not quoted) (> (length fixed) 0)
+                 (= (aref fixed (1- (length fixed))) ?,))
+        (setq fixed (substring fixed 0 (1- (length fixed)))))
+      (when (and (not quoted) (> (length fixed) 0)
+                 (= (aref fixed (1- (length fixed))) ?:))
+        (setq fixed (concat fixed "null")))
+      (when (and (not quoted) (> (length fixed) 0)
+                 (= (aref fixed (1- (length fixed))) ?.))
+        (setq fixed (concat fixed "0")))
+      (when (and (not quoted)
+                 (string-match-p "\\(?:-\\|[eE][+-]?\\)\\'" fixed))
+        (setq fixed (concat fixed "0")))
+      (concat fixed (if quoted "\"" "") (apply #'string stack)))))
+
 (defun nl-llm-peg--parse-json (text pos partial)
   "Match one complete JSON value in TEXT at POS."
   (let* ((length (length text))
@@ -392,20 +423,30 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
                     (t (when (string-match "\\`\\(?:true\\|false\\|null\\|-?[0-9]+\\(?:\\.[0-9]+\\)?\\(?:[eE][+-]?[0-9]+\\)?\\)"
                                            (substring text pos))
                          (+ pos (match-end 0)))))))
-    (if (null end)
-        (let ((status (if (and partial
-                               (or (= pos length)
-                                   (nl-llm-peg--json-prefix-valid-p text pos)))
-                          'need-more 'fail)))
-          (nl-llm-peg--result status pos
-                              (if (eq status 'need-more) length pos)
-                              nil (eq status 'need-more)))
-      (if (and partial (nl-llm-peg--json-number-prefix-p (substring text pos)))
-          (nl-llm-peg--result 'need-more pos length nil t)
-        (condition-case nil
-            (progn (ignore (json-parse-string (substring text pos end)))
-                   (nl-llm-peg--result 'success pos end))
-          (error (nl-llm-peg--result (if partial 'need-more 'fail) pos end nil partial)))))))
+    (let* ((status (cond
+                    ((and end partial
+                          (nl-llm-peg--json-number-prefix-p (substring text pos))) 'need-more)
+                    (end 'success)
+                    ((and partial
+                          (or (= pos length) (nl-llm-peg--json-prefix-valid-p text pos)))
+                     'need-more)
+                    (t 'fail)))
+           (finish (if (eq status 'success) end
+                     (if (eq status 'need-more) length pos)))
+           (raw (substring text pos finish))
+           (value (and (memq status '(success need-more))
+                       (condition-case nil
+                           (json-parse-string
+                            (if (eq status 'success) raw
+                              (nl-llm-peg--repair-json-prefix raw))
+                            :object-type 'plist :array-type 'list
+                            :null-object nil :false-object :false)
+                         (error nil))))
+           (node (and (memq status '(success need-more))
+                      (list :tag "json-value" :start pos :end finish :text raw
+                            :value value :partial (eq status 'need-more)))))
+      (nl-llm-peg--result status pos finish (and node (list node))
+                          (eq status 'need-more)))))
 
 (provide 'nl-llm-peg)
 ;;; nl-llm-peg.el ends here

@@ -24,6 +24,7 @@ int main() {
         const char * status = result.success() ? "success"
                              : result.need_more_input() ? "need-more" : "fail";
         std::cout << item.first << '\t' << (item.second ? 1 : 0) << '\t'
-                  << status << '\t' << result.end << '\n';
+                  << status << '\t' << result.end << '\t' << result.nodes.size()
+                  << '\t' << ctx.ast.size() << '\n';
     }
 }

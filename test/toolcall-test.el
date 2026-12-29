@@ -94,6 +94,13 @@
     (nl-llm-toolcall-test-check "PEG JSON object"
       (eq 'success (plist-get (nl-llm-peg-parse (nl-llm-peg-json)
                                                 "{\"a\":[1,true,null]}") :status)))
+    (let* ((result (nl-llm-peg-parse (nl-llm-peg-json) "{\"a\":1" t))
+           (node (car (plist-get result :nodes))))
+      (nl-llm-toolcall-test-check "PEG partial JSON keeps repaired root AST value"
+        (and (eq 'need-more (plist-get result :status))
+             (equal "json-value" (plist-get node :tag))
+             (eq t (plist-get node :partial))
+             (= 1 (plist-get (plist-get node :value) :a)))))
     (let* ((result (nl-llm-toolcall-parse
                     parser "before <tool_call>search {\"q\":\"x\"}</tool_call> after" nil))
            (call (car (plist-get result :tool-calls))))
@@ -437,15 +444,18 @@
             (while (not (eobp))
               (let ((fields (split-string (buffer-substring-no-properties
                                            (line-beginning-position) (line-end-position)) "\t")))
-                (when (= (length fields) 4)
+                (when (= (length fields) 6)
                   (let* ((input (nth 0 fields))
                          (partial (equal (nth 1 fields) "1"))
-                         (actual (nl-llm-peg-parse (nl-llm-peg-json) input partial)))
+                         (actual (nl-llm-peg-parse (nl-llm-peg-json) input partial))
+                         (nodes (plist-get actual :nodes)))
                     (setq count (1+ count))
                     (unless (and (equal (symbol-name (plist-get actual :status))
                                         (nth 2 fields))
                                  (= (plist-get actual :end)
-                                    (string-to-number (nth 3 fields))))
+                                    (string-to-number (nth 3 fields)))
+                                 (= (length nodes)
+                                    (string-to-number (nth 4 fields))))
                       (setq mismatches (1+ mismatches))))))
               (forward-line 1))))
         (nl-llm-toolcall-test-check
