@@ -915,9 +915,10 @@
                                          (eql id (plist-get p :eos-id)))
                                     (and (plist-get p :grammar-mask)
                                          (not (funcall (plist-get p :grammar-mask) id))))
-                         collect (let* ((bias (assoc id (plist-get p :logit-bias)))
-                                        (score (nl-llm-sampler--f32-round
-                                                (+ value (if bias (cdr bias) 0.0)))))
+                         collect (let* ((bias (gethash id
+                                                      (nl-llm-sampler-logit-bias-map sampler)
+                                                      0.0))
+                                        (score (nl-llm-sampler--f32-round (+ value bias))))
                                    (cons score id))))
          (pairs (if (<= temp 0.0)
                     (let ((best (car pairs)) (rest (cdr pairs)))
