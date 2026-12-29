@@ -509,6 +509,24 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "qwen3-mrope-empty.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+for variant, pattern in (("gemma3-window-missing-pattern", None),
+                         ("gemma3-window-pattern-one", 1)):
+    case = ROOT / variant
+    case.mkdir(exist_ok=True)
+    for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+        (case / filename).write_bytes((ROOT / "gemma3" / filename).read_bytes())
+    case_config = json.loads((ROOT / "gemma3" / "config.json").read_text())
+    case_config["sliding_window"] = 1024
+    if pattern is None:
+        case_config.pop("sliding_window_pattern", None)
+    else:
+        case_config["sliding_window_pattern"] = pattern
+    (case / "config.json").write_text(json.dumps(case_config))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                    str(case), "--vocab-only", "--model-name", "Test",
+                    "--outfile", str(ROOT / f"{variant}.reference.gguf")], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -531,4 +549,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated thirty-seven reference metadata cases and seven reference verdicts")
+print("generated forty-four reference metadata cases and seven reference verdicts")

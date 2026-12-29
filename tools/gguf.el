@@ -1120,7 +1120,8 @@ config families with a SentencePiece tokenizer.model."
             (window (gethash "sliding_window" config)))
         (when (and (numberp softcap) (/= softcap 0))
           (setq records (nl-llm-gguf-cli--hf-add records "gemma3.final_logit_softcapping" 6 softcap)))
-        (when (and (numberp window) (/= (or (gethash "sliding_window_pattern" config) 1) 1))
+        (when (and (numberp window)
+                   (not (equal (gethash "sliding_window_pattern" config :missing) 1)))
           (setq records (nl-llm-gguf-cli--hf-add records "gemma3.attention.sliding_window" 4 window)))) )
     (when (member family '("llama" "mistral"))
       (setq records (nl-llm-gguf-cli--hf-add records "llama.vocab_size" 4
