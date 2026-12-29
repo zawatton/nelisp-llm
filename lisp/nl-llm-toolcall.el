@@ -26,6 +26,8 @@ when omitted.  The returned parser is immutable and safe to reuse."
                            'functionary-v3-2)
                           ((and (string-match-p "<|channel_start|>" template-text)
                                 (string-match-p "<toolcalls>" template-text)) 'olala)
+                          ((string-match-p (regexp-quote "chat_format=llm-jp-harmony-v1") template-text)
+                           'llm-jp-harmony)
                           ((and (string-match-p "Action:" template-text)
                                 (string-match-p "```json" template-text))
                            'cohere-markdown)
@@ -1192,6 +1194,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
         (open-regex (pcase format
                       ('command7 "<|START_ACTION|>")
                       ('functionary-v3-2 ">>>\\(?:all\\|[[:alnum:]_-]+\\)")
+                      ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")
                       ('olala "<|channel_start|>tools<|content|><toolcalls>")
                       ('cohere-markdown "Action:[ \t\r\n]*```json")
                       ('dsml "<｜DSML｜function_calls>")
@@ -1318,7 +1321,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
               (setq found (- (length text) n)))
             (setq n (1- n)))
           (when found (setq start (if start (min start found) found)))))
-      (when (and start (eq format 'harmony))
+      (when (and start (memq format '(harmony llm-jp-harmony)))
         (let ((context nil) (search 0))
           (while (and (< search start)
                       (string-match "<|start|>[ \t]*assistant\\|<|channel|>" text search)
@@ -1328,7 +1331,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
             (while (and (> start 0)
                         (memq (aref text (1- start)) '(32 9 10 13)))
               (setq start (1- start))))))
-      (when (and (null start) (eq format 'harmony) (> (length text) 0)
+      (when (and (null start) (memq format '(harmony llm-jp-harmony)) (> (length text) 0)
                  (memq (aref text (1- (length text))) '(32 9 10 13)))
         (setq start (1- (length text)))
         (while (and (> start 0)
@@ -1448,9 +1451,11 @@ markers remain in content until their call can be parsed."
   (let* ((decoded (nl-llm-peg--normalize-utf8 text partial))
          (format (nl-llm-toolcall-parser-format parser))
          (text (let* ((raw (car decoded))
-                 (raw (if (and (eq format 'functionary-v3-2)
+                 (raw (if (eq format 'llm-jp-harmony)
+                          (replace-regexp-in-string "<|\\([^|]+\\)|> " "<|\\1|>" raw t)
+                        (if (and (eq format 'functionary-v3-2)
                                (string-prefix-p "<|start_header_id|>assistant<|end_header_id|>\n\n>>>" raw))
-                          (substring raw (length "<|start_header_id|>assistant<|end_header_id|>\n\n>>>")) raw))
+                            (substring raw (length "<|start_header_id|>assistant<|end_header_id|>\n\n>>>")) raw)))
                  (raw (if (and (memq format '(deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
                                     (string-prefix-p "<｜Assistant｜>" raw))
                                 (substring raw (length "<｜Assistant｜>")) raw)))
@@ -1467,6 +1472,8 @@ markers remain in content until their call can be parsed."
                        (t raw))))
          (scanned (cond ((eq format 'olala)
                         (nl-llm-toolcall--scan-olala text))
+                        ((eq format 'llm-jp-harmony)
+                         (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'functionary-v3-2)
                         (nl-llm-toolcall--scan-functionary-v3-2 text partial))
                         ((eq format 'gemma4)
@@ -1483,7 +1490,8 @@ markers remain in content until their call can be parsed."
                          (nl-llm-toolcall--scan-command7 text partial))
                         ((eq format 'cohere-markdown)
                          (nl-llm-toolcall--scan-cohere-markdown text))
-                        ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
+                        ((memq format '(harmony llm-jp-harmony))
+                         (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'lfm2) (nl-llm-toolcall--scan-lfm2 text partial))
                         ((eq format 'kimi-k2) (nl-llm-toolcall--scan-kimi-k2 text partial))
                         ((eq format 'minicpm5) (nl-llm-toolcall--scan-minicpm5 parser text partial))
@@ -1583,6 +1591,10 @@ markers remain in content until their call can be parsed."
                             (regexp-opt '("<|im_start|>assistant"))
                              "" without-tools t t)
                           without-tools))
+         (without-tools (if (eq format 'llm-jp-harmony)
+                            (replace-regexp-in-string (regexp-quote "<|start|>assistant") ""
+                                                      without-tools t t)
+                          without-tools))
          (without-tools (if (and (eq format 'functionary-v3-2)
                                  (string-prefix-p "all\n" without-tools))
                             (substring without-tools 4) without-tools))
@@ -1645,6 +1657,7 @@ markers remain in content until their call can be parsed."
   (pcase (nl-llm-toolcall-parser-format parser)
     ('harmony '("<|assistant to=" "<|start|>assistant to=" "to=functions."
                 "<|channel|>" "<|message|>" "<|call|>"))
+    ('llm-jp-harmony '("<|start|>" "<|channel|>" "to=functions." "<|message|>" "<|end|>"))
     ('qwen3 '("<tool_call>"))
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
@@ -1749,6 +1762,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('cohere-markdown (concat (funcall quote "Action:") " ws "
                                            (funcall quote "```json") " ws cohere-array ws "
                                            (funcall quote "```")))
+                 ('llm-jp-harmony (concat "( " (funcall quote "<|start|>assistant to=functions.")
+                                           " name " (funcall quote "<|channel|>analysis<|message|>")
+                                           " object)"))
                  ('harmony (concat "( "
                                    (funcall quote "<|assistant to=") " name "
                                    (funcall quote "|>") " arguments "
@@ -1843,7 +1859,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                    (funcall quote "\">") " json-value "
                    (funcall quote (concat "</" dsml-prefix "parameter>")) "\n"
                    "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
-                (if (eq format 'harmony)
+                (if (memq format '(harmony llm-jp-harmony))
                     (concat "gpt-oss-role ::= " (funcall quote "<|start|>assistant to=functions.")
                             " name " (funcall quote "<|channel|>")
                             " (" (funcall quote "analysis") " | "
