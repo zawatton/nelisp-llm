@@ -256,6 +256,24 @@ TEXT_MODEL_MAP. Signal the same unsupported architecture message as
         (error "Architecture %s not supported!"
                (nl-llm-convert--python-repr architecture)))))
 
+(defun nl-llm-convert-add-prefix-to-filename (path prefix)
+  "Return PATH with PREFIX inserted before its final stem, as b13726 does."
+  (let* ((absolute (string-prefix-p "/" path))
+         (parts (cl-remove-if (lambda (part) (or (equal part "") (equal part ".")))
+                              (split-string path "/")))
+         (name (car (last parts)))
+         (dot (cl-position ?. name :from-end t))
+         (suffix (if (and dot (> dot 0) (< dot (1- (length name))))
+                     (substring name dot) ""))
+         (stem (if (equal suffix "") name (substring name 0 dot)))
+         (directory-parts (butlast parts)))
+    (unless name
+      (error "PosixPath('%s') has an empty name" path))
+    (concat (if absolute "/" "")
+            (if directory-parts
+                (concat (mapconcat #'identity directory-parts "/") "/") "")
+            prefix stem suffix)))
+
 (defun nl-llm-convert--python-truthy-p (value)
   "Return whether VALUE is truthy under Python container/scalar rules."
   (not (or (null value) (eq value :null) (eq value :false)

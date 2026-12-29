@@ -20,6 +20,7 @@ repository. The model registration inventory is generated separately in
 * `TextModel.set_gguf_parameters` common metadata writer calls, including
   architecture hparams, RoPE scaling, expert settings, and no-RoPE patterns;
 * b13726 text and mmproj architecture-to-conversion-module registration maps;
+* `ModelBase.add_prefix_to_filename` with pathlib stem and suffix behavior;
 * b13726 tensor name mapping data and architecture/block lookup;
 * automatic output file type selection and tensor output type selection,
   including Q8_0 row-shape fallback;
@@ -36,7 +37,8 @@ tensor-name lookups across 255 maps, 1,052 `TextModel` hparam cases (28 hand
 cases plus 1,024 seeded inputs), 4,192 tensor-filter cases (96 hand cases
 plus 4,096 seeded inputs), and 1,049 common GGUF parameter cases (25 hand
 cases plus 1,024 seeded inputs), and 2,520 architecture-module lookup cases
-(all 472 registrations plus 2,048 seeded names). Other sets include 34
+(all 472 registrations plus 2,048 seeded names), and 1,087 output filename
+prefix cases (63 hand cases plus 1,024 seeded paths). Other sets include 34
 architecture cases, 1,348
 hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
 safetensors index cases.
