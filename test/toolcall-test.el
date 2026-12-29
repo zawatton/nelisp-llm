@@ -2133,6 +2133,20 @@
              (string-match-p (regexp-quote "<|channel|>") grammar)
              (string-match-p (regexp-quote "special_function") grammar)
              (string-empty-p (nl-llm-toolcall-grammar none)))))
+    (let* ((template "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>")
+           (required (nl-llm-toolcall-parser
+                      template '(:tools ((:name "lookup") (:name "search"))
+                                 :tool-choice :required :parallel-tool-calls nil)))
+           (selected (nl-llm-toolcall-parser
+                      template '(:tools ((:name "lookup") (:name "search"))
+                                 :tool-choice "search")))
+           (required-grammar (nl-llm-toolcall-grammar required))
+           (selected-grammar (nl-llm-toolcall-grammar selected)))
+      (nl-llm-toolcall-test-check "LLM-jp required choice emits one call and named choice filters tools"
+        (and (string-match-p "^root ::= llm-jp-tool-call$" required-grammar)
+             (not (string-match-p "<|end|>" required-grammar))
+             (string-match-p "^name ::= \\\"search\\\"$" selected-grammar)
+             (not (string-match-p "\\\"lookup\\\"" selected-grammar)))))
     (let* ((translate (nl-llm-toolcall-parser "[source_lang_code] [target_lang_code]" nil))
            (result (nl-llm-toolcall-parse translate "<start_of_turn>model\nHello in French" nil)))
       (nl-llm-toolcall-test-check "TranslateGemma strips its model turn prefix"
