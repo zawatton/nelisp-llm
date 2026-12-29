@@ -23,8 +23,11 @@ in milliseconds per token:
 
 The schema converter matches all 80 cases in the b13726 schema test file,
 including expected failures. The fixture generator extracts all reference test
-inputs and stores exact output (or expected error); it is checked strictly by
-`test/schema-test.el` on Emacs.
+inputs and stores exact output (or expected error); it passes strictly through
+`test/schema-test.el` on both Emacs and the standalone NeLisp runtime.
+The eight `.gbnf` files shipped by llama.cpp b13726 are captured by
+`test/gen-grammar-files-fixture.py` and pass `test/grammar-files-test.el` on
+both runtimes.
 
 ## Remaining work
 
@@ -42,10 +45,6 @@ targets. The task's file rule permits changes only in the three named Lisp
 files, tests, fixtures, and this page, so I have not edited the existing
 Makefile. Add these targets when the allowed-file rule is expanded or a
 build-file hook is provided.
-The task environment has no `nelisp` launcher in its configured PATH or
-`/tmp/llm/nelisp/target`, so the final schema fixture could only be run on
-Emacs here. Add a NeLisp runner hook or provide the launcher to verify the
-schema suite on that runtime.
 
 ## Reference edge-case comparison
 
