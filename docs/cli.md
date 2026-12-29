@@ -251,8 +251,14 @@ task sampling, quantized base-log-prob KL path and summary statistics,
 llama-perplexity's model-backed integration, llama-bench's full
 parameter matrix and exact formatter schemas, and
 batched-bench's concurrent sequence execution. Current benchmark generation
-calls :generate serially; there is no batch function in the specified backend
-object. The strided perplexity helper guards `stride >= context-size`: the
+calls :generate serially; the specified backend has no multi-sequence decode
+operation. The batched-bench workload planner and markdown/JSONL row formulas
+are ported, including prompt sharing, unified KV capacity, context filtering,
+and b13726 float32 arithmetic. A source-derived C++ harness compared 1,000
+random workload configurations and 70,343 output rows on Emacs, then 200
+configurations and 13,940 output rows on NeLisp over eight seeds; both runs had
+zero mismatches. The
+strided perplexity helper guards `stride >= context-size`: the
 b13726 loop starts at `context-size - stride - 1`, so this input reaches a
 negative index and then forms an out-of-range logits pointer in C++. Its
 behavior is undefined in the reference and has no stable result to reproduce.

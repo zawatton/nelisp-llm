@@ -1041,6 +1041,81 @@ is computed per sample as 1e9 * TOKEN-COUNT / elapsed nanoseconds."
     (list :avg-ns mean-ns :stddev-ns deviation
           :samples-ts rates :avg-ts mean-rate :stddev-ts rate-deviation)))
 
+(defun nl-llm-cli--batched-bench-int-values (values)
+  "Return integer VALUES from a list or comma-separated benchmark string."
+  (if (stringp values)
+      (mapcar (lambda (part)
+                (unless (string-match-p "\\`[ \t]*[-+]?[0-9]+[ \t]*\\'" part)
+                  (error "invalid value: %S" part))
+                (string-to-number part))
+              (split-string values "," nil))
+    values))
+
+(defun nl-llm-cli-batched-bench-plan (parameters)
+  "Return b13726 batched-bench workload rows from PARAMETERS.
+
+PARAMETERS is a plist with :n-pp, :n-tg, and :n-pl lists, :n-kv-max,
+:is-pp-shared, and optionally :kv-unified. Rows preserve the nested-loop
+order in batched-bench.cpp and omit workloads exceeding the context limit."
+  (let ((prompts (nl-llm-cli--batched-bench-int-values
+                  (plist-get parameters :n-pp)))
+        (generations (nl-llm-cli--batched-bench-int-values
+                      (plist-get parameters :n-tg)))
+        (parallelism (nl-llm-cli--batched-bench-int-values
+                      (plist-get parameters :n-pl)))
+        (maximum (plist-get parameters :n-kv-max))
+        (shared (plist-get parameters :is-pp-shared))
+        (unified (plist-get parameters :kv-unified))
+        rows)
+    (dolist (prompt prompts)
+      (dolist (generation generations)
+        (dolist (parallel parallelism)
+          (let ((n-kv (+ (if shared
+                             (if unified prompt (* parallel prompt))
+                           (* parallel prompt))
+                         (* parallel generation))))
+            (when (<= n-kv maximum)
+              (push (list :pp prompt :tg generation :pl parallel :n-kv n-kv)
+                    rows))))))
+    (nreverse rows)))
+
+(defun nl-llm-cli-batched-bench-format-row (parameters row t-pp-us t-tg-us
+                                                       format)
+  "Format one b13726 batched-bench ROW for md or jsonl output.
+
+PARAMETERS supplies context, batch, attention, sharing, GPU, and thread
+settings. T-PP-US and T-TG-US are measured microseconds."
+  (let* ((prompt (plist-get row :pp))
+         (generation (plist-get row :tg))
+         (parallel (plist-get row :pl))
+         (shared (plist-get parameters :is-pp-shared))
+         (prompt-time (nl-llm-cli--float32-round (/ t-pp-us 1000000.0)))
+         (generation-time (nl-llm-cli--float32-round (/ t-tg-us 1000000.0)))
+         (total-time (nl-llm-cli--float32-round (+ prompt-time generation-time)))
+         (prompt-speed (nl-llm-cli--float32-round
+                        (/ (if shared prompt (* parallel prompt)) prompt-time)))
+         (generation-speed (nl-llm-cli--float32-round
+                            (/ (* parallel generation) generation-time)))
+         (total-speed (nl-llm-cli--float32-round
+                       (/ (+ (if shared prompt (* parallel prompt))
+                             (* parallel generation)) total-time))))
+    (pcase format
+      ('md (format "|%6d | %6d | %4d | %6d | %8.3f | %8.2f | %8.3f | %8.2f | %8.3f | %8.2f |\n"
+                   prompt generation parallel (plist-get row :n-kv)
+                   prompt-time prompt-speed generation-time generation-speed
+                   total-time total-speed))
+      ('jsonl
+       (format
+        "{\"n_kv_max\": %d, \"n_batch\": %d, \"n_ubatch\": %d, \"flash_attn\": %d, \"is_pp_shared\": %d, \"n_gpu_layers\": %d, \"n_threads\": %d, \"n_threads_batch\": %d, \"pp\": %d, \"tg\": %d, \"pl\": %d, \"n_kv\": %d, \"t_pp\": %f, \"speed_pp\": %f, \"t_tg\": %f, \"speed_tg\": %f, \"t\": %f, \"speed\": %f}\n"
+        (plist-get parameters :n-kv-max) (plist-get parameters :n-batch)
+        (plist-get parameters :n-ubatch) (plist-get parameters :flash-attn)
+        (if shared 1 0) (plist-get parameters :n-gpu-layers)
+        (plist-get parameters :n-threads) (plist-get parameters :n-threads-batch)
+        prompt generation parallel (plist-get row :n-kv)
+        prompt-time prompt-speed generation-time generation-speed
+        total-time total-speed))
+      (_ (error "Unsupported batched benchmark format: %S" format)))))
+
 (defvar nl-llm-cli-bench-csv-reference-fields)
 
 (defun nl-llm-cli--bench-keys (row)
