@@ -240,6 +240,13 @@ def reference_source_options():
         excludes = (re.findall(r"LLAMA_EXAMPLE_[A-Z0-9_]+", excludes_match.group(1))
                     if excludes_match else [])
         env_match = re.search(r"\.set_env\s*\(\s*\"([^\"]+)\"", block)
+        handler_errors = []
+        for literal in re.findall(
+                r"throw\s+std::(?:invalid_argument|runtime_error|out_of_range)\s*"
+                r"\(\s*(\"(?:\\.|[^\"\\])*\")", cpp_without_comments(block)):
+            error_text = json.loads(literal)
+            if "%" not in error_text:
+                handler_errors.append(error_text)
         constant_assignments = []
         for assignment in re.finditer(
                 r"params\.([A-Za-z0-9_.]+)\s*=\s*(\"(?:\\.|[^\"\\])*\")",
@@ -253,6 +260,7 @@ def reference_source_options():
             "value_hint": value_hint,
             "value_hint_2": value_hint_2,
             "constant_assignments": constant_assignments,
+            "handler_errors": handler_errors,
             "environment": env_match.group(1) if env_match else None,
             "examples": source_examples,
             "excludes": excludes,
@@ -871,6 +879,7 @@ def source_option_lisp_rows(source_options):
             f":value-hint {lisp_string(option['value_hint']) if option['value_hint'] else 'nil'} "
             f":value-hint-2 {lisp_string(option['value_hint_2']) if option['value_hint_2'] else 'nil'} "
             f":constant-assignments ({' '.join(f'(:{key} . {lisp_string(value)})' for key, value in option['constant_assignments'])}) "
+            f":handler-errors ({' '.join(lisp_string(value) for value in option['handler_errors'])}) "
             f":examples ({examples}) :excludes ({excludes}) "
             f":sampling {'t' if option['sampling'] else 'nil'} "
             f":spec {'t' if option['spec'] else 'nil'} "
@@ -1166,6 +1175,7 @@ def main():
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
             f"{append_flag}"
             f":constant-assignments ({' '.join(f'(:{key} . {lisp_string(value)})' for key, value in source_option['constant_assignments'])}) "
+            f":handler-errors ({' '.join(lisp_string(value) for value in source_option.get('handler_errors', []))}) "
             f":programs {programs_lisp} "
             f":value-count {value_count} :syntax {lisp_string(syntax)} "
             f":local-parser {'t' if source_option.get('local_parser') else 'nil'} "
@@ -1324,10 +1334,13 @@ def main():
      ((and (cl-some (lambda (name) (string-match-p "cpu-mask" name)) names)
            (string-match-p "CPU mask" message))
       "invalid cpumask")
+     ((and (plist-get row :handler-errors)
+           (not (string-match-p "Invalid numeric value" message)))
+      (car (plist-get row :handler-errors)))
+     ((plist-get row :numeric-parser) (plist-get row :numeric-parser))
      ((and (equal kind "float") (string-match-p "Invalid value" message))
       "invalid value")
      ((string-match-p "Invalid value" message) "invalid value")
-     ((plist-get row :numeric-parser) (plist-get row :numeric-parser))
      ((equal kind "int") "stoi")
      ((equal (plist-get row :value-hint) "<0|1>") "stoul")
      ((and (equal kind "unsigned")

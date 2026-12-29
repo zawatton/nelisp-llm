@@ -65,13 +65,13 @@ remaining error-text differences:
 
 | Tool | Error-text differences | Named failing families |
 |---|---:|---|
-| `llama-cli` | 4 | JSON parser, non-UTF-8 parser, and tensor-buffer diagnostics |
-| `llama-completion` | 6 | JSON parser diagnostics, non-UTF-8 diagnostics |
+| `llama-cli` | 6 | JSON parser, non-UTF-8 parser, and tensor-buffer diagnostics |
+| `llama-completion` | 7 | JSON parser diagnostics, non-UTF-8 diagnostics |
 | `llama-perplexity` | 5 | JSON parser diagnostics |
-| `llama-imatrix` | 11 | JSON parser diagnostics, file quote style, output-format diagnostics |
+| `llama-imatrix` | 10 | JSON parser diagnostics, file quote style |
 | `llama-bench` | 549 | benchmark-specific option and range diagnostics |
 | `llama-gguf-split` | 364 | split-tool parser messages and size validation |
-| `llama-batched-bench` | 6 | JSON parser diagnostics |
+| `llama-batched-bench` | 9 | JSON parser diagnostics and numeric handler diagnostics |
 
 The same 100-case CLI diagnostic seed `7` has one mismatch on both runtimes:
 the detailed nlohmann JSON parse error for `--chat-template-kwargs on`; random seed `104729` still exposes JSON parser diagnostics and tool-specific error wording listed above.
@@ -85,7 +85,10 @@ of 1,000 random cases each produced zero integer-list diagnostic
 differences on Emacs and NeLisp. Ten further seeds of 1,000 cases each had zero
 empty `--override-kv` diagnostic differences on both runtimes. The same seed
 set had zero `--seed` diagnostic differences. Other diagnostic families remain.
-A separate
+The option table now carries direct literal handler errors and the exact
+`std::sto*` conversion name extracted from each source handler. Ten seeds of
+1,000 imatrix cases each had zero `--output-format` diagnostic differences on
+both runtimes. A separate
 acceptance-only sweep for the code in `cfbb086` ran ten seeds of 1,000 argv
 cases for each of the seven tools on each runtime (70,000 cases per
 runtime). Emacs and NeLisp both had zero acceptance differences. This
