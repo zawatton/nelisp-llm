@@ -299,6 +299,16 @@ This exercises the save file protocol without pretending to contain KV data."
       (list 400 (list :error
                       (list :code 400 :message "'messages' is required"
                             :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/v1/responses")
+           (not (plist-member body :input)))
+      (list 400 (list :error (list :code 400 :message "'input' is required"
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/v1/responses")
+           (not (or (stringp (plist-get body :input))
+                    (listp (plist-get body :input)))))
+      (list 400 (list :error (list :code 400
+                                   :message "'input' must be a string or array of objects"
+                                   :type "invalid_request_error")) nil))
      ((or (equal path "/completion") (equal path "/v1/completions")
           (equal path "/v1/chat/completions"))
       (list 200 (nl-llm-server--completion body path) nil))

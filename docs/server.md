@@ -35,6 +35,8 @@ match the reference. `/apply-template` and `/v1/messages/count_tokens` match the
 conversation template and token count. `/infill` returns the exact b13726
 unsupported-model error
 when the backend exposes no infill hook; FIM-capable generation is not wired yet. Request data is passed to the backend as a plist.
+`/v1/responses` now matches the missing, null, and numeric `input` validation
+errors; valid response generation remains scaffolding.
 
 The chunked request decoder consumes both an empty trailer section and named
 trailers, then leaves any following keep-alive request at the correct byte

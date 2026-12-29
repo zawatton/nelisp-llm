@@ -1,0 +1,47 @@
+{
+  "cases": [
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "request": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "'input' is required",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "request": {
+        "input": null
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "'input' must be a string or array of objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "request": {
+        "input": 4
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "'input' must be a string or array of objects",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}
