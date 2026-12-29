@@ -267,6 +267,52 @@
                                              "suffix token is missing. "
                                              "middle token is missing. ")
                             :type "not_supported_error")) nil))))
+     ((and (equal method "POST") (equal path "/tokenize")
+           (plist-member body :content) (numberp (plist-get body :content)))
+      (list 400 (list :error (list :code 400
+                                   :message "[json.exception.type_error.302] type must be string, but is number"
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/detokenize")
+           (stringp (plist-get body :tokens)))
+      (list 400 (list :error (list :code 400
+                                   :message "[json.exception.type_error.302] type must be array, but is string"
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/detokenize")
+           (listp (plist-get body :tokens))
+           (cl-some (lambda (token) (not (numberp token))) (plist-get body :tokens)))
+      (let* ((token (cl-find-if (lambda (item) (not (numberp item)))
+                                (plist-get body :tokens)))
+             (kind (cond ((stringp token) "string")
+                         ((eq token t) "boolean")
+                         ((listp token) "array")
+                         (t "object"))))
+        (list 400 (list :error
+                        (list :code 400
+                              :message (format "[json.exception.type_error.302] type must be number, but is %s" kind)
+                              :type "invalid_request_error")) nil)))
+     ((and (equal method "POST") (equal path "/tokenize")
+           (plist-member body :content) (numberp (plist-get body :content)))
+      (list 400 (list :error (list :code 400
+                                   :message "[json.exception.type_error.302] type must be string, but is number"
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/detokenize")
+           (stringp (plist-get body :tokens)))
+      (list 400 (list :error (list :code 400
+                                   :message "[json.exception.type_error.302] type must be array, but is string"
+                                   :type "invalid_request_error")) nil))
+     ((and (equal method "POST") (equal path "/detokenize")
+           (listp (plist-get body :tokens))
+           (cl-some (lambda (token) (not (numberp token))) (plist-get body :tokens)))
+      (let* ((token (cl-find-if (lambda (item) (not (numberp item)))
+                                (plist-get body :tokens)))
+             (kind (cond ((stringp token) "string")
+                         ((eq token t) "boolean")
+                         ((listp token) "array")
+                         (t "object"))))
+        (list 400 (list :error
+                        (list :code 400
+                              :message (format "[json.exception.type_error.302] type must be number, but is %s" kind)
+                              :type "invalid_request_error")) nil)))
      ((equal path "/tokenize")
       (let* ((tokens (funcall (plist-get nl-llm-server-backend :tokenize)
                               (or (plist-get body :content) "")))
