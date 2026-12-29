@@ -254,6 +254,19 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
             (setq key (pop preset) value (pop preset)
                   result (plist-put result key value))))))))
 '''.splitlines()
+    environment_defaults_source = r'''(defun nl-llm-args--environment-defaults (result)
+  "Apply environment values for generated option rows to RESULT."
+  (dolist (entry process-environment result)
+    (let ((separator (string-match "=" entry)))
+      (when separator
+        (let* ((environment (substring entry 0 separator))
+               (row (gethash environment nl-llm-args--environment-index)))
+          (when row
+            (setq result
+                  (plist-put result (plist-get row :parameter)
+                             (nl-llm-args--environment-value
+                              row (substring entry (1+ separator)))))))))))
+'''.splitlines()
     generated = "\n".join([
         ";;; nl-llm-args.el --- llama.cpp command-line argument metadata  -*- lexical-binding: t; -*-",
         ";; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.",
@@ -297,6 +310,13 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "        (puthash name row index))))",
         '  "Option lookup index built once from the generated table.")',
         "",
+        "(defconst nl-llm-args--environment-index",
+        "  (let ((index (make-hash-table :test 'equal)))",
+        "    (dolist (row nl-llm-args-option-table index)",
+        "      (let ((environment (plist-get row :environment)))",
+        "        (when environment (puthash environment row index)))))",
+        '  "Environment name lookup index built once from the generated table.")',
+        "",
         "(defconst nl-llm-args--option-names",
         "  '(" + " ".join(lisp_string(name) for name in all_names) + ")",
         '  "All option spellings extracted from reference bash completion.")',
@@ -338,22 +358,15 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         *environment_source,
         *ini_source,
         *system_config_source,
+        *environment_defaults_source,
         "(defun nl-llm-args-parse (arguments)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
         "Value options are converted when their reference hint is numeric.",
         '"',
         "  (let ((remaining arguments)",
-        "        (result (let ((seen (make-hash-table :test 'equal))",
-        "                      (result (nl-llm-args--system-ini-defaults)))",
-        "                  (dolist (row nl-llm-args-option-table result)",
-        "                    (let* ((environment (plist-get row :environment))",
-        "                           (value (and environment (getenv environment))))",
-        "                      (when (and value (not (gethash environment seen)))",
-        "                        (puthash environment t seen)",
-        "                        (setq result (plist-put result (plist-get row :parameter)",
-        "                                               (nl-llm-args--environment-value row value))))))",
-        "                  result))",
+        "        (result (nl-llm-args--environment-defaults",
+        "                 (nl-llm-args--system-ini-defaults)))",
         "        positional-mode positionals)",
         "    (while remaining",
         "      (let ((arg (pop remaining)))",

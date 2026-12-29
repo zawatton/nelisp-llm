@@ -52,13 +52,13 @@ def main():
         + ("t" if accepted else "nil") + ")"
         for argv, accepted in cases)
     expression = (
-        "(let ((cases '(" + entries + ")) (failures 0)) "
+        "(let ((cases '(" + entries + ")) (failures 0) (started (float-time))) "
         "(dolist (case cases) "
         "(let ((accepted (condition-case nil "
         "(progn (nl-llm-args-parse (car case)) t) (error nil)))) "
         "(unless (eq accepted (cdr case)) (setq failures (1+ failures))))) "
-        "(princ (format \"random_option_cases=%d seed=%d failures=%d\\n\" "
-        f"(length cases) {SEED} failures)) "
+        "(princ (format \"random_option_cases=%d seed=%d failures=%d parse_ms=%.3f\\n\" "
+        f"(length cases) {SEED} failures (* 1000 (- (float-time) started)))) "
         "(when (> failures 0) (kill-emacs 1)))"
     )
     environment = os.environ.copy()
