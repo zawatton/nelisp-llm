@@ -347,6 +347,77 @@ The current fixture files total under 3 KB.
 No existing Lisp source file has been changed. Additional integration hooks
 may be needed for weight-table metadata once the row converter is implemented.
 
+## Hand-selected b13726 quantizer option cases
+
+The 60 option cases below are fixed inputs from the CLI parser tests. The
+`b13726 result` column was generated from `llama-quantize` by
+`test/quant-target-options-reference.py`; the script checks each result before
+writing the table. Cases cover target BPW float parsing, target-size suffixes,
+scoring mode names, and mutually dependent option combinations.
+
+| # | Reference option/input | b13726 result |
+|---:|---|---|
+| 1 | `--target-bpw` `0` | accept; float32=0.0 |
+| 2 | `--target-bpw` `16` | accept; float32=16.0 |
+| 3 | `--target-bpw` `1.25` | accept; float32=1.25 |
+| 4 | `--target-bpw` `+2.5` | accept; float32=2.5 |
+| 5 | `--target-bpw` ` 3.125` | accept; float32=3.125 |
+| 6 | `--target-bpw` `1x` | accept; float32=1.0 |
+| 7 | `--target-bpw` `0x1p2` | accept; float32=4.0 |
+| 8 | `--target-bpw` `16.0000001` | accept; float32=16.0 |
+| 9 | `--target-bpw` `16.0001` | reject |
+| 10 | `--target-bpw` `-0.1` | reject |
+| 11 | `--target-bpw` `nan` | reject |
+| 12 | `--target-bpw` `inf` | reject |
+| 13 | `--target-bpw` `` | reject |
+| 14 | `--target-bpw` `foo` | reject |
+| 15 | `--target-bpw` `1e99` | reject |
+| 16 | `--target-bpw` `1e-38` | reject |
+| 17 | `--target-bpw` `1e-40` | reject |
+| 18 | `--target-bpw` `1e-99` | reject |
+| 19 | `--target-bpw` `1e-999` | reject |
+| 20 | `--target-bpw` `0e-999` | accept; float32=0.0 |
+| 21 | `--target-size` `0` | accept; bytes=0 |
+| 22 | `--target-size` `7` | accept; bytes=7 |
+| 23 | `--target-size` `1b` | accept; bytes=1 |
+| 24 | `--target-size` `1K` | accept; bytes=1024 |
+| 25 | `--target-size` `1kib` | accept; bytes=1024 |
+| 26 | `--target-size` `1.5mib` | accept; bytes=1572864 |
+| 27 | `--target-size` `1.25G` | accept; bytes=1342177280 |
+| 28 | `--target-size` `2TiB` | accept; bytes=2199023255552 |
+| 29 | `--target-size` ` 3.5g` | accept; bytes=3758096384 |
+| 30 | `--target-size` `0x1p2k` | accept; bytes=4096 |
+| 31 | `--target-size` `` | reject |
+| 32 | `--target-size` `-1` | reject |
+| 33 | `--target-size` `nan` | reject |
+| 34 | `--target-size` `inf` | reject |
+| 35 | `--target-size` `1kb` | reject |
+| 36 | `--target-size` `2 kib` | reject |
+| 37 | `--target-size` `foo` | reject |
+| 38 | `--target-size` `1e999` | reject |
+| 39 | `--target-size` `9000000000000000000` | accept; bytes=9000000000000000000 |
+| 40 | `--target-size` `1.0B ` | reject |
+| 41 | `--target-scoring` `auto` | accept; mode=auto |
+| 42 | `--target-scoring` `AUTO` | accept; mode=auto |
+| 43 | `--target-scoring` `estimated` | accept; mode=estimated |
+| 44 | `--target-scoring` `EsTiMaTeD` | accept; mode=estimated |
+| 45 | `--target-scoring` `measured` | accept; mode=measured |
+| 46 | `--target-scoring` `MEASURED` | accept; mode=measured |
+| 47 | `--target-scoring` `` | reject |
+| 48 | `--target-scoring` `automatic` | reject |
+| 49 | `--target-scoring` `estimate` | reject |
+| 50 | `--target-scoring` ` measured` | reject |
+| 51 | `--target-scoring` `measured ` | reject |
+| 52 | `--target-scoring` `auto	` | reject |
+| 53 | `flag combination` `bpw=0,size=0,scoring=0` | accept |
+| 54 | `flag combination` `bpw=0,size=0,scoring=1` | reject |
+| 55 | `flag combination` `bpw=0,size=1,scoring=0` | accept |
+| 56 | `flag combination` `bpw=0,size=1,scoring=1` | accept |
+| 57 | `flag combination` `bpw=1,size=0,scoring=0` | accept |
+| 58 | `flag combination` `bpw=1,size=0,scoring=1` | accept |
+| 59 | `flag combination` `bpw=1,size=1,scoring=0` | reject |
+| 60 | `flag combination` `bpw=1,size=1,scoring=1` | reject |
+
 ## Hand-selected b13726 edge cases
 
 These 290 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.

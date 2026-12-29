@@ -82,6 +82,7 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
     directory = Path(tmp)
     forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize-options)"]
     cases = 0
+    option_rows = []
     for text in bpw_values:
         accepted = reference_accepts("--target-bpw", text, directory)
         expected = None
@@ -98,6 +99,8 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
             computed = False
         if accepted != computed:
             raise AssertionError(f"b13726 bpw classifier mismatch for {text!r}: {accepted} / {computed}")
+        option_rows.append(("--target-bpw", text,
+                            f"accept; float32={expected!r}" if accepted else "reject"))
         if accepted:
             forms.append(
                 f"(let ((actual (nl-llm-quantize-parse-target-bpw {json.dumps(text)}))) "
@@ -127,6 +130,8 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
             computed = False
         if accepted != computed:
             raise AssertionError(f"b13726 size classifier mismatch for {text!r}: {accepted} / {computed}")
+        option_rows.append(("--target-size", text,
+                            f"accept; bytes={expected}" if accepted else "reject"))
         if accepted:
             forms.append(
                 f"(unless (= (nl-llm-quantize-parse-target-size {json.dumps(text)}) {expected}) "
@@ -184,6 +189,8 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
         accepted = reference_scoring_accepts(text, directory)
         if accepted != (expected_scoring is not None):
             raise AssertionError(f"b13726 scoring classifier mismatch for {text!r}")
+        option_rows.append(("--target-scoring", text,
+                            f"accept; mode={expected_scoring}" if accepted else "reject"))
         if accepted:
             forms.append(
                 f"(unless (equal (nl-llm-quantize-parse-target-scoring {json.dumps(text)}) "
@@ -202,6 +209,9 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
                 if accepted != expected:
                     raise AssertionError(
                         f"b13726 target flag combination mismatch: {has_bpw} {has_size} {has_scoring}")
+                option_rows.append(("flag combination",
+                                    f"bpw={int(has_bpw)},size={int(has_size)},scoring={int(has_scoring)}",
+                                    "accept" if accepted else "reject"))
                 options = []
                 if has_bpw:
                     options.extend((":target-bpw", "4.0"))
@@ -231,3 +241,19 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
          "-l", str(root / "tools/quantize.el")],
     ):
         subprocess.run(runtime + ["-l", str(script)], check=True)
+    output_path = os.environ.get("QUANT_OPTION_CASES_OUT")
+    if output_path:
+        size_start = len(bpw_values)
+        scoring_start = size_start + len(size_values)
+        combo_start = scoring_start + len(scoring_values)
+        selected = (option_rows[:20]
+                    + option_rows[size_start:size_start + 20]
+                    + option_rows[scoring_start:scoring_start + 12]
+                    + option_rows[combo_start:combo_start + 8])
+        if len(selected) < 60:
+            raise SystemExit("reference option table has fewer than 60 cases")
+        lines = ["| # | Reference option/input | b13726 result |",
+                 "|---:|---|---|"]
+        lines.extend(f"| {index} | `{option}` `{text}` | {result} |"
+                     for index, (option, text, result) in enumerate(selected, 1))
+        Path(output_path).write_text("\n".join(lines) + "\n")
