@@ -420,6 +420,68 @@ CHUNK-INDEX is one-based for OUTPUT-TYPE zero; TOKEN-OFFSET is used otherwise."
         (format "%8d  %.4f  %4f  %4f\n"
                 token-offset (exp mean) mean uncertainty)))))
 
+(defun nl-llm-cli-perplexity-strided (backend token-ids context-size stride
+                                              &optional chunk-limit output-type)
+  "Evaluate overlapping CONTEXT-SIZE windows with reference STRIDE scoring.
+
+BACKEND supplies :logits for each window.  CHUNK-LIMIT nil evaluates every
+window; OUTPUT-TYPE selects the reference progress line format.  The result
+contains the aggregate moments, per-token histories, chunk reports, and final
+reference estimate."
+  (let* ((ids (if (vectorp token-ids) token-ids (vconcat token-ids)))
+         (token-count (length ids))
+         (history-logits (make-vector token-count 0.0))
+         (history-probs (make-vector token-count 0.0))
+         (max-chunks (if (> stride 0)
+                         (/ (+ (- token-count context-size) stride -1) stride)
+                       0))
+         (chunks (if (and chunk-limit (>= chunk-limit 0))
+                     (min chunk-limit max-chunks) max-chunks))
+         (nll 0.0) (nll2 0.0) (count 0) reports)
+    (cond
+     ((or (< context-size 2) (< token-count (* 2 context-size)))
+      (list :perplexity 0.0 :tokens 0 :logit-history history-logits
+            :probability-history history-probs :chunks nil))
+     ((<= stride 0)
+      (list :perplexity -1.0 :tokens 0 :logit-history history-logits
+            :probability-history history-probs :chunks nil))
+     (t
+      (dotimes (chunk chunks)
+      (let* ((start (* chunk stride))
+             (window (cl-subseq ids start (+ start context-size)))
+             (rows (nl-llm-cli--call backend :logits window))
+             (rows (if (vectorp rows) rows (vconcat rows)))
+             (first (- context-size stride 1)))
+        (when (or (< first 0) (>= first context-size))
+          (error "Reference stride scoring requires stride below context size"))
+        (when (< (length rows) context-size)
+          (error "Backend returned too few logits rows for perplexity window"))
+        (let ()
+          (dotimes (offset stride)
+            (let* ((position (+ first offset))
+                   (token-index (+ start position 1))
+                   (row (nl-llm-cli--logit-row-values (aref rows position)))
+                   (ll (nl-llm-cli-log-softmax row (aref ids token-index)))
+                   (prob (exp ll))
+                   (loss (- ll)))
+              (aset history-logits token-index (aref row (aref ids token-index)))
+              (aset history-probs token-index prob)
+              (setq nll (+ nll loss) nll2 (+ nll2 (* loss loss))
+                    count (1+ count))))
+          (push (if (= output-type 0)
+                    (format "[%d]%.4f," (1+ chunk) (exp (/ nll count)))
+                  (format "%8d  %.4f\n" start (exp (/ nll count))))
+                reports))))
+      (let* ((result (list :perplexity (exp (/ nll count)) :tokens count
+                           :negative-log-likelihood nll
+                           :negative-log-likelihood-square-sum nll2
+                           :logit-history history-logits
+                           :probability-history history-probs
+                           :chunks (nreverse reports)))
+             (result (plist-put result :report
+                                (nl-llm-cli-perplexity-report result))))
+        result)))))
+
 (defun nl-llm-cli-score-continuation (backend prompt continuation)
   "Return log likelihood and token count of CONTINUATION after PROMPT."
   (let* ((prompt-ids (nl-llm-cli--call backend :tokenize prompt))

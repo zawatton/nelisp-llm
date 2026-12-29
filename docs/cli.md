@@ -154,7 +154,13 @@ KL(base || test). Multiple-choice candidates are tokenized as complete
 `question + space + answer` strings and scored from their common prefix, as in
 `multiple_choice_prepare_one_task`. Perplexity retains the sum of squared
 token losses and formats the reference final estimate line and both chunk
-output types.
+output types. `nl-llm-cli-perplexity-strided` ports the overlapping-window
+calculation from `perplexity_v2`: it uses the `ceil((tokens - context) /
+stride)` chunk count, scores the trailing stride positions in each context,
+retains token logit/probability histories, and prints the cumulative progress
+values in both reference formats. Its deterministic window test passed under
+Emacs and NeLisp; the complete CLI targets took about 10 seconds on Emacs and
+about 12 seconds on NeLisp on this runner.
 `test/random-cli-multiple-choice.py` compares a source-derived C++ scoring
 oracle against random questions and 2–6 answer sequences across eight seeds.
 The Emacs run covered 8,000 cases with zero mismatches; NeLisp covered 200
@@ -182,8 +188,8 @@ serialize generic result plists as md, csv, json, jsonl, or sql. These paths hav
 deterministic numeric tests; they do not yet match all reference output lines.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
-task sampling, quantized base-log-prob KL path and summary statistics, llama-perplexity's
-strided chunk iteration and model-backed integration, llama-bench's full
+task sampling, quantized base-log-prob KL path and summary statistics,
+llama-perplexity's model-backed integration, llama-bench's full
 parameter matrix and exact formatter schemas, and
 batched-bench's concurrent sequence execution. Current benchmark generation
 calls :generate serially; there is no batch function in the specified backend

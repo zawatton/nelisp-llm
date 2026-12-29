@@ -292,6 +292,21 @@
                             (nl-llm-cli-front--read-file
                              (expand-file-name "fixtures/perplexity-chunk-report.txt"
                                                nl-llm-cli-front--test-directory))))
+  (nl-llm-cli-front--check "strided perplexity windows and cumulative formats"
+                           (let* ((backend (nl-llm-cli-front--logit-backend))
+                                  (ids (make-vector 8 0))
+                                  (compact (nl-llm-cli-perplexity-strided
+                                            backend ids 4 2 nil 0))
+                                  (rows (nl-llm-cli-perplexity-strided
+                                         backend ids 4 2 nil 1)))
+                             (and (= (plist-get compact :tokens) 4)
+                                  (= (length (plist-get compact :chunks)) 2)
+                                  (equal (mapconcat #'identity
+                                                    (plist-get compact :chunks) "")
+                                         "[1]1.1353,[2]1.1353,")
+                                  (equal (mapconcat #'identity
+                                                    (plist-get rows :chunks) "")
+                                         "       0  1.1353\n       2  1.1353\n"))))
   (nl-llm-cli-front--check "multiple choice continuation score"
                            (and (plist-get choice :correct)
                                 (= (plist-get choice :selected) 0)))
