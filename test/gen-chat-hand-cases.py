@@ -100,6 +100,12 @@ CASES = [
     ("string loop", "{% for x in value %}{{ x }}{% endfor %}", {"value": "ab"}),
     ("truthy string", "{% if value %}yes{% else %}no{% endif %}", {"value": "x"}),
     ("falsey zero", "{% if value %}yes{% else %}no{% endif %}", {"value": 0}),
+    ("array string coercion representation", "{{ '' ~ data }}", {"data": [1, "two", True]}),
+    ("mapping string coercion representation", "{{ '' ~ data }}", {"data": {"a": 1, "b": "two"}}),
+    ("mapping key iteration", "{% for key in data %}{{ key }}={{ data[key] }};{% endfor %}",
+     {"data": {"a": 1, "b": "ok"}}),
+    ("parenthesized conditional expression", "{{ (item if enabled else fallback)|tojson }}",
+     {"item": [1, 2], "enabled": True, "fallback": [3]}),
 ]
 
 

@@ -390,6 +390,19 @@
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((expected-file "test/fixtures/chat-messages-array.expected"))
+  (nl-llm-chat-test-check
+   "chat API keeps messages as a JSON array for index, slice, and tojson"
+   (nl-llm-chat-test-bytes-equal-p
+    (nl-llm-chat-apply
+     '((("role" . "system") ("content" . "short"))
+       (("role" . "user") ("content" . "question")))
+     '(:template "{{ messages|tojson }}|{{ messages[0].content }}|{{ messages[1]['content'] }}|{{ messages[1:]|tojson }}
+"))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
 (let* ((root (file-name-directory
               (directory-file-name
                (file-name-directory (or load-file-name buffer-file-name
@@ -509,6 +522,54 @@
   (nl-llm-chat-test-check
    "built-in template names match llama-chat.cpp b13726"
    (equal nl-llm-chat-template-names nl-llm-chat-reference-template-names)))
+
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
+       (reference (or (getenv "LLAMA_REF") "../llama-ref"))
+       (template-directory
+        (expand-file-name "src/models/templates"
+                          (expand-file-name reference root)))
+       (data-file (expand-file-name
+                   "test/fixtures/chat-model-sweep-data.el" root))
+       (pass 0)
+       (failures nil))
+  (load data-file nil t)
+  (dolist (row nl-llm-chat-model-sweep-results)
+    (let* ((scenario (nth 0 row))
+           (filename (nth 1 row))
+           (encoded (nth 2 row))
+           (input (assoc scenario nl-llm-chat-model-sweep-inputs))
+           (fields (cdr input))
+           (template (with-temp-buffer
+                       (insert-file-contents
+                        (expand-file-name filename template-directory))
+                       (buffer-string)))
+           (actual
+            (condition-case problem
+                (nl-llm-chat-apply
+                 (cdr (assoc "messages" fields))
+                 `(:template ,template
+                   :tools ,(cdr (assoc "tools" fields))
+                   :bos ,(cdr (assoc "bos_token" fields))
+                   :eos ,(cdr (assoc "eos_token" fields))))
+              (error
+               (push (format "%s/%s: %s" scenario filename
+                             (error-message-string problem)) failures)
+               nil))))
+      (when actual
+        (if (nl-llm-chat-test-bytes-equal-p
+             actual (base64-decode-string encoded))
+            (setq pass (1+ pass))
+          (push (format "%s/%s: output differs" scenario filename)
+                failures)))))
+  (nl-llm-chat-test-check
+   (format "model template sweep: %d reference renders match" pass)
+   (null failures))
+  (when failures
+    (princ (format "model template differences: %s\n"
+                   (mapconcat #'identity (nreverse failures) ", ")))))
 
 (when (> nl-llm-chat-test-failures 0)
   (kill-emacs 1))

@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+ulimit -c 0
 REF=${LLAMA_REF:-../llama-ref}
 export LLAMA_REF=$REF
 mkdir -p test/fixtures
@@ -66,6 +67,10 @@ mkdir -p test/fixtures
 "$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-multishape.json \
   --output test/fixtures/chat-multishape.expected test/chat-multishape.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-messages-array.json \
+  --output test/fixtures/chat-messages-array.expected test/chat-messages-array.jinja \
   >/dev/null 2>&1
 "$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-tools.json \
@@ -145,5 +150,6 @@ python3 test/gen-chat-random-messages.py
   --json test/chat-random-messages.json \
   --output test/fixtures/chat-random-messages.expected test/chat-random-messages.jinja \
   >/dev/null 2>&1
+python3 test/gen-chat-model-sweep.py
 python3 test/gen-chat-hand-cases.py
 python3 test/gen-chat-builtin-names.py

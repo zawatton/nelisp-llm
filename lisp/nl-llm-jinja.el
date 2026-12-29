@@ -396,10 +396,13 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                     (list 'unary (char-to-string (aref base 0))
                           (nl-llm-jinja--parse-expression (substring base 1))))
                    ((nl-llm-jinja--fully-parenthesized-p base)
-                    (cons 'tuple
-                          (mapcar #'nl-llm-jinja--parse-expression
-                                  (nl-llm-jinja--split-arguments
-                                   (substring base 1 -1)))))
+                    (let* ((inside (substring base 1 -1))
+                           (parts (nl-llm-jinja--split-arguments inside)))
+                      (if (or (null parts) (> (length parts) 1)
+                              (string-match-p ",\\s-*\\'" inside))
+                          (cons 'tuple
+                                (mapcar #'nl-llm-jinja--parse-expression parts))
+                        (nl-llm-jinja--parse-expression (car parts)))))
                    ((string-match "\\`range[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'" base)
                     (let ((arguments (match-string 1 base)))
                       (list 'call "range"
@@ -2655,7 +2658,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
        ('text (cdr node))
        ((or 'var 'literal 'index 'member 'unary 'conditional 'select 'filters 'binary 'comparison-chain 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
-        (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
+        (nl-llm-jinja--display (nl-llm-jinja--eval node vars)))
        ('if
         (let ((output
                (nl-llm-jinja--render-nodes
@@ -2728,6 +2731,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                 (cond ((stringp items)
                        (mapcar #'char-to-string (string-to-list items)))
                       ((hash-table-p items) (nl-llm-jinja--hash-keys items))
+                      ((and (consp items) (consp (car items)))
+                       (mapcar #'car items))
                       ((listp items) items)
                       ((vectorp items) (append items nil))
                       (t nil)))
@@ -2784,7 +2789,51 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((stringp value) value)
         ((floatp value) (nl-llm-jinja--float-string value))
         ((numberp value) (number-to-string value))
+        ((or (hash-table-p value)
+             (and (consp value) (consp (car value)))
+             (vectorp value)
+             (consp value))
+         (nl-llm-jinja--repr value))
         (t (format "%s" value))))
+
+(defun nl-llm-jinja--repr (value)
+  "Return b13726's Python-style representation of composite VALUE."
+  (cond
+   ((stringp value)
+    (if (string-match-p "'" value)
+        (nl-llm-jinja--json-string value nil)
+      (concat "'" value "'")))
+   ((hash-table-p value)
+    (let ((keys (nl-llm-jinja--hash-keys value)))
+      (concat "{"
+              (mapconcat
+               (lambda (key)
+                 (concat (nl-llm-jinja--repr key) ": "
+                         (nl-llm-jinja--repr (gethash key value))))
+               keys ", ") "}")))
+   ((and (consp value) (consp (car value)))
+    (concat "{"
+            (mapconcat
+             (lambda (pair)
+               (concat (nl-llm-jinja--repr (car pair)) ": "
+                       (nl-llm-jinja--repr (cdr pair))))
+             value ", ") "}"))
+   ((or (vectorp value) (consp value))
+    (concat "["
+            (mapconcat #'nl-llm-jinja--repr
+                       (if (vectorp value) (append value nil) value) ", ")
+            "]"))
+   (t (nl-llm-jinja--string value))))
+
+(defun nl-llm-jinja--display (value)
+  "Return the text parts b13726 gathers when displaying VALUE directly."
+  (cond ((vectorp value)
+         (mapconcat #'nl-llm-jinja--display (append value nil) ""))
+        ((and (consp value) (not (consp (car value))))
+         (mapconcat #'nl-llm-jinja--display value ""))
+        ((or (hash-table-p value)
+             (and (consp value) (consp (car value)))) "")
+        (t (nl-llm-jinja--string value))))
 
 (defun nl-llm-jinja--float-string (value)
   "Return VALUE using the b13726 shortest float representation."

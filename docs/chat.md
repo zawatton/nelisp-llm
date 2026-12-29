@@ -20,9 +20,9 @@ program's output bytes rather than the terminal display.
 | Expressions and operators | Partial | Variables, paths, indexes, literals (including uppercase Python spellings), integer arithmetic with b13726 int64 conversion and Python-style remainder, floating point arithmetic including modulo and `inf`/`nan` division outputs, string repetition, membership, boolean operators, conditional expressions, slices, numeric and string comparisons, and chained comparisons with short circuiting have reference cases; undefined/null operator diagnostics are covered; complete parser and malformed-expression parity remains open |
 | Statements and control flow | Partial | `if`/`elif`/`else`, `for`/`else`, unpacking, filters, assignments, block `set`, macros, namespaces, loop metadata, caller blocks with caller arguments, and saved caller closures have reference fixtures; malformed statements and remaining caller argument/error combinations remain open |
 | Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; `strftime_now` now matches b13726's empty-argument, non-string, keyword-only, and normal formatting cases; `wordcount` matches its undefined result and unsupported String diagnostic; reference float formatting and `tojson` exponent, shortest-digit, and nonfinite spellings are covered; remaining option combinations and error behavior in b13726 `common/jinja/value.cpp` need broad differential coverage |
-| Chat API and built-in templates | Partial | Message plist/alist forms, tools, kwargs, BOS/EOS, thinking, prefill, and continuation are tested; `:add-generation-prompt` defaults to b13726's `true` and explicit nil disables it; all 54 built-in names match, but the required multi-shape render sweep is not complete |
-| Model template default rendering | Implemented for measured input | All 89 compile; 83 render successfully for the default two-message input and match b13726 byte for byte; six templates produce the same required-input exceptions in both engines |
-| Runtime parity and performance | Partial | 89 reference hand cases, 1,000 seeded arithmetic cases, 384 Jinja cases across 16 seeds and twelve random shapes, and 384 random chat messages across 16 seeds and sixteen message shapes pass on both runtimes; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, and int64 arithmetic and float formatting have boundary-focused shapes; measured compiled 50-message rendering is under one millisecond |
+| Chat API and built-in templates | Partial | Message plist/alist forms, JSON array indexing/slicing, tools, kwargs, BOS/EOS, thinking, prefill, and continuation are tested; `:add-generation-prompt` defaults to b13726's `true` and explicit nil disables it; all 54 built-in names match; the all-template sweep still needs multimodal and reasoning cases |
+| Model template rendering | Partial | All 89 compile; the default two-message sweep matches 83 successful outputs; an additional direct-Jinja sweep matches 82 multi-turn and 80 tool-cycle outputs byte for byte; 7 and 9 reference errors in those scenarios are not yet compared against local error behavior |
+| Runtime parity and performance | Partial | 93 reference hand cases, 1,000 seeded arithmetic cases, 384 Jinja cases across 16 seeds and twelve random shapes, and 384 random chat messages across 16 seeds and sixteen message shapes pass on both runtimes; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, and int64 arithmetic and float formatting have boundary-focused shapes; measured compiled 50-message rendering is under one millisecond |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -162,24 +162,24 @@ renders in the selected cloud environment.
 
 ## Shipped model template compile scan
 
-All 89 templates in the b13726 source tree compile with the Lisp engine. A
-direct byte comparison of a default two-message conversation matches all 83
-templates that render successfully in the reference. Six additional templates
-raise the same input exceptions in both engines because their required
-structured input is absent.
-This sweep does not establish byte parity for tools, images, reasoning
-variants, or prefill inputs across all templates. Separate direct-engine API
-fixtures compare mixed plist/alist messages and a 384-message, 16-seed
-randomized corpus containing reasoning text, tool calls and results, image
-placeholders, empty and non-string content, missing fields, and assistant
-prefill against b13726's JSON input.
+All 89 templates in the b13726 source tree compile with the Lisp engine. The
+default two-message sweep matches all 83 templates that render successfully in
+the reference. A second direct-Jinja sweep matches 82 successful multi-turn
+outputs and 80 successful tool-cycle outputs byte for byte; its generated
+expected output fixture is 152,858 bytes. The 7 multi-turn and 9 tool-cycle
+reference errors are still open for error-parity comparison. Separate direct
+engine API fixtures also compare a 384-message, 16-seed randomized corpus
+containing reasoning text, tool calls and results, image placeholders, empty
+and non-string content, missing fields, and assistant prefill against b13726's
+JSON input.
 
 ## Hooks wanted
 
 The `True`, `False`, and `None` literal spellings are accepted alongside the
-lowercase literals, matching the reference template engine. The conversation
-byte sweep above exercises the default two-message case; tool calls and
-results, multimodal placeholders, empty content, reasoning text, prefill, and
-other multi-turn combinations still need per-template sweep evidence.
+lowercase literals, matching the reference template engine. The per-template
+sweep covers a multi-turn conversation and a tool cycle. The named reference
+errors are recorded in `chat-model-sweep-data.el`; their local error parity,
+plus image, empty-content, and reasoning variants across all templates, remain
+open.
 
 The `max` filter now has reference-generated `attribute` and `case_sensitive` fixtures, complementing the corresponding `min` option cases. Both Emacs and NeLisp suites pass these cases.

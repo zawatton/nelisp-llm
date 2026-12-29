@@ -59,7 +59,8 @@ PLIST accepts :template, :tools, :add-generation-prompt, :kwargs, :bos,
 and :eos. MESSAGES may contain plists or alists in OpenAI form."
   (let* ((template (plist-get plist :template))
          (kwargs (nl-llm-chat--fields (plist-get plist :kwargs)))
-         (fixed `(("messages" . ,(mapcar #'nl-llm-chat--message messages))
+         (fixed `(("messages" . ,(vconcat
+                                   (mapcar #'nl-llm-chat--message messages)))
                   ("tools" . ,(or (plist-get plist :tools) []))
                   ("add_generation_prompt" .
                    ,(if (plist-member plist :add-generation-prompt)
