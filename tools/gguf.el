@@ -999,7 +999,12 @@ config families with a SentencePiece tokenizer.model."
                        (t (error "gguf-hf: unsupported model_type %s" family))))
          (blocks (or (gethash "num_hidden_layers" config)
                      (and (equal family "gemma3n") 35)))
-         (sp (nl-llm-gguf-cli--hf-sentencepiece (expand-file-name "tokenizer.model" directory)))
+         (sp (if (file-exists-p (expand-file-name "tokenizer.model" directory))
+                 (nl-llm-gguf-cli--hf-sentencepiece
+                  (expand-file-name "tokenizer.model" directory))
+               (if (file-exists-p (expand-file-name "tokenizer.json" directory))
+                   (error "NotImplementedError: BPE pre-tokenizer was not recognized - update get_vocab_base_pre()")
+                 (error "gguf-hf: missing tokenizer.model"))))
          (vocab-size (gethash "vocab_size" config))
          (added (nl-llm-gguf-cli--hf-added-vocabulary
                  directory (nth 0 sp) (nth 1 sp) (nth 2 sp) vocab-size))

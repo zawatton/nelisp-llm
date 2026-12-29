@@ -57,14 +57,15 @@
                       (expand-file-name "qwen2-bpe-unknown.reference.json" root))
                      (goto-char (point-min))
                      (json-parse-buffer :object-type 'hash-table)))
-         (accepted (condition-case nil
+         (error-text (condition-case error-data
                        (progn (nl-llm-gguf-cli-hf-metadata
                                (expand-file-name "qwen2-bpe-unknown" root)
                                (expand-file-name "qwen2-bpe-unknown.actual.gguf" root) "Test")
-                              t)
-                     (error nil))))
-    (unless (eq (if accepted t :false) (gethash "accepted" expected))
-      (error "Qwen2 random BPE acceptance differs from b13726")))
+                              nil)
+                     (error (error-message-string error-data)))))
+    (unless (and (eq :false (gethash "accepted" expected))
+                 (equal error-text (gethash "error" expected)))
+      (error "Qwen2 random BPE error differs from b13726: %S" error-text)))
   (let* ((expected (with-temp-buffer
                      (insert-file-contents
                       (expand-file-name "qwen2-pooling-missing-path.reference.json" root))
