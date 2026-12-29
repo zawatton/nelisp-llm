@@ -149,12 +149,22 @@ when omitted.  The returned parser is immutable and safe to reuse."
                   (cl-every (lambda (key)
                               (plist-member value (intern (concat ":" key))))
                             required)))
-         (or (null properties)
+         (or (not (or (plist-member schema :properties)
+                      (plist-member schema :additionalProperties)))
              (and (listp value)
                   (cl-loop for (key child) on properties by #'cddr
                            always (or (not (plist-member value key))
                                       (nl-llm-toolcall--schema-valid-p
-                                       (plist-get value key) child))))))))
+                                       (plist-get value key) child)))
+                  (cl-loop for (key child-value) on value by #'cddr
+                           always
+                           (or (plist-member properties key)
+                               (and (plist-member schema :additionalProperties)
+                                    (let ((additional (plist-get schema :additionalProperties)))
+                                      (or (eq additional t)
+                                          (and (listp additional)
+                                               (nl-llm-toolcall--schema-valid-p
+                                                child-value additional))))))))))))
 
 (defun nl-llm-toolcall--json-read (text)
   "Read JSON TEXT into plist/list values, repairing a streamed prefix first."

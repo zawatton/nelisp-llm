@@ -512,14 +512,26 @@
            (bad-enum (nl-llm-toolcall-parse
                       parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2,\"mode\":\"slow\"}}" nil))
            (missing (nl-llm-toolcall-parse
-                     parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2}}" nil)))
+                     parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2}}" nil))
+           (extra (nl-llm-toolcall-parse
+                   parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2,\"mode\":\"fast\",\"other\":true}}" nil)))
       (nl-llm-toolcall-test-check "schema accepts required enum/bounds values"
         (= 1 (length (plist-get valid :tool-calls))))
       (nl-llm-toolcall-test-check "schema rejects numeric bound violation"
         (null (plist-get bad-bound :tool-calls)))
       (nl-llm-toolcall-test-check "schema rejects enum and missing property"
         (and (null (plist-get bad-enum :tool-calls))
-             (null (plist-get missing :tool-calls)))))
+             (null (plist-get missing :tool-calls))))
+      (nl-llm-toolcall-test-check "schema rejects undeclared object property"
+        (null (plist-get extra :tool-calls)))
+      (nl-llm-toolcall-test-check "schema additionalProperties true accepts extra key"
+        (nl-llm-toolcall--schema-valid-p
+         '(:known 1 :other :false)
+         '(:type "object" :properties (:known (:type "integer"))
+           :additionalProperties t)))
+      (nl-llm-toolcall-test-check "empty schema properties still reject extra keys"
+        (not (nl-llm-toolcall--schema-valid-p
+              '(:other 1) '(:type "object" :properties nil)))))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
            (result (nl-llm-toolcall-parse
@@ -1391,7 +1403,12 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Gemma 4 b13726 dictionary and random fixture (%d cases)" count)
-       (and (= count 1005) (= mismatches 0))))
+       (and (= count 1005) (= mismatches 0)))
+      (let* ((bad-input
+              "<|tool_call>call:shape{edits:[],path:<|\"|>f.c<|\"|>,other:true}<tool_call|>")
+             (bad (nl-llm-toolcall-parse gemma bad-input nil)))
+        (nl-llm-toolcall-test-check "Gemma 4 schema rejects undeclared nested-call property"
+          (null (plist-get bad :tool-calls)))))
     (let* ((gemma (nl-llm-toolcall-parser "<|channel>thought<|tool_call>" '(:tools ((:name "get_time")))))
            (stream "<|channel>thoughtReason<|tool_call>call:get_time{nested:{x:[1,true,null]}, city:<|\"|>Paris<|\"|>}<tool_call|>")
            (old (list :content "" :reasoning "" :tool-calls nil))
