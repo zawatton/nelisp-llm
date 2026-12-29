@@ -1478,14 +1478,16 @@ Decodes implemented scalar and block GGML types to a float vector."
 
 (cl-defun nl-llm-ggml-encode (type floats &optional imatrix)
   "Encode FLOATS using GGML TYPE.
-IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
+IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
-    (when (and imatrix (not (member name (list "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
+    (when (and imatrix (not (member name (list "q4_0" "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
       (error "IMATRIX encoding is not implemented for %s" name))
     (when (string= name "q4_0")
       (cl-return-from nl-llm-ggml-encode
-        (nl-llm-ggml--encode-q4-0-reference floats)))
+        (if imatrix
+            (nl-llm-ggml--encode-q4-0-imatrix-reference floats imatrix)
+          (nl-llm-ggml--encode-q4-0-reference floats))))
     (when (string= name "q4_1")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q4-1-reference floats)))
@@ -3169,6 +3171,44 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                 (setq scale (nl-llm-ggml--round-f32 (/ sum-lx sum-l2))
                       best (nl-llm-ggml--round-f32 (* scale sum-lx)))))))
         (vector scale codes)))))
+
+(defun nl-llm-ggml--encode-q4-0-imatrix-reference (floats imatrix)
+  "Port b13726 quantize_row_q4_0_impl for one-dimensional FLOATS."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 32) 18) 0))
+         (sum-x2 0.0))
+    (unless (= count (length imatrix))
+      (error "Q4_0 importance matrix length must match input length"))
+    (unless (= (% count 32) 0) (error "Q4_0 input length must be divisible by 32"))
+    (dotimes (i count)
+      (let ((x (aref floats i)))
+        (setq sum-x2
+              (nl-llm-ggml--round-f32
+               (+ sum-x2 (nl-llm-ggml--round-f32 (* x x)))))))
+    (let ((sigma2 (nl-llm-ggml--round-f32 (/ sum-x2 count))))
+      (dotimes (block (/ count 32))
+        (let ((weights (make-vector 32 0.0)))
+          (dotimes (j 32)
+            (let* ((index (+ (* block 32) j))
+                   (x (aref floats index))
+                   (variance (nl-llm-ggml--round-f32
+                              (+ sigma2 (nl-llm-ggml--round-f32 (* x x)))))
+                   (root (nl-llm-ggml--round-f32 (sqrt variance))))
+              (aset weights j
+                    (nl-llm-ggml--round-f32 (* (aref imatrix index) root)))))
+          (let* ((solution (nl-llm-ggml--make-qx-quants-reference
+                            floats (* block 32) 32 8 weights))
+                 (scale (aref solution 0))
+                 (codes (aref solution 1))
+                 (half (nl-llm-ggml--float-to-f32-bits scale))
+                 (offset (* block 18)))
+            (setq half (nl-llm-ggml--f32-bits-to-half half))
+            (aset result offset (logand half 255))
+            (aset result (1+ offset) (ash half -8))
+            (dotimes (j 16)
+              (aset result (+ offset 2 j)
+                    (logior (aref codes j) (ash (aref codes (+ j 16)) 4))))))))
+    (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--encode-q3-k-imatrix-reference (floats imatrix)
   "Encode Q3_K FLOATS using one b13726 importance weight per value."
