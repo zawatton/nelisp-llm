@@ -260,7 +260,7 @@
                     :content ((:type "text" :text "Before")
                               (:type "thinking" :thinking "Plan")
                               (:type "tool_use" :id "toolu_1" :name "lookup"
-                               :input (:query "x"))))
+                               :input (:json-object t :z 1 :a "x"))))
                    (:role "user"
                     :content ((:type "image"
                                :source (:type "base64" :media_type "image/png"
@@ -276,7 +276,7 @@
     (should (equal (plist-get assistant :content) "Before"))
     (should (equal (plist-get assistant :reasoning_content) "Plan"))
     (should (equal (plist-get (car (plist-get assistant :tool_calls)) :function)
-                   '(:name "lookup" :arguments "{\"query\":\"x\"}")))
+                   '(:name "lookup" :arguments "{\"a\":\"x\",\"z\":1}")))
     (should (equal (plist-get image :content)
                    '((:type "image_url" :image_url
                       (:url "data:image/png;base64,YWJj")))))
