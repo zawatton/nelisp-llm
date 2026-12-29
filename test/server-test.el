@@ -254,6 +254,38 @@
                     :tool-choice)
                    "required"))))
 
+(ert-deftest nl-llm-server-anthropic-message-block-conversion ()
+  (let* ((input '(:messages
+                  ((:role "assistant"
+                    :content ((:type "text" :text "Before")
+                              (:type "thinking" :thinking "Plan")
+                              (:type "tool_use" :id "toolu_1" :name "lookup"
+                               :input (:query "x"))))
+                   (:role "user"
+                    :content ((:type "image"
+                               :source (:type "base64" :media_type "image/png"
+                                       :data "YWJj"))))
+                   (:role "user"
+                    :content ((:type "tool_result" :tool_use_id "toolu_1"
+                               :content ((:type "text" :text "found")
+                                         (:type "tool_reference" :tool_name "lookup"))))))))
+         (messages (nl-llm-server--anthropic-messages input))
+         (assistant (car messages))
+         (image (cadr messages))
+         (tool-result (caddr messages)))
+    (should (equal (plist-get assistant :content) "Before"))
+    (should (equal (plist-get assistant :reasoning_content) "Plan"))
+    (should (equal (plist-get (car (plist-get assistant :tool_calls)) :function)
+                   '(:name "lookup" :arguments "{\"query\":\"x\"}")))
+    (should (equal (plist-get image :content)
+                   '((:type "image_url" :image_url
+                      (:url "data:image/png;base64,YWJj")))))
+    (should (equal (plist-get tool-result :role) "tool"))
+    (should (equal (plist-get tool-result :tool_call_id) "toolu_1"))
+    (should (equal (plist-get tool-result :content)
+                   '((:type "text" :text "found")
+                     (:type "tool_reference" :name "lookup"))))))
+
 (ert-deftest nl-llm-server-messages-sse-event-sequence ()
   (let* ((fixture-path (expand-file-name "fixtures/server-messages-sse.json"
                                          nl-llm-server-test--directory))
