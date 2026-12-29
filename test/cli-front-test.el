@@ -394,5 +394,21 @@
   (nl-llm-cli-front--check "OpenAI benchmark stops on client errors"
                            (and failed (= calls 1))))
 
+(let ((calls 0)
+      (reply '((choices . (((message . ((content . "recovered"))))))))
+      result)
+  (setq result
+        (nl-llm-openai-benchmark
+         "https://example.test" "test-model" '("one") nil
+         '(:retries 1 :retry-delay 0)
+         (lambda (&rest _arguments)
+           (setq calls (1+ calls))
+           (if (= calls 1) '((choices . nil)) reply))))
+  (nl-llm-cli-front--check "OpenAI benchmark retries empty replies"
+                           (and (= calls 2)
+                                (equal (plist-get
+                                        (car (plist-get result :requests)) :text)
+                                       "recovered"))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=33 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=34 failures=%d\n" nl-llm-cli-front--failures))
