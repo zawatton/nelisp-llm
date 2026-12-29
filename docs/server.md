@@ -30,8 +30,12 @@ match reference status and JSON with an API key configured (health is public
 in b13726). `/props`, `/models`, and `/v1/models` match reference fixtures for
 the generated test model, including all captured metadata fields.
 `/tokenize` and `/detokenize` match the b13726 test vocabulary for the small
-captured cases and the random suite below.
-Completion endpoints do not yet implement stop sequences, `n`, logprobs,
+captured cases and the random suite below. `/completion` matches the complete
+reference response for a zero-token request, including the normalized default
+generation settings and zero timing fields (`server-completion-zero.json`).
+The backend timing contract supplies the values for requests that generate
+tokens; no tolerance is used in this fixture comparison.
+Completion endpoints do not yet implement non-empty generation parity, stop sequences, `n`, logprobs,
 usage accounting from a real backend, tool execution, streaming, or resumable
 streams. `slots` is a placeholder. There is no queue, client-disconnect
 cancellation, timeout policy, unix socket, or router/preset management. The
@@ -72,14 +76,17 @@ token lookup has not been implemented or timed.
 
 - Add async request scheduling, bounded slots, client disconnect cancellation,
   per-connection/request timers, and unix-domain listening.
-- Match every request/response/error field in llama.cpp b13726 and run its
+- Match non-empty completion response settings and run llama.cpp b13726
+  generation option cases; the current completion fixture covers only `n_predict: 0`.
+- Match every remaining request/response/error field and run its
   Python server tests with the deterministic backend where applicable.
 - Implement OpenAI and Anthropic SSE byte-for-byte, `Last-Event-ID` resume,
   stop sequences, `n`, logprobs, and correct usage/timings.
 - Implement slot save/restore/erase, LoRA adapter state, router presets and
   load/unload using backend hooks.
-- Extend the random differential suite to remaining endpoints and add 60
-  hand-picked cases from the reference server options and Python tests.
+- Extend the random differential suite to remaining endpoints. The 80-row
+  HTTP table below covers health paths and header variants; it does not cover
+  the required 60 hand-picked generation options or server Python tests yet.
 
 ## Reference HTTP hand-case table
 
