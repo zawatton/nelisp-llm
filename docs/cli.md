@@ -140,7 +140,8 @@ interactive loop, slash commands `/clear`, `/regen`, `/exit`, `/read`, `/glob`, 
 system prompt and prompt-file support, reverse-prompt clipping, session logging,
 reasoning visibility, and terminal color gating. The plain completion path uses
 the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
-chat rendering. A deterministic test backend covers these paths.
+chat rendering. Text prompt files remove one final line feed, matching the
+reference `--file` handler. A deterministic test backend covers these paths.
 
 Item 2 remains partial. Failing cases are multimodal file commands,
 model-specific reasoning tags beyond `<think>`, session replay formats, and exact tty

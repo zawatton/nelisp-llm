@@ -740,7 +740,7 @@
   (unwind-protect
       (progn
         (let ((coding-system-for-write 'utf-8-unix))
-          (write-region "from file" nil prompt-file nil 'silent))
+          (write-region "from file\n\n" nil prompt-file nil 'silent))
         (setq session (nl-llm-cli-main backend (list "--file" prompt-file)
                                        (lambda (_text) nil)))
         (nl-llm-cli-front--check "CLI prompt file starts one turn"
@@ -749,7 +749,7 @@
                                                          (nl-llm-cli-session-messages
                                                           session))
                                                         :content)
-                                             "from file")))
+                                             "from file\n")))
         (delete-file prompt-file))))
 
 (let* ((backend (nl-llm-cli-front--backend))

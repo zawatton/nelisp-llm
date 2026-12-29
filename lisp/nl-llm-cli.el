@@ -19,6 +19,14 @@
     (let ((coding-system-for-read 'utf-8-unix)) (insert-file-contents path))
     (buffer-string)))
 
+(defun nl-llm-cli--read-prompt-file (path)
+  "Read prompt PATH and remove one final line feed like common/arg.cpp."
+  (let ((text (nl-llm-cli--read-file path)))
+    (if (and (> (length text) 0)
+             (= (aref text (1- (length text))) ?\n))
+        (substring text 0 -1)
+      text)))
+
 (defun nl-llm-cli-session-new (backend &optional options)
   "Create a chat session over BACKEND with OPTIONS.
 
@@ -29,7 +37,8 @@ BACKEND is a plist with :render (messages to prompt), :tokenize, :generate
          (file (plist-get opts :prompt-file))
          messages)
     (when file
-      (setq opts (plist-put opts :initial-prompt (nl-llm-cli--read-file file))))
+      (setq opts (plist-put opts :initial-prompt
+                            (nl-llm-cli--read-prompt-file file))))
     (unless (string-empty-p system)
       (push (list :role "system" :content system) messages))
     (nl-llm-cli--session-create :backend backend :options opts :messages messages)))

@@ -228,7 +228,7 @@ The prompt may come from `--prompt', `--file', or positional text."
                        (and positionals (mapconcat #'identity positionals " "))))
            (prompt (or prompt
                        (and (plist-get parsed :prompt_file)
-                            (nl-llm-cli--read-file
+                            (nl-llm-cli--read-prompt-file
                              (plist-get parsed :prompt_file)))))
            (parameters (if conversation-set
                            (plist-put parsed :conversation-mode conversation)
