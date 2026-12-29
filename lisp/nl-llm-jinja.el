@@ -336,6 +336,10 @@
          ("upper" (upcase string))
          ("lower" (downcase string))
          (_ (string-trim string)))))
+    ("capitalize"
+     (let ((string (downcase (nl-llm-jinja--string value))))
+       (if (string-empty-p string) string
+         (concat (upcase (substring string 0 1)) (substring string 1)))))
     ((or "length" "count")
      (cond ((stringp value) (length value))
            ((or (vectorp value) (listp value)) (length value))
