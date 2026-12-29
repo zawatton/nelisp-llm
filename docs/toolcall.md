@@ -203,6 +203,12 @@ uses declared names only for required tool choice; automatic choice does not
 scan the vocabulary. It does not measure family grammar construction or a
 150,000-entry tool-name lookup.
 
+The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
+source files. After strict byte compilation, remove those generated files
+before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
+check fails against stale bytecode. The source run then passes the same 153
+checks.
+
 ## Hooks wanted
 
 Automatic tokenizer lookup for `nl-llm-peg-token` needs a caller-provided
