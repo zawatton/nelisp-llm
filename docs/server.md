@@ -58,8 +58,9 @@ Malformed request lines receive the reference's HTTP 400 empty-body response
 and the connection closes. The response is captured by
 `test/generate-server-malformed-http-fixture.py` and compared byte for byte.
 Invalid or negative content lengths, unsupported transfer encodings, and bad
-chunk sizes signal the same protocol error instead of being treated as empty
-requests; the b13726 probe returned HTTP 400 for each framing case.
+chunk sizes or data terminators signal the same protocol error instead of
+being treated as empty requests; the b13726 probe returned HTTP 400 for each
+framing case.
 Repeated identical `Content-Length` values are accepted, while conflicting
 values receive the captured b13726 HTTP 400 close response.
 

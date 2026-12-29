@@ -80,7 +80,9 @@
                   "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n"
                   "POST / HTTP/1.1\r\nContent-Length: 0\r\nContent-Length: 2\r\n\r\n{}"
                   "POST / HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n"
-                  "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nZZ\r\n"))
+                  "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nZZ\r\n"
+                  "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\n0\r\n\r\n"
+                  "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}xx0\r\n\r\n"))
     (should-error (nl-llm-http-parse wire) :type 'nl-llm-http-error)))
 
 (ert-deftest nl-llm-server-http-identical-content-lengths ()
