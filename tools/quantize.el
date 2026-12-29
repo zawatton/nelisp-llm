@@ -7,6 +7,22 @@
 (require 'cl-lib)
 (require 'nl-llm-ggml-types)
 
+(defconst nl-llm-quantize--ftypes
+  '(("Q1_0" 40 q1_0) ("Q2_0" 41 q2_0) ("Q4_0" 2 q4_0)
+    ("Q4_1" 3 q4_1) ("MXFP4_MOE" 38 mxfp4) ("Q5_0" 8 q5_0)
+    ("Q5_1" 9 q5_1) ("IQ2_XXS" 19 iq2_xxs) ("IQ2_XS" 20 iq2_xs)
+    ("IQ2_S" 28 iq2_xs) ("IQ2_M" 29 iq2_s) ("IQ1_S" 24 iq1_s)
+    ("IQ1_M" 31 iq1_m) ("TQ1_0" 36 tq1_0) ("TQ2_0" 37 tq2_0)
+    ("PTQ1_0" 143 ptq1_0) ("Q2_K" 10 q2_K) ("Q2_K_S" 21 q2_K)
+    ("IQ3_XXS" 23 iq3_xxs) ("IQ3_S" 26 iq3_s) ("IQ3_M" 27 iq3_s)
+    ("Q3_K" 12 q3_K) ("IQ3_XS" 22 iq3_s) ("Q3_K_S" 11 q3_K)
+    ("Q3_K_M" 12 q3_K) ("Q3_K_L" 13 q3_K) ("IQ4_NL" 25 iq4_nl)
+    ("IQ4_XS" 30 iq4_xs) ("Q4_K" 15 q4_K) ("Q4_K_S" 14 q4_K)
+    ("Q4_K_M" 15 q4_K) ("Q5_K" 17 q5_K) ("Q5_K_S" 16 q5_K)
+    ("Q5_K_M" 17 q5_K) ("Q6_K" 18 q6_K) ("Q8_0" 7 q8_0)
+    ("F16" 1 f16) ("BF16" 32 bf16) ("F32" 0 f32) ("COPY" 0 f32))
+  "llama-quantize command names, ftype IDs, and base GGML type from b13726.")
+
 (defun nl-llm-quantize-parse-ggml-type (text)
   "Return the GGML type symbol named by TEXT, case-insensitively.
 Signal an error for a name absent from the b13726 type table."
@@ -64,6 +80,21 @@ OVERRIDES is the ordered list returned by the parse functions above."
     (if (member value '("auto" "estimated" "measured"))
         value
       (error "Invalid scoring %S for --target-scoring" text))))
+
+(defun nl-llm-quantize-parse-ftype (text)
+  "Parse a b13726 llama-quantize FTYPE name or integer ID.
+Return a plist with :name, :id, and :base-type.  Mix adjustments require
+model tensor metadata and are handled by the quantize selection pass."
+  (unless (stringp text) (error "Quantization type must be a string"))
+  (let* ((upper (upcase text))
+         (option (or (cl-loop for entry in nl-llm-quantize--ftypes
+                              when (string= upper (car entry)) return entry)
+                     (when (string-match-p "\\`[0-9]+\\'" text)
+                       (let ((id (string-to-number text)))
+                         (cl-loop for entry in nl-llm-quantize--ftypes
+                                  when (= id (cadr entry)) return entry))))))
+    (unless option (error "Invalid quantization ftype %S" text))
+    (list :name (car option) :id (cadr option) :base-type (caddr option))))
 
 (provide 'nl-llm-quantize-options)
 

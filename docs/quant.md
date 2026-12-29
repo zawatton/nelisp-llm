@@ -451,9 +451,10 @@ These 290 cases are compared byte-for-byte with the reference `to_float` output 
 # Quantize option helper status
 
 `tools/quantize.el` currently ports the input parsing helpers for GGML type
-names, target-exclude name/ordinal values, tensor type assignments, their
-whitespace-separated file format, first-match tensor overrides, and target
-scoring labels. The b13726 source is `src/tools/quantize/quantize.cpp`:
+names, target-exclude name/ordinal values, the 40 `llama-quantize` ftype names
+and their IDs/base GGML types, tensor type assignments, their whitespace-
+separated file format, first-match tensor overrides, and target scoring labels.
+The b13726 source is `src/tools/quantize/quantize.cpp`:
 `parse_ggml_type` accepts case-insensitive type names; `parse_tensor_type`
 splits at the first `=`, lowercases the tensor name, and delegates the type
 name parser; `parse_tensor_type_file` reads whitespace-separated assignments;
@@ -466,8 +467,8 @@ imatrix file handling, and llama-quantize execution are still open.
 
 | Check | Result |
 | --- | --- |
-| b13726 type-name and enum parse, Emacs | pass, 37 types |
-| b13726 type-name and enum parse, NeLisp | pass, 37 types |
+| b13726 GGML type and ftype name/ID parse, Emacs | pass, 37 GGML types and 40 ftypes |
+| b13726 GGML type and ftype name/ID parse, NeLisp | pass, 37 GGML types and 40 ftypes |
 | Tensor assignment and file parsing against reference executable | not yet compared |
 | Quantization mix and tensor selection | not implemented |
 | Imatrix merge/statistics | not implemented |
