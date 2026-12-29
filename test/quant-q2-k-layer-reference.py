@@ -91,12 +91,21 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q2k-") as directory:
         f"(dolist (case '({rows}))\n"
         "  (let* ((category (nth (nth 0 case) "
         "'(attention_v attention_qkv attention_kv_b ffn_down attention_output attention_k other)))\n"
+        "         (context (list :attention-index (nth 1 case) :attention-count (nth 2 case)\n"
+        "                        :ffn-down-index (nth 1 case) :ffn-down-count (nth 2 case)\n"
+        "                        :gqa-count (nth 3 case) :expert-count (nth 4 case)\n"
+        "                        :small (= (nth 5 case) 1) :falcon (= (nth 6 case) 1)))\n"
         "         (actual (nl-llm-quantize-q2-k-layer-adjustment\n"
         "                  category (nth 1 case) (nth 2 case) (nth 3 case) (nth 4 case)\n"
-        "                  (= (nth 5 case) 1) (= (nth 6 case) 1))))\n"
+        "                  (= (nth 5 case) 1) (= (nth 6 case) 1)))\n"
+        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
+        "                    \"weight\" category 'f32 'q2_K nil nil\n"
+        "                    (nl-llm-quantize-q2-k-mix-function context))))\n"
         "    (unless (eq actual (nth 7 case))\n"
-        "      (error \"Q2_K adjustment mismatch: %S got=%S\" case actual))))\n"
-        f'(princ "Q2_K mix PASS cases={len(cases)}\\n")\n'
+        "      (error \"Q2_K adjustment mismatch: %S got=%S\" case actual))\n"
+        "    (unless (eq resolved (nth 7 case))\n"
+        "      (error \"Q2_K resolver mismatch: %S got=%S\" case resolved))))\n"
+        f'(princ "Q2_K mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"),

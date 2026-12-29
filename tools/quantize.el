@@ -850,6 +850,26 @@ source's category-specific upgrades."
         'q8_0
       type)))
 
+(defun nl-llm-quantize-q2-k-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 Q2_K/Q2_K_S using CONTEXT.
+CONTEXT may contain :attention-index, :attention-count, :ffn-down-index,
+:ffn-down-count, :gqa-count, :expert-count, :small, and :falcon. The callback
+selects the attention or FFN-down index according to CATEGORY."
+  (let ((gqa (or (plist-get context :gqa-count) 0))
+        (experts (or (plist-get context :expert-count) 1))
+        (small (plist-get context :small))
+        (falcon (plist-get context :falcon))
+        (attention-index (or (plist-get context :attention-index) 0))
+        (attention-count (or (plist-get context :attention-count) 0))
+        (down-index (or (plist-get context :ffn-down-index) 0))
+        (down-count (or (plist-get context :ffn-down-count) 0)))
+    (lambda (_default _tensor-name category)
+      (if (nl-llm-quantize-attention-v-category-p category)
+          (nl-llm-quantize-q2-k-layer-adjustment
+           category attention-index attention-count gqa experts small falcon)
+        (nl-llm-quantize-q2-k-layer-adjustment
+         category down-index down-count gqa experts small falcon)))))
+
 (defun nl-llm-quantize-q4-q5-0-imatrix-adjustment
     (type category layer layer-count has-imatrix &optional expert-count)
   "Return b13726 Q4_0/Q5_0 FFN-down safeguard for TYPE.
