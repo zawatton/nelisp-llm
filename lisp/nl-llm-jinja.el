@@ -968,6 +968,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (setq value (nl-llm-jinja--member value key)))
     value))
 
+(defun nl-llm-jinja--ensure-no-keywords (name arguments)
+  "Raise b13726's unexpected-keyword error for NAME and ARGUMENTS."
+  (dolist (argument arguments)
+    (when (nl-llm-jinja--keyword-argument-p argument)
+      (signal 'error
+              (list (format "Function '%s' got an unexpected keyword argument '%s'"
+                            name (car argument)))))))
+
 (defun nl-llm-jinja--unicode-whitespace-p (character)
   "Return whether CHARACTER is whitespace in b13726's Python strip set."
   (or (<= 9 character 13)
@@ -1417,6 +1425,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                   (nl-llm-jinja--as-float-argument default)))
              (t (nl-llm-jinja--as-float-argument default)))))
     ((or "upper" "lower" "trim" "strip")
+     (when (member name '("upper" "lower"))
+       (nl-llm-jinja--ensure-no-keywords name arguments)
+       (unless (null arguments)
+         (signal 'error
+                 (list (format "Function '%s' expected between 1 and 1 arguments, got %d"
+                               name (1+ (length arguments)))))))
      (let ((string (nl-llm-jinja--string value)))
        (pcase name
          ("upper" (nl-llm-jinja--ascii-case string t))
@@ -1436,12 +1450,22 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                   (substring string start end))
                 (nl-llm-jinja--strip-whitespace string t t)))))))
     ("capitalize"
+     (nl-llm-jinja--ensure-no-keywords name arguments)
+     (unless (null arguments)
+       (signal 'error
+               (list (format "Function 'capitalize' expected between 1 and 1 arguments, got %d"
+                             (1+ (length arguments))))))
      (let ((string (nl-llm-jinja--ascii-case
                     (nl-llm-jinja--string value) nil)))
        (if (string-empty-p string) string
          (concat (nl-llm-jinja--ascii-case (substring string 0 1) t)
                  (substring string 1)))))
     ("title"
+     (nl-llm-jinja--ensure-no-keywords name arguments)
+     (unless (null arguments)
+       (signal 'error
+               (list (format "Function 'title' expected between 1 and 1 arguments, got %d"
+                             (1+ (length arguments))))))
      (let ((start-word t))
        (mapconcat
         (lambda (character)
@@ -2699,6 +2723,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
                     (setq end (1- end))))
                 (substring value start end)))))
          ("isalnum"
+          (nl-llm-jinja--ensure-no-keywords name arguments)
+          (unless (null arguments)
+            (signal 'error
+                    (list (format "Function 'isalnum' expected between 1 and 1 arguments, got %d"
+                                  (1+ (length arguments))))))
           (if (and (> (length value) 0)
                    (cl-every (lambda (character)
                                (or (<= ?a character ?z)
