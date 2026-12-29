@@ -274,3 +274,7 @@ lookup, forwards trailing filter arguments, applies `default` to missing
 attributes, and matches the reference's empty `None` result and type/count
 errors. Hand fixtures and randomized cases cover filter mapping, attribute
 mapping, missing keys, explicit `None`, and defaults.
+
+`reverse` rejects unsupported receiver types using the reference diagnostic
+and ignores extra positional arguments as b13726 does. Hand fixtures and the
+seeded sequence shapes cover its ordering and receiver cases.

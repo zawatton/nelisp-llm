@@ -42,7 +42,9 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("select-div-zero", "divisibleby: division by zero"),
                       ("select-div-missing", "Function '' expected between 2 and 999 arguments, got 1"),
                       ("select-eq-missing", "Function '' expected between 2 and 2 arguments, got 1"),
-                      ("select-lower-type", "Function '' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got Integer")):
+                      ("select-lower-type", "Function '' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got Integer"),
+                      ("reverse-type", "Unknown (built-in) filter 'reverse' for type Integer"),
+                      ("reverse-none", "Unknown (built-in) filter 'reverse' for type None")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],

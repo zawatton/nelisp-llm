@@ -212,6 +212,8 @@ CASES = [
      "{{ [1, 1.0, true, false, 2]|select('equalto', 1)|tojson }}|"
      "{{ [1, 1.0, true, false, 2]|reject('sameas', 1)|tojson }}|"
      "{{ [1, 2, 3, 4]|select('divisibleby', 2)|tojson }}", {}),
+    ("reverse ignores extras and none returns empty array",
+     "{{ [1, 2, 3]|reverse('ignored')|tojson }}", {}),
 ]
 
 

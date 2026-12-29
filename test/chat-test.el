@@ -104,7 +104,7 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "unique-too-many" "map-no-arg" "map-bad-filter" "map-type"
                 "select-unknown" "selectattr-missing" "select-odd-type"
                 "select-div-zero" "select-div-missing" "select-eq-missing"
-                "select-lower-type"))
+                "select-lower-type" "reverse-type" "reverse-none"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

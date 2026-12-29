@@ -1207,6 +1207,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter 'map' for type %s"
                           (nl-llm-jinja--value-type-name value)))))
+  (when (and (equal name "reverse")
+             (not (eq value nl-llm-jinja--missing))
+             (not (or (and (vectorp value) (not (stringp value)))
+                      (and (consp value) (listp value)
+                           (not (consp (car value)))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'reverse' for type %s"
+                          (nl-llm-jinja--value-type-name value)))))
   (when (and (member name '("select" "reject" "selectattr" "rejectattr"))
              (not (eq value nl-llm-jinja--missing))
              (not (null value))
@@ -1387,10 +1395,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (push (substring bytes position) parts)
              (string-to-multibyte (apply #'concat (nreverse parts))))))))
     ("reverse"
-     (cond ((vectorp value) (vconcat (reverse (append value nil))))
-           ((and (listp value) value) (nreverse (copy-sequence value)))
-           ((null value) nil)
-           (t (error "Jinja reverse filter requires a sequence"))))
+     (vconcat
+      (reverse (if (vectorp value) (append value nil) value))))
     ((or "min" "max")
      (when (> (length arguments) 3)
        (signal 'error
