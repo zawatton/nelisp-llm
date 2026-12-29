@@ -22,6 +22,8 @@ PARAMETER_OVERRIDES = {
     "--batch-size": "n_batch",
     "--ubatch-size": "n_ubatch",
     "--fit-target": "fit_params_target",
+    "--override-tensor": "tensor_buft_overrides",
+    "--spec-draft-override-tensor": "speculative_draft_tensor_buft_overrides",
     "--kv-offload": "no_kv_offload",
     "--no-host": "no_host",
     "--help": "help",
@@ -254,6 +256,12 @@ def reference_value_transforms():
         elif "params.mmproj_device  = devices.front()" in block:
             for name in names:
                 result[name] = "mmproj-device"
+        elif re.search(r"parse_tensor_buffer_overrides\(value,\s*params\.tensor_buft_overrides\)", block):
+            for name in names:
+                result[name] = "tensor-buffer-overrides"
+        elif re.search(r"parse_tensor_buffer_overrides\(value,\s*params\.speculative\.draft\.tensor_buft_overrides\)", block):
+            for name in names:
+                result[name] = "tensor-buffer-overrides"
         elif "params.tensor_split[i] = std::stof(split_arg[i])" in block:
             for name in names:
                 result[name] = "tensor-split"
@@ -341,6 +349,9 @@ def reference_parameter_names():
         targets.extend(path.replace(".", "_") for path in re.findall(
             r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back|clear)\s*\(",
             block) if path.replace(".", "_") not in targets)
+        targets.extend(path.replace(".", "_") for path in re.findall(
+            r"parse_tensor_buffer_overrides\s*\(\s*value\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
+            block) if path.replace(".", "_") not in targets)
         if targets:
             for name in names:
                 result[name] = tuple(targets)
@@ -368,6 +379,9 @@ def reference_appending_options(parameter_names):
         appended = {path.replace(".", "_") for path in re.findall(
             r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back)\s*\(",
             block)}
+        appended.update(path.replace(".", "_") for path in re.findall(
+            r"parse_tensor_buffer_overrides\s*\(\s*value\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
+            block))
         cleared = {path.replace(".", "_") for path in re.findall(
             r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.clear\s*\(",
             block)}
@@ -502,6 +516,8 @@ def main():
     value_transforms = reference_value_transforms()
     parameter_names = reference_parameter_names()
     appending_options = reference_appending_options(parameter_names)
+    appending_options.update(name for name, transform in value_transforms.items()
+                             if transform == "tensor-buffer-overrides")
     value_ranges = reference_value_ranges()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
                       "llama-gguf-split", "llama-batched-bench")
@@ -833,6 +849,12 @@ def main():
     (if (equal text "none") '(nil)
       (append (nl-llm-args--csv-fields text) '(nil))))
    ((equal kind "mmproj-device") (not (equal text "none")))
+   ((equal kind "tensor-buffer-overrides")
+    (mapcar (lambda (item)
+              (let ((equals (string-match "=" item)))
+                (vector (substring item 0 equals)
+                        (substring item (1+ equals)))))
+            (split-string text "," nil)))
    ((member kind '("tensor-split" "fit-target"))
     (let ((fields (split-string text "[,/]+" t)) values)
       (when (or (string-empty-p text) (string-match-p "\\`[,/]" text)
@@ -905,7 +927,7 @@ def main():
                        (let ((equals (string-match "=" item)))
                          (and equals
                               (member (substring item (1+ equals)) allowed))))
-                          (nl-llm-args--csv-fields value)))))
+                          (split-string value "," nil)))))
       (user-error "Invalid tensor buffer override for %s: %s" label value))
     (when (and (equal validator "kv-override")
                (not (and (not (string-empty-p value))
@@ -998,7 +1020,8 @@ def main():
                 '("scaled-lora" "scaled-control-vector"
                   "lora-list" "control-vector-list"
                   "device-list" "mmproj-device"
-                  "tensor-split" "fit-target"))
+                  "tensor-split" "fit-target"
+                  "tensor-buffer-overrides"))
         (nl-llm-args--handler-values
          validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")

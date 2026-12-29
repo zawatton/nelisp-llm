@@ -105,6 +105,10 @@ from `llama_max_devices()` in the pinned source. The C++ handler oracle in
 `test/random-cli-per-device.py` covers numeric prefixes, comma and slash
 separators, empty fields, boundary counts, overflow, broadcast, and padding.
 Five seeds with 1,000 cases each matched on Emacs and NeLisp.
+`--override-tensor` and `--spec-draft-override-tensor` now decode
+`pattern=buffer` entries into ordered pairs and append repeated options. The
+buffer type list is generated from the reference build. Their randomized test
+extracts the b13726 handler and compares valid and malformed override rows.
 Priority ranges are read from their handlers and the `ggml_sched_priority`
 enum in `ggml.h`: `--prio` accepts `-1..3`, while the batch and draft forms
 accept `0..3`. Single-sided nonnegative checks are generated from handlers

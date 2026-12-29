@@ -610,6 +610,13 @@
            :value-transform "mmproj-device") "GPU" "--mmproj-device")
         t))
 (nl-llm-cli-test--check
+ "tensor buffer overrides append decoded pattern pairs"
+ (equal (nl-llm-args-parse
+         '("--override-tensor" "attn=CPU,ffn=CPU"
+           "--override-tensor" "output=CPU"))
+        '(:tensor_buft_overrides (["attn" "CPU"] ["ffn" "CPU"]
+                                  ["output" "CPU"]))))
+(nl-llm-cli-test--check
  "unscaled adapter handlers supply reference default scales"
  (equal (nl-llm-args-parse
          '("--lora" "a,b" "--control-vector" "x,y"))
@@ -624,4 +631,4 @@
           :control_vectors ([4.0 "x"] [5.0 "y"] [6.0 "z"]))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=42 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=43 failures=%d\n" nl-llm-cli-test--failures))
