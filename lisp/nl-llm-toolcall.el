@@ -1441,7 +1441,13 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                                   (concat "\\(?:<|start|>assistant\\)? to="
                                           (regexp-opt names) "<|message|>")
                                 "(?!)")))
-                      ('functionary-v3-2 ">>>\\(?:all\\|[[:alnum:]_-]+\\)")
+                      ('functionary-v3-2
+                       (let ((names (and parser
+                                         (delq nil (mapcar #'nl-llm-toolcall--declared-name
+                                                          (nl-llm-toolcall-parser-tools parser))))))
+                         (if names
+                             (concat "\\(?:>>>\\)?\\(?:" (regexp-opt names) "\\)[ \\t]*\\n")
+                           "(?!)")))
                       ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")
                       ('olala "<|channel_start|>tools<|content|><toolcalls>")
                       ('minimax-m3 (regexp-quote "]<]minimax[>[<tool_call>"))
@@ -1597,6 +1603,23 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
         (when (string-match "\\([[:alpha:]_][[:alnum:]_]*\\)\\'" text)
           (let ((at (match-beginning 1)))
             (setq start (if start (min start at) at)))))
+      (when (and (eq format 'functionary-v3-2) parser)
+        (let ((names (delq nil (mapcar #'nl-llm-toolcall--declared-name
+                                       (nl-llm-toolcall-parser-tools parser))))
+              (line-start 0))
+          (while (< line-start (length text))
+            (let* ((newline (string-match "\n" text line-start))
+                   (line-end (or newline (length text)))
+                   (line (string-trim-left (substring text line-start line-end)))
+                   (line (if (string-prefix-p ">>>" line) (substring line 3) line))
+                   (candidate
+                    (and (not (string-empty-p line))
+                         (or (member line names)
+                             (and (null newline)
+                                  (cl-some (lambda (name) (string-prefix-p line name)) names))))))
+              (when candidate
+                (setq start (if start (min start line-start) line-start)))
+              (setq line-start (if newline (1+ newline) (length text)))))))
       (when (eq format 'inkling)
         (let ((search 0) header content-kind)
           (while (and (string-match (regexp-quote "<|message_model|>") text search)
@@ -2361,8 +2384,7 @@ rule."
                  ((or 'command7 'cohere2moe) (concat (funcall quote "<|START_ACTION|>")
                                     " command7-array "
                                     (funcall quote "<|END_ACTION|>")))
-                 ('functionary-v3-2 (concat (funcall quote ">>>") " name "
-                                            (funcall quote "\\n") " object"))
+                 ('functionary-v3-2 (concat "name " (funcall quote "\\n") " object"))
                  ('muse (concat "muse-invoke"
                                 (if (nl-llm-toolcall-parser-parallel-tool-calls parser)
                                     (concat " (" (funcall quote "<|eom|><|start|>assistant")

@@ -1933,6 +1933,7 @@
                       (plist-get call :arguments))))))
     (let* ((functionary (nl-llm-toolcall-parser ">>>all >>>${recipient}"
                                                   '(:tools ((:name "special_function")))))
+           (grammar (nl-llm-toolcall-grammar functionary))
            (content (nl-llm-toolcall-parse functionary (concat "all" "\n" "Hello") nil))
            (call (nl-llm-toolcall-parse functionary
                                         (concat "special_function" "\n" "{\"arg1\":1}") nil)))
@@ -1940,7 +1941,11 @@
         (and (eq 'functionary-v3-2 (nl-llm-toolcall-parser-format functionary))
              (equal "Hello" (plist-get content :content))
              (equal "special_function" (plist-get (car (plist-get call :tool-calls)) :name))
-             (equal '(:arg1 1) (plist-get (car (plist-get call :tool-calls)) :arguments)))))
+             (equal '(:arg1 1) (plist-get (car (plist-get call :tool-calls)) :arguments))))
+      (nl-llm-toolcall-test-check "Functionary v3.2 grammar starts after recipient prefix"
+        (and (string-match-p (regexp-quote "root ::= name ") grammar)
+             (string-match-p (regexp-quote "name ::= \"special_function\"") grammar)
+             (not (string-match-p ">>>" (car (split-string grammar "\n")))))))
     (let ((functionary (nl-llm-toolcall-parser ">>>all >>>${recipient}"
                                                  '(:tools ((:name "special_function")))))
           (count 0) (mismatches 0))
@@ -2370,6 +2375,10 @@
                                       "<atem:function_calls>\n<atem:invoke name=\"special_function\">\n"
                                       "<atem:parameter name=\"arg1\">1</atem:parameter>\n"
                                       "</atem:invoke>\n</atem:function_calls>"))
+                        (cons (nl-llm-toolcall-parser
+                               ">>>all >>>${recipient}"
+                               '(:tools ((:name "special_function"))))
+                              "special_function\n{\"arg1\":1}")
                         (cons (nl-llm-toolcall-parser "<|tool_call_start|>" nil)
                               (car (split-string
                                     (car (with-temp-buffer
