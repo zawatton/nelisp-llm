@@ -13,6 +13,11 @@ Both new Elisp files carry the requested llama.cpp b13726 MIT attribution.
 This is an initial transport and backend seam, not a claim of complete
 llama.cpp server compatibility.
 
+`tools/server.el` accepts `LLM_PORT`, `LLM_SOCKET_PATH`, `LLM_API_KEY`,
+`LLM_PATH_PREFIX`, `LLM_CORS_ORIGIN`, `LLM_CONNECTION_TIMEOUT`,
+`LLM_STATIC_DIRECTORY`, and `LLM_SLOT_SAVE_DIRECTORY`. The entry point loaded
+these settings on Emacs and NeLisp in a port-zero smoke check.
+
 ## Implemented here
 
 `nl-llm-http.el` parses HTTP/1.1 request lines and headers, content-length

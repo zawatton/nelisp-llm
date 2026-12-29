@@ -3,6 +3,22 @@
 ;;; Code:
 (add-to-list 'load-path (expand-file-name "../lisp" (file-name-directory load-file-name)))
 (require 'nl-llm-server)
-(nl-llm-server-start (or (and (getenv "LLM_PORT") (string-to-number (getenv "LLM_PORT"))) 8080))
-(message "nl-llm server listening on 127.0.0.1:%d" (process-contact nl-llm-server-process :service))
+(let* ((port-text (getenv "LLM_PORT"))
+       (socket-path (getenv "LLM_SOCKET_PATH"))
+       (timeout-text (getenv "LLM_CONNECTION_TIMEOUT"))
+       (cors-origin (getenv "LLM_CORS_ORIGIN")))
+  (setq nl-llm-server-api-key (getenv "LLM_API_KEY")
+        nl-llm-server-path-prefix (or (getenv "LLM_PATH_PREFIX") "")
+        nl-llm-server-static-directory (getenv "LLM_STATIC_DIRECTORY")
+        nl-llm-server-slot-save-directory (getenv "LLM_SLOT_SAVE_DIRECTORY"))
+  (when cors-origin
+    (setq nl-llm-server-cors (unless (string-empty-p cors-origin) cors-origin)))
+  (when timeout-text
+    (setq nl-llm-server-connection-timeout (string-to-number timeout-text)))
+  (nl-llm-server-start (if port-text (string-to-number port-text) 8080)
+                       nil socket-path)
+  (message "nl-llm server listening on %s"
+           (or socket-path
+               (format "127.0.0.1:%d"
+                       (process-contact nl-llm-server-process :service)))))
 ;;; server.el ends here
