@@ -1548,6 +1548,29 @@
                           (nth (plist-get case :expected_id)
                                (plist-get fixture :expected))))))))))
 
+(ert-deftest nl-llm-server-reference-n-predict-alias-schema-fixture ()
+  "Compare n_predict aliases and integer conversion with b13726 captures."
+  (let* ((fixture-path
+          (expand-file-name "fixtures/server-n-predict-schema.json"
+                            nl-llm-server-test--directory))
+         (fixture (nl-llm-server--parse-json
+                   (with-temp-buffer
+                     (insert-file-contents fixture-path)
+                     (buffer-string))))
+         (nl-llm-server-backend (nl-llm-server-test-backend)))
+    (dolist (case (plist-get fixture :cases))
+      (let ((route (nl-llm-server--route "POST" "/completion"
+                                         (plist-get case :request) nil)))
+        (should (= (car route) (plist-get case :status)))
+        (if (= (car route) 200)
+            (should (= (plist-get (plist-get (cadr route) :generation_settings)
+                                  :n_predict)
+                       (plist-get case :n_predict)))
+          (should (equal (nl-llm-server-test--reference-json (cadr route))
+                         (nl-llm-server-test--reference-json
+                          (nth (plist-get case :expected_id)
+                               (plist-get fixture :expected))))))))))
+
 (ert-deftest nl-llm-server-rerank-formats-and-sorts-reference-ranks ()
   (let* ((backend (plist-put (nl-llm-server-test-backend) :rerank
                              (lambda (_body)

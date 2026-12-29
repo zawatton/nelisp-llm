@@ -858,6 +858,55 @@ The result is a cons of offset in the joined text and stop string."
         1
       (nl-llm-server--json-int32 value))))
 
+(defun nl-llm-server--n-predict-field (body)
+  "Return the first non-null n_predict schema field from BODY."
+  (catch 'found
+    (dolist (key '(:n_predict :max_completion_tokens :max_tokens))
+      (when (and (plist-member body key)
+                 (not (eq (plist-get body key) :json-null)))
+        (throw 'found (cons key (plist-get body key)))))))
+
+(defun nl-llm-server--n-predict-parameters (body)
+  "Copy BODY with its selected n_predict schema field converted."
+  (let ((field (nl-llm-server--n-predict-field body))
+        (params (copy-sequence body)))
+    (if field
+        (plist-put params :n_predict (nl-llm-server--json-int32 (cdr field)))
+      (if (eq (plist-get params :n_predict) :json-null)
+          (plist-put params :n_predict nil)
+        params))))
+
+(defun nl-llm-server--n-predict-schema-error (body)
+  "Return a reference-style validation response for BODY's n_predict field."
+  (let ((field (nl-llm-server--n-predict-field body)))
+    (when field
+      (let* ((key (substring (symbol-name (car field)) 1))
+             (value (cdr field))
+             (prefix (concat "Field '" key "': ")))
+        (cond
+         ((not (or (numberp value) (memq value '(t :json-false))))
+          (list 400
+                (list :error
+                      (list :code 400
+                            :message
+                            (concat prefix
+                                    "[json.exception.type_error.302] "
+                                    "type must be number, but is "
+                                    (nl-llm-server--json-type value))
+                            :type "invalid_request_error")) nil))
+         (t
+          (let ((converted (nl-llm-server--json-int32 value)))
+            (when (or (< converted -1) (> converted 2147483647))
+              (list 400
+                    (list :error
+                          (list :code 400
+                                :message
+                                (format (concat prefix
+                                                "Value must be between -1 <= "
+                                                "value <= 2147483647, but got %s")
+                                        converted)
+                                :type "invalid_request_error")) nil)))))))))
+
 (defun nl-llm-server--rerank-documents (body)
   "Return the selected documents value from rerank BODY.
 JSON null in `documents' falls back to `texts', matching b13726 `json_value'."
@@ -1376,11 +1425,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
               (nl-llm-server--completion-prompt-ids prompt)
             (list (funcall (plist-get nl-llm-server-backend :tokenize) prompt))))
          (ids (car prompt-id-lists))
-         (params (if (and (not (equal path "/completion"))
-                          (plist-member body :max_tokens))
-                     (plist-put (copy-sequence body) :n_predict
-                                (plist-get body :max_tokens))
-                   body))
+         (params (nl-llm-server--n-predict-parameters body))
          (choice-count (if (equal path "/completion") 1
                          (nl-llm-server--choice-count body)))
          (want-probabilities
@@ -1467,8 +1512,8 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                       :adaptive_target (min 1.0 (or (plist-get params :adaptive_target) -1.0))
                       :adaptive_decay (or (plist-get params :adaptive_decay) 0.8999999761581421)
                       :stop (vconcat (nl-llm-server--stop-sequences params))
-                      :max_tokens (or (plist-get params :n_predict) 128)
-                      :n_predict (or (plist-get params :n_predict) 128)
+                      :max_tokens (or (plist-get params :n_predict) -1)
+                      :n_predict (or (plist-get params :n_predict) -1)
                       :n_keep (or (plist-get params :n_keep) 0)
                       :n_discard (or (plist-get params :n_discard) 0)
                       :ignore_eos (and (nl-llm-server--json-true-p
@@ -1913,10 +1958,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
          (prompt-id-lists (nl-llm-server--completion-prompt-ids prompt))
          (ids (car prompt-id-lists))
          (prompt-count (length prompt-id-lists))
-         (params (if (plist-member body :max_tokens)
-                     (plist-put (copy-sequence body) :n_predict
-                                (plist-get body :max_tokens))
-                   body))
+         (params (nl-llm-server--n-predict-parameters body))
          (created (floor (float-time)))
          (identifier "chatcmpl-test")
          (choice-count (nl-llm-server--choice-count body))
@@ -2003,10 +2045,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                           (plist-get body :messages)))
          (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
          (info (funcall (plist-get nl-llm-server-backend :model-info)))
-         (params (if (plist-member body :max_tokens)
-                     (plist-put (copy-sequence body) :n_predict
-                                (plist-get body :max_tokens))
-                   body))
+         (params (nl-llm-server--n-predict-parameters body))
          (id "chatcmpl-test") (created (floor (float-time)))
          (count (nl-llm-server--choice-count body))
          (want-logprobs (nl-llm-server--json-true-p (plist-get body :logprobs)))
@@ -2291,19 +2330,10 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                                            (nl-llm-server--json-type value))
                           :type "invalid_request_error")) nil)))
      ((and (equal method "POST")
-           (member path '("/v1/completions" "/v1/chat/completions"))
-           (plist-member body :max_tokens)
-           (not (numberp (plist-get body :max_tokens)))
-           (not (memq (plist-get body :max_tokens) '(t :json-false :json-null))))
-      (let ((value (plist-get body :max_tokens)))
-        (list 400
-              (list :error
-                    (list :code 400
-                          :message (concat "Field 'max_tokens': "
-                                           "[json.exception.type_error.302] "
-                                           "type must be number, but is "
-                                           (nl-llm-server--json-type value))
-                          :type "invalid_request_error")) nil)))
+           (member path '("/completion" "/v1/completions"
+                          "/v1/chat/completions"))
+           (nl-llm-server--n-predict-schema-error body))
+      (nl-llm-server--n-predict-schema-error body))
      ((and (equal method "POST")
            (member path '("/v1/completions" "/v1/chat/completions"))
            (plist-member body :n)

@@ -56,6 +56,11 @@ booleans and fractional numbers convert to `int32_t`, integer widths wrap as
 the C++ JSON conversion does, and values outside `1..n-slots` return the
 reference error. `server-n.json` compares 23 captured reference cases covering
 those boundaries and string, array, and object type errors.
+The `n_predict` field uses the reference's alias order
+`n_predict` > `max_completion_tokens` > `max_tokens`; null falls through,
+integer conversion and `-1..INT32_MAX` validation match the schema, and
+`server-n-predict-schema.json` compares 23 captured effective settings and
+errors.
 Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.
