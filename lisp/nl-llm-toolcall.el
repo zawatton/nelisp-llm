@@ -25,6 +25,7 @@ when omitted.  The returned parser is immutable and safe to reuse."
   (let ((format (or (plist-get plist :format)
                     (cond ((string-match-p "<|START_ACTION|>" template-text) 'command7)
                           ((string-match-p "｜DSML｜" template-text) 'dsml)
+                          ((string-match-p "<|tool_call_start|>" template-text) 'lfm2)
                           ((string-match-p "<parameter=" template-text) 'qwen3-coder)
                           ((string-match-p "<function=" template-text) 'tagged)
                           ((string-match-p "<tool_call>" template-text) 'qwen3)
@@ -472,6 +473,36 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq i (if spans (max end (cdar spans)) end)))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--scan-lfm2 (text partial)
+  "Scan b13726 LFM2 bracketed Python-style tool calls in TEXT."
+  (let ((open "<|tool_call_start|>")
+        (close-tag "<|tool_call_end|>")
+        (cursor 0) calls spans)
+    (while (string-match (regexp-quote open) text cursor)
+      (let* ((start (match-beginning 0))
+             (body-start (match-end 0))
+             (close (string-match (regexp-quote close-tag) text body-start)))
+        (if (and (null close) (not partial))
+            (setq cursor (length text))
+          (let* ((body-end (or close (length text)))
+                 (body (substring text body-start body-end))
+                 (at 0)
+                 (span-end (if close (+ close (length close-tag)) (length text))))
+            (while (string-match "\\b\\([[:alpha:]_][[:alnum:]_.]*\\)[ \t]*(" body at)
+              (let* ((name (match-string 1 body))
+                     (open-paren (1- (match-end 0)))
+                     (end (nl-llm-toolcall--find-end body open-paren ?\( ?\))))
+                (if (null end)
+                    (setq at (length body))
+                  (push (nl-llm-toolcall--call
+                         nil name
+                         (nl-llm-toolcall--python-arguments
+                          (substring body (1+ open-paren) (1- end)))) calls)
+                  (push (cons start span-end) spans)
+                  (setq at end))))
+            (setq cursor span-end)))))
+    (list (nreverse calls) (nreverse spans))))
+
 (defun nl-llm-toolcall--scan-marked-json (text &optional partial)
   "Scan `[TOOL_CALLS]name[ARGS]{...}' style calls in TEXT."
   (let ((i 0) calls spans)
@@ -514,6 +545,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
         (open-regex (pcase format
                       ('command7 "<|START_ACTION|>")
                       ('dsml "<｜DSML｜function_calls>")
+                      ('lfm2 "<|tool_call_start|>")
                       ('tagged "<\\(?:tool_call>\\|function=[^>]*>\\)")
                       ('harmony "<|assistant[^|]*to=[^|]*")
                       ('python "\\b\\([[:alpha:]_][[:alnum:]_]*\\)[ \t]*(")
@@ -539,6 +571,8 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                           ((eq format 'marked-json)
                            (and (string-match "\\[ARGS\\]" text end)
                                 (nl-llm-toolcall--marked-json-complete-p text end)))
+                          ((eq format 'lfm2)
+                           (string-match "<|tool_call_end|>" text end))
                           (t (nl-llm-toolcall--find-end text at (aref text at)
                                                        (if (= (aref text at) ?{) ?} ?\]))))))
         (unless close (setq start (if start (min start at) at)))
@@ -635,6 +669,7 @@ markers remain in content until their call can be parsed."
                         ((eq format 'command7)
                          (nl-llm-toolcall--scan-command7 text partial))
                         ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
+                        ((eq format 'lfm2) (nl-llm-toolcall--scan-lfm2 text partial))
                         ((eq format 'python) (nl-llm-toolcall--scan-python text partial))
                         ((eq format 'marked-json) (nl-llm-toolcall--scan-marked-json text partial))
                         (t (let ((json (nl-llm-toolcall--scan-json text))
@@ -697,6 +732,7 @@ markers remain in content until their call can be parsed."
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
     ('dsml '("<｜DSML｜function_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
+    ('lfm2 '("<|tool_call_start|>" "<|tool_call_end|>"))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
@@ -771,6 +807,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('qwen3-coder (concat (funcall quote "<tool_call><function=") " name "
                                       (funcall quote ">") " qwen3-args "
                                       (funcall quote "</function></tool_call>")))
+                 ('lfm2 (concat (funcall quote "<|tool_call_start|>")
+                                " lfm2-list "
+                                (funcall quote "<|tool_call_end|>")))
                  ('python (concat "name " (funcall quote "(") " py-args "
                                   (funcall quote ")")))
                  ('json (concat (funcall quote "{\"name\":") (funcall quote "\"")
@@ -793,7 +832,17 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                    (funcall quote "\">") " json-value "
                    (funcall quote "</｜DSML｜parameter>") "\n"
                    "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
-                (if (eq format 'python)
+                (if (eq format 'lfm2)
+                    (concat "lfm2-list ::= " (funcall quote "[") " ws lfm2-call"
+                            " (ws " (funcall quote ",") " ws lfm2-call)* ws "
+                            (funcall quote "]") "\n"
+                            "lfm2-call ::= name " (funcall quote "(")
+                            " lfm2-args " (funcall quote ")") "\n"
+                            "lfm2-args ::= (identifier " (funcall quote "=")
+                            " json-value (ws " (funcall quote ",") " ws identifier "
+                            (funcall quote "=") " json-value)*)?\n"
+                            "identifier ::= [a-zA-Z_] [a-zA-Z0-9_.]*\n")
+                  (if (eq format 'python)
                   "py-args ::= json-value*\nidentifier ::= [a-zA-Z_] [a-zA-Z0-9_]*\n"
                 (if (eq format 'command7)
                     (concat "command7-array ::= \"[\" ws command7-call (ws \",\" ws command7-call)* ws \"]\"\n"
@@ -809,7 +858,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                             (funcall quote ">") " json-value "
                             (funcall quote "</parameter>") "\nparameter-name ::= "
                             (mapconcat quote parameter-names " | ") "\n")
-                    "arguments ::= object\n")))))
+                    "arguments ::= object\n"))))))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)

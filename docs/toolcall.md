@@ -21,7 +21,7 @@ Python/JSON grammar builders, or invalid-byte propagation into child AST nodes).
 Tool parsing currently recognizes ordinary JSON calls, OpenAI `tool_calls`,
 function-name keys in JSON, Command7 action arrays, `<tool_call>` / `<function=name>` wrappers with
 `<parameter=...>` arguments, Harmony `to=...` headers, `[TOOL_CALLS]` markers,
-DeepSeek DSML `function_calls`/`invoke` blocks, Python keyword calls, and
+DeepSeek DSML `function_calls`/`invoke` blocks, LFM2 bracketed Python-style calls, Python keyword calls, and
 common think/channel wrappers. JSON arguments are
 decoded when complete. Incomplete marker suffixes are withheld from partial
 content; the test checks every character prefix of a tagged call and verifies
@@ -107,6 +107,7 @@ than writing expected output by hand.
 | 61 | DeepSeek DSML invoke with typed parameters and `<think>` reasoning, including two parallel invokes in one block | Pass | Match; reference PEG fixture checks both names and input end offset |
 | 62 | `<think>reason</think>` followed by a newline and content | Pass | Match; reference PEG fixture checks consumed whitespace and both output fields |
 | 63 | DSML single and parallel call prefixes streamed character by character | Pass | Match; concatenated local deltas equal the fixture-checked final parse |
+| 64 | LFM2 `<|tool_call_start|>[name(args)]` | Pass | Match; b13726 `python_style_tool_calls` fixture checks status, end, name, and JSON arguments |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and

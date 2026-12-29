@@ -273,6 +273,21 @@
              (equal "</think> <tool_call>literal</tool_call>"
                     (plist-get (plist-get call :arguments) :q))
              (equal "" (plist-get result :reasoning)))))
+    (let* ((row (with-temp-buffer
+                  (insert-file-contents "test/fixtures/llama-b13726-lfm2.tsv")
+                  (split-string (car (split-string (buffer-string) "\n" t)) "\t")))
+           (lfm2 (nl-llm-toolcall-parser "<|tool_call_start|>" nil))
+           (result (nl-llm-toolcall-parse lfm2 (car row) nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "LFM2 Python-style call matches b13726 parser"
+        (and (eq (nl-llm-toolcall-parser-format lfm2) 'lfm2)
+             (equal "success" (nth 1 row))
+             (= (string-bytes (car row)) (string-to-number (nth 2 row)))
+             (equal (nth 3 row) (plist-get call :name))
+             (equal (nth 4 row) (json-serialize (plist-get call :arguments)))))
+      (nl-llm-toolcall-test-check "LFM2 trigger and call-forcing grammar"
+        (and (member "<|tool_call_start|>" (nl-llm-toolcall-trigger-words lfm2))
+             (string-match-p "lfm2-list" (nl-llm-toolcall-grammar lfm2)))))
     (let* ((rows (with-temp-buffer
                    (insert-file-contents "test/fixtures/llama-b13726-dsml.tsv")
                    (split-string (buffer-string) "\n" t)))
@@ -438,7 +453,7 @@
            (and (string-match-p "^root ::= " grammar)
                 (string-match-p "name ::= \\\"lookup\\\"" grammar)
                 (nl-llm-toolcall-trigger-words parser))))
-       '(tagged harmony qwen3 qwen3-coder python json marked-json command7)))
+       '(tagged harmony qwen3 qwen3-coder python lfm2 json marked-json command7)))
     (let* ((tool-spec '((:type "function" :function
                         (:name "weather" :parameters
                          (:type "object" :properties
@@ -586,6 +601,12 @@
                         (cons harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>")
                         (cons (nl-llm-toolcall-parser "Command7" '(:format command7))
                               "<|START_ACTION|>[{\"tool_call_id\":\"call_0\",\"tool_name\":\"plan_trip\",\"parameters\":{\"days\":14}}]<|END_ACTION|>")
+                        (cons (nl-llm-toolcall-parser "<|tool_call_start|>" nil)
+                              (car (split-string
+                                    (car (with-temp-buffer
+                                           (insert-file-contents "test/fixtures/llama-b13726-lfm2.tsv")
+                                           (split-string (buffer-string) "\n" t)))
+                                    "\t")))
                         (cons (nl-llm-toolcall-parser "｜DSML｜function_calls>" nil)
                               (car (split-string
                                     (car (with-temp-buffer
