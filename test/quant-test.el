@@ -144,6 +144,21 @@
     (should (equal (nl-llm-ggml-decode 'f32 bytes 2) [1.0 -2.0]))
     (should (equal (nl-llm-ggml-decode-to-f32-string 'f32 bytes 2) bytes))))
 
+(ert-deftest nl-llm-ggml-decode-scalar-storage-types ()
+  "Check scalar storage layouts without a GGML to_float callback."
+  (should (= (aref (nl-llm-ggml-decode 'i8 (unibyte-string #xff) 1) 0) -1.0))
+  (should (= (aref (nl-llm-ggml-decode 'i16 (unibyte-string #xfe #xff) 1) 0) -2.0))
+  (should (= (aref (nl-llm-ggml-decode 'i32
+                                       (unibyte-string #xfd #xff #xff #xff) 1) 0)
+             -3.0))
+  (should (= (aref (nl-llm-ggml-decode 'i64
+                                       (unibyte-string #xfc #xff #xff #xff
+                                                       #xff #xff #xff #xff) 1) 0)
+             -4.0))
+  (should (= (aref (nl-llm-ggml-decode 'f64
+                                       (unibyte-string 0 0 0 0 0 0 #xf4 #x3f) 1) 0)
+             1.25)))
+
 (ert-run-tests-batch-and-exit)
 
 (provide 'quant-test)

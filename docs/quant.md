@@ -12,6 +12,9 @@ that adapter.
 - GGML type descriptors for the b13726 enum entries that have data layouts.
 - Scalar F16 and BF16 decoding to float vectors and little-endian F32 bytes.
 - F32 decoding and byte-preserving F32 conversion.
+- F64 and signed integer scalar storage decoding. b13726 has no `to_float`
+  callback for these non-quantized types, so their test checks little-endian
+  storage interpretation rather than a GGML trait result.
 - Q4_0 and Q4_1 block decoding, including binary16 scales and offset.
 - Q5_0, Q5_1, and Q8_0 block decoding.
 - Q1_0 and Q2_0 block decoding.
@@ -41,9 +44,8 @@ that adapter.
 
 ## Open items
 
-- Decoding remains unimplemented for IQ2_XXS,
-  IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ1_M, F64, and
-  the integer storage types.
+- Decoding remains unimplemented for IQ2_XXS, IQ2_XS, IQ3_XXS, IQ1_S,
+  IQ3_S, IQ2_S, and IQ1_M.
 - Q8_1 and Q8_K have no `to_float` callback in the b13726 `ggml_type_traits`
   table; the reference library exposes no decode function for these types.
 - Encoding, importance-matrix quantization, row int8 conversion, quantize

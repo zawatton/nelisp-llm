@@ -19,6 +19,14 @@
             i (1+ i)))
     value))
 
+(defun nl-llm-ggml--read-uintle (string offset width)
+  "Read WIDTH bytes as an unsigned little-endian integer from STRING."
+  (let ((value 0) (i 0))
+    (while (< i width)
+      (setq value (+ value (ash (aref string (+ offset i)) (* 8 i)))
+            i (1+ i)))
+    value))
+
 (defun nl-llm-ggml--ieee-to-float (bits exponent-bits fraction-bits bias)
   "Convert IEEE BITS with the supplied field widths to an Elisp float."
   (let* ((fraction-mask (1- (ash 1 fraction-bits)))
@@ -124,8 +132,10 @@ Decodes implemented scalar and block GGML types to a float vector."
          (descriptor (nl-llm-ggml-type type))
          (block (plist-get descriptor :block))
          (block-bytes (plist-get descriptor :bytes))
-         (width (cond ((member name '("f32")) 4)
-                      ((member name '("f16" "bf16")) 2)
+         (width (cond ((member name '("f32" "i32")) 4)
+                      ((member name '("f16" "bf16" "i16")) 2)
+                      ((member name '("i64" "f64")) 8)
+                      ((string= name "i8") 1)
                       ((string= name "f8_e4m3") 1)
                       ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                                       "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
@@ -390,6 +400,14 @@ Decodes implemented scalar and block GGML types to a float vector."
               (cond ((string= name "f32")
                      (nl-llm-ggml--ieee-to-float
                       (nl-llm-ggml--read-u32le string offset) 8 23 127))
+                    ((string= name "f64")
+                     (nl-llm-ggml--ieee-to-float
+                      (nl-llm-ggml--read-uintle string offset 8) 11 52 1023))
+                    ((member name '("i8" "i16" "i32" "i64"))
+                     (let* ((bits (nl-llm-ggml--read-uintle string offset width))
+                            (sign (ash 1 (1- (* width 8)))))
+                       (float (if (/= 0 (logand bits sign))
+                                  (- bits (ash 1 (* width 8))) bits))))
                     ((string= name "f16")
                      (nl-llm-ggml--ieee-to-float
                       (nl-llm-ggml--read-u16le string offset) 5 10 15))
