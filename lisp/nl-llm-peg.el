@@ -274,6 +274,24 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
   (nl-llm-peg--parser 'schema (list parser name schema raw
                                     (or root-schema schema))))
 
+(defun nl-llm-peg--grammar-schema-ref-index (token length reference)
+  "Parse array selector TOKEN with b13726 `std::stoull' behavior."
+  (let ((maximum-unsigned-long-long 18446744073709551615)
+        (match (string-match "\\`[ \t\n\r\f\v]*\\([+-]?\\)\\([0-9]+\\)"
+                             token)))
+    (unless match
+      (error "Cannot resolve $ref %s, %s is out of range" reference token))
+    (let* ((negative (equal (match-string 1 token) "-"))
+           (magnitude (string-to-number (match-string 2 token))))
+      (when (> magnitude maximum-unsigned-long-long)
+        (error "Cannot resolve $ref %s, %s is out of range" reference token))
+      (let ((index (if negative
+                       (mod (- magnitude) (1+ maximum-unsigned-long-long))
+                     magnitude)))
+        (when (>= index length)
+          (error "Cannot resolve $ref %s, %s is out of range" reference token))
+        index))))
+
 (defun nl-llm-peg--grammar-schema-ref-target (root reference)
   "Resolve local JSON Pointer REFERENCE from ROOT, like b13726."
   (unless (stringp reference) (error "$ref must be a string"))
@@ -289,12 +307,8 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
             (error "Cannot resolve $ref %s, %s not found" reference token))
           (setq target (plist-get target key))))
        ((or (listp target) (vectorp target))
-        (unless (string-match-p "\\`[0-9]+\\'" token)
-          (error "Cannot resolve $ref %s, %s is out of range" reference token))
-        (let ((index (string-to-number token))
-              (length (if (vectorp target) (length target) (length target))))
-          (when (>= index length)
-            (error "Cannot resolve $ref %s, %s is out of range" reference token))
+        (let ((index (nl-llm-peg--grammar-schema-ref-index
+                      token (length target) reference)))
           (setq target (if (vectorp target) (aref target index) (nth index target)))))
        (t (error "Cannot resolve $ref %s, %s not found" reference token))))
     target))

@@ -12,11 +12,24 @@
   "Record check NAME, failing when CONDITION is nil."
   (setq nl-llm-toolcall-test-count (1+ nl-llm-toolcall-test-count))
   (setq condition (not (null condition)))
-  (when (string-match-p "auto-parser" name)
-    (setq condition (if condition t nil)))
   (unless condition (setq nl-llm-toolcall-test-failures
                           (1+ nl-llm-toolcall-test-failures)))
   (princ (format "%-48s %s\n" name (if condition "PASS" "FAIL"))))
+
+(defun nl-llm-toolcall-test-reference-fixture-p (fixture contents)
+  "Check the summary in reference FIXTURE text CONTENTS."
+  (let ((found
+         (cond
+          ((equal fixture "llama-b13726-chat-template.txt")
+           (string-search "All tests passed successfully" contents))
+          ((equal fixture "llama-b13726-chat.txt")
+           (string-search "[chat] All tests passed!" contents))
+          (t (and (string-search "failures   : 0" contents)
+                  (string-search
+                   (if (equal fixture "llama-b13726-chat-auto-parser.txt")
+                       "assertions : 531" "assertions : 215")
+                   contents))))))
+    (not (null found))))
 
 (defun nl-llm-toolcall-test-node-count (nodes)
   "Count NODES and their recursive children."
@@ -166,6 +179,17 @@
                  ("ref-empty-path-segment" . (:type "object"
                                               :properties (:target (:$ref "#/$defs//label"))
                                               :$defs (: (:label (:const "ready")))))
+                 ("ref-array-index-prefix" . (:type "object"
+                                               :properties (:target (:$ref "#/$defs/1tail"))
+                                               :$defs ((:const 0) (:const 1))))
+                 ("ref-array-index-whitespace-sign" . (:type "object"
+                                                       :properties (:target
+                                                        (:$ref "#/$defs/ +1tail"))
+                                                       :$defs ((:const 0) (:const 1))))
+                 ("ref-array-index-unsigned-wrap" . (:type "object"
+                                                      :properties (:target
+                                                       (:$ref "#/$defs/-18446744073709551615"))
+                                                      :$defs ((:const 0) (:const 1))))
                  ("anyof-const" . (:anyOf ((:const "ready") (:const "wait"))))
                  ("oneof-const" . (:oneOf ((:const "ready") (:const "wait"))))
                  ("string-bounds" . (:type "string" :minLength 1 :maxLength 3))
@@ -343,7 +367,7 @@
                            (sort reference-primitives #'string<)
                            (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 70) (= mismatches 0)))))
+    (and (= count 73) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -891,7 +915,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (70 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (73 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))
@@ -3153,20 +3177,13 @@
                          "llama-b13726-chat.txt"))
         (let ((path (expand-file-name fixture fixture-dir)))
           (when (file-readable-p path)
-            (with-temp-buffer
-              (insert-file-contents path)
-              (nl-llm-toolcall-test-check (concat "reference fixture passed: " fixture)
-                (cond ((string-match-p "chat-template.txt\\'" fixture)
-                       (not (null (string-match-p "All tests passed successfully"
-                                                  (buffer-string)))))
-                      ((string-match-p "chat.txt\\'" fixture)
-                       (not (null (string-match-p "\\[chat\\] All tests passed!"
-                                                  (buffer-string)))))
-                      (t (and (string-match-p "^failures +: 0$" (buffer-string))
-                              (string-match-p
-                               (if (string-match-p "auto-parser" fixture)
-                                   "assertions : 531" "assertions : 215")
-                               (buffer-string))))))))))
+            (let ((contents
+                   (with-temp-buffer
+                     (insert-file-contents path)
+                     (buffer-string))))
+              (nl-llm-toolcall-test-check
+               (concat "reference fixture passed: " fixture)
+               (nl-llm-toolcall-test-reference-fixture-p fixture contents))))))
       (let* ((start (nl-llm-peg-sequence (nl-llm-peg-token-id 1)
                                          (nl-llm-peg-literal "x")))
              (parser (nl-llm-peg-trigger-rule-start
