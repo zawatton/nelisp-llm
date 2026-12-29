@@ -125,10 +125,10 @@ than writing expected output by hand.
 | 76 | Two-token trigger start and token-only fallback | Pass | Match: the token set is serialized with the reference negative-token grammar and compared with a b13726 fixture |
 | 77 | Multi-symbol token prefix falls back to a second trigger prefix | Pass | Match: token sequence failure links and resulting rest branches are compared with b13726 |
 | 78 | Trigger words preserve registered token spelling | Pass | Match: token text resolved through the caller vocabulary remains available on the PEG node |
-| 79 | Malformed JSON array child (`[nullx]`, randomized shape 3) | Open | b13726 returns `fail`, end 0, and two reachable nodes; Lisp returns `fail`, end 0, and no nodes |
-| 80 | Mismatched nested JSON delimiters (`[[-217,-165}]]`, randomized shape 5) | Open | b13726 returns four reachable failure nodes; Lisp returns none |
-| 81 | Malformed JSON object value (`{\"kp0\":x457}`, randomized shape 4) | Open | b13726 returns one reachable failure node; Lisp returns none |
-| 82 | Incomplete nested JSON object (`{\"kl2\":{},\"kr1\":{\"kz0\":false},`, randomized shape 2) | Open | Status and end match; b13726 returns 12 reachable nodes and Lisp returns 11 |
+| 79 | Malformed JSON array child (`[nullx]`, randomized shape 3) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
+| 80 | Mismatched nested JSON delimiters (`[[-217,-165}]]`, randomized shape 5) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
+| 81 | Malformed JSON object value (`{\"kp0\":x457}`, randomized shape 4) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
+| 82 | Incomplete nested JSON object (`{\"kl2\":{},\"kr1\":{\"kz0\":false},`, randomized shape 2) | Pass | Both parsers return `need-more`, end 30, and 12 reachable nodes, including the empty partial key |
 | 83 | Python quote conversion fixtures (escaped apostrophes, embedded double quotes, backslashes, newlines, mixed quotes) | Pass | A character-by-character port matches all seven outputs from `test-chat-auto-parser.cpp` |
 | 84 | Python quote conversion randomized inputs (16 seeds × 64 cases, eight shapes) | Pass | 1,024 output strings from the reference test helper match byte for byte |
 | 72 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
@@ -167,10 +167,10 @@ generated directly from the b13726 PEG library, including malformed `{x` and
 ambiguous numeric prefixes. A separately generated differential fixture adds
 1,024 cases over 16 fixed seeds and six shapes: valid nested values, all
 prefixes, truncated containers, extra punctuation, byte mutations, and nested
-prefixes. The 1,024-case run currently matches scalar statuses and end offsets.
-Remaining differences are confined to malformed-container failure trees and a
-node-count difference for an incomplete nested object; they remain in the
-fixture and are reported as named differential failures above.
+prefixes. The 1,024-case run matches status, end offset, top-level result count,
+and recursive reachable AST node count. On parse failure the reference arena
+may retain unreachable nodes; the fixture counts nodes reachable through the
+public parse result, which is the data returned by this Lisp API.
 Python-style argument quote normalization is ported as a stateful character
 scan. Its seven source test cases plus 1,024 deterministic randomized inputs
 across eight quote and escape shapes match the b13726 test helper byte for byte.

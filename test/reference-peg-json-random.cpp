@@ -82,10 +82,12 @@ int main() {
             common_peg_parse_context ctx(input, partial ? COMMON_PEG_PARSE_FLAG_LENIENT
                                                         : COMMON_PEG_PARSE_FLAG_NONE);
             const auto result = parser.parse(ctx);
+            size_t reachable_nodes = 0;
+            ctx.ast.visit(result, [&](const common_peg_ast_node &) { ++reachable_nodes; });
             const char * status = result.success() ? "success"
                                  : result.need_more_input() ? "need-more" : "fail";
             std::cout << hex_text(input) << '\t' << (partial ? 1 : 0) << '\t' << status << '\t'
-                      << result.end << '\t' << result.nodes.size() << '\t' << ctx.ast.size() << '\n';
+                      << result.end << '\t' << result.nodes.size() << '\t' << reachable_nodes << '\n';
         }
     }
 }

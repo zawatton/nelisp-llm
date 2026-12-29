@@ -1298,6 +1298,32 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
   (let ((state (vector text start partial input-size 0 (length text))))
     (nl-llm-peg--json-tree-value state)))
 
+(defun nl-llm-peg--json-trailing-object-key (node end)
+  "Add b13726's empty partial object key at END in NODE when present."
+  (let ((found nil))
+    (cl-labels ((walk (current)
+                  (let ((children
+                         (mapcar (lambda (child)
+                                   (if found child (walk child)))
+                                 (plist-get current :children))))
+                    (setq current (plist-put current :children children))
+                    (when (and (not found)
+                               (equal (plist-get current :tag) "json-object")
+                               (> (length (plist-get current :text)) 0)
+                               (eq (aref (plist-get current :text) 0) ?{)
+                               (= (plist-get current :end) end))
+                      (setq found t)
+                      (setq current (plist-put current :partial t))
+                      (setq current
+                            (plist-put current :children
+                                       (append children
+                                               (list (list :tag "json-string"
+                                                           :start end :end end
+                                                           :text "" :children nil
+                                                           :partial t))))))
+                    current)))
+      (walk node))))
+
 (defun nl-llm-peg--parse-json (text pos partial)
   "Match one complete JSON value in TEXT at POS."
   (let* ((length (length text))
@@ -1349,6 +1375,11 @@ with nil or -1 for ordinary characters. The result has :status, :start, :end,
            (node (and (memq status '(success need-more))
                       (let ((root (nl-llm-peg--json-rule-tree
                                    repaired pos (eq status 'need-more) (length raw))))
+                        (when (and (eq status 'need-more)
+                                   (string-match-p ",[ \t\n\r]*\\'" raw))
+                          (setq root
+                                (nl-llm-peg--json-trailing-object-key
+                                 root (+ pos (length raw)))))
                         (plist-put root :value value)))))
       (nl-llm-peg--result status pos finish (and node (list node))
                           (eq status 'need-more)))))
