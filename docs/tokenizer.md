@@ -85,17 +85,19 @@ report three differences:
 `ggml-vocab-llama-spm.gguf/random-11-3`,
 `ggml-vocab-phi-3.gguf/random-14-0` plus `random-14-2`. The failures expose
 remaining SPM behavior gaps. Falcon and DeepSeek Coder mismatches were fixed by
-following the source callback order. Comparisons stay exact.
-Together the fixed and random model tests contain 1,242 cases.
+following the source callback order. BERT BGE's three mismatches were fixed
+with the b13726 NFD mapping; its 53 indexed random probes now match in both
+runtimes. The generated single-codepoint NFD table matches all 1,828 b13726
+range entries. Those three reference cases are now checked in as an NFD fixture.
+Comparisons stay exact. Together the model tests contain 1,245 cases.
 
 I also ran an ephemeral 1,007-case cross-vocabulary probe (53 cases per model)
 through both runtimes. The first comparison found 37 differences. After
-porting DeepSeek LLM's ordered callbacks, its four failures disappeared; the
-same 53 indexed cases for that vocab now match in both runtimes. The remaining
-33 cases are:
+porting DeepSeek LLM's ordered callbacks and BERT BGE's NFD mapping, those
+seven failures disappeared; the same 53 indexed cases for each vocab now match
+in both runtimes. The remaining 30 cases are:
 
 - Aquila: `random-00-16`, `random-00-32`.
-- BERT BGE: `random-02-14`, `random-02-22`, `random-02-38`.
 - GPT-NeoX: `random-09-23`.
 - Llama SPM: `random-11-3`, `random-11-11`, `random-11-13`, `random-11-19`,
   `random-11-21`, `random-11-27`, `random-11-29`, `random-11-35`,
@@ -111,9 +113,9 @@ larger probes; the temporary 1,007-case fixture was removed after both runtimes
 were compared.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
-the GPT-2 vocabulary took 0.73 seconds in GNU Emacs 31.1 and 1.71 seconds in
+the GPT-2 vocabulary took 1.35 seconds in GNU Emacs 31.1 and 1.32 seconds in
 NeLisp. These are single-run measurements. The current fixture set totals
-297,637 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
+299,962 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
 parity probes.
 
@@ -146,10 +148,11 @@ was generated under `/tmp` and removed after comparison.
 `test/llm-tokenizer-model-fixtures.py`, and
 `test/llm-tokenizer-extra-model-fixtures.py`, and
 `test/llm-tokenizer-plamo-fixtures.py` and
-`test/llm-tokenizer-random-model-fixtures.py` call the b13726 `llama-tokenize`
+`test/llm-tokenizer-random-model-fixtures.py` and
+`test/llm-tokenizer-nfd-fixtures.py` call the b13726 `llama-tokenize`
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
-setup. All checked-in tokenizer fixtures total 297,637 bytes, below the
+setup. All checked-in tokenizer fixtures total 299,962 bytes, below the
 300 KB task limit.
 
 ## NeLisp notes

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the tokenizer's stable Unicode letter/number/space ranges."""
+"""Generate stable Unicode classifier and b13726 NFD mapping tables."""
 import unicodedata
 from pathlib import Path
 
@@ -28,6 +28,28 @@ def vector(name, values):
     return "\n".join(rows)
 
 
+def nfd_ranges():
+    result = []
+    for cp in range(0x110000):
+        mapped = ord(unicodedata.normalize("NFD", chr(cp))[0])
+        if mapped == cp:
+            continue
+        if result and cp == result[-1][1] + 1 and mapped == result[-1][2]:
+            result[-1] = (result[-1][0], cp, mapped)
+        else:
+            result.append((cp, cp, mapped))
+    return result
+
+
+def mapped_vector(name, values):
+    rows = [f"(defconst {name} ["]
+    for i in range(0, len(values), 4):
+        rows.append("  " + " ".join(
+            f"#x{v:x}" for triplet in values[i:i + 4] for v in triplet))
+    rows.append("  ])")
+    return "\n".join(rows)
+
+
 def main():
     letter = ranges(lambda c: unicodedata.category(chr(c)).startswith("L"))
     digit = ranges(lambda c: unicodedata.category(chr(c)).startswith("N"))
@@ -36,6 +58,7 @@ def main():
     symbol = ranges(lambda c: unicodedata.category(chr(c)).startswith("S"))
     control = ranges(lambda c: unicodedata.category(chr(c)).startswith("C"))
     space = ranges(lambda c: chr(c).isspace())
+    nfd = nfd_ranges()
     path = Path("lisp/nl-llm-unicode-data.el")
     path.write_text(
         ";;; nl-llm-unicode-data.el --- generated tokenizer Unicode ranges -*- lexical-binding: t; -*-\n"
@@ -47,7 +70,8 @@ def main():
                        vector("nl-llm-unicode-punct-ranges", punct),
                        vector("nl-llm-unicode-symbol-ranges", symbol),
                        vector("nl-llm-unicode-control-ranges", control),
-                       vector("nl-llm-unicode-space-ranges", space)))
+                       vector("nl-llm-unicode-space-ranges", space),
+                       mapped_vector("nl-llm-unicode-nfd-ranges", nfd)))
         + "\n\n(defun nl-llm-unicode--in-ranges-p (c ranges)\n"
         + '  "Return non-nil when character C falls in flat RANGE pairs."\n'
         + "  (let ((lo 0) (hi (/ (length ranges) 2)) found)\n"
@@ -55,6 +79,17 @@ def main():
         + "        (cond ((< c (aref ranges (* mid 2))) (setq hi mid))\n"
         + "              ((> c (aref ranges (1+ (* mid 2)))) (setq lo (1+ mid)))\n"
         + "              (t (setq found t lo hi)))))\n    found))\n\n"
+        + "(defun nl-llm-unicode-nfd-cpt (c)\n"
+        + '  "Return b13726 NFD-mapped code point for C, or C if unchanged."\n'
+        + "  (let ((lo 0) (hi (/ (length nl-llm-unicode-nfd-ranges) 3)) found)\n"
+        + "    (while (and (< lo hi) (not found))\n"
+        + "      (let* ((mid (/ (+ lo hi) 2)) (base (* mid 3))\n"
+        + "             (start (aref nl-llm-unicode-nfd-ranges base))\n"
+        + "             (end (aref nl-llm-unicode-nfd-ranges (1+ base))))\n"
+        + "        (cond ((< c start) (setq hi mid))\n"
+        + "              ((> c end) (setq lo (1+ mid)))\n"
+        + "              (t (setq found (aref nl-llm-unicode-nfd-ranges (+ base 2)))))))\n"
+        + "    (or found c)))\n\n"
         + "(defun nl-llm-unicode-letter-p (c)\n  \"Return non-nil for a Unicode letter C.\"\n"
         + "  (nl-llm-unicode--in-ranges-p c nl-llm-unicode-letter-ranges))\n\n"
         + "(defun nl-llm-unicode-digit-p (c)\n  \"Return non-nil for a Unicode number C.\"\n"

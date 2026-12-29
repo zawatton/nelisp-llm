@@ -816,9 +816,7 @@
         (strip (nl-llm-vocab-strip-accents v)) (word "") out)
     (while (< i n)
       (let* ((original (aref text i))
-             (chars (string-to-list
-                     (if strip (ucs-normalize-NFD-string (char-to-string original))
-                       (char-to-string original)))))
+             (chars (list (if strip (nl-llm-unicode-nfd-cpt original) original))))
         (dolist (c chars)
           (let ((space (nl-llm-unicode-space-p c))
                 (skip (or (= c 0) (= c #xfffd) (nl-llm-unicode-control-p c)
