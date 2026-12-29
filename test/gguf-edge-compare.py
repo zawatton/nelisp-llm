@@ -2,6 +2,7 @@
 """Verify runtime verdicts and write the required reference case table."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -42,9 +43,10 @@ def main():
     lines.append("")
     doc = root / "docs" / "gguf.md"
     contents = doc.read_text(encoding="utf-8")
-    marker = "## 61 hand-picked header cases"
-    if marker in contents:
-        contents = contents[:contents.index(marker)].rstrip() + "\n\n"
+    contents = re.sub(
+        r"(?ms)^## [0-9]+ hand-picked header cases\n.*?(?=^## |\Z)",
+        "", contents)
+    contents = contents.rstrip() + "\n\n"
     doc.write_text(contents + "\n".join(lines), encoding="utf-8")
     print(f"all {len(cases)} edge cases match b13726 in Emacs and NeLisp")
 
