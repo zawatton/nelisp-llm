@@ -500,16 +500,16 @@
                                       (cdr entry) (1+ depth))))
                            entries ",\n")
                 "\n" (make-string (* 2 depth) ? ) "}"))))
-   ((and (consp value) (not (keywordp (car value))))
-    (if (null value) "[]"
+   ((nl-llm-server--json-array-p value)
+    (let ((items (if (and (vectorp value) (not (stringp value)))
+                     (append value nil) value)))
+      (if (null items) "[]"
       (concat "[\n"
               (mapconcat (lambda (item)
                            (concat (make-string (* 2 (1+ depth)) ? )
                                    (nl-llm-server--json-dump-pretty item (1+ depth))))
-                         value ",\n")
-              "\n" (make-string (* 2 depth) ? ) "]")))
-   ((and (vectorp value) (not (stringp value)))
-    (nl-llm-server--json-dump-pretty (append value nil) depth))
+                         items ",\n")
+              "\n" (make-string (* 2 depth) ? ) "]"))))
    (t (nl-llm-server--json-dump-reference value))))
 
 (defun nl-llm-server--schema-hard-range-error (name key value)
@@ -739,8 +739,6 @@
                   (concat "Field 'dry_sequence_breakers': Error: dry_sequence_breakers "
                           "must be a non-empty array of strings"))))
         (when json-schema-error (throw 'invalid json-schema-error))
-        (let ((samplers-error (nl-llm-server--samplers-type-error body path)))
-          (when samplers-error (throw 'invalid samplers-error)))
         (let ((grammar-error (nl-llm-server--grammar-error body path)))
           (when grammar-error (throw 'invalid grammar-error)))
         (unless (equal path "/v1/messages")
@@ -779,6 +777,14 @@
                                   "type must be boolean, but is %s")
                           (nl-llm-server--json-type
                            (plist-get body :ignore_eos))))))
+        (let ((stop-error
+               (nl-llm-server--stop-input-error
+                body (if (equal path "/v1/messages")
+                         :stop_sequences :stop))))
+          (when stop-error
+            (throw 'invalid (nl-llm-server--invalid-request-route stop-error))))
+        (let ((samplers-error (nl-llm-server--samplers-type-error body path)))
+          (when samplers-error (throw 'invalid samplers-error)))
         (when (and (plist-member body :prompt)
                    (member path '("/completion" "/v1/completions"))
                    (nl-llm-server--prompt-input-error (plist-get body :prompt)))
@@ -810,11 +816,6 @@
              (nl-llm-server--tools-parser-error tools))
         (nl-llm-server--server-error-route
          (nl-llm-server--tools-parser-error tools)))
-       ((and (plist-member body :top_logprobs)
-             (not (eq (plist-get body :top_logprobs) :json-null))
-             (not (eq (plist-get body :logprobs) t)))
-        (nl-llm-server--invalid-request-route
-         "top_logprobs requires logprobs to be set to true"))
        ((and (plist-member body :reasoning_format)
              (not (stringp (plist-get body :reasoning_format))))
         (nl-llm-server--invalid-request-route
@@ -829,7 +830,12 @@
                                '("function" "allowed_tools")))))
         (nl-llm-server--invalid-request-route
          (concat "Invalid tool_choice: "
-                 (nl-llm-server--json-dump-reference choice))))))))
+                 (nl-llm-server--json-dump-reference choice))))
+       ((and (plist-member body :top_logprobs)
+             (not (eq (plist-get body :top_logprobs) :json-null))
+             (not (eq (plist-get body :logprobs) t)))
+        (nl-llm-server--invalid-request-route
+         "top_logprobs requires logprobs to be set to true"))))))
 
 (defun nl-llm-server--reasoning-format-error (body path)
   "Return b13726's error for an unknown reasoning format in BODY."
@@ -1191,9 +1197,11 @@ KEY selects the field that carries the stop sequence list."
       (let ((items (if (vectorp value) (append value nil) value))
             invalid found)
         (dolist (item items)
-          (when (and (not found)
-                     (member (nl-llm-server--json-type item)
-                             '("number" "boolean")))
+                     (when (and (not found)
+                                (not (or (stringp item)
+                                         (eq item :json-null)
+                                         (and (null item)
+                                              (not nl-llm-server--wire-request-p)))))
             (setq invalid item found t)))
         (when found
           (format (concat "Field 'stop': [json.exception.type_error.302] "

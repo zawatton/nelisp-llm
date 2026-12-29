@@ -3244,6 +3244,58 @@
                            "[json.exception.type_error.302] "
                            "type must be number, but is array")))))
 
+(ert-deftest nl-llm-server-stop-array-rejects-nested-values ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/completion" '(:prompt "hello" :n_predict 1
+                                          :stop [[1]]) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "Field 'stop': [json.exception.type_error.302] "
+                           "type must be string, but is array")))))
+
+(ert-deftest nl-llm-server-responses-stop-array-rejects-nonnumeric-types ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/responses" '(:input "hi" :max_output_tokens 1
+                                             :stop [1]) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "Field 'stop': [json.exception.type_error.302] "
+                           "type must be string, but is number")))))
+
+(ert-deftest nl-llm-server-echo-schema-error-precedes-samplers-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/completions"
+                 '(:prompt "hello" :max_tokens 1 :echo "" :samplers [:json-null])
+                 nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "Field 'echo': [json.exception.type_error.302] "
+                           "type must be boolean, but is string")))))
+
+(ert-deftest nl-llm-server-tool-choice-error-precedes-logprob-dependency ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/apply-template"
+                 '(:messages ((:role "user" :content "hi"))
+                   :tool_choice [] :top_logprobs [:json-null]) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Invalid tool_choice: []"))))
+
+(ert-deftest nl-llm-server-tool-parser-uses-reference-array-dump ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:messages ((:role "user" :content "hi"))
+                   :max_tokens 1 :tools [:json-null]) nil)))
+    (should (= (car route) 500))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "Failed to parse tools: Missing tool type: null; tools = "
+                           "[\n  null\n]")))))
+
 (ert-deftest nl-llm-server-completions-ignore-json-schema-extra-field ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route
