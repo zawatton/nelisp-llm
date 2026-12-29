@@ -38,7 +38,9 @@ The backend timing contract supplies the values for requests that generate
 tokens; no tolerance is used in this fixture comparison.
 Completion endpoints do not yet implement non-empty generation parity, stop sequences, `n`, logprobs,
 usage accounting from a real backend, tool execution, streaming, or resumable
-streams. `slots` is a placeholder. There is no queue, client-disconnect
+streams. `GET /slots` matches the reference idle response for the test backend. Slot save,
+restore, erase, busy-state reporting, and slot queue behavior remain unimplemented.
+There is no queue, client-disconnect
 cancellation, timeout policy, unix socket, or router/preset management. The
 `/v1/messages` response is placeholder output.
 
@@ -72,6 +74,8 @@ and both runtimes passed every case. The suite took about 81 ms on Emacs and
 205 ms on NeLisp. These timings cover the 8-token test vocabulary, not
 throughput, large bodies, or a 150,000-entry production vocabulary. Production
 token lookup has not been implemented or timed.
+
+The idle slot fixture matches the reference four-slot response exactly.
 
 The local socket listener was exercised with one complete `/health` request on
 both runtimes; the socket path is removed by `nl-llm-server-stop`.

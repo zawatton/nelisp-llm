@@ -135,6 +135,22 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json expected)))))))
 
+(ert-deftest nl-llm-server-reference-idle-slots-fixture ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-slots-idle.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list
+                                     :false-object nil :null-object nil))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key")
+         (route (nl-llm-server--route "GET" "/slots" nil
+                                      '(("Authorization" . "Bearer fixture-key")))))
+    (should (= (car route) (plist-get fixture :status)))
+    (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                   (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
+
 (ert-deftest nl-llm-server-reference-infill-unsupported-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-infill-unsupported.json"
                                          nl-llm-server-test--directory))

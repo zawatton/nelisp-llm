@@ -40,7 +40,7 @@
     (list :model-info (lambda () (list :id "test-model" :created created
                                        :vocab_type 7 :n_vocab 8 :n_ctx 128
                                        :n_ctx_train 128 :n_embd 16 :n_params 2864
-                                       :size 11456 :ftype "(guessed) all F32"))
+                                       :size 11456 :ftype "(guessed) all F32" :n-slots 4))
         :tokenize (lambda (text &optional _special) (nl-llm-server-test--tokenize text))
         :detokenize (lambda (ids) (mapconcat #'number-to-string ids ""))
         :render (lambda (messages) (format "%s" messages))
@@ -229,7 +229,16 @@
                     (list :object "list" :data data :model "test-model"
                           :usage (list :prompt_tokens 0 :total_tokens 0))) nil)))
      ((equal path "/rerank") (list 200 (list :results []) nil))
-     ((equal path "/slots") (list 200 (list :slots []) nil))
+     ((and (equal method "GET") (equal path "/slots"))
+      (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
+             (n-slots (or (plist-get info :n-slots) 1))
+             (n-ctx (or (plist-get info :n_ctx) 0)))
+        (list 200
+              (vconcat (cl-loop for id below n-slots
+                                collect (list :id id :n_ctx n-ctx
+                                              :speculative nil :is_processing nil)))
+              nil)))
+     ((equal path "/slots") (list 200 [] nil))
      ((equal path "/lora-adapters") (list 200 []) nil)
      ((equal path "/metrics") (list 200 (format "# TYPE requests_total counter\nrequests_total %d\n" nl-llm-server-requests) "text/plain; version=0.0.4"))
      ((and nl-llm-server-static-directory (equal method "GET"))
