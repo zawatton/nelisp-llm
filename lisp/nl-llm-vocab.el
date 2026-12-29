@@ -1455,6 +1455,7 @@
               ((member (nl-llm-vocab-pre v)
                        '("llama3" "llama-v3" "falcon3" "falcon-h1"
                          "midm-2.0" "jina-v5-nano" "lfm2" "glm4" "glm5"
+                         "jais-2"
                          "dbrx" "smaug-bpe" "chatglm-bpe"))
                (nl-llm-vocab--llama3-chunks text))
               ((member (nl-llm-vocab-pre v)
