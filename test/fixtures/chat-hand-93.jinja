@@ -1,1 +1,1 @@
-{{ (item if enabled else fallback)|tojson }}
+{% for key in data %}{{ key }}={{ data[key] }};{% endfor %}
