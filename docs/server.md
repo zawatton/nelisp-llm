@@ -143,8 +143,11 @@ queried b13726 with seven printed seeds (`13726,2026,17,91,65537,424242,9001`),
 generated 455 varied message inputs, and captured 397 invalid cases for exact
 status/body comparison. This differential run covers validation shapes, not
 random generation outputs or the remaining endpoint families.
+The `/tokenize` route now matches b13726 for absent, scalar, object, and mixed
+string/token-array content. Its fixture covers 17 input shapes, including
+boolean and numeric token IDs, invalid array items, and type errors.
 
-`make test-server` and `make test-server-nelisp` run 46 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 47 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

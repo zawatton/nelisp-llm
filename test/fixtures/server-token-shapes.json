@@ -1,0 +1,168 @@
+[
+  {
+    "body": {
+      "tokens": []
+    },
+    "body_wire": "{}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be string, but is null",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"content\":null}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be string, but is boolean",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"content\":false}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be string, but is boolean",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"content\":true}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be string, but is number",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"content\":4}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be string, but is number",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"content\":1.2}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be string, but is object",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"content\":{}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "tokens": []
+    },
+    "body_wire": "{\"content\":[]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        1
+      ]
+    },
+    "body_wire": "{\"content\":[\"a\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        1
+      ]
+    },
+    "body_wire": "{\"content\":[1]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        1,
+        2
+      ]
+    },
+    "body_wire": "{\"content\":[\"a\",\"b\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        1,
+        1,
+        2
+      ]
+    },
+    "body_wire": "{\"content\":[\"a\",1,\"b\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        1
+      ]
+    },
+    "body_wire": "{\"content\":[true]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "code": 400,
+        "message": "[json.exception.type_error.302] type must be number, but is object",
+        "type": "invalid_request_error"
+      }
+    },
+    "body_wire": "{\"content\":[{}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "tokens": [
+        1
+      ]
+    },
+    "body_wire": "{\"content\":[1.2]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        -1
+      ]
+    },
+    "body_wire": "{\"content\":[-1]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        999
+      ]
+    },
+    "body_wire": "{\"content\":[999]}",
+    "status": 200
+  }
+]

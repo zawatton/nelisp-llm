@@ -74,6 +74,32 @@
                        (t ""))) content ""))
    (t "")))
 
+(defun nl-llm-server--tokenize-input (content add-special)
+  "Tokenize mixed CONTENT using b13726's string and token array rules."
+  (let ((tokenize (plist-get nl-llm-server-backend :tokenize)))
+    (if (stringp content)
+        (funcall tokenize content add-special)
+      (let ((first t) tokens)
+        (dolist (part content)
+          (if (stringp part)
+              (dolist (token (funcall tokenize
+                                      part (and first add-special)))
+                (push token tokens))
+            (push (cond ((eq part :json-false) 0)
+                        ((eq part t) 1)
+                        (t (truncate part)))
+                  tokens))
+          (setq first nil))
+        (nreverse tokens)))))
+
+(defun nl-llm-server--invalid-token-array-item (content)
+  "Return the first invalid scalar in mixed token CONTENT, or nil."
+  (catch 'invalid
+    (dolist (part content)
+      (unless (or (stringp part) (numberp part) (eq part t)
+                  (eq part :json-false))
+        (throw 'invalid part)))))
+
 (defun nl-llm-server--messages-validation-error (messages)
   "Return b13726's validation error response for MESSAGES, or nil."
   (let* ((is-array (or (and (listp messages)
@@ -203,6 +229,7 @@ This exercises the save file protocol without pretending to contain KV data."
   "Return the JSON type name of VALUE as parsed by the server."
   (cond ((eq value :json-null) "null")
         ((eq value :json-false) "boolean")
+        ((nl-llm-server--json-object-p value) "object")
         ((stringp value) "string")
         ((numberp value) "number")
         ((or (null value) (listp value) (vectorp value)) "array")
@@ -702,9 +729,20 @@ This exercises the save file protocol without pretending to contain KV data."
                             :type "not_supported_error")) nil))))
      ((and (equal method "POST") (equal path "/tokenize")
            (plist-member body :content)
-           (not (or (null (plist-get body :content))
-                    (stringp (plist-get body :content)))))
+           (let ((content (plist-get body :content)))
+             (not (or (stringp content)
+                      (and (listp content)
+                           (not (nl-llm-server--json-object-p content)))
+                      (and (vectorp content) (not (stringp content)))))))
       (nl-llm-server--type-error "string" (plist-get body :content)))
+     ((and (equal method "POST") (equal path "/tokenize")
+           (listp (plist-get body :content))
+           (not (nl-llm-server--json-object-p (plist-get body :content)))
+           (nl-llm-server--invalid-token-array-item
+            (plist-get body :content)))
+      (nl-llm-server--type-error
+       "number"
+       (nl-llm-server--invalid-token-array-item (plist-get body :content))))
      ((and (equal method "POST") (equal path "/detokenize")
            (eq (plist-get body :tokens) :json-null))
       (nl-llm-server--type-error "array" :json-null))
@@ -749,9 +787,13 @@ This exercises the save file protocol without pretending to contain KV data."
                                            (if (< index 0) "18446744073709551615" index) size)
                           :type "server_error")) nil)))
      ((equal path "/tokenize")
-      (let* ((tokens (funcall (plist-get nl-llm-server-backend :tokenize)
-                              (or (plist-get body :content) "")))
-             (response (if (plist-get body :with_pieces)
+      (let* ((tokens (if (plist-member body :content)
+                         (nl-llm-server--tokenize-input
+                          (plist-get body :content)
+                          (nl-llm-server--json-true-p (plist-get body :add_special)))
+                       nil))
+             (response (if (nl-llm-server--json-true-p
+                            (plist-get body :with_pieces))
                            (vconcat (mapcar (lambda (id)
                                               (list :id id :piece
                                                     (funcall (plist-get nl-llm-server-backend :detokenize)
