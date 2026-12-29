@@ -8,9 +8,21 @@
 
 (defun nl-llm-regex--quote (text)
   "Quote TEXT as a GBNF string literal."
-  (concat "\"" (replace-regexp-in-string
-                  "[\\\"]" (lambda (match) (concat "\\" match)) text t t)
-          "\""))
+  (let ((index 0) (length (length text)) (result ""))
+    (while (< index length)
+      (let ((character (aref text index)))
+        (setq result
+              (concat result
+                      (cond
+                       ((and (= character ?\\) (< (1+ index) length)
+                             (= (aref text (1+ index)) ?-)) "\\-")
+                       ((= character ?\\) "\\\\")
+                       ((= character ?\") "\\\"")
+                       (t (char-to-string character))))
+              index (if (and (= character ?\\) (< (1+ index) length)
+                             (= (aref text (1+ index)) ?-))
+                        (+ index 2) (1+ index)))))
+    (concat "\"" result "\"")))
 
 (defun nl-llm-regex--close-group (text start)
   "Return the matching close position in TEXT starting at START."
@@ -98,7 +110,8 @@
             (let ((escaped (aref source (1+ index))))
               (when (memq escaped '(?d ?D ?s ?S ?w ?W))
                 (error "Unsupported regexp shorthand"))
-              (setq literal (concat literal (char-to-string escaped))
+              (setq literal (concat literal (if (= escaped ?-)
+                                                "\\-" (char-to-string escaped)))
                     index (+ index 2))))
            ((memq character '(?* ?+ ?? ?{))
             (if (not (equal literal ""))
@@ -121,7 +134,8 @@
                     (setq modifier (concat "{" bounds "}")))
                   (setq
                         index (1+ end))))
-              (when (string-prefix-p "[" (car sequence))
+              (when (and (= character ?{)
+                         (string-prefix-p "[" (car sequence)))
                 (let* ((class (car sequence))
                        (existing (rassoc class (car extras)))
                        (rule-name (or (car existing)

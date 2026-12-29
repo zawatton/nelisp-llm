@@ -228,6 +228,13 @@ Add the required `char' production to RULES."
           (concat "[\"] ( " body " )"
                   (if (aref root 0) "" "?") " [\"]"))))))
 
+(defun nl-llm-schema--qualified-name (parent name)
+  "Return NAME qualified below PARENT, avoiding reserved primitive names."
+  (let* ((base (if (equal parent "root") ""
+                 (replace-regexp-in-string "-\\'" "" parent)))
+         (candidate (if (equal base "") name (concat base "-" name))))
+    candidate))
+
 (defconst nl-llm-schema--space-rule
   "| \" \" | \"\\n\"{1,2} [ \\t]{0,20}"
   "JSON whitespace production from llama.cpp b13726.")
@@ -355,6 +362,40 @@ Add the required `char' production to RULES."
          ((and (= (length resolved) 1)
                (not (nl-llm-schema--get (car resolved) "enum")))
           (nl-llm-schema--visit (car resolved) name rules))
+         ((or (cl-some (lambda (component)
+                         (nl-llm-schema--get component "properties")) resolved)
+              (cl-some (lambda (component)
+                         (nl-llm-schema--get component "anyOf")) components))
+          (let ((properties nil) (required nil))
+            (dolist (component components)
+              (let ((alternatives (nl-llm-schema--get component "anyOf")))
+                (if alternatives
+                    (dolist (alternative alternatives)
+                      (let* ((reference (nl-llm-schema--get alternative "$ref"))
+                             (target (if reference
+                                         (nl-llm-schema--resolve-ref reference)
+                                       alternative)))
+                        (setq properties
+                              (append properties
+                                      (nl-llm-schema--get target "properties")))))
+                  (let* ((reference (nl-llm-schema--get component "$ref"))
+                         (target (if reference
+                                     (nl-llm-schema--resolve-ref reference)
+                                   component)))
+                    (setq properties
+                          (append properties (nl-llm-schema--get target "properties"))
+                          required
+                          (append required
+                                  (mapcar (lambda (property)
+                                            (if (symbolp (car property))
+                                                (symbol-name (car property))
+                                              (car property)))
+                                          (nl-llm-schema--get target "properties")))))))
+              )
+            (nl-llm-schema--visit
+             `(("type" . "object") ("properties" . ,properties)
+               ("required" . ,required) ("additionalProperties" . :false))
+             name rules)))
          ((cl-every (lambda (type) (member type '("integer" "number"))) types)
           (let ((minimum nil) (maximum nil) (integer-p nil))
             (dolist (component resolved)
@@ -512,17 +553,29 @@ Add the required `char' production to RULES."
                                     (and (or (nl-llm-schema--get property-schema "anyOf")
                                              (nl-llm-schema--get property-schema "$ref"))
                                          key)))
-                 (key-rule (if (equal name "root") (concat key "-kv")
-                             (concat name "-" key "-kv"))))
+                 (qualified (nl-llm-schema--qualified-name name key))
+                 (property-rule (cond
+                                 ((equal key "") "root")
+                                 ((equal property-type "object")
+                                  (if (member qualified
+                                              '("root" "string" "integer" "number"
+                                                "boolean" "null"))
+                                      (concat qualified "-") qualified))
+                                 ((or
+                                      (and (listp property-schema)
+                                           (assoc-string "const" property-schema))
+                                      (nl-llm-schema--get property-schema "enum")) key)
+                                 (t property-type)))
+                 (key-rule (concat qualified "-kv")))
             (unless (and (or (member key required) optional-one optional-many) property-type
                          (or (member property-type
-                                     '("string" "boolean" "number" "integer" "null"))
+                                     '("string" "boolean" "number" "integer" "null" "object"))
                              (equal property-type key)))
               (error "Unsupported object property schema"))
-            (nl-llm-schema--visit property-schema property-type rules)
+            (nl-llm-schema--visit property-schema property-rule rules)
             (nl-llm-schema--add-rule
              rules key-rule
-             (concat (nl-llm-schema--literal key) " space \":\" space " property-type))
+             (concat (nl-llm-schema--literal key) " space \":\" space " property-rule))
             (if (member key required)
                 (push key-rule required-rules)
               (push key-rule names))))
@@ -623,7 +676,9 @@ Add the required `char' production to RULES."
                          " " quote slash quote quote))))
           (nl-llm-schema--add-primitive
            rules "string" (if (equal name "root") "root" "string"))))))
-     (t (error "Unsupported JSON schema type: %S" type)))))
+     (t
+      (nl-llm-schema--add-primitive rules "value")
+      (nl-llm-schema--add-rule rules name "value")))))
 
 (defun nl-llm-schema-to-grammar (schema)
   "Convert supported JSON SCHEMA object or JSON string to GBNF."
