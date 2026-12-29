@@ -80,6 +80,21 @@ for variant, rope_type, nested in (("llama-yarn", "yarn", False),
                     "--outfile", str(ROOT / f"{variant}.reference.gguf")], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+rope_aliases = ROOT / "llama-rope-aliases"
+rope_aliases.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (rope_aliases / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+rope_alias_config = json.loads((ROOT / "llama" / "config.json").read_text())
+rope_alias_config.update({"global_rope_theta": 12345.0, "rope_global_theta": 23456.0,
+                          "rope_theta_global": 34567.0, "local_rope_theta": 45678.0,
+                          "rope_local_theta": 56789.0, "rope_theta_local": 67890.0,
+                          "swa_rope_theta": 78901.0, "rope_local_base_freq": 89012.0})
+(rope_aliases / "config.json").write_text(json.dumps(rope_alias_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(rope_aliases), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-rope-aliases.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 norms = ROOT / "llama-norms"
 norms.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
@@ -340,4 +355,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated twenty-nine reference metadata cases and one BPE reference verdict")
+print("generated thirty reference metadata cases and one BPE reference verdict")
