@@ -69,7 +69,16 @@ int main() {
                 case 15: root = builder.chars("[^ab]", 1, 1); target = "x"; break;
                 case 16: root = builder.tag("sample", builder.literal(a)); target = a; break;
                 case 17: root = builder.atomic(builder.literal(a)); target = a; break;
-                case 18: root = builder.quoted_string(); target = "\"" + a + "\""; break;
+                case 18: {
+                    const std::array<std::string, 8> quoted = {
+                        "\"" + a + "\"", "\"a\\\"b\"", "\"a\\\\b\"",
+                        "\"a\\/b\"", "\"a\\nb\"", "\"a\\u1234b\"",
+                        "\"a\\u12\"", "\"a\\qb\""
+                    };
+                    root = builder.quoted_string();
+                    target = quoted[rng() % quoted.size()];
+                    break;
+                }
                 default: {
                     const std::array<std::string, 6> json_values = {
                         "{\"a\":1}", "[true,null]", "\"x\"", "42", "false", "{\"k\":[1,2]}"

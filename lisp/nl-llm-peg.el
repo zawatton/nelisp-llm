@@ -142,6 +142,9 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
 (defun nl-llm-peg-atomic (parser)
   "Return PARSER, suppressing NEED-MORE if it cannot finish at the input end."
   (nl-llm-peg--parser 'atomic parser))
+(defun nl-llm-peg-string-content (delimiter)
+  "Match string content up to DELIMITER with JSON-style backslash escapes."
+  (nl-llm-peg--parser 'string-content delimiter))
 (defun nl-llm-peg-json () "Match one JSON value." (nl-llm-peg--parser 'json nil))
 
 (defun nl-llm-peg--grammar-quote (text)
@@ -163,6 +166,13 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
       ('literal (nl-llm-peg--grammar-quote args))
       ('any ".")
       ('space "[ \\t\\n\\r]*")
+      ('string-content
+       (let ((delimiter (char-to-string args)))
+         (concat "([^" delimiter "\\\\] | "
+                 (nl-llm-peg--grammar-quote "\\") " ["
+                 delimiter "\\\\/bfnrt] | "
+                 (nl-llm-peg--grammar-quote "\\u") " [0-9a-fA-F]"
+                 " [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])*")))
       ('chars
        (let ((body (concat "[" (car args) "]"))
              (minimum (nth 1 args)) (maximum (nth 2 args)))
@@ -487,6 +497,36 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
            (if (eq (plist-get r :status) 'need-more)
                (nl-llm-peg--result 'need-more pos (plist-get r :end) nil t)
              r)))
+        ('string-content
+         (let ((delimiter args) (scan pos) status end)
+           (while (and (< scan length) (null status))
+             (let ((char (aref text scan)))
+               (cond
+                ((= char delimiter) (setq status 'success end scan))
+                ((= char ?\\)
+                  (let ((save scan) (next (1+ scan)))
+                    (cond
+                     ((>= next length)
+                      (setq status (if partial 'need-more 'fail) end save))
+                     ((memq (aref text next) (list delimiter ?\\ ?/ ?b ?f ?n ?r ?t))
+                      (setq scan (+ scan 2)))
+                     ((= (aref text next) ?u)
+                      (let ((cursor (+ scan 2)) (count 0) invalid)
+                        (while (and (< cursor length) (< count 4) (not invalid))
+                          (unless (string-match-p "\\`[0-9a-fA-F]\\'"
+                                                  (char-to-string (aref text cursor)))
+                            (setq invalid t))
+                          (setq cursor (1+ cursor) count (1+ count)))
+                        (cond
+                         (invalid (setq status 'fail end pos))
+                         ((< count 4)
+                          (setq status (if partial 'need-more 'fail) end save))
+                         (t (setq scan cursor)))))
+                     (t (setq status 'fail end pos)))))
+                (t (setq scan (1+ scan))))))
+           (unless status
+             (setq status (if partial 'need-more 'fail) end scan))
+           (nl-llm-peg--result status pos (or end scan) nil (eq status 'need-more))))
         ('quoted-string
          (if (>= pos length)
              (if partial
@@ -499,28 +539,36 @@ CLASSES is a regexp character class body such as `a-zA-Z0-9_'."
                (nl-llm-peg--result 'fail pos pos))
            (let ((quote (aref text pos)))
              (if (not (memq quote '(?\" ?'))) (nl-llm-peg--result 'fail pos pos)
-               (let ((i (1+ pos)) (escaped nil) end)
-                 (while (and (< i length) (null end))
-                   (let ((ch (aref text i)))
-                     (cond (escaped (setq escaped nil))
-                           ((= ch ?\\) (setq escaped t))
-                           ((= ch quote) (setq end (1+ i)))))
-                   (setq i (1+ i)))
-                 (let* ((status (cond (end 'success)
-                                      (partial 'need-more) (t 'fail)))
-                        (finish (if end end (if partial length pos)))
-                        (child (list :tag (if (= quote ?\") "double-quoted-string"
-                                            "single-quoted-string")
-                                     :start pos :end finish :text (substring text pos finish)
-                                     :children nil :partial (eq status 'need-more))))
-                   (if (eq status 'fail)
-                       (nl-llm-peg--result status pos pos)
+               (let* ((child-rule (if (= quote ?\") "double-quoted-string"
+                                    "single-quoted-string"))
+                      (content (nl-llm-peg--run (nl-llm-peg-string-content quote)
+                                                text (1+ pos) partial (1+ depth)))
+                      (content-status (plist-get content :status))
+                      (content-end (plist-get content :end)))
+                 (cond
+                  ((eq content-status 'fail)
+                   (nl-llm-peg--result 'fail pos pos))
+                  ((eq content-status 'need-more)
+                   (let* ((finish content-end)
+                          (child (list :tag child-rule :start pos :end finish
+                                       :text (substring text pos finish) :children nil
+                                       :partial t)))
                      (nl-llm-peg--result
-                      status pos finish
+                      'need-more pos finish
                       (list (list :tag "quoted-string" :start pos :end finish
                                   :text (substring text pos finish) :children (list child)
-                                  :partial (eq status 'need-more)))
-                      (eq status 'need-more)))))))))
+                                  :partial t)) t)))
+                  ((and (< content-end length) (= (aref text content-end) quote))
+                   (let* ((finish (1+ content-end))
+                          (child (list :tag child-rule :start pos :end finish
+                                       :text (substring text pos finish) :children nil
+                                       :partial nil)))
+                     (nl-llm-peg--result
+                      'success pos finish
+                      (list (list :tag "quoted-string" :start pos :end finish
+                                  :text (substring text pos finish) :children (list child)
+                                  :partial nil)))))
+                  (t (nl-llm-peg--result 'fail pos content-end))))))))
         ('json (nl-llm-peg--parse-json text pos partial))
         ('tag
          (let* ((tag (car args)) (r (nl-llm-peg--run (cdr args) text pos partial (1+ depth)))
