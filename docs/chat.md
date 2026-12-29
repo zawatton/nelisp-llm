@@ -179,10 +179,10 @@ JSON input.
 The `True`, `False`, and `None` literal spellings are accepted alongside the
 lowercase literals, matching the reference template engine. The per-template
 sweep includes `image_url` and `image` user placeholders, reasoning content,
-empty user content, and assistant prefill. `nl-llm-chat-apply` leaves `tools`
-undefined when `:tools` is omitted, and passes an empty array only when it is
-explicitly supplied. The named reference errors and local diagnostic parity
-are recorded in `chat-model-sweep-data.el`; additional image payload
+empty user content, and assistant prefill. `nl-llm-chat-apply` preserves all
+three tools states: omitted is undefined, explicit nil is null, and an explicit
+empty vector is an empty array. The named reference errors and local diagnostic
+parity are recorded in `chat-model-sweep-data.el`; additional image payload
 representations and separate reasoning field variants remain open.
 
 The `max` filter now has reference-generated `attribute` and `case_sensitive` fixtures, complementing the corresponding `min` option cases. Both Emacs and NeLisp suites pass these cases.

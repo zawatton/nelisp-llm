@@ -68,7 +68,7 @@ and :eos. MESSAGES may contain plists or alists in OpenAI form."
                   ("bos_token" . ,(or (plist-get plist :bos) "<s>"))
                   ("eos_token" . ,(or (plist-get plist :eos) "</s>"))))
          (fixed (if (plist-member plist :tools)
-                    (cons (cons "tools" (or (plist-get plist :tools) [])) fixed)
+                    (cons (cons "tools" (plist-get plist :tools)) fixed)
                   fixed))
          (vars (append kwargs
                        (cl-remove-if (lambda (entry)

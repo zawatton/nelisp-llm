@@ -368,6 +368,13 @@ Preserve an omitted tools field as undefined, as the reference does."
     (nl-llm-chat-apply nil (list :template template :tools []))
     (with-temp-buffer
       (insert-file-contents "test/fixtures/chat-tools-empty.expected")
+      (buffer-string))))
+  (nl-llm-chat-test-check
+   "chat API preserves explicit null tools"
+   (equal
+    (nl-llm-chat-apply nil (list :template template :tools nil))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/chat-tools-null.expected")
       (buffer-string)))))
 
 (let ((expected-file "test/fixtures/chat-thinking.expected"))
