@@ -70,7 +70,7 @@ remaining error-text differences:
 | `llama-completion` | 2 | non-ASCII JSON error bytes |
 | `llama-perplexity` | 0 | none in this seed |
 | `llama-imatrix` | 0 | none in this seed |
-| `llama-bench` | 549 | benchmark-specific option and range diagnostics |
+| `llama-bench` | 0 | none in this seed |
 | `llama-gguf-split` | 5 | non-ASCII size-unit error bytes |
 | `llama-batched-bench` | 1 | non-ASCII JSON error bytes |
 
@@ -80,8 +80,10 @@ negative numbers, and trailing tokens. The `--override-tensor` validators
 distinguish malformed entries from unknown buffer types. The split tool now
 ports its option-only prefix, positional input/output checks, unknown-option
 text, and size-unit errors. Seed `104729` still exposes non-ASCII JSON error
-bytes and non-ASCII split-unit error bytes. The benchmark's custom parser and
-range diagnostic families remain open.
+bytes and non-ASCII split-unit error bytes. The benchmark's custom parser now
+matches invalid-parameter, integer, float, boolean, device, and range
+diagnostics. Its 1,000-case diagnostic corpus ran on eleven seeds on both
+runtimes with zero differences.
 Diagnostic mismatches can be written as JSON with `--mismatch-json`; the
 generated corpus records each argv and both error lines. Ten seeds of
 1,000 CLI cases each had zero removed-numeric-option diagnostic

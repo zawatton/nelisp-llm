@@ -1403,6 +1403,50 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
     (concat (if (= (length bytes) 0) (substring prefix 0 -1) prefix)
             last-byte)))
 
+(defun nl-llm-args--bench-error-detail (row value name)
+  "Return the b13726 llama-bench parser error for ROW and VALUE."
+  (let ((validator (plist-get row :validator))
+        (parameter (plist-get row :parameter)))
+    (cond
+     ((member validator '("bench-int-range" "bench-int-range-negative"))
+      (let ((remaining value)
+            (overflow nil)
+            (allow-negative (equal validator "bench-int-range-negative"))
+            (range-regexp
+             (if (equal validator "bench-int-range-negative")
+                 "\\`\\(-?[0-9]+\\)\\(?:-\\([0-9]+\\)\\(?:[+*]\\([0-9]+\\)\\)?\\)?\\(?:,\\|\\'\\)"
+               "\\`\\([0-9]+\\)\\(?:-\\([0-9]+\\)\\(?:[+*]\\([0-9]+\\)\\)?\\)?\\(?:,\\|\\'\\)")))
+        (ignore allow-negative)
+        (while (and (not overflow) (not (string-empty-p remaining))
+                    (string-match range-regexp remaining))
+          (dotimes (index 3)
+            (let ((part (match-string (1+ index) remaining)))
+              (when (and part
+                         (or (> (string-to-number part) 2147483647)
+                             (< (string-to-number part) -2147483648)))
+                (setq overflow t))))
+          (setq remaining (substring remaining (match-end 0))))
+        (if overflow "error: stoi" "error: invalid range format")))
+     ((equal validator "bench-stoi") "error: stoi")
+     ((equal validator "bench-stoul")
+      (if (eq parameter :fit_params_target) "error: stoull" "error: stoul"))
+     ((equal validator "bench-stof") "error: stof")
+     ((equal validator "bench-bool-csv")
+      (let ((invalid (cl-find-if-not (lambda (item) (member item '("0" "1")))
+                                     (split-string value "," nil))))
+        (format "error: invalid value: \"%s\"" (or invalid value))))
+     ((equal validator "device-list")
+      (let* ((trimmed (string-trim value))
+             (device-list (car (split-string trimmed "," nil)))
+             (device (car (split-string (or device-list "") "/" nil))))
+        (if (string-empty-p trimmed) "error: no devices specified"
+          (if (member trimmed '("auto" "none"))
+              (format "error: invalid parameter for argument: %s" name)
+            (if (string-empty-p (or device ""))
+                "error: invalid device specification"
+              (format "error: invalid device: %s" (string-trim device)))))))
+     (t (format "error: invalid parameter for argument: %s" name)))))
+
 (defun nl-llm-args--reference-error-detail (row value message)
   "Translate parser MESSAGE for ROW and VALUE to its b13726 exception text."
   (let ((kind (plist-get row :numeric-kind))
@@ -1732,7 +1776,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
             (user-error "error: invalid URL format"))))))
   result)
 
-(defun nl-llm-args--parse-option-value (row value name)
+(defun nl-llm-args--parse-option-value (row value name &optional program)
   "Convert VALUE for option ROW and report source-style errors under NAME."
   (condition-case err
       (let ((validated (nl-llm-args--validate-value row value name)))
@@ -1743,10 +1787,12 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
      (let ((detail (nl-llm-args--reference-error-detail
                     row value (error-message-string err))))
        (signal 'user-error
-               (list (if (equal (plist-get row :validator) "gguf-size")
-                         detail
-                       (format "error while handling argument \"%s\": %s"
-                               name detail))))))))
+               (list (cond
+                     ((equal program "llama-bench")
+                      (nl-llm-args--bench-error-detail row value name))
+                     ((equal (plist-get row :validator) "gguf-size") detail)
+                     (t (format "error while handling argument \"%s\": %s"
+                               name detail)))))))))
 
 (defun nl-llm-args-parse (arguments &optional program)
   "Parse the generated llama-cli option subset from ARGUMENTS.
@@ -1780,9 +1826,11 @@ Value options are converted when their reference hint is numeric.
                                        (not (string-prefix-p "--" name)))))
                         (and (equal program "llama-gguf-split")
                              (not (string-prefix-p "--" name))))
-              (user-error (if (equal program "llama-gguf-split")
-                              "error: unknown argument: %s"
-                            "error: invalid argument: %s") name))
+              (user-error (cond ((equal program "llama-gguf-split")
+                              "error: unknown argument: %s")
+                             ((equal program "llama-bench")
+                              "error: invalid parameter for argument: %s")
+                             (t "error: invalid argument: %s")) name))
             (when (and (equal program "llama-gguf-split")
                        (not (string-prefix-p "--" name)))
               (setq positionals (cons arg remaining) remaining nil row nil))
@@ -1800,7 +1848,7 @@ Value options are converted when their reference hint is numeric.
                     (dotimes (_ count)
                       (let ((value (pop remaining)))
                         (unless value (user-error "error while handling argument \"%s\": expected value for argument" name))
-                        (setq value (nl-llm-args--parse-option-value row value name))
+                        (setq value (nl-llm-args--parse-option-value row value name program))
                         (push value values)))
                     (setq values (nreverse values))
                     (if (plist-get row :parameter-keys)
