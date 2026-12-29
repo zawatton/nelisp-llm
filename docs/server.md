@@ -42,9 +42,11 @@ selected token utility type errors return exact reference
 for negative and out-of-vocabulary token IDs. The disabled `/props` update and
 Disabled `/rerank` responses match the reference, and enabled rerank requests
 validate query and document string/object/array shapes before calling the
-backend; `server-rerank-validation.json` captures 292 b13726 cases across 11
-printed seeds. Rerank
-scores and media decoding still require the model backend. Enabled embedding requests validate
+backend; `server-rerank-validation.json` captures 301 b13726 cases across 11
+printed seeds. `top_n` now follows b13726 integer conversion, including boolean
+conversion, fractional truncation, and document-count fallback for invalid
+types. Rerank scores and media decoding still require the model backend.
+Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.
 OpenAI chat SSE honors `n` with independently generated indexed choices and
@@ -390,7 +392,7 @@ cases above.
   `n_predict: 0`; it does not prove sampled token output.
 - Match every remaining request/response/error field and run its
   Python server tests with the deterministic backend where applicable.
-- Finish enabled `/rerank` results. The route validates 292 b13726 cases and
+- Finish enabled `/rerank` results. The route validates 301 b13726 cases and
   dispatches valid bodies through `:rerank`, but no model ranker or media
   loader is present. The named unverified cases are score calculation and
   ordering for valid document lists, `top_n` truncation of ranked results,

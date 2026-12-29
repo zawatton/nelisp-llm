@@ -818,6 +818,16 @@ The result is a cons of offset in the joined text and stop string."
     "Invalid base64 value")
    (t nil)))
 
+(defun nl-llm-server--rerank-top-n (value document-count)
+  "Return b13726's integer `top_n' value or DOCUMENT-COUNT fallback."
+  (cond
+   ((eq value t) 1)
+   ((eq value :json-false) 0)
+   ((and (numberp value)
+         (<= -2147483648 value 2147483647))
+    (truncate value))
+   (t document-count)))
+
 (defun nl-llm-server--rerank-input-error (body)
   "Return a b13726-compatible HTTP error route for invalid rerank BODY."
   (let* ((documents (cond
@@ -833,8 +843,8 @@ The result is a cons of offset in the joined text and stop string."
             "\"documents\" must be a non-empty array of strings or objects")
            ((cl-some #'nl-llm-server--rerank-item-error items)
             (cl-some #'nl-llm-server--rerank-item-error items))
-           ((and (numberp (plist-get body :top_n))
-                 (< (truncate (plist-get body :top_n)) 0))
+           ((< (nl-llm-server--rerank-top-n
+                (plist-get body :top_n) (length items)) 0)
             "\"top_n\" must be >= 0"))))
     (when message
       (list 400 (cdr (nl-llm-server--error
@@ -2482,7 +2492,15 @@ The result is a cons of offset in the joined text and stop string."
                                        :message "This server does not support reranking. Start it with `--reranking`"
                                        :type "not_supported_error")) nil))
          ((nl-llm-server--rerank-input-error body))
-         (t (list 200 (funcall rerank body) nil)))))
+         (t
+          (let* ((documents (if (plist-member body :documents)
+                                (plist-get body :documents)
+                              (plist-get body :texts)))
+                 (items (if (vectorp documents) (append documents nil) documents))
+                 (request (plist-put (copy-sequence body) :top_n
+                                     (nl-llm-server--rerank-top-n
+                                      (plist-get body :top_n) (length items)))))
+            (list 200 (funcall rerank request) nil))))))
      ((and (equal method "POST")
            (string-match-p "\\`/slots/[0-9]+\\'" path))
       (let* ((slot (string-to-number (substring path (length "/slots/"))))

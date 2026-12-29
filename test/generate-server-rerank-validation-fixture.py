@@ -30,6 +30,15 @@ cases = [
     ("documents-image-number", {"query": "q", "documents": [{"image": 1}]}),
     ("documents-image-array-item", {"query": "q", "documents": [{"image": [1, "u"]}]}),
     ("negative-top-n", {"query": "q", "documents": ["d"], "top_n": -1}),
+    ("top-n-string-fallback", {"query": "q", "documents": ["d1", "d2"], "top_n": "many"}),
+    ("top-n-null-fallback", {"query": "q", "documents": ["d1", "d2"], "top_n": None}),
+    ("top-n-boolean-fallback", {"query": "q", "documents": ["d1", "d2"], "top_n": True}),
+    ("top-n-false", {"query": "q", "documents": ["d1", "d2"], "top_n": False}),
+    ("top-n-array-fallback", {"query": "q", "documents": ["d1", "d2"], "top_n": []}),
+    ("top-n-object-fallback", {"query": "q", "documents": ["d1", "d2"], "top_n": {}}),
+    ("top-n-fractional", {"query": "q", "documents": ["d1", "d2"], "top_n": 1.5}),
+    ("top-n-fractional-truncate", {"query": "q", "documents": ["d1", "d2"], "top_n": 2.5}),
+    ("top-n-negative-fraction", {"query": "q", "documents": ["d1", "d2"], "top_n": -0.5}),
     ("documents-precedes-texts", {"query": "q", "documents": [], "texts": ["d"]}),
     ("texts-fallback-bad-item", {"query": "q", "texts": [1]}),
     ("raw-base64-invalid", {"query": {"image": "x"}, "documents": ["d"], "top_n": -1}),
@@ -115,6 +124,7 @@ for name, body in cases:
         status = response.code
         result = json.loads(response.read())
     records.append({"name": name, "request": body,
-                    "status": status, "expected": result})
+                    "status": status, "expected": result,
+                    "result_count": len(result.get("results", []))})
 Path(args.output).write_text(json.dumps({"cases": records}, indent=2) + "\n")
 print(f"captured {len(records)} b13726 rerank validation cases: {args.output}")

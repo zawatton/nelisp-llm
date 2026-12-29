@@ -1490,18 +1490,27 @@
                      (buffer-string))))
          (called nil)
          (backend (plist-put (nl-llm-server-test-backend) :rerank
-                             (lambda (_body)
+                             (lambda (body)
                                (setq called t)
-                               (list :result [])))))
+                               (list :seen_top_n (plist-get body :top_n))))))
     (let ((nl-llm-server-backend backend))
       (dolist (case (plist-get fixture :cases))
+        (setq called nil)
         (let ((route (nl-llm-server--route "POST" "/rerank"
                                            (plist-get case :request) nil)))
           (should (= (car route) (plist-get case :status)))
-          (should (equal (nl-llm-server-test--reference-json (cadr route))
-                         (nl-llm-server-test--reference-json
-                          (plist-get case :expected)))))))
-    (should-not called)))
+          (if (= (car route) 400)
+              (progn
+                (should-not called)
+                (should (equal (nl-llm-server-test--reference-json (cadr route))
+                               (nl-llm-server-test--reference-json
+                                (plist-get case :expected)))))
+            (progn
+              (unless called
+                (error "rerank callback was skipped for %s (status %s)"
+                       (plist-get case :name) (car route)))
+              (should (= (plist-get (cadr route) :seen_top_n)
+                         (plist-get case :result_count))))))))))
 
 (ert-deftest nl-llm-server-reference-embeddings-validation ()
   (let* ((fixture-path (expand-file-name "fixtures/server-embeddings-validation.json"
