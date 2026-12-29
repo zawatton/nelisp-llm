@@ -53,13 +53,15 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-token-embd-") as directory:
     symbols = {tid: name for tid, name in types}
     forms = []
     for (candidate, fi, pin), out in zip(cases, expected):
-        override = "nil" if pin < 0 else f"'{symbols[pin]}"
-        form = (f"(let ((actual (nl-llm-quantize-token-embedding-adjustment '{symbols[candidate]} "
-                f"'{ftype_names[fi]} {override}))) "
-                f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
-                f"(error \"token embedding candidate=%S ftype=%S pin=%S actual=%S want={int(out)}\" "
-                f"'{symbols[candidate]} '{ftype_names[fi]} {override} actual)))")
-        forms.append(form)
+        overrides = ("nil",) if pin < 0 else (f"'{symbols[pin]}",
+                                                json.dumps(symbols[pin]), str(pin))
+        for override in overrides:
+            form = (f"(let ((actual (nl-llm-quantize-token-embedding-adjustment '{symbols[candidate]} "
+                    f"'{ftype_names[fi]} {override}))) "
+                    f"(unless (eq actual '{symbols[int(out)]}) "
+                    f"(error \"token embedding candidate=%S ftype=%S pin=%S actual=%S want={int(out)}\" "
+                    f"'{symbols[candidate]} '{ftype_names[fi]} {override} actual)))")
+            forms.append(form)
     scripts = []
     for offset in range(0, len(forms), 500):
         script = temp / f"test-{offset // 500}.el"
@@ -70,4 +72,4 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-token-embd-") as directory:
         [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")), "-Q", "--batch", "-L", str(ROOT / "lisp"), "-L", str(ROOT / "tools"), "-l", str(ROOT / "tools/quantize.el")],
     ):
         subprocess.run(runtime + [arg for script in scripts for arg in ("-l", str(script))], check=True)
-    print(f"token embedding mix PASS cases={len(cases)} per runtime")
+    print(f"token embedding mix PASS cases={len(forms)} per runtime")

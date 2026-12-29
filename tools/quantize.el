@@ -431,8 +431,10 @@ Otherwise apply llama.cpp's token embedding rules for low-bit ftypes."
                (or (symbolp ftype) (stringp ftype))
                (or (null token-type) (nl-llm-ggml-type token-type)))
     (error "Invalid token embedding adjustment arguments"))
-  (let ((mode (downcase (if (symbolp ftype) (symbol-name ftype) ftype))))
-    (or token-type
+  (let ((mode (downcase (if (symbolp ftype) (symbol-name ftype) ftype)))
+        (pin (and token-type
+                  (intern (plist-get (nl-llm-ggml-type token-type) :name)))))
+    (or pin
         (cond
          ((member mode '("iq2_xxs" "iq2_xs" "iq1_s" "iq1_m")) 'q2_K)
          ((member mode '("iq2_s" "iq2_m" "iq3_xxs")) 'iq3_s)
