@@ -5300,8 +5300,9 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
                     (aset xval (+ (* sub 8) imin) (- (aref xval (+ (* sub 8) imin))))
                     (setq sgn (logxor sgn (ash 1 imin)))))
                 (aset signs sub (logand sgn 127))))
-            (let ((maximum 0.0))
-              (dotimes (i 16) (setq maximum (max maximum (aref xval i))))
+            (let ((maximum (aref xval 0)))
+              (dotimes (i 15)
+                (setq maximum (max maximum (aref xval (1+ i)))))
               (if (< maximum 1e-15)
                   (setq scale 0.0)
                 (setq scale (nl-llm-ggml--round-f32 (/ maximum 5.0)))
@@ -5309,7 +5310,8 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
                   (let* ((is (- step 9))
                          (id (nl-llm-ggml--round-f32
                               (/ (nl-llm-ggml--round-f32
-                                  (+ 5.0 (nl-llm-ggml--round-f32 (* is 0.1)))) maximum)))
+                                  (+ 5.0 (nl-llm-ggml--round-f32
+                                          (* is (nl-llm-ggml--round-f32 0.1))))) maximum)))
                          (this-scale (nl-llm-ggml--round-f32 (/ 1.0 id)))
                          (candidate (make-vector 16 0)) (candidate-grid (vector nil nil)))
                     (dotimes (sub 2)
@@ -5331,7 +5333,7 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
                               (dotimes (j 8)
                                 (aset candidate (+ (* sub 8) j)
                                       (logand 3 (ash (aref grid best-g) (- (* j 2))))))))))
-                    (unless (and (= is -9)
+                    (unless (and (> is -9)
                                  (equal candidate prev-levels)
                                  (equal candidate-grid prev-grid))
                       (let* ((sums (nl-llm-ggml--iq2-xxs-fit-sums weight xval candidate))
