@@ -62,9 +62,12 @@
               (error "Timed out waiting for HTTP response to %s" (plist-get fixture :path)))
             (let* ((status-line (car (split-string reply "\r\n")))
                    (status (string-to-number (nth 1 (split-string status-line " +" t))))
-                   (payload (json-parse-string (substring reply end (+ end size))
-                                               :object-type 'plist :array-type 'list)))
-              (list status payload))))
+                   (payload-text (substring reply end (+ end size)))
+                   (payload (if (= size 0) ""
+                              (json-parse-string payload-text
+                                                 :object-type 'plist :array-type 'list)))
+                   (response-headers (substring reply 0 (- end 4))))
+              (list status payload response-headers))))
       (when (process-live-p client) (delete-process client)))))
 
 (ert-deftest nl-llm-server-http-content-length ()
@@ -268,6 +271,33 @@
         (should (= (car route) (plist-get case :status)))
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
+
+(ert-deftest nl-llm-server-reference-cors-preflight-fixture ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-cors-preflight.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key")
+         (server (nl-llm-server-start 0)))
+    (unwind-protect
+        (let* ((port (process-contact server :service))
+               (actual (nl-llm-server-test--http-request port fixture))
+               (headers (nth 2 actual)))
+          (should (= (car actual) (plist-get fixture :status)))
+          (should (equal (cadr actual) ""))
+          (let ((case-fold-search t)
+                (expected-headers (plist-get fixture :response_headers)))
+            (while expected-headers
+              (should (string-match-p
+                       (regexp-quote
+                        (format "%s: %s"
+                                (substring (symbol-name (car expected-headers)) 1)
+                                (cadr expected-headers))) headers))
+              (setq expected-headers (cddr expected-headers)))))
+      (nl-llm-server-stop))))
 
 (ert-deftest nl-llm-server-reference-http-header-cases ()
   (let* ((fixture-path (expand-file-name "fixtures/server-http-cases.json"

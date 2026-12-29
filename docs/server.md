@@ -18,7 +18,8 @@ llama.cpp server compatibility.
 `nl-llm-http.el` parses HTTP/1.1 request lines and headers, content-length
 bodies, and chunked bodies, with 32 KiB header and 16 MiB body limits. The
 server uses `make-network-process`, reuses accepted connections, provides a
-path prefix, bearer key check, CORS headers, optional static files, and a
+path prefix, bearer key check, reflected-origin CORS preflight, optional static
+files, and a
 small deterministic implementation for health, props, models, completion,
 chat completion (non-streaming), responses, messages token counting,
 tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,

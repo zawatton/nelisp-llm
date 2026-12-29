@@ -1,0 +1,17 @@
+{
+  "method": "OPTIONS",
+  "path": "/v1/chat/completions",
+  "headers": {
+    "Origin": "http://localhost",
+    "Access-Control-Request-Method": "POST"
+  },
+  "status": 200,
+  "body": "",
+  "response_headers": {
+    "Access-Control-Allow-Origin": "http://localhost",
+    "Access-Control-Allow-Credentials": "true",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "*",
+    "Content-Type": "text/html"
+  }
+}
