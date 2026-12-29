@@ -183,23 +183,31 @@ def reference_value_ranges():
         bound = re.search(
             r"\b(\w+)\s*<\s*(GGML_SCHED_PRIO_LOW)\s*\|\|\s*\1\s*>\s*(GGML_SCHED_PRIO_REALTIME)",
             block)
+        forbidden = []
         if bound:
             low, high = priorities[bound.group(2)], priorities[bound.group(3)]
         else:
-            bound = re.search(
-                r"\b(\w+)\s*<\s*(-?\d+)\s*\|\|\s*\1\s*>\s*(-?\d+)",
+            disjunction = re.search(
+                r"if\s*\(\s*value\s*==\s*(-?\d+)\s*\|\|\s*value\s*<\s*(-?\d+)\s*\)",
                 block)
-            if bound:
-                low, high = int(bound.group(2)), int(bound.group(3))
+            if disjunction:
+                low, high = int(disjunction.group(2)), None
+                forbidden = [int(disjunction.group(1))]
             else:
-                minimum = re.search(
-                    r"if\s*\(\s*value\s*<\s*(-?\d+)\s*\)", block)
-                if not minimum:
-                    continue
-                low, high = int(minimum.group(1)), None
+                bound = re.search(
+                    r"\b(\w+)\s*<\s*(-?\d+)\s*\|\|\s*\1\s*>\s*(-?\d+)",
+                    block)
+                if bound:
+                    low, high = int(bound.group(2)), int(bound.group(3))
+                else:
+                    minimum = re.search(
+                        r"if\s*\(\s*value\s*<\s*(-?\d+)\s*\)", block)
+                    if not minimum:
+                        continue
+                    low, high = int(minimum.group(1)), None
         if names_match:
             for name in re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1)):
-                result[name] = (low, high)
+                result[name] = (low, high, forbidden)
     return result
 
 
@@ -358,6 +366,7 @@ def main():
             f":default-text {lisp_string(default_text) if default_text is not None else 'nil'} "
             f":value-range {value_range} "
             f":value-min {value_min} "
+            f":value-forbidden ({' '.join(str(v) for v in handler_range[2]) if handler_range else ''}) "
             f":allowed-values ({' '.join(lisp_string(value) for value in allowed_values)}) "
             f":description {lisp_string(description)})")
     numeric_value_source = r'''(defun nl-llm-args--numeric-row-p (row)
@@ -403,7 +412,8 @@ def main():
                               (string-to-number literal)))
                     (t (string-to-number literal))))
            (range (plist-get row :value-range))
-           (minimum (plist-get row :value-min)))
+           (minimum (plist-get row :value-min))
+           (forbidden (plist-get row :value-forbidden)))
       (when (and (equal kind "int")
                  (or (< number -2147483648) (> number 2147483647)))
         (user-error "Integer out of range for %s: %s" label value))
@@ -417,6 +427,8 @@ def main():
       (when (and range (or (< number (car range)) (> number (cdr range))))
         (user-error "Invalid value for %s: %s" label value))
       (when (and minimum (< number minimum))
+        (user-error "Invalid value for %s: %s" label value))
+      (when (member number forbidden)
         (user-error "Invalid value for %s: %s" label value))
       (when (eq (plist-get row :parameter) :temp)
         (setq number (max number 0.0)))
