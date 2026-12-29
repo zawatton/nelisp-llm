@@ -330,21 +330,22 @@ generated 455 varied message inputs, and captured 397 invalid cases for exact
 status/body comparison. This differential run covers validation shapes, not
 random generation outputs or the remaining endpoint families.
 `test/server-fuzz.py` compares status for successful requests and exact JSON
-error bodies for failures. Full 1,000-request runs on seeds 928 and 929 found
-no status or error-body differences other than reference-side `TimeoutError`
-results, and neither run crashed either server. The Emacs run had 31 such
-timeouts and the NeLisp run had 31. All were effectively unbounded generation
-requests: seed 928 had 30 without a token limit and one with
-`max_output_tokens: 1` overridden by `n_predict: -1`; seed 929 had 31 without
-a token limit. Examples include `/v1/completions` with `{"prompt":"hello"}`,
-`/completion` with `{"prompt":"hello"}`, and `/v1/responses` with
-`{"input":"hi"}`. b13726's `n_predict` default is `-1` (infinity), and the
-tiny test model does not always produce an end token before the harness's
-six-second request timeout. The deterministic fake backend returns promptly
-for these inputs. Reproducing those timeouts requires the real model's
-generation behavior; changing the fake backend to sleep for all unbounded
-requests would disagree on unbounded requests where the reference does return
-before six seconds.
+error bodies for failures. Earlier 1,000-request runs on seeds 928 and 929
+found no semantic differences; the 31 differences on each run were only
+reference-side `TimeoutError` results for generation requests whose tiny model
+did not emit an end token within the harness's six-second timeout. The fake
+backend used by `tools/server.el` now exposes async start/poll/cancel hooks to
+model that behavior: omitted or negative generation limits stay pending, and
+large positive budgets wait for simulated per-token time before returning.
+Small finite requests still finish promptly, and disconnected requests cancel
+the fake job. A manual `/v1/messages` request with the default 4096-token
+budget timed out against both b13726 and the NeLisp server after two seconds,
+with both processes remaining available. A later 100-request seed-930 run was
+invalid because the reference process exited before the run finished, so it
+does not count as a successful differential. Full 1,000-request runs on five
+new seeds remain outstanding. The current workspace has no Emacs executable,
+so `make test-server` and strict Emacs byte compilation could not be rerun here;
+the NeLisp suite passes all 134 tests.
 
 The `/tokenize` route now matches b13726 for absent, scalar, object, and mixed
 string/token-array content. Its fixture covers 17 input shapes, including

@@ -5,7 +5,7 @@
 (require 'nl-llm-server)
 (let* ((parallel-text (getenv "LLM_PARALLEL"))
        (parallel (if parallel-text (max 1 (string-to-number parallel-text)) 1))
-       (backend (nl-llm-server-test-backend))
+       (backend (nl-llm-server-test-backend nil nil t))
        (info-hook (plist-get backend :model-info)))
   (setq nl-llm-server-backend
         (plist-put backend :model-info

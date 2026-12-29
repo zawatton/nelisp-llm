@@ -987,48 +987,84 @@ This exercises the save file protocol without pretending to contain KV data."
      ((equal action "erase")
       (list 200 (list :id_slot id :n_erased 0) nil)))))
 
-(defun nl-llm-server-test-backend (&optional created props)
-  "Return a deterministic backend suitable for protocol tests."
-  (let ((created (or created (floor (float-time))))
-        (lora-adapters []))
-    (list :model-info (lambda () (list :id "test-model" :created created
-                                       :vocab_type 7 :n_vocab 8 :n_ctx 128
-                                       :n_ctx_train 128 :n_embd 16 :n_params 2864
-                                       :size 11456 :ftype "(guessed) all F32" :n-slots 4))
-        :tokenize (lambda (text &optional _special) (nl-llm-server-test--tokenize text))
-        :detokenize (lambda (ids) (mapconcat #'number-to-string ids ""))
-        :render (lambda (messages)
-                  (concat
-                   (mapconcat (lambda (message)
-                                (format "<|im_start|>%s\n%s<|im_end|>\n"
-                                        (or (plist-get message :role) "user")
-                                        (nl-llm-server--content-text
-                                         (plist-get message :content))))
-                              messages "")
-                   "<|im_start|>assistant\n"))
-        :generate (lambda (_prompt params callback)
-                    (let* ((requested (plist-get params :n_predict))
-                           (limit (or requested 128))
-                           (ids (cond ((<= limit 0) nil)
-                                      ((= limit 1) '(111))
-                                      (t '(111 107)))))
-                      (dolist (id ids) (funcall callback id (string id) nil))
-                      (list :stop-reason (if (and requested (>= (length ids) requested))
-                                             "limit" "stop")
-                            :prompt-n 0 :predicted-n (length ids)
-                            :prompt-ms 0.0 :predicted-ms 0.0)))
-        :rerank #'nl-llm-server--test-rerank
-        :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
-        :slot-action #'nl-llm-server-test--slot-action
-        :slot-list
-        (lambda ()
-          (vconcat
-           (cl-loop for id below 4
-                    collect (list :id id :n_ctx 128 :speculative :json-false
-                                  :is_processing :json-false))))
-        :lora-get (lambda () lora-adapters)
-        :lora-set (lambda (_entries) (list :success t))
-        :props (and props (lambda () props)))))
+(defun nl-llm-server-test-backend (&optional created props simulate-model-latency)
+  "Return a deterministic backend suitable for protocol tests.
+When SIMULATE-MODEL-LATENCY is non-nil, model an output without an end token
+for unbounded requests and add per-token latency for large finite budgets."
+  (let* ((created (or created (floor (float-time))))
+         (lora-adapters [])
+         (generate
+          (lambda (_prompt params callback)
+            (let* ((requested (plist-get params :n_predict))
+                   (limit (or requested 128))
+                   (ids (cond ((<= limit 0) nil)
+                              ((= limit 1) '(111))
+                              (t '(111 107)))))
+              (dolist (id ids) (funcall callback id (string id) nil))
+              (list :stop-reason (if (and requested (>= (length ids) requested))
+                                     "limit" "stop")
+                    :prompt-n 0 :predicted-n (length ids)
+                    :prompt-ms 0.0 :predicted-ms 0.0))))
+         (backend
+          (list :model-info (lambda () (list :id "test-model" :created created
+                                             :vocab_type 7 :n_vocab 8 :n_ctx 128
+                                             :n_ctx_train 128 :n_embd 16 :n_params 2864
+                                             :size 11456 :ftype "(guessed) all F32" :n-slots 4))
+                :tokenize (lambda (text &optional _special) (nl-llm-server-test--tokenize text))
+                :detokenize (lambda (ids) (mapconcat #'number-to-string ids ""))
+                :render (lambda (messages)
+                          (concat
+                           (mapconcat (lambda (message)
+                                        (format "<|im_start|>%s\n%s<|im_end|>\n"
+                                                (or (plist-get message :role) "user")
+                                                (nl-llm-server--content-text
+                                                 (plist-get message :content))))
+                                      messages "")
+                           "<|im_start|>assistant\n"))
+                :generate generate
+                :rerank #'nl-llm-server--test-rerank
+                :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
+                :slot-action #'nl-llm-server-test--slot-action
+                :slot-list
+                (lambda ()
+                  (vconcat
+                   (cl-loop for id below 4
+                            collect (list :id id :n_ctx 128 :speculative :json-false
+                                          :is_processing :json-false))))
+                :lora-get (lambda () lora-adapters)
+                :lora-set (lambda (_entries) (list :success t))
+                :props (and props (lambda () props)))))
+    (when simulate-model-latency
+      (setq backend
+            (plist-put
+             backend :generate-start
+             (lambda (prompt params callback)
+               (vector prompt params callback nil nil (float-time))))
+            backend
+            (plist-put
+             backend :generate-poll
+             (lambda (job)
+               (let* ((params (aref job 1))
+                      (requested (plist-get params :n_predict))
+                      (unbounded (or (null requested)
+                                     (and (numberp requested) (< requested 0))))
+                      (stops (nl-llm-server--stop-sequences params)))
+                 (if (and (not (cl-some (lambda (stop) (string-match-p
+                                                        (regexp-quote stop) "ok"))
+                                       stops))
+                          (or unbounded
+                              (and (numberp requested) (> requested 2)
+                                   (< (- (float-time) (aref job 5))
+                                      (* 0.002 (min requested 5000))))))
+                     nil
+                   (unless (aref job 3)
+                     (aset job 3
+                           (funcall generate (aref job 0) params (aref job 2))))
+                   (aref job 3)))))
+            backend
+            (plist-put backend :generate-cancel
+                       (lambda (job) (aset job 4 t)))))
+    backend))
 
 (defun nl-llm-server-test-router-backend (&optional created)
   "Return a deterministic backend with one unloadable model preset."
