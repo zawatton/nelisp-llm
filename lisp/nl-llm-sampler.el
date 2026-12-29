@@ -180,7 +180,7 @@
         (setq mantissa 0 exponent (1+ exponent)))
       (when (< exponent -126)
         (setq mantissa (round (/ x (expt 2.0 -149))) exponent -127))
-      (if (> exponent 127) (if negative -3.4028234663852886e+38 3.4028234663852886e+38)
+      (if (> exponent 127) (if negative -1.0e+INF 1.0e+INF)
         (let ((bits (if (< exponent -126)
                         (logand mantissa #x7fffff)
                       (logior (ash (+ exponent 127) 23) (logand mantissa #x7fffff)))))
