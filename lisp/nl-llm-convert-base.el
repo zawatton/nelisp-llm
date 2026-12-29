@@ -5,6 +5,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'nl-llm-gguf)
 
 (defun nl-llm-convert--nested-architecture (config)
   "Return architecture selection from CONFIG, or nil when it is absent.
@@ -54,6 +55,106 @@ are included because that method only examines names."
                 (string-suffix-p suffix name)))
          (directory-files directory nil))
         #'string<))
+
+(cl-defstruct (nl-llm-convert-index
+               (:constructor nl-llm-convert-index--make))
+  "Deferred descriptors and source-name map from one local HF checkpoint."
+  tensors source-names backend)
+
+(defun nl-llm-convert--python-string-list (strings)
+  "Format STRINGS as Python's repr for a list of ordinary strings."
+  (concat "[" (mapconcat (lambda (string)
+                          (concat (string 39) string (string 39)))
+                         strings ", ") "]"))
+
+(defun nl-llm-convert-index-local-safetensors
+    (directory prefix &optional mistral-format tensor-filter)
+  "Index local safetensors under DIRECTORY using PREFIX.
+
+Read only safetensors headers and return deferred tensor descriptors.  When
+MISTRAL-FORMAT is non-nil, do not consult Hugging Face index files.  TENSOR-
+FILTER receives each source name and returns a target name, or nil to skip it.
+This ports the safetensors branch of b13726 `index_local_tensors'."
+  (let* ((parts (nl-llm-convert-model-part-names directory prefix
+                                                  ".safetensors"))
+         (index-path (expand-file-name
+                      (concat prefix ".safetensors.index.json") directory))
+         (safetensors-p (or parts
+                            (and (not mistral-format)
+                                 (file-exists-p index-path))))
+         (tensor-index (make-hash-table :test 'equal))
+         (tensor-parts (make-hash-table :test 'equal))
+         (source-names (make-hash-table :test 'equal))
+         (tensors (make-hash-table :test 'equal))
+         (weight-map (make-hash-table :test 'equal)))
+    (unless safetensors-p
+      (let ((bin-parts (nl-llm-convert-model-part-names
+                        directory "pytorch_model" ".bin")))
+        (when bin-parts
+          (error "PyTorch checkpoint indexing is not ported yet: %s"
+                 (car bin-parts)))))
+    (when (and (not mistral-format) safetensors-p
+               (file-exists-p index-path))
+      (let* ((index (with-temp-buffer
+                      (insert-file-contents index-path)
+                      (json-parse-buffer :object-type 'hash-table
+                                         :array-type 'list)))
+             (index-map (gethash "weight_map" index)))
+        (unless (hash-table-p index-map)
+          (error "%s" (concat "Can" (string 39) "t load " (string 39)
+                               "weight_map" (string 39) " from " (string 39)
+                               (file-name-nondirectory index-path) (string 39))))
+        (setq weight-map index-map)
+        (maphash (lambda (name _part) (puthash name t tensor-index)) index-map)
+        (let (mapped-parts)
+          (maphash (lambda (_name part)
+                     (unless (stringp part)
+                       (error "weight_map shard name must be a string"))
+                     (cl-pushnew part mapped-parts :test #'equal))
+                   index-map)
+          (setq parts (sort mapped-parts #'string<)))))
+    (dolist (part parts)
+      (let* ((path (expand-file-name part directory))
+             (opened (nl-llm-gguf-safetensors-open path)))
+        (dolist (name (nl-llm-gguf-safetensors-keys opened))
+          (when (gethash name tensor-parts)
+            (error "%s" (concat "Duplicate tensor " (string 39) (string 39)
+                                 name (string 39) (string 39) " found in "
+                                 (string 39) (string 39) part (string 39)
+                                 (string 39))))
+          (puthash name part tensor-parts)
+          (let ((target (if tensor-filter (funcall tensor-filter name) name)))
+            (puthash name target source-names)
+            (when target
+              (puthash target (list :file path
+                                    :descriptor (nl-llm-gguf-safetensors-tensor
+                                                 opened name))
+                       tensors))))))
+    (when (> (hash-table-count tensor-index) 0)
+      (let (missing extra missing-parts)
+        (maphash (lambda (name _value)
+                   (unless (gethash name tensor-parts) (push name missing)))
+                 tensor-index)
+        (maphash (lambda (name _value)
+                   (unless (gethash name tensor-index) (push name extra)))
+                 tensor-parts)
+        (setq missing (sort missing #'string<)
+              extra (sort extra #'string<))
+        (when (or missing extra)
+          (dolist (name missing)
+            (let ((part (gethash name weight-map)))
+              (when part (cl-pushnew part missing-parts :test #'equal))))
+          (setq missing-parts (sort missing-parts #'string<))
+          (if (and (null extra) missing-parts)
+              (error "Missing or incomplete model files: %s\nMissing tensors: %s"
+                     (nl-llm-convert--python-string-list missing-parts)
+                     (nl-llm-convert--python-string-list missing))
+            (error "Mismatch between weight map and model parts for tensor names:\nMissing tensors: %s\nExtra tensors: %s"
+                   (nl-llm-convert--python-string-list missing)
+                   (nl-llm-convert--python-string-list extra))))))
+    (nl-llm-convert-index--make :tensors tensors
+                                :source-names source-names
+                                :backend 'safetensors)))
 
 (defun nl-llm-convert-get-model-architecture (hparams model-type)
   "Return the b13726 model architecture in HPARAMS for MODEL-TYPE.
