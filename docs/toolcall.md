@@ -28,10 +28,11 @@ that concatenated content, reasoning and argument deltas reproduce the final
 parse.
 
 `nl-llm-toolcall-grammar` emits call-forcing GBNF for tagged, Harmony, Python,
-JSON, and `[TOOL_CALLS]` formats. With `:tools`, its name rule is limited to
-declared names. The b13726 GBNF validator accepted one valid call in each
-format and rejected ordinary assistant prose in each. Parameter schemas are
-not embedded in these grammar rules yet.
+JSON, `[TOOL_CALLS]`, Qwen3 JSON wrapper, and Qwen3 coder parameter-tag
+formats. With `:tools`, its name rule is limited to declared names; Qwen3 coder
+also limits parameter names from `properties`. The b13726 GBNF validator
+accepted valid samples for these formats and rejected ordinary assistant prose
+for the original five. Parameter schemas are not fully embedded in grammar.
 
 This is a first slice, not complete parity with common/chat. The table below
 records the reference outcome and the current local outcome. `Match` means the
@@ -76,7 +77,7 @@ than writing expected output by hand.
 | 32 | PEG schema enum and numeric bounds | Pass | Match for declared JSON tool schemas |
 | 33 | PEG invalid UTF-8 consumed and recorded | Pass | Open: Lisp strings cannot preserve the reference byte-run AST metadata |
 | 34 | Qwen3 coder tool call with declared parameters | Pass | Match for parameter tags, declared parameter-name grammar, and supported schema checks |
-| 35 | Qwen3 non-coder tool call | Pass | Open: family-specific grammar construction is not implemented |
+| 35 | Qwen3 non-coder tool call | Pass | Match for the JSON call wrapper and call-forcing grammar |
 | 36 | Command7 parser output comparison | Pass | Open: no tokenizer-aware parser entry point |
 | 37 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
 | 38 | Tagged arguments containing a quote | Pass | Open: string preservation is currently lexical, not reference-normalized |
