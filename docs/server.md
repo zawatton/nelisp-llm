@@ -133,8 +133,13 @@ sequence. IDs, timestamps, and generation text remain backend-specific.
 `/v1/responses` streaming emits the created, in-progress, item, content-part,
 text-delta, done, and completed/incomplete event sequence for simple text
 responses. A deterministic test checks the event order and usage count. Tool
-calls and resumable event replay remain open; IDs, timestamps, and timings are
-backend-specific. Non-stream Responses now returns the reference envelope,
+calls remain open; IDs, timestamps, and timings are backend-specific. Completed
+chat streams with `X-Conversation-Id` are retained in a bounded session table.
+`GET /v1/stream?conv_id=...&from=N` replays bytes, `DELETE` evicts the session,
+and `POST /v1/streams/lookup` reports known sessions. The reference Python
+resume/stop case passes. Active generation still runs synchronously, so the
+buffer cannot continue filling after a client disconnect. Non-stream Responses
+now returns the reference envelope,
 output text item, usage, and incomplete reason from backend generation. Its
 reference fixture test checks the item/content shape and output token count;
 IDs, timestamp, input token count, and generated text remain backend-specific.
@@ -260,6 +265,7 @@ cases passed:
 - `unit/test_metrics.py::test_metrics_disabled` (disabled metrics error)
 - `unit/test_metrics.py::test_metrics_prometheus_format` (enabled Prometheus names, types, and help)
 - `unit/test_metrics.py::test_metrics_prompt_processed_and_cached` (identical-prompt cache hit)
+- `unit/test_stream.py::test_stream_resume_and_stop_with_slashed_model_name` (completed stream replay and delete)
 - `unit/test_security.py::test_cors_options` (all nine preflight cases)
 - `unit/test_security.py::test_cors_origins_defaults_to_localhost` (tools and MCP proxy)
 - CORS, simple-request, same-origin navigation, and DNS-rebinding cases (36 passed)
@@ -290,16 +296,21 @@ cases above.
   `n_predict: 0`; it does not prove sampled token output.
 - Match every remaining request/response/error field and run its
   Python server tests with the deterministic backend where applicable.
-- Implement OpenAI and Anthropic SSE byte-for-byte, `Last-Event-ID` resume,
-  stop sequences, `n`, logprobs, and correct usage/timings.
+- Finish live resumable streaming: keep generation alive after a client
+  disconnect, stream newly appended bytes to attached readers, cancel only on
+  `DELETE`, and expire sessions at the reference TTL. Completed-session replay
+  and eviction exist; the named failing cases are disconnect during an active
+  generation and reattaching before generation completes.
+- Match OpenAI and Anthropic SSE byte-for-byte, stop sequences, `n`, logprobs,
+  and model-derived usage/timings.
 - Implement real KV cache serialization in the model backend's `:slot-action`
   callback. The deterministic callback covers empty slots; query parsing, slot
   ID checks, action checks, and safe filename checks match b13726. Missing,
   null, and non-string filenames return their exact reference errors.
 - Connect `:lora-get` and `:lora-set` to loaded adapter metadata, global scale
   changes, and KV cache clearing. Implement router presets and load/unload.
-- Connect the enabled `:metrics` hook to model counters, gauges, and the
-  `Process-Start-Time-Unix` response header.
+- Connect the metrics backend to actual KV cache, slot load, and disk-cache
+  counters; the deterministic implementation reports zero for these gauges.
 - Router model presets and load/unload have no backend lifecycle hooks in the
   specified contract. The named missing cases are listing multiple presets,
   loading a preset, unloading the active preset, and routing a request by model

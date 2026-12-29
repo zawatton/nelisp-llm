@@ -1319,6 +1319,38 @@
               (setq expected (cddr expected)))))
       (nl-llm-server-stop))))
 
+(ert-deftest nl-llm-server-completed-stream-replay-and-delete ()
+  (should (equal (nl-llm-server--url-decode "m%C3%B6del%2Fcopy")
+                 (decode-coding-string
+                  (unibyte-string #x6d #xc3 #xb6 #x64 #x65 #x6c #x2f #x63 #x6f #x70 #x79)
+                  'utf-8)))
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-stream-sessions (make-hash-table :test #'equal))
+         (conversation-id "conv::model/with/slash")
+         (body (list :stream t :messages
+                     (vector (list :role "user" :content "hello"))))
+         (headers (list (cons "X-Conversation-Id" conversation-id)))
+         (created (nl-llm-server--route "POST" "/v1/chat/completions"
+                                         body headers))
+         (query "conv_id=conv%3A%3Amodel%2Fwith%2Fslash")
+         (replay (nl-llm-server--route "GET" (concat "/v1/stream?" query)
+                                       nil nil))
+         (metadata (nl-llm-server--route
+                    "POST" "/v1/streams/lookup"
+                    (list :conversation_ids (vector conversation-id)) nil)))
+    (should (= (car created) 200))
+    (should (= (car replay) 200))
+    (should (equal (cadr replay) (cadr created)))
+    (should (equal (nth 2 replay) "text/event-stream"))
+    (should (= (length (cadr metadata)) 1))
+    (should (= (plist-get (aref (cadr metadata) 0) :total_bytes)
+               (string-bytes (cadr created))))
+    (should (= (car (nl-llm-server--route "DELETE"
+                                          (concat "/v1/stream?" query)
+                                          nil nil)) 204))
+    (should (= (car (nl-llm-server--route "GET" (concat "/v1/stream?" query)
+                                          nil nil)) 404))))
+
 (ert-deftest nl-llm-server-reference-http-header-cases ()
   (let* ((fixture-path (expand-file-name "fixtures/server-http-cases.json"
                                          nl-llm-server-test--directory))

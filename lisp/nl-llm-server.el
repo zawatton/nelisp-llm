@@ -18,6 +18,8 @@
 (defvar nl-llm-server-metrics-state nil "Cumulative server metrics and current scrape bucket.")
 (defvar nl-llm-server-prompt-cache nil "Bounded exact-prompt cache used by the deterministic backend.")
 (defvar nl-llm-server-prompt-cache-order nil "Oldest-first keys for bounded prompt cache eviction.")
+(defvar nl-llm-server-stream-sessions (make-hash-table :test #'equal)
+  "Completed resumable SSE sessions indexed by conversation id.")
 (defvar nl-llm-server-cors t "Whether CORS response headers are enabled.")
 (defvar nl-llm-server-cors-origins "*" "Allowed CORS origins, comma separated, or `localhost'.")
 (defvar nl-llm-server-cors-credentials t "Whether CORS credentials are allowed.")
@@ -707,7 +709,67 @@ This exercises the save file protocol without pretending to contain KV data."
       (dolist (pair (split-string query "&" t))
         (let ((equal-at (string-match "=" pair)))
           (when (and equal-at (equal (substring pair 0 equal-at) name))
-            (throw 'found (substring pair (1+ equal-at)))))))))
+            (throw 'found
+                   (nl-llm-server--url-decode (substring pair (1+ equal-at)))))))))
+    )
+
+(defun nl-llm-server--url-decode (value)
+  "Decode ASCII percent escapes and plus signs in query VALUE."
+  (let ((index 0) (pieces nil))
+    (while (< index (length value))
+      (let ((char (aref value index)))
+        (cond
+         ((and (= char ?%) (<= (+ index 3) (length value))
+               (string-match-p "\\`[[:xdigit:]][[:xdigit:]]\\'"
+                               (substring value (1+ index) (+ index 3))))
+          (push (unibyte-string (string-to-number
+                                 (substring value (1+ index) (+ index 3)) 16)) pieces)
+          (setq index (+ index 3)))
+         ((= char ?+)
+          (push (encode-coding-string " " 'utf-8 t) pieces)
+          (setq index (1+ index)))
+         (t (push (encode-coding-string
+                   (substring value index (1+ index)) 'utf-8 t) pieces)
+            (setq index (1+ index))))))
+    (decode-coding-string (apply #'concat (nreverse pieces)) 'utf-8)))
+
+(defun nl-llm-server--stream-store (conversation-id data)
+  "Store completed SSE DATA for CONVERSATION-ID with bounded retention."
+  (let* ((encoded (encode-coding-string data 'utf-8 t))
+         (total-bytes (string-bytes encoded))
+         (dropped-prefix (max 0 (- total-bytes (* 4 1024 1024))))
+         (stored (substring encoded dropped-prefix)))
+    (puthash conversation-id
+             (list :data stored :dropped-prefix dropped-prefix
+                   :total-bytes total-bytes :started-at (floor (float-time))
+                   :completed-at (floor (float-time)))
+             nl-llm-server-stream-sessions)
+    (when (> (hash-table-count nl-llm-server-stream-sessions) 64)
+      (let ((oldest nil))
+        (maphash (lambda (key session)
+                   (when (or (null oldest)
+                             (< (plist-get session :started-at)
+                                (plist-get (gethash oldest nl-llm-server-stream-sessions)
+                                           :started-at)))
+                     (setq oldest key)))
+                 nl-llm-server-stream-sessions)
+        (when oldest (remhash oldest nl-llm-server-stream-sessions))))))
+
+(defun nl-llm-server--stream-lookup (conversation-ids)
+  "Return matching completed stream metadata for CONVERSATION-IDS."
+  (let (found)
+    (dolist (requested conversation-ids)
+      (when (stringp requested)
+        (maphash
+         (lambda (id session)
+           (when (or (equal id requested)
+                     (string-prefix-p (concat requested "::") id))
+             (push (list :conversation_id id :is_done t
+                         :total_bytes (plist-get session :total-bytes)
+                         :started_at (plist-get session :started-at)
+                         :completed_at (plist-get session :completed-at)) found)))
+         nl-llm-server-stream-sessions)))
+    (vconcat (nreverse found))))
 
 (defun nl-llm-server--valid-slot-filename-p (filename)
   "Return non-nil when FILENAME passes b13726's slot filename checks."
@@ -1202,6 +1264,48 @@ This exercises the save file protocol without pretending to contain KV data."
      ((equal method "OPTIONS") (list 200 "" "text/html"))
      ((not (nl-llm-server--auth-p headers))
       (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
+     ((and (equal method "GET") (equal path "/v1/stream"))
+      (let* ((conversation-id (nl-llm-server--query-value query "conv_id"))
+             (session (and conversation-id
+                           (gethash conversation-id nl-llm-server-stream-sessions)))
+             (from-text (nl-llm-server--query-value query "from")))
+        (cond
+         ((or (null conversation-id) (string-empty-p conversation-id))
+          (list 400 (cdr (nl-llm-server--error
+                          400 "Missing conversation id in path" 400
+                          "invalid_request_error")) nil))
+         ((null session)
+          (list 404 (cdr (nl-llm-server--error
+                          404 "Stream not found or expired" 404 "not_found_error")) nil))
+         ((and from-text (not (string-match-p "\\`[0-9]+\\'" from-text)))
+          (list 400 (cdr (nl-llm-server--error
+                          400 "Invalid 'from' offset" 400 "invalid_request_error")) nil))
+         ((and from-text
+               (< (string-to-number from-text)
+                  (plist-get session :dropped-prefix)))
+          (list 400 (cdr (nl-llm-server--error
+                          400 "Stream offset lost, please restart" 400
+                          "invalid_request_error")) nil))
+         (t
+          (let* ((data (plist-get session :data))
+                 (offset (- (if from-text (string-to-number from-text) 0)
+                            (plist-get session :dropped-prefix)))
+                 (offset (max 0 (min (string-bytes data) offset))))
+            (list 200 (substring data offset) "text/event-stream"))))))
+     ((and (equal method "DELETE") (equal path "/v1/stream"))
+      (let ((conversation-id (nl-llm-server--query-value query "conv_id")))
+        (if (or (null conversation-id) (string-empty-p conversation-id))
+            (list 400 (cdr (nl-llm-server--error
+                            400 "Missing conversation id in path" 400
+                            "invalid_request_error")) nil)
+          (remhash conversation-id nl-llm-server-stream-sessions)
+          (list 204 "" "application/json; charset=utf-8"))))
+     ((and (equal method "POST") (equal path "/v1/streams/lookup"))
+      (list 200
+            (nl-llm-server--stream-lookup
+             (if (nl-llm-server--json-array-p (plist-get body :conversation_ids))
+                 (append (plist-get body :conversation_ids) nil) nil))
+            "application/json; charset=utf-8"))
      (messages-error messages-error)
      ((and (equal method "POST") (equal path "/completion")
            (numberp (plist-get body :adaptive_decay))
@@ -1367,7 +1471,12 @@ This exercises the save file protocol without pretending to contain KV data."
         (list 200 (nl-llm-server--completion-stream body) "text/event-stream"))
        ((and (equal path "/v1/chat/completions")
              (nl-llm-server--json-true-p (plist-get body :stream)))
-        (list 200 (nl-llm-server--chat-stream body) "text/event-stream"))
+        (let* ((data (nl-llm-server--chat-stream body))
+               (conversation-id
+                (nl-llm-http--header-value headers "x-conversation-id")))
+          (when (and conversation-id (not (string-empty-p conversation-id)))
+            (nl-llm-server--stream-store conversation-id data))
+          (list 200 data "text/event-stream")))
        (t (list 200 (nl-llm-server--completion body path) nil))))
      ((equal path "/v1/responses")
       (if (nl-llm-server--json-true-p (plist-get body :stream))
@@ -1823,7 +1932,8 @@ When SOCKET-PATH is non-nil, listen on that local socket instead."
         nl-llm-server-start-time (float-time)
         nl-llm-server-metrics-state (make-hash-table :test #'eq)
         nl-llm-server-prompt-cache (make-hash-table :test #'equal)
-        nl-llm-server-prompt-cache-order nil)
+        nl-llm-server-prompt-cache-order nil
+        nl-llm-server-stream-sessions (make-hash-table :test #'equal))
   (setq nl-llm-server-socket-path socket-path)
   (setq nl-llm-server-process
         (if socket-path
