@@ -51,6 +51,62 @@ when omitted.  The returned parser is immutable and safe to reuse."
         ((and (listp choice) (stringp (plist-get choice :name)))
          (plist-get choice :name))))
 
+(defun nl-llm-toolcall--schema-for (parser name)
+  "Return the declared JSON schema for NAME in PARSER, if supplied."
+  (let ((tool (cl-find-if (lambda (item)
+                            (equal name (nl-llm-toolcall--declared-name item)))
+                          (nl-llm-toolcall-parser-tools parser))))
+    (when tool
+      (let ((function (plist-get tool :function)))
+        (or (and (listp function) (plist-get function :parameters))
+            (plist-get tool :parameters))))))
+
+(defun nl-llm-toolcall--schema-type-p (value type)
+  "Check VALUE against the simple JSON Schema TYPE string."
+  (pcase type
+    ("object" (or (null value)
+                  (and (listp value) (or (null value) (keywordp (car value))))))
+    ("array" (or (null value)
+                 (and (listp value) (or (null value) (not (keywordp (car value)))))))
+    ("string" (stringp value))
+    ("integer" (integerp value))
+    ("number" (numberp value))
+    ("boolean" (memq value '(t :false)))
+    ("null" (null value))
+    (_ t)))
+
+(defun nl-llm-toolcall--schema-valid-p (value schema)
+  "Validate VALUE against the supported JSON Schema subset SCHEMA."
+  (let* ((type (plist-get schema :type))
+         (types (if (listp type) type (and type (list type))))
+         (enum (plist-get schema :enum))
+         (required (plist-get schema :required))
+         (properties (plist-get schema :properties))
+         (minimum (or (plist-get schema :minimum)
+                      (plist-get schema :exclusiveMinimum)))
+         (maximum (or (plist-get schema :maximum)
+                      (plist-get schema :exclusiveMaximum))))
+    (and (or (null types)
+             (cl-some (lambda (item) (nl-llm-toolcall--schema-type-p value item)) types))
+         (or (null enum) (member value enum))
+         (or (null minimum) (and (numberp value)
+                                (if (plist-get schema :exclusiveMinimum)
+                                    (> value minimum) (>= value minimum))))
+         (or (null maximum) (and (numberp value)
+                                (if (plist-get schema :exclusiveMaximum)
+                                    (< value maximum) (<= value maximum))))
+         (or (null required)
+             (and (listp value)
+                  (cl-every (lambda (key)
+                              (plist-member value (intern (concat ":" key))))
+                            required)))
+         (or (null properties)
+             (and (listp value)
+                  (cl-loop for (key child) on properties by #'cddr
+                           always (or (not (plist-member value key))
+                                      (nl-llm-toolcall--schema-valid-p
+                                       (plist-get value key) child))))))))
+
 (defun nl-llm-toolcall--json-read (text)
   "Read JSON TEXT into plist/list values, repairing a streamed prefix first."
   (let ((json-object-type 'plist) (json-array-type 'list)
@@ -446,6 +502,15 @@ markers remain in content until their call can be parsed."
                          (cl-remove-if-not
                           (lambda (pair) (member (plist-get (car pair) :name) allowed)) pairs))
                         (t pairs)))
+            (setq pairs
+                  (cl-remove-if-not
+                   (lambda (pair)
+                     (let ((schema (nl-llm-toolcall--schema-for
+                                    parser (plist-get (car pair) :name))))
+                       (or (null schema)
+                           (nl-llm-toolcall--schema-valid-p
+                            (plist-get (car pair) :arguments) schema))))
+                   pairs))
             (unless (nl-llm-toolcall-parser-parallel-tool-calls parser)
               (setq pairs (and pairs (list (car pairs)))))
             pairs))

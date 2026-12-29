@@ -136,6 +136,29 @@
       (nl-llm-toolcall-test-check "declared tools reject unknown names"
         (and (null (plist-get result :tool-calls))
              (equal text (plist-get result :content)))))
+    (let* ((tool-spec
+            '((:type "function" :function
+               (:name "lookup" :parameters
+                (:type "object" :required ("count" "mode")
+                 :properties (:count (:type "integer" :minimum 1 :maximum 4)
+                             :mode (:enum ("fast" "safe"))))))))
+           (parser (nl-llm-toolcall-parser
+                    "function call" (list :format 'json :tools tool-spec)))
+           (valid (nl-llm-toolcall-parse
+                   parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2,\"mode\":\"fast\"}}" nil))
+           (bad-bound (nl-llm-toolcall-parse
+                       parser "{\"name\":\"lookup\",\"arguments\":{\"count\":5,\"mode\":\"fast\"}}" nil))
+           (bad-enum (nl-llm-toolcall-parse
+                      parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2,\"mode\":\"slow\"}}" nil))
+           (missing (nl-llm-toolcall-parse
+                     parser "{\"name\":\"lookup\",\"arguments\":{\"count\":2}}" nil)))
+      (nl-llm-toolcall-test-check "schema accepts required enum/bounds values"
+        (= 1 (length (plist-get valid :tool-calls))))
+      (nl-llm-toolcall-test-check "schema rejects numeric bound violation"
+        (null (plist-get bad-bound :tool-calls)))
+      (nl-llm-toolcall-test-check "schema rejects enum and missing property"
+        (and (null (plist-get bad-enum :tool-calls))
+             (null (plist-get missing :tool-calls)))))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
            (result (nl-llm-toolcall-parse
