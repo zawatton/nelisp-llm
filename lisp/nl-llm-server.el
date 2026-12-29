@@ -632,9 +632,9 @@
            (fields
             (if (equal path "/v1/messages")
                 '(("stream" :stream boolean)
-                  ("temperature" :temperature number)
-                  ("top_p" :top_p number) ("top_k" :top_k number)
-                  ("max_tokens" :max_tokens number))
+                  ("max_tokens" :max_tokens number)
+                  ("top_k" :top_k number) ("top_p" :top_p number)
+                  ("temperature" :temperature number))
               '(("verbose" :verbose boolean)
              ("timings_per_token" :timings_per_token boolean)
              ("stream" :stream boolean)

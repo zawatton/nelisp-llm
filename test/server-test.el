@@ -3232,6 +3232,18 @@
     (should (equal (plist-get (plist-get (cadr route) :error) :message)
                    "Unknown reasoning format: "))))
 
+(ert-deftest nl-llm-server-anthropic-schema-errors-follow-reference-order ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/messages"
+                 '(:model "x" :messages ((:role "user" :content "hi"))
+                   :max_tokens 1 :temperature "1" :top_k [] ) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "Field 'top_k': "
+                           "[json.exception.type_error.302] "
+                           "type must be number, but is array")))))
+
 (ert-deftest nl-llm-server-completions-ignore-json-schema-extra-field ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route
