@@ -218,7 +218,8 @@ integer additions against b13726. A second differential corpus covers 384 inputs
 across 16 printed seeds and 27 shapes: numeric scalars; Unicode and
 whitespace text; string-filter arguments for split, casing, replace counts,
 slicing, format, `chars`, and prefix/suffix methods; sequences; mappings with
-member access and `dictsort`; records with attribute sort/min/max and join options; stepped slices; macros; caller closures;
+member access, `list`, `keys`, `items`, `values`, and `dictsort`; records with
+attribute sort/min/max and join options; stepped slices; macros; caller closures;
 mixed-type equality; float boundaries; int64 arithmetic; undefined values; and nested `tojson` options.
 Its expected output is rendered by b13726 and compared byte for byte on Emacs
 and NeLisp.
