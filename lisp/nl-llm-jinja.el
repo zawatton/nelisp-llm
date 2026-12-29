@@ -103,6 +103,74 @@
               (setq position (+ position 2))))))))
     (apply #'concat (nreverse parts))))
 
+(defun nl-llm-jinja--fully-parenthesized-p (expression)
+  "Return non-nil when one outer pair encloses EXPRESSION entirely."
+  (when (and (> (length expression) 1)
+             (= (aref expression 0) 40)
+             (= (aref expression (1- (length expression))) 41))
+    (let ((position 0) (depth 0) (quote-char nil) (valid t))
+      (while (and valid (< position (length expression)))
+        (let ((character (aref expression position)))
+          (cond
+           (quote-char
+            (cond ((= character 92) (setq position (1+ position)))
+                  ((= character quote-char) (setq quote-char nil))))
+           ((memq character '(39 34)) (setq quote-char character))
+           ((= character 40) (setq depth (1+ depth)))
+           ((= character 41)
+            (setq depth (1- depth))
+            (when (and (= depth 0) (< position (1- (length expression))))
+              (setq valid nil)))))
+        (setq position (1+ position)))
+      (and valid (= depth 0)))))
+
+(defun nl-llm-jinja--split-top-level-pipes (expression)
+  "Split EXPRESSION on unquoted top-level Jinja filter pipes."
+  (let ((position 0)
+        (start 0)
+        (source-length (length expression))
+        (quote-char nil)
+        (depth 0)
+        parts)
+    (while (< position source-length)
+      (let ((character (aref expression position)))
+        (cond
+         (quote-char
+          (cond ((= character 92) (setq position (1+ position)))
+                ((= character quote-char) (setq quote-char nil))))
+         ((memq character '(39 34)) (setq quote-char character))
+         ((memq character '(40 91 123)) (setq depth (1+ depth)))
+         ((memq character '(41 93 125)) (setq depth (1- depth)))
+         ((and (= depth 0) (= character 124))
+          (push (string-trim (substring expression start position)) parts)
+          (setq start (1+ position)))))
+      (setq position (1+ position)))
+    (push (string-trim (substring expression start)) parts)
+    (nreverse parts)))
+
+(defun nl-llm-jinja--trailing-index-parts (expression)
+  "Return (OBJECT . INDEX) when EXPRESSION ends in a computed index."
+  (let ((position 0) (length (length expression)) (depth 0)
+        (quote-char nil) (last-open nil))
+    (while (< position length)
+      (let ((character (aref expression position)))
+        (cond
+         (quote-char
+          (cond ((= character 92) (setq position (1+ position)))
+                ((= character quote-char) (setq quote-char nil))))
+         ((memq character '(39 34)) (setq quote-char character))
+         ((= character 91)
+          (when (= depth 0) (setq last-open position))
+          (setq depth (1+ depth)))
+         ((= character 93) (setq depth (1- depth)))))
+      (setq position (1+ position)))
+    (when (and last-open (= depth 0) (= (aref expression (1- length)) 93)
+               (> last-open 0)
+               (not (string-match-p ":" (substring expression (1+ last-open)
+                                                   (1- length)))))
+      (cons (string-trim (substring expression 0 last-open))
+            (string-trim (substring expression (1+ last-open) (1- length)))))))
+
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
   (let ((expression (string-trim expression))
@@ -110,9 +178,13 @@
                    " not in " " in ")
                   ("~") ("+" "-") ("*" "//" "/" "%")))
         (match nil))
-    (when (and (> (length expression) 1)
-               (= (aref expression 0) ?\()
-               (= (aref expression (1- (length expression))) ?\)))
+    (when (string-match
+           "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
+           expression)
+      (setq expression
+            (concat "not (" (match-string 1 expression)
+                    " is " (match-string 2 expression) ")")))
+    (when (nl-llm-jinja--fully-parenthesized-p expression)
       (let ((inside (substring expression 1 -1)))
         (unless (> (length (nl-llm-jinja--split-arguments inside)) 1)
           (setq expression inside))))
@@ -144,7 +216,7 @@
                   (nl-llm-jinja--parse-expression (match-string 1 expression)))
           (if (string-prefix-p "not " expression)
             (list 'not (nl-llm-jinja--parse-expression (substring expression 4)))
-          (let* ((parts (split-string expression "[[:space:]]*|[[:space:]]*"))
+          (let* ((parts (nl-llm-jinja--split-top-level-pipes expression))
                  (base (string-trim (car parts)))
                  (literal
                   (cond ((equal base "true") (cons t t))
@@ -193,6 +265,11 @@
                             (mapcar #'nl-llm-jinja--parse-argument
                                     (nl-llm-jinja--split-arguments
                                      (match-string 2 base))))))
+                   ((nl-llm-jinja--trailing-index-parts base)
+                    (let ((parts (nl-llm-jinja--trailing-index-parts base)))
+                      (list 'index
+                            (nl-llm-jinja--parse-expression (car parts))
+                            (nl-llm-jinja--parse-expression (cdr parts)))))
                    ((and (>= (length base) 2) (eq (aref base 0) ?\[)
                          (eq (aref base (1- (length base))) ?\]))
                     (cons 'list
@@ -273,9 +350,7 @@
 (defun nl-llm-jinja--parse-argument-value (source)
   "Compile an argument SOURCE, including tuple literals."
   (let ((source (string-trim source)))
-    (if (and (> (length source) 1)
-             (eq (aref source 0) ?\()
-             (eq (aref source (1- (length source))) ?\)))
+    (if (nl-llm-jinja--fully-parenthesized-p source)
         (let* ((inside (substring source 1 -1))
                (parts (nl-llm-jinja--split-arguments inside)))
           (if (> (length parts) 1)
@@ -577,15 +652,27 @@
    ((hash-table-p value)
     (gethash (if (stringp key) key (number-to-string key))
              value nl-llm-jinja--missing))
-   ((and (integerp key) (vectorp value) (not (stringp value)))
-    (if (and (>= key 0) (< key (length value))) (aref value key)
-      nl-llm-jinja--missing))
-   ((and (integerp key) (listp value))
-    (if (and (>= key 0) (< key (length value))) (nth key value)
-      nl-llm-jinja--missing))
+   ((and (or (integerp key) (eq key t) (eq key :false)) (stringp value))
+    (let* ((bytes (encode-coding-string value 'utf-8-unix))
+           (index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
+           (index (if (< index 0) (+ (length bytes) index) index)))
+      (if (and (>= index 0) (< index (length bytes)))
+          (substring bytes index (1+ index))
+        nl-llm-jinja--missing)))
+   ((and (or (integerp key) (eq key t) (eq key :false))
+         (vectorp value) (not (stringp value)))
+    (let* ((index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
+           (index (if (< index 0) (+ (length value) index) index)))
+      (if (and (>= index 0) (< index (length value))) (aref value index)
+        nl-llm-jinja--missing)))
+   ((and (or (integerp key) (eq key t) (eq key :false))
+         (listp value) (not (and (consp value) (consp (car value)))))
+    (let* ((index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
+           (index (if (< index 0) (+ (length value) index) index)))
+      (if (and (>= index 0) (< index (length value))) (nth index value)
+        nl-llm-jinja--missing)))
    ((listp value)
-    (let ((pair (or (assoc-string (if (symbolp key) (symbol-name key) key) value)
-                    (assq key value))))
+    (let ((pair (if (stringp key) (assoc-string key value) (assq key value))))
       (if pair (cdr pair) nl-llm-jinja--missing)))
    (t nl-llm-jinja--missing)))
 
@@ -1263,6 +1350,10 @@
   (pcase (car-safe expression)
     ('var (nl-llm-jinja--resolve-path (cdr expression) vars))
     ('literal (cadr expression))
+    ('index
+     (nl-llm-jinja--member
+      (nl-llm-jinja--eval (nth 1 expression) vars)
+      (nl-llm-jinja--eval (nth 2 expression) vars)))
     ('unary
      (let ((value (nl-llm-jinja--eval (nth 2 expression) vars)))
        (unless (numberp value)
@@ -1768,7 +1859,7 @@
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'unary 'filters 'binary 'not 'test 'call 'method
+       ((or 'var 'literal 'index 'unary 'filters 'binary 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if

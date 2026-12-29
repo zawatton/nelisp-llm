@@ -9,6 +9,11 @@
 
 (defvar nl-llm-chat-test-failures 0)
 
+(defun nl-llm-chat-test-bytes-equal-p (left right)
+  "Compare rendered text and reference files as exact UTF-8 byte strings."
+  (and (stringp left) (stringp right)
+       (equal (string-as-unibyte left) (string-as-unibyte right))))
+
 (defun nl-llm-chat-test-check (name result)
   (princ (format "%-52s %s\n" name (if result "PASS" "FAIL")))
   (unless result
@@ -27,7 +32,8 @@
                    (buffer-string))))
   (nl-llm-chat-test-check
    "literal template matches llama.cpp b13726"
-   (equal (nl-llm-jinja-render (nl-llm-jinja-compile template) nil) expected))
+   (nl-llm-chat-test-bytes-equal-p
+    (nl-llm-jinja-render (nl-llm-jinja-compile template) nil) expected))
   (nl-llm-chat-test-check
    "empty template renders empty string"
    (equal (nl-llm-jinja-render (nl-llm-jinja-compile "") nil) ""))
@@ -57,7 +63,7 @@
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length" "count"
-                  "if" "elif" "for" "range" "slice" "for-else-empty" "for-else-values" "for-filter" "for-unpack" "set" "strftime-now" "method-split" "method-rsplit" "method-prefix" "method-alnum" "method-format" "method-array" "method-array-mutate" "method-mapping" "macro-calls" "macro-unpack" "filter-block" "unary" "hex-escapes" "undefined-filters" "dict-call" "namespace-call" "namespace-set" "mapping-items" "mapping-list" "mapping-numeric-key" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
+                  "if" "elif" "for" "range" "slice" "for-else-empty" "for-else-values" "for-filter" "for-unpack" "set" "strftime-now" "method-split" "method-rsplit" "method-prefix" "method-alnum" "method-format" "method-array" "method-array-mutate" "method-mapping" "macro-calls" "macro-unpack" "filter-block" "unary" "hex-escapes" "undefined-filters" "pipe-literal" "is-not" "negative-index" "dict-call" "namespace-call" "namespace-set" "mapping-items" "mapping-list" "mapping-numeric-key" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "selectattr" "rejectattr" "select-odd" "reject-odd" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
@@ -152,6 +158,12 @@
                         '(("value" . "hello World") ("padded" . "  spaced _")))
                        ((equal case "unary") '(("n" . 3) ("x" . -1.5)))
                        ((equal case "undefined-filters") nil)
+                       ((equal case "negative-index")
+                        '(("items" . ["a" "b" "c"]) ("text" . "abc def")))
+                       ((equal case "is-not")
+                        '(("text" . "x") ("number" . 3)))
+                       ((equal case "pipe-literal")
+                        '(("value" . "object | object")))
                        ((equal case "hex-escapes")
                         '(("message" . (("content" . "\0a\0b\0")))))
                        ((equal case "set") nil)
@@ -190,8 +202,9 @@
                        (buffer-string))))
       (nl-llm-chat-test-check
        (format "%s variable follows llama.cpp b13726" case)
-       (equal (nl-llm-jinja-render (nl-llm-jinja-compile template) vars)
-              expected)))))
+       (nl-llm-chat-test-bytes-equal-p
+        (nl-llm-jinja-render (nl-llm-jinja-compile template) vars)
+        expected)))))
 
 (let* ((root (file-name-directory
               (directory-file-name
@@ -303,12 +316,13 @@
   (load data-file nil t)
   (nl-llm-chat-test-check
    "multi-seed random shape corpus matches b13726"
-   (equal (nl-llm-jinja-render
-           (nl-llm-jinja-compile template)
-           `(("cases" . ,nl-llm-chat-random-shape-cases)))
-          (with-temp-buffer
-            (insert-file-contents expected-file)
-            (buffer-string)))))
+   (nl-llm-chat-test-bytes-equal-p
+    (nl-llm-jinja-render
+     (nl-llm-jinja-compile template)
+     `(("cases" . ,nl-llm-chat-random-shape-cases)))
+    (with-temp-buffer
+      (insert-file-contents-literally expected-file)
+      (buffer-string)))))
 
 (let* ((root (file-name-directory
               (directory-file-name
@@ -329,8 +343,9 @@
                        (insert-file-contents expected-file)
                        (buffer-string))))
       (condition-case problem
-          (if (equal (nl-llm-jinja-render
-                      (nl-llm-jinja-compile template) vars) expected)
+          (if (nl-llm-chat-test-bytes-equal-p
+               (nl-llm-jinja-render (nl-llm-jinja-compile template) vars)
+               expected)
               (setq pass (1+ pass))
             (push name failures))
         (error
