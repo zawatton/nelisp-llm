@@ -29,7 +29,7 @@ def main():
                "nemotron-3.5-embed", "tekken-num3", "tekken", "pixtral",
                "gpt-4o", "llama4", "kanana2", "talkie", "inkling2",
                "minimax-m2", "granite-embed-multi-97m", "tiny_aya",
-               "cohere2moe", "minicpm5")
+               "cohere2moe", "minicpm5", "exaone-moe")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
         wanted = set(selected.split(","))

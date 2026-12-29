@@ -495,7 +495,7 @@
         (push (substring text start i) out)))
     (nreverse out)))
 
-(defun nl-llm-vocab--gpt2-chunks (text &optional no-contractions bailing seed minicpm)
+(defun nl-llm-vocab--gpt2-chunks (text &optional no-contractions bailing seed minicpm exaone)
   "Split TEXT with GPT-2 rules; extra flags select source tokenizer variants."
   (let ((i 0) (n (length text)) out)
     (while (< i n)
@@ -508,7 +508,7 @@
                                   (<= (length suffix) (length rest))
                                   (equal suffix
                                          (let ((prefix (substring rest 0 (length suffix))))
-                                           (if (or bailing seed minicpm)
+                                           (if (or bailing seed minicpm exaone)
                                                (downcase prefix) prefix))))
                          (setq found suffix)))
                      found))))
@@ -530,7 +530,7 @@
                 (let ((j i) (newline-end nil))
                   (while (and (< j n) (nl-llm-unicode-space-p (aref text j)))
                     (setq j (1+ j)))
-                  (when (or bailing seed minicpm)
+                  (when (or bailing seed minicpm exaone)
                     (let ((k j))
                       (while (and (> k i)
                                   (not (memq (aref text (1- k)) '(?\r ?\n))))
@@ -542,7 +542,12 @@
               (setq i (1+ i))
               (while (and (not (and (or bailing seed) (not minicpm) (= kind 2))) (< i n)
                           (pcase kind
-                            (1 (nl-llm-unicode-letter-p (aref text i)))
+                            (1 (or (nl-llm-unicode-letter-p (aref text i))
+                                   (and exaone (nl-llm-unicode-mark-p (aref text i)))
+                                   (and exaone (= (aref text i) ?\s)
+                                        (< (1+ i) n)
+                                        (nl-llm-unicode-letter-p
+                                         (aref text (1+ i))))))
                             (2 (nl-llm-unicode-digit-p (aref text i)))
                             (4 (not (or (nl-llm-unicode-space-p (aref text i))
                                         (nl-llm-unicode-letter-p (aref text i))
@@ -552,6 +557,9 @@
                 (while (and (< i n) (or (= (aref text i) ?\r)
                                         (= (aref text i) ?\n)))
                   (setq i (1+ i))))
+              (when (and exaone (= kind 4) (< i n)
+                         (memq (aref text i) '(?\r ?\n ?/)))
+                (setq i (1+ i)))
               (if (and minicpm (= kind 2))
                   (let ((end i))
                     (setq i start)
@@ -1702,6 +1710,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
                (nl-llm-vocab--tekken-chunks text t t t))
               ((equal (nl-llm-vocab-pre v) "minicpm5")
                (nl-llm-vocab--gpt2-chunks text nil nil nil t))
+              ((equal (nl-llm-vocab-pre v) "exaone-moe")
+               (nl-llm-vocab--gpt2-chunks text nil nil t nil t))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
