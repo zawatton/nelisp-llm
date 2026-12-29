@@ -88,6 +88,57 @@
           "type": "invalid_request_error"
         }
       }
+    },
+    {
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": [
+          -1
+        ]
+      },
+      "status": 500,
+      "body": {
+        "error": {
+          "code": 500,
+          "message": "vector::_M_range_check: __n (which is 18446744073709551615) >= this->size() (which is 8)",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": [
+          8
+        ]
+      },
+      "status": 500,
+      "body": {
+        "error": {
+          "code": 500,
+          "message": "vector::_M_range_check: __n (which is 8) >= this->size() (which is 8)",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": [
+          999
+        ]
+      },
+      "status": 500,
+      "body": {
+        "error": {
+          "code": 500,
+          "message": "vector::_M_range_check: __n (which is 999) >= this->size() (which is 8)",
+          "type": "server_error"
+        }
+      }
     }
   ]
 }

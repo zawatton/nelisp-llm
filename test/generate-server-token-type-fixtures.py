@@ -10,7 +10,10 @@ CASES = [("/tokenize", {"content": 1}),
          ("/tokenize", {"content": []}),
          ("/detokenize", {"tokens": None}),
          ("/detokenize", {"tokens": "abc"}),
-         ("/detokenize", {"tokens": [1, "2"]})]
+         ("/detokenize", {"tokens": [1, "2"]}),
+         ("/detokenize", {"tokens": [-1]}),
+         ("/detokenize", {"tokens": [8]}),
+         ("/detokenize", {"tokens": [999]})]
 records = []
 for path, body in CASES:
     request = urllib.request.Request(

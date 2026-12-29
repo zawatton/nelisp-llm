@@ -307,6 +307,32 @@
       (nl-llm-server--type-error "number"
                                  (cl-find-if (lambda (item) (not (numberp item)))
                                              (plist-get body :tokens))))
+     ((and (equal method "POST") (equal path "/detokenize")
+           (listp (plist-get body :tokens))
+           (cl-some (lambda (token)
+                      (or (< (truncate token) 0)
+                          (>= (truncate token)
+                              (or (plist-get (funcall (plist-get nl-llm-server-backend
+                                                                  :model-info))
+                                             :n_vocab) 0))))
+                    (plist-get body :tokens)))
+      (let* ((token (cl-find-if
+                     (lambda (item)
+                       (or (< (truncate item) 0)
+                           (>= (truncate item)
+                               (or (plist-get (funcall (plist-get nl-llm-server-backend
+                                                                   :model-info))
+                                              :n_vocab) 0))))
+                     (plist-get body :tokens)))
+             (size (or (plist-get (funcall (plist-get nl-llm-server-backend :model-info))
+                                  :n_vocab) 0))
+             (index (truncate token)))
+        (list 500
+              (list :error
+                    (list :code 500
+                          :message (format "vector::_M_range_check: __n (which is %s) >= this->size() (which is %s)"
+                                           (if (< index 0) "18446744073709551615" index) size)
+                          :type "server_error")) nil)))
      ((equal path "/tokenize")
       (let* ((tokens (funcall (plist-get nl-llm-server-backend :tokenize)
                               (or (plist-get body :content) "")))

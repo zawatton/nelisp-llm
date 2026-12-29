@@ -28,10 +28,9 @@ tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
 and metrics routes. POST-only completion and tokenize routes return exact reference 404 responses
 for GET requests. Missing required completion, chat, template, count-token, Messages API fields, and
 selected token utility type errors return exact reference
-400 errors. POST-only completion and tokenize routes return exact reference 404 responses
-for GET requests. Missing required completion, chat, template, count-token, Messages API fields, and
-selected token utility type errors return exact reference
-400 errors. The disabled `/props` update, `/rerank`, and embedding configuration errors
+400 errors. `/detokenize` also returns the reference's 500 range-check object
+for negative and out-of-vocabulary token IDs. The disabled `/props` update,
+`/rerank`, and embedding configuration errors
 match the reference. `/apply-template` and `/v1/messages/count_tokens` match the test model
 conversation template and token count. `/infill` returns the exact b13726
 unsupported-model error
