@@ -52,8 +52,8 @@ reasoning visibility, and terminal color gating. The plain completion path uses
 the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
 chat rendering. A deterministic test backend covers these paths.
 
-Item 2 remains partial. Failing cases are llama.cpp `/regen`, `/read`, `/glob`,
-multimodal file commands, model-specific reasoning tags, reverse-prompt
+Item 2 remains partial. Failing cases are llama.cpp `/read`, `/glob`, multimodal
+file commands, model-specific reasoning tags, reverse-prompt
 interruption during generation (the current implementation clips after
 generation), session replay formats, and exact tty autodetection on NeLisp.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn

@@ -200,6 +200,20 @@
                            (and (= (length (nl-llm-cli-session-messages session)) 2)
                                 (= (length outputs) 1))))
 
+(let* ((backend (nl-llm-cli-front--backend))
+       (session (nl-llm-cli-session-new backend))
+       output)
+  (nl-llm-cli-session-turn session "again")
+  (nl-llm-cli-front--check "regen replaces the previous assistant turn"
+                           (and (nl-llm-cli--command session "/regen"
+                                                   (lambda (text) (setq output text)))
+                                (= (length (nl-llm-cli-session-messages session)) 2)
+                                (equal (plist-get (cadr
+                                                   (nl-llm-cli-session-messages session))
+                                                  :content)
+                                       "again")
+                                (equal output "ready STOP"))))
+
 (let ((output ""))
   (nl-llm-cli-front--check "tool dispatch help without a model"
                            (and (eq (nl-llm-cli-main nil '("--help")
@@ -271,4 +285,4 @@
                                 (numberp (plist-get result :tokens-per-second)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=26 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=27 failures=%d\n" nl-llm-cli-front--failures))
