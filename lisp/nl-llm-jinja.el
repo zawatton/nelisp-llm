@@ -99,8 +99,43 @@
                  (node (if literal (list 'literal (cdr literal))
                          (cons 'var (nl-llm-jinja--parse-path base)))))
             (if (cdr parts)
-                (list 'filters node (mapcar #'string-trim (cdr parts)))
+                (list 'filters node (mapcar #'nl-llm-jinja--parse-filter
+                                            (cdr parts)))
               node)))))))
+
+(defun nl-llm-jinja--parse-filter (source)
+  "Compile a filter SOURCE with optional simple positional arguments."
+  (let ((source (string-trim source)))
+    (if (string-match
+         "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(.*\\))\\'"
+         source)
+        (let ((name (match-string 1 source))
+              (arguments (match-string 2 source)))
+          (list name
+                (unless (string-empty-p (string-trim arguments))
+                  (mapcar #'nl-llm-jinja--parse-expression
+                          (nl-llm-jinja--split-arguments arguments)))))
+      (list source nil))))
+
+(defun nl-llm-jinja--split-arguments (source)
+  "Split SOURCE at commas outside strings and nested delimiters."
+  (let ((position 0) (start 0) (length (length source))
+        (quote-char nil) (depth 0) (parts nil))
+    (while (< position length)
+      (let ((character (aref source position)))
+        (cond
+         (quote-char
+          (cond ((eq character ?\\) (setq position (1+ position)))
+                ((eq character quote-char) (setq quote-char nil))))
+         ((memq character '(39 34)) (setq quote-char character))
+         ((memq character '(?\( ?\[ ?\{)) (setq depth (1+ depth)))
+         ((memq character '(?\) ?\] ?\})) (setq depth (1- depth)))
+         ((and (= depth 0) (= character ?,))
+          (push (string-trim (substring source start position)) parts)
+          (setq start (1+ position)))))
+      (setq position (1+ position)))
+    (push (string-trim (substring source start)) parts)
+    (nreverse parts)))
 
 (defalias 'nl-llm-jinja--expression #'nl-llm-jinja--parse-expression)
 
@@ -283,8 +318,8 @@
       (setq value (nl-llm-jinja--member value key)))
     value))
 
-(defun nl-llm-jinja--filter (value name)
-  "Apply supported no-argument filter NAME to VALUE."
+(defun nl-llm-jinja--filter (value name arguments)
+  "Apply filter NAME with evaluated ARGUMENTS to VALUE."
   (pcase name
     ((or "upper" "lower" "trim" "strip")
      (let ((string (nl-llm-jinja--string value)))
@@ -297,6 +332,32 @@
            ((or (vectorp value) (listp value)) (length value))
            ((hash-table-p value) (hash-table-count value))
            (t (error "Jinja length filter requires a sequence or mapping"))))
+    ((or "default" "d")
+     (let ((fallback (car arguments))
+           (check-bool (and (cadr arguments)
+                            (nl-llm-jinja--truthy-p (cadr arguments)))))
+       (if (if check-bool (not (nl-llm-jinja--truthy-p value))
+             (or (eq value nl-llm-jinja--missing) (null value)))
+           fallback value)))
+    ("join"
+     (let* ((separator (or (car arguments) ""))
+            (sequence (cond ((vectorp value) (append value nil))
+                            ((listp value) value)
+                            (t (error "Jinja join filter requires a sequence")))))
+       (mapconcat #'nl-llm-jinja--string sequence
+                  (nl-llm-jinja--string separator))))
+    ("first"
+     (cond ((and (vectorp value) (> (length value) 0)) (aref value 0))
+           ((and (listp value) value) (car value))
+           ((and (stringp value) (> (length value) 0)) (substring value 0 1))
+           (t nl-llm-jinja--missing)))
+    ("last"
+     (cond ((and (vectorp value) (> (length value) 0))
+            (aref value (1- (length value))))
+           ((and (listp value) value) (car (last value)))
+           ((and (stringp value) (> (length value) 0))
+            (substring value (1- (length value))))
+           (t nl-llm-jinja--missing)))
     ("string" (nl-llm-jinja--string value))
     ("tojson" (nl-llm-jinja--json value))
     (_ (error "Unknown Jinja filter: %s" name))))
@@ -359,7 +420,12 @@
     ('filters
      (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
        (dolist (filter (nth 2 expression))
-         (setq value (nl-llm-jinja--filter value filter)))
+         (setq value
+               (nl-llm-jinja--filter
+                value (car filter)
+                (mapcar (lambda (argument)
+                          (nl-llm-jinja--eval argument vars))
+                        (cadr filter)))))
        value))
     ('not
      (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (cadr expression) vars))

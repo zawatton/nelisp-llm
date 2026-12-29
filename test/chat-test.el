@@ -41,7 +41,7 @@
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length"
                   "if" "for" "tojson" "arithmetic" "compare" "concat"
-                  "boolean"))
+                  "boolean" "default" "join"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
@@ -59,6 +59,7 @@
                        ((equal case "compare") '(("role" . "user")))
                        ((equal case "boolean")
                         '(("enabled" . t) ("count" . 2)))
+                       ((equal case "join") '(("items" . ["a" "b" "c"])))
                        ((equal case "tojson")
                         '(("data" . (("a" . 1) ("b" . "ok")))))
                        ((equal case "for") '(("items" . ["a" "b" "c"])))))
