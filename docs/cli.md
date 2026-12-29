@@ -70,7 +70,8 @@ Handler numeric kinds are generated from the lambdas and conversions in
 `common/arg.cpp`; integer and float prefixes follow `std::stoi` and `std::stof`.
 The numeric oracle `test/random-cli-numeric.py` draws from 97 numeric option
 rows in `llama-cli --help` and nine input shapes. Seeds `104729`, `104743`,
-and `8675309` produced zero acceptance mismatches on Emacs and NeLisp. It also
+`8675309`, `3`, `29`, `101`, `2027`, and `65537` produced zero acceptance
+mismatches across 8,000 cases per runtime. It also
 checks complete `std::stod` fields, float and double lists, token bias and
 scaled-file syntax, removed arguments, unsigned overflow, and the two-value
 `--control-vector-layer-range` form.
