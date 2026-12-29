@@ -45,6 +45,12 @@
                  (nl-llm-peg-parse
                   (nl-llm-peg-through (nl-llm-peg-until "!") "!")
                   "body!tail") :end))))
+    (nl-llm-toolcall-test-check "PEG unordered fields"
+      (eq 'success (plist-get
+                    (nl-llm-peg-parse
+                     (nl-llm-peg-permute (nl-llm-peg-literal "a=")
+                                         (nl-llm-peg-literal "b="))
+                     "b=a=") :status)))
     (nl-llm-toolcall-test-check "PEG repeat boundary"
       (= 4 (plist-get (nl-llm-peg-parse (nl-llm-peg-one-or-more
                                          (nl-llm-peg-chars "0-9")) "1234x") :end)))
