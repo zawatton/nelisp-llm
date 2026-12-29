@@ -119,6 +119,20 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
                     "--outfile", str(root / f"reference-multi-{output_type}.gguf"),
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
+
+for family, architecture in (("qwen2", "Qwen2ForCausalLM"),
+                             ("qwen3", "Qwen3ForCausalLM"),
+                             ("gemma", "GemmaForCausalLM")):
+    family_base = root / f"base-{family}"
+    family_base.mkdir(exist_ok=True)
+    family_config = dict(config, model_type=family, architectures=[architecture], head_dim=8)
+    (family_base / "config.json").write_text(json.dumps(family_config))
+    for output_type in ("f32", "f16", "bf16", "q8_0"):
+        subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                        str(adapter), "--base", str(family_base),
+                        "--outfile", str(root / f"reference-{family}-{output_type}.gguf"),
+                        "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
 mistral_base = root / "base-mistral"
 mistral_base.mkdir(parents=True, exist_ok=True)
 mistral_config = dict(config)

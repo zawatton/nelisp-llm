@@ -141,9 +141,8 @@ metadata, dtype/shape descriptors, and tensor byte ranges, and exposes bounded
 raw range reads. Hugging Face `weight_map` indexes lazily open and cache shard
 files. Tiny two-shard tests pass in Emacs and NeLisp.
 The LoRA CLI includes `--convert-lora-f32`, `--convert-lora-f16`,
-`--convert-lora-bf16`, and `--convert-lora-q8-0` for one
-Llama `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, or
-`down_proj` A/B pair for both Llama and Mistral. F32, F16, BF16, and F64 inputs are
+`--convert-lora-bf16`, and `--convert-lora-q8-0` for Llama, Mistral, Qwen2, Qwen3, and Gemma
+attention/MLP A/B pairs. F32, F16, BF16, and F64 inputs are
 supported with F32, F16, BF16, and Q8_0 output. Q8_0 follows the reference
 per-tensor quantization and falls back to F16 when row width is not a multiple
 of 32. The reference
@@ -151,15 +150,16 @@ uses `LlamaModel.permute` on q/k B tensors and leaves v/o/MLP tensors unchanged;
 the Lisp path applies those same head-group row permutations. The F16 path
 rounds binary32 to binary16 using round-to-nearest-even. `make test-gguf-lora-f32`
 and `make test-gguf-lora-f32-nelisp` generate random adapters at ranks 1, 2, 3,
-4, 5, 7, and 8 and compare all metadata fields, all 192 tensor byte strings,
+4, 5, 7, and 8 and compare all metadata fields, all 360 tensor byte strings,
 and whole output files byte for byte with `convert_lora_to_gguf.py`. Both
-targets pass. Non-Llama/Mistral adapters, sharded adapter weights, and other LoRA variants
-remain unimplemented. Each family covers q/k/v/o/gate/up/down modules. The Q8_0
+targets pass. Other adapter architectures, sharded adapter weights, and PEFT
+variants remain unimplemented. Each family covers q/k/v/o/gate/up/down modules. The Q8_0
 cases exercise widths 16 (reference F16 fallback) and 64 (two Q8_0 blocks).
-F64 inputs are checked against all four output types. A single multi-pair adapter
+F64 inputs are checked against all four output types with direct binary16 and
+bfloat16 rounding. A single multi-pair adapter
 contains all seven Llama projections at ranks 1 through 7 and is also compared
-for all four output types. Reference generation takes about 4 minutes; the Emacs
-comparison takes under a second and NeLisp about 2 seconds in this environment.
+for all four output types. Reference generation takes about 5 minutes; the Emacs comparison takes under a
+second and NeLisp about 4 seconds in this environment.
 
 The b13726 llama2c implementation is
 `src/examples/convert-llama2c-to-ggml/convert-llama2c-to-ggml.cpp`. Its CLI

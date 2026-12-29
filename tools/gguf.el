@@ -1028,8 +1028,8 @@ supplies model config."
          (kv-heads (or (gethash "num_key_value_heads" base) heads))
          (tensors nil)
          (records nil))
-    (unless (member (gethash "model_type" base) '("llama" "mistral"))
-      (error "gguf-lora: supported base architectures are Llama and Mistral"))
+    (unless (member (gethash "model_type" base) '("llama" "mistral" "qwen2" "qwen3" "gemma"))
+      (error "gguf-lora: unsupported base architecture %s" (gethash "model_type" base)))
     (unless (memq output-type '(f32 f16 bf16 q8_0))
       (error "gguf-lora: output type must be f32, f16, bf16, or q8_0"))
     (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
@@ -1065,7 +1065,8 @@ supplies model config."
                        (nl-llm-gguf-cli--convert-lora-float-data
                         raw source-type tensor-output-type)))
                (element-bytes (if (eq tensor-output-type 'f32) 4 2)))
-          (let ((permute-heads (and (equal section "self_attn")
+          (let ((permute-heads (and (member (gethash "model_type" base) '("llama" "mistral"))
+                                    (equal section "self_attn")
                                     (cond ((equal projection "q") heads)
                                           ((equal projection "k") kv-heads)))))
            (when (and permute-heads (string-suffix-p ".lora_b" destination))
@@ -1108,7 +1109,9 @@ supplies model config."
              (error "gguf-lora: incomplete or incompatible A/B pair %s" key))))
        pairs))
     (setq records
-          (list (list "general.architecture" 8 "llama")
+          (list (list "general.architecture" 8
+                      (if (member (gethash "model_type" base) '("llama" "mistral"))
+                          "llama" (gethash "model_type" base)))
                 (list "general.type" 8 "adapter")
                 (list "adapter.type" 8 "lora")
                 (list "general.name" 8 (capitalize (replace-regexp-in-string "[-_]" " " (file-name-nondirectory (directory-file-name directory)))))
