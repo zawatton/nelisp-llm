@@ -848,6 +848,87 @@
           (and call (equal "special_function" (plist-get call :name))
                (equal "{\"arg1\": " (plist-get call :arguments))
                (equal "" (plist-get result :content))))))
+    (let* ((tools (list (list :function (list :name "special_function" :parameters
+                                               (list :type "object" :properties
+                                                     (list :arg1 (list :type "integer")))))))
+           (inkling (nl-llm-toolcall-parser "<|content_invoke_tool_json|>"
+                                            (list :tools tools :parallel-tool-calls t)))
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-inkling.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (nl-llm-toolcall-test-unhex (nth 0 fields)))
+                 (actual (nl-llm-toolcall-parse inkling input nil))
+                 (calls (plist-get actual :tool-calls))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (expected-calls nil)
+                 (index 4))
+            (while (< index (length fields))
+              (push (cons (nth index fields)
+                          (json-parse-string (nth (1+ index) fields)
+                                             :object-type 'plist :array-type 'list))
+                    expected-calls)
+              (setq index (+ index 2)))
+            (setq expected-calls (nreverse expected-calls) count (1+ count))
+            (unless (and (equal "success" (nth 1 fields))
+                         (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (= (length expected-calls) (length calls))
+                         (cl-loop for expected in expected-calls
+                                  for call in calls
+                                  always (and (equal (car expected) (plist-get call :name))
+                                              (equal (cdr expected) (plist-get call :arguments)))))
+              (setq mismatches (1+ mismatches)))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Inkling text, reasoning and calls match b13726 (%d cases)" count)
+       (and (eq 'inkling (nl-llm-toolcall-parser-format inkling))
+            (= count 5) (= mismatches 0)
+            (member "<|content_invoke_tool_json|>" (nl-llm-toolcall-trigger-words inkling))
+            (string-match-p "inkling-call ::= " (nl-llm-toolcall-grammar inkling))))
+      (let* ((plain "<|message_model|><|content_thinking|>I'm thinking<|end_message|><|message_model|><|content_text|>Hello<|end_message|>")
+             (no-reason (nl-llm-toolcall-parser "<|content_invoke_tool_json|>" '(:reasoning-format none)))
+             (result (nl-llm-toolcall-parse no-reason plain nil)))
+        (nl-llm-toolcall-test-check "Inkling non-reasoning mode preserves thinking and removes text end"
+          (and (equal "<|content_thinking|>I'm thinking<|end_message|>Hello" (plist-get result :content))
+               (equal "" (plist-get result :reasoning)))))
+      (let* ((unknown "<|message_model|>unknown_tool<|content_invoke_tool_json|>{\"name\":\"unknown_tool\",\"args\":{\"x\":1}}<|end_message|>")
+             (result (nl-llm-toolcall-parse inkling unknown nil)))
+        (nl-llm-toolcall-test-check "Inkling automatic choice keeps unknown JSON tool name"
+          (equal "unknown_tool" (plist-get (car (plist-get result :tool-calls)) :name))))
+      (let* ((required (nl-llm-toolcall-parser "<|content_invoke_tool_json|>"
+                                               (list :tools tools :tool-choice 'required)))
+             (input "<|message_model|>special_function<|content_invoke_tool_json|>{\"name\":\"special_function\",\"args\":{\"arg1\":1}}<|end_message|>")
+             (result (nl-llm-toolcall-parse required input nil)))
+        (nl-llm-toolcall-test-check "Inkling required choice accepts declared JSON name"
+          (equal "special_function" (plist-get (car (plist-get result :tool-calls)) :name))))
+      (let* ((disabled (nl-llm-toolcall-parser "<|content_invoke_tool_json|>"
+                                               '(:tools ((:function (:name "special_function"))) :tool-choice none)))
+             (result (nl-llm-toolcall-parse disabled
+                                            "<|message_model|>special_function<|content_invoke_tool_json|>{\"name\":\"special_function\",\"args\":{}}<|end_message|>" nil)))
+        (nl-llm-toolcall-test-check "Inkling tool choice none disables calls"
+          (null (plist-get result :tool-calls)))))
+      (let* ((stream "<|message_model|><|content_thinking|>think<|end_message|><|message_model|><|content_text|>go<|end_message|><|message_model|>special_function<|content_invoke_tool_json|>{\"name\":\"special_function\",\"args\":{\"arg1\":1}}<|end_message|>")
+             (old (list :content "" :reasoning "" :tool-calls nil))
+             (content "") (reasoning "") (arguments "") (i 1))
+        (while (<= i (length stream))
+          (let* ((current (nl-llm-toolcall-parse inkling (substring stream 0 i) (< i (length stream))))
+                 (delta (nl-llm-toolcall-delta old current))
+                 (calls (plist-get delta :tool-calls)))
+            (setq content (concat content (plist-get delta :content))
+                  reasoning (concat reasoning (plist-get delta :reasoning)))
+            (when calls (setq arguments (concat arguments (plist-get (car calls) :arguments))))
+            (setq old current i (1+ i))))
+        (let* ((final (nl-llm-toolcall-parse inkling stream nil))
+               (call (car (plist-get final :tool-calls))))
+          (nl-llm-toolcall-test-check "Inkling all-prefix deltas sum to final"
+            (and (equal content (plist-get final :content))
+                 (equal reasoning (plist-get final :reasoning))
+                 (equal arguments (json-serialize (plist-get call :arguments))))))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7

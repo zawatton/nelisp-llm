@@ -25,7 +25,7 @@ blocks, `<tool_call>` / `<function=name>` wrappers with
 DeepSeek DSML `function_calls`/`invoke` blocks, LFM2 bracketed Python-style calls,
 Kimi K2 `tool_calls_section` wrappers with `functions.name:index` identities,
 Python keyword calls, and
-common think/channel wrappers. JSON arguments are
+common think/channel wrappers, and Inkling 1/2 block and JSON tool-call markers. JSON arguments are
 decoded when complete. Incomplete marker suffixes are withheld from partial
 content; the test checks every character prefix of a tagged call and verifies
 that concatenated content, reasoning and argument deltas reproduce the final
@@ -33,7 +33,7 @@ parse.
 
 `nl-llm-toolcall-grammar` emits call-forcing GBNF for Command7, tagged, Harmony, Python,
 JSON, `[TOOL_CALLS]`, Qwen3 JSON wrapper, Qwen3 coder parameter-tag,
-DeepSeek DSML invoke, LFM2 list, and Kimi K2 section/call formats. With `:tools`,
+DeepSeek DSML invoke, LFM2 list, Kimi K2 section/call, and Inkling JSON block formats. With `:tools`,
 its name rule is limited to declared names; Qwen3 coder
 also limits parameter names from `properties`. The b13726 GBNF validator
 accepted valid samples for these formats and rejected ordinary assistant prose
@@ -139,6 +139,7 @@ than writing expected output by hand.
 | 89 | Every character prefix of a Cohere markdown action block | Pass | Accumulated content, reasoning, and argument deltas equal the final parse |
 | 90 | Mistral `[TOOL_CALLS]` JSON array (reference ID, name, and arguments) | Pass | Fields match a fixture generated with b13726 `standard_json_tools`; every prefix reconstructs the final parse |
 | 91 | GPT-OSS recipient in role and channel headers (`test-chat.cpp`) | Pass | `functions.` is removed from the tool name, and both header forms keep deltas append-only at every prefix |
+| 92 | Inkling 1/2 header, thinking/text blocks, JSON calls, and parallel call blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning, names and arguments; required/none choices and every-prefix deltas are also checked |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -190,9 +191,10 @@ built its `mtmd` dependency.
 
 On the provided GNU Emacs 31.1 runtime, 20 parses of 150,000 plain characters
 took 0.089 seconds (about 4.47 ms per parse, 33.5 MB/s). This measures the
-generic non-partial parser path; tool definitions are currently not scanned,
-so cost does not grow with vocabulary size. It does not measure the missing
-family grammar builders or a 150,000-entry tool-name lookup.
+generic non-partial parser path. Inkling scans marker positions linearly and
+uses declared names only for required tool choice; automatic choice does not
+scan the vocabulary. It does not measure family grammar construction or a
+150,000-entry tool-name lookup.
 
 ## Hooks wanted
 
