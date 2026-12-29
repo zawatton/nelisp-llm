@@ -24,12 +24,13 @@ chat completion (non-streaming), responses, messages token counting,
 tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
 and metrics routes. Request data is passed to the backend as a plist.
 
-The endpoint payloads beyond health, props, model listing, and a minimal
-detokenize case remain contract scaffolding. `/health` and `/v1/health` match
-reference status and JSON with an API key configured (health is public in
-b13726). `/props`, `/models`, and `/v1/models` match reference fixtures for
+The endpoint payloads beyond health, props, model listing, and test-vocabulary
+tokenize/detokenize remain contract scaffolding. `/health` and `/v1/health`
+match reference status and JSON with an API key configured (health is public
+in b13726). `/props`, `/models`, and `/v1/models` match reference fixtures for
 the generated test model, including all captured metadata fields.
-`/detokenize` matches the reference response for token IDs 0 through 3.
+`/tokenize` and `/detokenize` match the b13726 test vocabulary for the small
+captured cases and the random suite below.
 Completion endpoints do not yet implement stop sequences, `n`, logprobs,
 usage accounting from a real backend, tool execution, streaming, or resumable
 streams. `slots` is a placeholder. There is no queue, client-disconnect
@@ -47,21 +48,25 @@ loads it and serves requests. Its zero weights are suitable for protocol and
 HTTP tests, not language-quality or production-generation comparisons.
 
 `test/generate-server-fixtures.py` captured health, auth errors, `/props`,
-`/models`, `/v1/models`, and one `/detokenize` request status and JSON from the
-reference server into `test/fixtures/server-basic.json`. The test backend takes the captured
+`/models`, `/v1/models`, `/tokenize`, and `/detokenize` status and JSON from
+the reference server into `test/fixtures/server-basic.json`. The test backend takes the captured
 creation timestamp as a fixed clock input, so the complete model response is
 compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run five tests: content-length
+`make test-server` and `make test-server-nelisp` run six tests: content-length
 parsing, chunked parsing, deterministic completion, health/auth/model/detokenize fixtures,
 and 80 real HTTP comparisons against the reference. The 80 rows vary the
 health routes, query strings, and Accept, User-Agent, Origin, Authorization,
 Connection, and Host headers. The latest test bodies took about 1.7 seconds
-on each runtime. Those timings cover small health requests, not throughput,
-large bodies, or a 150,000-entry vocabulary. Production token lookup has not
-been implemented or timed.
+on each runtime. A seeded 1,000-case tokenizer differential suite also runs:
+`test/generate-server-token-random.py` printed seed `13726`, captured all
+responses from b13726 in `test/fixtures/server-token-random.json` (214 KiB),
+and both runtimes passed every case. The suite took about 81 ms on Emacs and
+205 ms on NeLisp. These timings cover the 8-token test vocabulary, not
+throughput, large bodies, or a 150,000-entry production vocabulary. Production
+token lookup has not been implemented or timed.
 
 ## Hooks wanted
 
@@ -73,8 +78,8 @@ been implemented or timed.
   stop sequences, `n`, logprobs, and correct usage/timings.
 - Implement slot save/restore/erase, LoRA adapter state, router presets and
   load/unload using backend hooks.
-- Extend reference-produced fixtures, then add randomized and 60 hand-picked
-  differential cases.
+- Extend the random differential suite to remaining endpoints and add 60
+  hand-picked cases from the reference server options and Python tests.
 
 ## Reference HTTP hand-case table
 

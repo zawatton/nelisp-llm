@@ -21,7 +21,13 @@ def main():
              ("GET", "/props", key, None), ("GET", "/models", key, None),
              ("GET", "/v1/models", key, None),
              ("POST", "/detokenize", {**key, "Content-Type": "application/json"},
-              {"tokens": [0, 1, 2, 3]}))
+              {"tokens": [0, 1, 2, 3]}),
+             ("POST", "/tokenize", {**key, "Content-Type": "application/json"},
+              {"content": "abc", "add_special": False}),
+             ("POST", "/tokenize", {**key, "Content-Type": "application/json"},
+              {"content": "abcdefgh", "add_special": False, "with_pieces": True}),
+             ("POST", "/tokenize", {**key, "Content-Type": "application/json"},
+              {"content": "", "add_special": False}))
     for method, path, headers, request_body in cases:
         data = None if request_body is None else json.dumps(request_body).encode()
         request = urllib.request.Request(args.base_url.rstrip("/") + path,

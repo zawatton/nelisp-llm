@@ -88,7 +88,8 @@
          (fixtures (json-parse-string (with-temp-buffer
                                         (insert-file-contents fixture-path)
                                         (buffer-string))
-                                      :object-type 'plist :array-type 'list))
+                                      :object-type 'plist :array-type 'list
+                                      :null-object nil :false-object nil))
          (nl-llm-server-api-key "fixture-key"))
     (dolist (fixture fixtures)
       (let* ((expected (plist-get fixture :body))
@@ -127,5 +128,26 @@
               (should (equal (nl-llm-server-test--canonical-json (cadr actual))
                              (nl-llm-server-test--canonical-json (plist-get fixture :body)))))))
       (nl-llm-server-stop))))
+
+(ert-deftest nl-llm-server-reference-tokenizer-random-cases ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-token-random.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object nil :false-object nil))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key"))
+    (should (= (plist-get fixture :seed) 13726))
+    (should (= (length (plist-get fixture :cases)) 1000))
+    (dolist (case (plist-get fixture :cases))
+      (let ((route (nl-llm-server--route (plist-get case :method)
+                                         (plist-get case :path)
+                                         (plist-get case :request)
+                                         '(("Authorization" . "Bearer fixture-key")))))
+        (should (= (car route) (plist-get case :status)))
+        (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                       (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
 (ert-run-tests-batch-and-exit)

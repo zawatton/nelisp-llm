@@ -176,7 +176,7 @@
               "text"
             ]
           },
-          "created": 1798502184,
+          "created": 1798502430,
           "id": "test-model",
           "meta": {
             "ftype": "(guessed) all F32",
@@ -246,7 +246,7 @@
               "text"
             ]
           },
-          "created": 1798502184,
+          "created": 1798502430,
           "id": "test-model",
           "meta": {
             "ftype": "(guessed) all F32",
@@ -318,6 +318,66 @@
         2,
         3
       ]
+    },
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        2
+      ]
+    },
+    "headers": {
+      "Authorization": "Bearer fixture-key",
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/tokenize",
+    "request": {
+      "add_special": false,
+      "content": "abc"
+    },
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "id": 3,
+          "piece": "3"
+        },
+        {
+          "id": 7,
+          "piece": "7"
+        }
+      ]
+    },
+    "headers": {
+      "Authorization": "Bearer fixture-key",
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/tokenize",
+    "request": {
+      "add_special": false,
+      "content": "abcdefgh",
+      "with_pieces": true
+    },
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": []
+    },
+    "headers": {
+      "Authorization": "Bearer fixture-key",
+      "Content-Type": "application/json"
+    },
+    "method": "POST",
+    "path": "/tokenize",
+    "request": {
+      "add_special": false,
+      "content": ""
     },
     "status": 200
   }

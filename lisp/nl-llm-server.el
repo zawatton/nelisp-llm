@@ -21,6 +21,18 @@
 (defvar nl-llm-server-slots (make-hash-table :test #'equal))
 (defvar nl-llm-server-queue nil)
 
+(defun nl-llm-server-test--tokenize (text)
+  "Tokenize TEXT with b13726's test vocabulary hash procedure."
+  (let* ((bytes (encode-coding-string text 'utf-8 t))
+         (size (length bytes)) (offset 0) tokens)
+    (while (< offset size)
+      (let ((end (min size (+ offset 5))) (hash 0))
+        (while (< offset end)
+          (setq hash (mod (+ (* hash 31) (aref bytes offset)) 8)
+                offset (1+ offset)))
+        (push hash tokens)))
+    (nreverse tokens)))
+
 (defun nl-llm-server-test-backend (&optional created props)
   "Return a deterministic backend suitable for protocol tests."
   (let ((created (or created (floor (float-time)))))
@@ -28,7 +40,7 @@
                                        :vocab_type 7 :n_vocab 8 :n_ctx 128
                                        :n_ctx_train 128 :n_embd 16 :n_params 2864
                                        :size 11456 :ftype "(guessed) all F32"))
-        :tokenize (lambda (text &optional _special) (string-to-list text))
+        :tokenize (lambda (text &optional _special) (nl-llm-server-test--tokenize text))
         :detokenize (lambda (ids) (mapconcat #'number-to-string ids ""))
         :render (lambda (messages) (format "%s" messages))
         :generate (lambda (_prompt _params callback)
@@ -138,7 +150,16 @@
         (list 200 (list :input_tokens (length ids)) nil)))
      ((equal path "/v1/messages") (list 200 (list :id "msg-test" :type "message" :role "assistant" :model "test-model" :content [] :stop_reason "end_turn" :usage (list :input_tokens 0 :output_tokens 0)) nil))
      ((equal path "/infill") (list 200 (list :content "" :stop t :tokens_predicted 0 :tokens_evaluated 0) nil))
-     ((equal path "/tokenize") (list 200 (list :tokens (vconcat (funcall (plist-get nl-llm-server-backend :tokenize) (or (plist-get body :content) "")))) nil))
+     ((equal path "/tokenize")
+      (let* ((tokens (funcall (plist-get nl-llm-server-backend :tokenize)
+                              (or (plist-get body :content) "")))
+             (response (if (plist-get body :with_pieces)
+                           (vconcat (mapcar (lambda (id)
+                                              (list :id id :piece
+                                                    (funcall (plist-get nl-llm-server-backend :detokenize)
+                                                             (list id)))) tokens))
+                         (vconcat tokens))))
+        (list 200 (list :tokens response) nil)))
      ((equal path "/detokenize") (list 200 (list :content (funcall (plist-get nl-llm-server-backend :detokenize) (append (plist-get body :tokens) nil))) nil))
      ((equal path "/apply-template") (list 200 (list :prompt (funcall (plist-get nl-llm-server-backend :render) (plist-get body :messages))) nil))
      ((or (equal path "/embeddings") (equal path "/v1/embeddings"))
