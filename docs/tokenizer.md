@@ -54,7 +54,7 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
 every BPE pre-tokenizer. Remaining open cases include the Spark2.5 rows below
-and full parity for Flint/Kimi K2, YouTu, Raon, Tiny Aya, AFMOE, Laguna,
+and full parity for Flint/Kimi K2, YouTu, Raon, AFMOE, Laguna,
 ExaOne MoE, MiniCPM5,
 K2 Horizon, Soprano,
 Zonos3, whitespace, and custom tokenizers. The `deepseek-v3` path ports the source callback order for
@@ -176,7 +176,7 @@ setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
 split followed by right-aligned three-digit boundaries; 127 generated
 `superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
 latest full and filtered alias runs plus the SuperBPE and BailingMoE runs,
-8,168 distinct model cases were compared; 8,165 match. UFAKZEKA's
+8,422 distinct model cases were compared; 8,419 match. UFAKZEKA's
 contraction-free Qwen callback matches all 127 generated inputs in both
 runtimes. BailingMoE's case-insensitive contractions, one-digit numbers,
 punctuation linebreak tail, and newline-aware whitespace boundary now match
@@ -188,7 +188,9 @@ Tekken-style case-run callback for `nemotron-3.5-embed`, `tekken`, and
 127 generated inputs per alias in both runtimes.
 The GPT-4o callback and its `llama4`, `kanana2`, `talkie`, `inkling2`,
 `minimax-m2`, and `granite-embed-multi-97m` aliases match 127 generated cases
-each in both runtimes. Spark2.5 has three failures:
+each in both runtimes.
+The Tiny Aya ASCII digit lookahead and shared `cohere2moe` callback match 127
+generated inputs per alias in both runtimes. Spark2.5 has three failures:
 `random-00b13726-0049`, `random-00c0ffee-0050`, and
 `random-deadbeef-0054`.
 

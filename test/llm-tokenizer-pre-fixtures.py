@@ -28,7 +28,8 @@ def main():
                "superbpe", "bailingmoe", "ufakzeka", "seed-coder",
                "nemotron-3.5-embed", "tekken-num3", "tekken", "pixtral",
                "gpt-4o", "llama4", "kanana2", "talkie", "inkling2",
-               "minimax-m2", "granite-embed-multi-97m")
+               "minimax-m2", "granite-embed-multi-97m", "tiny_aya",
+               "cohere2moe")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
         wanted = set(selected.split(","))

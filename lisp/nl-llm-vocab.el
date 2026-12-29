@@ -1093,8 +1093,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
     (when (< start n) (push (substring text start n) out))
     (nreverse out)))
 
-(defun nl-llm-vocab--tekken-chunks (text &optional num3 o200k)
-  "Split TEXT with Tekken rules; NUM3 is right-aligned, O200K adds contractions."
+(defun nl-llm-vocab--tekken-chunks (text &optional num3 o200k tiny)
+  "Split TEXT with Tekken rules; TINY selects its ASCII digit lookahead."
   (let ((i 0) (n (length text)) out)
     (cl-labels ((letter (c) (nl-llm-unicode-letter-p c))
                 (mark (c) (nl-llm-unicode-mark-p c))
@@ -1143,9 +1143,16 @@ When VIKING is non-nil, apply its final single-digit callback too."
                           (nl-llm-unicode-digit-p (aref text run-end)))
                 (setq run-end (1+ run-end)))
               (if num3
-                (let ((first (mod (- run-end start) 3)))
+                (let* ((ascii (cl-loop for k from start below run-end
+                                       always (<= ?0 (aref text k) ?9)))
+                       (after-word (and (< run-end n)
+                                        (or (letter (aref text run-end))
+                                            (= (aref text run-end) ?_))))
+                       (right (or (not o200k)
+                                  (and tiny ascii (not after-word))))
+                       (first (mod (- run-end start) 3)))
                   (when (= first 0) (setq first (min 3 (- run-end start))))
-                  (if o200k
+                  (if (not right)
                       (while (< start run-end)
                         (let ((end (min run-end (+ start 3))))
                           (push (substring text start end) out)
@@ -1679,6 +1686,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
                        '("gpt-4o" "llama4" "kanana2" "talkie" "inkling2"
                          "minimax-m2" "granite-embed-multi-97m"))
                (nl-llm-vocab--tekken-chunks text t t))
+              ((member (nl-llm-vocab-pre v) '("tiny_aya" "cohere2moe"))
+               (nl-llm-vocab--tekken-chunks text t t t))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
