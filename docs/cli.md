@@ -218,7 +218,8 @@ rules and emits dimensions whose values vary from their defaults. The full
 benchmark parameter matrix and derived input metadata are still needed to feed
 this formatter from a live benchmark run. `test/random-cli-bench-md.py` compares
 the selected columns against reference `llama-bench` headers across 200 cases,
-eight seeds, and six input shapes; Emacs and NeLisp both had zero mismatches.
+eight seeds, and six input shapes over 22 option dimensions, including device
+and tensor-split normalization; Emacs and NeLisp both had zero mismatches.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,

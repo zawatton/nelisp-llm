@@ -28,6 +28,8 @@ OPTIONS = (
     ("main-gpu", "-mg", (0, 1, 2), "int"),
     ("no-kv-offload", "-nkvo", (0, 1), "int"),
     ("flash-attn", "-fa", ("auto", "on", "off"), "str"),
+    ("devices", "-dev", ("auto",), "str"),
+    ("tensor-split", "-ts", ("0", "1", "1/0"), "str"),
     ("load-mode", "-lm", ("auto", "none", "mmap", "mlock"), "str"),
     ("lazy-mode", "-lzm", ("auto", "on", "off"), "str"),
     ("embeddings", "-embd", (0, 1), "int"),
@@ -114,6 +116,10 @@ def run_lisp(runner, cases, default_threads):
     for options, _argv in cases:
         plist = []
         for key, value in options.items():
+            if key == "devices" and value == "auto":
+                value = []
+            if key == "tensor-split" and value == "0":
+                value = []
             plist.extend((":" + key, lisp_value(value)))
         plist.append(f":default-n-threads {default_threads}")
         forms.append("(princ (concat \"FIELDS\\t\" (mapconcat #'identity "
