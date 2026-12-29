@@ -1433,6 +1433,14 @@
              (list :tools (list (list :name "result" :parameters allof-schema))
                    :tool-choice "result")))
            (allof-grammar (nl-llm-toolcall-grammar allof-parser))
+           (tuple-schema
+            '(:type "array" :prefixItems ((:type "string") (:type "integer"))))
+           (tuple-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "pair" :parameters tuple-schema))
+                   :tool-choice "pair")))
+           (tuple-grammar (nl-llm-toolcall-grammar tuple-parser))
            (count 0) (mismatches 0))
       (nl-llm-toolcall-test-check "Gemma required object and array grammar keeps nested fields"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" shape-grammar)
@@ -1449,6 +1457,10 @@
       (nl-llm-toolcall-test-check "Gemma single-child allOf grammar uses its child shape"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" allof-grammar)
              (string-match-p (regexp-quote "result:") allof-grammar)))
+      (nl-llm-toolcall-test-check "Gemma tuple schema requires ordered fixed-length items"
+        (and (string-match-p "gemma4-required-0 ::=.*gemma4-value.*gemma4-value"
+                             tuple-grammar)
+             (not (string-match-p "gemma4-value\\*" tuple-grammar))))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
         (goto-char (point-min))

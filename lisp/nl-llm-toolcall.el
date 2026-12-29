@@ -1926,7 +1926,7 @@ markers remain in content until their call can be parsed."
                       (shaped (lambda (child)
                                 (or (plist-get child :properties)
                                     (plist-get child :items)
-                                    (plist-get child :prefixItems)))))
+                                    (memq :prefixItems child)))))
                  (if (not (cl-some shaped children))
                      "gemma4-value"
                    (let* ((name (format "gemma4-required-%d" serial))
@@ -1943,6 +1943,18 @@ markers remain in content until their call can be parsed."
               ((and (plist-get node :allOf)
                     (= (length (plist-get node :allOf)) 1))
                (visit (car (plist-get node :allOf))))
+              ((memq :prefixItems node)
+               (let* ((name (format "gemma4-required-%d" serial))
+                      (index serial))
+                 (setq serial (1+ serial))
+                 (let* ((items (mapcar #'visit (plist-get node :prefixItems)))
+                        (body (mapconcat #'identity items
+                                         (concat " " (funcall quote ",") " "))))
+                   (push (format "%s ::= %s\n" name
+                                 (concat (funcall quote "[") " ws " body " ws "
+                                         (funcall quote "]")))
+                         rules)
+                   (format "gemma4-required-%d" index))))
               ((and (equal type "object") properties
                     (cl-every (lambda (entry)
                                 (member (substring (symbol-name (car entry)) 1) required))
