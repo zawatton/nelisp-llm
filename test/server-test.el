@@ -649,8 +649,11 @@
                                        (buffer-string))
                                      :object-type 'plist :array-type 'list
                                      :null-object :json-null))
-         (nl-llm-server-backend
-          (plist-put (nl-llm-server-test-backend) :embeddings-enabled t)))
+         (backend (plist-put (nl-llm-server-test-backend)
+                             :embeddings-enabled t))
+         (backend (plist-put backend :tokenize (lambda (_text &optional _special) '(1))))
+         (backend (plist-put backend :embed (lambda (_text) (make-vector 16 0.0))))
+         (nl-llm-server-backend backend))
     (dolist (case (plist-get fixture :cases))
       (let ((route (nl-llm-server--route (plist-get case :method)
                                          (plist-get case :path)

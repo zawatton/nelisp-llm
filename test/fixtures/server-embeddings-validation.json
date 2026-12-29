@@ -138,6 +138,31 @@
           "type": "invalid_request_error"
         }
       }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "request": {
+        "input": "hello",
+        "encoding_format": "base64"
+      },
+      "status": 200,
+      "body": {
+        "model": "test-model",
+        "object": "list",
+        "usage": {
+          "prompt_tokens": 1,
+          "total_tokens": 1
+        },
+        "data": [
+          {
+            "embedding": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+            "index": 0,
+            "object": "embedding",
+            "encoding_format": "base64"
+          }
+        ]
+      }
     }
   ]
 }

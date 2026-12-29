@@ -42,7 +42,9 @@ for negative and out-of-vocabulary token IDs. The disabled `/props` update and
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.
 The deterministic backend batches string prompts and detokenizes numeric token
-arrays before calling its embedding hook.
+arrays before calling its embedding hook. OpenAI embedding responses count
+prompt tokens and encode `encoding_format: "base64"` as little-endian float32
+data with the reference's per-item format field.
 `/apply-template` and `/v1/messages/count_tokens` match the test model
 conversation template and token count. `/infill` returns the exact b13726
 unsupported-model error

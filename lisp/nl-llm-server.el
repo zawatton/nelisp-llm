@@ -375,6 +375,35 @@ This exercises the save file protocol without pretending to contain KV data."
       input
     (list input)))
 
+(defun nl-llm-server--float32-bits (number)
+  "Return the IEEE-754 single precision bit pattern for NUMBER."
+  (let* ((negative (< number 0))
+         (value (abs (float number)))
+         (sign (if negative #x80000000 0))
+         exponent mantissa)
+    (if (= value 0.0)
+        sign
+      (if (< value (expt 2.0 -126))
+          (setq exponent 0 mantissa (round (* value (expt 2.0 149))))
+        (setq exponent (+ 127 (floor (/ (log value) (log 2.0))))
+              mantissa (round (* (1- (/ value (expt 2.0 (- exponent 127))))
+                                 (expt 2 23)))
+              exponent (if (= mantissa (expt 2 23)) (1+ exponent) exponent)
+              mantissa (if (= mantissa (expt 2 23)) 0 mantissa)))
+      (logior sign (ash exponent 23) mantissa))))
+
+(defun nl-llm-server--embedding-base64 (embedding)
+  "Encode numeric EMBEDDING values as little-endian float32 base64."
+  (let* ((values (if (vectorp embedding) (append embedding nil) embedding))
+         (bytes (string-as-unibyte (make-string (* 4 (length values)) 0)))
+         (offset 0))
+    (dolist (value values)
+      (let ((bits (nl-llm-server--float32-bits value)))
+        (dotimes (byte 4)
+          (aset bytes (+ offset byte) (logand (ash bits (* -8 byte)) #xff)))
+        (setq offset (+ offset 4))))
+    (base64-encode-string bytes t)))
+
 (defun nl-llm-server--query-value (query name)
   "Return parameter NAME from QUERY, or nil when it is absent."
   (when query
@@ -1027,15 +1056,31 @@ This exercises the save file protocol without pretending to contain KV data."
                           (plist-get body :input)
                         (or (plist-get body :content) "")))
                (items (nl-llm-server--embedding-items input))
-               (data (vconcat (cl-loop for prompt in items for index from 0
-                                       collect (list :object "embedding" :index index
-                                                     :embedding
-                                                     (funcall
-                                                      (plist-get nl-llm-server-backend :embed)
-                                                      (nl-llm-server--embedding-text prompt)))))))
+               (prompt-tokens
+                (cl-loop for prompt in items
+                         sum (length (funcall
+                                      (plist-get nl-llm-server-backend :tokenize)
+                                      (nl-llm-server--embedding-text prompt)))))
+               (data
+                (vconcat
+                 (cl-loop for prompt in items for index from 0
+                          collect
+                          (let ((embedding
+                                 (funcall
+                                  (plist-get nl-llm-server-backend :embed)
+                                  (nl-llm-server--embedding-text prompt))))
+                            (append
+                             (list :object "embedding" :index index
+                                   :embedding
+                                   (if (equal (plist-get body :encoding_format) "base64")
+                                       (nl-llm-server--embedding-base64 embedding)
+                                     embedding))
+                             (when (equal (plist-get body :encoding_format) "base64")
+                               (list :encoding_format "base64"))))))))
           (list 200 (if (equal path "/embeddings") (list :embedding (plist-get (aref data 0) :embedding))
                       (list :object "list" :data data :model "test-model"
-                            :usage (list :prompt_tokens 0 :total_tokens 0))) nil))))
+                            :usage (list :prompt_tokens prompt-tokens
+                                         :total_tokens prompt-tokens))) nil))))
      ((equal path "/rerank")
       (let ((rerank (plist-get nl-llm-server-backend :rerank)))
         (if rerank (list 200 (funcall rerank body) nil)

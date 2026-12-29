@@ -15,6 +15,7 @@ CASES = [
     {"input": 3},
     {"input": [None]},
     {"input": {"prompt_string": 4}},
+    {"input": "hello", "encoding_format": "base64"},
 ]
 records = []
 for body in CASES:
