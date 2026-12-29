@@ -1348,7 +1348,11 @@ the e4m3fn encoding used by safetensors F8_E4M3."
          (exponent-mask (1- (ash 1 exponent-bits)))
          (exponent (logand (ash bits (- fraction-bits)) exponent-mask)))
     (cond
+     ((and (eq finite-only 'fnuz) (= bits #x80)) 0.0e+NaN)
      ((= exponent 0) (* sign fraction (expt 2 (- 1 bias fraction-bits))))
+     ((eq finite-only 'fnuz)
+      (* sign (+ 1.0 (/ fraction (float (ash 1 fraction-bits))))
+         (expt 2 (- exponent bias))))
      ((and (= exponent exponent-mask) (not finite-only))
       (if (= fraction 0) (* sign 1.0e+INF) 0.0e+NaN))
      ((and finite-only (= exponent exponent-mask) (= fraction fraction-mask)) 0.0e+NaN)
@@ -1362,18 +1366,21 @@ the e4m3fn encoding used by safetensors F8_E4M3."
          (exponent-mask (1- (ash 1 exponent-bits)))
          (exponent (logand (ash bits (- fraction-bits)) exponent-mask))
          (sign (if (/= 0 (logand bits #x80)) #x80000000 0)))
-    (if (and (= exponent exponent-mask)
+    (if (and (eq finite-only 'fnuz) (= bits #x80))
+        #x7f800001
+      (if (and (not (eq finite-only 'fnuz)) (= exponent exponent-mask)
              (if finite-only (= fraction fraction-mask) (/= fraction 0)))
-        (logior sign #x7f800000 #x400000
-                (ash fraction (- 23 fraction-bits)))
-      (nl-llm-gguf-write--float-bits
-       (nl-llm-gguf-cli--float8-bits-to-f32
-        bits exponent-bits fraction-bits bias finite-only) 32))))
+          (logior sign #x7f800000 #x400000
+                  (ash fraction (- 23 fraction-bits)))
+        (nl-llm-gguf-write--float-bits
+         (nl-llm-gguf-cli--float8-bits-to-f32
+          bits exponent-bits fraction-bits bias finite-only) 32)))))
 
 (defun nl-llm-gguf-cli--convert-lora-float-data (data source-type output-type)
   "Convert raw DATA from SOURCE-TYPE to OUTPUT-TYPE without float tolerance."
   (if (eq source-type output-type) data
-    (let ((source-bytes (cond ((memq source-type '(f8_e4m3 f8_e5m2)) 1)
+    (let ((source-bytes (cond ((memq source-type '(f8_e4m3 f8_e5m2
+                                                    f8_e4m3fnuz f8_e5m2fnuz)) 1)
                               ((eq source-type 'f32) 4)
                               ((eq source-type 'f64) 8) (t 2)))
           (output-bytes (if (eq output-type 'f32) 4 2))
@@ -1400,11 +1407,20 @@ the e4m3fn encoding used by safetensors F8_E4M3."
                                  ((eq source-type 'f8_e5m2)
                                   (nl-llm-gguf-cli--float8-bits-to-f32-bits
                                    source-bits 5 2 15 nil))
+                                 ((eq source-type 'f8_e4m3fnuz)
+                                  (nl-llm-gguf-cli--float8-bits-to-f32-bits
+                                   source-bits 4 3 8 'fnuz))
+                                 ((eq source-type 'f8_e5m2fnuz)
+                                  (nl-llm-gguf-cli--float8-bits-to-f32-bits
+                                   source-bits 5 2 16 'fnuz))
                                  ((eq source-type 'bf16) (ash source-bits 16))))
                (converted (cond ((and (eq source-type 'f64) (eq output-type 'f16))
                                  (nl-llm-gguf-cli--float64-to-f16 source-value))
                                 ((and (eq source-type 'f64) (eq output-type 'bf16))
                                  (nl-llm-gguf-cli--float64-to-bf16 source-value))
+                                ((and (memq source-type '(f8_e4m3fnuz f8_e5m2fnuz))
+                                      (= source-bits #x80) (eq output-type 'bf16))
+                                 #x7fc0)
                                 ((eq output-type 'f32) float-bits)
                                 ((eq output-type 'f16)
                                  (nl-llm-gguf-cli--float32-bits-to-f16 float-bits))
@@ -1481,6 +1497,8 @@ the e4m3fn encoding used by safetensors F8_E4M3."
         ((string-suffix-p "DoubleStorage" class) "F64")
         ((equal class "float8_e4m3fn") "F8_E4M3")
         ((equal class "float8_e5m2") "F8_E5M2")
+        ((equal class "float8_e4m3fnuz") "F8_E4M3FNUZ")
+        ((equal class "float8_e5m2fnuz") "F8_E5M2FNUZ")
         (t (error "gguf-lora: unsupported PyTorch storage class %s" class))))
 
 (defun nl-llm-gguf-cli--lora-bin-pickle-end (bytes start)
@@ -1543,7 +1561,8 @@ the e4m3fn encoding used by safetensors F8_E4M3."
                                        (substring main (1+ line1) line2))))
                    (when (string-match "\\`torch \\(.*\\)Storage\\'" global)
                      (setq storage-class (concat (match-string 1 global) "Storage")))
-                   (when (member global '("torch float8_e4m3fn" "torch float8_e5m2"))
+                   (when (member global '("torch float8_e4m3fn" "torch float8_e5m2"
+                                          "torch float8_e4m3fnuz" "torch float8_e5m2fnuz"))
                      (setq storage-class (substring global 6))))
                  (setq scan (1+ line2)))))
             (88
@@ -1576,12 +1595,14 @@ the e4m3fn encoding used by safetensors F8_E4M3."
         (let* ((descriptor (cdr (assoc key descriptors)))
                (dtype (and descriptor
                            (nl-llm-gguf-cli--lora-bin-dtype (car descriptor))))
-               (_ (when (member dtype '("F8_E4M3" "F8_E5M2"))
+               (_ (when (member dtype '("F8_E4M3" "F8_E5M2"
+                                        "F8_E4M3FNUZ" "F8_E5M2FNUZ"))
                     (error "gguf-lora: legacy PyTorch Float8 storage is unsupported")))
                (bytes-per-element (and dtype
                                        (cond ((member dtype '("F16" "BF16")) 2)
                                              ((equal dtype "F64") 8)
-                                             ((member dtype '("F8_E4M3" "F8_E5M2")) 1)
+                                             ((member dtype '("F8_E4M3" "F8_E5M2"
+                                                              "F8_E4M3FNUZ" "F8_E5M2FNUZ")) 1)
                                              (t 4))))
                (length (and descriptor (* (cdr descriptor) bytes-per-element)))
                (stored-count (and (<= (+ data-position 8) (length bytes))
@@ -1694,7 +1715,8 @@ the e4m3fn encoding used by safetensors F8_E4M3."
                                           (substring pickle (1+ line1) line2) 'utf-8 t))))
                             (when (string-match "\\`torch \\(.*\\)Storage\\'" global)
                               (setq storage-class (concat (match-string 1 global) "Storage")))
-                            (when (member global '("torch float8_e4m3fn" "torch float8_e5m2"))
+                            (when (member global '("torch float8_e4m3fn" "torch float8_e5m2"
+                                                   "torch float8_e4m3fnuz" "torch float8_e5m2fnuz"))
                               (setq storage-class (substring global 6))))
                           (setq scan (1+ line2)))))
                      ((= (aref pickle scan) 88)
@@ -1733,15 +1755,13 @@ the e4m3fn encoding used by safetensors F8_E4M3."
                          (stride-1 (car stride-1-pair)))
                     (setq scan (cdr stride-1-pair))
                     (when (null storage-class)
-                      (let ((e4 (string-search "float8_e4m3fn" pickle scan))
-                            (e5 (string-search "float8_e5m2" pickle scan)))
-                        (cond ((and e4 (or (null e5) (< e4 e5)))
-                               (setq storage-class "float8_e4m3fn"))
-                              (e5 (setq storage-class "float8_e5m2")))))
+                      (when (string-match "float8_e[45]m[23]\\(?:fnuz\\|fn\\)?" pickle scan)
+                        (setq storage-class (match-string 0 pickle))))
                   (let* ((dtype (nl-llm-gguf-cli--lora-bin-dtype storage-class))
                          (element-bytes (cond ((member dtype '("F16" "BF16")) 2)
                                               ((equal dtype "F64") 8)
-                                              ((member dtype '("F8_E4M3" "F8_E5M2")) 1)
+                                              ((member dtype '("F8_E4M3" "F8_E5M2"
+                                                               "F8_E4M3FNUZ" "F8_E5M2FNUZ")) 1)
                                               (t 4)))
                          (storage (gethash (concat prefix "data/" storage-id) entries))
                          (start (* offset element-bytes))
@@ -1872,7 +1892,8 @@ supplies model config."
         (unless (or embedding norm-match output-match projection-match)
           (error "gguf-lora: unsupported adapter tensor name %s" name))
         (unless (member (plist-get source :dtype)
-                        '("F32" "F16" "BF16" "F64" "F8_E4M3" "F8_E5M2"))
+                        '("F32" "F16" "BF16" "F64" "F8_E4M3" "F8_E5M2"
+                          "F8_E4M3FNUZ" "F8_E5M2FNUZ"))
           (error "gguf-lora: adapter tensors have an unsupported floating-point dtype"))
         (unless (= (length shape) (if norm-match 1 2))
           (error "gguf-lora: adapter tensor has an invalid rank"))

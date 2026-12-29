@@ -69,4 +69,36 @@ for label, directory, dtype in (("e4m3", "adapter-four", torch.float8_e4m3fn),
                     raise RuntimeError("b13726 unexpectedly accepted legacy Float8")
         if archive == "legacy":
             (root / f"reference-bin-{label}-legacy.rejected").write_text("rejected\n")
-print("generated E4M3/E5M2 safetensors and ZIP .bin outputs; checked legacy .bin rejection")
+for label, dtype in (("e4m3fnuz", torch.float8_e4m3fnuz),
+                     ("e5m2fnuz", torch.float8_e5m2fnuz)):
+    values = raw.view(dtype).reshape(16, 16)
+    for archive in ("zip", "legacy"):
+        readable = "four" if label == "e4m3fnuz" else "five"
+        adapter = root / f"adapter-bin-{readable}-fnuz-{archive}"
+        adapter.mkdir(exist_ok=True)
+        (adapter / "adapter_config.json").write_text(json.dumps({
+            "base_model_name_or_path": str(base), "r": 16, "lora_alpha": 3.5,
+            "target_modules": ["q_proj"], "peft_type": "LORA",
+            "task_type": "CAUSAL_LM",
+        }))
+        torch.save({
+            "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": values,
+            "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": values.flip(0).clone(),
+        }, str(adapter / "adapter_model.bin"),
+            _use_new_zipfile_serialization=(archive == "zip"))
+        for output_type in ("f32", "f16", "bf16", "q8_0"):
+            command = [
+                sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                str(adapter), "--base", str(base), "--outfile",
+                str(root / f"reference-bin-{label}-{archive}-{output_type}.gguf"),
+                "--outtype", output_type,
+            ]
+            result = subprocess.run(command, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL)
+            if archive == "zip" and result.returncode != 0:
+                raise RuntimeError(f"b13726 rejected {label} ZIP input")
+            if archive == "legacy" and result.returncode == 0:
+                raise RuntimeError(f"b13726 unexpectedly accepted {label} legacy input")
+        if archive == "legacy":
+            (root / f"reference-bin-{label}-legacy.rejected").write_text("rejected\n")
+print("generated E4M3/E5M2 safetensors and ZIP .bin outputs; checked FNUZ ZIP outputs and legacy rejections")

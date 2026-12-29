@@ -161,11 +161,12 @@ Both runtime comparisons took about one second in this environment.
 The LoRA CLI includes `--convert-lora-f32`, `--convert-lora-f16`,
 `--convert-lora-bf16`, and `--convert-lora-q8-0` for Llama, Mistral, Qwen2, Qwen2-MoE, Qwen3, Qwen3-MoE, Gemma, Gemma2, and Gemma3 q projections
 attention/MLP A/B pairs, Phi-2 q/k/v/o/fc1/fc2 and Phi-3 q/k/v/o/up/down pairs, and Llama token embedding A/B pairs. F32, F16, BF16, and F64 inputs are
-F32, F16, BF16, F64, F8_E4M3, and F8_E5M2 inputs are supported with F32, F16,
+F32, F16, BF16, F64, F8_E4M3, and F8_E5M2 safetensors plus PyTorch FNUZ Float8
+archives are supported with F32, F16,
 BF16, and Q8_0 output. `make test-gguf-lora-f8` and
 `make test-gguf-lora-f8-nelisp` compare both Float8 encodings across all 256
 input bit patterns and all four output modes with b13726 from safetensors and
-ZIP `adapter_model.bin` archives. PyTorch's Float8 pickle globals
+ZIP `adapter_model.bin` archives, including FNUZ E4M3/E5M2 bit patterns. PyTorch's Float8 pickle globals
 (`torch.float8_e4m3fn` and `torch.float8_e5m2`) use byte storage and decode
 through the same Float8 conversion as safetensors. The reference rejects
 protocol-2 legacy Float8 `.bin` archives; both runtimes reject those inputs as
