@@ -624,6 +624,7 @@ test-student-soft: lisp-elc
 .PHONY: test-quant test-quant-nelisp
 test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quantize-options-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-type-file-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-fallback-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-pins-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-use-more-bits-reference.py
@@ -688,6 +689,7 @@ test-quant:
 
 test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quantize-options-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-type-file-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-fallback-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-type-pins-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-use-more-bits-reference.py
