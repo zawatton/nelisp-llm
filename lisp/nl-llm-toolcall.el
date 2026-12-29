@@ -1910,10 +1910,79 @@ markers remain in content until their call can be parsed."
    "minimax-array ::= (" (funcall quote "]<]minimax[>[<item>")
    " minimax-value " (funcall quote "]<]minimax[>[</item>") ")*\n")))
 
+(defun nl-llm-toolcall--gemma4-required-schema-rules (schema quote)
+  "Return GBNF rules for SCHEMA's required object and array shapes."
+  (let ((serial 0) rules)
+    (cl-labels
+        ((visit (node)
+           (let* ((type (plist-get node :type))
+                  (properties (plist-get node :properties))
+                  (items (plist-get node :items))
+                  (required (plist-get node :required)))
+             (cond
+              ((and (equal type "object") properties
+                    (cl-every (lambda (entry)
+                                (member (substring (symbol-name (car entry)) 1) required))
+                              (cl-loop for (key value) on properties by #'cddr
+                                       collect (cons key value)))
+                    (cl-every (lambda (entry)
+                                (string-match-p "\\`[A-Za-z_][A-Za-z0-9_]*\\'"
+                                                (substring (symbol-name (car entry)) 1)))
+                              (cl-loop for (key value) on properties by #'cddr
+                                       collect (cons key value))))
+               (let* ((name (format "gemma4-required-%d" serial))
+                      (index serial))
+                 (setq serial (1+ serial))
+                 (let* ((fields
+                         (cl-loop for (key child) on properties by #'cddr
+                                  collect (cons (substring (symbol-name key) 1)
+                                                (visit child))))
+                        (fields (sort fields
+                                      (lambda (left right)
+                                        (string-lessp (downcase (car left))
+                                                      (downcase (car right)))))))
+                   (push (format "%s ::= %s\n" name
+                                 (concat (funcall quote "{") " ws "
+                                         (mapconcat
+                                          (lambda (field)
+                                            (concat
+                                             "( "
+                                             (mapconcat quote
+                                                        (list (concat (car field) ":")
+                                                              (concat "<|\\\"|>" (car field)
+                                                                      "<|\\\"|>:")
+                                                              (concat "\\\"" (car field) "\\\":" )
+                                                              (concat "'" (car field) "':"))
+                                                        " | ")
+                                             " )"
+                                                    " ws " (cdr field)))
+                                          fields
+                                          (concat " ws " (funcall quote ",") " ws "))
+                                         " ws " (funcall quote "}")))
+                         rules))
+                 (format "gemma4-required-%d" index)))
+              ((and (equal type "array") items)
+               (let* ((name (format "gemma4-required-%d" serial))
+                      (index serial)
+                      (child (visit items)))
+                 (setq serial (1+ serial))
+                 (push (format "%s ::= %s\n" name
+                               (concat (funcall quote "[") " ws ( " child
+                                       " (ws " (funcall quote ",") " ws " child ")* )? ws "
+                                       (funcall quote "]")))
+                       rules)
+                 (format "gemma4-required-%d" index)))
+              (t "gemma4-value")))))
+      (let ((root (visit schema)))
+        (if (equal root "gemma4-value") ""
+          (concat "gemma4-arguments ::= " root "\n"
+                  (mapconcat #'identity (nreverse rules) "")))))))
+
 (defun nl-llm-toolcall-grammar (parser)
   "Return GBNF that requires one call in PARSER's format.
 Declared tools constrain the name rule.  Without declarations, TOOL is a
-placeholder name.  Parameter schemas are not yet embedded in the argument rule."
+placeholder name.  Gemma required object and array schemas shape its argument
+rule."
   (let* ((format (nl-llm-toolcall-parser-format parser))
          (choice (nl-llm-toolcall-parser-tool-choice parser))
          (names (nl-llm-toolcall--grammar-names parser))
@@ -1922,6 +1991,22 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                               (if (eq format 'deepseek-dsml-v41) " " "")))
          (quote #'nl-llm-toolcall--gbnf-literal)
          (name-rule (mapconcat quote names " | "))
+         (gemma-tool
+          (let ((selected (nl-llm-toolcall--selected-name choice)))
+            (if selected
+                (cl-find-if (lambda (tool)
+                              (equal selected (nl-llm-toolcall--declared-name tool)))
+                            (nl-llm-toolcall-parser-tools parser))
+              (and (= (length (nl-llm-toolcall-parser-tools parser)) 1)
+                   (car (nl-llm-toolcall-parser-tools parser))))))
+         (gemma-schema-rules
+          (and (eq format 'gemma4) gemma-tool
+               (nl-llm-toolcall--gemma4-required-schema-rules
+                (nl-llm-toolcall--schema-for
+                 parser (nl-llm-toolcall--declared-name gemma-tool)) quote)))
+         (gemma-argument-rule (if (and gemma-schema-rules
+                                       (not (string-empty-p gemma-schema-rules)))
+                                  "gemma4-arguments" "gemma4-dict"))
          (root (pcase format
                  ('dsml (concat (funcall quote "<｜DSML｜function_calls>")
                                 " dsml-invoke+ "
@@ -1936,7 +2021,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                                              " dsml-invoke+ "
                                              (funcall quote "</｜DSML｜ calls>")))
                  ('gemma4 (concat (funcall quote "<|tool_call>call:") " name "
-                                  " gemma4-dict " (funcall quote "<tool_call|>")))
+                                  " " gemma-argument-rule " " (funcall quote "<tool_call|>")))
                  ('command7 (concat (funcall quote "<|START_ACTION|>")
                                     " command7-array "
                                     (funcall quote "<|END_ACTION|>")))
@@ -2097,6 +2182,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                             (mapconcat quote parameter-names " | ") "\n")
                     "arguments ::= object\n"))))))))))))
               (nl-llm-toolcall--json-grammar)
+              (or gemma-schema-rules "")
               "gemma4-dict ::= \"{\" ws (gemma4-key ws \":\" ws gemma4-value (ws \",\" ws gemma4-key ws \":\" ws gemma4-value)*)? ws \"}\"\n"
               "gemma4-key ::= gemma4-string | \"\\\"\" [^\\\"]+ \"\\\"\" | \"'\" [^']+ \"'\" | [^:}, \\t\\n]+\n"
               "gemma4-value ::= gemma4-string | gemma4-dict | gemma4-array | number | \"true\" | \"false\" | \"null\"\n"
