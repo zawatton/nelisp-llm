@@ -9,9 +9,7 @@ from safetensors.torch import save_file
 
 root = Path(sys.argv[1])
 base = root / "base"
-adapter = root / "lora-case"
 base.mkdir(parents=True, exist_ok=True)
-adapter.mkdir(parents=True, exist_ok=True)
 config = {
     "architectures": ["LlamaForCausalLM"], "model_type": "llama",
     "hidden_size": 16, "intermediate_size": 32, "num_hidden_layers": 1,
@@ -19,17 +17,22 @@ config = {
     "max_position_embeddings": 64, "vocab_size": 32,
 }
 (base / "config.json").write_text(json.dumps(config))
-(adapter / "adapter_config.json").write_text(json.dumps({
-    "base_model_name_or_path": str(base), "r": 2, "lora_alpha": 4,
-    "target_modules": ["q_proj"], "peft_type": "LORA", "task_type": "CAUSAL_LM",
-}))
-torch.manual_seed(78231)
-save_file({
-    "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(2, 16),
-    "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(16, 2),
-}, str(adapter / "adapter_model.safetensors"))
-subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
-                str(adapter), "--base", str(base), "--outfile", str(root / "reference.gguf"),
-                "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
-               stderr=subprocess.DEVNULL)
-print("generated pinned Llama F32 LoRA reference")
+for seed, projection in enumerate(("q", "k", "v")):
+    adapter = root / f"lora-{projection}"
+    adapter.mkdir(parents=True, exist_ok=True)
+    (adapter / "adapter_config.json").write_text(json.dumps({
+        "base_model_name_or_path": str(base), "r": 2, "lora_alpha": 4,
+        "target_modules": [f"{projection}_proj"], "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+    }))
+    torch.manual_seed(78231 + seed)
+    save_file({
+        f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_A.weight": torch.randn(2, 16),
+        f"base_model.model.model.layers.0.self_attn.{projection}_proj.lora_B.weight": torch.randn(16, 2),
+    }, str(adapter / "adapter_model.safetensors"))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(adapter), "--base", str(base),
+                    "--outfile", str(root / f"reference-{projection}.gguf"),
+                    "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+print("generated pinned Llama F32 LoRA q/k/v cases")

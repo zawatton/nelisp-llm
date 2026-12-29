@@ -140,14 +140,14 @@ A safetensors reader now parses the 8-byte little-endian JSON header length,
 metadata, dtype/shape descriptors, and tensor byte ranges, and exposes bounded
 raw range reads. Hugging Face `weight_map` indexes lazily open and cache shard
 files. Tiny two-shard tests pass in Emacs and NeLisp.
-The LoRA CLI includes `--convert-lora-f32 ADAPTER BASE OUTPUT` for the first
-small supported case: one F32 Llama `q_proj` A/B pair. The reference uses
-`LlamaModel.permute` on the B tensor before writing; the Lisp path applies the
-same head-group row permutation. `make test-gguf-lora-f32` and
+The LoRA CLI includes `--convert-lora-f32 ADAPTER BASE OUTPUT` for one F32
+Llama `q_proj`, `k_proj`, or `v_proj` A/B pair. The reference uses
+`LlamaModel.permute` on q/k B tensors and leaves v unchanged; the Lisp path
+applies those same head-group row permutations. `make test-gguf-lora-f32` and
 `make test-gguf-lora-f32-nelisp` generate random rank-2 adapters and compare
-all metadata fields and both tensor byte strings to `convert_lora_to_gguf.py`.
-Both targets pass. Other Llama projections, non-Llama adapters, sharded adapter
-weights, F16/BF16/quantized output, and LoRA variants remain unimplemented.
+all metadata fields and all six tensor byte strings to `convert_lora_to_gguf.py`.
+Both targets pass. Other Llama modules, non-Llama adapters, sharded adapter
+weights, F16/BF16/quantized output, and other LoRA variants remain unimplemented.
 
 The b13726 llama2c implementation is
 `src/examples/convert-llama2c-to-ggml/convert-llama2c-to-ggml.cpp`. Its CLI
