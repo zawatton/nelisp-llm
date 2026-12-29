@@ -544,6 +544,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "iq4_nl")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq4-nl-reference floats)))
+    (when (string= name "q8_K")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-q8-k-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -1225,6 +1228,40 @@ Decodes implemented scalar and block GGML types to a float vector."
         (dotimes (j 16)
           (aset result (+ dst 2 j)
                 (logior (aref quantized j) (ash (aref quantized (+ j 16)) 4))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-q8-k-reference (floats)
+  "Encode FLOATS as Q8_K blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 256) 292) 0)))
+    (unless (= (% count 256) 0)
+      (error "Q8_K input length must be a multiple of 256"))
+    (dotimes (block (/ count 256))
+      (let ((src (* block 256)) (dst (* block 292)) (amax 0.0) (maximum 0.0))
+        (dotimes (j 256)
+          (let ((v (aref floats (+ src j))))
+            (when (> (abs v) amax) (setq amax (abs v) maximum v))))
+        (let ((iscale (if (= amax 0.0) 0.0
+                        (nl-llm-ggml--ieee-to-float
+                         (nl-llm-ggml--float-to-f32-bits (/ -127.0 maximum))
+                         8 23 127)))
+              (sum-bytes (make-vector 16 0)))
+          (nl-llm-ggml--write-u32le result dst
+                                    (nl-llm-ggml--float-to-f32-bits
+                                     (if (= iscale 0.0) 0.0 (/ 1.0 iscale))))
+          (dotimes (j 256)
+            (let* ((x (nl-llm-ggml--ieee-to-float
+                       (nl-llm-ggml--float-to-f32-bits
+                        (* iscale (aref floats (+ src j)))) 8 23 127))
+                   (q (if (= iscale 0.0) 0 (min 127 (round x))))
+                   (byte (logand q 255))
+                   (group (/ j 16)))
+              (aset result (+ dst 4 j) byte)
+              (aset sum-bytes group (+ (aref sum-bytes group) q))))
+          (dotimes (group 16)
+            (let ((sum (aref sum-bytes group)) (offset (+ dst 260 (* group 2))))
+              (aset result offset (logand sum 255))
+              (aset result (1+ offset) (logand (ash sum -8) 255)))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)

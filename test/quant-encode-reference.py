@@ -28,6 +28,7 @@ types = (("q4_0", 2, 18), ("q4_1", 3, 20), ("q5_0", 6, 22),
          ("tq1_0", 34, 54),
          ("ptq1_0", 143, 28),
          ("iq4_nl", 20, 18),
+         ("q8_K", 15, 292),
          ("q8_0", 8, 34), ("q8_1", 9, 36))
 with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
     temp = Path(temp)
