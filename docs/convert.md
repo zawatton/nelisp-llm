@@ -12,7 +12,8 @@ repository. The model registration inventory is generated separately in
 * model architecture detection, including nested text and vision configs;
 * ordered hparam lookup and local `config.json` / Mistral `params.json`
   fallback loading;
-* local model part name discovery and safetensors shard indexing;
+* local model part discovery, safetensors shard indexing, stable tensor order,
+  and a callback stream that loads one tensor's bytes at a time;
 * `TextModel.__init__` hparam normalization: `text_config` merge, layer-count
   alias selection, and RoPE parameter mirroring;
 * `TextModel.filter_tensors` and `ModelBase.filter_tensors` name rewriting and
@@ -41,7 +42,7 @@ cases plus 1,024 seeded inputs), and 2,520 architecture-module lookup cases
 prefix cases (63 hand cases plus 1,024 seeded paths). Other sets include 34
 architecture cases, 1,348
 hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
-safetensors index cases.
+safetensors index, order, dtype, shape, and byte-stream cases.
 
 ## Not implemented yet
 

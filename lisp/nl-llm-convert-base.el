@@ -416,7 +416,7 @@ are included because that method only examines names."
 (cl-defstruct (nl-llm-convert-index
                (:constructor nl-llm-convert-index--make))
   "Deferred descriptors and source-name map from one local HF checkpoint."
-  tensors source-names backend)
+  tensors source-names backend order)
 
 (cl-defstruct (nl-llm-convert-tensor-map
                (:constructor nl-llm-convert-tensor-map--make))
@@ -609,7 +609,7 @@ Read only safetensors headers and return deferred tensor descriptors.  When
 MISTRAL-FORMAT is non-nil, do not consult Hugging Face index files.  TENSOR-
 FILTER receives each source name and returns a target name, or nil to skip it.
 This ports the safetensors branch of b13726 `index_local_tensors'."
-  (let* ((parts (nl-llm-convert-model-part-names directory prefix
+    (let* ((parts (nl-llm-convert-model-part-names directory prefix
                                                   ".safetensors"))
          (index-path (expand-file-name
                       (concat prefix ".safetensors.index.json") directory))
@@ -619,7 +619,7 @@ This ports the safetensors branch of b13726 `index_local_tensors'."
          (tensor-index (make-hash-table :test 'equal))
          (tensor-parts (make-hash-table :test 'equal))
          (source-names (make-hash-table :test 'equal))
-         (tensors (make-hash-table :test 'equal))
+         (tensors (make-hash-table :test 'equal)) (order nil)
          (weight-map (make-hash-table :test 'equal)))
     (unless safetensors-p
       (let ((bin-parts (nl-llm-convert-model-part-names
@@ -650,7 +650,7 @@ This ports the safetensors branch of b13726 `index_local_tensors'."
     (dolist (part parts)
       (let* ((path (expand-file-name part directory))
              (opened (nl-llm-gguf-safetensors-open path)))
-        (dolist (name (nl-llm-gguf-safetensors-keys opened))
+        (dolist (name (sort (nl-llm-gguf-safetensors-keys opened) #'string<))
           (when (gethash name tensor-parts)
             (error "%s" (concat "Duplicate tensor " (string 39) (string 39)
                                  name (string 39) (string 39) " found in "
@@ -660,7 +660,9 @@ This ports the safetensors branch of b13726 `index_local_tensors'."
           (let ((target (if tensor-filter (funcall tensor-filter name) name)))
             (puthash name target source-names)
             (when target
-              (puthash target (list :file path
+              (unless (gethash target tensors)
+                (push target order))
+              (puthash target (list :file opened :source-name name
                                     :descriptor (nl-llm-gguf-safetensors-tensor
                                                  opened name))
                        tensors))))))
@@ -688,7 +690,21 @@ This ports the safetensors branch of b13726 `index_local_tensors'."
                    (nl-llm-convert--python-string-list extra))))))
     (nl-llm-convert-index--make :tensors tensors
                                 :source-names source-names
-                                :backend 'safetensors)))
+                                :backend 'safetensors
+                                :order (nreverse order))))
+
+(defun nl-llm-convert-index-map-tensors (index callback)
+  "Call CALLBACK for each tensor in INDEX, in b13726 source insertion order.
+The callback receives target name, descriptor, and raw bytes for only one
+tensor at a time.  Return INDEX when all tensors have been consumed."
+  (dolist (name (nl-llm-convert-index-order index))
+    (let* ((entry (gethash name (nl-llm-convert-index-tensors index)))
+           (descriptor (plist-get entry :descriptor))
+           (file (plist-get entry :file))
+           (source-name (plist-get entry :source-name))
+           (bytes (nl-llm-gguf-safetensors-string file source-name)))
+      (funcall callback name descriptor bytes)))
+  index)
 
 (defun nl-llm-convert-get-model-architecture (hparams model-type)
   "Return the b13726 model architecture in HPARAMS for MODEL-TYPE.

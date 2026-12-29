@@ -56,13 +56,26 @@ def reference_index_method(source: Path):
 def write_safetensors(path: Path, tensor_names: list[str]) -> None:
     header = {}
     offset = 0
+    payload = bytearray()
+    dtypes = [("U8", 1), ("I8", 1), ("BOOL", 1), ("F8_E4M3", 1),
+              ("F16", 2), ("BF16", 2), ("I16", 2), ("F32", 4),
+              ("I32", 4), ("F64", 8), ("I64", 8)]
+    shapes = [[], [1], [2], [1, 2], [2, 2], [1, 2, 1]]
     for name in tensor_names:
-        header[name] = {"dtype": "U8", "shape": [1],
-                        "data_offsets": [offset, offset + 1]}
-        offset += 1
+        key = sum((index + 1) * ord(char) for index, char in enumerate(name))
+        dtype, width = dtypes[key % len(dtypes)]
+        shape = shapes[(key // len(dtypes)) % len(shapes)]
+        elements = 1
+        for dimension in shape:
+            elements *= dimension
+        size = elements * width
+        header[name] = {"dtype": dtype, "shape": shape,
+                        "data_offsets": [offset, offset + size]}
+        payload.extend((key + index) % 256 for index in range(size))
+        offset += size
     encoded = json.dumps(header, separators=(",", ":")).encode("utf-8")
     encoded += b" " * ((8 - len(encoded) % 8) % 8)
-    path.write_bytes(struct.pack("<Q", len(encoded)) + encoded + bytes(offset))
+    path.write_bytes(struct.pack("<Q", len(encoded)) + encoded + payload)
 
 
 def fixed_cases():
@@ -152,6 +165,14 @@ def main() -> None:
         try:
             tensors = index(self, prefix)
             case["tensor_names"] = sorted(tensors)
+            case["tensor_order"] = list(tensors)
+            case["tensor_data"] = [
+                {"name": tensor_name,
+                 "dtype": tensors[tensor_name]().dtype,
+                 "shape": list(tensors[tensor_name]().shape),
+                 "bytes_hex": tensors[tensor_name]().mmap_bytes().tobytes().hex()}
+                for tensor_name in tensors
+            ]
             case["source_names"] = sorted(self._source_tensor_names.items())
         except Exception as exc:
             case["error"] = str(exc)
