@@ -241,22 +241,41 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
      ((member type '("boolean" "null" "number"))
       (nl-llm-schema--add-primitive
        rules type (if (equal name "root") "root" type)))
-     ((equal type "array")
+     ((or (equal type "array")
+          (and (null type)
+               (or (nl-llm-schema--get schema "items")
+                   (nl-llm-schema--get schema "prefixItems"))))
       (let* ((items (nl-llm-schema--get schema "items"))
              (prefix (nl-llm-schema--get schema "prefixItems"))
+             (tuple (and (listp prefix) (consp prefix)
+                         (consp (car-safe prefix)) prefix))
              (item (or items prefix))
              (item-name (nl-llm-schema--get item "type"))
              (minimum (or (nl-llm-schema--get schema "minItems") 0))
              (maximum (nl-llm-schema--get schema "maxItems")))
-        (unless (member item-name '("string" "boolean" "number" "integer" "null"))
-          (error "Unsupported array item schema"))
-        (nl-llm-schema--visit item item-name rules)
-        (nl-llm-schema--add-rule
-         rules name
-         (concat "\"[\" space "
-                 (nl-llm-schema--repetition
-                  item-name minimum maximum "\",\" space")
-                 " space \"]\""))))
+        (if tuple
+            (let ((parts nil) (index 0))
+              (dolist (tuple-item tuple)
+                (let ((tuple-name (nl-llm-schema--get tuple-item "type")))
+                  (unless (member tuple-name
+                                  '("string" "boolean" "number" "integer" "null"))
+                    (error "Unsupported tuple item schema"))
+                  (nl-llm-schema--visit tuple-item tuple-name rules)
+                  (push (if (= index 0) tuple-name
+                          (concat "\",\" space " tuple-name)) parts)
+                  (setq index (1+ index))))
+              (nl-llm-schema--add-rule
+               rules name (concat "\"[\" space " (mapconcat #'identity (nreverse parts) " ")
+                                   " space \"]\"")))
+          (unless (member item-name '("string" "boolean" "number" "integer" "null"))
+            (error "Unsupported array item schema"))
+          (nl-llm-schema--visit item item-name rules)
+          (nl-llm-schema--add-rule
+           rules name
+           (concat "\"[\" space "
+                   (nl-llm-schema--repetition
+                    item-name minimum maximum "\",\" space")
+                   " space \"]\"")))))
      ((equal type "string")
       (let ((minimum (or (nl-llm-schema--get schema "minLength") 0))
             (maximum (nl-llm-schema--get schema "maxLength")))
