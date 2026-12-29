@@ -800,12 +800,11 @@ continue to use the shipped b13726 library as their reference.
 
 ### IQ2_XS encoder status
 
-The weighted IQ2_XS encoder is present and its shared-raw-f32 comparisons are
-wired into both quant test targets. The b13726 reference adapter uses type ID
-17 and 74 bytes per 256-value block. All-zero and uniform-positive rows with
-unit weights pass on Emacs and NeLisp through the dedicated edge tests. The
-varied test still fails under Emacs at seed 7851, one block, byte 4
-(`got=7`, `want=0`). The prior neighbor search could return nil for some
-queries because its loop left `best-g` inside the candidate loop; that control
-flow defect is fixed. The remaining mismatch is in this block and still needs
-the first-intermediate trace before a parity claim.
+The weighted IQ2_XS encoder is present and its shared-raw-f32 comparison
+passes 24 cases on both runtimes. The b13726 reference adapter uses type ID 17
+and 74 bytes per 256-value block. The seed 7851 mismatch came from scoring the
+candidate inside the 8-lane subgroup loop: Lisp evaluated the partial
+16-value group after subgroup 0, then evaluated it again after subgroup 1.
+b13726 completes both subgroups before scoring. The loop boundary now matches
+that order. The neighbor selector also returns its chosen grid index after
+the complete candidate search.

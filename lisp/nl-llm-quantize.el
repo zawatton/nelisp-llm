@@ -5521,7 +5521,7 @@ CODE/PACKED are the requested and candidate 2-bit grids."
                                            code xval waux (* sub 8) this-scale)))
                               (dotimes (j 8)
                                 (aset candidate (+ (* sub 8) j)
-                                      (logand 3 (ash (aref grid best-g) (- (* j 2))))))))))
+                                      (logand 3 (ash (aref grid best-g) (- (* j 2)))))))))))
                     (unless (and (> is -9)
                                  (equal candidate prev-levels)
                                  (equal candidate-grid prev-grid))
@@ -5585,7 +5585,7 @@ CODE/PACKED are the requested and candidate 2-bit grids."
             (dotimes (i 32)
               (let ((word (aref qwords i)) (offset (+ dst 2 (* i 2))))
                 (aset result offset (logand word 255))
-                (aset result (1+ offset) (ash word -8))))))))))))
+                (aset result (1+ offset) (ash word -8)))))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--iq1-s-grid-code (grid start)
