@@ -15,6 +15,8 @@ repository. The model registration inventory is generated separately in
 * local model part name discovery and safetensors shard indexing;
 * `TextModel.__init__` hparam normalization: `text_config` merge, layer-count
   alias selection, and RoPE parameter mirroring;
+* `TextModel.filter_tensors` and `ModelBase.filter_tensors` name rewriting and
+  multimodal tensor exclusions;
 * b13726 tensor name mapping data and architecture/block lookup;
 * automatic output file type selection and tensor output type selection,
   including Q8_0 row-shape fallback;
@@ -28,7 +30,8 @@ reference implementation. `make test-convert` runs the Emacs Lisp comparisons.
 sets include 3,936 automatic file type cases, 596 `prepare_tensors` dtype
 cases, 1,095 split-size cases (71 hand cases plus 1,024 seeded inputs), 1,738
 tensor-name lookups across 255 maps, 1,052 `TextModel` hparam cases (28 hand
-cases plus 1,024 seeded inputs), 34 architecture cases, 1,348
+cases plus 1,024 seeded inputs), and 4,192 tensor-filter cases (96 hand cases
+plus 4,096 seeded inputs). Other sets include 34 architecture cases, 1,348
 hparam lookup cases, 400 hparam loading cases, 448 shard name cases, and 396
 safetensors index cases.
 

@@ -219,6 +219,29 @@ Return a plist containing :hparams, :block-count, and :rope-parameters."
     (list :hparams normalized :block-count block-count
           :rope-parameters rope-parameters))))
 
+(defun nl-llm-convert-filter-text-tensor-name (name)
+  "Apply b13726 ModelBase and TextModel tensor-name filtering to NAME.
+Return the rewritten name, or nil when the tensor is multimodal and skipped."
+  (let ((check-name (if (string-prefix-p "model." name)
+                        (substring name (length "model.")) name)))
+    (if (or (cl-some (lambda (prefix) (string-prefix-p prefix check-name))
+                     '("mlp" "vit." "vpm." "siglip2." "conformer."
+                       "connector." "merger." "resampler." "sound_encoder."
+                       "sound_projection." "speech_embeddings."))
+            (cl-some (lambda (substring) (string-match-p (regexp-quote substring) check-name))
+                     '("visual." "vision." "audio." "talker." "vision_"
+                       "audio_" "token2wav." "code2wav." "projector."
+                       "pre_mm_projector_norm" "image_newline" "view_seperator"
+                       "patch_embed" "patch_embedding" "patch_merger."
+                       "patch_merge_mlp.")))
+        nil
+      (let ((rewritten
+             (if (string-suffix-p "e_score_correction_bias" name)
+                 (replace-regexp-in-string "e_score_correction_bias"
+                                           "e_score_correction.bias" name t t)
+               name)))
+        (replace-regexp-in-string "language_model\\." "" rewritten t t)))))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 
