@@ -18,7 +18,7 @@
 (let ((root (getenv "GGUF_HF_CASE_DIR")))
   (dolist (family '("llama" "llama-derived-rope-dim" "llama-experts" "llama-experts-softmax" "llama-experts-sqrtsoftplus" "llama-no-rope" "llama-no-rope-index" "llama-no-rope-mask" "llama-bidirectional" "llama-yarn" "llama-yarn-nested"
                    "llama-linear" "llama-longrope" "llama-norms"
-                   "llama-special-flags" "llama-special-ids"
+                   "llama-special-flags" "llama-special-flags-nonbool" "llama-special-ids"
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"
                    "llama-prefix-space-true" "llama-prefix-space-false"
                    "llama-rope-aliases"

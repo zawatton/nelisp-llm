@@ -233,6 +233,19 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-special-flags.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+special_flags_nonbool = ROOT / "llama-special-flags-nonbool"
+special_flags_nonbool.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "special_tokens_map.json", "config.json"):
+    (special_flags_nonbool / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+nonbool_config = json.loads((ROOT / "llama" / "tokenizer_config.json").read_text())
+nonbool_config.update({"add_bos_token": [], "add_eos_token": {},
+                       "clean_up_tokenization_spaces": [], "add_sep_token": 0})
+(special_flags_nonbool / "tokenizer_config.json").write_text(json.dumps(nonbool_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(special_flags_nonbool), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-special-flags-nonbool.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 for label, value in (("true", True), ("false", False)):
     prefix_space = ROOT / f"llama-prefix-space-{label}"
     prefix_space.mkdir(exist_ok=True)
@@ -481,4 +494,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated thirty-six reference metadata cases and seven reference verdicts")
+print("generated thirty-seven reference metadata cases and seven reference verdicts")

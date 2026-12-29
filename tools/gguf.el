@@ -1165,7 +1165,7 @@ config families with a SentencePiece tokenizer.model."
                     ("add_eos_token" . "tokenizer.ggml.add_eos_token")
                     ("add_sep_token" . "tokenizer.ggml.add_sep_token")))
       (let ((value (gethash (car item) tokenizer-config :missing)))
-        (when (or (eq value t) (null value) (eq value :false))
+        (when (or (eq value t) (eq value :false))
           (unless (eq value :missing)
             (setq records (nl-llm-gguf-cli--hf-add records (cdr item) 7
                                                    (if (eq value :false) nil value)))))))
@@ -1179,7 +1179,7 @@ config families with a SentencePiece tokenizer.model."
     (when (equal family "gemma3")
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
     (let ((value (gethash "clean_up_tokenization_spaces" tokenizer-config :missing)))
-      (when (or (eq value t) (null value) (eq value :false))
+      (when (or (eq value t) (eq value :false))
         (unless (eq value :missing)
           (setq records
                 (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.clean_spaces" 7
