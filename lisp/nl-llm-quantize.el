@@ -1544,6 +1544,69 @@ vectors."
         (list :values values :activations normalized-activations
               :statistics (copy-sequence statistics))))))
 
+(defun nl-llm-quantize-imatrix-merge-entry (current loaded legacy chunk-size)
+  "Merge loaded imatrix entry LOADED into CURRENT like b13726 imatrix.cpp.
+LEGACY selects legacy sum scaling by CHUNK-SIZE. Return the merged stats
+plist with :values, :counts, and :activations vectors."
+  (let* ((loaded-sums (plist-get loaded :sums))
+         (loaded-counts (plist-get loaded :counts))
+         (loaded-activations (plist-get loaded :activations))
+         (values (or (plist-get current :values) []))
+         (counts (or (plist-get current :counts) []))
+         (activations (or (plist-get current :activations) []))
+         (nval (length loaded-sums))
+         (ncounts (length loaded-counts)))
+    (when legacy
+      (unless (> ncounts 0) (error "Legacy imatrix entry has no count"))
+      (when (= (length values) 0)
+        (setq values (make-vector nval 0.0)
+              counts (vector 0)))
+      (unless (= (length values) nval)
+        (error "Mismatched legacy imatrix sums size"))
+      (dotimes (i nval)
+        (aset values i
+              (nl-llm-ggml--round-f32
+               (+ (aref values i)
+                  (nl-llm-ggml--round-f32
+                   (* (aref loaded-sums i) chunk-size))))))
+      (dotimes (i (length counts))
+        (aset counts i (+ (aref counts i)
+                          (* (aref loaded-counts 0) chunk-size))))
+      (setq activations []))
+    (unless legacy
+      (let ((first-contribution (= (length values) 0)))
+        (if first-contribution
+            (setq values (make-vector nval 0.0))
+          (unless (= (length values) nval)
+            (error "Mismatched imatrix sums size")))
+        (cond
+         ((= (length counts) 0)
+          (setq counts (make-vector ncounts 0)))
+         ((and (= (length counts) 1) (> ncounts 1))
+          (setq counts (make-vector ncounts (aref counts 0))))
+         ((/= (length counts) ncounts)
+          (error "Mismatched imatrix counts size")))
+        (dotimes (i nval)
+          (aset values i
+                (nl-llm-ggml--round-f32 (+ (aref values i) (aref loaded-sums i)))))
+        (dotimes (i ncounts)
+          (aset counts i (+ (aref counts i) (aref loaded-counts i))))
+        (if (and (> (length loaded-activations) 0)
+                 (or first-contribution (> (length activations) 0)))
+            (progn
+              (unless (= (length loaded-activations) nval)
+                (error "Mismatched imatrix activations size"))
+              (if (= (length activations) 0)
+                  (setq activations (make-vector nval 0.0))
+                (unless (= (length activations) nval)
+                  (error "Mismatched imatrix activations size")))
+              (dotimes (i nval)
+                (aset activations i
+                      (nl-llm-ggml--round-f32
+                       (+ (aref activations i) (aref loaded-activations i))))))
+          (setq activations []))))
+    (list :values values :counts counts :activations activations)))
+
 (defun nl-llm-ggml-decode-to-f32-string (type string n)
   "Return N decoded TYPE values as a little-endian f32 unibyte STRING."
   (let ((name (nl-llm-ggml--type-name type)))

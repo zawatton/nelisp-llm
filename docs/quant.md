@@ -64,7 +64,9 @@ that adapter.
   `common_imatrix_load` for three generated files (no tail, chunk only, and
   chunk plus dataset); all four entries match on Emacs and NeLisp. The legacy
   `llama-quantize` sum normalization also matches exact f32 bits, including
-  positive and zero call-count behavior.
+  positive and zero call-count behavior. The legacy `imatrix.cpp` merge branch
+  also matches exact f32 bits across overlapping and disjoint entries, with
+  its chunk-size scaling.
 - Tensor compatibility fallbacks from b13726 `fallback_type_for` and
   `compatible_type_for` are ported in `tools/quantize.el`. The differential
   test extracts those exact C++ functions from the pinned source, links them
