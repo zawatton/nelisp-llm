@@ -47,23 +47,35 @@ void value_rules(common_chat_peg_builder & p) {
 int main() {
     auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         value_rules(p);
+        auto start = p.rule("start", p.optional(p.token("<|turn>") + p.literal("model\n")));
+        auto channel_start = p.token("<|channel>");
+        auto channel_end = p.token("<channel|>");
+        auto think_start = channel_start + p.literal("thought");
         auto tool_start = p.token("<|tool_call>");
+        auto think_end = channel_end | p.peek(tool_start);
+        p.rule("thought", think_start + p.space() +
+               p.reasoning(p.until(channel_end | tool_start)) + think_end);
+        auto consume_empty_channels = p.gbnf(
+            p.zero_or_more(channel_start + p.negate(p.literal("thought"))), "");
+        auto thought = (p.peek(channel_start) + consume_empty_channels + p.ref("thought")) |
+                       p.negate(channel_start);
         auto make_tool = [&](const std::string & name) {
             return p.tool(p.tool_open(p.tool_name(p.literal(name)) + p.peek(p.literal("{"))) +
-                          p.tool_args(p.ref("gemma4-dict")) + p.tool_close(p.token("<tool_call|>")));
+                          p.tool_args(p.ref("gemma4-dict")));
         };
         auto tool = p.choice({ make_tool("get_time"), make_tool("get_weather"),
                                make_tool("empty_args"), make_tool("special_function"),
                                make_tool("amount"), make_tool("toggle"),
                                make_tool("set_nullable"), make_tool("todo_list"),
                                make_tool("set_config"), make_tool("shape") });
-        auto call = tool_start + p.literal("call:") + tool;
-        auto calls = call + p.zero_or_more(call);
-        auto thought = p.optional(p.literal("<|channel>thought") +
-            p.space() + p.reasoning(p.until_one_of({"<channel|>", "<|tool_call>"})) +
-            p.optional(p.literal("<channel|>")));
-        auto content = p.optional(p.content(p.until("<|tool_call>")));
-        return thought + content + p.optional(calls) + p.end();
+        auto tool_call_rest = p.literal("call:") + tool + p.token("<tool_call|>");
+        auto tool_call = p.rule("tool-call", tool_start + tool_call_rest);
+        auto tool_calls = p.trigger_rule("tool-calls", tool_start,
+                                         tool_call_rest + p.zero_or_more(tool_call));
+        auto scan_to_toolcall = p.rule("scan-to-toolcall", p.until(tool_start));
+        auto content = p.rule("content", p.content(p.until(channel_start | channel_end | tool_start)));
+        auto message = p.rule("message", thought + content);
+        return start + p.zero_or_more(message) + scan_to_toolcall + p.optional(tool_calls) + p.end();
     });
     std::vector<std::string> inputs = {
         "<|channel>thoughtThinking<channel|>answer",
@@ -95,6 +107,10 @@ int main() {
         "<|tool_call>call:shape{edits:[{newText:<|\"|>b<|\"|>,oldText:<|\"|>a<|\"|>}],path:<|\"|>f.c<|\"|>}<tool_call|>",
         "<|tool_call>call:shape{count:3,edits:[],headers:{<|\"|>accept:lang<|\"|>:<|\"|>en<|\"|>,'content-type':<|\"|>text<|\"|>},mode:<|\"|>fast<|\"|>,options:{b:1,a:[true]},path:<|\"|>f<|\"|>}<tool_call|>",
         "<|tool_call>call:shape{edits:[],headers:{\"content-type\":<|\"|>text<|\"|>},path:<|\"|>f<|\"|>}<tool_call|>",
+        "<|channel>thought\n<channel|>Hello, world!\nWhat's up?<channel|>",
+        "<|channel>thought\n<channel|>Hello, world!\nWhat's up?<|channel>thought\n<channel|>",
+        "<|channel>thought\n<channel|>Hello, world!\nWhat's up?<|channel>thought\n<channel|><channel|>",
+        "<|channel><|channel>thought\n<channel|>Hello, world!\nWhat's up?",
     };
     const uint32_t seeds[] = { 0x00000539, 0x000007e9, 0x5eed1234, 0xc0ffee11 };
     std::cerr << "Gemma 4 random seeds: 1337,2025,1592594996,3237998097\n";

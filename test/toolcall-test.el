@@ -1705,7 +1705,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Gemma 4 b13726 dictionary and random fixture (%d cases)" count)
-       (and (= count 1029) (= mismatches 0)))
+       (and (= count 1033) (= mismatches 0)))
       (let* ((bad-input
               "<|tool_call>call:shape{edits:[],path:<|\"|>f.c<|\"|>,other:true}<tool_call|>")
              (bad (nl-llm-toolcall-parse gemma bad-input nil)))
