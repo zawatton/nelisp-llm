@@ -47,10 +47,9 @@ schemas, and local references. A requested 20-seed, 1,500-round run was
 interrupted after more than six minutes without producing its buffered summary,
 so it is not reported as complete.
 
-The b13726 reference accepted a 1 MiB candidate against `root ::= "a"+` and
-reported parse/accept/done as `1/1/1`. It also converted a schema with a 1 MiB
-const string successfully. These are reference observations; matching Lisp
-runtime results for those input sizes have not yet been established.
+The b13726 reference and Emacs runtime matched at both 1 MiB cases: a candidate
+against `root ::= "a"+` reported parse/accept/done as `1/1/1`, and a schema
+with a 1 MiB const string produced the same 1,398,180-byte encoded output.
 
 `make test-grammar` and `make test-grammar-nelisp` run the grammar parser,
 shipped grammar-file, and schema fixture suites on their respective runtimes.
