@@ -394,7 +394,8 @@ def reference_custom_validators():
             validator = ("truthy-auto" if "is_autoy(value)" in block
                          else "truthy-boolean")
         elif "json::parse(value)" in block:
-            validator = "json"
+            validator = ("json-schema-object" if "json_schema_to_grammar" in block
+                         else "json")
         elif ("json::parse(schema)" in block
               and re.search(r"std::ifstream\s+\w+\s*\(\s*value\b", block)):
             validator = "json-file"
@@ -1368,6 +1369,14 @@ def main():
               (json-parse-string value)
             (json-read-from-string value))
         (error (user-error "Invalid JSON for %s: %s" label value))))
+    (when (equal validator "json-schema-object")
+      (unless (string-match-p "\\\\`[ \t\r\n]*{" value)
+        (user-error "Invalid JSON schema for %s: %s" label value))
+      (condition-case nil
+          (if (fboundp 'json-parse-string)
+              (json-parse-string value)
+            (json-read-from-string value))
+        (error (user-error "Invalid JSON schema for %s: %s" label value))))
     (when (equal validator "removed")
       (user-error "Option has been removed: %s" label))
     (when (and (equal validator "strict-double-list")

@@ -35,10 +35,11 @@ override or primary spelling as a fallback.
 and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
 1,000 seeded calls to the reference using the three help aliases and compares
 every output byte. Seed: `104729`. `test/random-cli-options.py` samples varied
-aliases and values against a selected reference tool. Seed `104743` ran 1,000
-`llama-cli` cases on Emacs and NeLisp with zero acceptance differences. Seed
-`104729` ran 100 cases for each of the seven tools on Emacs; non-CLI tools
-still differ where their tool-specific parser semantics diverge from
+aliases and values against a selected reference tool. Ten fresh seeds
+(`104729`, `8675309`, `3`, `29`, `101`, `2027`, `65537`, `11`, `131`, `9091`)
+ran 1,000 `llama-cli` cases each on Emacs and NeLisp with zero acceptance
+differences. Seed `104729` ran 100 cases for each of the seven tools on Emacs;
+non-CLI tools still differ where their tool-specific parser semantics diverge from
 `common_params_parse_ex`. The harness compares acceptance only; it does not yet
 compare diagnostic text or resulting parameter plists. Use `--program`,
 `--seed`, and `--cases` to select a tool and corpus.
