@@ -1,0 +1,83 @@
+{
+  "cases": [
+    {
+      "case": "without-system",
+      "request": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ]
+      },
+      "status": 200,
+      "body": {
+        "input_tokens": 11
+      }
+    },
+    {
+      "case": "system-string",
+      "request": {
+        "system": "You are a helpful assistant.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ]
+      },
+      "status": 200,
+      "body": {
+        "input_tokens": 23
+      }
+    },
+    {
+      "case": "system-blocks",
+      "request": {
+        "system": [
+          {
+            "type": "text",
+            "text": "Be concise."
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "base64",
+              "data": ""
+            }
+          },
+          {
+            "type": "text",
+            "text": " Use plain words."
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ]
+      },
+      "status": 200,
+      "body": {
+        "input_tokens": 23
+      }
+    },
+    {
+      "case": "billing-header",
+      "request": {
+        "system": "x-anthropic-billing-header: cc_version=2; cch=abcde;Prompt.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ]
+      },
+      "status": 200,
+      "body": {
+        "input_tokens": 29
+      }
+    }
+  ]
+}

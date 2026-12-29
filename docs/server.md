@@ -51,6 +51,11 @@ data with the reference's per-item format field.
 conversation template and token count. `/infill` returns the exact b13726
 unsupported-model error
 when the backend exposes no infill hook; FIM-capable generation is not wired yet. Request data is passed to the backend as a plist.
+Anthropic `system` prompts now convert to a leading system message for
+`/v1/messages`, its SSE variant, and `count_tokens`. Text blocks concatenate,
+non-text blocks are skipped, and the b13726 `cch` billing header is normalized.
+Four input shapes are captured from the b13726 reference in
+`server-anthropic-count-tokens.json` and replayed on both runtimes.
 `/v1/responses` now matches the missing, null, and numeric `input` validation
 errors, and the reference error for arrays with unrecognized items; valid
 response generation remains scaffolding. Recognized input messages are rendered
