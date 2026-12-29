@@ -102,6 +102,10 @@ fixture covers seed, stop, top-k, top-p, min-p, n_probs, and ignore_eos options.
 fixture covers seed, stop, top-k, top-p, min-p, n_probs, and ignore_eos options.
 The backend timing contract supplies the values for requests that generate
 tokens; no tolerance is used in this fixture comparison.
+`--api-key` accepts the reference's CSV key list syntax, including quoted
+commas and doubled quotes. A fixture captured from b13726 verifies first and
+later keys through Bearer and `X-Api-Key`, plus invalid and missing keys;
+`nl-llm-server-api-key-list-csv-parser` covers the parser's quote edge cases.
 OpenAI completion routes now produce the requested `n` choices through the
 backend and validate its 1..slot-count range; two tests cover choices, usage,
 and reference type/range errors captured by

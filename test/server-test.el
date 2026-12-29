@@ -630,7 +630,8 @@
          (fixture (json-parse-string (with-temp-buffer
                                        (insert-file-contents fixture-path)
                                        (buffer-string))
-                                     :object-type 'plist :array-type 'list))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object nil :false-object nil))
          (nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-api-key "fixture-key"))
     (dolist (case (plist-get fixture :cases))
@@ -644,6 +645,36 @@
         (should (= (car route) (plist-get case :status)))
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
+
+(ert-deftest nl-llm-server-reference-api-key-list-fixtures ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-api-key-list.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object nil :false-object nil))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "first,second"))
+    (dolist (case (plist-get fixture :cases))
+      (let* ((fixture-headers (plist-get case :headers))
+             (headers (cl-loop for tail on fixture-headers by #'cddr
+                               collect (cons (downcase (substring (symbol-name (car tail)) 1))
+                                             (cadr tail))))
+             (route (nl-llm-server--route "GET" "/props" nil headers))
+             (expected-error (plist-get case :error)))
+        (should (= (car route) (plist-get case :status)))
+        (when expected-error
+          (should (equal (nl-llm-server-test--canonical-json
+                          (plist-get (cadr route) :error))
+                         (nl-llm-server-test--canonical-json expected-error))))))))
+
+(ert-deftest nl-llm-server-api-key-list-csv-parser ()
+  (should (equal (nl-llm-server--parse-api-key-list
+                  "alpha,\"key,with,commas\",\"say \"\"hi\"\"\",mid\"dle")
+                 '("alpha" "key,with,commas" "say \"hi\"" "mid\"dle")))
+  (should (equal (nl-llm-server--parse-api-key-list "a,,b,")
+                 '("a" "" "b" ""))))
 
 (ert-deftest nl-llm-server-reference-api-prefix-fixtures ()
   (let* ((fixture-path (expand-file-name "fixtures/server-prefix.json"

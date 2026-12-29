@@ -1,0 +1,42 @@
+{
+  "cases": [
+    {
+      "case": "bearer-first",
+      "headers": {
+        "Authorization": "Bearer first"
+      },
+      "status": 200,
+      "error": null
+    },
+    {
+      "case": "x-api-key-second",
+      "headers": {
+        "X-Api-Key": "second"
+      },
+      "status": 200,
+      "error": null
+    },
+    {
+      "case": "invalid",
+      "headers": {
+        "Authorization": "Bearer wrong"
+      },
+      "status": 401,
+      "error": {
+        "message": "Invalid API Key",
+        "type": "authentication_error",
+        "code": 401
+      }
+    },
+    {
+      "case": "missing",
+      "headers": {},
+      "status": 401,
+      "error": {
+        "message": "Invalid API Key",
+        "type": "authentication_error",
+        "code": 401
+      }
+    }
+  ]
+}
