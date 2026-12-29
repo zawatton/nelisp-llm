@@ -176,9 +176,18 @@
                    ((equal model "rwkv") (nl-llm-vocab--build-rwkv-trie pieces)))
        :byte-encode byte-encode :byte-symbols byte-symbols :symbol-bytes symbol-bytes
        :add-bos (nl-llm-vocab--bool-default getter "add_bos"
-                                               (member model '("llama" "bert")))
-       :add-eos (nl-llm-vocab--bool getter "add_eos")
-       :add-sep (or (nl-llm-vocab--bool getter "add_sep") (equal model "bert"))
+                                               (or (member model '("llama" "bert"))
+                                                   (member pre '("llama3" "llama-v3" "llama-bpe"
+                                                                 "falcon3" "falcon-h1" "midm-2.0"
+                                                                 "jina-v5-nano" "lfm2" "tekken"
+                                                                 "pixtral" "tekken-num3" "chameleon"
+                                                                 "nemotron-3.5-embed"))))
+       :add-eos (nl-llm-vocab--bool-default getter "add_eos"
+                                               (equal model "t5"))
+       :add-sep (nl-llm-vocab--bool-default
+                 getter "add_sep"
+                 (or (equal model "bert")
+                     (member pre '("jina-v1-en" "jina-v2-code" "roberta-bpe"))))
        :nfc (nl-llm-vocab--bool getter "normalizer.nfc")
        :lowercase (nl-llm-vocab--bool-default getter "normalizer.lowercase"
                                                 (equal model "bert"))

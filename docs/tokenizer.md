@@ -42,11 +42,11 @@ mismatch is a failure; tests do not relax their comparisons.
 
 The SPM score-queue path is implemented and is exercised against 1,063 inputs
 from `llama-tokenize` using `ggml-vocab-llama-spm.gguf`; all ID vectors match.
-Five reference-generated special-token cases also verify default BOS and SEP
+Eight reference-generated special-token cases also verify default BOS and SEP
 handling and the SPM EOG default.
 
 On this cloud environment, encoding 100 KB of repeated ASCII text with the
-GPT-2 vocabulary took 0.851 seconds in GNU Emacs 31.1 and 2.113 seconds in
+GPT-2 vocabulary took 0.944 seconds in GNU Emacs 31.1 and 1.587 seconds in
 NeLisp.  These are single-run measurements, not a benchmark distribution.
 All-model `.inp`/`.out` parity has not been established.  Do not treat this
 implementation as feature-complete for the llama.cpp goal.
@@ -58,7 +58,7 @@ implementation as feature-complete for the llama.cpp goal.
 the b13726 `llama-tokenize` executable; the GPT-2 generator prints the random
 seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
-setup.  All checked-in tokenizer fixtures total 216,108 bytes, below the
+setup.  All checked-in tokenizer fixtures total 216,484 bytes, below the
 300 KB task limit.
 
 ## NeLisp notes
