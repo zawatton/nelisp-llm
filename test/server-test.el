@@ -79,6 +79,15 @@
   (let ((request (nl-llm-http-parse "POST /health HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\n\r\n")))
     (should (equal (nth 4 request) "ok"))))
 
+(ert-deftest nl-llm-server-http-chunked-trailers ()
+  (let* ((buffer (concat "POST /tokenize HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+                         "2\r\n{}\r\n0\r\nX-Probe: yes\r\n\r\n"
+                         "GET /health HTTP/1.1\r\nHost: local\r\n\r\n"))
+         (request (nl-llm-http-parse buffer)))
+    (should (equal (nth 4 request) "{}"))
+    (should (equal (substring buffer (nth 5 request))
+                   "GET /health HTTP/1.1\r\nHost: local\r\n\r\n"))))
+
 (ert-deftest nl-llm-server-http-keep-alive-requests ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-api-key nil)

@@ -60,9 +60,15 @@ or signal `nl-llm-http-error' for malformed or oversized requests."
                          (car (split-string (substring buffer cursor line-end) ";")) 16))
                  (data-start (match-end 0)))
             (if (= count 0)
-                (let ((trail-end (string-match "\r?\n" buffer data-start)))
-                  (when trail-end
-                    (setq done (cons (apply #'concat (nreverse chunks)) (match-end 0)))))
+                (let* ((empty-start (string-match "\r?\n" buffer data-start))
+                       (empty-end (and empty-start (match-end 0)))
+                       (trailers-start (string-match "\r?\n\r?\n" buffer data-start))
+                       (trailers-end (and trailers-start (match-end 0))))
+                  (when (or (and empty-start (= empty-start data-start)) trailers-end)
+                    (setq done
+                          (cons (apply #'concat (nreverse chunks))
+                                (if (and empty-start (= empty-start data-start))
+                                    empty-end trailers-end)))))
               (when (> (+ total count) nl-llm-http-body-limit)
                 (signal 'nl-llm-http-error '("body too large")))
               (when (<= (+ data-start count 2) (length buffer))

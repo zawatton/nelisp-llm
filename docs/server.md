@@ -36,6 +36,11 @@ conversation template and token count. `/infill` returns the exact b13726
 unsupported-model error
 when the backend exposes no infill hook; FIM-capable generation is not wired yet. Request data is passed to the backend as a plist.
 
+The chunked request decoder consumes both an empty trailer section and named
+trailers, then leaves any following keep-alive request at the correct byte
+offset. A b13726 HTTP probe with `X-Probe: yes` returned HTTP 200; parser tests
+check a trailer followed by a second request on both runtimes.
+
 The HTTP keep-alive test sends two sequential requests over one TCP connection;
 both Emacs and NeLisp return two responses (about 1 ms and 14 ms in the latest
 run). Pipelined request bytes are also consumed in order by the parser loop.
