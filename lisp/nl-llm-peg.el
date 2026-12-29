@@ -148,6 +148,7 @@ Define it with `nl-llm-peg-define-rule'."
              (setq words (nreverse next))))
          (delete-dups words)))
       ((or 'tag 'atomic) (nl-llm-peg--literal-language (if (eq kind 'tag) (cdr args) args)))
+      ('schema (nl-llm-peg--literal-language (car args)))
       ('rule-ref (and (cdr args) (nl-llm-peg--literal-language (cdr args))))
       (_ nil))))
 

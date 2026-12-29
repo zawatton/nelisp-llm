@@ -259,6 +259,14 @@
                          (nl-llm-peg-literal "y"))
                         nil)
                (error t)))))
+    (nl-llm-toolcall-test-check "PEG schema wrapper preserves trigger start"
+      (let* ((start (nl-llm-peg-schema (nl-llm-peg-literal "<wrapped>")
+                                       "wrapped-start" '(:const "<wrapped>")))
+             (rule (nl-llm-peg-trigger-rule-start
+                    "wrapped-call" start (nl-llm-peg-literal "payload"))))
+        (and (equal (nl-llm-peg-trigger-words rule) '("<wrapped>"))
+             (eq 'success (plist-get (nl-llm-peg-parse rule "<wrapped>payload")
+                                     :status)))))
     (nl-llm-toolcall-test-check "PEG duplicate trigger starts match b13726 rejection"
       (condition-case error-data
           (let ((first (nl-llm-peg-trigger-rule-start
