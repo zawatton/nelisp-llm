@@ -2139,6 +2139,24 @@ When CALLER is non-nil, bind it as the macro's caller function."
                          (if (nl-llm-jinja--truthy-p left) left
                            (nl-llm-jinja--eval (nth 3 expression) vars))
                        (nl-llm-jinja--eval (nth 3 expression) vars)))))
+       (unless (member operator '("==" "!=" "and" "or"))
+         (let ((undefined (or (eq left nl-llm-jinja--missing)
+                              (eq right nl-llm-jinja--missing)))
+               (null-value (or (null left) (null right)))
+               (string-workaround
+                (and (member operator '("+" "~"))
+                     (or (stringp left) (stringp right)))))
+           (unless (or string-workaround
+                       (and (eq right nl-llm-jinja--missing)
+                            (member operator '("in" "not in")))
+                       (and (not undefined)
+                            (member operator '("in" "not in"))
+                            (not (null right))))
+             (when undefined
+               (error "Cannot perform operation %s on undefined values"
+                      operator))
+             (when null-value
+               (error "Cannot perform operation on null values")))))
        (cond
         ((equal operator "and") (if right right :false))
         ((equal operator "or") right)

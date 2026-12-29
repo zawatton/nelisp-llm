@@ -17,12 +17,12 @@ program's output bytes rather than the terminal display.
 | Area | State | Next failing cases |
 | --- | --- | --- |
 | Literal text and whitespace | Implemented | Empty and adjacent segments, explicit trim markers, comment delimiters, and default comment/block trimming match reference cases |
-| Expressions and operators | Partial | Variables, paths, indexes, literals (including uppercase Python spellings), arithmetic, membership, boolean operators, conditional expressions, slices, binary comparisons, and chained comparisons with short circuiting have reference cases; complete parser and malformed-expression parity remains open |
+| Expressions and operators | Partial | Variables, paths, indexes, literals (including uppercase Python spellings), arithmetic, membership, boolean operators, conditional expressions, slices, binary comparisons, and chained comparisons with short circuiting have reference cases; undefined/null operator diagnostics are covered; complete parser and malformed-expression parity remains open |
 | Statements and control flow | Partial | `if`/`elif`/`else`, `for`/`else`, unpacking, filters, assignments, block `set`, macros, namespaces, loop metadata, caller blocks with caller arguments, and saved caller closures have reference fixtures; malformed statements and remaining caller argument/error combinations remain open |
 | Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; remaining option combinations and error behavior in b13726 `common/jinja/value.cpp` need broad differential coverage |
 | Chat API and built-in templates | Partial | Message plist/alist forms, tools, kwargs, BOS/EOS, thinking, prefill, and continuation are tested; `:add-generation-prompt` defaults to b13726's `true` and explicit nil disables it; all 54 built-in names match, but the required multi-shape render sweep is not complete |
 | Model template default rendering | Implemented for measured input | All 89 compile; 83 render successfully for the default two-message input and match b13726 byte for byte; six templates produce the same required-input exceptions in both engines |
-| Runtime parity and performance | Partial | 64 reference hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; numeric and text random shapes also exercise comparison chains; measured compiled 50-message rendering is under one millisecond |
+| Runtime parity and performance | Partial | 65 reference hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; numeric and text random shapes also exercise comparison chains; measured compiled 50-message rendering is under one millisecond |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
