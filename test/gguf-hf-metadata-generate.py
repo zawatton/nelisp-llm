@@ -456,6 +456,26 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "gemma3.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+gemma3n = ROOT / "gemma3n"
+gemma3n.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (gemma3n / filename).write_bytes((gemma3 / filename).read_bytes())
+gemma3n_text = json.loads(json.dumps(gemma3_text))
+gemma3n_text.update({
+    "model_type": "gemma3n", "architectures": ["Gemma3nForCausalLM"],
+    "num_hidden_layers": 2, "altup_active_idx": 0, "altup_num_inputs": 4,
+    "hidden_size_per_layer_input": 8, "num_kv_shared_layers": 0,
+    "activation_sparsity_pattern": [0.5, 0.25],
+    "layer_types": ["full_attention", "sliding_attention"],
+})
+(gemma3n / "config.json").write_text(json.dumps({
+    "model_type": "gemma3n", "architectures": ["Gemma3nForCausalLM"],
+    "text_config": gemma3n_text}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(gemma3n), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "gemma3n.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 gemma3_defaults = ROOT / "gemma3-defaults"
 gemma3_defaults.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):

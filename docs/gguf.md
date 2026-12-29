@@ -91,7 +91,13 @@ own repeated-option handling remains the responsibility of the caller.
 
 Remaining unfinished scope: tokenizer.json/BPE paths (including Qwen2/Qwen3),
 broader Llama/Mistral/Gemma tokenizer variants, other LoRA/PEFT tensor names
-and dtypes. The generated random tokenizer.json has an unrecognized pre-tokenizer
+and dtypes. Gemma3n nested `text_config` and its scalar metadata fields are
+ported, and a reference-backed `[0.5, 0.25]` vocabulary-only case passes on both
+runtimes. A 24-seed reference experiment (`570000` through `570023`) found
+unresolved parity cases: activation-sparsity values differ at seeds 570001,
+570016, 570019, 570021, and 570022; `feed_forward_length`
+array/scalar shape differs at seeds 570007, 570010, 570014 through 570018,
+and 570021 through 570023. That Gemma3n item remains open. The generated random tokenizer.json has an unrecognized pre-tokenizer
 hash and b13726 raises `NotImplementedError`; it has no expected GGUF metadata.
 The `.bin` reader handles stored and deflated PyTorch ZIP archives and
 protocol-2 pre-ZIP serialization for rank-two adapter tensors. Legacy F32

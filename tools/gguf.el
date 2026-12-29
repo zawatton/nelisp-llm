@@ -866,12 +866,124 @@ REPLACEMENTS is an alist of metadata key to string value."
   "Append a typed metadata field to ordered RECORDS."
   (append records (list (list key type value))))
 
+(defun nl-llm-gguf-cli--hf-f32 (value)
+  "Round VALUE to binary32 and return that rounded value as an Elisp float."
+  (cond ((and (floatp value) (= value 1.0e+INF)) value)
+        ((and (floatp value) (= value -1.0e+INF)) value)
+        (t
+         (let* ((bits (nl-llm-gguf-write--float-bits value 32))
+                (sign (if (/= 0 (logand bits #x80000000)) -1.0 1.0))
+                (exponent (logand (ash bits -23) 255))
+                (fraction (logand bits #x7fffff)))
+           (cond ((= exponent 255)
+                  (if (= fraction 0) (* sign 1.0e+INF) (sqrt -1.0)))
+                 ((= exponent 0) (* sign fraction (expt 2.0 -149)))
+                 (t (* sign (+ 1.0 (/ fraction 8388608.0))
+                       (expt 2.0 (- exponent 127)))))))))
+
+(defun nl-llm-gguf-cli--hf-f32+ (left right)
+  "Add LEFT and RIGHT with binary32 rounding."
+  (nl-llm-gguf-cli--hf-f32 (+ left right)))
+
+(defun nl-llm-gguf-cli--hf-f32- (left right)
+  "Subtract RIGHT from LEFT with binary32 rounding."
+  (nl-llm-gguf-cli--hf-f32 (- left right)))
+
+(defun nl-llm-gguf-cli--hf-f32* (left right)
+  "Multiply LEFT and RIGHT with binary32 rounding."
+  (nl-llm-gguf-cli--hf-f32 (* left right)))
+
+(defun nl-llm-gguf-cli--hf-f32/ (left right)
+  "Divide LEFT by RIGHT with binary32 rounding."
+  (nl-llm-gguf-cli--hf-f32 (/ left right)))
+
+(defun nl-llm-gguf-cli--hf-polynomial-f32 (coefficients value)
+  "Evaluate COEFFICIENTS by Horner's method at VALUE in binary32."
+  (let ((result (car coefficients)))
+    (dolist (coefficient (cdr coefficients) result)
+      (setq result
+            (nl-llm-gguf-cli--hf-f32+
+             (nl-llm-gguf-cli--hf-f32* result value) coefficient)))))
+
+(defun nl-llm-gguf-cli--hf-erf (value)
+  "Compute error function VALUE in double precision, rounded to binary32."
+  (let ((square (* value value)) (term value) (sum value) (index 1))
+    (while (< index 160)
+      (setq term (/ (* term (- square)) index)
+            sum (+ sum (/ term (+ (* 2 index) 1))))
+      (when (< (abs term) 1.0e-18)
+        (setq index 160))
+      (setq index (1+ index)))
+    (nl-llm-gguf-cli--hf-f32 (* sum (/ 2.0 (sqrt float-pi))))))
+
+(defun nl-llm-gguf-cli--hf-erfinv (value)
+  "Calculate inverse error function VALUE using PyTorch's float32 algorithm.
+The rational approximation and two Newton corrections match ATen's
+`calc_erfinv' implementation used by b13726's Gemma3n converter."
+  (let* ((y (nl-llm-gguf-cli--hf-f32 value))
+         (absolute (abs y))
+         (a (mapcar #'nl-llm-gguf-cli--hf-f32
+                    '(0.886226899 -1.645349621 0.914624893 -0.140543331)))
+         (b (mapcar #'nl-llm-gguf-cli--hf-f32
+                    '(-2.118377725 1.442710462 -0.329097515 0.012229801)))
+         (c (mapcar #'nl-llm-gguf-cli--hf-f32
+                    '(-1.970840454 -1.624906493 3.429567803 1.641345311)))
+         (d (mapcar #'nl-llm-gguf-cli--hf-f32 '(3.543889200 1.637067800)))
+         (x nil) (z nil))
+    (setq x
+          (cond
+           ((> absolute 1.0) (sqrt -1.0))
+           ((= absolute 1.0) (* (if (< y 0) -1.0 1.0) 1.0e+INF))
+           ((<= absolute (nl-llm-gguf-cli--hf-f32 0.7))
+            (setq z (nl-llm-gguf-cli--hf-f32* y y))
+            (nl-llm-gguf-cli--hf-f32/
+             (nl-llm-gguf-cli--hf-f32*
+              y (nl-llm-gguf-cli--hf-polynomial-f32
+                 (list (nth 3 a) (nth 2 a) (nth 1 a) (nth 0 a)) z))
+             (nl-llm-gguf-cli--hf-polynomial-f32
+              (list (nth 3 b) (nth 2 b) (nth 1 b) (nth 0 b) 1.0) z)))
+           (t
+            (setq z (nl-llm-gguf-cli--hf-f32
+                     (sqrt (- (log (nl-llm-gguf-cli--hf-f32/
+                                   (nl-llm-gguf-cli--hf-f32- 1.0 absolute) 2.0))))))
+            (nl-llm-gguf-cli--hf-f32/
+             (* (if (< y 0) -1.0 1.0)
+                (nl-llm-gguf-cli--hf-polynomial-f32
+                 (list (nth 3 c) (nth 2 c) (nth 1 c) (nth 0 c)) z))
+             (nl-llm-gguf-cli--hf-polynomial-f32
+              (list (nth 1 d) (nth 0 d) 1.0) z)))))
+    (when (< absolute 1.0)
+      (dotimes (_ 2)
+        (let ((derivative
+               (nl-llm-gguf-cli--hf-f32*
+                (nl-llm-gguf-cli--hf-f32*
+                 (nl-llm-gguf-cli--hf-f32 2.0)
+                 (nl-llm-gguf-cli--hf-f32 0.564189583547756286948079451560772))
+                (nl-llm-gguf-cli--hf-f32
+                 (exp (- (nl-llm-gguf-cli--hf-f32* x x)))))))
+          (setq x
+                (nl-llm-gguf-cli--hf-f32-
+                 x (nl-llm-gguf-cli--hf-f32/
+                    (nl-llm-gguf-cli--hf-f32-
+                     (nl-llm-gguf-cli--hf-erf x) y)
+                    derivative))))))
+    x))
+
+(defun nl-llm-gguf-cli--hf-normal-icdf-f32 (probability)
+  "Compute a binary32 N(0,1) inverse CDF approximation for PROBABILITY."
+  (let ((p (nl-llm-gguf-cli--hf-f32 probability)))
+    (nl-llm-gguf-cli--hf-f32*
+     (nl-llm-gguf-cli--hf-erfinv
+      (nl-llm-gguf-cli--hf-f32-
+       (nl-llm-gguf-cli--hf-f32* 2.0 p) 1.0))
+     (nl-llm-gguf-cli--hf-f32 (sqrt 2.0)))))
+
 (defun nl-llm-gguf-cli-hf-metadata (directory output model-name)
   "Write vocab-only HF metadata from DIRECTORY to OUTPUT.
 MODEL-NAME sets general.name. Supports Llama, Mistral, Qwen2/3, and Gemma
 config families with a SentencePiece tokenizer.model."
   (let* ((raw-config (nl-llm-gguf-cli--hf-json (expand-file-name "config.json" directory)))
-         (config (if (equal (gethash "model_type" raw-config) "gemma3")
+         (config (if (member (gethash "model_type" raw-config) '("gemma3" "gemma3n"))
                      (or (gethash "text_config" raw-config) raw-config)
                    raw-config))
          (tokenizer-config (nl-llm-gguf-cli--hf-json (expand-file-name "tokenizer_config.json" directory)))
@@ -880,7 +992,7 @@ config families with a SentencePiece tokenizer.model."
          (prefix (cond ((member family '("llama" "mistral")) "llama")
                        ((equal family "qwen2_moe") "qwen2moe")
                        ((equal family "qwen3_moe") "qwen3moe")
-                       ((member family '("qwen2" "qwen3" "gemma" "gemma2" "gemma3")) family)
+                       ((member family '("qwen2" "qwen3" "gemma" "gemma2" "gemma3" "gemma3n")) family)
                        (t (error "gguf-hf: unsupported model_type %s" family))))
          (sp (nl-llm-gguf-cli--hf-sentencepiece (expand-file-name "tokenizer.model" directory)))
          (vocab-size (gethash "vocab_size" config))
@@ -888,14 +1000,14 @@ config families with a SentencePiece tokenizer.model."
                  directory (nth 0 sp) (nth 1 sp) (nth 2 sp) vocab-size))
          (tokens (nth 0 added)) (scores (nth 1 added)) (token-types (nth 2 added)) (records nil)
          (head-count (or (gethash "num_attention_heads" config)
-                         (and (equal family "gemma3") 8)))
+                         (and (member family '("gemma3" "gemma3n")) 8)))
          (head-dim (or (and (numberp (gethash "head_dim" config)) (gethash "head_dim" config))
-                       (and (equal family "gemma3") 256)
+                       (and (member family '("gemma3" "gemma3n")) 256)
                        (and (numberp head-count) (numberp (gethash "hidden_size" config))
                             (/ (gethash "hidden_size" config) head-count))))
          (kv-count (or (and (numberp (gethash "num_key_value_heads" config))
                             (gethash "num_key_value_heads" config))
-                       (and (equal family "gemma3") 4) head-count)))
+                       (and (member family '("gemma3" "gemma3n")) 4) head-count)))
     (setq records (nl-llm-gguf-cli--hf-add records "general.architecture" 8 prefix)
           records (nl-llm-gguf-cli--hf-add records "general.type" 8 "model")
           records (nl-llm-gguf-cli--hf-add records "general.name" 8 (or model-name "Hugging Face Model")))
@@ -910,12 +1022,22 @@ config families with a SentencePiece tokenizer.model."
                          ("embedding_length" "hidden_size")
                          ("feed_forward_length" "intermediate_size")
                          ("attention.head_count" "num_attention_heads"))))
-      (let ((value (or (gethash (cadr mapping) config)
-                       (and (equal family "gemma3")
-                            (cond ((equal (cadr mapping) "max_position_embeddings") 131072)
-                                  ((equal (cadr mapping) "num_attention_heads") 8))))))
-        (when (numberp value)
-          (setq records (nl-llm-gguf-cli--hf-add records (concat prefix "." (car mapping)) 4 value)))))
+      (let* ((value (or (gethash (cadr mapping) config)
+                        (and (member family '("gemma3" "gemma3n"))
+                             (cond ((equal (cadr mapping) "max_position_embeddings") 131072)
+                                   ((equal (cadr mapping) "num_attention_heads") 8)))))
+             (blocks (gethash "num_hidden_layers" config)))
+        (when (and (equal family "gemma3n")
+                   (equal (car mapping) "feed_forward_length")
+                   (numberp value) (integerp blocks))
+          (unless (nl-llm-gguf-cli--hf-truthy
+                   (gethash "use_double_wide_mlp" config))
+            (setq value (cons 4 (make-list blocks value)))))
+        (when (or (numberp value) (and (consp value) (integerp (car value))))
+          (setq records
+                (nl-llm-gguf-cli--hf-add
+                 records (concat prefix "." (car mapping))
+                 (if (consp value) 9 4) value)))))
     (when (numberp kv-count)
       (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.head_count_kv") 4 kv-count)))
     (when (or (eq (gethash "is_causal" config) :false)
@@ -973,9 +1095,9 @@ config families with a SentencePiece tokenizer.model."
                                 (gethash "full_attention" raw-rope)))
            (rope-theta (cond ((hash-table-p full-attention)
                               (gethash "rope_theta" full-attention))
-                             ((and (equal family "gemma3") (hash-table-p raw-rope))
+                             ((and (member family '("gemma3" "gemma3n")) (hash-table-p raw-rope))
                               (or (gethash "rope_theta" raw-rope) 1000000.0))
-                             ((equal family "gemma3") 1000000.0)
+                             ((member family '("gemma3" "gemma3n")) 1000000.0)
                              (t (or (gethash "global_rope_theta" config)
                                     (gethash "rope_global_theta" config)
                                     (gethash "rope_theta_global" config)
@@ -995,7 +1117,7 @@ config families with a SentencePiece tokenizer.model."
                  (cons 4 (cl-subseq sections 0 4))))))
       (when (and (numberp rope-theta) (not (equal family "gemma"))
                  (member family '("llama" "mistral" "qwen2" "qwen3"
-                                  "qwen2_moe" "qwen3_moe" "gemma3")))
+                                  "qwen2_moe" "qwen3_moe" "gemma3" "gemma3n")))
         (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base")
                                                6 rope-theta)))
       (let ((sliding-rope (and (hash-table-p raw-rope)
@@ -1005,7 +1127,7 @@ config families with a SentencePiece tokenizer.model."
                                   (gethash "rope_theta_local" config)
                                   (gethash "swa_rope_theta" config)
                                   (gethash "rope_local_base_freq" config)
-                                  (and (equal family "gemma3") 10000.0))))
+                                  (and (member family '("gemma3" "gemma3n")) 10000.0))))
         (when (or (and (hash-table-p sliding-rope)
                        (numberp (gethash "rope_theta" sliding-rope)))
                   (numberp local-rope-theta))
@@ -1030,7 +1152,7 @@ config families with a SentencePiece tokenizer.model."
                  records (concat prefix ".attention.rope_pattern") 9
                  (cons 7 pattern))))))
     (let ((epsilon (or (gethash "rms_norm_eps" config) (gethash "norm_eps" config)
-                       (and (equal family "gemma3") 1e-6))))
+                       (and (member family '("gemma3" "gemma3n")) 1e-6))))
       (when (numberp epsilon)
         (setq records (nl-llm-gguf-cli--hf-add records
                                                (concat prefix ".attention.layer_norm_rms_epsilon") 6 epsilon))))
@@ -1074,7 +1196,7 @@ config families with a SentencePiece tokenizer.model."
             (setq records (nl-llm-gguf-cli--hf-add records
                                                    (concat prefix ".expert_gating_func") 4 enum)))))
       )
-    (when (and head-dim (member family '("llama" "qwen3" "gemma" "gemma2" "gemma3")))
+    (when (and head-dim (member family '("llama" "qwen3" "gemma" "gemma2" "gemma3" "gemma3n")))
       (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.key_length") 4 head-dim)
             records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.value_length") 4 head-dim)))
     (setq records (nl-llm-gguf-cli--hf-add records "general.file_type" 4 1))
@@ -1112,13 +1234,13 @@ config families with a SentencePiece tokenizer.model."
     (when (equal family "gemma2")
       (setq records (nl-llm-gguf-cli--hf-add records "gemma2.rope.freq_base" 6
                                              (or (gethash "rope_theta" config) 10000.0))))
-    (when (and (equal family "gemma3")
+    (when (and (member family '("gemma3" "gemma3n"))
                (hash-table-p (gethash "rope_parameters" config))
                (hash-table-p (gethash "full_attention" (gethash "rope_parameters" config)))
                (not (numberp (gethash "rope_theta"
                                       (gethash "full_attention"
                                                (gethash "rope_parameters" config))))))
-      (setq records (nl-llm-gguf-cli--hf-add records "gemma3.rope.freq_base" 6 1000000.0)))
+      (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base") 6 1000000.0)))
     (when (equal family "gemma2")
       (dolist (item '(("attn_logit_softcapping" . "gemma2.attn_logit_softcapping")
                       ("final_logit_softcapping" . "gemma2.final_logit_softcapping")
@@ -1128,14 +1250,51 @@ config families with a SentencePiece tokenizer.model."
             (setq records (nl-llm-gguf-cli--hf-add
                            records (cdr item)
                            (if (equal (car item) "sliding_window") 4 6) value))))))
-    (when (equal family "gemma3")
+    (when (member family '("gemma3" "gemma3n"))
       (let ((softcap (gethash "final_logit_softcapping" config))
             (window (gethash "sliding_window" config)))
         (when (and (numberp softcap) (/= softcap 0))
-          (setq records (nl-llm-gguf-cli--hf-add records "gemma3.final_logit_softcapping" 6 softcap)))
+          (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".final_logit_softcapping") 6 softcap)))
         (when (and (numberp window)
                    (not (equal (gethash "sliding_window_pattern" config :missing) 1)))
-          (setq records (nl-llm-gguf-cli--hf-add records "gemma3.attention.sliding_window" 4 window)))) )
+          (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.sliding_window") 4 window)))) )
+    (when (equal family "gemma3n")
+      (let ((active (gethash "altup_active_idx" config :missing))
+            (inputs (gethash "altup_num_inputs" config :missing))
+            (per-layer (gethash "hidden_size_per_layer_input" config :missing))
+            (shared (gethash "num_kv_shared_layers" config :missing))
+            (sparsity (gethash "activation_sparsity_pattern" config :missing))
+            (layers (gethash "layer_types" config :missing)))
+        (dolist (field (list active inputs per-layer shared sparsity layers))
+          (when (memq field '(:missing :null))
+            (error "gguf-hf: Gemma3n config is missing a required parameter")))
+        (unless (and (integerp active) (integerp inputs) (integerp per-layer)
+                     (integerp shared) (listp sparsity) (listp layers)
+                     (cl-every #'numberp sparsity) (cl-every #'stringp layers))
+          (error "gguf-hf: invalid Gemma3n metadata parameter type"))
+        (unless (= inputs 4)
+          (error "gguf-hf: b13726 Gemma3n conversion requires altup_num_inputs=4"))
+        (setq records
+              (nl-llm-gguf-cli--hf-add records (concat prefix ".altup.active_idx") 4 active)
+              records
+              (nl-llm-gguf-cli--hf-add records (concat prefix ".altup.num_inputs") 4 inputs)
+              records
+              (nl-llm-gguf-cli--hf-add records
+                                       (concat prefix ".embedding_length_per_layer_input")
+                                       4 per-layer)
+              records
+              (nl-llm-gguf-cli--hf-add records
+                                       (concat prefix ".attention.shared_kv_layers") 4 shared)
+              records
+              (nl-llm-gguf-cli--hf-add
+               records (concat prefix ".activation_sparsity_scale") 9
+               (cons 6
+                     (mapcar #'nl-llm-gguf-cli--hf-normal-icdf-f32 sparsity)))
+              records
+              (nl-llm-gguf-cli--hf-add
+               records (concat prefix ".attention.sliding_window_pattern") 9
+               (cons 7
+                     (mapcar (lambda (layer) (equal layer "sliding_attention")) layers))))))
     (when (member family '("llama" "mistral"))
       (setq records (nl-llm-gguf-cli--hf-add records "llama.vocab_size" 4
                                              (or (gethash "vocab_size" config) (length tokens)))
@@ -1152,7 +1311,7 @@ config families with a SentencePiece tokenizer.model."
           records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.tokens" 9 (cons 8 tokens))
           records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.scores" 9 (cons 6 scores))
           records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.token_type" 9 (cons 5 token-types)))
-    (when (member family '("llama" "mistral" "gemma2" "gemma3"))
+    (when (member family '("llama" "mistral" "gemma2" "gemma3" "gemma3n"))
       (let* ((bos (nl-llm-gguf-cli--hf-token-content (or (gethash "bos_token" tokenizer-config)
                                                          (gethash "bos_token" special-map))))
              (eos (nl-llm-gguf-cli--hf-token-content (or (gethash "eos_token" tokenizer-config)
@@ -1193,7 +1352,7 @@ config families with a SentencePiece tokenizer.model."
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
     (when (equal family "gemma2")
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
-    (when (equal family "gemma3")
+    (when (member family '("gemma3" "gemma3n"))
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
     (let ((value (gethash "clean_up_tokenization_spaces" tokenizer-config :missing)))
       (when (or (eq value t) (eq value :false))
