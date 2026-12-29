@@ -416,6 +416,29 @@ intentionally not included."
           (push (list (cdr entry) value) operations))))
     (nreverse operations)))
 
+(defun nl-llm-convert-aion-gguf-operations (hparams rope-parameters)
+  "Return b13726 AionModel.set_gguf_parameters calls after parent calls.
+HParams and ROPE-PARAMETERS are hash tables.  Return `(:error MESSAGE)' for
+the two explicit validation failures in the reference method."
+  (let ((layer-types (gethash "layer_types" hparams)))
+    (cond
+     ((cl-some (lambda (layer-type)
+                 (not (member layer-type '("full_attention" "sliding_attention"))))
+               layer-types)
+      (list :error "Unsupported Aion attention layer type"))
+     ((not (equal (gethash "rope_type"
+                           (gethash "sliding_attention" rope-parameters)
+                           "default")
+                  "default"))
+      (list :error "Aion sliding attention requires unscaled RoPE"))
+     (t
+      (list :ok
+            (list (list 'add_sliding_window (gethash "sliding_window" hparams))
+                  (list 'add_sliding_window_pattern
+                        (mapcar (lambda (layer-type)
+                                  (if (equal layer-type "sliding_attention") t :false))
+                                layer-types))))))))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 
