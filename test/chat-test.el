@@ -107,6 +107,8 @@
                         '(("value" . "chat") ("enabled" . t)))
                        ((equal case "test-bare-args")
                         '(("spec" . :false) ("enabled" . t)))
+                       ((equal case "multiline-calls")
+                        '(("follow" . (("name" . "Ada")))))
                        ((equal case "elif") '(("value" . 2)))
                        ((equal case "defined") '(("name" . "x")))
                        ((equal case "tests")

@@ -327,6 +327,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                       (nl-llm-jinja--split-arguments
                                        arguments))))))
                    ((string-match
+                     "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
+                     base)
+                    (let ((name (match-string 1 base))
+                          (arguments (match-string 2 base)))
+                      (list 'call name
+                            (unless (string-empty-p (string-trim arguments))
+                              (mapcar #'nl-llm-jinja--parse-argument
+                                      (nl-llm-jinja--split-arguments
+                                       arguments))))))
+                   ((string-match
                      "\\`\\(.+\\)\\.\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
                      base)
                     (let ((object (match-string 1 base))
@@ -337,16 +347,6 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                             (unless (string-empty-p (string-trim arguments))
                               (mapcar #'nl-llm-jinja--parse-argument
                                       (nl-llm-jinja--split-arguments arguments))))))
-                   ((string-match
-                     "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
-                     base)
-                    (let ((name (match-string 1 base))
-                          (arguments (match-string 2 base)))
-                      (list 'call name
-                            (unless (string-empty-p (string-trim arguments))
-                              (mapcar #'nl-llm-jinja--parse-argument
-                                      (nl-llm-jinja--split-arguments
-                                       arguments))))))
                    ((nl-llm-jinja--trailing-member-parts base)
                     (let ((parts (nl-llm-jinja--trailing-member-parts base)))
                       (list 'member
