@@ -64,6 +64,8 @@ callback passes for SmolLM, CodeShell, ExaOne, Minerva-7B, and Mellum2; the
 plain GPT-2 callback passes for Trillion and Granite Docling. The Qwen2
 callback also passes for StableLM2, Hunyuan, Solar Open, and Grok 2.
 Jais-2 passes its 127 generated rows through the llama3 chunk path.
+Poro Chat, Bloom, and GPT-3 Finnish pass the shared restricted-word callback;
+Viking passes the same callback followed by its single-digit split.
 `spark2_5` has code for
 its additional single-digit and CR/LF callbacks; both runtimes still differ
 on three reference-generated whitespace rows: `random-00c0ffee-0050`,
@@ -123,9 +125,9 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest full tokenizer run measured 1.208 seconds in GNU Emacs 31.1 and
-0.933 seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2
-vocabulary. Both exceed the few-second target and need further optimization.
+The latest full tokenizer run measured 0.984 seconds in GNU Emacs 31.1 and
+1.161 seconds in NeLisp for 100 KB of repeated ASCII text with the GPT-2
+vocabulary.
 The 14 checked-in tokenizer fixtures total 298,954 bytes. Vocabularies beyond
 the 19 shipped GGUF files and pretokenizer types without a corresponding
 reference vocab fixture still need additional parity probes.
@@ -164,8 +166,8 @@ was generated under `/tmp` and removed after comparison.
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
 setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
-300 KB task limit. The latest full test includes 3,977 model cases after the
-temporary pre-tokenizer alias probe is generated; 3,974 match in each runtime,
+300 KB task limit. The latest full test includes 4,485 model cases after the
+temporary pre-tokenizer alias probe is generated; 4,482 match in each runtime,
 with three `spark2_5` mismatches.
 
 ## NeLisp notes

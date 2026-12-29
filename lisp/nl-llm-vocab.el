@@ -993,6 +993,45 @@
         (push chunk out)))
     (nreverse out)))
 
+(defun nl-llm-vocab--poro-chunks (text &optional viking)
+  "Split TEXT with the b13726 Poro/Bloom/GPT-3 Finnish callback.
+When VIKING is non-nil, apply its final single-digit callback too."
+  (let ((i 0) (pending 0) (n (length text)) out)
+    (while (< i n)
+      (let ((start i) (j i))
+        (when (= (aref text j) ?\s) (setq j (1+ j)))
+        (when (and (< j n)
+                   (not (nl-llm-unicode-space-p (aref text j)))
+                   (not (memq (aref text j)
+                              '(?\( ?| ?. ?, ?! ?? #x2026 #x3002 #xff0c
+                                 #x3001 #x0964 #x06d4 #x060c ?\)))))
+          (setq j (1+ j))
+          (while (and (< j n)
+                      (not (nl-llm-unicode-space-p (aref text j)))
+                      (not (memq (aref text j)
+                                 '(?\( ?| ?. ?, ?! ?? #x2026 #x3002 #xff0c
+                                    #x3001 #x0964 #x06d4 #x060c ?\)))))
+            (setq j (1+ j)))
+          (when (< pending start) (push (substring text pending start) out))
+          (push (substring text start j) out)
+          (setq pending j i j))
+        (when (= i start) (setq i (1+ i)))))
+    (when (< pending n) (push (substring text pending n) out))
+    (setq out (nreverse out))
+    (if viking
+        (let (digits)
+          (dolist (chunk out)
+            (let ((at 0) (start 0) (len (length chunk)))
+              (while (< at len)
+                (when (nl-llm-unicode-digit-p (aref chunk at))
+                  (when (< start at) (push (substring chunk start at) digits))
+                  (push (char-to-string (aref chunk at)) digits)
+                  (setq start (1+ at)))
+                (setq at (1+ at)))
+              (when (< start len) (push (substring chunk start len) digits))))
+          (nreverse digits))
+      out)))
+
 (defun nl-llm-vocab--bpe (v text)
   "Apply ranked adjacent merges to TEXT and return ids."
   (let* ((bytes (nl-llm-vocab--bytes text))
@@ -1454,6 +1493,11 @@
                (nl-llm-vocab--deepseek3-chunks text))
               ((equal (nl-llm-vocab-pre v) "spark2_5")
                (nl-llm-vocab--spark2-5-chunks text))
+              ((member (nl-llm-vocab-pre v)
+                       '("poro-chat" "bloom" "gpt3-finnish"))
+               (nl-llm-vocab--poro-chunks text))
+              ((equal (nl-llm-vocab-pre v) "viking")
+               (nl-llm-vocab--poro-chunks text t))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"

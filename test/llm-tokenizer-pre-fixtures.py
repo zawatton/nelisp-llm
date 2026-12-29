@@ -19,7 +19,8 @@ def main():
                "hunyuan-dense", "hy_v4", "joyai-llm", "spark2_5",
                "smollm", "codeshell", "exaone", "minerva-7b", "mellum2",
                "trillion", "granite-docling", "stablelm2", "hunyuan",
-               "solar-open", "grok-2", "jais-2")
+               "solar-open", "grok-2", "jais-2", "poro-chat", "bloom",
+               "gpt3-finnish", "viking")
     data = base.read_bytes()
     key = b"tokenizer.ggml.pre"
     pos = data.find(key)
