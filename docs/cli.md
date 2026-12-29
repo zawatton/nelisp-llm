@@ -235,6 +235,17 @@ cases across eight seeds and eight input shapes on each runtime with zero
 mismatches. `nl-llm-cli-bench-matrix` expands these raw range strings before
 forming the Cartesian product.
 
+`nl-llm-cli-bench-summarize` ports `llama-bench`'s `avg`, `stdev`, and
+per-sample throughput calculations. Nanosecond sums, squared sums, integer
+division, and unsigned 64-bit wrap match the C++ implementation; throughput
+statistics use the source's floating-point sample formula. The benchmark
+runner uses :generate's `:generation-ms` timing when available and falls back
+to wall-clock completion time, then includes the sample array and aggregate
+values in each result row. A C++ harness compiled
+from the reference functions compared 1,000 varied sample vectors on each
+runtime over eight seeds with zero mismatches. The full `make test-cli` run
+took about 35 seconds on Emacs; the NeLisp target took about 35 seconds.
+
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,
 llama-perplexity's model-backed integration, llama-bench's full
