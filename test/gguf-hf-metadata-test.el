@@ -17,6 +17,7 @@
 
 (let ((root (getenv "GGUF_HF_CASE_DIR")))
   (dolist (family '("llama" "llama-yarn" "llama-yarn-nested"
+                   "llama-linear" "llama-longrope"
                    "mistral" "qwen2" "qwen3" "gemma"))
     (let* ((directory (expand-file-name family root))
            (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))
@@ -42,6 +43,6 @@
                      (error nil))))
     (unless (eq (if accepted t :false) (gethash "accepted" expected))
       (error "Qwen2 random BPE acceptance differs from b13726")))
-  (princ "GGUF HF metadata parity passed for 5 families and two Llama YaRN configs\n"))
+  (princ "GGUF HF metadata parity passed for 5 families and 4 Llama RoPE configs\n"))
 
 ;;; gguf-hf-metadata-test.el ends here
