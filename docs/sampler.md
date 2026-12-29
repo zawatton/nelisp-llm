@@ -150,7 +150,8 @@ random checks, including 1,000 dist seeds, 200 dynamic-temperature cases, 200
 adaptive-p cases, and 200 Mirostat cases. No differential mismatch remains in
 the checked-in matrix. An additional holdout run generated seeds 1200–2199
 across the same five logit shapes and twelve chain orders; both runtimes passed
-all 1,000 holdout cases. The holdout rows were discarded after comparison.
+all 1,000 holdout cases after the float32 top-p fix. The holdout rows were
+discarded after comparison.
 Another 300 holdout cases used decimal values and varied lengths from 1 to 256
 across six shapes; both runtimes passed these too. These rows were also
 discarded after comparison.
@@ -159,10 +160,6 @@ The sampler uses b13726 float32 softmax arithmetic, including underflow, and
 its exact candidate ordering for both the direct partial-sort and bucketed
 partial-sort paths. Mirostat applies configured temperature internally before
 computing its distribution, matching the b13726 common sampler chain.
-Mirostat applies the configured temperature internally before computing its
-distribution, matching the temperature stage in the b13726 common sampler
-chain. An experiment that added a second temperature stage double-scaled the
-logits and was reverted; it was not a current sampler failure.
 
 ## Top-k timing
 
