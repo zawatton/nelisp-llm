@@ -407,86 +407,187 @@ Symbols are character integers or (:token . ID) pairs."
       ('rule-ref (and (cdr args) (nl-llm-peg--grammar-start-patterns (cdr args))))
       (_ nil))))
 
+(defun nl-llm-peg--grammar-symbol-less-p (left right)
+  "Return non-strict trie ordering for grammar symbols LEFT and RIGHT."
+  (let ((left-token (consp left)) (right-token (consp right)))
+    (if (eq left-token right-token)
+        (< (if left-token (cdr left) left) (if right-token (cdr right) right))
+      (not left-token))))
+
+(defun nl-llm-peg--grammar-char-class (chars &optional negate)
+  "Serialize codepoints CHARS as a GBNF class, optionally NEGATEd."
+  (concat (if negate "[^" "[")
+          (mapconcat (lambda (char)
+                       (cond ((memq char '(?- ?\] ?\[ ?\\))
+                              (concat "\\" (char-to-string char)))
+                             ((= char ?\n) "\\n") ((= char ?\t) "\\t")
+                             ((= char ?\r) "\\r")
+                             (t (char-to-string char)))) chars "") "]"))
+
+(defun nl-llm-peg--grammar-token-set (ids &optional negate)
+  "Serialize numeric token IDS as a compact GBNF set, optionally NEGATEd."
+  (let ((sorted (sort (delete-dups (copy-sequence ids)) #'<)) (parts nil))
+    (while sorted
+      (let ((first (pop sorted)) (last-id nil))
+        (setq last-id first)
+        (while (and sorted (= (car sorted) (1+ last-id)))
+          (setq last-id (pop sorted)))
+        (push (if (= first last-id) (number-to-string first)
+                (format "%d-%d" first last-id)) parts)))
+    (concat (if negate "!<[" "<[") (mapconcat #'identity (nreverse parts) ",") "]>")))
+
+(defun nl-llm-peg--grammar-symbol-alternatives (symbols &optional next)
+  "Serialize SYMBOLS as GBNF alternatives, optionally followed by NEXT."
+  (let ((chars nil) (tokens nil))
+    (dolist (symbol symbols)
+      (if (consp symbol) (push (cdr symbol) tokens) (push symbol chars)))
+    (let ((tail (if next (concat " " next) "")))
+      (delq nil (list (and chars
+                           (concat (nl-llm-peg--grammar-char-class (sort chars #'<)) tail))
+                      (and tokens
+                           (concat (nl-llm-peg--grammar-token-set (nreverse tokens)) tail)))))))
+
 (defun nl-llm-peg--grammar-scan-root (parser triggers names starts)
-  "Build a b13726 scanner for token-only or token-prefixed literal starts."
-  (unless (= (length triggers) 1)
-    (error "Token scanner currently requires one trigger rule"))
-  (let* ((rule (car triggers))
-         (start (car starts))
-         (name (car names))
-         (pattern (car (nl-llm-peg--grammar-start-patterns start)))
-         (rest (nl-llm-peg--grammar-trigger-rest rule start)))
-    (unless (and pattern (consp (car pattern)) (eq (caar pattern) :token)
-                 (cl-every #'integerp (cdr pattern)) rest)
-      (error "Token scanner requires one token ID followed by literal characters"))
-    (let* ((token-id (cdar pattern))
-           (rest-name (concat name "-rest"))
-           (other-token-ids
-            (cl-remove-if (lambda (id) (= id token-id))
-                          (nl-llm-peg--grammar-token-ids parser)))
-           (fallback (concat "."
-                             (if other-token-ids
-                                 (concat " | " (mapconcat
-                                                  (lambda (id)
-                                                    (concat "<[" (number-to-string id) "]>"))
-                                                  other-token-ids " | "))
-                               ""))))
-      (push (cons rest-name rest) nl-llm-peg--grammar-definitions)
-      (nl-llm-peg--grammar-expression rest)
+  "Build the b13726 Aho-Corasick lazy scanner for TRIGGERS and STARTS."
+  (let* ((capacity (1+ (apply #'+ (mapcar (lambda (start)
+                                             (apply #'+ (mapcar #'length
+                                                                (nl-llm-peg--grammar-start-patterns start))))
+                                           starts))))
+         (nodes (make-vector capacity nil)) (node-count 1)
+         (token-ids (nl-llm-peg--grammar-token-ids parser))
+         (failures (make-vector capacity 0)) (matches (make-vector capacity nil))
+         (queue nil) (order nil) (alphabet nil) (definitions nil))
+    (aset nodes 0 (vector nil nil))
+    (cl-labels
+        ((children (node) (aref (aref nodes node) 0))
+         (child (node symbol)
+           (cdr (assoc symbol (children node))))
+         (extend (node symbol)
+           (or (child node symbol)
+               (let ((new node-count))
+                 (setq node-count (1+ node-count))
+                 (aset nodes new (vector nil nil))
+                 (aset (aref nodes node) 0
+                       (cons (cons symbol new) (children node)))
+                 new)))
+         (advance (state symbol)
+           (let ((next (child state symbol)))
+             (while (and (> state 0) (null next))
+               (setq state (aref failures state) next (child state symbol)))
+             (or next 0)))
+         (state-name (state)
+           (if (= state 0) "trigger" (format "trigger-%02d" state)))
+         (add-group (groups destination symbol)
+           (let ((entry (assq destination groups)))
+             (if entry (setcdr entry (cons symbol (cdr entry)))
+               (push (cons destination (list symbol)) groups))
+             groups)))
+      (cl-loop for rule in triggers for start in starts for name in names do
+               (let* ((rest (nl-llm-peg--grammar-trigger-rest rule start))
+                      (variants (nl-llm-peg--grammar-start-patterns start))
+                      (rest-name (concat name "-rest")))
+                 (unless (and rest variants)
+                   (error "Trigger %s has no literal/token scanner start" name))
+                 (push (cons rest-name rest) nl-llm-peg--grammar-definitions)
+                 (push rest-name nl-llm-peg--grammar-seen)
+                 (nl-llm-peg--grammar-expression rest)
+                 (dolist (pattern variants)
+                   (when (null pattern) (error "Trigger start must not be empty"))
+                   (let ((node 0))
+                     (dolist (symbol pattern) (setq node (extend node symbol)))
+                     (let ((owner (aref (aref nodes node) 1)))
+                       (when (and owner (not (equal owner rest-name)))
+                         (error "Trigger rules share a start pattern"))
+                       (aset (aref nodes node) 1 rest-name))))))
       (setq nl-llm-peg--grammar-definitions
             (cl-remove-if (lambda (definition) (member (car definition) names))
                           nl-llm-peg--grammar-definitions))
-      (let ((char-count (1- (length pattern))) (ordered nil))
-        (if (= char-count 0)
-            (push (cons "trigger"
-                        (cons :raw (concat "| <[" (number-to-string token-id)
-                                           "]> " rest-name " | !<["
-                                           (number-to-string token-id) "]> trigger")))
-                  nl-llm-peg--grammar-definitions)
-          (push (cons "trigger"
-                      (cons :raw (concat "| <[" (number-to-string token-id)
-                                         "]> trigger-01 | (" fallback ") trigger")))
-                nl-llm-peg--grammar-definitions)
-          (cl-loop for state from 1 to char-count do
-                   (let* ((character (nth state pattern))
-                          (next (if (= state char-count) rest-name
-                                  (format "trigger-%02d" (1+ state))))
-                          (other
-                           (if other-token-ids
-                               (concat " | " (mapconcat
-                                               (lambda (id)
-                                                 (concat "<[" (number-to-string id) "]>"))
-                                               other-token-ids " | "))
-                             "")))
-                     (push (cons (format "trigger-%02d" state)
-                                 (cons :raw
-                                       (concat "| "
-                                               (if (= state char-count)
-                                                   (concat "[" (char-to-string character)
-                                                           "] " next " | <["
-                                                           (number-to-string token-id)
-                                                           "]> trigger-01")
-                                                 (concat "<[" (number-to-string token-id)
-                                                         "]> trigger-01 | ["
-                                                         (char-to-string character) "] " next))
-                                               " | ([^" (char-to-string character) "]" other
-                                               ") trigger")))
-                           nl-llm-peg--grammar-definitions))))
-        (setq ordered (cons (assoc rest-name nl-llm-peg--grammar-definitions)
-                            (cons (assoc "trigger" nl-llm-peg--grammar-definitions)
-                                  (cl-loop for state from 1 to char-count
-                                           collect (assoc (format "trigger-%02d" state)
-                                                          nl-llm-peg--grammar-definitions)))))
+      (let* ((rest-names (mapcar (lambda (name) (concat name "-rest")) names))
+             (rest-definitions (delq nil (mapcar
+                                          (lambda (name)
+                                            (assoc name nl-llm-peg--grammar-definitions))
+                                          rest-names))))
         (setq nl-llm-peg--grammar-definitions
-              (append (delq nil ordered)
-                      (cl-remove-if
-                       (lambda (definition)
-                         (or (equal (car definition) rest-name)
-                             (equal (car definition) "trigger")
-                             (and (string-match-p "\\`trigger-[0-9]+\\'"
-                                                  (car definition)))))
-                       nl-llm-peg--grammar-definitions)))))
-      "trigger"))
+              (append rest-definitions
+                      (cl-remove-if (lambda (definition)
+                                      (member (car definition) rest-names))
+                                    nl-llm-peg--grammar-definitions))))
+      (dotimes (node node-count)
+        (dolist (entry (children node)) (cl-pushnew (car entry) alphabet :test #'equal)))
+      (setq alphabet (sort alphabet #'nl-llm-peg--grammar-symbol-less-p))
+      (setq queue (list 0))
+      (while queue
+        (let ((node (pop queue)))
+          (push node order)
+          (dolist (entry (sort (copy-sequence (children node))
+                               (lambda (a b)
+                                 (nl-llm-peg--grammar-symbol-less-p (car a) (car b)))))
+            (let ((symbol (car entry)) (destination (cdr entry)))
+              (when (> node 0)
+                (let ((fallback (aref failures node)))
+                  (while (and (> fallback 0) (null (child fallback symbol)))
+                    (setq fallback (aref failures fallback)))
+                  (let ((next (child fallback symbol)))
+                    (aset failures destination (if (and next (/= next destination)) next 0)))))
+              (setq queue (append queue (list destination)))))))
+      (setq order (nreverse order))
+      (dolist (node order)
+                (let ((pattern (aref (aref nodes node) 1)))
+          (aset matches node
+                (or pattern (and (> node 0) (aref matches (aref failures node)))))))
+      (dotimes (state node-count)
+        (unless (aref matches state)
+          (let ((completing-to nil) (buckets nil) (specific-chars nil)
+                (specific-tokens nil) (alternatives nil))
+            (dolist (symbol alphabet)
+              (let* ((destination (advance state symbol))
+                     (pattern (aref matches destination)))
+                (cond (pattern
+                       (setq completing-to (add-group completing-to destination symbol))
+                       (if (consp symbol) (cl-pushnew (cdr symbol) specific-tokens)
+                         (cl-pushnew symbol specific-chars)))
+                      ((/= destination 0)
+                       (setq buckets (add-group buckets destination symbol))
+                       (if (consp symbol) (cl-pushnew (cdr symbol) specific-tokens)
+                         (cl-pushnew symbol specific-chars))))))
+            (dolist (group (sort completing-to (lambda (a b) (< (car a) (car b)))))
+              (let ((rest-list nil) (matched (car group)))
+                (while (>= matched 0)
+                  (let ((pattern (aref (aref nodes matched) 1)))
+                    (when pattern (cl-pushnew pattern rest-list :test #'equal)))
+                  (if (= matched 0) (setq matched -1)
+                    (setq matched (aref failures matched))))
+                (dolist (alt (nl-llm-peg--grammar-symbol-alternatives
+                              (cdr group)
+                              (if (= (length rest-list) 1) (car rest-list)
+                                (concat "(" (mapconcat #'identity (nreverse rest-list) " | ") ")"))))
+                  (push alt alternatives))))
+            (dolist (group (sort buckets (lambda (a b) (< (car a) (car b)))))
+              (dolist (alt (nl-llm-peg--grammar-symbol-alternatives
+                            (cdr group) (state-name (car group))))
+                (push alt alternatives)))
+            (let* ((token-only (cl-every #'consp alphabet))
+                   (other-tokens (cl-remove-if (lambda (id) (memq id specific-tokens))
+                                               token-ids))
+                   (fallback (if token-only
+                                 (nl-llm-peg--grammar-token-set specific-tokens t)
+                               (let ((chars (if specific-chars
+                                                (nl-llm-peg--grammar-char-class
+                                                 (sort (copy-sequence specific-chars) #'<) t)
+                                              ".")))
+                                 (if other-tokens
+                                     (concat "(" chars " | "
+                                             (nl-llm-peg--grammar-token-set other-tokens) ")")
+                                   chars)))))
+              (push (concat fallback " " (state-name 0)) alternatives)
+              (push (cons (state-name state)
+                          (cons :raw (concat "| "
+                                             (mapconcat #'identity (nreverse alternatives) " | "))))
+                    definitions)))))
+      (setq definitions (nreverse definitions))
+      (setq nl-llm-peg--grammar-definitions
+            (append nl-llm-peg--grammar-definitions definitions))
+      "trigger")))
 
 (defun nl-llm-peg--grammar-until-definition (name delimiter)
   "Return GBNF rules excluding DELIMITER or DELIMITERS as substrings."

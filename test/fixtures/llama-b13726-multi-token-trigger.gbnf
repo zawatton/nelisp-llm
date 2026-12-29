@@ -1,0 +1,7 @@
+one-rest ::= <[3]>
+root ::= trigger
+space ::= | " " | "\n"{1,2} [ \t]{0,20}
+trigger ::= | <[1]> trigger-01 | <[2]> trigger-03 | (. | <[3-4]>) trigger
+trigger-01 ::= | [x] one-rest | <[1]> trigger-01 | <[2]> trigger-03 | ([^x] | <[3-4]>) trigger
+trigger-03 ::= | [y] two-rest | <[1]> trigger-01 | <[2]> trigger-03 | ([^y] | <[3-4]>) trigger
+two-rest ::= <[4]>

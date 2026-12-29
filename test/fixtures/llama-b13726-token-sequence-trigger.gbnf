@@ -1,0 +1,5 @@
+root ::= trigger
+space ::= | " " | "\n"{1,2} [ \t]{0,20}
+tool-rest ::= <[3]>
+trigger ::= | <[1]> trigger-01 | !<[1]> trigger
+trigger-01 ::= | <[2]> tool-rest | <[1]> trigger-01 | !<[1-2]> trigger
