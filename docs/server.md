@@ -354,11 +354,16 @@ The remaining seed 931 completion and seed 933 streamed chat outcomes vary with
 reference generation and queue timing. Repeating the seed 931 completion input
 against b13726 produced three timeouts after the earlier run had returned 200.
 The same streamed chat input returned 200 in three runs, taking 39.35, 25.74,
-and 4.55 seconds. A deterministic fake backend cannot match a model's variable
-EOS/context completion time across runs from request validation alone. The five
-1,000-request seeds have not been repeated after the empty-prompt and schema
-fixes. Emacs and NeLisp each pass all 135 server tests, and strict Emacs
-byte-compilation passes with warnings treated as errors.
+and 4.55 seconds. A fresh Emacs 1,000-request run on seed 936, before the latest
+chat-order fix, found four more b13726 200 versus fake-backend timeout cases
+(`/v1/responses` with `ignore_eos: false`, two `/v1/responses` requests without
+an output limit, and `/v1/messages` without `max_tokens`) plus one validation
+precedence difference. The validation difference is now covered by a test for
+`reasoning_format` preceding `top_logprobs`. A deterministic fake backend cannot
+match a model's variable EOS/context completion time across runs from request
+validation alone. The 1,000-request seeds have not been repeated after the
+empty-prompt and schema fixes. Emacs and NeLisp each pass all 136 server tests,
+and strict Emacs byte-compilation passes with warnings treated as errors.
 
 The `/tokenize` route now matches b13726 for absent, scalar, object, and mixed
 string/token-array content. Its fixture covers 17 input shapes, including

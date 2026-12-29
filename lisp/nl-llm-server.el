@@ -844,6 +844,8 @@
         (nl-llm-server--invalid-request-route
          (concat "Invalid tool_choice: "
                  (nl-llm-server--json-dump-reference choice))))
+       ((nl-llm-server--reasoning-format-error body path)
+        (nl-llm-server--reasoning-format-error body path))
        ((and (plist-member body :top_logprobs)
              (not (eq (plist-get body :top_logprobs) :json-null))
              (not (eq (plist-get body :logprobs) t)))

@@ -3387,4 +3387,15 @@
     (should (equal (plist-get (plist-get (cadr route) :error) :message)
                    "Field 'reasoning_format': Unknown reasoning format: abc"))))
 
+(ert-deftest nl-llm-server-chat-reasoning-format-precedes-top-logprobs-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:messages [(:role "user" :content "hi")]
+                   :max_tokens 1 :top_p 100000 :reasoning_format "あ"
+                   :top_logprobs 0) nil)))
+    (should (= (car route) 500))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Unknown reasoning format: あ"))))
+
 (ert-run-tests-batch-and-exit)
