@@ -335,6 +335,35 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                      (nl-llm-schema--repetition
                       item-name minimum maximum "\",\" space")
                      " space \"]\""))))))))
+     ((or (equal type "object") (nl-llm-schema--get schema "properties"))
+      (let* ((properties (nl-llm-schema--get schema "properties"))
+             (required (nl-llm-schema--get schema "required"))
+             (required (mapcar (lambda (key)
+                                 (if (symbolp key) (symbol-name key) key)) required))
+             (names nil))
+        (dolist (property properties)
+          (let* ((key (if (symbolp (car property))
+                          (symbol-name (car property)) (car property)))
+                 (property-schema (cdr property))
+                 (property-type (nl-llm-schema--get property-schema "type"))
+                 (key-rule (concat key "-kv")))
+            (unless (and (member key required) property-type
+                         (member property-type
+                                 '("string" "boolean" "number" "integer" "null")))
+              (error "Unsupported object property schema"))
+            (nl-llm-schema--visit property-schema property-type rules)
+            (nl-llm-schema--add-rule
+             rules key-rule
+             (concat (nl-llm-schema--literal key) " space \":\" space " property-type))
+            (push key-rule names)))
+        (setq names (nreverse names))
+        (unless (= (length names) (length required))
+          (error "Optional object properties are unsupported"))
+        (nl-llm-schema--add-rule
+         rules name
+         (concat "\"{\" space "
+                 (mapconcat #'identity names " \",\" space ")
+                 " space \"}\""))))
      ((equal type "string")
       (let ((minimum (or (nl-llm-schema--get schema "minLength") 0))
             (maximum (nl-llm-schema--get schema "maxLength")))
