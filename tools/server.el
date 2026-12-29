@@ -3,6 +3,15 @@
 ;;; Code:
 (add-to-list 'load-path (expand-file-name "../lisp" (file-name-directory load-file-name)))
 (require 'nl-llm-server)
+(let* ((parallel-text (getenv "LLM_PARALLEL"))
+       (parallel (if parallel-text (max 1 (string-to-number parallel-text)) 1))
+       (backend (nl-llm-server-test-backend))
+       (info-hook (plist-get backend :model-info)))
+  (setq nl-llm-server-backend
+        (plist-put backend :model-info
+                   (lambda ()
+                     (let ((info (funcall info-hook)))
+                       (plist-put info :n-slots parallel))))))
 (let* ((port-text (getenv "LLM_PORT"))
        (host-text (getenv "LLM_HOST"))
        (socket-path (getenv "LLM_SOCKET_PATH"))
