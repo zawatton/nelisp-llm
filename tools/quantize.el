@@ -1185,15 +1185,22 @@ that callback preserves DEFAULT outside the reference's output rules."
 CATEGORY is `token_embd', `output', or another category symbol. OVERRIDES
 is an ordered tensor type regex list. OPTIONS is a plist supporting
 :target-active, :target-bpw, :target-size, :allows-quantization, :pure,
-:token-embedding-type, :output-tensor-type, and :columns. MIX-FUNCTION
-receives default type, tensor name, and category when automatic mix adjustment
-is enabled."
+:token-embedding-type, :output-tensor-type, :columns, :ftype, and
+:mix-context. MIX-FUNCTION, when supplied, takes precedence over the callback
+built from OPTIONS. A callback receives default type, tensor name, and
+category when automatic mix adjustment is enabled."
   (let* ((allows (if (plist-member options :allows-quantization)
                      (plist-get options :allows-quantization) t))
          (token-type (plist-get options :token-embedding-type))
          (output-type (plist-get options :output-tensor-type))
          (target-bpw (plist-get options :target-bpw))
          (target-size (plist-get options :target-size))
+         (ftype (plist-get options :ftype))
+         (mix-context (plist-get options :mix-context))
+         (effective-mix (or mix-function
+                            (and ftype
+                                 (nl-llm-quantize-mix-function-for-ftype
+                                  ftype mix-context))))
          (target-active (or (plist-get options :target-active)
                             (and (numberp target-bpw) (/= target-bpw -1.0))
                             (and (numberp target-size) (/= target-size -1))))
@@ -1209,8 +1216,8 @@ is enabled."
       (let* ((quantized (memq default-type nl-llm-quantize--quantized-types))
              (chosen (cond
                       ((and quantized manual) manual)
-                      ((and quantized (not (plist-get options :pure)) mix-function)
-                       (funcall mix-function default-type tensor-name category))
+                      ((and quantized (not (plist-get options :pure)) effective-mix)
+                       (funcall effective-mix default-type tensor-name category))
                       (t default-type)))
              (columns (plist-get options :columns)))
         (if (and quantized columns)

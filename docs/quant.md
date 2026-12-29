@@ -768,7 +768,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q4_K_S attention-v and FFN-down adjustments plus resolver callback | exact results for 32,096 cases per path on Emacs and NeLisp |
 | Q3_K_M category adjustments and resolver callback | exact results for 12,823 cases per path on Emacs and NeLisp |
 | Q3_K_L category adjustments and resolver callback | exact results for 1,056 cases per path on Emacs and NeLisp |
-| Q2_K/Q2_K_S tensor adjustments, model conditions, and ftype dispatcher through resolver | exact results for 6,121 cases per path on Emacs and NeLisp |
+| Q2_K/Q2_K_S tensor adjustments and automatic ftype dispatch from resolver options | exact results for 6,121 cases per path on Emacs and NeLisp |
 | Q4_0/Q5_0 initial FFN-down imatrix safeguard and resolver callback | exact results for 8,080 cases per path on Emacs and NeLisp |
 | IQ3_XS category adjustments, expert cases, and resolver callback | exact results for 5,055 cases per path on Emacs and NeLisp |
 | IQ3_XXS category adjustments, imatrix cases, and resolver callback | exact results for 3,988 cases per path on Emacs and NeLisp |
