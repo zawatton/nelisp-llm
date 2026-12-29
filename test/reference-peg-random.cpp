@@ -23,15 +23,20 @@ static std::string hex_text(const std::string_view & text) {
 }
 
 int main() {
-    const std::array<uint32_t, 4> seeds = { 0x31b13726, 0x10203040, 0x5eed1234, 0x7f00aa55 };
+    const std::array<uint32_t, 16> seeds = {
+        0x31b13726, 0x10203040, 0x5eed1234, 0x7f00aa55,
+        0x0badc0de, 0x13579bdf, 0x2468ace0, 0xdeadbeef,
+        0x31415926, 0x27182818, 0xabcdef01, 0x76543210,
+        0xfacefeed, 0xc001d00d, 0x900df00d, 0x6ba7babe
+    };
     const std::array<std::string, 12> words = { "a", "b", "ab", "ba", "x", "xy", "1", "12", " ", "<>", "abc", "z" };
     const std::string alphabet = "abxyz12 <>";
     std::cout << "# seeds=";
     for (size_t i = 0; i < seeds.size(); ++i) std::cout << (i ? "," : "") << seeds[i];
-    std::cout << " cases-per-seed=750 shapes=20\n";
+    std::cout << " cases-per-seed=188 shapes=20\n";
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
-        for (int i = 0; i < 750; ++i) {
+        for (int i = 0; i < 188; ++i) {
             const int shape = rng() % 20;
             const std::string a = words[rng() % words.size()];
             const std::string b = words[rng() % words.size()];

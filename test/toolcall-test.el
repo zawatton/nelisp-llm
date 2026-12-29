@@ -571,7 +571,7 @@
         (dolist (example (nreverse examples)) (princ (concat "  " example "\n")))
         (nl-llm-toolcall-test-check
          (format "reference randomized PEG cases seed %s (%d cases)" (or seed "missing") count)
-         (and (= count 3000) (= mismatches 0))))
+         (and (= count 3008) (= mismatches 0))))
       (let ((path (expand-file-name "llama-b13726-peg-json.tsv" fixture-dir))
             (count 0) (mismatches 0))
         (when (file-readable-p path)

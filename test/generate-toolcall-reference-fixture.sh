@@ -33,7 +33,7 @@ c++ -std=c++17 -O2 \
   /tmp/llama-ref/build/common/libllama-common-base.a \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$oracle"
 "$oracle" >"$random"
-test "$(wc -l < "$random")" -eq 3001
+test "$(wc -l < "$random")" -eq 3009
 c++ -std=c++17 -O2 \
   -I/tmp/llama-ref/src/common \
   -I/tmp/llama-ref/src/vendor/nlohmann/.. \

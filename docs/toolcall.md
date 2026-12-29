@@ -125,8 +125,8 @@ used as a passing oracle.
 Run `make test-toolcall` under Emacs and `make test-toolcall-nelisp` under
 NeLisp. Run `test/generate-toolcall-reference-fixture.sh` to regenerate the
 small (< 300 KB combined) outputs from the four b13726 reference test programs
-and the 3,000-case PEG differential fixture. The randomized probe uses four
-printed seeds with 750 cases each and 20 parser shapes spanning literals, sequences, choices,
+and the 3,008-case PEG differential fixture. The randomized probe uses sixteen
+printed seeds with 188 cases each and 20 parser shapes spanning literals, sequences, choices,
 repetition, character classes, lookahead, `until`, `through`, tags, atomic
 parsers, single/double quoted strings, valid and invalid escapes, incomplete
 Unicode escapes, and JSON. For every case the Lisp test compares status,
