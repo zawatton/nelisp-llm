@@ -496,6 +496,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "mxfp4")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-mxfp4-reference floats)))
+    (when (string= name "nvfp4")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-nvfp4-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -944,6 +947,57 @@ Decodes implemented scalar and block GGML types to a float vector."
                   (when (< err0 best0) (setq best0 err0 q0 q))
                   (when (< err1 best1) (setq best1 err1 q1 q))))
               (aset result (+ dst 1 j) (logior q0 (ash q1 4))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-nvfp4-reference (floats)
+  "Encode FLOATS as NVFP4 blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 64) 36) 0))
+         (codes [0 1 2 3 4 6 8 12 0 -1 -2 -3 -4 -6 -8 -12]))
+    (unless (= (% count 64) 0)
+      (error "NVFP4 input length must be a multiple of 64"))
+    (dotimes (block (/ count 64))
+      (let ((src (* block 64)) (dst (* block 36)))
+        (dotimes (sub 4)
+          (let ((base (+ src (* sub 16))) (amax 0.0))
+            (dotimes (j 16) (setq amax (max amax (abs (aref floats (+ base j))))))
+            (let* ((scale-in (nl-llm-ggml--ieee-to-float
+                              (nl-llm-ggml--float-to-f32-bits (/ amax 6.0)) 8 23 127))
+                   (scale-bits (nl-llm-ggml--float-to-f32-bits scale-in))
+                   (raw-exp (logand (ash scale-bits -23) 255))
+                   (exponent (- raw-exp 127))
+                   (ue-exp (+ exponent 7))
+                   (ue (cond
+                        ((<= scale-in 0.0) 0)
+                        ((<= ue-exp 0)
+                         (min 7 (max 0 (floor (+ (* scale-in 512.0) 0.5)))))
+                        ((>= ue-exp 15) #x7e)
+                        (t
+                         (let ((mant (+ (logand (ash scale-bits -20) 7)
+                                        (logand (ash scale-bits -19) 1))))
+                           (if (> mant 7)
+                               (if (>= (1+ ue-exp) 15) #x7e (ash (1+ ue-exp) 3))
+                             (logior (ash ue-exp 3) mant))))))
+                   (ue-raw-exp (logand (ash ue -3) 15))
+                   (ue-man (logand ue 7))
+                   (scale (if (= ue 0) 0.0
+                            (* (if (= ue-raw-exp 0)
+                                   (/ ue-man 512.0)
+                                 (* (+ 1.0 (/ ue-man 8.0))
+                                    (expt 2.0 (- ue-raw-exp 7))))
+                               0.5))))
+              (aset result (+ dst sub) ue)
+              (dotimes (j 8)
+                (let ((q0 0) (q1 0) (best0 3.402823466e38) (best1 3.402823466e38))
+                  (dotimes (q 16)
+                    (let* ((candidate (nl-llm-ggml--ieee-to-float
+                                       (nl-llm-ggml--float-to-f32-bits
+                                        (* (aref codes q) scale)) 8 23 127))
+                           (err0 (abs (- candidate (aref floats (+ base j)))))
+                           (err1 (abs (- candidate (aref floats (+ base 8 j))))))
+                      (when (< err0 best0) (setq best0 err0 q0 q))
+                      (when (< err1 best1) (setq best1 err1 q1 q))))
+                  (aset result (+ dst 4 (* sub 8) j) (logior q0 (ash q1 4))))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
