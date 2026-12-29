@@ -246,11 +246,13 @@ text-delta, done, and completed/incomplete event sequence for simple text
 responses. A deterministic test checks the event order and usage count. Tool
 calls remain open; IDs, timestamps, and timings are backend-specific. Completed
 chat streams with `X-Conversation-Id` are retained in a bounded session table.
-`GET /v1/stream?conv_id=...&from=N` replays bytes, `DELETE` evicts the session,
-and `POST /v1/streams/lookup` reports known sessions. The reference Python
-resume/stop case passes. Active generation still runs synchronously, so the
-buffer cannot continue filling after a client disconnect. Non-stream Responses
-now returns the reference envelope,
+`GET /v1/stream?conv_id=...&from=N` replays bytes, `DELETE` evicts the session
+and cancels a registered async backend job, and `POST /v1/streams/lookup`
+reports active and completed sessions. Async generation can finish and retain
+the replay after its original client disconnects. Active `GET /v1/stream`
+currently returns the bytes buffered at request time rather than holding the
+connection open and following future bytes; token-by-token replay during an
+active generation remains open. Non-stream Responses now returns the reference envelope,
 output text item, usage, and incomplete reason from backend generation. Its
 reference fixture test checks the item/content shape and output token count;
 IDs, timestamp, input token count, and generated text remain backend-specific.

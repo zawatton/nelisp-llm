@@ -21,7 +21,13 @@
 (defvar nl-llm-server-prompt-cache nil "Bounded exact-prompt cache used by the deterministic backend.")
 (defvar nl-llm-server-prompt-cache-order nil "Oldest-first keys for bounded prompt cache eviction.")
 (defvar nl-llm-server-stream-sessions (make-hash-table :test #'equal)
-  "Completed resumable SSE sessions indexed by conversation id.")
+  "Active and completed resumable SSE sessions indexed by conversation id.")
+(defvar nl-llm-server-stream-jobs (make-hash-table :test #'equal)
+  "Active asynchronous backend jobs indexed by conversation id.")
+(defvar nl-llm-server-stream-cancelled (make-hash-table :test #'equal)
+  "Conversation ids explicitly stopped before their current job returned.")
+(defvar nl-llm-server--active-stream-id nil
+  "Conversation id for the streaming request currently being generated.")
 (defvar nl-llm-server-cors t "Whether CORS response headers are enabled.")
 (defvar nl-llm-server-cors-origins "*" "Allowed CORS origins, comma separated, or `localhost'.")
 (defvar nl-llm-server-cors-credentials t "Whether CORS credentials are allowed.")
@@ -505,17 +511,34 @@ The result is a cons of offset in the joined text and stop string."
         (poll (plist-get nl-llm-server-backend :generate-poll))
         (cancel (plist-get nl-llm-server-backend :generate-cancel)))
     (if (and start poll)
-        (let ((job (funcall start ids params callback)) result)
-          (while (and (not result)
-                      (or (null nl-llm-server--active-process)
-                          (process-live-p nl-llm-server--active-process)))
-            (setq result (funcall poll job))
-            (unless result (accept-process-output nil 0.01)))
-          (if result
-              result
-            (when cancel (funcall cancel job))
-            (list :stop-reason "cancelled" :predicted-n 0
-                  :prompt-ms 0.0 :predicted-ms 0.0)))
+        (let* ((job (funcall start ids params callback))
+               (state (vector job nil))
+               (conversation-id nl-llm-server--active-stream-id)
+               result)
+          (when conversation-id
+            (remhash conversation-id nl-llm-server-stream-cancelled)
+            (puthash conversation-id state nl-llm-server-stream-jobs)
+            (puthash conversation-id
+                     (list :data "" :dropped-prefix 0 :total-bytes 0
+                           :started-at (floor (float-time)) :completed-at nil)
+                     nl-llm-server-stream-sessions))
+          (unwind-protect
+              (progn
+                (while (and (not result) (not (aref state 1))
+                            (or conversation-id
+                                (null nl-llm-server--active-process)
+                                (process-live-p nl-llm-server--active-process)))
+                  (setq result (funcall poll job))
+                  (unless result (accept-process-output nil 0.01)))
+                (if result
+                    result
+                  (unless (aref state 1)
+                    (when cancel (funcall cancel job)))
+                  (list :stop-reason "cancelled" :predicted-n 0
+                        :prompt-ms 0.0 :predicted-ms 0.0)))
+            (when (and conversation-id
+                       (eq (gethash conversation-id nl-llm-server-stream-jobs) state))
+              (remhash conversation-id nl-llm-server-stream-jobs))))
       (funcall (plist-get nl-llm-server-backend :generate)
                ids params callback))))
 
@@ -1273,25 +1296,43 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
 
 (defun nl-llm-server--stream-store (conversation-id data)
   "Store completed SSE DATA for CONVERSATION-ID with bounded retention."
-  (let* ((encoded (encode-coding-string data 'utf-8 t))
-         (total-bytes (string-bytes encoded))
-         (dropped-prefix (max 0 (- total-bytes (* 4 1024 1024))))
-         (stored (substring encoded dropped-prefix)))
-    (puthash conversation-id
-             (list :data stored :dropped-prefix dropped-prefix
-                   :total-bytes total-bytes :started-at (floor (float-time))
-                   :completed-at (floor (float-time)))
-             nl-llm-server-stream-sessions)
-    (when (> (hash-table-count nl-llm-server-stream-sessions) 64)
-      (let ((oldest nil))
-        (maphash (lambda (key session)
-                   (when (or (null oldest)
-                             (< (plist-get session :started-at)
-                                (plist-get (gethash oldest nl-llm-server-stream-sessions)
-                                           :started-at)))
-                     (setq oldest key)))
+  (let ((cancelled (gethash conversation-id nl-llm-server-stream-cancelled)))
+    (remhash conversation-id nl-llm-server-stream-cancelled)
+    (unless cancelled
+      (let* ((previous (gethash conversation-id nl-llm-server-stream-sessions))
+             (encoded (encode-coding-string data 'utf-8 t))
+             (total-bytes (string-bytes encoded))
+             (dropped-prefix (max 0 (- total-bytes (* 4 1024 1024))))
+             (stored (substring encoded dropped-prefix)))
+        (puthash conversation-id
+                 (list :data stored :dropped-prefix dropped-prefix
+                       :total-bytes total-bytes
+                       :started-at (or (plist-get previous :started-at)
+                                       (floor (float-time)))
+                       :completed-at (floor (float-time)))
                  nl-llm-server-stream-sessions)
-        (when oldest (remhash oldest nl-llm-server-stream-sessions))))))
+        (when (> (hash-table-count nl-llm-server-stream-sessions) 64)
+          (let ((oldest nil))
+            (maphash (lambda (key session)
+                       (when (or (null oldest)
+                                 (< (plist-get session :started-at)
+                                    (plist-get (gethash oldest
+                                                        nl-llm-server-stream-sessions)
+                                               :started-at)))
+                         (setq oldest key)))
+                     nl-llm-server-stream-sessions)
+            (when oldest (remhash oldest nl-llm-server-stream-sessions))))))))
+
+(defun nl-llm-server--stream-delete (conversation-id)
+  "Cancel active CONVERSATION-ID work and evict its replay session."
+  (let ((state (gethash conversation-id nl-llm-server-stream-jobs))
+        (cancel (plist-get nl-llm-server-backend :generate-cancel)))
+    (when state
+      (aset state 1 t)
+      (puthash conversation-id t nl-llm-server-stream-cancelled)
+      (when cancel (funcall cancel (aref state 0))))
+    (remhash conversation-id nl-llm-server-stream-jobs)
+    (remhash conversation-id nl-llm-server-stream-sessions)))
 
 (defun nl-llm-server--stream-lookup (conversation-ids)
   "Return matching completed stream metadata for CONVERSATION-IDS."
@@ -1302,7 +1343,8 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
          (lambda (id session)
            (when (or (equal id requested)
                      (string-prefix-p (concat requested "::") id))
-             (push (list :conversation_id id :is_done t
+             (push (list :conversation_id id
+                         :is_done (and (plist-get session :completed-at) t)
                          :total_bytes (plist-get session :total-bytes)
                          :started_at (plist-get session :started-at)
                          :completed_at (plist-get session :completed-at)) found)))
@@ -2281,7 +2323,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
             (list 400 (cdr (nl-llm-server--error
                             400 "Missing conversation id in path" 400
                             "invalid_request_error")) nil)
-          (remhash conversation-id nl-llm-server-stream-sessions)
+          (nl-llm-server--stream-delete conversation-id)
           (list 204 "" "application/json; charset=utf-8"))))
      ((and (equal method "POST") (equal path "/v1/streams/lookup"))
       (list 200
@@ -2929,6 +2971,16 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                      (condition-case nil
                          (nl-llm-server--parse-json (nth 4 request))
                        (error (setq parse-failed t) nil))))
+             (nl-llm-server--active-stream-id
+              (when (and (equal (nth 0 request) "POST")
+                         (equal (nth 1 request) "/v1/chat/completions")
+                         (nl-llm-server--json-true-p
+                          (plist-get body :stream)))
+                (let ((id (nl-llm-http--header-value (nth 3 request)
+                                                     "x-conversation-id")))
+                  (unless (or (null id) (string-empty-p id))
+                    (remhash id nl-llm-server-stream-cancelled)
+                    id))))
              (route (if parse-failed
                         (list 400
                               (list :error
@@ -2999,7 +3051,9 @@ When SOCKET-PATH is non-nil, listen on that local socket instead."
         nl-llm-server-metrics-state (make-hash-table :test #'eq)
         nl-llm-server-prompt-cache (make-hash-table :test #'equal)
         nl-llm-server-prompt-cache-order nil
-        nl-llm-server-stream-sessions (make-hash-table :test #'equal))
+        nl-llm-server-stream-sessions (make-hash-table :test #'equal)
+        nl-llm-server-stream-jobs (make-hash-table :test #'equal)
+        nl-llm-server-stream-cancelled (make-hash-table :test #'equal))
   (setq nl-llm-server-socket-path socket-path)
   (setq nl-llm-server-process
         (if socket-path

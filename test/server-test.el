@@ -2438,6 +2438,111 @@
       (when (process-live-p client) (delete-process client))
       (nl-llm-server-stop))))
 
+(ert-deftest nl-llm-server-delete-cancels-resumable-generation ()
+  (let* ((poll-count 0)
+         (cancelled 0)
+         (conversation-id "resume::model/with/slash")
+         (query "conv_id=resume%3A%3Amodel%2Fwith%2Fslash")
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params _callback) 'resume-job)))
+         (backend (plist-put backend :generate-poll
+                             (lambda (_job)
+                               (setq poll-count (1+ poll-count))
+                               (when (= poll-count 1)
+                                 (should (= (car (nl-llm-server--route
+                                                 "DELETE"
+                                                 (concat "/v1/stream?" query)
+                                                 nil nil)) 204)))
+                               nil)))
+         (backend (plist-put backend :generate-cancel
+                             (lambda (job)
+                               (should (eq job 'resume-job))
+                               (setq cancelled (1+ cancelled)))))
+         (nl-llm-server-backend backend)
+         (nl-llm-server-stream-sessions (make-hash-table :test #'equal))
+         (nl-llm-server-stream-jobs (make-hash-table :test #'equal))
+         (nl-llm-server-stream-cancelled (make-hash-table :test #'equal))
+         (nl-llm-server--active-stream-id conversation-id)
+         (created (nl-llm-server--route
+                   "POST" "/v1/chat/completions"
+                   '(:stream t :messages [(:role "user" :content "hello")])
+                   (list (cons "X-Conversation-Id" conversation-id)))))
+    (should (= (car created) 200))
+    (should (= poll-count 1))
+    (should (= cancelled 1))
+    (should (null (gethash conversation-id nl-llm-server-stream-jobs)))
+    (should (null (gethash conversation-id nl-llm-server-stream-sessions)))
+    (should (null (gethash conversation-id nl-llm-server-stream-cancelled)))
+    (should (= (car (nl-llm-server--route
+                     "GET" (concat "/v1/stream?" query) nil nil)) 404))))
+
+(ert-deftest nl-llm-server-async-completed-stream-remains-resumable ()
+  (let* ((poll-count 0)
+         (conversation-id "resume::async-model")
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params callback)
+                               (vector callback))))
+         (backend (plist-put backend :generate-poll
+                             (lambda (job)
+                               (setq poll-count (1+ poll-count))
+                               (if (= poll-count 1)
+                                   nil
+                                 (funcall (aref job 0) 120 "resumed" nil)
+                                 (list :stop-reason "limit" :predicted-ms 0.0)))))
+         (nl-llm-server-backend backend)
+         (nl-llm-server-stream-sessions (make-hash-table :test #'equal))
+         (nl-llm-server-stream-jobs (make-hash-table :test #'equal))
+         (nl-llm-server-stream-cancelled (make-hash-table :test #'equal))
+         (nl-llm-server--active-stream-id conversation-id)
+         (created (nl-llm-server--route
+                   "POST" "/v1/chat/completions"
+                   '(:stream t :messages [(:role "user" :content "hello")])
+                   (list (cons "X-Conversation-Id" conversation-id))))
+         (replay (nl-llm-server--route
+                  "GET" "/v1/stream?conv_id=resume%3A%3Aasync-model&from=0"
+                  nil nil))
+         (lookup (nl-llm-server--route
+                  "POST" "/v1/streams/lookup"
+                  (list :conversation_ids (vector conversation-id)) nil)))
+    (should (= (car created) 200))
+    (should (= poll-count 2))
+    (should (= (car replay) 200))
+    (should (equal (cadr replay) (cadr created)))
+    (should (string-match-p "resumed" (cadr replay)))
+    (should (eq (plist-get (aref (cadr lookup) 0) :is_done) t))))
+
+(ert-deftest nl-llm-server-http-stream-id-is-bound-to-async-job ()
+  (let* ((poll-count 0)
+         (conversation-id "http::model/with/slash")
+         (backend (plist-put (nl-llm-server-test-backend) :generate-start
+                             (lambda (_ids _params callback) (vector callback))))
+         (backend (plist-put backend :generate-poll
+                             (lambda (job)
+                               (setq poll-count (1+ poll-count))
+                               (if (= poll-count 1)
+                                   nil
+                                 (funcall (aref job 0) 120 "from-http" nil)
+                                 (list :stop-reason "limit" :predicted-ms 0.0)))))
+         (server (nl-llm-server-start 0 backend))
+         (port (process-contact server :service))
+         (created (nl-llm-server-test--http-request
+                   port
+                   (list :method "POST" :path "/v1/chat/completions"
+                         :headers (list :X-Conversation-Id conversation-id)
+                         :raw-body
+                         "{\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}] }")))
+         (replay (nl-llm-server-test--http-request
+                  port (list :method "GET"
+                             :path "/v1/stream?conv_id=http%3A%3Amodel%2Fwith%2Fslash&from=0"))))
+    (unwind-protect
+        (progn
+          (should (= (car created) 200))
+          (should (= poll-count 2))
+          (should (= (car replay) 200))
+          (should (equal (cadr created) (cadr replay)))
+          (should (string-match-p "from-http" (cadr replay))))
+      (nl-llm-server-stop))))
+
 (ert-deftest nl-llm-server-async-backend-serves-peer-during-generation ()
   (let* ((job-id 0)
          (second-finished nil)
