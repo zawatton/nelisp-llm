@@ -950,12 +950,59 @@ DIMENSIONS is a plist from parameter keys to value lists or raw integer ranges."
     :n-threads :cpu-mask :cpu-strict :n-depth :poll)
   "Outer axis order in b13726 `get_cmd_params_instances'.")
 
+(defun nl-llm-cli--bench-physical-threads ()
+  "Count Linux CPU thread-sibling sets as b13726's default math threads."
+  (let ((directory "/sys/devices/system/cpu") siblings)
+    (when (file-directory-p directory)
+      (dolist (cpu (directory-files directory t "\\`cpu[0-9]+\\'"))
+        (let ((path (expand-file-name "topology/thread_siblings" cpu)))
+          (when (file-readable-p path)
+            (with-temp-buffer
+              (insert-file-contents path)
+              (push (string-trim (buffer-string)) siblings))))))
+    (max 1 (length (delete-dups siblings)))))
+
+(defun nl-llm-cli-bench-default-dimensions (&optional default-threads)
+  "Return b13726's llama-bench dimension defaults.
+
+DEFAULT-THREADS overrides the source's physical-core math-thread default."
+  (list :model '("models/7B/ggml-model-q4_0.gguf")
+        :fit-target '(0) :fit-min-ctx '(0) :n-gpu-layers '(-1)
+        :n-cpu-moe '(0) :split-mode '("layer") :load-mode '("auto")
+        :lazy-mode '("auto") :main-gpu '(0) :devices '(nil)
+        :tensor-split '((0.0)) :tensor-buft-overrides '("none")
+        :no-host '(nil) :repack '(t) :embeddings '(nil)
+        :no-op-offload '(nil) :n-batch '(2048) :n-ubatch '(512)
+        :type-k '("f16") :type-v '("f16") :no-kv-offload '(nil)
+        :flash-attn '("auto") :n-threads (list (or default-threads
+                                                       (nl-llm-cli--bench-physical-threads)))
+        :cpu-mask '("0x0") :cpu-strict '(nil) :n-depth '(0) :poll '(50)
+        :n-prompt '(512) :n-gen '(128) :n-pg nil))
+
+(defun nl-llm-cli--bench-merge-defaults (dimensions)
+  "Return DIMENSIONS with b13726 values supplied for absent or empty axes."
+  (let* ((defaults (nl-llm-cli-bench-default-dimensions
+                    (plist-get dimensions :default-n-threads)))
+         (result nil))
+    (dolist (key nl-llm-cli-bench-instance-order)
+      (let ((value (and (plist-member dimensions key)
+                        (plist-get dimensions key))))
+        (setq result (append result
+                             (list key (or value (plist-get defaults key)))))))
+    (dolist (key '(:n-prompt :n-gen :n-pg))
+      (let ((value (and (plist-member dimensions key)
+                        (plist-get dimensions key))))
+        (setq result (append result
+                             (list key (or value (plist-get defaults key)))))))
+    result))
+
 (defun nl-llm-cli-bench-instances (dimensions)
   "Expand resolved llama-bench DIMENSIONS into reference test instances.
 
 DIMENSIONS is a plist of all parameter axes in
 `nl-llm-cli-bench-instance-order', plus :n-prompt, :n-gen, and :n-pg lists.
 The result preserves the nested-loop order and removes zero-sized workloads."
+  (setq dimensions (nl-llm-cli--bench-merge-defaults dimensions))
   (let (outer prompts generations pairs result)
     (dolist (key nl-llm-cli-bench-instance-order)
       (unless (plist-member dimensions key)

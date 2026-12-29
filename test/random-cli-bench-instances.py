@@ -3,7 +3,9 @@
 
 import argparse
 import json
+import os
 import random
+import re
 import re
 import subprocess
 import tempfile
@@ -11,6 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path("/tmp/llama-ref/tools/llama-bench/llama-bench.cpp")
+REFERENCE = Path(os.environ.get(
+    "LLAMA_BENCH_REF", "/tmp/llama-ref/build/bin/llama-bench"))
 SEEDS = (1, 17, 1729, 104729, 104743, 8675309, 3, 65537)
 ALIASES = {"fit_params_target": "fit_target",
            "fit_params_min_ctx": "fit_min_ctx"}
@@ -133,6 +137,8 @@ def run_lisp(runner, cases, fields):
             "(dolist (key '" + row_keys + ") (princ (format \"\\t%s\" "
             "(or (plist-get row key) 0)))) (princ \"\\n\"))")
     source = ("(load-file " + json.dumps(str(ROOT / "lisp/nl-llm-cli.el")) + ")\n" +
+              "(princ (format \"DEFAULT\\t%d\\n\" (car (plist-get "
+              "(nl-llm-cli-bench-default-dimensions) :n-threads))))\n" +
               "\n".join(forms))
     with tempfile.NamedTemporaryFile("w", suffix=".el", encoding="utf-8") as file:
         file.write(source)
@@ -145,8 +151,21 @@ def run_lisp(runner, cases, fields):
                                 stderr=subprocess.PIPE, check=False)
     if result.returncode:
         raise RuntimeError(result.stderr[-1200:] + "\nLISP-TAIL\n" + source[-800:])
-    return [tuple(map(int, line.split("\t")[1:])) for line in result.stdout.splitlines()
-            if line.startswith("ROW\t")]
+    default_threads = next(int(line.split("\t")[1]) for line in result.stdout.splitlines()
+                           if line.startswith("DEFAULT\t"))
+    rows = [tuple(map(int, line.split("\t")[1:]))
+            for line in result.stdout.splitlines() if line.startswith("ROW\t")]
+    return rows, default_threads
+
+
+def reference_default_threads():
+    result = subprocess.run([str(REFERENCE), "--help"], text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            check=False)
+    match = re.search(r"--threads[^\n]*\(default: (\d+)\)", result.stdout)
+    if not match:
+        raise RuntimeError("could not read llama-bench default thread count")
+    return int(match.group(1))
 
 
 def reference_run(binary, cases, fields):
@@ -177,7 +196,10 @@ def main():
         for seed in map(int, args.seeds.split(",")):
             cases = make_cases(seed, args.cases, fields)
             expected = reference_run(oracle, cases, fields)
-            actual = run_lisp(args.runner, cases, fields)
+            actual, default_threads = run_lisp(args.runner, cases, fields)
+            if default_threads != reference_default_threads():
+                raise SystemExit(f"seed={seed}: default threads expected "
+                                 f"{reference_default_threads()}, got {default_threads}")
             if len(expected) != len(actual):
                 raise SystemExit(f"seed={seed}: expected {len(expected)} rows, got {len(actual)}")
             failures = [(index, want, got) for index, (want, got) in

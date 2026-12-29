@@ -238,7 +238,9 @@ forming the Cartesian product.
 `nl-llm-cli-bench-instances` applies the b13726 outer parameter-axis order,
 then emits prompt-only, generation-only, and explicit prompt/generation
 instances in source order while skipping zero-sized entries. Its oracle is
-generated from `get_cmd_params_instances` loop headers and skip conditions;
+generated from `get_cmd_params_instances` loop headers and skip conditions.
+Missing dimensions receive b13726's defaults, and the thread default matches
+`llama-bench --help` by counting Linux thread-sibling sets;
 the Emacs differential run covered 1,000 configurations and 23,512 rows, and
 NeLisp covered 200 configurations and 4,251 rows over eight seeds, all with
 zero mismatches. The caller supplies the resolved axes, including defaults.
@@ -256,9 +258,8 @@ took about 35 seconds on Emacs; the NeLisp target took about 35 seconds.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,
-llama-perplexity's model-backed integration, applying every llama-bench
-default (including physical-core thread count and model-derived repack) to
-the matrix, and an all-field fixture for each output format. The batched-bench
+llama-perplexity's model-backed integration, and an all-field fixture for each
+llama-bench output format. The batched-bench
 workload planner and markdown/JSONL row formulas are ported, including prompt
 sharing, unified KV capacity, context filtering, and b13726 float32 arithmetic.
 Current benchmark generation calls :generate serially; the specified backend
