@@ -53,10 +53,10 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 ## Open parity work
 
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
-every BPE pre-tokenizer. Those are still open cases, especially pre-types with
-dedicated callbacks beyond GPT-2, default, Falcon, Qwen2/Qwen3.5, and
-llama3-no-contractions. The 63-row edge table below is the GPT-2 reference
-table; it does not claim coverage of every pre-type.
+every BPE pre-tokenizer. Remaining open cases include pre-types with dedicated
+callbacks beyond GPT-2, default, Falcon, Qwen2/Qwen3.5, llama3, and the tested
+llama3 aliases. The 63-row edge table below is the GPT-2 reference table; it
+does not claim coverage of every pre-type.
 
 The SPM score-queue path follows b13726's pair queue and direct-token/byte
 resegmentation, including low-score newline merges. Its private GGUF test
@@ -86,8 +86,15 @@ following the source callback order. BERT BGE's three mismatches were fixed
 with the b13726 NFD mapping; its 53 indexed random probes now match in both
 runtimes. The generated single-codepoint NFD table matches all 1,828 b13726
 range entries. The earlier three NFD reference cases are checked in as a
-fixture. Comparisons stay exact. Together the model tests contain 1,257 cases,
-with zero differences in both runtimes.
+fixture. Comparisons stay exact. Together the shipped-model tests contain
+1,257 cases, with zero differences in both runtimes.
+
+`test/llm-tokenizer-pre-fixtures.py` makes temporary GGUF variants with
+`llama3`, `dbrx`, `glm4`, and `mpt` pre-tokenizer metadata. It generates 508
+expected vectors through b13726 `llama-tokenize` across the eight seeds and
+eight input shapes; both runtimes match all vectors. These temporary model
+copies and expected vectors are built under `/tmp`, so they do not add to the
+checked-in fixture size.
 
 I also ran an ephemeral 1,007-case cross-vocabulary probe (53 cases per model)
 through both runtimes. The first comparison found 37 differences. After
@@ -118,7 +125,7 @@ still differs on `random-00-0`, `random-00-16`, and `random-00-32` by an extra
 unknown token ID.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
-the GPT-2 vocabulary took 1.05 seconds in GNU Emacs 31.1 and 1.30 seconds in
+the GPT-2 vocabulary took 1.06 seconds in GNU Emacs 31.1 and 1.17 seconds in
 NeLisp. These are single-run measurements. The 14 checked-in tokenizer
 fixtures total 298,954 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
@@ -149,14 +156,17 @@ was generated under `/tmp` and removed after comparison.
 `make test-tokenizer` runs the Emacs parity probe.  The fixture generators
 `test/llm-tokenizer-fixtures.py`, `test/llm-tokenizer-wpm-fixtures.py`,
 `test/llm-tokenizer-model-fixtures.py`, and
-`test/llm-tokenizer-extra-model-fixtures.py`, and
+`test/llm-tokenizer-extra-model-fixtures.py`,
 `test/llm-tokenizer-plamo-fixtures.py` and
-`test/llm-tokenizer-random-model-fixtures.py` and
+`test/llm-tokenizer-random-model-fixtures.py`,
+`test/llm-tokenizer-rwkv-fixtures.py`, and
+`test/llm-tokenizer-pre-fixtures.py`, plus
 `test/llm-tokenizer-nfd-fixtures.py` call the b13726 `llama-tokenize`
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
 setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
-300 KB task limit.
+300 KB task limit. The full test includes 1,765 model cases after the
+temporary pre-tokenizer alias probe is generated.
 
 ## NeLisp notes
 
