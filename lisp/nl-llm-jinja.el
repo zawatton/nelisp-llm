@@ -2707,15 +2707,29 @@ When CALLER is non-nil, bind it as the macro's caller function."
                              (string-to-list value)))
               t :false))
          ("startswith"
-          (unless (= (length arguments) 1)
-            (error "Jinja startswith expects one argument"))
-          (if (and (stringp (car arguments))
-                   (string-prefix-p (car arguments) value)) t :false))
+          (unless (<= 2 (1+ (length arguments)) 999)
+            (signal 'error
+                    (list (format "Function 'startswith' expected between 2 and 999 arguments, got %d"
+                                  (1+ (length arguments))))))
+          (let ((prefix (car arguments)))
+            (unless (stringp prefix)
+              (if (nl-llm-jinja--keyword-argument-p prefix)
+                  (error "Function 'startswith' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")
+                (nl-llm-jinja--typed-argument-error
+                 "St10shared_ptrIN5jinja14value_string_tEE" prefix "startswith")))
+            (if (string-prefix-p prefix value) t :false)))
          ("endswith"
-          (unless (= (length arguments) 1)
-            (error "Jinja endswith expects one argument"))
-          (if (and (stringp (car arguments))
-                   (string-suffix-p (car arguments) value)) t :false))
+          (unless (<= 2 (1+ (length arguments)) 999)
+            (signal 'error
+                    (list (format "Function 'endswith' expected between 2 and 999 arguments, got %d"
+                                  (1+ (length arguments))))))
+          (let ((suffix (car arguments)))
+            (unless (stringp suffix)
+              (if (nl-llm-jinja--keyword-argument-p suffix)
+                  (error "Function 'endswith' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")
+                (nl-llm-jinja--typed-argument-error
+                 "St10shared_ptrIN5jinja14value_string_tEE" suffix "endswith")))
+            (if (string-suffix-p suffix value) t :false)))
          ((or "split" "rsplit")
           (unless (<= 1 (1+ (length arguments)) 3)
             (signal 'error

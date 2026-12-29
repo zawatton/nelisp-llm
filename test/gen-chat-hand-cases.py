@@ -282,6 +282,10 @@ CASES = [
      "{{ 'a-b-c'.split(none)|tojson }}|"
      "{{ 'a-b-c'.rsplit('-', 2.9)|tojson }}",
      {}),
+    ("startswith endswith ignore extra arguments",
+     "{{ 'abc'.startswith('a', 'ignored') }}|"
+     "{{ 'abc'.endswith('bc', 'ignored') }}",
+     {}),
     ("strip uses b13726 unicode whitespace",
      "{{ value|strip|tojson }}|{{ value|lstrip|tojson }}|"
      "{{ value|rstrip|tojson }}|{{ value.lstrip()|tojson }}|"
