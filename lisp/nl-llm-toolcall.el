@@ -471,15 +471,60 @@ markers remain in content until their call can be parsed."
     ('marked-json '("[TOOL_CALLS]" "[ARGS]"))
     (_ nil)))
 
+(defun nl-llm-toolcall--grammar-names (parser)
+  "Return the declared names the generated grammar should accept."
+  (let ((selected (nl-llm-toolcall--selected-name
+                   (nl-llm-toolcall-parser-tool-choice parser))))
+    (or (and selected (list selected))
+        (delq nil (mapcar #'nl-llm-toolcall--declared-name
+                          (nl-llm-toolcall-parser-tools parser)))
+        '("TOOL"))))
+
+(defun nl-llm-toolcall--json-grammar ()
+  "Return shared rules for JSON tool arguments."
+  (concat
+   "json-value ::= object | array | string | number | \"true\" | \"false\" | \"null\"\n"
+   "object ::= \"{\" ws (string ws \":\" ws json-value (ws \",\" ws string ws \":\" ws json-value)*)? ws \"}\"\n"
+   "array ::= \"[\" ws (json-value (ws \",\" ws json-value)*)? ws \"]\"\n"
+   "string ::= \"\\\"\" ([^\"\\\\] | \"\\\\\" [\"\\\\/bfnrt\"] | \"\\\\u\" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])* \"\\\"\"\n"
+   "number ::= \"-\"? [0-9]+ (\".\" [0-9]+)? ([eE] [+-]? [0-9]+)?\n"
+   "ws ::= [ \\t\\n\\r]*\n"))
+
+(defun nl-llm-toolcall--gbnf-literal (text)
+  "Quote TEXT as a GBNF string literal."
+  (json-serialize text))
+
 (defun nl-llm-toolcall-grammar (parser)
-  "Return the grammar text that prompts a call for PARSER."
-  (pcase (nl-llm-toolcall-parser-format parser)
-    ('harmony "<|assistant to=TOOL|>{JSON arguments}<|call|>")
-    ('tagged "<tool_call>TOOL {JSON arguments}</tool_call>")
-    ('python "TOOL(name=\"value\", count=1)")
-    ('json "{\"name\":\"TOOL\",\"arguments\":{...}}")
-    ('marked-json "[TOOL_CALLS]TOOL[ARGS]{\"argument\":\"value\"}")
-    (_ "")))
+  "Return GBNF that requires one call in PARSER's format.
+Declared tools constrain the name rule.  Without declarations, TOOL is a
+placeholder name.  Parameter schemas are not yet embedded in the argument rule."
+  (let* ((format (nl-llm-toolcall-parser-format parser))
+         (choice (nl-llm-toolcall-parser-tool-choice parser))
+         (names (nl-llm-toolcall--grammar-names parser))
+         (quote #'nl-llm-toolcall--gbnf-literal)
+         (name-rule (mapconcat quote names " | "))
+         (root (pcase format
+                 ('harmony (concat (funcall quote "<|assistant to=") " name "
+                                   (funcall quote "|>") " arguments "
+                                   (funcall quote "<|call|>")))
+                 ('tagged (concat (funcall quote "<tool_call><function=") " name "
+                                  (funcall quote ">") " arguments "
+                                  (funcall quote "</function></tool_call>")))
+                 ('python (concat "name " (funcall quote "(") " py-args "
+                                  (funcall quote ")")))
+                 ('json (concat (funcall quote "{\"name\":") (funcall quote "\"")
+                                " name " (funcall quote "\"")
+                                (funcall quote ",\"arguments\":") " arguments "
+                                (funcall quote "}")))
+                 ('marked-json (concat (funcall quote "[TOOL_CALLS]") " name "
+                                       (funcall quote "[ARGS]") " arguments"))
+                 (_ nil))))
+    (if (or (null root) (memq choice '(:none none))) ""
+      (concat "root ::= " root "\nname ::= " name-rule "\n"
+              (if (eq format 'python)
+                  "py-args ::= json-value*\nidentifier ::= [a-zA-Z_] [a-zA-Z0-9_]*\n"
+                "arguments ::= object\n")
+              (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)
   (if (and (<= (length old) (length new))

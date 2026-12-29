@@ -155,6 +155,18 @@
                     serial "[{\"name\":\"one\",\"arguments\":{}},{\"name\":\"two\",\"arguments\":{}}]" nil)))
       (nl-llm-toolcall-test-check "parallel calls disabled limits count"
         (= 1 (length (plist-get result :tool-calls)))))
+    (nl-llm-toolcall-test-check "all format grammars force declared calls"
+      (cl-every
+       (lambda (format)
+         (let* ((parser (nl-llm-toolcall-parser
+                         "tool call" (list :format format :tools
+                                            '((:type "function" :function
+                                               (:name "lookup" :parameters (:type "object")))))))
+                (grammar (nl-llm-toolcall-grammar parser)))
+           (and (string-match-p "^root ::= " grammar)
+                (string-match-p "name ::= \\\"lookup\\\"" grammar)
+                (nl-llm-toolcall-trigger-words parser))))
+       '(tagged harmony python json marked-json)))
     (let* ((result (nl-llm-toolcall-parse
                     harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>" nil))
            (call (car (plist-get result :tool-calls))))
