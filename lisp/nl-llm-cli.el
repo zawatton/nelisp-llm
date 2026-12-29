@@ -942,6 +942,50 @@ DIMENSIONS is a plist from parameter keys to value lists or raw integer ranges."
         (setq rows (nreverse next))))
     rows))
 
+(defconst nl-llm-cli-bench-instance-order
+  '(:model :fit-target :fit-min-ctx :n-gpu-layers :n-cpu-moe :split-mode
+    :load-mode :lazy-mode :main-gpu :devices :tensor-split
+    :tensor-buft-overrides :no-host :repack :embeddings :no-op-offload
+    :n-batch :n-ubatch :type-k :type-v :no-kv-offload :flash-attn
+    :n-threads :cpu-mask :cpu-strict :n-depth :poll)
+  "Outer axis order in b13726 `get_cmd_params_instances'.")
+
+(defun nl-llm-cli-bench-instances (dimensions)
+  "Expand resolved llama-bench DIMENSIONS into reference test instances.
+
+DIMENSIONS is a plist of all parameter axes in
+`nl-llm-cli-bench-instance-order', plus :n-prompt, :n-gen, and :n-pg lists.
+The result preserves the nested-loop order and removes zero-sized workloads."
+  (let (outer prompts generations pairs result)
+    (dolist (key nl-llm-cli-bench-instance-order)
+      (unless (plist-member dimensions key)
+        (error "Missing llama-bench dimension %s" key))
+      (setq outer
+            (append outer
+                    (list key (nl-llm-cli--bench-dimension-values
+                               key (plist-get dimensions key))))))
+    (unless (and (plist-member dimensions :n-prompt)
+                 (plist-member dimensions :n-gen)
+                 (plist-member dimensions :n-pg))
+      (error "Missing llama-bench prompt/generation dimensions"))
+    (setq prompts (nl-llm-cli--bench-dimension-values
+                   :n-prompt (plist-get dimensions :n-prompt))
+          generations (nl-llm-cli--bench-dimension-values
+                       :n-gen (plist-get dimensions :n-gen))
+          pairs (plist-get dimensions :n-pg))
+    (dolist (base (nl-llm-cli-bench-matrix outer))
+      (dolist (prompt prompts)
+        (unless (= prompt 0)
+          (push (append base (list :n-prompt prompt :n-gen 0)) result)))
+      (dolist (generation generations)
+        (unless (= generation 0)
+          (push (append base (list :n-prompt 0 :n-gen generation)) result)))
+      (dolist (pair pairs)
+        (unless (and (= (car pair) 0) (= (cadr pair) 0))
+          (push (append base (list :n-prompt (car pair) :n-gen (cadr pair)))
+                result))))
+    (nreverse result)))
+
 (defconst nl-llm-cli-bench-integer-range-keys
   '(:threads :n-threads :n-prompt :n-gen :n-depth :n-batch :batch-size
     :n-ubatch :ubatch-size :cpu-strict :poll :n-gpu-layers :n-cpu-moe

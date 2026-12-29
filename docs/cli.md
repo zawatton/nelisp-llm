@@ -235,6 +235,14 @@ cases across eight seeds and eight input shapes on each runtime with zero
 mismatches. `nl-llm-cli-bench-matrix` expands these raw range strings before
 forming the Cartesian product.
 
+`nl-llm-cli-bench-instances` applies the b13726 outer parameter-axis order,
+then emits prompt-only, generation-only, and explicit prompt/generation
+instances in source order while skipping zero-sized entries. Its oracle is
+generated from `get_cmd_params_instances` loop headers and skip conditions;
+the Emacs differential run covered 1,000 configurations and 23,512 rows, and
+NeLisp covered 200 configurations and 4,251 rows over eight seeds, all with
+zero mismatches. The caller supplies the resolved axes, including defaults.
+
 `nl-llm-cli-bench-summarize` ports `llama-bench`'s `avg`, `stdev`, and
 per-sample throughput calculations. Nanosecond sums, squared sums, integer
 division, and unsigned 64-bit wrap match the C++ implementation; throughput
@@ -248,16 +256,16 @@ took about 35 seconds on Emacs; the NeLisp target took about 35 seconds.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,
-llama-perplexity's model-backed integration, llama-bench's full
-parameter matrix and exact formatter schemas, and
-batched-bench's concurrent sequence execution. Current benchmark generation
-calls :generate serially; the specified backend has no multi-sequence decode
-operation. The batched-bench workload planner and markdown/JSONL row formulas
-are ported, including prompt sharing, unified KV capacity, context filtering,
-and b13726 float32 arithmetic. A source-derived C++ harness checks the exact
-Markdown header and separator, all JSONL metadata fields, and both Markdown
-and JSONL rows. It compared 1,000 random workload configurations and 70,343
-output rows on Emacs, then 200 configurations and 13,940 output rows on
+llama-perplexity's model-backed integration, applying every llama-bench
+default (including physical-core thread count and model-derived repack) to
+the matrix, and an all-field fixture for each output format. The batched-bench
+workload planner and markdown/JSONL row formulas are ported, including prompt
+sharing, unified KV capacity, context filtering, and b13726 float32 arithmetic.
+Current benchmark generation calls :generate serially; the specified backend
+has no multi-sequence decode operation. A source-derived C++ harness checks
+the exact Markdown header and separator, all JSONL metadata fields, and both
+Markdown and JSONL rows. It compared 1,000 random workload configurations and
+70,343 output rows on Emacs, then 200 configurations and 13,940 output rows on
 NeLisp over eight seeds; both runs had zero mismatches. The
 strided perplexity helper guards `stride >= context-size`: the
 b13726 loop starts at `context-size - stride - 1`, so this input reaches a
