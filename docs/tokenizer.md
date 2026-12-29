@@ -29,18 +29,33 @@ sequence.
 The parity probe covers GPT-2 with 63 hand-selected edge inputs and 1,000
 seeded random Unicode inputs, plus 46 BERT WordPiece inputs from the b13726
 vocab test data.  The random seed is `86059539583824`; fixtures are generated
-by `llama-tokenize` and exact ID vectors are compared.  It does not yet
-reproduce all b13726 behavior.  In particular, the full ordered BPE
-pre-tokenizer regex families and their exceptions, full WPM normalization
-compatibility, UGM precompiled normalization and Viterbi scoring, PLaMo2/3
-suffix-score algorithm, and all
-`tokenizer.ggml.*` special-token defaults outside the tested llama and BERT
-defaults are not implemented. RWKV longest byte matching, escaped byte
+by `llama-tokenize` and exact ID vectors are compared. It does not yet
+reproduce all b13726 behavior. In particular, the complete ordered BPE
+pre-tokenizer callback set, full WPM normalization compatibility, UGM
+precompiled normalization and Viterbi scoring, PLaMo2/3 suffix-score
+algorithm, and all `tokenizer.ggml.*` special-token defaults outside the
+tested llama and BERT defaults need more reference coverage. RWKV longest
+byte matching, escaped byte
 spellings, and unknown-byte fallback match nine synthetic b13726 cases. The
 reference's synthetic RWKV vocab returns unknown IDs for multibyte input even
 when that vocab contains the corresponding escaped byte token, so those inputs
 are not counted as passing coverage. A mismatch is a failure; tests do not
 relax their comparisons.
+
+## Open parity work
+
+The synthetic RWKV fixture establishes ASCII, control-byte, whitespace, and
+unknown-token behavior. Its UTF-8 `aé` case is a named failing reference probe:
+the reference emits `[2 0 0]` while this implementation emits `[8]` for a vocab
+that contains an escaped `a\xC3\xA9` piece. The snowman and emoji reference
+probes also produce bytewise unknown IDs. This requires a model-backed RWKV
+fixture before resolving which path reflects shipped-vocab behavior.
+
+The shipped GGUF matrix does not contain every b13726 vocabulary family or
+every BPE pre-tokenizer. Those are still open cases, especially pre-types with
+dedicated callbacks beyond GPT-2, default, Falcon, Qwen2/Qwen3.5, and
+llama3-no-contractions. The 63-row edge table below is the GPT-2 reference
+table; it does not claim coverage of every pre-type.
 
 The SPM score-queue path is implemented and is exercised against 1,063 inputs
 from `llama-tokenize` using `ggml-vocab-llama-spm.gguf`; all ID vectors match.
