@@ -151,9 +151,9 @@ uses `LlamaModel.permute` on q/k B tensors and leaves v/o/MLP tensors unchanged;
 the Lisp path applies those same head-group row permutations. The F16 path
 rounds binary32 to binary16 using round-to-nearest-even. `make test-gguf-lora-f32`
 and `make test-gguf-lora-f32-nelisp` generate random adapters at ranks 1, 2, 3,
-4, 5, 7, and 8 and compare all metadata fields, all 536 tensor byte strings,
+4, 5, 7, and 8 and compare all metadata fields, all 538 tensor byte strings,
 and whole output files byte for byte with `convert_lora_to_gguf.py`. Both
-targets pass. Other adapter architectures and PEFT variants remain unimplemented. Llama, Mistral, Qwen2, Qwen3, and Gemma cover q/k/v/o/gate/up/down; Phi-2 q/k/v/o/fc1/fc2 and Phi-3 q/k/v/o/up/down are tested separately. The b13726 converter rejects Phi-3 `gate_proj` with `Can not map tensor`; other adapter architectures and PEFT variants remain unimplemented. The Q8_0
+targets pass. Direct `alora_invocation_tokens` metadata matches b13726 byte for byte. Other adapter architectures and PEFT variants remain unimplemented. Llama, Mistral, Qwen2, Qwen3, and Gemma cover q/k/v/o/gate/up/down; Phi-2 q/k/v/o/fc1/fc2 and Phi-3 q/k/v/o/up/down are tested separately. The b13726 converter rejects Phi-3 `gate_proj` with `Can not map tensor`; other adapter architectures and PEFT variants remain unimplemented. The Q8_0
 cases exercise widths 16 (reference F16 fallback) and 64 (two Q8_0 blocks).
 F64 inputs are checked against all four output types with direct binary16 and
 bfloat16 rounding. Token embedding A is transposed per the reference; its pair

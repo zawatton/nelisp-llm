@@ -277,6 +277,21 @@ for projection in ("fc1", "fc2"):
                         "--outfile", str(root / f"reference-phi2-{projection}-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
+adapter = root / "lora-phi2-alora"
+adapter.mkdir(exist_ok=True)
+alora_config = json.loads((root / "lora-phi2-q" / "adapter_config.json").read_text())
+alora_config["alora_invocation_tokens"] = [1, 7, 33]
+(adapter / "adapter_config.json").write_text(json.dumps(alora_config))
+torch.manual_seed(91739)
+save_file({
+    "model.layers.0.self_attn.q_proj.lora_A.weight": torch.randn(3, 8),
+    "model.layers.0.self_attn.q_proj.lora_B.weight": torch.randn(8, 3),
+}, str(adapter / "adapter_model.safetensors"))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                str(adapter), "--base", str(phi2_base),
+                "--outfile", str(root / "reference-phi2-alora-f32.gguf"),
+                "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
+               stderr=subprocess.DEVNULL)
 mistral_base = root / "base-mistral"
 mistral_base.mkdir(parents=True, exist_ok=True)
 mistral_config = dict(config)

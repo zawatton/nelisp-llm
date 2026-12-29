@@ -1242,6 +1242,12 @@ supplies model config."
                 (list "general.name" 8 (capitalize (replace-regexp-in-string "[-_]" " " (file-name-nondirectory (directory-file-name directory)))))
                 (list "adapter.lora.alpha" 6 alpha)
                 (list "general.quantization_version" 4 2)))
+    (when (gethash "alora_invocation_tokens" adapter)
+      (setq records
+            (append (butlast records)
+                    (list (list "adapter.alora.invocation_tokens" 9
+                                (cons 4 (gethash "alora_invocation_tokens" adapter)))
+                          (car (last records))))))
     (nl-llm-gguf-write-new output records tensors 3 32)))
 
 (defun nl-llm-gguf-cli-lora-f32 (directory base-directory output)
