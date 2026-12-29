@@ -988,6 +988,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (let ((argument (nth position arguments)))
         (unless (nl-llm-jinja--keyword-argument-p argument) argument)))))
 
+(defun nl-llm-jinja--apply-string-method-filter (value name arguments)
+  "Apply string method NAME to VALUE using evaluated filter ARGUMENTS."
+  (nl-llm-jinja--eval
+   (list 'method (list 'literal value) name
+         (mapcar (lambda (argument)
+                   (if (nl-llm-jinja--keyword-argument-p argument)
+                       (list 'kw (car argument) (list 'literal (cdr argument)))
+                     (list 'literal argument)))
+                 arguments))
+   nil))
+
 (defun nl-llm-jinja--undefined-filter (name)
   "Return b13726 NAME's result when applied to an undefined value."
   (cond
@@ -1419,6 +1430,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
          (if (and (integerp indent) (>= indent 0))
              (nl-llm-jinja--json-indent json indent)
            json))))
+    ((or "isalnum" "startswith" "endswith" "split" "rsplit"
+         "lstrip" "rstrip" "format")
+     (if (stringp value)
+         (nl-llm-jinja--apply-string-method-filter value name arguments)
+       (error "Unknown Jinja filter: %s" name)))
     (_ (error "Unknown Jinja filter: %s" name))))))
 
 (defun nl-llm-jinja--parse-integer (string base)

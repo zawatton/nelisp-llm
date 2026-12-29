@@ -1,0 +1,1 @@
+{{ '  hi  '|lstrip|rstrip|tojson }}|{{ 'a-b-c'|split('-', 1)|tojson }}|{{ 'a-b-c'|rsplit('-', 1)|tojson }}|{{ 'Ab9'|isalnum }}|{{ 'Alpha'|startswith('Al') }}|{{ 'Alpha'|endswith('ha') }}|{{ '{}:{}'|format('x', 'y')|tojson }}

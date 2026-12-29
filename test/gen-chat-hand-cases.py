@@ -112,6 +112,12 @@ CASES = [
      "{{ none|default(boolean=true, 'fallback') }}|"
      "{{ none|default(default='ignored') }}|"
      "{{ none|default('fallback', x=true) }}", {}),
+    ("string methods used as filters",
+     "{{ '  hi  '|lstrip|rstrip|tojson }}|"
+     "{{ 'a-b-c'|split('-', 1)|tojson }}|"
+     "{{ 'a-b-c'|rsplit('-', 1)|tojson }}|"
+     "{{ 'Ab9'|isalnum }}|{{ 'Alpha'|startswith('Al') }}|"
+     "{{ 'Alpha'|endswith('ha') }}|{{ '{}:{}'|format('x', 'y')|tojson }}", {}),
 ]
 
 
