@@ -138,6 +138,14 @@
                                      (nl-llm-args-parse '("--cpu-range" "abc"))
                                      nil)
                                  (user-error t))))
+  (nl-llm-cli-test--check "CPU range follows reference stoull rules"
+                          (equal
+                           (mapcar #'nl-llm-args--cpu-range-valid-p
+                                   '("-" "-1" "0-0" "511-511" "4-2"
+                                     "1x-2tail" " 1- 2" "+1-+2" "1-2,3"
+                                     "" "512-512" "x1-2" "3--4"
+                                     "1-999999999999999999999999"))
+                           '(t t t t t t t t t nil nil nil nil nil)))
   (nl-llm-cli-test--check "float values and reference range check"
                           (let ((values (nl-llm-args-parse
                                          '("--moe-cache-cpu-share" "0.5"
@@ -279,4 +287,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=25 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=26 failures=%d\n" nl-llm-cli-test--failures))

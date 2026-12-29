@@ -18,13 +18,38 @@ def elisp_string(value):
     return json.dumps(value, ensure_ascii=True)
 
 
+def cpu_range_value(randomizer):
+    shape = randomizer.randrange(8)
+    endpoint = lambda: randomizer.choice([
+        "", "0", "1", "4", "511", "512", "+2", "-0", "-1", "2tail",
+        " 3", "\t7", "999999999999999999999999", "x", "π"])
+    if shape == 0:
+        return randomizer.choice(["-", "--", "-1", "-511", "0-", "511-"])
+    if shape == 1:
+        return endpoint() + "-" + endpoint()
+    if shape == 2:
+        return randomizer.choice(["1-2,3", "1-2,abc", "0-3,4-7", "1-2x"])
+    if shape == 3:
+        return randomizer.choice(["3--4", "1--", "--2", "1-2-3", "--", "---"])
+    if shape == 4:
+        return randomizer.choice([" 1- 2", "+1-+2", "\t3-4", "3-\t4", "  -  "])
+    if shape == 5:
+        return randomizer.choice(["4-2", "511-511", "512-512", "999-999"])
+    if shape == 6:
+        return "".join(randomizer.choice("0123456789+-x, \t")
+                       for _ in range(randomizer.randrange(0, 18)))
+    return randomizer.choice(["0x10-20", "01-0002", "-999-4", "4--0", "1-2z"])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runner", required=True)
+    parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--cases", type=int, default=1000)
     args = parser.parse_args()
-    randomizer = random.Random(SEED)
+    randomizer = random.Random(args.seed)
     cases = []
-    for _ in range(1000):
+    for _ in range(args.cases):
         family = randomizer.randrange(9)
         if family == 0:
             value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
@@ -41,8 +66,7 @@ def main():
         elif family == 4:
             argv = ["--not-a-reference-option"]
         elif family == 5:
-            argv = ["--cpu-range", randomizer.choice(
-                ["0-3", "-1-4", "3-", "-3", "3", "abc", "1-2,abc"])]
+            argv = ["--cpu-range", cpu_range_value(randomizer)]
         elif family == 6:
             option, value = randomizer.choice([
                 ("--moe-cache-cpu-share", "0.5"),
@@ -83,7 +107,7 @@ def main():
         "(progn (nl-llm-args-parse (car case)) t) (error nil)))) "
         "(unless (eq accepted (cdr case)) (setq failures (1+ failures))))) "
         "(princ (format \"random_option_cases=%d seed=%d failures=%d parse_ms=%.3f\\n\" "
-        f"(length cases) {SEED} failures (* 1000 (- (float-time) started)))) "
+        f"(length cases) {args.seed} failures (* 1000 (- (float-time) started)))) "
         "(when (> failures 0) (kill-emacs 1)))"
     )
     environment = os.environ.copy()

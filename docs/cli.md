@@ -39,10 +39,14 @@ are not yet expanded into a fully defaulted parameter plist.
 ## Remaining cases for item 1
 
 The option table is complete as an inventory, but parsing is not. Named
-remaining cases are comma-list `--cpu-range` validation, exact mapping of every
-option to its `common_params` plist key, full metadata and parser behavior for
-other program-specific options, and Windows config paths and legacy config
-migration. The INI parser supports global, default, and named preset sections;
+remaining cases are exact mapping of every option to its `common_params` plist
+key, full metadata and parser behavior for other program-specific options, and
+Windows config paths and legacy config migration. `--cpu-range` follows
+`common.cpp` `parse_cpu_range`, including first-dash splitting, omitted
+endpoints, `stoull` numeric-prefix behavior, and the 512-thread bound. Random
+CLI/reference comparisons covered seeds `1`, `17`, `1729`, and `8675309` with
+1,000 mixed-shape cases per seed on each runtime. The INI parser supports
+global, default, and named preset sections;
 system defaults apply before environment values, then CLI arguments. Values
 from advertised environment variables seed the plist, with command-line values
 taking precedence. Numeric validation supports integer `N`, float `F`/`P`, the
