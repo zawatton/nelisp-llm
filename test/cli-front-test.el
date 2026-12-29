@@ -314,6 +314,16 @@
                            (and (eq (plist-get hello :task) 'hellaswag)
                                 (eq (plist-get wino :task) 'winogrande)))
   (nl-llm-cli-front--check "KL reference direction" (= kld expected-kld))
+  (nl-llm-cli-front--check
+   "llama-eval Wilson interval reference formula"
+   (let ((zero (nl-llm-cli-wilson-interval 0 0))
+         (half (nl-llm-cli-wilson-interval 5 10))
+         (custom (nl-llm-cli-wilson-interval 5 10 1.0)))
+     (and (equal zero '(0.0 1.0))
+          (< (abs (- (car half) 0.2365895936154873)) 1e-15)
+          (< (abs (- (cadr half) 0.7634104063845127)) 1e-15)
+          (< (abs (- (car custom) 0.3492443277111182)) 1e-15)
+          (< (abs (- (cadr custom) 0.6507556722888818)) 1e-15))))
   (nl-llm-cli-front--check "little-endian f32 decoding"
                            (= (nl-llm-cli--f32-le-at (unibyte-string 0 0 128 63) 0)
                               1.0)))

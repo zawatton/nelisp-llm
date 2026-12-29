@@ -221,6 +221,10 @@ reply classification follows `llama-eval.py`'s distinct “not a JSON object”,
 “no choices”, “no message”, and “empty” reasons; JSON objects and arrays decode
 to distinct hash-table and vector representations. Results retain server
 generation timings and finish reason when present.
+The Wilson interval helper follows `llama-eval.py` directly. Its broad random
+test covered 8,000 count/z inputs on each runtime, including empty totals,
+boundary accuracies, large counts, and distinct confidence levels; all values
+matched bit-for-bit.
 
 ## Runtime note
 

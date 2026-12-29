@@ -715,6 +715,20 @@ The reference selects by mean log likelihood per token."
           (setq result (+ result (* p (- log-p log-q)))))))
     result))
 
+(defun nl-llm-cli-wilson-interval (correct total &optional z)
+  "Return the reference Wilson score interval for CORRECT of TOTAL cases.
+Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
+  (if (= total 0)
+      '(0.0 1.0)
+    (let* ((z (or z 1.96))
+           (p (/ (float correct) total))
+           (z2 (/ (* z z) total))
+           (denominator (+ 1.0 z2))
+           (center (/ (+ p (/ z2 2.0)) denominator))
+           (margin (/ (* z (sqrt (/ (+ (* p (- 1.0 p)) (/ z2 4.0)) total)))
+                      denominator)))
+      (list (- center margin) (+ center margin)))))
+
 (defun nl-llm-cli-bench-matrix (dimensions)
   "Expand DIMENSIONS into a Cartesian list of parameter plists.
 
