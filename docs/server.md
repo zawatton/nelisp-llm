@@ -221,8 +221,10 @@ matches the b13726 empty-list GET, successful POST result, and non-array error.
 The backend hooks expose and accept adapter state, but the deterministic backend
 has no loaded adapter files and its scale update is a no-op.
 When metrics are disabled, `/metrics` returns the exact b13726 501 error. An
-enabled metrics response delegates to the backend `:metrics` hook; the real
-counter and gauge producer is still needed from the model backend.
+enabled metrics response delegates to the backend `:metrics` hook, uses the
+reference Prometheus content type, and includes `Process-Start-Time-Unix`.
+The model-backed counter and gauge producer is still needed. The generated
+enabled metrics fixture verifies the raw text response and header presence.
 
 CORS preflight responses now follow b13726's wildcard, credentials, and
 comma-separated origin-list rules. Ordinary requests also apply the reference

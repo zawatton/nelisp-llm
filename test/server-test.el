@@ -64,7 +64,10 @@
             (let* ((status-line (car (split-string reply "\r\n")))
                    (status (string-to-number (nth 1 (split-string status-line " +" t))))
                    (payload-text (substring reply end (+ end size)))
-                   (payload (if (= size 0) ""
+                   (payload (if (or (= size 0)
+                                    (not (string-match-p "content-type: application/json"
+                                                         (downcase reply))))
+                                payload-text
                               (json-parse-string payload-text
                                                  :object-type 'plist :array-type 'list)))
                    (response-headers (substring reply 0 (- end 4))))
@@ -526,6 +529,31 @@
     (should (= (car route) (plist-get fixture :status)))
     (should (equal (nl-llm-server-test--canonical-json (cadr route))
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
+
+(ert-deftest nl-llm-server-reference-metrics-enabled-fixture ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-metrics-enabled.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (backend (nl-llm-server-test-backend))
+         (nl-llm-server-backend
+          (plist-put backend :metrics (lambda () (plist-get fixture :body))))
+         (nl-llm-server-metrics-enabled t)
+         (server (nl-llm-server-start 0)))
+    (unwind-protect
+        (let* ((port (process-contact server :service))
+               (actual (nl-llm-server-test--http-request
+                        port '(:method "GET" :path "/metrics")))
+               (headers (nth 2 actual)))
+          (should (= (car actual) (plist-get fixture :status)))
+          (should (equal (cadr actual) (plist-get fixture :body)))
+          (should (string-match-p
+                   (regexp-quote (concat "Content-Type: "
+                                         (plist-get fixture :content_type))) headers))
+          (should (string-match-p "Process-Start-Time-Unix: [0-9]+" headers)))
+      (nl-llm-server-stop))))
 
 (ert-deftest nl-llm-server-idle-connection-timeout ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend))

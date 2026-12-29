@@ -1540,7 +1540,10 @@ This exercises the save file protocol without pretending to contain KV data."
                                 :message (concat "This server does not support metrics endpoint. "
                                                  "Start it with `--metrics`")
                                 :type "not_supported_error")) nil))
-         (metrics (list 200 (funcall metrics) "text/plain; version=0.0.4"))
+         (metrics
+          (list 200 (funcall metrics) "text/plain; version=0.0.4"
+                `(("Process-Start-Time-Unix" .
+                   ,(format "%d" (floor nl-llm-server-start-time))))))
          (t (list 501 (cdr (nl-llm-server--error
                             501 "This backend does not implement metrics"
                             501 "not_supported_error")) nil)))))
@@ -1652,14 +1655,16 @@ This exercises the save file protocol without pretending to contain KV data."
              (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
              (origin (nl-llm-http--header-value (nth 3 request) "origin"))
              (allow-origin (nl-llm-server--cors-origin origin))
-             (extra (when nl-llm-server-cors
-                      (append
+             (extra (append
+                     (when nl-llm-server-cors
+                       (append
                        (when allow-origin
                          `(("Access-Control-Allow-Origin" . ,allow-origin)))
                        (when (equal (nth 0 request) "OPTIONS")
                          `(("Access-Control-Allow-Credentials" . ,(if nl-llm-server-cors-credentials "true" "false"))
                            ("Access-Control-Allow-Headers" . ,nl-llm-server-cors-headers)
-                           ("Access-Control-Allow-Methods" . ,nl-llm-server-cors-methods)))))))
+                           ("Access-Control-Allow-Methods" . ,nl-llm-server-cors-methods)))))
+                     (nth 3 route))))
         (process-send-string process (nl-llm-http-response (nth 0 route) encoded (nth 2 route) extra))
         (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
           (delete-process process))))
