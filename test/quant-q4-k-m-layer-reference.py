@@ -103,10 +103,23 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q4km-") as directory:
         "  (let* ((category (nth (nth 0 case) "
         "'(attention_v attention_qkv attention_kv_b ffn_down attention_k other)))\n"
         "         (actual (nl-llm-quantize-q4-k-m-layer-adjustment\n"
-        "                  category (nth 1 case) (nth 2 case) (= (nth 3 case) 1) (nth 4 case))))\n"
+        "                  category (nth 1 case) (nth 2 case) (= (nth 3 case) 1) (nth 4 case)))\n"
+        "         (context (cond\n"
+        "                   ((memq category '(attention_v attention_qkv attention_kv_b))\n"
+        "                    (list :attention-index (nth 1 case) :attention-count (nth 2 case)\n"
+        "                          :falcon (= (nth 3 case) 1) :expert-count (nth 4 case)))\n"
+        "                   ((eq category 'ffn_down)\n"
+        "                    (list :ffn-down-index (nth 1 case) :ffn-down-count (nth 2 case)\n"
+        "                          :falcon (= (nth 3 case) 1) :expert-count (nth 4 case)))\n"
+        "                   (t (list :falcon (= (nth 3 case) 1) :expert-count (nth 4 case)))))\n"
+        "         (mix (nl-llm-quantize-q4-k-m-mix-function context))\n"
+        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
+        "                    \"blk.0.attn_q.weight\" category 'f16 'q4_K nil nil mix)))\n"
         "    (unless (eq actual (nth 5 case))\n"
-        "      (error \"Q4_K_M layer mismatch: %S got=%S\" case actual))))\n"
-        f'(princ "Q4_K_M mix PASS cases={len(cases)}\\n")\n'
+        "      (error \"Q4_K_M layer mismatch: %S got=%S\" case actual))\n"
+        "    (unless (eq resolved (nth 5 case))\n"
+        "      (error \"Q4_K_M resolver mismatch: %S got=%S\" case resolved))))\n"
+        f'(princ "Q4_K_M mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"),

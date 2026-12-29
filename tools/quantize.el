@@ -482,6 +482,25 @@ The default result is `q4_K'."
      (t 'q4_K)))
    (t 'q4_K)))
 
+(defun nl-llm-quantize-q4-k-m-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 Q4_K_M using CONTEXT.
+CONTEXT may contain :attention-index and :attention-count for attention-v
+categories, :ffn-down-index and :ffn-down-count for FFN-down, plus :falcon
+and :expert-count. The resolver callback applies the corresponding counter
+and layer rule to each tensor category."
+  (let ((falcon (plist-get context :falcon))
+        (experts (or (plist-get context :expert-count) 1))
+        (attention-index (or (plist-get context :attention-index) 0))
+        (attention-count (or (plist-get context :attention-count) 0))
+        (down-index (or (plist-get context :ffn-down-index) 0))
+        (down-count (or (plist-get context :ffn-down-count) 0)))
+    (lambda (_default _tensor-name category)
+      (if (nl-llm-quantize-attention-v-category-p category)
+          (nl-llm-quantize-q4-k-m-layer-adjustment
+           category attention-index attention-count falcon experts)
+        (nl-llm-quantize-q4-k-m-layer-adjustment
+         category down-index down-count falcon experts)))))
+
 (defun nl-llm-quantize-q5-k-m-layer-adjustment (category layer layer-count &optional expert-count)
   "Return b13726 Q5_K_M layer adjustment for CATEGORY.
 Selected attention-v-like and FFN-down layers become `q6_K'; other layers
