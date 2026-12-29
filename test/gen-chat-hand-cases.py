@@ -239,6 +239,10 @@ CASES = [
      "{{ [1, 'x', 2.5]|join('|') }}|{{ ['a', 'b']|join(d=';') }}", {}),
     ("append ignores extra arguments",
      "{% set xs = [1] %}{{ xs.append(2, 3)|tojson }}|{{ xs|tojson }}", {}),
+    ("mapping get method and filter",
+     "{{ data.get('a') }}|{{ data.get('missing', 'fallback') }}|"
+     "{{ data|get('b') }}|{{ data|get('missing', 'other') }}",
+     {"data": {"a": 1, "b": 2}}),
 ]
 
 

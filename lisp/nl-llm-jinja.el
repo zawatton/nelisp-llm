@@ -1167,6 +1167,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           name))))
   (when (and (equal name "join") (stringp value))
     (signal 'error (list "NotImplemented: String join builtin not implemented")))
+  (when (and (equal name "get")
+             (not (or (hash-table-p value)
+                      (and (consp value) (consp (car value))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'get' for type %s%s"
+                          (nl-llm-jinja--value-type-name value)
+                          (if (and (eq value nl-llm-jinja--missing)
+                                   nl-llm-jinja--undefined-hint)
+                              (format " (hint: '%s')"
+                                      nl-llm-jinja--undefined-hint)
+                            "")))))
   (when (and (equal name "sum")
              (not (eq value nl-llm-jinja--missing))
              (not (or (and (vectorp value) (not (stringp value)))
@@ -1449,6 +1460,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (push (nl-llm-jinja--string item) result)))
          (mapconcat #'identity (nreverse result)
                     (nl-llm-jinja--string separator)))))
+    ("get" (nl-llm-jinja--mapping-method value "get" arguments))
     ("replace"
      (let* ((old-text (nl-llm-jinja--string (or (car arguments) "")))
             (new-text (nl-llm-jinja--string (or (cadr arguments) "")))
@@ -3235,14 +3247,16 @@ When CALLER is non-nil, bind it as the macro's caller function."
        (nl-llm-jinja--filter mapping name arguments))
       ("length" (length pairs))
       ("get"
-       (let* ((key (car positional))
-              (default (if (> (length positional) 1) (cadr positional)
-                         nl-llm-jinja--missing))
-              (pair (if (stringp key)
-                        (assoc-string key pairs)
-                      (assoc key pairs))))
-         (if pair (cdr pair)
-           (if (eq default nl-llm-jinja--missing) nil default))))
+       (unless (<= 1 (length positional) 2)
+         (signal 'error
+                 (list (format "Function 'get' expected between 2 and 3 arguments, got %d"
+                               (1+ (length positional))))))
+       (let ((key (car positional))
+             (default (if (> (length positional) 1) (cadr positional) nil)))
+         (unless (stringp key)
+           (signal 'error (list "get: second argument must be a string (key)")))
+         (let ((pair (assoc-string key pairs)))
+           (if pair (cdr pair) default))))
       ("string" (nl-llm-jinja--object-string pairs))
       ("join" (error "NotImplemented: object join not implemented"))
       ("dictsort"

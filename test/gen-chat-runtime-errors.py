@@ -75,7 +75,12 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("pop-type", "String is not an int value"),
                       ("pop-oob", "Index 2 out of bounds for array of size 1"),
                       ("pop-negative-oob", "Index -1 out of bounds for array of size 1"),
-                      ("pop-empty-oob", "Index -1 out of bounds for array of size 0")):
+                      ("pop-empty-oob", "Index -1 out of bounds for array of size 0"),
+                      ("get-missing", "Function 'get' expected between 2 and 3 arguments, got 1"),
+                      ("get-key-type", "get: second argument must be a string (key)"),
+                      ("get-too-many", "Function 'get' expected between 2 and 3 arguments, got 4"),
+                      ("get-filter-missing", "Function 'get' expected between 2 and 3 arguments, got 1"),
+                      ("get-filter-unknown-type", "Unknown (built-in) filter 'get' for type String")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],
