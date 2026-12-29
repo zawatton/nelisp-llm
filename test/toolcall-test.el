@@ -1965,6 +1965,24 @@
       (nl-llm-toolcall-test-check
        (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
        (and (= count 15) (= mismatches 0))))
+    (let ((count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-minimax-schema.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((row (split-string (buffer-substring-no-properties
+                                     (line-beginning-position) (line-end-position)) "\t"))
+                 (schema (json-parse-string (car row) :object-type 'plist :array-type 'list
+                                            :null-object nil :false-object :false)))
+            (setq count (1+ count))
+            (unless (equal (= 1 (string-to-number (cadr row)))
+                           (and schema
+                                (nl-llm-toolcall--minimax-may-be-string-p schema schema)))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "MiniMax M3 b13726 may-be-string schema fixture (%d cases)" count)
+       (and (= count 12) (= mismatches 0))))
     (let* ((ns "]<]minimax[>[")
            (parser (nl-llm-toolcall-parser
                     (concat ns "<tool_call> <invoke name=")

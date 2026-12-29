@@ -1,0 +1,12 @@
+{"type":"string"}	1
+{"type":"integer"}	0
+{"const":"literal"}	1
+{"const":4}	0
+{"enum":["fast",4]}	1
+{"enum":[0,4]}	0
+{"anyOf":[{"type":"null"},{"type":"string"}]}	1
+{"oneOf":[{"type":"object"},{"type":"integer"}]}	0
+{"allOf":[{}, {"type":"string"}]}	1
+{"allOf":[{"type":"string"},{"type":"object"}]}	0
+{"$defs":{"payload":{"type":"string"}},"$ref":"#/$defs/payload"}	1
+{"$defs":{"payload":{"type":"integer"}},"$ref":"#/$defs/payload"}	0

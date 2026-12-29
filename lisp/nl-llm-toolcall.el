@@ -425,7 +425,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq at (+ section-end (length "</toolcalls>"))))))
     (list (nreverse calls) (nreverse spans))))
 
-(defun nl-llm-toolcall--minimax-children (text ns schema)
+(defun nl-llm-toolcall--minimax-children (text ns schema &optional root-schema)
   "Parse direct namespaced XML children in TEXT using namespace NS."
   (let ((prefix (regexp-quote ns)) (cursor 0) children)
     (while (string-match (concat prefix "<\\([[:alnum:]_.-]+\\)>") text cursor)
@@ -438,30 +438,75 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                            (substring text value-start close) ns
                            (if (equal key "item") (plist-get schema :items)
                              (plist-get (plist-get schema :properties)
-                                        (intern (concat ":" key)))))) children)
+                                        (intern (concat ":" key))))
+                           root-schema)) children)
               (setq cursor (+ close (length ns) (length key) 3)))
           (setq cursor (length text)))))
     (nreverse children)))
 
-(defun nl-llm-toolcall--minimax-may-be-string-p (schema)
-  "Return whether MiniMax schema NODE can accept a string value."
-  (let ((type (plist-get schema :type)))
+(defun nl-llm-toolcall--minimax-schema-pointer (root ref)
+  "Resolve local JSON schema pointer REF within ROOT."
+  (when (and (stringp ref) (string-prefix-p "#/" ref))
+    (let ((value root))
+      (dolist (raw (split-string (substring ref 2) "/"))
+        (let ((part (replace-regexp-in-string
+                     "~0" "~" (replace-regexp-in-string "~1" "/" raw t t) t t)))
+          (setq value
+                (cond ((hash-table-p value) (gethash part value))
+                      ((and (listp value) (keywordp (car value)))
+                       (plist-get value (intern (concat ":" part))))
+                      ((and (listp value) (consp (car value)))
+                       (cdr (assoc part value)))
+                      ((and (listp value) (string-match-p "\\`[0-9]+\\'" part)
+                            (< (string-to-number part) (length value)))
+                       (nth (string-to-number part) value))
+                      ((and (vectorp value) (string-match-p "\\`[0-9]+\\'" part)
+                            (< (string-to-number part) (length value)))
+                       (aref value (string-to-number part)))
+                      (t nil)))))
+      value)))
+
+(defun nl-llm-toolcall--minimax-schema-any-p (schema)
+  "Return non-nil when SCHEMA is unconstrained JSON Schema."
+  (and (listp schema)
+       (not (or (plist-member schema :type) (plist-member schema :const)
+                (plist-member schema :enum) (plist-member schema :properties)
+                (plist-member schema :items) (plist-member schema :oneOf)
+                (plist-member schema :anyOf) (plist-member schema :allOf)
+                (plist-member schema :$ref)))))
+
+(defun nl-llm-toolcall--minimax-may-be-string-p (schema root &optional visited)
+  "Return whether MiniMax schema NODE can accept a string value in ROOT."
+  (let* ((type (plist-get schema :type))
+         (ref (plist-get schema :$ref))
+         (target (and ref (not (member ref visited))
+                      (nl-llm-toolcall--minimax-schema-pointer root ref))))
     (or (equal type "string")
         (and (listp type) (member "string" type))
-        (and (plist-get schema :const) (stringp (plist-get schema :const)))
+        (stringp (plist-get schema :const))
         (cl-some #'stringp (plist-get schema :enum))
-        (cl-some #'nl-llm-toolcall--minimax-may-be-string-p
+        (and target (nl-llm-toolcall--minimax-may-be-string-p
+                     target root (cons ref visited)))
+        (cl-some (lambda (child)
+                   (nl-llm-toolcall--minimax-may-be-string-p child root visited))
                  (append (plist-get schema :anyOf) (plist-get schema :oneOf)))
         (and (plist-get schema :allOf)
-             (cl-every #'nl-llm-toolcall--minimax-may-be-string-p
-                       (plist-get schema :allOf))))))
+             (cl-every (lambda (child)
+                         (or (nl-llm-toolcall--minimax-schema-any-p child)
+                             (nl-llm-toolcall--minimax-may-be-string-p child root visited)))
+                       (plist-get schema :allOf))
+             (cl-some (lambda (child)
+                        (not (nl-llm-toolcall--minimax-schema-any-p child)))
+                      (plist-get schema :allOf))))))
 
-(defun nl-llm-toolcall--minimax-value (text ns &optional schema)
+(defun nl-llm-toolcall--minimax-value (text ns &optional schema root-schema)
   "Convert MiniMax M3 XML TEXT to a scalar, object, or repeated-item array."
   (let ((value (string-trim text)))
-    (let ((children (and (not (nl-llm-toolcall--minimax-may-be-string-p schema))
+    (let ((children (and (not (nl-llm-toolcall--minimax-may-be-string-p
+                               schema (or root-schema schema)))
                          (string-match-p (regexp-quote (concat ns "<")) value)
-                         (nl-llm-toolcall--minimax-children value ns schema))))
+                         (nl-llm-toolcall--minimax-children
+                          value ns schema (or root-schema schema)))))
       (cond (children
              (if (cl-every (lambda (child) (eq (car child) :item)) children)
                  (mapcar #'cdr children)
@@ -509,7 +554,8 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                                                         (nl-llm-toolcall--minimax-value
                                                         (substring text value-start close) ns-text
                                                         (plist-get (plist-get schema :properties)
-                                                                   (intern (concat ":" key)))))))
+                                                                   (intern (concat ":" key)))
+                                                        schema))))
                           (setq arg-cursor (+ close (length ns-text) (length key) 3)))
                       (setq arg-cursor (length text)))))
                 (push (nl-llm-toolcall--call nil name args) calls)
