@@ -162,7 +162,15 @@ that adapter.
   scale trial, while IQ4_XS uses the 16-trial shared-scale search. The random
   cross-type test passes all 110 seed/type pairs; eight additional seeds for
   both IQ4 types also pass with varying block counts. Both weighted variants
-  pass their 48-case differential suite.
+  pass their 48-case differential suite. The broad sparse input keeps one
+  nonzero per 32-value block because the IQ4_NL reference callback leaves its
+  lane scratch uninitialized for an all-zero block. Two repeated C reference
+  calls on that input produced different bytes, so exact encoding of that
+  case has no defined expected byte sequence.
+- IQ4_NL passed 1,000 varied 256-value blocks at seed 657520 on both runtimes
+  (1.62 s / 0.60 MiB/s Emacs; 15.38 s / 0.06 MiB/s NeLisp). IQ4_XS passed the
+  same 1,000-block input (14.91 s / 0.07 MiB/s Emacs; 118.25 s / 0.01 MiB/s
+  NeLisp), including startup and byte comparison.
 - Q6_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. It currently fails at seed 7851, three blocks, sparse

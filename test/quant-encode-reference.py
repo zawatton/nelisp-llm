@@ -26,7 +26,11 @@ for block in range(blocks):
         elif pattern == "gaussian":
             value = rng.gauss(0, 3) * sigma
         elif pattern == "sparse":
-            value = rng.uniform(-12, 12) * sigma if rng.randrange(8) == 0 else 0.0
+            # Keep at least one nonzero in each 32-value block. The IQ4_NL
+            # reference callback leaves its lane scratch uninitialized when a
+            # whole block is zero, so that case has no reproducible byte output.
+            value = (rng.uniform(-12, 12) * sigma
+                     if i % 32 == 0 or rng.randrange(8) == 0 else 0.0)
         elif pattern == "ramp":
             value = (24 * i / 255 - 12) * sigma
         elif pattern == "bimodal":
