@@ -104,6 +104,14 @@ The SPM tokenizer differs on 22 of the same 127 inputs. The test reports
 whitespace runs, and repeated backslashes. `make test-tokenizer` and
 `make test-tokenizer-nelisp` currently exit nonzero on the SPM parity check.
 
+For the required larger random probe, the generator accepts a fourth argument
+for the random case count. I ran 1,000 cases across the eight seeds listed in
+the generated fixture header and all eight input shapes, for 1,063 total
+cases including the 63 hand cases. Both runtimes report 117 GPT-2 differences;
+these cases all come from backslash runs or punctuation strings containing a
+backslash. The compact checked-in fixtures remain below 300 KB; the 1,000-case
+probe fixture was generated under `/tmp` and removed after comparison.
+
 ## Test commands
 
 `make test-tokenizer` runs the Emacs parity probe.  The fixture generators

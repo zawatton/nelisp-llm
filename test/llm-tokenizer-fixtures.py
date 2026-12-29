@@ -40,13 +40,22 @@ SHAPES = (
 def main():
     binary, model, output = map(Path, sys.argv[1:4])
     cases = [("edge-%02d" % i, s) for i, s in enumerate(EDGE)]
-    for seed in SEEDS:
-        rng = random.Random(seed)
-        i = 0
-        for make_text in SHAPES:
-            for _ in range(1):
-                cases.append(("random-%08x-%04d" % (seed, i), make_text(rng)))
-                i += 1
+    rngs = {seed: random.Random(seed) for seed in SEEDS}
+    per_seed = {seed: 0 for seed in SEEDS}
+    random_count = int(sys.argv[4]) if len(sys.argv) > 4 else None
+    if random_count is None:
+        for seed in SEEDS:
+            for make_text in SHAPES:
+                cases.append(("random-%08x-%04d" % (seed, per_seed[seed]),
+                              make_text(rngs[seed])))
+                per_seed[seed] += 1
+    else:
+        for i in range(random_count):
+            seed = SEEDS[i % len(SEEDS)]
+            shape = (i // len(SEEDS)) % len(SHAPES)
+            cases.append(("random-%08x-%04d" % (seed, per_seed[seed]),
+                          SHAPES[shape](rngs[seed])))
+            per_seed[seed] += 1
     records = []
     for name, text in cases:
         run = subprocess.run([str(binary), "-m", str(model), "--stdin",
@@ -68,7 +77,8 @@ def main():
                                                          "\n ".join(records)),
                       encoding="utf-8")
     print("seeds=%s edge=%d broad_random=%d shapes=%d fixture_bytes=%d" %
-          (SEEDS, len(EDGE), len(SHAPES) * len(SEEDS), len(SHAPES),
+          (SEEDS, len(EDGE), random_count if random_count is not None else
+           len(SHAPES) * len(SEEDS), len(SHAPES),
            output.stat().st_size))
 
 
