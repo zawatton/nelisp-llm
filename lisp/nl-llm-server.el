@@ -275,8 +275,7 @@
                       (concat (json-encode (car entry)) ":"
                               (nl-llm-server--json-dump-reference (cdr entry))))
                     entries ",") "}")))
-   ((or (null value) (and (consp value) (not (keywordp (car value))))
-        (and (vectorp value) (not (stringp value))))
+   ((nl-llm-server--json-array-p value)
     (concat "[" (mapconcat #'nl-llm-server--json-dump-reference
                             (if (vectorp value) (append value nil) value) ",") "]"))
    (t (json-encode value))))
@@ -584,6 +583,35 @@
         (nl-llm-server--invalid-request-route
          "Failed to initialize samplers: std::exception"))))))
 
+(defun nl-llm-server--grammar-error (body path)
+  "Return b13726's sampler initialization error for invalid grammar text."
+  (let ((grammar (plist-get body :grammar)))
+    (when (and (not (equal path "/v1/messages"))
+               (stringp grammar) (not (string-empty-p grammar))
+               (not (or (string-prefix-p "%llguidance" grammar)
+                        (string-match-p
+                         "\\(?:\\`\\|[\r\n]\\)[ \t]*root[ \t]*::="
+                         grammar))))
+      (nl-llm-server--invalid-request-route
+       "Failed to initialize samplers: failed to parse grammar"))))
+
+(defun nl-llm-server--samplers-type-error (body path)
+  "Return the schema error for nonstring names in BODY's samplers array."
+  (let ((samplers (plist-get body :samplers)))
+    (when (and (not (equal path "/v1/messages"))
+               (plist-member body :samplers)
+               (nl-llm-server--json-array-p samplers))
+      (catch 'invalid
+        (dolist (sampler (if (vectorp samplers) (append samplers nil) samplers))
+          (unless (stringp sampler)
+            (throw 'invalid
+                   (nl-llm-server--invalid-request-route
+                    (format (concat "Field 'samplers': "
+                                    "[json.exception.type_error.302] "
+                                    "type must be string, but is %s")
+                            (nl-llm-server--json-type sampler))))))
+        nil))))
+
 (defun nl-llm-server--schema-type-error (body path)
   "Return the first b13726 server-schema error in BODY for PATH."
   (when (and (nl-llm-server--json-object-p body)
@@ -710,6 +738,10 @@
                   (concat "Field 'dry_sequence_breakers': Error: dry_sequence_breakers "
                           "must be a non-empty array of strings"))))
         (when json-schema-error (throw 'invalid json-schema-error))
+        (let ((samplers-error (nl-llm-server--samplers-type-error body path)))
+          (when samplers-error (throw 'invalid samplers-error)))
+        (let ((grammar-error (nl-llm-server--grammar-error body path)))
+          (when grammar-error (throw 'invalid grammar-error)))
         (unless (equal path "/v1/messages")
           (dolist (field '(("grammar_lazy" :grammar_lazy boolean)
                            ("reasoning_format" :reasoning_format string)
@@ -2819,7 +2851,9 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
 
 (defun nl-llm-server--anthropic-generation-params (body)
   "Convert Anthropic BODY generation settings like b13726's chat converter."
-  (let ((params (list :n_predict (or (plist-get body :max_tokens) 4096))))
+  (let ((params (list :n_predict
+                      (nl-llm-server--json-int32-or-default
+                       (plist-get body :max_tokens) 4096))))
     (dolist (mapping '((:temperature . :temperature)
                        (:top_p . :top-p)
                        (:top_k . :top-k)
@@ -3442,8 +3476,8 @@ Lifecycle callbacks are responsible for starting and stopping child work."
                  (append (plist-get body :conversation_ids) nil) nil))
             "application/json; charset=utf-8"))
      (responses-error responses-error)
-     (chat-option-error chat-option-error)
      (media-input-error media-input-error)
+     (chat-option-error chat-option-error)
      (anthropic-message-error anthropic-message-error)
      (schema-error schema-error)
      ((and (equal method "POST")
@@ -3795,6 +3829,9 @@ Lifecycle callbacks are responsible for starting and stopping child work."
           (list 501 (cdr (nl-llm-server--error
                           501 "This backend does not implement decision inference"
                           501 "not_supported_error")) nil))))
+     ((and (equal method "POST") (equal path "/tokenize")
+           (not (nl-llm-server--json-object-p raw-body)))
+      (list 200 (list :tokens []) nil))
      ((and (equal method "POST") (equal path "/tokenize")
            (plist-member body :content)
            (let ((content (plist-get body :content)))

@@ -3142,4 +3142,62 @@
     (should (= (car route) 200))
     (should (stringp (nl-llm-server--json (cadr route))))))
 
+(ert-deftest nl-llm-server-sampler-array-validates-element-type ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:messages ((:role "user" :content "hi"))
+                   :max_tokens 1 :samplers (:json-null)) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "Field 'samplers': [json.exception.type_error.302] "
+                           "type must be string, but is null")))))
+
+(ert-deftest nl-llm-server-invalid-grammar-is-a-request-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/completion"
+                 '(:prompt "hello" :n_predict 1 :grammar "あ") nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Failed to initialize samplers: failed to parse grammar"))))
+
+(ert-deftest nl-llm-server-tool-choice-array-dumps-json-null-correctly ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/apply-template"
+                 '(:messages ((:role "user" :content "hi"))
+                   :tool_choice (:json-null)) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Invalid tool_choice: [null]"))))
+
+(ert-deftest nl-llm-server-media-error-precedes-tool-call-parser-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:messages ((:role "user"
+                               :content ((:type "image_url"
+                                          :image_url (:url "x")))
+                               :tool_calls "system"))
+                   :max_tokens 1) nil)))
+    (should (= (car route) 500))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "image input is not supported - hint: if this is "
+                           "unexpected, you may need to provide the mmproj")))))
+
+(ert-deftest nl-llm-server-anthropic-boolean-max-tokens-is-numeric ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/messages"
+                 '(:model "x" :messages ((:role "user" :content "hi"))
+                   :max_tokens t) nil)))
+    (should (= (car route) 200))))
+
+(ert-deftest nl-llm-server-tokenize-accepts-top-level-empty-array ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route "POST" "/tokenize" [] nil)))
+    (should (= (car route) 200))
+    (should (equal (plist-get (cadr route) :tokens) []))))
+
 (ert-run-tests-batch-and-exit)
