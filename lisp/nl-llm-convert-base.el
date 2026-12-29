@@ -463,6 +463,27 @@ return nil for other tensors or incomplete arrays."
                  (method (intern (concat "add_xielu_" field))))
             (list method (mapcar (lambda (index) (gethash index bucket)) indexes)))))))))
 
+(defun nl-llm-convert-apertus1p5-vocab-size-out (hparams)
+  "Return the output-vocabulary writer call from b13726 Apertus1p5Model.
+HParams is a hash table.  Return `(:error MESSAGE)' when the reference method
+would raise its explicit `ValueError'."
+  (let* ((vocab-size (gethash "vocab_size" hparams))
+         (output-size (gethash "output_vocab_size" hparams :missing)))
+    (when (or (eq output-size :missing) (eq output-size :null))
+      (setq output-size vocab-size))
+    (if (and (integerp output-size)
+             (> output-size 0)
+             (<= output-size vocab-size))
+        (list :ok (list 'add_vocab_size_out output-size))
+      (list :error
+            (format "Invalid output vocabulary size %s for input vocabulary size %s"
+                    (cond ((eq output-size :null) "None")
+                          ((eq output-size :false) "False")
+                          ((eq output-size t) "True")
+                          ((stringp output-size) output-size)
+                          (t (format "%s" output-size)))
+                    (if (numberp vocab-size) (format "%s" vocab-size) "None"))))))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 

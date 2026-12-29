@@ -81,6 +81,9 @@ The Apertus xIELU tensor routing slice matches its exact b13726
 layer sets, partial streams, interleaved parameter families, and duplicate
 layer IDs. This covers only the four activation parameter arrays, not general
 tensor transformation or model conversion.
+The Apertus 1.5 output-vocabulary validation matches its extracted b13726
+method on 1,293 generated inputs, including defaulting, boundary sizes,
+booleans, floats, strings, and invalid ranges.
 
 ## Not implemented yet
 
