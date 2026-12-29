@@ -13,6 +13,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 llama = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 quantize = llama / "build/bin/llama-quantize"
+source = (llama / "src/tools/quantize/quantize.cpp").read_text()
 bpw_values = (
     "0", "16", "1.25", "+2.5", " 3.125", "1x", "0x1p2",
     "16.0000001", "16.0001", "-0.1", "nan", "inf", "", "foo", "1e99",
@@ -112,6 +113,42 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
                 f"(progn (nl-llm-quantize-parse-target-size {json.dumps(text)}) nil) "
                 f"(error t)) (error \"target-size accepted {text!r}\"))")
         cases += 1
+    ftype_match = re.search(
+        r"static const char \* get_ftype\(const float bpw\) \{.*?\n\}", source, re.S)
+    if not ftype_match:
+        raise SystemExit("could not extract b13726 get_ftype")
+    thresholds = (1.5625, 1.75, 2.0625, 2.3125, 2.5625, 2.625,
+                  3.0625, 3.4375, 4.25, 4.5, 5.5, 6.5625, 8.5, 16.0)
+    bpw_cases = [0.0, 16.0]
+    for threshold in thresholds:
+        bits = struct.unpack("<I", struct.pack("<f", threshold))[0]
+        bpw_cases.extend((struct.unpack("<f", struct.pack("<I", bits - 1))[0], threshold))
+        if threshold < 16.0:
+            bpw_cases.append(struct.unpack("<f", struct.pack("<I", bits + 1))[0])
+    for seed in (11, 29, 7851, 657520, 987654321):
+        rng = random.Random(seed)
+        bpw_cases.extend(rng.uniform(0.0, 16.0) for _ in range(200))
+    cpp = directory / "get-ftype-reference.cpp"
+    exe = directory / "get-ftype-reference"
+    cpp.write_text(
+        "#include <algorithm>\n#include <iostream>\n#include <map>\n"
+        + ftype_match.group(0) + "\n"
+        "int main() { float bpw; while (std::cin >> bpw) "
+        "std::cout << get_ftype(bpw) << '\\n'; }\n"
+    )
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2",
+                    str(cpp), "-o", str(exe)], check=True)
+    request = "".join(f"{value:.17g}\n" for value in bpw_cases)
+    expected_ftypes = subprocess.run([str(exe)], input=request, text=True,
+                                     stdout=subprocess.PIPE, check=True).stdout.splitlines()
+    if len(expected_ftypes) != len(bpw_cases):
+        raise SystemExit("b13726 get_ftype returned the wrong number of rows")
+    for value, expected_ftype in zip(bpw_cases, expected_ftypes):
+        forms.append(
+            f"(unless (equal (plist-get (nl-llm-quantize-ftype-for-target-bpw {value!r}) :name) "
+            f"{json.dumps(expected_ftype)}) "
+            f"(error \"get_ftype bpw={value!r} expected={expected_ftype}\"))")
+    cases += len(bpw_cases)
     forms.append(f'(princ "TARGET OPTIONS PASS cases={cases} source=b13726\\n")')
     script = directory / "target-options.el"
     script.write_text("\n".join(forms) + "\n")

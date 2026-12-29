@@ -185,6 +185,27 @@ Accept decimal and hexadecimal forms understood by strtod/strtof."
       (error "Invalid target file size %S" text))
     (truncate bytes)))
 
+(defconst nl-llm-quantize--target-bpw-ftypes
+  '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
+    (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
+    (3.0625 . "IQ3_XXS") (3.4375 . "Q3_K") (4.25 . "IQ4_XS")
+    (4.5 . "Q4_K") (5.5 . "Q5_K") (6.5625 . "Q6_K")
+    (8.5 . "Q8_0") (16.0 . "F16"))
+  "b13726 `get_ftype' threshold map for --target-bpw.")
+
+(defun nl-llm-quantize-ftype-for-target-bpw (bpw)
+  "Return the b13726 ftype plist selected for numeric target BPW.
+BPW is rounded to binary32 and selects the first `get_ftype' threshold at
+least as large as that value."
+  (unless (numberp bpw) (error "Target BPW must be numeric"))
+  (let ((value (nl-llm-quantize--round-f32 (float bpw))))
+    (unless (and (<= 0.0 value) (<= value 16.0))
+      (error "Invalid target BPW %S" bpw))
+    (let ((name (cl-loop for (threshold . ftype) in nl-llm-quantize--target-bpw-ftypes
+                         when (<= value threshold) return ftype)))
+      (unless name (error "No ftype for target BPW %S" bpw))
+      (nl-llm-quantize-parse-ftype name))))
+
 (defun nl-llm-quantize-parse-ftype (text)
   "Parse a b13726 llama-quantize FTYPE name or integer ID.
 Return a plist with :name, :id, and :base-type.  Mix adjustments require

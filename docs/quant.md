@@ -668,7 +668,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | b13726 type names, all 144 target-exclude ordinals, list order/dedup/error cases, first regex override, and 40 ftype names/IDs, NeLisp | pass |
 | b13726 `test-quantize-target` baseline | pass, 32 test groups / 228 assertions |
 | Tensor-type-file parsing acceptance, 16 valid/malformed and whitespace cases (including form-feed and vertical-tab separators) | pass on Emacs and NeLisp against b13726 `llama-quantize` |
-| `--target-bpw` and `--target-size` acceptance plus exact parsed values, 341 edge/random inputs | pass on Emacs and NeLisp against b13726 `llama-quantize` |
+| `--target-bpw` and `--target-size` parsing plus `get_ftype` threshold selection, 1,384 edge/random inputs | pass on Emacs and NeLisp against b13726 |
 | Model-dependent automatic quantization mixes and full tensor category selection | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
