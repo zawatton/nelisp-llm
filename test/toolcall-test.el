@@ -1947,6 +1947,23 @@
              (string-match-p (regexp-quote "object )+") grammar)
              (string-match-p (regexp-quote "name ::= \"special_function\"") grammar)
              (not (string-match-p ">>>" (car (split-string grammar "\n")))))))
+    (let* ((template ">>>all >>>${recipient}")
+           (required (nl-llm-toolcall-parser
+                      template '(:tools ((:name "lookup") (:name "search"))
+                                 :tool-choice :required :parallel-tool-calls nil)))
+           (selected (nl-llm-toolcall-parser
+                      template '(:tools ((:name "lookup") (:name "search"))
+                                 :tool-choice "search")))
+           (none (nl-llm-toolcall-parser
+                  template '(:tools ((:name "lookup")) :tool-choice :none)))
+           (required-grammar (nl-llm-toolcall-grammar required))
+           (selected-grammar (nl-llm-toolcall-grammar selected)))
+      (nl-llm-toolcall-test-check "Functionary required, none, and named grammar choices"
+        (and (string-match-p (regexp-quote "root ::= ( name ") required-grammar)
+             (string-match-p (regexp-quote "name ::= \"lookup\" | \"search\"") required-grammar)
+             (string-match-p (regexp-quote "name ::= \"search\"") selected-grammar)
+             (not (string-match-p (regexp-quote "\"lookup\"") selected-grammar))
+             (string-empty-p (nl-llm-toolcall-grammar none)))))
     (let ((functionary (nl-llm-toolcall-parser ">>>all >>>${recipient}"
                                                  '(:tools ((:name "special_function")
                                                            (:name "lookup") (:name "search")
