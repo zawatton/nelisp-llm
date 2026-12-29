@@ -21,7 +21,7 @@ in milliseconds per token:
 {"pieces":150000,"iterations":30,"milliseconds_per_token":{"emacs":261.416,"nelisp":278.549}}
 ```
 
-The schema converter matches 41 of the 80 cases in the b13726 schema test file
+The schema converter matches 55 of the 80 cases in the b13726 schema test file
 exactly so far. Covered cases include primitive types, integer bounds, typed
 arrays and tuples, item bounds, type unions, and `const`/`enum`. The fixture
 generator extracts all reference test inputs and stores the exact output (or
