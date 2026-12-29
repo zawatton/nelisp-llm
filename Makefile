@@ -13,7 +13,7 @@ NELISP ?= $(shell command -v nelisp 2>/dev/null || test ! -x /workspace/nelisp/t
 GPULISP ?= ../nelisp-gpu/lisp
 LLM_ELC := $(patsubst %.el,%.elc,$(wildcard lisp/*.el))
 
-.PHONY: test-sampler test-sampler-nelisp
+.PHONY: test-sampler test-sampler-nelisp test-sampler-speed
 test-sampler: lisp/nl-llm-sampler.elc
 	bash test/generate-sampler-fixture.sh
 	$(EMACS) -Q --batch -L lisp -l test/sampler-test.el
@@ -21,6 +21,9 @@ test-sampler: lisp/nl-llm-sampler.elc
 test-sampler-nelisp:
 	bash test/generate-sampler-fixture.sh
 	$(NELISP) --load test/sampler-test.el
+
+test-sampler-speed: lisp/nl-llm-sampler.elc
+	$(EMACS) -Q --batch -L lisp -l test/sampler-speed.el
 
 lisp/%.elc: lisp/%.el
 	$(EMACS) -Q --batch -L lisp -L $(PHOTON) -L $(GPULISP) \
