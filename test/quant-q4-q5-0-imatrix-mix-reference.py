@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q450-imatrix-") as directory:
         "                  type category (nth 2 case) (nth 3 case) (= (nth 4 case) 1) (nth 5 case)))\n"
         "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
         "                    \"weight\" category 'f32 type nil nil\n"
-        "                    (nl-llm-quantize-q4-q5-0-imatrix-mix-function context))))\n"
+        "                    (nl-llm-quantize-mix-function-for-ftype type context))))\n"
         "    (unless (eq actual (nth 6 case))\n"
         "      (error \"Q4_0/Q5_0 imatrix mismatch: %S got=%S\" case actual))\n"
         "    (unless (eq resolved (nth 6 case))\n"

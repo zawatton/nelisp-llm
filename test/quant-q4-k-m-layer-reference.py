@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q4km-") as directory:
         "                    (list :ffn-down-index (nth 1 case) :ffn-down-count (nth 2 case)\n"
         "                          :falcon (= (nth 3 case) 1) :expert-count (nth 4 case)))\n"
         "                   (t (list :falcon (= (nth 3 case) 1) :expert-count (nth 4 case)))))\n"
-        "         (mix (nl-llm-quantize-q4-k-m-mix-function context))\n"
+        "         (mix (nl-llm-quantize-mix-function-for-ftype 'q4_k_m context))\n"
         "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
         "                    \"blk.0.attn_q.weight\" category 'f16 'q4_K nil nil mix)))\n"
         "    (unless (eq actual (nth 5 case))\n"

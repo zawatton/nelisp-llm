@@ -754,6 +754,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Tensor category precedence, expert predicate, and attention-v grouping | exact results for 1,034 names on Emacs and NeLisp |
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture rules plus resolver callback | exact direct results for 11,880 reference cases and exact resolver dispatch for quantized candidates on Emacs and NeLisp |
 | Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |
+| Ftype-to-mix callback dispatcher | all 12 wired families matched their b13726 reference matrices through resolver on Emacs and NeLisp |
 | Unused K/V tensor name and layer cutoff | exact results for 3,672 names and cutoffs on Emacs and NeLisp |
 | IQ1/IQ2 low-bit category mix and resolver callback | exact results for 18,492 cases per path on Emacs and NeLisp |
 | RAON1 Mini quantization floor | exact results for 19,317 cases on Emacs and NeLisp |
@@ -765,7 +766,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q4_K_S attention-v and FFN-down adjustments plus resolver callback | exact results for 32,096 cases per path on Emacs and NeLisp |
 | Q3_K_M category adjustments and resolver callback | exact results for 12,823 cases per path on Emacs and NeLisp |
 | Q3_K_L category adjustments and resolver callback | exact results for 1,056 cases per path on Emacs and NeLisp |
-| Q2_K/Q2_K_S tensor adjustments, model conditions, and resolver callback | exact results for 6,121 cases per path on Emacs and NeLisp |
+| Q2_K/Q2_K_S tensor adjustments, model conditions, and ftype dispatcher through resolver | exact results for 6,121 cases per path on Emacs and NeLisp |
 | Q4_0/Q5_0 initial FFN-down imatrix safeguard and resolver callback | exact results for 8,080 cases per path on Emacs and NeLisp |
 | IQ3_XS category adjustments, expert cases, and resolver callback | exact results for 5,055 cases per path on Emacs and NeLisp |
 | IQ3_XXS category adjustments, imatrix cases, and resolver callback | exact results for 3,988 cases per path on Emacs and NeLisp |

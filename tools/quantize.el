@@ -1081,6 +1081,54 @@ CONTEXT may contain :layer-index, :layer-count, :gqa-count, :expert-count,
       (nl-llm-quantize-iq4-nl-xs-adjustment
        default category layer count gqa experts has-imatrix falcon))))
 
+(defun nl-llm-quantize-mix-function-for-ftype (ftype context)
+  "Build the b13726 resolver callback for FTYPE and model CONTEXT.
+FTYPE is a symbol or string naming a llama quantization mode. CONTEXT is a
+plist consumed by the selected family rule; when it contains :architecture,
+the architecture rule is applied after the family-specific mix. Return nil
+when neither rule has a callback for FTYPE."
+  (unless (or (symbolp ftype) (stringp ftype))
+    (error "Invalid quantization ftype %S" ftype))
+  (let* ((name (downcase (if (symbolp ftype) (symbol-name ftype) ftype)))
+         (context (copy-sequence context))
+         (_context-type (when (member name '("iq2_xxs" "iq2_xs" "iq1_s"
+                                               "iq2_s" "iq2_m" "iq1_m"))
+                          (setq context (plist-put context :type
+                                                   (intern name)))))
+         (_context-iq3 (when (member name '("iq3_s" "iq3_m"))
+                         (setq context (plist-put context :ftype
+                                                  (intern name)))))
+         (_context-small (when (string= name "q2_k_s")
+                           (setq context (plist-put context :small t))))
+         (family
+          (cond
+           ((string= name "q4_k_m") #'nl-llm-quantize-q4-k-m-mix-function)
+           ((string= name "q5_k_m") #'nl-llm-quantize-q5-k-m-mix-function)
+           ((string= name "q4_k_s") #'nl-llm-quantize-q4-k-s-mix-function)
+           ((string= name "q3_k_m") #'nl-llm-quantize-q3-k-m-mix-function)
+           ((string= name "q3_k_l") #'nl-llm-quantize-q3-k-l-mix-function)
+           ((member name '("q2_k" "q2_k_s")) #'nl-llm-quantize-q2-k-mix-function)
+           ((member name '("q4_0" "q5_0"))
+            #'nl-llm-quantize-q4-q5-0-imatrix-mix-function)
+           ((string= name "iq3_xs") #'nl-llm-quantize-iq3-xs-mix-function)
+           ((string= name "iq3_xxs") #'nl-llm-quantize-iq3-xxs-mix-function)
+           ((member name '("iq3_s" "iq3_m"))
+            #'nl-llm-quantize-iq3-s-m-mix-function)
+           ((member name '("iq4_nl" "iq4_xs"))
+            #'nl-llm-quantize-iq4-nl-xs-mix-function)
+           ((member name '("iq2_xxs" "iq2_xs" "iq1_s" "iq2_s" "iq2_m" "iq1_m"))
+            #'nl-llm-quantize-iq1-iq2-mix-function)
+           (t nil)))
+         (base (and family (funcall family context)))
+         (architecture (and (plist-get context :architecture)
+                            (nl-llm-quantize-architecture-mix-function context))))
+    (when (or base architecture)
+      (lambda (default tensor-name category)
+        (let ((type (if base (funcall base default tensor-name category) default)))
+          (if architecture
+              (funcall architecture type tensor-name category)
+            type))))))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0

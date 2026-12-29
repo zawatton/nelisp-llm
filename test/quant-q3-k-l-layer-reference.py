@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q3kl-") as directory:
         "'(attention_v attention_qkv attention_kv_b attention_output ffn_down attention_k other)))\n"
         "         (actual (nl-llm-quantize-q3-k-l-layer-adjustment\n"
         "                  category (= (nth 1 case) 1) (nth 2 case)))\n"
-        "         (mix (nl-llm-quantize-q3-k-l-mix-function\n"
+        "         (mix (nl-llm-quantize-mix-function-for-ftype 'q3_k_l\n"
         "               (list :falcon (= (nth 1 case) 1) :expert-count (nth 2 case))))\n"
         "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
         "                    \"blk.0.attn_q.weight\" category 'f16 'q3_K nil nil mix)))\n"

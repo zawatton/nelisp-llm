@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-iq3xs-") as directory:
         "                  category (nth 1 case) (nth 2 case) (nth 3 case) (nth 4 case) (= (nth 5 case) 1)))\n"
         "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
         "                    \"weight\" category 'f32 'iq3_s nil nil\n"
-        "                    (nl-llm-quantize-iq3-xs-mix-function context))))\n"
+        "                    (nl-llm-quantize-mix-function-for-ftype 'iq3_xs context))))\n"
         "    (unless (eq actual (nth 6 case))\n"
         "      (error \"IQ3_XS adjustment mismatch: %S got=%S\" case actual))\n"
         "    (unless (eq resolved (nth 6 case))\n"
