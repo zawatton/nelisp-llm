@@ -123,4 +123,20 @@
     (princ (format "100KB encode: %.3fs, %d tokens\n" elapsed (length tokens))))
   (when (> bad 0) (kill-emacs 1)))
 
+(let* ((v (nl-llm-vocab-from-gguf-metadata
+           (llm-tok--gguf-metadata
+            "/tmp/llama-ref/src/models/ggml-vocab-llama-spm.gguf")))
+       (cases (llm-tok--fixture "test/fixtures/llm-tokenizer-spm.eld"))
+       (bad 0))
+  (dolist (case cases)
+    (let ((expected (vconcat (nth 2 case)))
+          (actual (nl-llm-vocab-encode v (apply #'string (nth 1 case)) nil t)))
+      (unless (equal expected actual)
+        (setq bad (1+ bad))
+        (when (<= bad 10)
+          (princ (format "SPM FAIL %s expected=%S actual=%S\n"
+                         (car case) expected actual))))))
+  (princ (format "SPM cases=%d differences=%d\n" (length cases) bad))
+  (when (> bad 0) (kill-emacs 1)))
+
 ;;; llm-tokenizer-test.el ends here
