@@ -1144,7 +1144,7 @@
              (value (cond (keyword (cdr keyword))
                           ((< index (length positionals)) (nth index positionals))
                           ((not (eq (cdr parameter) nl-llm-jinja--missing))
-                           (nl-llm-jinja--eval (cdr parameter) vars))
+                           (nl-llm-jinja--eval (cdr parameter) captured))
                           (t (error "Jinja macro missing argument: %s" name)))))
         (unless keyword
           (when (< index (length positionals))
