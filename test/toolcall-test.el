@@ -219,6 +219,21 @@
                 (string-match-p "name ::= \\\"lookup\\\"" grammar)
                 (nl-llm-toolcall-trigger-words parser))))
        '(tagged harmony python json marked-json)))
+    (let* ((tool-spec '((:type "function" :function
+                        (:name "weather" :parameters
+                         (:type "object" :properties
+                          (:city (:type "string") :days (:type "integer")))))))
+           (qwen (nl-llm-toolcall-parser
+                  "<tool_call><function=weather><parameter=city>" (list :tools tool-spec)))
+           (grammar (nl-llm-toolcall-grammar qwen))
+           (result (nl-llm-toolcall-parse
+                    qwen "<tool_call><function=weather><parameter=city>\"Oslo\"</parameter><parameter=days>2</parameter></function></tool_call>" nil))
+           (call (car (plist-get result :tool-calls))))
+      (nl-llm-toolcall-test-check "Qwen3 coder format and schema grammar"
+        (and (eq 'qwen3-coder (nl-llm-toolcall-parser-format qwen))
+             (string-match-p "parameter-name ::= \\\"city\\\" | \\\"days\\\"" grammar)
+             (equal "Oslo" (plist-get (plist-get call :arguments) :city))
+             (= 2 (plist-get (plist-get call :arguments) :days)))))
     (let* ((result (nl-llm-toolcall-parse
                     harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>" nil))
            (call (car (plist-get result :tool-calls))))

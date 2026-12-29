@@ -23,7 +23,8 @@ PLIST may provide :tools and :format.  Format is inferred from the template
 when omitted.  The returned parser is immutable and safe to reuse."
   (unless (stringp template-text) (signal 'wrong-type-argument (list 'stringp template-text)))
   (let ((format (or (plist-get plist :format)
-                    (cond ((string-match-p "<\\(?:tool_call\\|function=\\)" template-text) 'tagged)
+                    (cond ((string-match-p "<parameter=" template-text) 'qwen3-coder)
+                          ((string-match-p "<\\(?:tool_call\\|function=\\)" template-text) 'tagged)
                            ((string-match-p "<|assistant to=" template-text) 'harmony)
                            ((string-match-p "\\[TOOL_CALLS\\]" template-text) 'marked-json)
                            ((string-match-p "function_call\\|tool_call_start" template-text) 'python)
@@ -518,7 +519,8 @@ markers remain in content until their call can be parsed."
     (signal 'wrong-type-argument (list 'nl-llm-toolcall-parser-p parser)))
   (let* ((nl-llm-toolcall--id-counter 0)
          (format (nl-llm-toolcall-parser-format parser))
-         (scanned (cond ((eq format 'tagged) (nl-llm-toolcall--scan-tagged text partial))
+         (scanned (cond ((memq format '(tagged qwen3-coder))
+                        (nl-llm-toolcall--scan-tagged text partial))
                         ((eq format 'harmony) (nl-llm-toolcall--scan-harmony text partial))
                         ((eq format 'python) (nl-llm-toolcall--scan-python text partial))
                         ((eq format 'marked-json) (nl-llm-toolcall--scan-marked-json text partial))
@@ -572,6 +574,7 @@ markers remain in content until their call can be parsed."
   "Return trigger strings for PARSER's inferred chat format."
   (pcase (nl-llm-toolcall-parser-format parser)
     ('harmony '("<|assistant to=" "<|call|>"))
+    ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('tagged '("<tool_call>" "<function="))
     ('python '("("))
     ('json '("{\"name\"" "{\"tool_calls\""))
@@ -586,6 +589,23 @@ markers remain in content until their call can be parsed."
         (delq nil (mapcar #'nl-llm-toolcall--declared-name
                           (nl-llm-toolcall-parser-tools parser)))
         '("TOOL"))))
+
+(defun nl-llm-toolcall--grammar-parameter-names (parser)
+  "Return declared parameter names for PARSER's selected tools."
+  (let* ((selected (nl-llm-toolcall--selected-name
+                    (nl-llm-toolcall-parser-tool-choice parser)))
+         (names
+          (cl-loop for tool in (nl-llm-toolcall-parser-tools parser)
+                   when (or (null selected)
+                            (equal selected (nl-llm-toolcall--declared-name tool)))
+                   append (let* ((function (plist-get tool :function))
+                                 (schema (and (listp function)
+                                              (plist-get function :parameters)))
+                                 (properties (and (listp schema)
+                                                  (plist-get schema :properties))))
+                            (cl-loop for (key _) on properties by #'cddr
+                                     collect (substring (symbol-name key) 1))))))
+    (or (delete-dups names) '("ARG"))))
 
 (defun nl-llm-toolcall--json-grammar ()
   "Return shared rules for JSON tool arguments."
@@ -608,6 +628,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
   (let* ((format (nl-llm-toolcall-parser-format parser))
          (choice (nl-llm-toolcall-parser-tool-choice parser))
          (names (nl-llm-toolcall--grammar-names parser))
+         (parameter-names (nl-llm-toolcall--grammar-parameter-names parser))
          (quote #'nl-llm-toolcall--gbnf-literal)
          (name-rule (mapconcat quote names " | "))
          (root (pcase format
@@ -617,6 +638,9 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('tagged (concat (funcall quote "<tool_call><function=") " name "
                                   (funcall quote ">") " arguments "
                                   (funcall quote "</function></tool_call>")))
+                 ('qwen3-coder (concat (funcall quote "<tool_call><function=") " name "
+                                      (funcall quote ">") " qwen3-args "
+                                      (funcall quote "</function></tool_call>")))
                  ('python (concat "name " (funcall quote "(") " py-args "
                                   (funcall quote ")")))
                  ('json (concat (funcall quote "{\"name\":") (funcall quote "\"")
@@ -630,7 +654,13 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
       (concat "root ::= " root "\nname ::= " name-rule "\n"
               (if (eq format 'python)
                   "py-args ::= json-value*\nidentifier ::= [a-zA-Z_] [a-zA-Z0-9_]*\n"
-                "arguments ::= object\n")
+                (if (eq format 'qwen3-coder)
+                    (concat "qwen3-args ::= parameter*\nparameter ::= "
+                            (funcall quote "<parameter=") " parameter-name "
+                            (funcall quote ">") " json-value "
+                            (funcall quote "</parameter>") "\nparameter-name ::= "
+                            (mapconcat quote parameter-names " | ") "\n")
+                  "arguments ::= object\n"))
               (nl-llm-toolcall--json-grammar)))))
 
 (defun nl-llm-toolcall--delta-string (old new)
