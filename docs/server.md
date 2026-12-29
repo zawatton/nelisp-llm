@@ -300,7 +300,10 @@ generator, returns generated text blocks, token usage, stop reason, and timing
 fields. Two deterministic tests cover generated and zero-token responses. Its
 JSON shape follows a captured b13726 response; random IDs and model-derived
 generation/timing behavior have not been compared exactly yet. Messages
-streaming and tool use are still open.
+streaming is implemented and its event sequence is fixture-tested. OpenAI
+function tools are passed through the generation callback and tested with a
+fake backend; executing generated tools still belongs to the model/tool
+runtime.
 The `/completions` and `/chat/completions` aliases route to the legacy
 completion and chat handlers, respectively; the OpenAI client and API-key
 header Python tests cover those paths.
@@ -569,6 +572,21 @@ Backend callback contracts used by these rows:
   and `[[], []]`) did not produce a response from b13726 with the tiny test model
   within a 20-second request timeout. The deterministic backend does complete
   those inputs, so this edge cannot yet be compared as a stable response.
+
+The reference `tools/server/tests` pytest harness is not an adapter for this
+server: its autouse `load_server_presets` fixture starts `ServerProcess` and
+the compiled C++ `llama-server`, and has no option to direct requests to
+`tools/server.el`. Protocol cases that a fake backend can answer are run in
+`test/server-test.el` against reference-generated fixtures instead. The
+remaining Python test families that require the real engine are `test_completion.py`
+and `test_chat_completion.py` (sampled output and timing), `test_embedding.py`
+and `test_rerank.py` (real vectors/ranks and media), `test_slot_save.py` (KV
+bytes), `test_infill.py` (model completion), `test_lora.py` (loaded adapters),
+`test_metrics.py` (live engine counters), and `test_router.py` (real child
+process lifecycle). `test_realtime.py`, transcription/speech tests, vision
+tests, tool-runtime tests, and MCP tests need their transport, model, or
+external service implementations. These are named integration gaps rather
+than passing pytest results.
 
 ## Reference HTTP hand-case table
 
