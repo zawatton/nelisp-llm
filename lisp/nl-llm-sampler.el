@@ -20,7 +20,10 @@
     :dynamic-temperature-exponent 1.0 :top-n-sigma -1.0
     :xtc-probability 0.0 :xtc-threshold 0.1
     :adaptive-target -1.0 :adaptive-decay 0.9
-    :mirostat 0 :mirostat-tau 5.0 :mirostat-eta 0.1 :mirostat-m 100))
+    :mirostat 0 :mirostat-tau 5.0 :mirostat-eta 0.1 :mirostat-m 100
+    :dry-multiplier 0.0 :dry-base 1.75 :dry-allowed-length 2
+    :dry-penalty-last-n 64 :dry-sequence-breakers '("\n" ":" "\"" "*")
+    :dry-tokenizer nil))
 
 (defun nl-llm-sampler--parse-seq (sequence &optional chars)
   "Parse llama.cpp SEQUENCE names or compact sampler CHARS."
@@ -56,6 +59,18 @@
       (setq p (plist-put p (pop tail) (pop tail))))
     (setq p (plist-put p :adaptive-decay
                        (max 0.0 (min 0.99 (plist-get p :adaptive-decay)))))
+    (when (> (plist-get p :dry-multiplier) 0.0)
+      (setq p
+            (plist-put
+             p :dry-sequence-breakers
+             (mapcar (lambda (breaker)
+                       (if (stringp breaker)
+                           (let ((tokenizer (plist-get p :dry-tokenizer)))
+                             (unless (functionp tokenizer)
+                               (error "Active DRY string breakers require :dry-tokenizer"))
+                             (funcall tokenizer breaker))
+                         breaker))
+                     (plist-get p :dry-sequence-breakers)))))
     (let ((char-seq (plist-get p :sampling-seq))
           (seq (or (plist-get p :sampling-seq) (plist-get p :samplers))))
       (setq p (plist-put p :samplers (nl-llm-sampler--parse-seq seq (and char-seq t)))))
@@ -198,6 +213,80 @@
   (if (<= k 0) pairs
     (append (nl-llm-sampler--std-partial-sort pairs k) nil)))
 
+(defun nl-llm-sampler--dry-filter (sampler pairs)
+  "Apply b13726 DRY penalties to PAIRS using SAMPLER's accepted token history."
+  (let* ((p (nl-llm-sampler-params sampler))
+         (multiplier (plist-get p :dry-multiplier))
+         (base (plist-get p :dry-base))
+         (allowed (plist-get p :dry-allowed-length))
+         (limit (plist-get p :dry-penalty-last-n))
+         (history (nl-llm-sampler-history sampler))
+         (tokens (if (and (> limit 0) (> (length history) limit))
+                     (nthcdr (- (length history) limit) history) history))
+         (breakers (plist-get p :dry-sequence-breakers))
+         (n (length tokens)))
+    (if (or (= multiplier 0.0) (< base 1.0) (<= limit 0)
+            (<= n allowed)) pairs
+      (let* ((rev (vconcat (reverse tokens)))
+             (z (make-vector n 0)) (left 0) (right 0)
+             (repeat-by-id (make-hash-table :test 'eql))
+             (rep-limit n) (i 1))
+        ;; Match the reverse Z algorithm used by llama_sampler_dry_apply.
+        (while (< i n)
+          (let ((count 0))
+            (when (<= i right)
+              (setq count (min (- right i -1) (aref z (- i left)))))
+            (while (and (< (+ i count) n)
+                        (eql (aref rev count) (aref rev (+ i count))))
+              (setq count (1+ count)))
+            (aset z i count)
+            (when (> (+ i count -1) right)
+              (setq left i right (+ i count -1))))
+          (setq i (1+ i)))
+        ;; Stop the usable suffix at the most recent sequence breaker.
+        (setq i 0)
+        (let ((found nil))
+          (while (and (< i n) (not found))
+            (let ((head (aref rev i)) (longest -1))
+              (dolist (breaker breakers)
+                (when (and breaker (eql (car breaker) head)
+                           (<= (1- (length breaker)) i))
+                  (let ((offset 1) (matches t))
+                    (while (and matches (< offset (length breaker)))
+                      (unless (eql (nth offset breaker) (aref rev (- i offset)))
+                        (setq matches nil))
+                      (setq offset (1+ offset)))
+                    (when matches (setq longest (max longest (1- (length breaker)))))))
+              (when (>= longest 0)
+                (setq rep-limit (- i longest) found t)))
+            (setq i (1+ i)))))
+        ;; A token after a repeated suffix is penalized by that suffix's length.
+        (setq i 0)
+        (while (< i (1- (length tokens)))
+          (let ((repeat (min rep-limit (aref z (- (length tokens) 1 i)))))
+            (when (>= repeat allowed)
+              (let* ((id (nth (1+ i) tokens))
+                     (previous (gethash id repeat-by-id 0)))
+                (when (> repeat previous) (puthash id repeat repeat-by-id)))))
+          (setq i (1+ i)))
+        (mapcar (lambda (pair)
+                  (let ((repeat (gethash (cdr pair) repeat-by-id 0)))
+                    (if (and (>= repeat allowed)
+                             (not (cl-some (lambda (breaker)
+                                             (and (= (length breaker) 1)
+                                                  (eql (car breaker) (cdr pair))))
+                                           breakers)))
+                        (cons (- (car pair)
+                                 (* multiplier
+                                    (expt base
+                                          (min (- repeat allowed)
+                                               (if (> base 1.000001)
+                                                   (floor (/ 88.7228391 (log base)))
+                                                 (- repeat allowed))))))
+                              (cdr pair))
+                      pair)))
+                pairs)))))
+
 (defun nl-llm-sampler--probabilities (pairs)
   (if (null pairs) nil
     (let ((mx (apply #'max (mapcar #'car pairs))) (sum 0.0))
@@ -319,6 +408,8 @@
                       pairs)))
        ((string= name "greedy")
         (setq pairs (nl-llm-sampler--top-k pairs 1)))
+       ((string= name "dry")
+        (setq pairs (nl-llm-sampler--dry-filter sampler pairs)))
        ((string= name "top-k") (let ((k (plist-get p :top-k))) (when (> k 0) (setq pairs (nl-llm-sampler--top-k pairs k)))))
        ((string= name "top-p") (when (< (plist-get p :top-p) 1.0) (setq pairs (nl-llm-sampler--filter-p pairs (plist-get p :top-p) (plist-get p :min-keep)))))
        ((string= name "min-p") (when (> (plist-get p :min-p) 0)

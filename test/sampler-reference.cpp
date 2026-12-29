@@ -7,6 +7,10 @@
 #include <string>
 #include <vector>
 
+extern llama_sampler * llama_sampler_init_dry_testing(
+    float, float, int32_t, int32_t,
+    const std::vector<std::vector<llama_token>> &);
+
 int main(int argc, char ** argv) {
     if (argc != 3) return 2;
     const std::string mode(argv[1]);
@@ -21,6 +25,14 @@ int main(int argc, char ** argv) {
     bool support = false;
     if (mode == "greedy") {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else if (mode == "dry-basic" || mode == "dry-single-breaker") {
+        const std::vector<std::vector<llama_token>> breakers =
+            mode == "dry-single-breaker" ? std::vector<std::vector<llama_token>>{{1}}
+                                          : std::vector<std::vector<llama_token>>{};
+        llama_sampler_chain_add(chain, llama_sampler_init_dry_testing(
+            1.0f, 2.0f, 2, 64, breakers));
+        llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+        for (llama_token token : {1, 2, 3, 1, 2, 3}) llama_sampler_accept(chain, token);
     } else if (mode.rfind("dyn:", 0) == 0) {
         std::stringstream spec(mode.substr(4));
         std::string part;

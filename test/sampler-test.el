@@ -55,7 +55,9 @@
              (top-k (and (string-prefix-p "top-k:" mode)
                          (string-to-number (substring mode 6))))
              (support-p (string-prefix-p "support-" mode))
+             (dry-case (member mode '("dry-basic" "dry-single-breaker")))
              (samplers (cond (top-k "top-k; greedy")
+                             (dry-case "dry; greedy")
                              ((string-prefix-p "dist:" mode) "dist")
                              ((string-prefix-p "dyn:" mode) "temp-ext; dist")
                              ((string-prefix-p "adaptive:" mode) "adaptive-p")
@@ -84,6 +86,13 @@
              (adaptive-fields (and (string-prefix-p "adaptive:" mode) (split-string mode ":")))
              (mirostat-fields (and (string-prefix-p "mirostat:" mode) (split-string mode ":")))
              (params (append `(:samplers ,samplers)
+                             (when dry-case
+                               '(:dry-multiplier 1.0 :dry-base 2.0
+                                 :dry-allowed-length 2 :dry-penalty-last-n 64
+                                 :dry-sequence-breakers nil))
+                             (when (string= mode "dry-single-breaker")
+                               (list :dry-sequence-breakers '("x")
+                                     :dry-tokenizer (lambda (_text) '(1))))
                              (when top-k (list :top-k top-k))
                              (when (string-prefix-p "dist:" mode)
                                (list :seed (string-to-number (substring mode 5))))
@@ -116,6 +125,10 @@
                              (when temperature (list :temperature temperature))))
              (sampler (nl-llm-sampler-make params))
              (actual (cond
+                      (dry-case
+                       (dolist (id '(1 2 3 1 2 3))
+                         (nl-llm-sampler-accept sampler id))
+                       (nl-llm-sampler-sample sampler logits))
                       (support-p (mapcar #'cdr (cl-remove-if-not
                                                 (lambda (x) (> (car x) 0.0))
                                                 (nl-llm-sampler-probs sampler logits (length logits)))))
