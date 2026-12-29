@@ -729,26 +729,34 @@
     (dolist (name (plist-get p :samplers))
       (cond
        ((string= name "penalties")
-        (setq pairs
-              (mapcar (lambda (pair)
-                        (let* ((id (cdr pair)) (count (gethash id counts 0)) (score (car pair)))
-                          (when (> count 0)
-                            (setq score
-                                  (nl-llm-sampler--f32-round
-                                   (if (> score 0.0)
-                                       (/ score (plist-get p :repeat-penalty))
-                                     (* score (plist-get p :repeat-penalty)))))
-                            (let* ((frequency
-                                    (nl-llm-sampler--f32-round
-                                     (* (float count) (plist-get p :frequency-penalty))))
-                                   (presence
-                                    (nl-llm-sampler--f32-round
-                                     (* 1.0 (plist-get p :presence-penalty))))
-                                   (penalty (nl-llm-sampler--f32-round (+ frequency presence))))
-                              (setq score (nl-llm-sampler--f32-round (- score penalty)))))
-                          (cons score id)))
-                      pairs)
-              sorted nil))
+        (let ((last-n (plist-get p :repeat-last-n))
+              (repeat (plist-get p :repeat-penalty))
+              (frequency (plist-get p :frequency-penalty))
+              (presence (plist-get p :presence-penalty)))
+          (unless (or (= last-n 0)
+                      (and (= repeat 1.0) (= frequency 0.0) (= presence 0.0)))
+            (setq pairs
+                  (mapcar (lambda (pair)
+                            (let* ((id (cdr pair)) (count (gethash id counts 0))
+                                   (score (car pair)))
+                              (when (> count 0)
+                                (setq score
+                                      (nl-llm-sampler--f32-round
+                                       (if (> score 0.0)
+                                           (/ score repeat)
+                                         (* score repeat))))
+                                (let* ((freq-term
+                                        (nl-llm-sampler--f32-round
+                                         (* (float count) frequency)))
+                                       (presence-term
+                                        (nl-llm-sampler--f32-round (* 1.0 presence)))
+                                       (penalty (nl-llm-sampler--f32-round
+                                                 (+ freq-term presence-term))))
+                                  (setq score (nl-llm-sampler--f32-round
+                                               (- score penalty)))))
+                              (cons score id)))
+                          pairs)
+                  sorted nil))))
        ((string= name "greedy")
         (setq pairs (nl-llm-sampler--top-k pairs 1 sorted) sorted t))
        ((string= name "dry")
