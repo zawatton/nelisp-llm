@@ -12,7 +12,7 @@
 
 (cl-defstruct (nl-llm-grammar--grammar
                (:constructor nl-llm-grammar--make-grammar))
-  rules root token-rules)
+  rules root token-rules stack-intern stack-ids next-stack-id)
 
 (cl-defstruct (nl-llm-grammar--state
                (:constructor nl-llm-grammar--make-state))
@@ -464,7 +464,10 @@ ROOT selects the start rule and defaults to `root'."
       (nl-llm-grammar--check-left-recursion rules)
       (nl-llm-grammar--make-grammar
        :rules rules :root root-id
-       :token-rules (nl-llm-grammar--collect-token-ranges rules)))))
+       :token-rules (nl-llm-grammar--collect-token-ranges rules)
+       :stack-intern (make-hash-table :test 'equal)
+       :stack-ids (make-hash-table :test 'eq)
+       :next-stack-id 1))))
 
 (defun nl-llm-grammar--collect-token-ranges (rules)
   "Return merged opaque token ranges found in compiled RULES."
@@ -488,9 +491,25 @@ ROOT selects the start rule and defaults to `root'."
   "Create an immutable grammar position."
   (vector rule alt index))
 
+(defun nl-llm-grammar--stack-push (grammar rule alt index tail)
+  "Return an interned GRAMMAR stack node for position and TAIL."
+  (let* ((tail-id (if tail
+                      (gethash tail (nl-llm-grammar--grammar-stack-ids grammar))
+                    0))
+         (key (vector rule alt index tail-id))
+         (table (nl-llm-grammar--grammar-stack-intern grammar))
+         (node (gethash key table)))
+    (or node
+        (let ((node (cons (nl-llm-grammar--position rule alt index) tail))
+              (next-id (nl-llm-grammar--grammar-next-stack-id grammar)))
+          (puthash key node table)
+          (puthash node next-id (nl-llm-grammar--grammar-stack-ids grammar))
+          (setf (nl-llm-grammar--grammar-next-stack-id grammar) (1+ next-id))
+          node))))
+
 (defun nl-llm-grammar--advance (grammar stack &optional next-char)
   "Expand STACK to terminal stacks, optionally retaining only NEXT-CHAR matches."
-  (let ((todo (list stack)) (seen (make-hash-table :test 'equal)) result)
+  (let ((todo (list stack)) (seen (make-hash-table :test 'eq)) result)
     (while todo
       (let* ((candidate (pop todo))
              (key candidate))
@@ -498,29 +517,26 @@ ROOT selects the start rule and defaults to `root'."
           (puthash key t seen)
           (if (null candidate)
               (unless next-char (push nil result))
-            (let* ((position (car (last candidate)))
+            (let* ((position (car candidate))
                    (rule (aref (nl-llm-grammar--grammar-rules grammar)
                                (aref position 0)))
                    (alternative (aref rule (aref position 1)))
                    (symbol (aref alternative (aref position 2))))
               (if (eq (car-safe symbol) :reference)
-                  (let* ((base (butlast candidate))
+                  (let* ((base (cdr candidate))
                          (suffix-index (1+ (aref position 2)))
                          (suffix (if (< suffix-index (length alternative))
-                                     (append base
-                                             (list (nl-llm-grammar--position
-                                                    (aref position 0)
-                                                    (aref position 1)
-                                                    suffix-index)))
+                                     (nl-llm-grammar--stack-push
+                                      grammar (aref position 0)
+                                      (aref position 1) suffix-index base)
                                    base))
                          (target (aref (nl-llm-grammar--grammar-rules grammar)
                                        (cadr symbol))))
                     (dotimes (alt-index (length target))
                       (let ((next-stack
                              (if (> (length (aref target alt-index)) 0)
-                                 (append suffix
-                                         (list (nl-llm-grammar--position
-                                                (cadr symbol) alt-index 0)))
+                                 (nl-llm-grammar--stack-push
+                                  grammar (cadr symbol) alt-index 0 suffix)
                                suffix)))
                         (push next-stack todo))))
                 (when (or (null next-char)
@@ -602,19 +618,18 @@ ROOT selects the start rule and defaults to `root'."
   "Advance GRAMMAR STACK after consuming CHAR, or return nil."
   (if (null stack)
       nil
-    (let* ((position (car (last stack)))
+    (let* ((position (car stack))
            (rule (aref (nl-llm-grammar--grammar-rules grammar)
                        (aref position 0)))
            (alternative (aref rule (aref position 1)))
            (symbol (aref alternative (aref position 2))))
       (when (nl-llm-grammar--matches-char-p symbol char)
-        (let* ((base (butlast stack))
+        (let* ((base (cdr stack))
                (next-index (1+ (aref position 2)))
                (next-stack (if (< next-index (length alternative))
-                               (append base
-                                       (list (nl-llm-grammar--position
-                                              (aref position 0) (aref position 1)
-                                              next-index)))
+                               (nl-llm-grammar--stack-push
+                                grammar (aref position 0) (aref position 1)
+                                next-index base)
                              base)))
           (nl-llm-grammar--advance grammar next-stack next-char))))))
 
@@ -627,19 +642,18 @@ ROOT selects the start rule and defaults to `root'."
 (defun nl-llm-grammar--stack-accepts-token (grammar stack token)
   "Advance GRAMMAR STACK after consuming TOKEN, or return nil."
   (when stack
-    (let* ((position (car (last stack)))
+    (let* ((position (car stack))
            (rule (aref (nl-llm-grammar--grammar-rules grammar)
                        (aref position 0)))
            (alternative (aref rule (aref position 1)))
            (symbol (aref alternative (aref position 2))))
       (when (nl-llm-grammar--matches-token-p symbol token)
-        (let* ((base (butlast stack))
+        (let* ((base (cdr stack))
                (next-index (1+ (aref position 2)))
                (next-stack (if (< next-index (length alternative))
-                               (append base
-                                       (list (nl-llm-grammar--position
-                                              (aref position 0) (aref position 1)
-                                              next-index)))
+                               (nl-llm-grammar--stack-push
+                                grammar (aref position 0) (aref position 1)
+                                next-index base)
                              base)))
           (nl-llm-grammar--advance grammar next-stack))))))
 
@@ -868,7 +882,7 @@ the first trigger match onward through the underlying grammar."
   (let ((map (make-bool-vector 256 nil)))
     (dolist (stack stacks)
       (when stack
-        (let* ((position (car (last stack)))
+        (let* ((position (car stack))
                (symbol (aref
                         (aref (aref (nl-llm-grammar--grammar-rules grammar)
                                     (aref position 0))
@@ -909,7 +923,7 @@ the first trigger match onward through the underlying grammar."
       (let* ((alternative
               (aref (aref (nl-llm-grammar--grammar-rules grammar) root) alt-index))
              (stack (if (> (length alternative) 0)
-                        (list (nl-llm-grammar--position root alt-index 0)) nil)))
+                        (nl-llm-grammar--stack-push grammar root alt-index 0 nil) nil)))
         (setq stacks (append stacks (nl-llm-grammar--advance grammar stack)))))
     (nl-llm-grammar--make-state
      :grammar grammar :stacks stacks :pending ""
@@ -974,7 +988,7 @@ Signal an error for malformed UTF-8."
     (let ((remaining chars))
       (while remaining
        (let ((char (pop remaining)) (next-char (car remaining))
-             (next nil) (seen (make-hash-table :test 'equal)))
+             (next nil) (seen (make-hash-table :test 'eq)))
         (dolist (stack stacks)
           (dolist (candidate
                    (nl-llm-grammar--stack-accepts-char
@@ -995,7 +1009,7 @@ Signal an error for malformed UTF-8."
         (cl-some
          (lambda (stack)
            (and stack
-                (let* ((position (car (last stack)))
+                (let* ((position (car stack))
                        (symbol (aref
                                 (aref
                                  (aref

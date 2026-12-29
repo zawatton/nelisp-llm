@@ -10,9 +10,10 @@ Schema converter are ports of llama.cpp b13726. Source and tests are in
 The reference fixture generator is `test/gen-grammar-reference-fixture.py`;
 its 63 selected cases and 1,000 randomized cases were emitted by the built
 b13726 library. Seed `73191` is printed by the generator and test. Emacs and
-NeLisp both matched all 1,063 fixture rows. Grammar expansion deduplicates
-visited stacks by structural equality and has no fixed step or state-count
-cutoff. Case E63 exercises 520 duplicate reference expansions.
+NeLisp both matched all 1,063 fixture rows. Grammar expansion stores stacks as interned immutable nodes in top-first order,
+which keeps stack transitions constant-time. It deduplicates the interned nodes
+and has no fixed step or state-count cutoff. Case E63 exercises 520 duplicate
+reference expansions.
 
 The b13726 parser, matcher, and integration reference suites also pass.
 
@@ -34,7 +35,7 @@ The varied-piece JSON object-key mask benchmark used 150,000 strings and 3
 iterations. The measured results were:
 
 ```json
-{"scenario":"json-object-key","pieces":150000,"varied":true,"iterations":3,"emacs_milliseconds_per_token":148.996,"nelisp_milliseconds_per_token":165.301}
+{"scenario":"json-object-key","pieces":150000,"varied":true,"iterations":3,"emacs_milliseconds_per_token":160.774,"nelisp_milliseconds_per_token":133.256}
 ```
 
 The schema converter matches all 81 stored cases from the b13726 schema
