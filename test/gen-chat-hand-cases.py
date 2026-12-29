@@ -270,6 +270,13 @@ CASES = [
      "{{ data|tojson(ensure_ascii='', sort_keys='') }}|"
      "{{ data|tojson(ensure_ascii='yes', sort_keys='yes') }}",
      {"data": {"z": 1, "é": 2}}),
+    ("split converts delimiter and maxsplit via value methods",
+     "{{ 'a-b-c'.split(12)|tojson }}|"
+     "{{ 'a-b-c'.split('-', true)|tojson }}|"
+     "{{ 'a-b-c'.rsplit('-', false)|tojson }}|"
+     "{{ 'a-b-c'.split(none)|tojson }}|"
+     "{{ 'a-b-c'.rsplit('-', 2.9)|tojson }}",
+     {}),
     ("strip uses b13726 unicode whitespace",
      "{{ value|strip|tojson }}|{{ value|lstrip|tojson }}|"
      "{{ value|rstrip|tojson }}|{{ value.lstrip()|tojson }}|"

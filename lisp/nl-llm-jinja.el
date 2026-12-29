@@ -2692,18 +2692,30 @@ When CALLER is non-nil, bind it as the macro's caller function."
           (if (and (stringp (car arguments))
                    (string-suffix-p (car arguments) value)) t :false))
          ((or "split" "rsplit")
-          (let* ((delimiter (or (car arguments) " "))
-                 (maxsplit (or (cadr arguments) -1))
+          (unless (<= 1 (1+ (length arguments)) 3)
+            (signal 'error
+                    (list (format "Function '%s' expected between 1 and 3 arguments, got %d"
+                                  name (1+ (length arguments))))))
+          (let* ((delimiter-argument (car arguments))
+                 (maxsplit-argument (cadr arguments))
+                 (delimiter
+                  (if arguments
+                      (if (nl-llm-jinja--keyword-argument-p delimiter-argument)
+                          (error "KwArg is not a string value")
+                        (nl-llm-jinja--as-string delimiter-argument))
+                    " "))
+                 (maxsplit
+                  (if (cdr arguments)
+                      (if (nl-llm-jinja--keyword-argument-p maxsplit-argument)
+                          (error "KwArg is not an int value")
+                        (nl-llm-jinja--as-int-argument maxsplit-argument))
+                    -1))
                  (position 0)
                  (splits 0)
                  (parts nil)
                  (case-fold-search nil))
-            (unless (stringp delimiter)
-              (error "Jinja %s delimiter must be a string" name))
             (when (string-empty-p delimiter)
-              (error "Jinja %s separator cannot be empty" name))
-            (unless (integerp maxsplit)
-              (error "Jinja %s maxsplit must be an integer" name))
+              (error "empty separator"))
             (if (equal name "split")
                 (progn
                   (while (and (or (< maxsplit 0) (< splits maxsplit))
