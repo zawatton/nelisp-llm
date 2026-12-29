@@ -13,6 +13,8 @@
 (defvar url-request-extra-headers)
 (defvar url-request-data)
 
+(define-error 'nl-llm-openai-http-error "OpenAI-compatible HTTP error")
+
 (defun nl-llm-openai--endpoint (base-url)
   "Return chat completions endpoint for BASE-URL."
   (let ((base (replace-regexp-in-string "/+$" "" base-url)))
@@ -32,6 +34,14 @@
     (unwind-protect
         (with-current-buffer buffer
           (goto-char (point-min))
+          (unless (looking-at "HTTP/[0-9.]+ \\([0-9]+\\)")
+            (error "Response has no HTTP status line"))
+          (let ((status (string-to-number (match-string 1))))
+            (unless (and (>= status 200) (< status 300))
+              (re-search-forward "^\r?$" nil t)
+              (signal 'nl-llm-openai-http-error
+                      (list status (buffer-substring-no-properties (point) (point-max)))))
+            (goto-char (point-min)))
           (unless (re-search-forward "^\r?$" nil t)
             (error "Response has no HTTP header separator"))
           (let ((json-object-type 'alist)
@@ -39,6 +49,39 @@
                 (json-key-type 'symbol))
             (json-read)))
       (kill-buffer buffer))))
+
+(defun nl-llm-openai--valid-reply-p (response)
+  "Return non-nil when RESPONSE has a usable chat completion reply."
+  (let* ((choices (nl-llm-openai--field response 'choices))
+         (choice (car choices))
+         (message (nl-llm-openai--field choice 'message)))
+    (and choice message
+         (or (nl-llm-openai--field message 'content)
+             (nl-llm-openai--field message 'tool_calls)
+             (nl-llm-openai--field message 'reasoning_content)))))
+
+(defun nl-llm-openai--post-with-retry (post url headers body timeout retries delay)
+  "Call POST with reference retry behavior and return a usable response.
+RETRIES is the number of resends. DELAY is the initial exponential delay."
+  (let ((attempt 0) result reason stop)
+    (while (and (<= attempt retries) (not result) (not stop))
+      (when (> attempt 0)
+        (when (> delay 0) (sleep-for (* delay (expt 2 (1- attempt))))))
+      (condition-case err
+          (let ((response (funcall post url headers body timeout)))
+            (if (nl-llm-openai--valid-reply-p response)
+                (setq result response)
+              (setq reason "reply has no usable choices")))
+        (nl-llm-openai-http-error
+         (let ((status (car (cdr err))))
+           (setq reason (error-message-string err))
+           (when (and (< status 500) (not (memq status '(408 409 425 429))))
+             (setq stop t))))
+        (error (setq reason (error-message-string err))))
+      (unless result (setq attempt (1+ attempt))))
+    (or result
+        (user-error "%s (after %d attempt%s)" (or reason "request failed")
+                    attempt (if (= attempt 1) "" "s")))))
 
 (defun nl-llm-openai--field (object key)
   "Get KEY from alist or hash table OBJECT."
@@ -54,6 +97,8 @@ and JSON BODY; the default performs an HTTP POST."
   (let* ((endpoint (nl-llm-openai--endpoint base-url))
          (max-tokens (or (plist-get options :max-tokens) 128))
          (timeout (or (plist-get options :timeout) 120))
+         (retries (or (plist-get options :retries) 5))
+         (retry-delay (or (plist-get options :retry-delay) 10.0))
          (post (or request #'nl-llm-openai--post))
          (headers (append '(("Content-Type" . "application/json"))
                           (and api-key
@@ -66,7 +111,8 @@ and JSON BODY; the default performs an HTTP POST."
                       (messages . [((role . "user") (content . ,prompt))])
                       (max_tokens . ,max-tokens))))
              (start (float-time))
-             (response (funcall post endpoint headers body timeout))
+             (response (nl-llm-openai--post-with-retry
+                        post endpoint headers body timeout retries retry-delay))
              (elapsed (- (float-time) start))
              (choices (nl-llm-openai--field response 'choices))
              (choice (car choices))
@@ -75,7 +121,6 @@ and JSON BODY; the default performs an HTTP POST."
                        (nl-llm-openai--field choice 'text)))
              (usage (nl-llm-openai--field response 'usage))
              (tokens (or (nl-llm-openai--field usage 'completion_tokens) 0)))
-        (unless choice (error "Response has no choices for prompt: %s" prompt))
         (setq total-time (+ total-time elapsed)
               total-tokens (+ total-tokens tokens))
         (push (list :prompt prompt :text text :latency-ms (* elapsed 1000.0)

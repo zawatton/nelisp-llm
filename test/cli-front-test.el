@@ -349,5 +349,38 @@
                                        "ok")
                                 (numberp (plist-get result :tokens-per-second)))))
 
+(let ((calls 0)
+      (response '((choices . (((message . ((content . "retry-ok"))))))))
+      result)
+  (setq result
+        (nl-llm-openai-benchmark
+         "https://example.test" "test-model" '("one") nil
+         '(:retries 2 :retry-delay 0)
+         (lambda (&rest _arguments)
+           (setq calls (1+ calls))
+           (if (= calls 1)
+               (signal 'nl-llm-openai-http-error '(500 "temporary"))
+             response))))
+  (nl-llm-cli-front--check "OpenAI benchmark retries server errors"
+                           (and (= calls 2)
+                                (equal (plist-get
+                                        (car (plist-get result :requests)) :text)
+                                       "retry-ok"))))
+
+(let ((calls 0) failed)
+  (setq failed
+        (condition-case nil
+            (progn
+              (nl-llm-openai-benchmark
+               "https://example.test" "test-model" '("one") nil
+               '(:retries 5 :retry-delay 0)
+               (lambda (&rest _arguments)
+                 (setq calls (1+ calls))
+                 (signal 'nl-llm-openai-http-error '(400 "bad request"))))
+              nil)
+          (user-error t)))
+  (nl-llm-cli-front--check "OpenAI benchmark stops on client errors"
+                           (and failed (= calls 1))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=31 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=33 failures=%d\n" nl-llm-cli-front--failures))

@@ -52,12 +52,14 @@ reasoning visibility, and terminal color gating. The plain completion path uses
 the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
 chat rendering. A deterministic test backend covers these paths.
 
-Item 2 remains partial. Failing cases are llama.cpp `/glob`, multimodal file
-commands, model-specific reasoning tags, reverse-prompt
+Item 2 remains partial. Failing cases are multimodal file commands,
+model-specific reasoning tags, reverse-prompt
 interruption during generation (the current implementation clips after
 generation), session replay formats, and exact tty autodetection on NeLisp.
 `/read <file>` stages the reference `--- File: <file> ---` block into the next
-user message and reports missing-file errors.
+user message and reports missing-file errors. `/glob <pattern>` walks regular
+files and stages matching text with `*`, `**`, `?`, and bracket classes; the
+reference's 100-file cap is applied.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. Item 3 remains partial: the
 library completion call is
@@ -84,8 +86,11 @@ object.
 `tools/llm.el` exposes a small HTTP client for an OpenAI-compatible chat
 completion endpoint. It accepts a root, `/v1`, or complete endpoint URL, optional
 bearer key, request timeout, and an injectable request function. Item 5 remains
-partial: the `llama-eval` dataset/task harness, retry policy, concurrent workers,
-session routing, and report output are not implemented.
+partial: the request path now retries transport errors, invalid/null replies,
+server errors, and HTTP 408/409/425/429 with exponential delay; it stops after
+other 4xx responses. The full `llama-eval` dataset/task harness, concurrent
+workers, session routing, progress lines, and state/report output are not
+implemented.
 
 ## Runtime note
 
