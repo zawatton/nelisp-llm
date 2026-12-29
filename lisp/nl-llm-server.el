@@ -380,10 +380,14 @@ This exercises the save file protocol without pretending to contain KV data."
                           (plist-get body :messages)))
          (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
          (info (funcall (plist-get nl-llm-server-backend :model-info)))
+         (params (if (plist-member body :max_tokens)
+                     (plist-put (copy-sequence body) :n_predict
+                                (plist-get body :max_tokens))
+                   body))
          (id "chatcmpl-test") (created (floor (float-time)))
          (pieces nil) (n 0) result frames)
     (setq result
-          (funcall (plist-get nl-llm-server-backend :generate) ids body
+          (funcall (plist-get nl-llm-server-backend :generate) ids params
                    (lambda (_token piece _prob)
                      (push piece pieces)
                      (setq n (1+ n)))))

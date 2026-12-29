@@ -99,7 +99,7 @@ timing, and prompt cache detail fields; the deterministic test checks their
 presence and zero cache count.
 `/v1/chat/completions` with `stream: true` now emits SSE role, token, finish,
 timing, and `[DONE]` frames in the b13726 event shape. A deterministic test
-checks frame order and decoded token data. IDs, fingerprints, timings, and
+checks frame order, decoded token data, and the `max_tokens` limit. IDs, fingerprints, timings, and
 token text are test-backend values, so the stream is not byte-identical to a
 model-backed reference response yet. `/v1/messages` streaming emits the
 Anthropic message, content block, delta, and stop events. Its six event names
