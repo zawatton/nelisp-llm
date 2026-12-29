@@ -109,6 +109,14 @@ Five seeds with 1,000 cases each matched on Emacs and NeLisp.
 `pattern=buffer` entries into ordered pairs and append repeated options. The
 buffer type list is generated from the reference build. Their randomized test
 extracts the b13726 handler and compares valid and malformed override rows.
+`--override-kv` now uses the source `parse_csv_row` and
+`string_parse_kv_override` helpers: each entry becomes `[key type value]`,
+repeated options append in order, integer and floating values follow `atol`
+and `atof` prefix parsing, and key/string limits count encoded bytes. The
+random oracle compiles those pinned helpers and covers malformed types, quoted
+CSV, boolean spellings, integer saturation, decimal and hex floats, signed
+zero, infinities, NaNs, and multibyte boundary lengths. Five seeds of 1,000
+cases each matched on both Emacs and NeLisp.
 Priority ranges are read from their handlers and the `ggml_sched_priority`
 enum in `ggml.h`: `--prio` accepts `-1..3`, while the batch and draft forms
 accept `0..3`. Single-sided nonnegative checks are generated from handlers

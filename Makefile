@@ -43,6 +43,7 @@ test-cli:
 	python3 test/random-cli-scaled.py --runner $(EMACS) --seed 104729
 	python3 test/random-cli-per-device.py --runner $(EMACS) --seed 104729
 	python3 test/random-cli-tensor-buffer.py --runner $(EMACS) --seed 104729
+	python3 test/random-cli-kv-override.py --runner $(EMACS) --seed 104729
 	python3 test/random-cli-help.py
 	python3 test/random-cli-options.py --runner $(EMACS)
 	python3 test/random-cli-bench-md.py --runner $(EMACS)
@@ -63,6 +64,7 @@ test-cli-nelisp:
 	python3 test/random-cli-scaled.py --runner $(NELISP) --seed 104729
 	python3 test/random-cli-per-device.py --runner $(NELISP) --seed 104729
 	python3 test/random-cli-tensor-buffer.py --runner $(NELISP) --seed 104729
+	python3 test/random-cli-kv-override.py --runner $(NELISP) --seed 104729
 	python3 test/random-cli-options.py --runner $(NELISP)
 	python3 test/random-cli-bench-md.py --runner $(NELISP)
 	python3 test/random-cli-bench-ranges.py --runner $(NELISP)

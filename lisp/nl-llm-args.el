@@ -88,7 +88,7 @@
    (:names ("-fitt" "--fit-target") :negated () :parameter :fit_params_target :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-fitt, --fit-target MiB0,MiB1,MiB2,..." :value-hint "MiB0 MiB1 MiB2 ..." :numeric-kind nil :validator "unsigned-list" :value-transform "fit-target" :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_FIT_TARGET" :default-text nil :value-range nil :value-min nil :value-limit 16 :value-forbidden () :allowed-values () :description "\ntarget margin per device for --fit, comma-separated list of values,\nsingle value is broadcast across all devices, default: 1024\n(env: LLAMA_ARG_FIT_TARGET)")
    (:names ("-fitc" "--fit-ctx") :negated () :parameter :fit_params_min_ctx :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "-fitc, --fit-ctx N" :value-hint "N" :numeric-kind "int" :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment "LLAMA_ARG_FIT_CTX" :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "minimum ctx size that can be set by --fit option, default: 4096\n(env: LLAMA_ARG_FIT_CTX)")
    (:names ("--check-tensors") :negated () :parameter :check_tensors :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--check-tensors" :value-hint nil :numeric-kind nil :validator nil :value-transform nil :positive-value t :takes-value nil :program "llama-cli" :environment nil :default-text "false" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "check model tensor data for invalid values (default: false)")
-   (:names ("--override-kv") :negated () :parameter :override_kv :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--override-kv KEY=TYPE:VALUE,..." :value-hint "KEY=TYPE:VALUE ..." :numeric-kind nil :validator "kv-override" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "advanced option to override model metadata by key. to specify multiple\noverrides, either use comma-separated values.\ntypes: int, float, bool, str. example: --override-kv\ntokenizer.ggml.add_bos_token=bool:false,tokenizer.ggml.add_eos_token=bool:false")
+   (:names ("--override-kv") :negated () :parameter :kv_overrides :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--override-kv KEY=TYPE:VALUE,..." :value-hint "KEY=TYPE:VALUE ..." :numeric-kind nil :validator "kv-override" :value-transform "kv-overrides" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "advanced option to override model metadata by key. to specify multiple\noverrides, either use comma-separated values.\ntypes: int, float, bool, str. example: --override-kv\ntokenizer.ggml.add_bos_token=bool:false,tokenizer.ggml.add_eos_token=bool:false")
    (:names ("--op-offload" "--no-op-offload") :negated ("--no-op-offload") :parameter :no_op_offload :parameter-keys nil :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-bench" "llama-batched-bench") :value-count 1 :syntax "--op-offload, --no-op-offload" :value-hint nil :numeric-kind nil :validator nil :value-transform nil :positive-value nil :takes-value nil :program "llama-cli" :environment nil :default-text "true" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "whether to offload host tensor operations to device (default: true)")
    (:names ("--lora") :negated () :parameter :lora_adapters :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--lora FNAME" :value-hint "FNAME" :numeric-kind nil :validator nil :value-transform "lora-list" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "path to LoRA adapter (use comma-separated values to load multiple\nadapters)")
    (:names ("--lora-scaled") :negated () :parameter :lora_adapters :parameter-keys nil :append-values t :programs ("llama-cli" "llama-completion" "llama-perplexity" "llama-imatrix" "llama-batched-bench") :value-count 1 :syntax "--lora-scaled FNAME:SCALE,..." :value-hint "FNAME:SCALE ..." :numeric-kind nil :validator "scaled-csv" :value-transform "scaled-lora" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "path to LoRA adapter with user defined scaling (format:\nFNAME:SCALE,...)\nnote: use comma-separated values")
@@ -390,6 +390,23 @@
                 (vector (substring item 0 equals)
                         (substring item (1+ equals)))))
             (split-string text "," nil)))
+   ((equal kind "kv-overrides")
+    (mapcar
+     (lambda (item)
+       (let* ((equals (string-match "=" item))
+              (key (substring item 0 equals))
+              (typed (substring item (1+ equals)))
+              (colon (string-match ":" typed))
+              (type (substring typed 0 colon))
+              (value (substring typed (1+ colon))))
+         (vector key type
+                 (cond ((equal type "int")
+                        (nl-llm-args--atol-value value))
+                       ((equal type "float")
+                        (nl-llm-args--atof-value value))
+                       ((equal type "bool") (equal value "true"))
+                       (t value)))))
+     (nl-llm-args--csv-fields text)))
    ((member kind '("tensor-split" "fit-target"))
     (let ((fields (split-string text "[,/]+" t)) values)
       (when (or (string-empty-p text) (string-match-p "\\`[,/]" text)
@@ -428,14 +445,40 @@
 (defun nl-llm-args--kv-override-valid-p (item)
   "Return whether ITEM follows b13726 string_parse_kv_override syntax."
   (let ((equals (string-match "=" item)))
-    (and equals (< equals 128)
+    (and equals (< (string-bytes (substring item 0 equals)) 128)
          (let ((value (substring item (1+ equals))))
            (and (string-match "\\`\\(int\\|float\\|bool\\|str\\):\\(.*\\)\\'"
                               value)
                 (or (not (equal (match-string 1 value) "bool"))
                     (member (match-string 2 value) '("true" "false")))
                 (or (not (equal (match-string 1 value) "str"))
-                    (<= (length (match-string 2 value)) 127)))))))
+                    (<= (string-bytes (match-string 2 value)) 127)))))))
+
+(defun nl-llm-args--atol-value (text)
+  "Return C `atol' prefix conversion of TEXT on the supported 64-bit ABI."
+  (if (not (string-match "\\`[ \t\n\r\f\v]*\\([+-]?[0-9]+\\)" text))
+      0
+    (let ((number (string-to-number (match-string 1 text))))
+      (max (- (expt 2 63)) (min (1- (expt 2 63)) number)))))
+
+(defun nl-llm-args--atof-value (text)
+  "Return C `atof' prefix conversion of TEXT."
+  (let ((case-fold-search t))
+    (if (not (string-match
+              "\\`[ \t\n\r\f\v]*\\([+-]?\\(?:inf\\(?:inity\\)?\\|nan\\(?:([^)]*)\\)?\\|0[xX]\\(?:[[:xdigit:]]+\\(?:\\.[[:xdigit:]]*\\)?\\|\\.[[:xdigit:]]+\\)\\(?:[pP][+-]?[0-9]+\\)?\\|[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\)"
+              text))
+        0.0
+      (let* ((literal (match-string 1 text))
+             (lower (downcase literal)))
+        (cond
+         ((string-match-p "\\`[+-]?nan" lower) (log -1.0))
+         ((string-match-p "\\`[+-]?inf" lower)
+          (if (string-prefix-p "-" lower) -1e999 1e999))
+         ((string-match-p "[xX]" literal)
+          (nl-llm-args--hex-float-value literal))
+         (t (let ((number (string-to-number literal)))
+              (if (and (= number 0) (string-prefix-p "-" literal))
+                  -0.0 number))))))))
 
 (defun nl-llm-args--validate-value (row value label)
   "Check string VALUE against ROW's generated allowed values."
@@ -556,7 +599,7 @@
                   "lora-list" "control-vector-list"
                   "device-list" "mmproj-device"
                   "tensor-split" "fit-target"
-                  "tensor-buffer-overrides"))
+                  "tensor-buffer-overrides" "kv-overrides"))
         (nl-llm-args--handler-values
          validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")

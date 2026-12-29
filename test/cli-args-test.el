@@ -425,7 +425,7 @@
                           (and (equal (plist-get
                                        (nl-llm-args-parse '("--device" "none"))
                                        :devices)
-                                      "none")
+                                      '(nil))
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse '("--device" "CPU"))
@@ -434,8 +434,8 @@
                                (equal (plist-get
                                        (nl-llm-args-parse
                                         '("--override-tensor" "blk.0=CPU"))
-                                       :override_tensor)
-                                      "blk.0=CPU")
+                                       :tensor_buft_overrides)
+                                      (list ["blk.0" "CPU"]))
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse
@@ -446,8 +446,9 @@
                                        (nl-llm-args-parse
                                         '("--override-kv"
                                           "key=bool:false,name=str:alpha"))
-                                       :override_kv)
-                                      "key=bool:false,name=str:alpha")
+                                       :kv_overrides)
+                                      (list ["key" "bool" nil]
+                                            ["name" "str" "alpha"]))
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse
@@ -461,8 +462,9 @@
                                  (user-error t))
                                (equal (plist-get
                                        (nl-llm-args-parse '("--fit-target" "0,1"))
-                                       :fit_target)
-                                      "0,1")
+                                      :fit_params_target)
+                                      (append (list 0 1048576)
+                                              (make-list 14 1073741824)))
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse '("--fit-target" "off"))
@@ -629,6 +631,13 @@
            "--control-vector-scaled" "x:4" "--control-vector-scaled" "y:5,z:6"))
         '(:lora_adapters (["a" 1.0] ["b" 2.0] ["c" 3.0])
           :control_vectors ([4.0 "x"] [5.0 "y"] [6.0 "z"]))))
+(nl-llm-cli-test--check
+ "KV overrides parse typed values and append in order"
+ (equal (nl-llm-args-parse
+         '("--override-kv" "a=int:-2tail,b=float:1.5x"
+           "--override-kv" "c=bool:true,d=str:text"))
+        '(:kv_overrides (["a" "int" -2] ["b" "float" 1.5]
+                         ["c" "bool" t] ["d" "str" "text"]))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=43 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=44 failures=%d\n" nl-llm-cli-test--failures))

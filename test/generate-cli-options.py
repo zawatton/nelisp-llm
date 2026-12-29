@@ -24,6 +24,7 @@ PARAMETER_OVERRIDES = {
     "--fit-target": "fit_params_target",
     "--override-tensor": "tensor_buft_overrides",
     "--spec-draft-override-tensor": "speculative_draft_tensor_buft_overrides",
+    "--override-kv": "kv_overrides",
     "--kv-offload": "no_kv_offload",
     "--no-host": "no_host",
     "--help": "help",
@@ -262,6 +263,9 @@ def reference_value_transforms():
         elif re.search(r"parse_tensor_buffer_overrides\(value,\s*params\.speculative\.draft\.tensor_buft_overrides\)", block):
             for name in names:
                 result[name] = "tensor-buffer-overrides"
+        elif re.search(r"string_parse_kv_override\(item\.c_str\(\),\s*params\.kv_overrides\)", block):
+            for name in names:
+                result[name] = "kv-overrides"
         elif "params.tensor_split[i] = std::stof(split_arg[i])" in block:
             for name in names:
                 result[name] = "tensor-split"
@@ -352,6 +356,9 @@ def reference_parameter_names():
         targets.extend(path.replace(".", "_") for path in re.findall(
             r"parse_tensor_buffer_overrides\s*\(\s*value\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
             block) if path.replace(".", "_") not in targets)
+        targets.extend(path.replace(".", "_") for path in re.findall(
+            r"string_parse_kv_override\s*\(\s*item\.c_str\(\)\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
+            block) if path.replace(".", "_") not in targets)
         if targets:
             for name in names:
                 result[name] = tuple(targets)
@@ -381,6 +388,9 @@ def reference_appending_options(parameter_names):
             block)}
         appended.update(path.replace(".", "_") for path in re.findall(
             r"parse_tensor_buffer_overrides\s*\(\s*value\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
+            block))
+        appended.update(path.replace(".", "_") for path in re.findall(
+            r"string_parse_kv_override\s*\(\s*item\.c_str\(\)\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
             block))
         cleared = {path.replace(".", "_") for path in re.findall(
             r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.clear\s*\(",
@@ -517,7 +527,7 @@ def main():
     parameter_names = reference_parameter_names()
     appending_options = reference_appending_options(parameter_names)
     appending_options.update(name for name, transform in value_transforms.items()
-                             if transform == "tensor-buffer-overrides")
+                             if transform in ("tensor-buffer-overrides", "kv-overrides"))
     value_ranges = reference_value_ranges()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
                       "llama-gguf-split", "llama-batched-bench")
@@ -855,6 +865,23 @@ def main():
                 (vector (substring item 0 equals)
                         (substring item (1+ equals)))))
             (split-string text "," nil)))
+   ((equal kind "kv-overrides")
+    (mapcar
+     (lambda (item)
+       (let* ((equals (string-match "=" item))
+              (key (substring item 0 equals))
+              (typed (substring item (1+ equals)))
+              (colon (string-match ":" typed))
+              (type (substring typed 0 colon))
+              (value (substring typed (1+ colon))))
+         (vector key type
+                 (cond ((equal type "int")
+                        (nl-llm-args--atol-value value))
+                       ((equal type "float")
+                        (nl-llm-args--atof-value value))
+                       ((equal type "bool") (equal value "true"))
+                       (t value)))))
+     (nl-llm-args--csv-fields text)))
    ((member kind '("tensor-split" "fit-target"))
     (let ((fields (split-string text "[,/]+" t)) values)
       (when (or (string-empty-p text) (string-match-p "\\`[,/]" text)
@@ -893,14 +920,40 @@ def main():
 (defun nl-llm-args--kv-override-valid-p (item)
   "Return whether ITEM follows b13726 string_parse_kv_override syntax."
   (let ((equals (string-match "=" item)))
-    (and equals (< equals 128)
+    (and equals (< (string-bytes (substring item 0 equals)) 128)
          (let ((value (substring item (1+ equals))))
            (and (string-match "\\`\\(int\\|float\\|bool\\|str\\):\\(.*\\)\\'"
                               value)
                 (or (not (equal (match-string 1 value) "bool"))
                     (member (match-string 2 value) '("true" "false")))
                 (or (not (equal (match-string 1 value) "str"))
-                    (<= (length (match-string 2 value)) 127)))))))
+                    (<= (string-bytes (match-string 2 value)) 127)))))))
+
+(defun nl-llm-args--atol-value (text)
+  "Return C `atol' prefix conversion of TEXT on the supported 64-bit ABI."
+  (if (not (string-match "\\`[ \t\n\r\f\v]*\\([+-]?[0-9]+\\)" text))
+      0
+    (let ((number (string-to-number (match-string 1 text))))
+      (max (- (expt 2 63)) (min (1- (expt 2 63)) number)))))
+
+(defun nl-llm-args--atof-value (text)
+  "Return C `atof' prefix conversion of TEXT."
+  (let ((case-fold-search t))
+    (if (not (string-match
+              "\\`[ \t\n\r\f\v]*\\([+-]?\\(?:inf\\(?:inity\\)?\\|nan\\(?:([^)]*)\\)?\\|0[xX]\\(?:[[:xdigit:]]+\\(?:\\.[[:xdigit:]]*\\)?\\|\\.[[:xdigit:]]+\\)\\(?:[pP][+-]?[0-9]+\\)?\\|[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\)"
+              text))
+        0.0
+      (let* ((literal (match-string 1 text))
+             (lower (downcase literal)))
+        (cond
+         ((string-match-p "\\`[+-]?nan" lower) (log -1.0))
+         ((string-match-p "\\`[+-]?inf" lower)
+          (if (string-prefix-p "-" lower) -1e999 1e999))
+         ((string-match-p "[xX]" literal)
+          (nl-llm-args--hex-float-value literal))
+         (t (let ((number (string-to-number literal)))
+              (if (and (= number 0) (string-prefix-p "-" literal))
+                  -0.0 number))))))))
 
 (defun nl-llm-args--validate-value (row value label)
   "Check string VALUE against ROW's generated allowed values."
@@ -1021,7 +1074,7 @@ def main():
                   "lora-list" "control-vector-list"
                   "device-list" "mmproj-device"
                   "tensor-split" "fit-target"
-                  "tensor-buffer-overrides"))
+                  "tensor-buffer-overrides" "kv-overrides"))
         (nl-llm-args--handler-values
          validated label (plist-get row :value-transform)))
        ((equal (plist-get row :value-transform) "system-prompt-file")
