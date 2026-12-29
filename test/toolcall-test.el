@@ -1943,13 +1943,19 @@
              (equal "special_function" (plist-get (car (plist-get call :tool-calls)) :name))
              (equal '(:arg1 1) (plist-get (car (plist-get call :tool-calls)) :arguments))))
       (nl-llm-toolcall-test-check "Functionary v3.2 grammar starts after recipient prefix"
-        (and (string-match-p (regexp-quote "root ::= name ") grammar)
+        (and (string-match-p (regexp-quote "root ::= ( name ") grammar)
+             (string-match-p (regexp-quote "object )+") grammar)
              (string-match-p (regexp-quote "name ::= \"special_function\"") grammar)
              (not (string-match-p ">>>" (car (split-string grammar "\n")))))))
     (let ((functionary (nl-llm-toolcall-parser ">>>all >>>${recipient}"
                                                  '(:tools ((:name "special_function")
                                                            (:name "lookup") (:name "search")
                                                            (:name "update")))))
+          (functionary-nonparallel
+           (nl-llm-toolcall-parser ">>>all >>>${recipient}"
+                                   '(:tools ((:name "special_function")
+                                             (:name "lookup") (:name "search") (:name "update"))
+                                     :parallel-tool-calls nil)))
           (count 0) (mismatches 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-functionary-v3-2.tsv")
@@ -1959,6 +1965,7 @@
                                         (line-beginning-position) (line-end-position)) "\t"))
                  (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
                  (actual (nl-llm-toolcall-parse functionary input nil))
+                 (actual-nonparallel (nl-llm-toolcall-parse functionary-nonparallel input nil))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
                  (reasoning (if (equal "-" (nth 3 fields)) ""
                               (decode-coding-string
@@ -1973,12 +1980,17 @@
                  (actual-calls
                   (mapcar (lambda (call)
                             (list (plist-get call :name) (plist-get call :arguments))) calls)))
+            (let ((nonparallel-calls
+                   (mapcar (lambda (call)
+                             (list (plist-get call :name) (plist-get call :arguments)))
+                           (plist-get actual-nonparallel :tool-calls))))
             (setq count (1+ count))
             (unless (and (equal "success" (nth 1 fields))
                          (equal content (plist-get actual :content))
                          (equal reasoning (plist-get actual :reasoning))
-                         (equal expected-calls actual-calls))
-              (setq mismatches (1+ mismatches))))
+                         (equal expected-calls actual-calls)
+                         (equal expected-calls nonparallel-calls))
+              (setq mismatches (1+ mismatches)))))
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Functionary v3.2 b13726 random fixture [16 seeds; %d cases]" count)

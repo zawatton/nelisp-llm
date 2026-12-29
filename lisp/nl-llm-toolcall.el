@@ -1871,7 +1871,9 @@ markers remain in content until their call can be parsed."
                          (cl-remove-if-not
                           (lambda (pair) (member (plist-get (car pair) :name) allowed)) pairs))
                         (t pairs)))
-            (unless (nl-llm-toolcall-parser-parallel-tool-calls parser)
+            (unless (or (nl-llm-toolcall-parser-parallel-tool-calls parser)
+                        (and (eq format 'functionary-v3-2)
+                             (or (null pairs) (= (car (cdar pairs)) 0))))
               (setq pairs (and pairs (list (car pairs)))))
             pairs))
          (calls (mapcar #'car call-spans))
@@ -2408,7 +2410,7 @@ rule."
                  ((or 'command7 'cohere2moe) (concat (funcall quote "<|START_ACTION|>")
                                     " command7-array "
                                     (funcall quote "<|END_ACTION|>")))
-                 ('functionary-v3-2 (concat "name " (funcall quote "\\n") " object"))
+                 ('functionary-v3-2 (concat "( name " (funcall quote "\\n") " object )+"))
                  ('muse (concat "muse-invoke"
                                 (if (nl-llm-toolcall-parser-parallel-tool-calls parser)
                                     (concat " (" (funcall quote "<|eom|><|start|>assistant")
