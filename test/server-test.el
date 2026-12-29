@@ -3205,7 +3205,7 @@
          (route (nl-llm-server--route
                  "POST" "/v1/chat/completions"
                  '(:messages ((:role "user" :content "hi"))
-                   :max_tokens 1 :reasoning_format "") nil)))
+                   :max_tokens 1 :reasoning_format "" :seed []) nil)))
     (should (= (car route) 500))
     (should (equal (plist-get (plist-get (cadr route) :error) :message)
                    "Unknown reasoning format: "))))
