@@ -749,10 +749,13 @@
              (funcall generate prompt parameters callback))))
          (route (nl-llm-server--route
                  "POST" "/v1/responses"
-                 '(:input ((:role "user" :content "hello"))
+                 '(:input ((:role "user" :content "hello")
+                           (:type "function_call_output" :call_id "call_1"
+                            :output "tool-result"))
                    :max_output_tokens 1 :tools ((:type "function" :name "lookup"))) nil)))
     (should (= (car route) 200))
     (should (string-match-p "hello" seen-prompt))
+    (should (string-match-p "tool-result" seen-prompt))
     (should (equal seen-tools '((:type "function" :name "lookup"))))
     (should (= seen-limit 1))))
 

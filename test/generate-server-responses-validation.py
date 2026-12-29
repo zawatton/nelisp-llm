@@ -10,7 +10,10 @@ CASES = [{}, {"input": None}, {"input": 4},
          {"input": [{"role": "user", "content":
                      [{"type": "input_text"}]}]},
          {"input": [{"type": "function_call", "name": "f",
-                     "arguments": "{}"}]}]
+                     "arguments": "{}"}]},
+         {"input": [{"type": "function_call_output", "output": "result"}]},
+         {"input": [{"type": "function_call_output", "call_id": "c",
+                     "output": 4}]}]
 records = []
 for body in CASES:
     request = urllib.request.Request(

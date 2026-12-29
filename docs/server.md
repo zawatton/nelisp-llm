@@ -48,7 +48,9 @@ errors, and the reference error for arrays with unrecognized items; valid
 response generation remains scaffolding. Recognized input messages are rendered
 through the backend, and `max_output_tokens` and `tools` reach the generation
 callback. Response item errors cover input text/image/file and output text or
-refusal shapes captured from b13726.
+refusal shapes captured from b13726. Function calls require string arguments,
+call IDs, and names; function call outputs require string call IDs plus string
+or array output values.
 GET requests to all documented POST-only routes now return the captured
 reference 404 body, including detokenize, templates, messages, responses,
 infill, embeddings, rerank, and slot actions.

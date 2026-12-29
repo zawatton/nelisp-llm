@@ -279,7 +279,7 @@ This exercises the save file protocol without pretending to contain KV data."
           (let ((part-type (plist-get part :type)))
             (cond
              ((and (equal part-type "input_text")
-                   (not (stringp (plist-get part :text))))
+                   (not (plist-member part :text)))
               (throw 'invalid "'Input text' requires 'text'"))
              ((and (equal part-type "input_image")
                    (not (plist-member part :image_url)))
@@ -305,7 +305,28 @@ This exercises the save file protocol without pretending to contain KV data."
            (cl-every #'stringp (list (plist-get item :arguments)
                                     (plist-get item :call_id)
                                     (plist-get item :name)))) nil)
+     ((and (equal type "function_call_output")
+           (stringp (plist-get item :call_id))
+           (or (stringp (plist-get item :output))
+               (and (listp (plist-get item :output))
+                    (not (nl-llm-server--json-object-p
+                          (plist-get item :output)))))) nil)
      (t "Cannot determine type of 'item'"))))
+
+(defun nl-llm-server--responses-messages (input)
+  "Convert Responses INPUT items into backend render messages."
+  (if (stringp input)
+      (list (list :role "user" :content input))
+    (let (messages)
+      (dolist (item input)
+        (when (or (plist-member item :content)
+                  (equal (plist-get item :type) "function_call_output"))
+          (push (if (equal (plist-get item :type) "function_call_output")
+                    (list :role "tool" :content (plist-get item :output))
+                  (list :role (or (plist-get item :role) "user")
+                        :content (plist-get item :content)))
+                messages)))
+      (nreverse messages))))
 
 (defun nl-llm-server--query-value (query name)
   "Return parameter NAME from QUERY, or nil when it is absent."
@@ -763,12 +784,7 @@ This exercises the save file protocol without pretending to contain KV data."
         (list 200 (nl-llm-server--completion body path) nil)))
      ((equal path "/v1/responses")
       (let* ((input (plist-get body :input))
-             (messages (if (stringp input)
-                           (list (list :role "user" :content input))
-                         (cl-loop for item in input
-                                  when (plist-member item :content)
-                                  collect (list :role (or (plist-get item :role) "user")
-                                                :content (plist-get item :content)))))
+             (messages (nl-llm-server--responses-messages input))
              (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
              (params (copy-sequence body))
              (_ (setq params (plist-put params :prompt prompt)))
