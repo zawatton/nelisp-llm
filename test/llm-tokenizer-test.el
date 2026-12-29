@@ -172,6 +172,7 @@
 
 (let ((cases (append (llm-tok--fixture "test/fixtures/llm-tokenizer-models.eld")
                      (llm-tok--fixture "test/fixtures/llm-tokenizer-extra-models.eld")
+                     (llm-tok--fixture "test/fixtures/llm-tokenizer-random-models.eld")
                      (llm-tok--fixture "test/fixtures/llm-tokenizer-plamo.eld")
                      (llm-tok--fixture "test/fixtures/llm-tokenizer-rwkv.eld")))
       (last-model nil) (v nil) (bad 0) (shown (make-hash-table :test 'equal)))
