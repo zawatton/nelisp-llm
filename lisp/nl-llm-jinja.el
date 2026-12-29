@@ -456,7 +456,17 @@
            (string (nl-llm-jinja--string value))
            (count (if (numberp (nth 2 arguments)) (nth 2 arguments) 0))
            (position 0) (replacements 0) (parts nil))
-       (if (string-empty-p old) string
+       (if (string-empty-p old)
+           (progn
+             (while (< position (length string))
+               (when (or (<= count 0) (< replacements count))
+                 (push new parts)
+                 (setq replacements (1+ replacements)))
+               (push (substring string position (1+ position)) parts)
+               (setq position (1+ position)))
+             (when (or (<= count 0) (< replacements count))
+               (push new parts))
+             (apply #'concat (nreverse parts)))
          (progn
            (while (and (or (<= count 0) (< replacements count))
                        (string-match (regexp-quote old) string position))
