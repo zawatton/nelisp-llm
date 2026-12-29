@@ -159,6 +159,32 @@
                                         "file does not exist or cannot be opened: '/tmp/no-such-nl-llm-file'")))
     (delete-file path)))
 
+(let* ((backend (nl-llm-cli-front--backend))
+       (directory (file-name-as-directory (make-temp-file "nl-llm-cli-glob-" t)))
+       (session (nl-llm-cli-session-new backend))
+       messages)
+  (unwind-protect
+      (let ((default-directory directory))
+        (let ((coding-system-for-write 'utf-8-unix))
+          (write-region "glob text" nil (expand-file-name "match.txt" directory)
+                        nil 'silent)
+          (write-region "skip" nil (expand-file-name "other.el" directory)
+                        nil 'silent))
+        (nl-llm-cli--command session "/glob *.txt" (lambda (_text) nil))
+        (nl-llm-cli-session-turn session "question")
+        (setq messages (nl-llm-cli-session-messages session))
+        (nl-llm-cli-front--check "glob stages only matching text files"
+                                 (and (string-match-p "match.txt" (plist-get
+                                                                    (cadr messages)
+                                                                    :content))
+                                      (string-match-p "glob text" (plist-get
+                                                                   (cadr messages)
+                                                                   :content))
+                                      (not (string-match-p "other.el" (plist-get
+                                                                       (cadr messages)
+                                                                       :content))))))
+    (delete-directory directory t)))
+
 (let* ((backend (nl-llm-cli-front--logit-backend))
        (ppl (nl-llm-cli-perplexity backend '(0 1)))
        (choice (nl-llm-cli-multiple-choice backend "p" '("a" "b") 0))
@@ -311,4 +337,4 @@
                                 (numberp (plist-get result :tokens-per-second)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=29 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=30 failures=%d\n" nl-llm-cli-front--failures))

@@ -55,6 +55,57 @@ BACKEND is a plist with :render (messages to prompt), :tokenize, :generate
         (concat "\e[32m" text "\e[0m")
       text)))
 
+(defun nl-llm-cli--stage-text-file (session path)
+  "Stage PATH's text and reference header in SESSION; return non-nil on success."
+  (condition-case nil
+      (let ((block (concat "--- File: " path " ---\n"
+                           (nl-llm-cli--read-file path))))
+        (setf (nl-llm-cli-session-pending-text session)
+              (concat (or (nl-llm-cli-session-pending-text session) "") block))
+        t)
+    (file-error nil)))
+
+(defun nl-llm-cli--walk-files (directory)
+  "Return regular files below DIRECTORY without launching a process."
+  (let (files)
+    (dolist (path (directory-files directory t nil t))
+      (let ((name (file-name-nondirectory path)))
+        (unless (member name '("." ".."))
+          (cond ((and (file-directory-p path) (not (file-symlink-p path)))
+                 (setq files (nconc files (nl-llm-cli--walk-files path))))
+                ((file-regular-p path) (push path files))))))
+    (nreverse files)))
+
+(defun nl-llm-cli--glob-regexp (pattern)
+  "Convert the reference's basic shell glob PATTERN to an Emacs regexp."
+  (let ((index 0) (length (length pattern)) (regexp "\\`"))
+    (while (< index length)
+      (let ((char (aref pattern index)))
+        (cond
+         ((eq char ?*)
+          (if (and (< (1+ index) length) (eq (aref pattern (1+ index)) ?*))
+              (setq regexp (concat regexp ".*") index (+ index 2))
+            (setq regexp (concat regexp "[^/]*") index (1+ index))))
+         ((eq char ??)
+          (setq regexp (concat regexp "[^/]") index (1+ index)))
+         ((eq char ?\[)
+          (let ((end (string-match "]" pattern (1+ index))))
+            (if end
+                (let ((body (substring pattern (1+ index) end)))
+                  (when (string-prefix-p "!" body)
+                    (setq body (concat "^" (substring body 1))))
+                  (setq regexp (concat regexp "[" body "]")
+                        index (1+ end)))
+              (setq regexp (concat regexp "\\[") index (1+ index)))))
+         (t
+          (setq regexp
+                (concat regexp
+                        (if (memq char '(?. ?+ ?^ ?$ ?\\ ?{ ?} ?| ?\())
+                            (concat "\\" (char-to-string char))
+                          (char-to-string char)))
+                index (1+ index))))))
+    (concat regexp "\\'")))
+
 (defun nl-llm-cli-session-turn (session user-text &optional callback)
   "Generate one turn for USER-TEXT in SESSION and return display text.
 
@@ -128,14 +179,26 @@ READER defaults to `read-string' and is injectable for tests."
         (funcall writer "No previous user turn to regenerate.") t)))
    ((string-prefix-p "/read " input)
     (let ((path (string-trim (substring input 6))))
-      (condition-case nil
-          (let ((block (concat "--- File: " path " ---\n"
-                               (nl-llm-cli--read-file path))))
-            (setf (nl-llm-cli-session-pending-text session)
-                  (concat (or (nl-llm-cli-session-pending-text session) "") block))
-            (funcall writer (format "Loaded text from '%s'" path)))
-        (file-error
-         (funcall writer (format "file does not exist or cannot be opened: '%s'" path))))
+      (if (nl-llm-cli--stage-text-file session path)
+          (funcall writer (format "Loaded text from '%s'" path))
+        (funcall writer (format "file does not exist or cannot be opened: '%s'" path))))
+    t)
+   ((string-prefix-p "/glob " input)
+    (let* ((pattern (string-trim (substring input 6)))
+           (regexp (nl-llm-cli--glob-regexp pattern))
+           (count 0))
+      (catch 'limit
+        (dolist (path (nl-llm-cli--walk-files default-directory))
+          (let ((relative (file-relative-name path default-directory)))
+            (when (string-match-p regexp relative)
+              (if (nl-llm-cli--stage-text-file session path)
+                  (funcall writer (format "Loaded text from '%s'" path))
+                (funcall writer
+                         (format "file does not exist or cannot be opened: '%s'" path)))
+              (setq count (1+ count))
+              (when (>= count 100)
+                (funcall writer "Maximum number of globbed files allowed (100) reached.")
+                (throw 'limit t))))))
     t))
    ((equal input "/help")
     (funcall writer "Commands: /help, /clear, /regen, /exit") t)
