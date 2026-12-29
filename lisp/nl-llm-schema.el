@@ -340,6 +340,19 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
            (eq (nl-llm-schema--get schema "additionalProperties") :false)
            (null (nl-llm-schema--get schema "properties")))
       (nl-llm-schema--add-rule rules name "\"{\" space \"}\""))
+     ((and (equal type "object") (null (nl-llm-schema--get schema "properties")))
+      (let ((additional (nl-llm-schema--get schema "additionalProperties")))
+        (if (and (listp additional) (consp (car-safe additional)))
+            (progn
+              (nl-llm-schema--visit additional "additional-value" rules)
+              (nl-llm-schema--add-primitive rules "string")
+              (nl-llm-schema--add-rule
+               rules "additional-kv" "string \":\" space additional-value")
+              (nl-llm-schema--add-rule
+               rules name
+               "\"{\" space  (additional-kv ( \",\" space additional-kv )* )? space \"}\""))
+          (nl-llm-schema--add-primitive rules "object")
+          (nl-llm-schema--add-rule rules name "object"))))
      ((or (equal type "object") (nl-llm-schema--get schema "properties"))
       (let* ((properties (nl-llm-schema--get schema "properties"))
              (required (nl-llm-schema--get schema "required"))
