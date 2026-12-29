@@ -965,6 +965,20 @@ attention and FFN-down rules."
     (if (= expert-count 8) 'q5_K 'iq3_s))
    (t 'iq3_xxs)))
 
+(defun nl-llm-quantize-iq3-xxs-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 IQ3_XXS using CONTEXT.
+CONTEXT may contain :layer-index, :layer-count, :gqa-count, :expert-count,
+:has-imatrix, and :falcon for the category-specific mix rules."
+  (let ((layer (or (plist-get context :layer-index) 0))
+        (count (or (plist-get context :layer-count) 0))
+        (gqa (or (plist-get context :gqa-count) 0))
+        (experts (or (plist-get context :expert-count) 1))
+        (has-imatrix (plist-get context :has-imatrix))
+        (falcon (plist-get context :falcon)))
+    (lambda (_default _tensor-name category)
+      (nl-llm-quantize-iq3-xxs-adjustment
+       category layer count gqa experts has-imatrix falcon))))
+
 (defun nl-llm-quantize-iq3-s-m-adjustment
     (ftype category gqa-count expert-count &optional falcon model-70b)
   "Return b13726 IQ3_S or IQ3_M adjustment for CATEGORY.
