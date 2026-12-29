@@ -193,7 +193,10 @@ llama-perplexity's model-backed integration, llama-bench's full
 parameter matrix and exact formatter schemas, and
 batched-bench's concurrent sequence execution. Current benchmark generation
 calls :generate serially; there is no batch function in the specified backend
-object.
+object. The strided perplexity helper guards `stride >= context-size`: the
+b13726 loop starts at `context-size - stride - 1`, so this input reaches a
+negative index and then forms an out-of-range logits pointer in C++. Its
+behavior is undefined in the reference and has no stable result to reproduce.
 
 `tools/llm.el` exposes a small HTTP client for an OpenAI-compatible chat
 completion endpoint. It accepts a root, `/v1`, or complete endpoint URL, optional
