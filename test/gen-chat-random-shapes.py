@@ -80,6 +80,11 @@ def make_cases(seed):
                           "count": rng.choice([-2, -1, 0, 1, 2, 5]),
                           "delimiter": rng.choice(["a", "_", " ", "-", "é"]),
                           "maxsplit": rng.choice([-2, -1, 0, 1, 2, 5]),
+                          "slice_value": rng.choice(["", "Alpha", "a_b",
+                                                     "  spaced  ", "x-y"]),
+                          "start": rng.choice([-8, -3, -1, 0, 1, 3, 8]),
+                          "stop": rng.choice([-8, -3, -1, 0, 1, 3, 8]),
+                          "step": rng.choice([-3, -2, -1, 1, 2, 3]),
                           "first": rng.choice(NAMES)})
         else:
             cases.append({"kind": kind})

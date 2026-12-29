@@ -1439,6 +1439,30 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
          (if (and (integerp indent) (>= indent 0))
              (nl-llm-jinja--json-indent json indent)
            json))))
+    ("slice"
+     (let ((positional
+            (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
+       (unless (or (stringp value) (vectorp value)
+                   (and (consp value) (not (consp (car value)))))
+         (signal 'error
+                 (list (format "Unknown (built-in) filter 'slice' for type %s"
+                               (nl-llm-jinja--value-type-name value)))))
+       (when (null positional)
+         (signal 'error
+                 (list "Function 'slice' expected between 2 and 999 arguments, got 1")))
+       (unless (<= (length positional) 3)
+         (signal 'error
+                 (list (format "Function 'slice' expected between 1 and 4 arguments, got %d"
+                               (1+ (length positional))))))
+       (dolist (argument positional)
+         (unless (integerp argument)
+           (nl-llm-jinja--typed-argument-error
+            "St10shared_ptrIN5jinja11value_int_tEE" argument "slice")))
+       (unless (= (length positional) 3)
+         (error "Undefined is not an int value"))
+       (nl-llm-jinja--eval
+        (list 'slice (list 'literal value)
+              (mapcar (lambda (item) (list 'literal item)) positional)) nil)))
     ((or "isalnum" "startswith" "endswith" "split" "rsplit"
          "lstrip" "rstrip" "format")
      (if (stringp value)

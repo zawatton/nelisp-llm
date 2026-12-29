@@ -86,7 +86,10 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "string-unique" "string-select" "string-reject"
                 "string-selectattr" "string-rejectattr" "string-sum"
                 "string-items" "string-keys" "string-values" "string-list"
-                "string-map" "string-dictsort" "safe-array"))
+                "string-map" "string-dictsort" "safe-array"
+                "string-slice-empty" "string-slice-one"
+                "string-slice-two" "string-slice-type"
+                "string-slice-many" "bool-slice"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

@@ -121,6 +121,9 @@ CASES = [
     ("none string and safe filters",
      "{{ none }}|{{ none|string }}|{{ none|safe }}", {}),
     ("array string filter", "{{ [1, 'x']|string }}", {}),
+    ("string slice filter arities",
+     "{{ 'abcdef'|slice(1, 4, 2) }}|"
+     "{{ 'abcdef'|slice(1, 6, 2) }}", {}),
 ]
 
 
