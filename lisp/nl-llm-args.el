@@ -1467,7 +1467,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
               (setq result (plist-put result key threads)))))))
     result))
 
-(defun nl-llm-args--final-checks (result)
+(defun nl-llm-args--final-checks (result &optional program)
   "Apply post-parse checks from common_params_parse_ex to RESULT."
   (when (and (plist-get result :prompt_cache_all)
              (or (plist-get result :interactive)
@@ -1483,6 +1483,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         (user-error "error: invalid HF repo format, expected <user>/<model>[:quant]\n"))))
   (let ((template (plist-get result :chat_template)))
     (when (and template (not (string-empty-p template))
+               (not (and (equal program "llama-cli") (plist-get result :help)))
                (not (plist-get result :use_jinja))
                (not (member template nl-llm-args--builtin-chat-templates)))
       (user-error "error: the supplied chat template is not supported: %s\n\nnote: llama.cpp was started without --jinja, we only support commonly used templates" template)))
@@ -1571,7 +1572,7 @@ Value options are converted when their reference hint is numeric.
                                            (if (member name (plist-get row :negated))
                                                (not (plist-get row :positive-value))
                                              (plist-get row :positive-value))))))))))
-    (nl-llm-args--final-checks (nl-llm-args--resolve-thread-counts result))))
+    (nl-llm-args--final-checks (nl-llm-args--resolve-thread-counts result) program)))
 
 (provide 'nl-llm-args)
 ;;; nl-llm-args.el ends here

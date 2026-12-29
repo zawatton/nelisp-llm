@@ -161,7 +161,7 @@ The current cross-tool sample has these named acceptance differences:
 
 | Tool | Cases | Mismatches | Failing spellings |
 |---|---:|---:|---|
-| `llama-cli` | 1,000 | 0 | — |
+| `llama-cli` | 10,000 | 0 | — |
 | `llama-completion` | 10,000 | 0 | — |
 | `llama-perplexity` | 20,000 | 0 | — |
 | `llama-imatrix` | 20,000 | 0 | — |
@@ -191,7 +191,8 @@ without `--jinja` while reporting the reference diagnostic for unknown names.
 Ten seeds of 1,000 completion argv cases each matched acceptance on Emacs and
 NeLisp (20,000 cases, zero differences); this includes the previously missed
 invalid `0x` and `a=b` template values. The same test covers the `--jinja`
-bypass. The 60-plus hand-case inventory below remains the option-name/help
+bypass. With `--help` present, `llama-cli` returns before this post-parse
+template check, while `llama-completion` performs it. The 60-plus hand-case inventory below remains the option-name/help
 presence comparison; it is not a substitute for a resulting-parameter oracle.
 
 `llama-imatrix` help includes an indented command example. The help scanner now
@@ -201,6 +202,11 @@ temporary reference directory before running Lisp, so output files from one
 reference case cannot change a later file check. With those fixes, ten seeds of
 1,000 cases each matched `llama-perplexity` and `llama-imatrix` acceptance on
 Emacs and NeLisp (40,000 cases total, zero differences).
+
+The randomized harness now gives the same `--help` argument to the reference
+and Lisp parser (except for `--docker-repo`, whose supplied value can trigger a
+download and is intentionally omitted). Ten seeds of 1,000 `llama-cli` cases
+matched acceptance on Emacs and NeLisp (20,000 cases, zero differences).
 
 `test/generate-cli-options.py` now reads `tools/gguf-split/gguf-split.cpp`'s
 `split_params_parse_ex` branches to generate local option arities. It also

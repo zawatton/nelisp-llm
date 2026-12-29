@@ -271,21 +271,22 @@ def main():
         ref = subprocess.run([str(reference), *argv] + ([] if skip_help else ["--help"]),
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              check=False, cwd=reference_cwd)
-        cases.append((argv, ref.returncode == 0))
+        cases.append((argv, ref.returncode == 0, not skip_help))
 
     entries = " ".join(
-        "(" + "(" + " ".join(elisp_string(arg) for arg in argv) + ") . "
-        + ("t" if accepted else "nil") + ")"
-        for argv, accepted in cases)
+        "(" + "(" + " ".join(elisp_string(arg) for arg in argv) + ") "
+        + ("t" if accepted else "nil") + " "
+        + ("t" if with_help else "nil") + ")"
+        for argv, accepted, with_help in cases)
     expression = (
         "(let ((cases '(" + entries + ")) (failures 0) (started (float-time))) "
         "(dolist (case cases) "
         "(let ((accepted (condition-case nil "
-        "(progn (nl-llm-args-parse (car case) " + elisp_string(args.program) + ") t) (error nil)))) "
-        "(unless (eq accepted (cdr case)) "
+        "(progn (nl-llm-args-parse (if (nth 2 case) (append (car case) '(\"--help\")) (car case)) " + elisp_string(args.program) + ") t) (error nil)))) "
+        "(unless (eq accepted (nth 1 case)) "
         "(setq failures (1+ failures)) "
         "(princ (format \"mismatch argv=%S expected=%S actual=%S\\n\" "
-        "(car case) (cdr case) accepted))))) "
+        "(car case) (nth 1 case) accepted))))) "
         "(princ (format \"random_option_cases=%d seed=%d failures=%d parse_ms=%.3f\\n\" "
         f"(length cases) {args.seed} failures (* 1000 (- (float-time) started)))) "
         "(when (> failures 0) (kill-emacs 1)))"
