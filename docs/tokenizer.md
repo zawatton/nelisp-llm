@@ -74,10 +74,10 @@ callbacks, the llama3 no-contractions
 callback, Falcon and default BPE chunk rules, UGM score segmentation, and
 PLaMo2/PLaMo3 score segmentation are implemented.
 
-On this cloud environment, encoding 100 KB of repeated ASCII text with the
-GPT-2 vocabulary took 1.03 seconds in GNU Emacs 31.1 and 1.45 seconds in
-NeLisp in the tokenizer test run. These are single-run measurements, not a
-benchmark distribution. Vocabularies beyond the 19 shipped GGUF files and
+On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
+the GPT-2 vocabulary took 5.92 seconds in GNU Emacs 31.1 and 6.77 seconds in
+NeLisp. These are single-run measurements and exceed the target of a few
+seconds; performance remains open. Vocabularies beyond the 19 shipped GGUF files and
 pretokenizer types without a corresponding reference vocab fixture still need
 additional parity probes.
 
