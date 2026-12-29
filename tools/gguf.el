@@ -155,7 +155,7 @@
                       (cdr command-line-args-left) command-line-args-left)))
         (operation nil) (max-tensors 128) (max-bytes nil)
         (max-tensors-set nil) (no-first nil) (dry-run nil)
-        (delete-splits nil) (positional nil))
+        (delete-splits nil) (report nil) (positional nil))
     (while (and args (string-prefix-p "--" (car args)))
       (let ((option (replace-regexp-in-string "_" "-" (pop args))))
         (cond
@@ -173,6 +173,8 @@
           (setq operation 'merge))
          ((equal option "--dry-run") (setq dry-run t))
          ((equal option "--delete-splits") (setq delete-splits t))
+         ((equal option "--data-offset") (setq report 'data-offset))
+         ((equal option "--data-alignment") (setq report 'data-alignment))
          ((equal option "--no-tensor-first-split") (setq no-first t))
          ((equal option "--split-max-tensors")
           (unless args (error "gguf-split: missing value for --split-max-tensors"))
@@ -189,13 +191,21 @@
           (setq max-bytes (nl-llm-gguf-cli--size (pop args))))
          (t (error "gguf-split: unknown argument %s" option)))))
     (setq positional args)
-    (unless (= (length positional) 2) (error "gguf-split: expected input and output paths"))
-    (if (eq operation 'merge)
+    (if report
+        (progn
+          (unless (= (length positional) 1)
+            (error "gguf-dump: expected one input path"))
+          (let ((gguf (nl-llm-gguf-open (car positional))))
+            (princ (format "%d\n" (if (eq report 'data-offset)
+                                         (nl-llm-gguf-data-at gguf)
+                                       (nl-llm-gguf-alignment gguf))))))
+      (unless (= (length positional) 2) (error "gguf-split: expected input and output paths"))
+      (if (eq operation 'merge)
         (progn (nl-llm-gguf-cli-merge (car positional) (cadr positional) dry-run delete-splits) nil)
       (when (= max-tensors 0) (error "gguf-split: max tensor count must not be zero"))
       (nl-llm-gguf-cli-split (car positional) (cadr positional)
                              max-tensors max-bytes no-first dry-run)
-      nil))))
+      nil)))))
 
 (provide 'nl-llm-gguf-cli)
 
@@ -204,6 +214,7 @@
                    '("--merge" "--split" "--split-max-tensors"
                      "--split_max_tensors" "--split-max-size" "--split_max_size"
                      "--no-tensor-first-split" "--delete-splits"
+                     "--data-offset" "--data-alignment"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 

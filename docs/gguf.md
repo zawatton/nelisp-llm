@@ -508,3 +508,8 @@ bool, and UTF-8 string fixture. Tensor payloads are supplied as unibyte strings.
 The new constructor does not yet encode floating-point metadata or infer tensor
 payload sizes from GGML types; these cases remain open and must be added before
 claiming general writer parity.
+
+The `tools/gguf.el` CLI now supports `--data-offset` and `--data-alignment`
+from the b13726 `gguf_dump.py` options. The 160-byte tensor fixture reports
+offset 160 and alignment 32, matching the reference in Emacs and NeLisp.
+Other dump formats and hash output remain unimplemented.
