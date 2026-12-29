@@ -174,7 +174,15 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
               (unless (and (>= number min-value) (<= number max-value))
                 (error "gguf-set-metadata: integer out of range for type %d" type))
               number))
-           (t (error "gguf-set-metadata: floating-point and array fields unsupported"))))
+           ((memq type '(6 12))
+            (let ((lower (downcase value)))
+              (cond ((member lower '("inf" "+inf" "infinity" "+infinity")) 1.0e+INF)
+                    ((member lower '("-inf" "-infinity")) -1.0e+INF)
+                    ((string-prefix-p "nan" lower) 0.0e+NaN)
+                    ((string-match-p "\\`[+-]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?\\'" value)
+                     (string-to-number value))
+                    (t (error "gguf-set-metadata: invalid float %s" value)))))
+           (t (error "gguf-set-metadata: array fields unsupported"))))
     (unless dry-run
       (unless force
         (unless (yes-or-no-p (format "Change %s from %S to %S? " key current new-value))

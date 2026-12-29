@@ -503,11 +503,10 @@ The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emac
 
 The writer now also creates new metadata-only or tensor-bearing files from typed
 records through `nl-llm-gguf-write-new`. Emacs and NeLisp output matches the
-b13726 Python writer byte for byte for an architecture string, unsigned 16-bit,
-bool, and UTF-8 string fixture. Tensor payloads are supplied as unibyte strings.
-The new constructor does not yet encode floating-point metadata or infer tensor
-payload sizes from GGML types; these cases remain open and must be added before
-claiming general writer parity.
+b13726 Python writer byte for byte for architecture/string, integer, bool,
+finite float32/float64, subnormal, infinity, and NaN metadata values. Tensor
+payloads are supplied as unibyte strings. The constructor does not infer tensor
+payload sizes from GGML types.
 
 The `tools/gguf.el` CLI now supports `--data-offset` and `--data-alignment`
 from the b13726 `gguf_dump.py` options. The 160-byte tensor fixture reports
@@ -525,10 +524,9 @@ memory limitation.
 
 `gguf_set_metadata.py` scalar updates are exposed as `nl-llm-gguf-cli-set-metadata`
 and through `--set-metadata FILE KEY VALUE`, with `--force` and `--dry-run`.
-Integer and bool fields are supported, including reference-compatible bounds
-checks; Emacs and NeLisp output files match b13726 byte for byte on four typed
-fields. Float and array edits are intentionally rejected pending float encoding
-and array mutation support. A changed file is rebuilt through the clone writer,
+Integer, bool, float32, and float64 fields are supported, including
+reference-compatible integer bounds and float parsing; Emacs and NeLisp output
+files match b13726 byte for byte on six typed fields. Array edits remain unsupported. A changed file is rebuilt through the clone writer,
 so tensor payload bytes are copied in bounded chunks while metadata is updated.
 
 `nl-llm-gguf-cli-new-metadata` and `--new-metadata INPUT OUTPUT` now copy a GGUF

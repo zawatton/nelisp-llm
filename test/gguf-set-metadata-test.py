@@ -7,7 +7,7 @@ import subprocess
 source = "test/fixtures/gguf-metadata.gguf"
 reference_script = "/tmp/llama-ref/src/gguf-py/gguf/scripts/gguf_set_metadata.py"
 cases = [("test.u8", "17"), ("test.i16", "-17"), ("test.i32", "42"),
-         ("test.bool", "false")]
+         ("test.bool", "false"), ("test.f32", "3.5"), ("test.f64", "-4.25")]
 for index, (key, value) in enumerate(cases):
     ref = f"/tmp/setmeta-ref-{index}.gguf"
     out = f"/tmp/setmeta-out-{index}.gguf"
@@ -27,4 +27,4 @@ for index, (key, value) in enumerate(cases):
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL, cwd=os.getcwd())
         if open(ref, "rb").read() != open(out, "rb").read():
             raise SystemExit(f"{runtime} changed bytes differ for {key}={value}")
-print("integer and bool metadata updates match b13726 bytes")
+print("scalar metadata updates match b13726 bytes")

@@ -24,6 +24,59 @@
   (let ((bytes (encode-coding-string value 'utf-8 t)))
     (concat (nl-llm-gguf-write--uint (length bytes) 8) bytes)))
 
+(defun nl-llm-gguf-write--round-shift (integer shift)
+  "Round positive INTEGER divided by 2**SHIFT to nearest, ties to even."
+  (if (<= shift 0)
+      (ash integer (- shift))
+    (let* ((quotient (ash integer (- shift)))
+           (remainder (- integer (ash quotient shift)))
+           (half (ash 1 (1- shift))))
+      (if (or (> remainder half)
+              (and (= remainder half) (= (logand quotient 1) 1)))
+          (1+ quotient) quotient))))
+
+(defun nl-llm-gguf-write--float-bits (value bits)
+  "Return IEEE-754 encoding of VALUE at 32 or 64 BITS."
+  (let* ((fraction-bits (if (= bits 32) 23 52))
+         (exponent-bits (if (= bits 32) 8 11))
+         (bias (if (= bits 32) 127 1023))
+         (minimum-exponent (- 1 bias))
+         (maximum-exponent bias)
+         (sign (if (< value 0) 1 0))
+         (absolute (abs (float value)))
+         (exponent-max (1- (ash 1 exponent-bits))))
+    (cond
+     ((isnan absolute)
+      (logior (ash sign (1- bits)) (ash exponent-max fraction-bits)
+              (ash 1 (1- fraction-bits))))
+     ((= absolute 1.0e+INF)
+      (logior (ash sign (1- bits)) (ash exponent-max fraction-bits)))
+     ((zerop absolute) (ash sign (1- bits)))
+     (t
+      (let* ((decomposed (frexp absolute))
+             (mantissa (car decomposed))
+             (binary-exponent (cdr decomposed))
+             (actual-exponent (1- binary-exponent))
+             (significand nil) (encoded-exponent nil) (fraction nil))
+        (if (>= actual-exponent minimum-exponent)
+            (progn
+              (setq significand
+                    (round (* mantissa (ash 1 (1+ fraction-bits)))))
+              (when (>= significand (ash 1 (1+ fraction-bits)))
+                (setq significand (ash significand -1)
+                      actual-exponent (1+ actual-exponent)))
+              (setq encoded-exponent (+ actual-exponent bias)
+                    fraction (- significand (ash 1 fraction-bits)))
+              (when (> actual-exponent maximum-exponent)
+                (setq encoded-exponent exponent-max fraction 0)))
+          (setq fraction
+                (round (* mantissa
+                          (expt 2 (+ binary-exponent fraction-bits bias -1))))
+                encoded-exponent 0)
+          (when (>= fraction (ash 1 fraction-bits))
+            (setq encoded-exponent 1 fraction 0)))
+        (logior (ash sign (1- bits)) (ash encoded-exponent fraction-bits) fraction))))))
+
 (defun nl-llm-gguf-write--value (type value)
   "Encode metadata VALUE of GGUF TYPE (numeric GGUFValueType)."
   (if (= type 8)
@@ -34,7 +87,11 @@
             (concat (nl-llm-gguf-write--uint subtype 4)
                     (nl-llm-gguf-write--uint (length items) 8)
                     (mapconcat (lambda (item) (nl-llm-gguf-write--value subtype item)) items "")))
-        (nl-llm-gguf-write--uint (if (= type 7) (if value 1 0) value) width)))))
+        (nl-llm-gguf-write--uint
+         (cond ((= type 6) (nl-llm-gguf-write--float-bits value 32))
+               ((= type 12) (nl-llm-gguf-write--float-bits value 64))
+               ((= type 7) (if value 1 0))
+               (t value)) width)))))
 
 (defun nl-llm-gguf-write-field (key type value)
   "Encode metadata KEY, TYPE and VALUE as one GGUF record.
