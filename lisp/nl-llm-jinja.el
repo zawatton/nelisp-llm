@@ -1322,7 +1322,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            (t nl-llm-jinja--missing)))
     ("wordcount"
      (if (eq value nl-llm-jinja--missing) 0
-       (error "Unknown Jinja filter: wordcount")))
+       (signal 'error
+               (list "Unknown (built-in) filter 'wordcount' for type String"))))
     ((or "string" "safe") (nl-llm-jinja--string value))
     ((or "list" "keys")
      (cond ((hash-table-p value) (vconcat (nl-llm-jinja--hash-keys value)))
