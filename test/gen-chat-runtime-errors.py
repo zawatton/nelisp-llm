@@ -85,6 +85,7 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("indent-none", "Unknown (built-in) filter 'indent' for type None"),
                       ("indent-number", "Unknown (built-in) filter 'indent' for type Integer"),
                       ("indent-undefined", "Unknown (built-in) filter 'indent' for type Undefined (hint: 'absent')"),
+                      ("indent-negative-width", "basic_string::_M_replace_aux"),
                       ("first-none", "Unknown (built-in) filter 'first' for type None"),
                       ("last-number", "Unknown (built-in) filter 'last' for type Integer"),
                       ("length-none", "Unknown (built-in) filter 'length' for type None"),
@@ -139,7 +140,10 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
     if not match:
         match = re.search(r"Exception during execution: (.+)$", diagnostic,
                           re.MULTILINE)
-    if result.returncode == 0 or not match or match.group(1) != message:
+    expected_abort = name == "indent-negative-width"
+    if (result.returncode == 0
+            or (expected_abort and result.returncode != -6)
+            or not match or match.group(1) != message):
         raise SystemExit(f"reference did not report the expected {name} error")
     (ROOT / f"fixtures/chat-test-{name}-error.expected").write_text(
         match.group(1) + "\n", encoding="utf-8")

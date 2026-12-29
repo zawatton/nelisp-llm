@@ -1878,7 +1878,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                         (nl-llm-jinja--truthy-p first-arg)))
             (blank (and blank-arg
                         (nl-llm-jinja--truthy-p blank-arg)))
-            (indent (cond ((integerp width) (make-string (max 0 width) ?\s))
+            (indent (cond ((and (integerp width) (< width 0))
+                           (signal 'error (list "basic_string::_M_replace_aux")))
+                          ((integerp width) (make-string width ?\s))
                           ((stringp width) width)
                           (t "    ")))
             (lines (split-string value "\n" nil))
