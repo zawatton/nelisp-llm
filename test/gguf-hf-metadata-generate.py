@@ -224,6 +224,20 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-experts.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+for family, field, score_func in (("llama-experts-softmax", "router_score_func", "softmax"),
+                                 ("llama-experts-sqrtsoftplus", "score_func", "sqrtsoftplus")):
+    case = ROOT / family
+    case.mkdir(exist_ok=True)
+    for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+        (case / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+    case_config = json.loads((ROOT / "llama" / "config.json").read_text())
+    case_config.update({"num_experts": 4, "num_experts_per_tok": 2, field: score_func})
+    (case / "config.json").write_text(json.dumps(case_config))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                    str(case), "--vocab-only", "--model-name", "Test",
+                    "--outfile", str(ROOT / (family + ".reference.gguf"))], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 llama_no_rope = ROOT / "llama-no-rope"
 llama_no_rope.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
@@ -297,4 +311,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated twenty-four reference metadata cases and one BPE reference verdict")
+print("generated twenty-six reference metadata cases and one BPE reference verdict")
