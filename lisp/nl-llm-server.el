@@ -230,9 +230,11 @@ This exercises the save file protocol without pretending to contain KV data."
   (let* ((query-start (string-match "?" target))
          (query (and query-start (substring target (1+ query-start))))
          (path (if query-start (substring target 0 query-start) target))
-         (path (if (and (not (string-empty-p nl-llm-server-path-prefix))
-                        (string-prefix-p nl-llm-server-path-prefix path))
-                   (substring path (length nl-llm-server-path-prefix)) path)))
+         (path (if (string-empty-p nl-llm-server-path-prefix)
+                   path
+                 (if (string-prefix-p nl-llm-server-path-prefix path)
+                     (substring path (length nl-llm-server-path-prefix))
+                   "/__path_prefix_mismatch__"))))
     (cond
      ((and (equal method "GET") (member path '("/health" "/v1/health")))
       (list 200 (list :status "ok") nil))
@@ -508,7 +510,8 @@ This exercises the save file protocol without pretending to contain KV data."
         (if (and (file-in-directory-p file nl-llm-server-static-directory) (file-readable-p file))
             (list 200 (with-temp-buffer (insert-file-contents-literally file) (buffer-string)) "application/octet-stream")
           (list 404 (cdr (nl-llm-server--error 404 "Not found" "not_found_error")) nil))))
-     (t (list 404 (cdr (nl-llm-server--error 404 "Not found" "not_found_error")) nil)))))
+     (t (list 404 (cdr (nl-llm-server--error
+                        404 "File Not Found" 404 "not_found_error")) nil)))))
 
 (defun nl-llm-server--serve (process)
   "Process complete requests accumulated on PROCESS."

@@ -17,6 +17,9 @@ llama.cpp server compatibility.
 `LLM_PATH_PREFIX`, `LLM_CORS_ORIGIN`, `LLM_CONNECTION_TIMEOUT`,
 `LLM_STATIC_DIRECTORY`, and `LLM_SLOT_SAVE_DIRECTORY`. The entry point loaded
 these settings on Emacs and NeLisp in a port-zero smoke check.
+`--api-prefix /api` health routes match b13726, and an unmatched unprefixed
+route returns the reference `File Not Found` error. Static files serve from
+the configured directory; traversal above that directory returns 404.
 
 ## Implemented here
 
@@ -108,7 +111,7 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run 33 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 35 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

@@ -312,6 +312,45 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
+(ert-deftest nl-llm-server-reference-api-prefix-fixtures ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-prefix.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key")
+         (nl-llm-server-path-prefix "/api"))
+    (dolist (case (plist-get fixture :cases))
+      (let ((route (nl-llm-server--route (plist-get case :method)
+                                         (plist-get case :path) nil
+                                         '(("Authorization" . "Bearer fixture-key")))))
+        (should (= (car route) (plist-get case :status)))
+        (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                       (nl-llm-server-test--canonical-json (plist-get case :body))))))))
+
+(ert-deftest nl-llm-server-static-file-and-traversal ()
+  (let* ((parent (make-temp-file "nl-llm-static-test-" t))
+         (directory (expand-file-name "static" parent))
+         (index (expand-file-name "index.html" directory))
+         (outside (expand-file-name "outside.txt" parent))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key nil)
+         (nl-llm-server-static-directory directory))
+    (unwind-protect
+        (progn
+          (make-directory directory)
+          (with-temp-file index (insert "static-index"))
+          (with-temp-file outside (insert "outside"))
+          (let ((served (nl-llm-server--route "GET" "/" nil nil))
+                (traversal (nl-llm-server--route "GET" "/../outside.txt" nil nil)))
+            (should (= (car served) 200))
+            (should (equal (cadr served) "static-index"))
+            (should (equal (nth 2 served) "application/octet-stream"))
+            (should (= (car traversal) 404))))
+      (delete-directory parent t))))
+
 (ert-deftest nl-llm-server-reference-slot-action-disabled-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-slot-action-disabled.json"
                                          nl-llm-server-test--directory))
