@@ -329,6 +329,23 @@ queried b13726 with seven printed seeds (`13726,2026,17,91,65537,424242,9001`),
 generated 455 varied message inputs, and captured 397 invalid cases for exact
 status/body comparison. This differential run covers validation shapes, not
 random generation outputs or the remaining endpoint families.
+`test/server-fuzz.py` compares status for successful requests and exact JSON
+error bodies for failures. Full 1,000-request runs on seeds 928 and 929 found
+no status or error-body differences other than reference-side `TimeoutError`
+results, and neither run crashed either server. The Emacs run had 31 such
+timeouts and the NeLisp run had 31. All were effectively unbounded generation
+requests: seed 928 had 30 without a token limit and one with
+`max_output_tokens: 1` overridden by `n_predict: -1`; seed 929 had 31 without
+a token limit. Examples include `/v1/completions` with `{"prompt":"hello"}`,
+`/completion` with `{"prompt":"hello"}`, and `/v1/responses` with
+`{"input":"hi"}`. b13726's `n_predict` default is `-1` (infinity), and the
+tiny test model does not always produce an end token before the harness's
+six-second request timeout. The deterministic fake backend returns promptly
+for these inputs. Reproducing those timeouts requires the real model's
+generation behavior; changing the fake backend to sleep for all unbounded
+requests would disagree on unbounded requests where the reference does return
+before six seconds.
+
 The `/tokenize` route now matches b13726 for absent, scalar, object, and mixed
 string/token-array content. Its fixture covers 17 input shapes, including
 boolean and numeric token IDs, invalid array items, and type errors. `/detokenize`
@@ -341,7 +358,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 60 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 133 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
