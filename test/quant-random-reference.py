@@ -22,6 +22,7 @@ TYPES = [
     ("q2_K", 10, 256, 84),
     ("q6_K", 14, 256, 210),
     ("q3_K", 11, 256, 110),
+    ("iq4_xs", 23, 256, 136),
     ("q4_K", 12, 256, 144), ("q5_K", 13, 256, 176),
 ]
 rng = random.Random(SEED)
@@ -48,6 +49,8 @@ for case in range(1000):
         data[208:210] = b"\x00\x3c"
     elif name == "q3_K":
         data[108:110] = b"\x00\x3c"
+    elif name == "iq4_xs":
+        data[:2] = b"\x00\x3c"
     elif name in ("q4_K", "q5_K"):
         data[:4] = b"\x00\x3c\x00\x38"
     else:

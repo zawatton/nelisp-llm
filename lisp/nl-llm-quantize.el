@@ -129,7 +129,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                       ((string= name "f8_e4m3") 1)
                       ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                                       "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
-                                      "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "q2_K" "q3_K"
+                                      "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "iq4_xs" "q2_K" "q3_K"
                                       "q6_K" "q4_K" "q5_K")) nil)
                       (t (error "Decoder not implemented for GGML type %s" name))))
          (required (if width (* n width)
@@ -173,6 +173,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                                          ((string= name "nvfp4") 4)
                                          ((member name '("tq1_0" "tq2_0" "ptq1_0")) 0)
                                          ((string= name "iq4_nl") 2)
+                                         ((string= name "iq4_xs") 8)
                                          ((string= name "q2_K") 16)
                                          ((string= name "q6_K") 0)
                                          ((string= name "q4_K") 16)
@@ -306,6 +307,23 @@ Decodes implemented scalar and block GGML types to a float vector."
                           (* (aref nl-llm-ggml--iq4-nl-values (logand byte 15)) d))
                     (aset result (+ base j 16)
                           (* (aref nl-llm-ggml--iq4-nl-values (ash byte -4)) d)))))
+               ((string= name "iq4_xs")
+                (let ((scales-high (nl-llm-ggml--read-u16le string (+ offset 2))))
+                  (dotimes (group 8)
+                    (let* ((scales-low (aref string (+ offset 4 (/ group 2))))
+                           (low (logand (ash scales-low (* -4 (% group 2))) 15))
+                           (high (logand (ash scales-high (- (* 2 group))) 3))
+                           (scale (- (+ low (* high 16)) 32))
+                           (qbase (+ qoff (* group 16)))
+                           (dst (+ base (* group 32))))
+                      (dotimes (j 16)
+                        (let ((byte (aref string (+ qbase j))))
+                          (aset result (+ dst j)
+                                (* d scale (aref nl-llm-ggml--iq4-nl-values
+                                                (logand byte 15))))
+                          (aset result (+ dst 16 j)
+                                (* d scale (aref nl-llm-ggml--iq4-nl-values
+                                                (ash byte -4))))))))))
                ((string= name "mxfp4")
                 (dotimes (j 16)
                   (let ((byte (aref string (+ qoff j))))
@@ -415,7 +433,7 @@ Decodes implemented scalar and block GGML types to a float vector."
         (encode-coding-string result 'binary)))
      ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                      "q5_0" "q5_1" "q8_0" "mxfp4" "nvfp4"
-                     "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "q2_K" "q3_K" "q6_K"
+                     "tq1_0" "tq2_0" "ptq1_0" "iq4_nl" "iq4_xs" "q2_K" "q3_K" "q6_K"
                      "q4_K" "q5_K"))
       (nl-llm-ggml--vector-to-f32-string
        (nl-llm-ggml-decode type string n)))
