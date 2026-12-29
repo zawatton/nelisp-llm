@@ -408,7 +408,16 @@ This exercises the save file protocol without pretending to contain KV data."
            (member path '("/v1/completions" "/v1/chat/completions"))
            (plist-member body :n)
            (not (numberp (plist-get body :n))))
-      (nl-llm-server--type-error "number" (plist-get body :n)))
+      (list 400 (list :error
+                      (list :code 400
+                            :message (concat "Field 'n': "
+                                             (plist-get
+                                              (plist-get
+                                               (cadr (nl-llm-server--type-error
+                                                      "number" (plist-get body :n)))
+                                               :error)
+                                              :message))
+                            :type "invalid_request_error")) nil))
      ((and (equal method "POST")
            (member path '("/v1/completions" "/v1/chat/completions"))
            (plist-member body :n)

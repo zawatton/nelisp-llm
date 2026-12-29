@@ -140,18 +140,25 @@
     (should (= (plist-get (plist-get payload :usage) :completion_tokens) 4))))
 
 (ert-deftest nl-llm-server-completion-n-reference-limits ()
-  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
-         (route (nl-llm-server--route "POST" "/v1/completions"
-                                      '(:n 5 :prompt "hello") nil)))
-    (should (= (car route) 400))
-    (should (equal (plist-get (plist-get (nth 1 route) :error) :message)
-                   "Field 'n': Value must be between 1 <= value <= 4, but got 5")))
-  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
-         (route (nl-llm-server--route "POST" "/v1/completions"
-                                      '(:n "x" :prompt "hello") nil)))
-    (should (= (car route) 400))
-    (should (equal (plist-get (plist-get (nth 1 route) :error) :message)
-                   "[json.exception.type_error.302] type must be number, but is string"))))
+  (let* ((fixture-path (expand-file-name "fixtures/server-completion-n.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend 123)))
+    (setq nl-llm-server-backend
+          (plist-put nl-llm-server-backend :model-info
+                     (lambda () (list :id "test-model" :n-slots 1))))
+    (dolist (case fixture)
+      (let* ((request (plist-get case :request))
+             (route (nl-llm-server--route
+                     "POST" "/v1/completions"
+                     (list :n (plist-get request :n)
+                           :prompt (plist-get request :prompt)) nil)))
+        (should (= (car route) (plist-get case :status)))
+        (should (equal (nl-llm-server-test--canonical-json (nth 1 route))
+                       (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
 (ert-deftest nl-llm-server-http-invalid-framing ()
   (dolist (wire '("POST / HTTP/1.1\r\nContent-Length: nope\r\n\r\n"

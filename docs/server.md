@@ -87,7 +87,9 @@ The backend timing contract supplies the values for requests that generate
 tokens; no tolerance is used in this fixture comparison.
 OpenAI completion routes now produce the requested `n` choices through the
 backend and validate its 1..slot-count range; two tests cover choices, usage,
-and reference type/range errors. They still lack non-empty generation parity,
+and reference type/range errors captured by
+`test/generate-server-completion-n-fixture.py` in
+`test/fixtures/server-completion-n.json`. They still lack non-empty generation parity,
 stop sequences, logprobs, real usage accounting, tool execution, and resumable
 streams.
 `/v1/chat/completions` with `stream: true` now emits SSE role, token, finish,
