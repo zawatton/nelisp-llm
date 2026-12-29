@@ -403,6 +403,13 @@ cases above.
   valid document lists, successful remote image retrieval, and private-host,
   redirect, timeout, and over-size URL failures. These require the model
   backend plus a bounded media loader that implements b13726's URL policy.
+- The reference `test_rerank.py` harness starts its C++ `ServerPreset`, so it
+  cannot run directly against this Lisp process. ERT covers the request-error,
+  rank-order, standard/TEI-shape, and top_n cases with the deterministic backend.
+  `test_rerank_usage`'s exact prompt-token totals and
+  `test_rerank_skips_prompt_cache`'s KV-cache log assertions remain unverified:
+  the test backend has no model template or KV cache. The real-score assertions
+  in `test_rerank` and `test_rerank_tei_format` also need the model ranker.
 - Finish live resumable streaming: keep generation alive after a client
   disconnect, stream newly appended bytes to attached readers, cancel only on
   `DELETE`, and expire sessions at the reference TTL. Completed-session replay
