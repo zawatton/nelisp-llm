@@ -127,6 +127,34 @@
       (nl-llm-toolcall-test-check "function-key JSON name" (equal "lookup" (plist-get call :name)))
       (nl-llm-toolcall-test-check "function-key JSON args"
         (equal "x" (plist-get (plist-get call :arguments) :q))))
+    (let* ((tool-spec '((:type "function" :function
+                         (:name "lookup" :parameters (:type "object")))))
+           (restricted (nl-llm-toolcall-parser
+                        "function call" (list :format 'json :tools tool-spec)))
+           (text "{\"name\":\"unknown\",\"arguments\":{}}")
+           (result (nl-llm-toolcall-parse restricted text nil)))
+      (nl-llm-toolcall-test-check "declared tools reject unknown names"
+        (and (null (plist-get result :tool-calls))
+             (equal text (plist-get result :content)))))
+    (let* ((selected (nl-llm-toolcall-parser
+                      "function call" '(:format json :tool-choice "lookup")))
+           (result (nl-llm-toolcall-parse
+                    selected "{\"name\":\"other\",\"arguments\":{}}" nil)))
+      (nl-llm-toolcall-test-check "named tool choice filters other calls"
+        (null (plist-get result :tool-calls))))
+    (let* ((disabled (nl-llm-toolcall-parser
+                      "function call" '(:format json :tool-choice :none)))
+           (text "{\"name\":\"lookup\",\"arguments\":{}}")
+           (result (nl-llm-toolcall-parse disabled text nil)))
+      (nl-llm-toolcall-test-check "tool choice none preserves JSON"
+        (and (null (plist-get result :tool-calls))
+             (equal text (plist-get result :content)))))
+    (let* ((serial (nl-llm-toolcall-parser
+                    "function call" '(:format json :parallel-tool-calls nil)))
+           (result (nl-llm-toolcall-parse
+                    serial "[{\"name\":\"one\",\"arguments\":{}},{\"name\":\"two\",\"arguments\":{}}]" nil)))
+      (nl-llm-toolcall-test-check "parallel calls disabled limits count"
+        (= 1 (length (plist-get result :tool-calls)))))
     (let* ((result (nl-llm-toolcall-parse
                     harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>" nil))
            (call (car (plist-get result :tool-calls))))

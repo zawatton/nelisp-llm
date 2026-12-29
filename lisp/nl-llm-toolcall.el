@@ -12,7 +12,7 @@
 (require 'nl-llm-peg)
 
 (cl-defstruct (nl-llm-toolcall-parser (:constructor nl-llm-toolcall--make-parser))
-  template format tools reasoning-format)
+  template format tools tool-choice parallel-tool-calls reasoning-format)
 
 (defvar nl-llm-toolcall--id-counter 0
   "Dynamically bound counter used to generate missing call IDs.")
@@ -31,7 +31,25 @@ when omitted.  The returned parser is immutable and safe to reuse."
                            (t 'generic)))))
     (nl-llm-toolcall--make-parser :template template-text :format format
                                   :tools (plist-get plist :tools)
+                                  :tool-choice (plist-get plist :tool-choice)
+                                  :parallel-tool-calls
+                                  (if (plist-member plist :parallel-tool-calls)
+                                      (plist-get plist :parallel-tool-calls) t)
                                   :reasoning-format (plist-get plist :reasoning-format))))
+
+(defun nl-llm-toolcall--declared-name (tool)
+  "Return TOOL's declared name from a normalized OpenAI-style tool value."
+  (let ((function (if (listp tool) (plist-get tool :function) nil)))
+    (or (and (listp function) (plist-get function :name))
+        (and (listp tool) (plist-get tool :name)))))
+
+(defun nl-llm-toolcall--selected-name (choice)
+  "Return a specific tool name encoded by CHOICE, if any."
+  (cond ((stringp choice) choice)
+        ((and (listp choice) (listp (plist-get choice :function)))
+         (plist-get (plist-get choice :function) :name))
+        ((and (listp choice) (stringp (plist-get choice :name)))
+         (plist-get choice :name))))
 
 (defun nl-llm-toolcall--json-read (text)
   "Read JSON TEXT into plist/list values, repairing a streamed prefix first."
@@ -411,8 +429,30 @@ markers remain in content until their call can be parsed."
                              (list (append (car json) (car tagged))
                                    (sort (append (cadr json) (cadr tagged))
                                          (lambda (a b) (< (car a) (car b)))))))))
-         (calls (car scanned)) (raw-spans (cadr scanned))
-         (pending (and partial (nl-llm-toolcall--pending-start text format)))
+         (tool-choice (nl-llm-toolcall-parser-tool-choice parser))
+         (allowed (delq nil (mapcar #'nl-llm-toolcall--declared-name
+                                    (nl-llm-toolcall-parser-tools parser))))
+         (specific-name (nl-llm-toolcall--selected-name tool-choice))
+         (call-spans
+          (let ((pairs (cl-loop for call in (car scanned)
+                                for span in (cadr scanned) collect (cons call span))))
+            (setq pairs
+                  (cond ((memq tool-choice '(:none none)) nil)
+                        (specific-name
+                         (cl-remove-if-not
+                          (lambda (pair) (equal specific-name
+                                                (plist-get (car pair) :name))) pairs))
+                        (allowed
+                         (cl-remove-if-not
+                          (lambda (pair) (member (plist-get (car pair) :name) allowed)) pairs))
+                        (t pairs)))
+            (unless (nl-llm-toolcall-parser-parallel-tool-calls parser)
+              (setq pairs (and pairs (list (car pairs)))))
+            pairs))
+         (calls (mapcar #'car call-spans))
+         (raw-spans (mapcar #'cdr call-spans))
+         (pending (and partial (not (memq tool-choice '(:none none)))
+                       (nl-llm-toolcall--pending-start text format)))
          (spans (if pending (append raw-spans (list (cons pending (length text)))) raw-spans))
          (without-tools (nl-llm-toolcall--remove-spans text spans))
          (reason (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
