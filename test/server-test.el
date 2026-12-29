@@ -3222,6 +3222,16 @@
                    (concat "image input is not supported - hint: if this is "
                            "unexpected, you may need to provide the mmproj")))))
 
+(ert-deftest nl-llm-server-apply-template-unknown-reasoning-format-is-server-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/apply-template"
+                 '(:messages ((:role "user" :content "hi"))
+                   :reasoning_format "") nil)))
+    (should (= (car route) 500))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Unknown reasoning format: "))))
+
 (ert-deftest nl-llm-server-completions-ignore-json-schema-extra-field ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

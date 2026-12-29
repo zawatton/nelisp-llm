@@ -835,7 +835,8 @@
   "Return b13726's error for an unknown reasoning format in BODY."
   (let ((format-value (plist-get body :reasoning_format)))
     (when (and (member path '("/completion" "/v1/completions"
-                              "/v1/chat/completions" "/v1/responses"))
+                              "/v1/chat/completions" "/v1/responses"
+                              "/apply-template"))
                (or (not (member path '("/completion" "/v1/completions")))
                    (plist-member body :prompt))
                (or (not (equal path "/v1/chat/completions"))
@@ -845,7 +846,8 @@
                (stringp format-value)
                (not (member format-value '("none" "auto" "deepseek"
                                             "deepseek-legacy"))))
-      (if (member path '("/v1/chat/completions" "/v1/responses"))
+      (if (member path '("/v1/chat/completions" "/v1/responses"
+                         "/apply-template"))
           (nl-llm-server--server-error-route
            (concat "Unknown reasoning format: " format-value))
         (nl-llm-server--invalid-request-route
