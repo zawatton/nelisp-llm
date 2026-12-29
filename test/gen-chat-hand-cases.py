@@ -261,6 +261,11 @@ CASES = [
      "{{ data|tojson(indent=2147483648) }}|"
      "{{ data|tojson(indent=4294967297) }}",
      {"data": {"a": {"b": 1}, "c": 2}}),
+    ("tojson boolean options use as_bool",
+     "{{ data|tojson(ensure_ascii=1, sort_keys=1) }}|"
+     "{{ data|tojson(ensure_ascii=0, sort_keys=0) }}|"
+     "{{ data|tojson(ensure_ascii=[1], sort_keys={'x': 1}) }}",
+     {"data": {"z": 1, "é": 2}}),
 ]
 
 

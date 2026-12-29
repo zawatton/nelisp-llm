@@ -1836,8 +1836,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                   (let ((n (logand indent #xffffffff)))
                     (if (>= n #x80000000) (- n #x100000000) n))
                 -1))
-              (ensure-ascii (eq ensure-ascii t))
-              (sort-keys (eq sort-keys t))
+              (ensure-ascii (nl-llm-jinja--as-bool ensure-ascii))
+              (sort-keys (nl-llm-jinja--as-bool sort-keys))
               (separator-list
                (and (vectorp separators) (not (stringp separators))
                     (mapcar (lambda (separator)
@@ -3135,6 +3135,22 @@ When CALLER is non-nil, bind it as the macro's caller function."
              (string< right-string left-string))
             (t (string< left-string right-string))))
      (t nil))))
+
+(defun nl-llm-jinja--as-bool (value)
+  "Return VALUE's b13726 `as_bool' result, or its type error."
+  (cond ((or (eq value nl-llm-jinja--missing) (null value)
+             (eq value :false)) nil)
+        ((eq value t) t)
+        ((numberp value) (not (= value 0)))
+        ((stringp value)
+         (error "%s is not a bool value"
+                (nl-llm-jinja--value-type-name value)))
+        ((hash-table-p value) (> (hash-table-count value) 0))
+        ((vectorp value) (> (length value) 0))
+        ((and (consp value) (consp (car value))) t)
+        ((listp value) (not (null value)))
+        (t (error "%s is not a bool value"
+                  (nl-llm-jinja--value-type-name value)))))
 
 (defun nl-llm-jinja--value-type-name (value)
   "Return the b13726 type label for VALUE."
