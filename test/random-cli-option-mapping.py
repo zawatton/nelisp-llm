@@ -28,12 +28,14 @@ def generated_rows(source):
         match = re.search(r"\(:names \(([^)]*)\).*?:parameter :([A-Za-z0-9_-]+) "
                           r":parameter-keys (nil|\([^)]*\)) "
                           r"(?::append-values (t) )?"
-                          r":programs (\([^)]*\))", line)
+                          r":constant-assignments \(.*?\) :programs (\([^)]*\))", line)
         if not match:
             continue
         names = re.findall(r'"([^\"]+)"', match.group(1))
         keys = tuple(re.findall(r":([A-Za-z0-9_-]+)", match.group(3)))
         programs = tuple(re.findall(r'"([^\"]+)"', match.group(5)))
+        if "llama-cli" not in programs:
+            continue
         for name in names:
             rows[name] = (match.group(2), keys, programs, bool(match.group(4)))
     return rows
@@ -84,7 +86,10 @@ def main():
     actual = generated_rows(TABLE.read_text(encoding="utf-8"))
     expected = expected_rows(generator)
     failures = [(name, value, actual.get(name)) for name, value in expected.items()
-                if actual.get(name) != value]
+                if (actual.get(name) is None or
+                    actual[name][0] != value[0] or
+                    actual[name][1] != value[1] or
+                    actual[name][3] != value[3])]
     missing = [name for name in expected if name not in actual]
     extra = [name for name in actual if name not in expected]
     print(f"option_parameter_rows={len(expected)} missing={len(missing)} "

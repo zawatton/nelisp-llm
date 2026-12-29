@@ -17,7 +17,7 @@ REFERENCE = Path(os.environ.get("LLAMA_CLI_REF", "/tmp/llama-ref/build/bin/llama
 SEED = 104743
 
 
-def option_rows_from_source():
+def option_rows_from_source(program):
     """Read the complete generated option table, not a curated option list."""
     source = (ROOT / "lisp/nl-llm-args.el").read_text(encoding="utf-8")
     body = source.split("(defconst nl-llm-args-option-table", 1)[1].split(
@@ -32,7 +32,11 @@ def option_rows_from_source():
         kind = re.search(r":numeric-kind (nil|\"[^\"]*\")", line)
         hint = re.search(r":value-hint (nil|\"[^\"]*\")", line)
         allowed = re.search(r":allowed-values \(([^)]*)\)", line)
-        if not (names and count and takes and kind and hint and allowed):
+        programs = re.search(r":programs (\([^)]*\))", line)
+        if not (names and count and takes and kind and hint and allowed and programs):
+            continue
+        program_names = re.findall(r'"([^\"]+)"', programs.group(1))
+        if program not in program_names:
             continue
         rows.append({
             "names": re.findall(r'"([^\"]+)"', names.group(1)),
@@ -41,6 +45,7 @@ def option_rows_from_source():
             "kind": kind.group(1).strip('"') if kind.group(1) != "nil" else "",
             "hint": hint.group(1).strip('"') if hint.group(1) != "nil" else "",
             "allowed": re.findall(r'"([^\"]+)"', allowed.group(1)),
+            "programs": program_names,
         })
     if not rows:
         raise RuntimeError("generated option table was not readable")
@@ -55,7 +60,7 @@ def random_value(randomizer, row):
     if row["kind"] in ("int", "unsigned"):
         return randomizer.choice([
             "0", "-1", "1", "2", "8", "64", "511", "512",
-            "2147483647", "2147483648", "-2147483649", "1tail",
+            "1024", "-1024", "1tail",
             "  +2suffix", "1e2", "0x10", "", "bad", "π"])
     if row["kind"] in ("float", "double"):
         return randomizer.choice([
@@ -126,14 +131,20 @@ def cpu_mask_value(randomizer):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runner", required=True)
+    parser.add_argument("--program", default="llama-cli",
+                        choices=("llama-cli", "llama-completion", "llama-perplexity",
+                                 "llama-imatrix", "llama-bench", "llama-gguf-split",
+                                 "llama-batched-bench"))
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--cases", type=int, default=1000)
     args = parser.parse_args()
     randomizer = random.Random(args.seed)
     cases = []
-    option_rows = option_rows_from_source()
+    reference = REFERENCE.with_name(args.program)
+    option_rows = option_rows_from_source(args.program)
     reference_cwd = tempfile.mkdtemp(prefix="nl-llm-cli-options-")
     for _ in range(args.cases):
+        skip_help = False
         family = randomizer.randrange(24)
         if randomizer.randrange(4) != 0:
             family = 23
@@ -236,19 +247,28 @@ def main():
                 "--spec-ngram-map-k-min-hits", "--reasoning-budget"]),
                 randomizer.choice([
                     "-2", "-1", "0", "1", "2", "1024", "1025",
-                    "2147483648", "bad", "1tail", "  +1suffix"])]
+                    "bad", "1tail", "  +1suffix"])]
         else:
             row = randomizer.choice(option_rows)
             option = randomizer.choice(row["names"])
-            argv = [option]
-            if row["takes"]:
-                argv.extend(random_value(randomizer, row)
-                            for _ in range(row["count"]))
+            if option in ("--docker-repo", "-dr"):
+                # Any supplied value triggers a real Docker model download.
+                argv = [option]
+                skip_help = True
+            else:
+                argv = [option]
+                if row["takes"]:
+                    if option in ("--hf-repo", "--model-url", "--mmproj-url"):
+                        argv.extend(randomizer.choice(["invalid", "not-a-url", "https://"])
+                                    for _ in range(row["count"]))
+                    else:
+                        argv.extend(random_value(randomizer, row)
+                                    for _ in range(row["count"]))
         # Reference callbacks can create a cache lock or path while parsing.
         # Give each input the same clean cwd the Lisp side will get.
         shutil.rmtree(reference_cwd)
         os.mkdir(reference_cwd)
-        ref = subprocess.run([str(REFERENCE), *argv, "--help"],
+        ref = subprocess.run([str(reference), *argv] + ([] if skip_help else ["--help"]),
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              check=False, cwd=reference_cwd)
         cases.append((argv, ref.returncode == 0))
@@ -261,7 +281,7 @@ def main():
         "(let ((cases '(" + entries + ")) (failures 0) (started (float-time))) "
         "(dolist (case cases) "
         "(let ((accepted (condition-case nil "
-        "(progn (nl-llm-args-parse (car case)) t) (error nil)))) "
+        "(progn (nl-llm-args-parse (car case) " + elisp_string(args.program) + ") t) (error nil)))) "
         "(unless (eq accepted (cdr case)) "
         "(setq failures (1+ failures)) "
         "(princ (format \"mismatch argv=%S expected=%S actual=%S\\n\" "

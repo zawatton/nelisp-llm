@@ -130,6 +130,31 @@
                                      (progn (nl-llm-args-parse '("--threads")) nil)
                                    (user-error (error-message-string error-data)))
                                  "expected value for argument"))
+  (nl-llm-cli-test--check "prompt-cache-all interactive final check matches reference"
+                          (equal (condition-case error-data
+                                     (progn (nl-llm-args-parse
+                                             '("--prompt-cache-all" "--interactive")
+                                             "llama-completion") nil)
+                                   (user-error (error-message-string error-data)))
+                                 "error: --prompt-cache-all not supported in interactive mode yet\n"))
+  (nl-llm-cli-test--check "ignore-eos grammar final check matches reference"
+                          (equal (condition-case error-data
+                                     (progn (nl-llm-args-parse
+                                             '("--ignore-eos" "--grammar" "root ::= x")) nil)
+                                   (user-error (error-message-string error-data)))
+                                 "error: --ignore-eos is not supported with --grammar or --json-schema\n"))
+  (nl-llm-cli-test--check "invalid model URL final diagnostic matches reference"
+                          (equal (condition-case error-data
+                                     (progn (nl-llm-args-parse
+                                             '("--model-url" "not-a-url")) nil)
+                                   (user-error (error-message-string error-data)))
+                                 "invalid URL: no scheme"))
+  (nl-llm-cli-test--check "invalid HF repo final diagnostic matches reference"
+                          (equal (condition-case error-data
+                                     (progn (nl-llm-args-parse
+                                             '("--hf-repo" "invalid")) nil)
+                                   (user-error (error-message-string error-data)))
+                                 "error: invalid HF repo format, expected <user>/<model>[:quant]\n"))
   (nl-llm-cli-test--check "integer value options"
                           (and (equal (nl-llm-args-parse '("--threads" "4"))
                                       '(:cpuparams_n_threads 4))

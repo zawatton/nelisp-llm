@@ -221,6 +221,15 @@ def reference_source_options():
                         argument_kind = "int"
                     elif "std::string" in value:
                         argument_kind = "string"
+        value_hint = None
+        value_hint_2 = None
+        hint_start = 2 if len(args) > 1 and args[1].lstrip().startswith("{") else 1
+        if argument_kind in ("int", "string", "two-strings"):
+            hints = cpp_string_literals(args[hint_start]) if len(args) > hint_start else []
+            value_hint = hints[0] if hints else None
+            if argument_kind == "two-strings" and len(args) > hint_start + 1:
+                second = cpp_string_literals(args[hint_start + 1])
+                value_hint_2 = second[0] if second else None
         source_examples = ["LLAMA_EXAMPLE_COMMON"]
         example_match = re.search(r"\.set_examples\s*\(\s*(\w+|\{[^}]*\})", block)
         if example_match:
@@ -231,10 +240,19 @@ def reference_source_options():
         excludes = (re.findall(r"LLAMA_EXAMPLE_[A-Z0-9_]+", excludes_match.group(1))
                     if excludes_match else [])
         env_match = re.search(r"\.set_env\s*\(\s*\"([^\"]+)\"", block)
+        constant_assignments = []
+        for assignment in re.finditer(
+                r"params\.([A-Za-z0-9_.]+)\s*=\s*(\"(?:\\.|[^\"\\])*\")",
+                cpp_without_comments(block)):
+            constant_assignments.append((assignment.group(1).replace(".", "_"),
+                                         json.loads(assignment.group(2))))
         result.append({
             "names": names,
             "negated": cpp_string_literals(args[1]) if len(args) > 1 and args[1].lstrip().startswith("{") else [],
             "argument_kind": argument_kind,
+            "value_hint": value_hint,
+            "value_hint_2": value_hint_2,
+            "constant_assignments": constant_assignments,
             "environment": env_match.group(1) if env_match else None,
             "examples": source_examples,
             "excludes": excludes,
@@ -360,6 +378,8 @@ def reference_custom_validators():
             validator = "tensor-buffer"
         elif "parse_device_list(value)" in block:
             validator = "device-list"
+        elif "std::ifstream file(item)" in block and "parse_csv_row(value)" in block:
+            validator = "readable-file-list"
         elif "llama_supports_rpc()" in block:
             validator = "rpc-capability"
         elif "std::stoull(split_arg[i])" in block:
@@ -683,6 +703,9 @@ def options_from_help(help_text):
     options = []
     current = None
     for line in help_text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("usage:") or re.match(r"^llama-[A-Za-z0-9_-]+\s+-", stripped):
+            continue
         overflow = len(line) >= 40 and not line[:40].endswith(" ")
         field = line if overflow else line[:40]
         names = FLAG.findall(field)
@@ -726,6 +749,9 @@ def source_option_lisp_rows(source_options):
         rows.append(
             f"   (:source-order {source_order} :names ({names}) :negated ({negated}) "
             f":environment {environment} :argument-kind {lisp_string(option['argument_kind'])} "
+            f":value-hint {lisp_string(option['value_hint']) if option['value_hint'] else 'nil'} "
+            f":value-hint-2 {lisp_string(option['value_hint_2']) if option['value_hint_2'] else 'nil'} "
+            f":constant-assignments ({' '.join(f'(:{key} . {lisp_string(value)})' for key, value in option['constant_assignments'])}) "
             f":examples ({examples}) :excludes ({excludes}) "
             f":sampling {'t' if option['sampling'] else 'nil'} "
             f":spec {'t' if option['spec'] else 'nil'} "
@@ -765,13 +791,16 @@ def main():
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
                       "llama-gguf-split", "llama-batched-bench")
     program_names = {}
+    program_help_rows = {"llama-cli": options}
     program_names["llama-cli"] = list(dict.fromkeys(
         name for names, _, _ in options for name in names))
     for program_name in other_programs:
         program = args.ref.with_name(program_name)
         program_help = reference_output(program, "--help")
+        program_rows = options_from_help(program_help)
+        program_help_rows[program_name] = program_rows
         program_names[program_name] = list(dict.fromkeys(
-            name for names, _, _ in options_from_help(program_help)
+            name for names, _, _ in program_rows
             for name in names))
         (args.help_fixture.parent / f"{program_name}-help.txt").write_text(
             program_help, encoding="utf-8")
@@ -779,6 +808,9 @@ def main():
     completion_help = reference_output(completion_program, "--help")
     completion_version = reference_output(completion_program, "--version")
     completion_script = reference_output(completion_program, "--completion-bash")
+    program_help_rows["llama-completion"] = options_from_help(completion_help)
+    program_names["llama-completion"] = list(dict.fromkeys(
+        name for names, _, _ in program_help_rows["llama-completion"] for name in names))
     (args.help_fixture.parent / "llama-completion-version.txt").write_text(
         completion_version, encoding="utf-8")
     (args.help_fixture.parent / "llama-completion-completion.bash").write_text(
@@ -792,15 +824,58 @@ def main():
         completion_text, encoding="utf-8")
     rows = []
     program_sets = {program: set(names) for program, names in program_names.items()}
-    for names, syntax, description in options:
-        candidates = source_candidates.get(frozenset(names), [])
-        if not candidates:
-            raise SystemExit(f"help option has no common_arg source declaration: {names}")
-        source_order, source_option = next(
-            ((order, row) for order, row in candidates
-             if "LLAMA_EXAMPLE_CLI" in row["examples"]),
-            next(((order, row) for order, row in candidates
-                  if "LLAMA_EXAMPLE_COMMON" in row["examples"]), candidates[0]))
+    example_for_program = {
+        "llama-cli": "LLAMA_EXAMPLE_CLI",
+        "llama-completion": "LLAMA_EXAMPLE_COMPLETION",
+        "llama-perplexity": "LLAMA_EXAMPLE_PERPLEXITY",
+        "llama-imatrix": "LLAMA_EXAMPLE_IMATRIX",
+        "llama-bench": "LLAMA_EXAMPLE_BENCH",
+        "llama-gguf-split": "LLAMA_EXAMPLE_GGUF_SPLIT",
+        "llama-batched-bench": "LLAMA_EXAMPLE_BATCHED_BENCH",
+    }
+    table_options = {}
+    tool_option_order = len(source_options)
+    for program, program_rows in program_help_rows.items():
+        for names, syntax, description in program_rows:
+            candidates = source_candidates.get(frozenset(names), [])
+            if not candidates:
+                name_set = set(names)
+                candidates = [(order, option) for order, option in enumerate(source_options)
+                              if name_set.issubset(set(option["names"] + option["negated"]))]
+            example = example_for_program[program]
+            if candidates:
+                source_order, source_option = next(
+                    ((order, row) for order, row in candidates
+                     if example in row["examples"]),
+                    next(((order, row) for order, row in candidates
+                          if "LLAMA_EXAMPLE_COMMON" in row["examples"]), candidates[0]))
+            else:
+                source_order = tool_option_order
+                tool_option_order += 1
+                source_option = {
+                    "names": names, "negated": [], "argument_kind": "unknown",
+                    "value_hint": None, "value_hint_2": None,
+                    "constant_assignments": [],
+                    "environment": None, "examples": [example], "excludes": [],
+                    "sampling": False, "spec": False, "preset_only": False,
+                }
+            key = (source_order, tuple(names), syntax)
+            if key in table_options:
+                if program not in table_options[key]["programs"]:
+                    table_options[key]["programs"].append(program)
+            else:
+                table_options[key] = {
+                    "names": names, "syntax": syntax, "description": description,
+                    "source_order": source_order, "source_option": source_option,
+                    "programs": [program],
+                }
+
+    for table_option in sorted(table_options.values(), key=lambda item: item["source_order"]):
+        names = table_option["names"]
+        syntax = table_option["syntax"]
+        description = table_option["description"]
+        source_order = table_option["source_order"]
+        source_option = table_option["source_option"]
         numeric_kind = next((numeric_kinds[name] for name in names
                              if name in numeric_kinds), None)
         validator = next((custom_validators[name] for name in names
@@ -829,8 +904,20 @@ def main():
             value_hint = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(name)
                                 + r"(?![A-Za-z0-9_-])", " ", value_hint)
         value_hint = re.sub(r"[ ,]+", " ", value_hint).strip()
+        argument_kind = source_option["argument_kind"]
+        if source_option["argument_kind"] in ("void", "bool"):
+            if value_hint:
+                argument_kind = "string"
+            else:
+                value_hint = ""
+        elif source_option["value_hint"]:
+            value_hint = source_option["value_hint"]
+            if source_option["value_hint_2"]:
+                value_hint += " " + source_option["value_hint_2"]
         value_count = (len(value_hint.split()) if " " in value_hint
                        and "," not in syntax and ":" not in syntax else 1)
+        if source_option["argument_kind"] == "two-strings":
+            value_count = 2
         positive = next((name for name in names
                          if name.startswith("--") and not name.startswith("--no-")), None)
         parameter_override = next((PARAMETER_OVERRIDES[name] for name in names
@@ -856,6 +943,12 @@ def main():
                           if allowed_match and allowed_match.group(1)
                           else (["0", "1"] if value_hint == "<0|1>"
                                 and not numeric_kind else []))
+        if not allowed_values:
+            comma_enum = re.fullmatch(
+                r"[\[{]([A-Za-z][A-Za-z0-9_-]*(?:[,| ][A-Za-z][A-Za-z0-9_-]*)+)[\]}]",
+                value_hint)
+            if comma_enum:
+                allowed_values = re.split(r"[,| ]+", comma_enum.group(1))
         if not allowed_values:
             listed = re.search(
                 r"allowed values:\s*(.*?)(?:\n\s*\(|\n\(default|$)",
@@ -896,16 +989,16 @@ def main():
         parameter_keys_lisp = ("(" + " ".join(":" + key for key in parameter_keys) + ")"
                                if parameter_keys else "nil")
         append_flag = ":append-values t " if append_values else ""
-        programs = [program for program, supported in program_sets.items()
-                    if any(name in supported for name in names)]
+        programs = table_option["programs"]
         programs_lisp = "(" + " ".join(lisp_string(program) for program in programs) + ")"
         value_limit = (max_devices if validator == "unsigned-list" or
                        value_transform == "tensor-split" else "nil")
         rows.append(
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
-            f":source-order {source_order} :argument-kind {lisp_string(source_option['argument_kind'])} "
+            f":source-order {source_order} :argument-kind {lisp_string(argument_kind)} "
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
             f"{append_flag}"
+            f":constant-assignments ({' '.join(f'(:{key} . {lisp_string(value)})' for key, value in source_option['constant_assignments'])}) "
             f":programs {programs_lisp} "
             f":value-count {value_count} :syntax {lisp_string(syntax)} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
@@ -1250,6 +1343,11 @@ def main():
     (when (and (member validator '("readable-file" "json-file"))
                (not (and (file-regular-p value) (file-readable-p value))))
       (user-error "Cannot read file for %s: %s" label value))
+    (when (equal validator "readable-file-list")
+      (let ((missing (cl-find-if-not
+                      (lambda (path) (and (file-regular-p path) (file-readable-p path)))
+                      (nl-llm-args--csv-fields value))))
+        (when missing (user-error "error: failed to open file '%s'" missing))))
     (when (equal validator "json-file")
       (condition-case nil
           (with-temp-buffer
@@ -1500,8 +1598,15 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "  (let ((index (make-hash-table :test 'equal)))",
         "    (dolist (row nl-llm-args-option-table index)",
         "      (dolist (name (plist-get row :names))",
-        "        (puthash name row index))))",
+        "        (unless (gethash name index) (puthash name row index)))))",
         '  "Option lookup index built once from the generated table.")',
+        "",
+        "(defconst nl-llm-args--option-candidates-index",
+        "  (let ((index (make-hash-table :test 'equal)))",
+        "    (dolist (row nl-llm-args-option-table index)",
+        "      (dolist (name (plist-get row :names))",
+        "        (puthash name (cons row (gethash name index)) index))))",
+        '  "All tool-specific rows for each common argument spelling.")',
         "",
         "(defconst nl-llm-args--environment-index",
         "  (let ((index (make-hash-table :test 'equal)))",
@@ -1518,10 +1623,11 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '  "Return all option spellings advertised by the reference CLI."',
         "  (let ((seen (make-hash-table :test 'equal)) names)",
         "    (dolist (row nl-llm-args-option-table (nreverse names))",
-        "      (dolist (name (plist-get row :names))",
-        "        (unless (gethash name seen)",
-        "          (puthash name t seen)",
-        "          (push name names))))))",
+        "      (when (member \"llama-cli\" (plist-get row :programs))",
+        "        (dolist (name (plist-get row :names))",
+        "          (unless (gethash name seen)",
+        "            (puthash name t seen)",
+        "            (push name names)))))))",
         "",
         "(defun nl-llm-args-reference-option-names ()",
         '  "Return option spellings from the reference completion output."',
@@ -1606,6 +1712,32 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '              (setq result (plist-put result key threads)))))))',
         '    result))',
         '',
+        '(defun nl-llm-args--final-checks (result)',
+        '  "Apply post-parse checks from common_params_parse_ex to RESULT."',
+        '  (when (and (plist-get result :prompt_cache_all)',
+        '             (or (plist-get result :interactive)',
+        '                 (plist-get result :interactive_first)))',
+        '    (user-error "error: --prompt-cache-all not supported in interactive mode yet\\n"))',
+        '  (when (and (plist-get result :sampling_ignore_eos)',
+        '             (not (string-empty-p (or (plist-get result :sampling_grammar) ""))))',
+        '    (user-error "error: --ignore-eos is not supported with --grammar or --json-schema\\n"))',
+        "  (dolist (key '(:model_hf_repo :speculative_draft_mparams_hf_repo))",
+        '    (let ((repo (plist-get result key)))',
+        '      (when (and repo (not (string-empty-p repo))',
+        '                 (not (string-match-p "\\\\`[^/]+/[^/:]+\\\\(:[^/]+\\\\)?" repo)))',
+        '        (user-error "error: invalid HF repo format, expected <user>/<model>[:quant]\\n"))))',
+        "  (dolist (key '(:model_url :mmproj_url))",
+        '    (let ((url (plist-get result key)))',
+        '      (when (and url (not (string-empty-p url)))',
+        '        (unless (string-match "\\\\`\\\\([^:]+\\\\)://\\\\(.*\\\\)" url)',
+        '          (user-error "invalid URL: no scheme"))',
+        '        (let ((scheme (match-string 1 url)) (authority (match-string 2 url)))',
+        "          (unless (member scheme '(\"http\" \"https\"))",
+        '            (user-error "unsupported URL scheme: %s" scheme))',
+        '          (when (string-empty-p (car (split-string authority "[/@?]")))',
+        '            (user-error "error: invalid URL format"))))))',
+        '  result)',
+        '',
         "(defun nl-llm-args-parse (arguments &optional program)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
@@ -1620,7 +1752,15 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "      (let* ((arg (pop remaining))",
         "             (name (if (string-prefix-p \"--\" arg)",
         "                        (replace-regexp-in-string \"_\" \"-\" arg) arg))",
-        "             (row (gethash name nl-llm-args--option-index)))",
+        "             (candidates (gethash name nl-llm-args--option-candidates-index))",
+        "             (row (if program",
+        "                      (cl-find-if (lambda (candidate)",
+        "                                   (member program (plist-get candidate :programs)))",
+        "                                 candidates)",
+        "                    (or (cl-find-if (lambda (candidate)",
+        "                                      (member \"llama-cli\" (plist-get candidate :programs)))",
+        "                                    candidates)",
+        "                        (car candidates)))))",
         "            (unless (and row",
         "                         (or (null program)",
         "                             (member program (plist-get row :programs))))",
@@ -1659,11 +1799,16 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                                                           new-values)",
         "                                                 parsed-values))))",
         "                          (setq result (plist-put result parameter parsed-values))))))",
-        "                (setq result (plist-put result parameter",
-        "                                       (if (member name (plist-get row :negated))",
-        "                                           (not (plist-get row :positive-value))",
-        "                                         (plist-get row :positive-value))))))))",
-        "    (nl-llm-args--resolve-thread-counts result)))",
+        "                (let ((assignments (plist-get row :constant-assignments)))",
+        "                  (if assignments",
+        "                      (dolist (assignment assignments)",
+        "                        (setq result (plist-put result (car assignment)",
+        "                                               (cdr assignment))))",
+        "                    (setq result (plist-put result parameter",
+        "                                           (if (member name (plist-get row :negated))",
+        "                                               (not (plist-get row :positive-value))",
+        "                                             (plist-get row :positive-value))))))))))",
+        "    (nl-llm-args--final-checks (nl-llm-args--resolve-thread-counts result))))",
         "",
         "(provide 'nl-llm-args)",
         ";;; nl-llm-args.el ends here",

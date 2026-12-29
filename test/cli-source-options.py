@@ -2,6 +2,7 @@
 """Check generated source option rows against every add_opt in arg.cpp."""
 
 import importlib.util
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,4 +29,26 @@ if actual != expected:
         f"found {len(actual)}")
 if [row["names"] + row["negated"] for row in source] == []:
     raise SystemExit("common/arg.cpp source scanner found no option names")
+main_table = text.split("(defconst nl-llm-args-option-table\n", 1)[1].split(
+    "(defconst nl-llm-args-program-option-names\n", 1)[0]
+actual_program_names = {}
+for line in main_table.splitlines():
+    names_match = re.search(r":names \(([^)]*)\)", line)
+    programs_match = re.search(r":programs \(([^)]*)\)", line)
+    if not (names_match and programs_match):
+        continue
+    names = re.findall(r'"([^\"]+)"', names_match.group(1))
+    programs = re.findall(r'"([^\"]+)"', programs_match.group(1))
+    for program in programs:
+        actual_program_names.setdefault(program, set()).update(names)
+programs = ("llama-cli", "llama-completion", "llama-perplexity", "llama-imatrix",
+            "llama-bench", "llama-gguf-split", "llama-batched-bench")
+for program in programs:
+    reference_program = generator.DEFAULT_REF.with_name(program)
+    help_text = generator.reference_output(reference_program, "--help")
+    required = {name for names, _syntax, _description
+                in generator.options_from_help(help_text) for name in names}
+    missing = sorted(required - actual_program_names.get(program, set()))
+    if missing:
+        raise SystemExit(f"{program} source table is missing help names: {missing[:10]}")
 print(f"source-options={len(source)} every add_opt row and field matches arg.cpp")

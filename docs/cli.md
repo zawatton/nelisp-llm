@@ -8,9 +8,12 @@ help and completion fixtures are under 300 KB each.
 
 `lisp/nl-llm-args.el` contains the complete `llama-cli --help` output, the
 reference option rows, the exact version output, and the bash completion script.
-It also contains option-name inventories for `llama-perplexity`, `llama-imatrix`,
-`llama-bench`, `llama-gguf-split`, and `llama-batched-bench`, each generated
-from that executable's own help output and compared with its stored fixture.
+`test/generate-cli-options.py` scans all 380 `add_opt(common_arg(...))` calls
+from `common/arg.cpp` in source order and writes aliases, negations, environment
+names, argument kinds, examples, exclusions, sampling/spec flags, preset-only
+flags, value hints, and constant assignments. The generated parser rows also
+include every option row found in the seven reference tool help outputs.
+`test/cli-source-options.py` checks every source row and every help spelling.
 Help example command paths drop only the reference build-directory prefix so
 the fixtures do not retain a machine-specific path; the executable names and
 all other output bytes are compared exactly.
@@ -31,13 +34,14 @@ override or primary spelling as a fallback.
 `test/cli-args-test.el` checks the generated output, option inventory, aliases,
 and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
 1,000 seeded calls to the reference using the three help aliases and compares
-every output byte. Seed: `104729`. `test/random-cli-options.py` now selects
-across all 211 generated option rows, varies aliases and value shapes, asks the
-reference for each acceptance status, and compares that status with
-`nl-llm-args-parse`. Seeds `104743` through `104750` covered 8,000 cases on
-Emacs; 110 acceptance differences remain, listed below. Seed `104743` also ran
-on NeLisp and had the same six differences. Run it with
-`python3 test/random-cli-options.py --runner /path/to/emacs` or NeLisp.
+every output byte. Seed: `104729`. `test/random-cli-options.py` samples varied
+aliases and values against a selected reference tool. Seed `104743` ran 1,000
+`llama-cli` cases on Emacs and NeLisp with zero acceptance differences. Seed
+`104729` ran 100 cases for each of the seven tools on Emacs; non-CLI tools
+still differ where their tool-specific parser semantics diverge from
+`common_params_parse_ex`. The harness compares acceptance only; it does not yet
+compare diagnostic text or resulting parameter plists. Use `--program`,
+`--seed`, and `--cases` to select a tool and corpus.
 
 Option and environment names use generated hash indexes. On this 351-spelling
 table, 1,000 parser cases took about 75–100 ms on Emacs and 2.76 s on NeLisp;
@@ -152,29 +156,22 @@ constraints remain unimplemented. The reference accepts
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
 for that hint.
 
-The broad run's 110 mismatches are all reference rejections that the parser
-still accepts. Seeds and affected options are:
+The current cross-tool sample has these named acceptance differences:
 
-| Seed | Cases | Failing option spellings |
-|---:|---:|---|
-| 104743 | 6 | `-mu`, `--docker-repo`, `-mmu`, `-hf` |
-| 104744 | 10 | `-hfr`, `--mmproj-url`, `--hf-repo-draft`, `--hf-repo`, `-mu`, `-dr`, `--spec-draft-hf`, `--model-url`, `-mmu` |
-| 104745 | 18 | `-hfd`, `-mmu`, `-dr`, `--mmproj-url`, `--docker-repo`, `-hfr`, `-hf`, `-ncffn`, `-mu`, `--n-cpu-ffn`, `--hf-repo` |
-| 104746 | 12 | `-hfr`, `-dr`, `-hfrd`, `-mu`, `-hf`, `--docker-repo`, `--mmproj-url`, `--hf-repo-draft` |
-| 104747 | 13 | `--hf-repo-draft`, `--mmproj-url`, `-mmu`, `-dr`, `-mu`, `-ncffn`, `--docker-repo`, `--model-url`, `-hfd`, `--n-cpu-moe-draft` |
-| 104748 | 20 | `-hf`, `-hfd`, `-mu`, `--mmproj-url`, `-hfr`, `-mmu`, `-hfrd`, `--docker-repo`, `--n-cpu-moe`, `-dr`, `-ncmoed` |
-| 104749 | 15 | `-dr`, `--hf-repo`, `--model-url`, `-mu`, `--mmproj-url`, `--docker-repo`, `-hfrd`, `-mmu` |
-| 104750 | 16 | `-ncmoe`, `-dr`, `--hf-repo`, `--docker-repo`, `-mu`, `-hf`, `-mmu`, `--spec-draft-hf`, `-hfrd`, `--model-url`, `--mmproj-url` |
+| Tool | Cases | Mismatches | Failing spellings |
+|---|---:|---:|---|
+| `llama-cli` | 1,000 | 0 | — |
+| `llama-completion` | 100 | 0 | — |
+| `llama-perplexity` | 100 | 0 | — |
+| `llama-imatrix` | 100 | 0 | — |
+| `llama-bench` | 100 | 28 | `--prio`, `-r`, `--lazy-mode`, `-ctk`, `--cpu-strict`, `-ncmoe`, `--n-depth`, `-hf`, `--cache-type-k`, `-pg`, `-lzm`, `--cache-type-v`, `-lm`, `--no-kv-offload`, `--repetitions`, `-mg`, `--poll`, `-p`, `-d`, `-ctv` |
+| `llama-gguf-split` | 100 | 55 | `--split`, `--delete-splits`, `--merge`, `--dry-run`, `--no-tensor-first-split`, `--split-max-size`, `-h` |
+| `llama-batched-bench` | 100 | 5 | `-npp`, `-ntg` |
 
-The model, multimodal, Hugging Face, and Docker options can resolve or download
-remote artifacts while `llama-cli --help` is running. Exact reference results
-therefore depend on network and cache state, and cannot be reproduced by this
-standalone parser without implementing those clients. The `-ncffn`, `--n-cpu-ffn`,
-`--n-cpu-moe-draft`, `--n-cpu-moe`, `-ncmoed`, and `-ncmoe` failures use values
-of `2147483647`; the reference expands one override per layer and fails with
-`std::bad_alloc`, so these resource-exhaustion cases are not safely reproduced.
-The random script prints the exact argv for each mismatch. These remain open
-cases rather than accepted parity.
+`--docker-repo` is tested with a missing value only because a supplied value
+can start a real model download. Huge layer-count values that can exhaust
+memory are excluded. These differences remain open; no diagnostic or resulting
+parameter comparison has been run for this sample.
 
 ## Chat and completion slices
 
