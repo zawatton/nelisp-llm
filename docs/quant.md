@@ -644,6 +644,7 @@ comparison is wired into both quant test targets. The b13726 reference adapter
 uses type ID 16 and 66 bytes per 256-value block. The current implementation
 does not yet match the reference: `LLAMA_REF=/tmp/llama-ref python3
 test/quant-iq2-xxs-imatrix-reference.py` fails under Emacs at seed 7851,
-two blocks, byte 42 (`got=251`, `want=116`). The first one-block case passed
-after adding the final grid projection/refit. IQ2_XXS remains open; the
-failure is retained as a named case for the next pass.
+two blocks, byte 88 (`got=126`, `want=0`). The current code includes the
+reference's nearest-two-distance-band neighbor restriction and final grid
+projection/refit, but still needs exact float32 fitting parity. IQ2_XXS
+remains open; this failure is retained as a named case for the next pass.
