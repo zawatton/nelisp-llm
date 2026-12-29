@@ -448,3 +448,34 @@ These 290 cases are compared byte-for-byte with the reference `to_float` output 
 | 288 | `q5_K` | descending | exact reference match |
 | 289 | `q5_K` | first-bit | exact reference match |
 | 290 | `q5_K` | last-bit | exact reference match |
+# Quantize option helper status
+
+`tools/quantize.el` currently ports the input parsing helpers for GGML type
+names, target-exclude name/ordinal values, tensor type assignments, their
+whitespace-separated file format, first-match tensor overrides, and target
+scoring labels. The b13726 source is `src/tools/quantize/quantize.cpp`:
+`parse_ggml_type` accepts case-insensitive type names; `parse_tensor_type`
+splits at the first `=`, lowercases the tensor name, and delegates the type
+name parser; `parse_tensor_type_file` reads whitespace-separated assignments;
+`parse_target_exclude` additionally accepts decimal enum values and suppresses
+duplicates; `parse_target_scoring` accepts `auto`, `estimated`, and `measured`
+case-insensitively. The current differential test checks all 37 type names and
+enum values reported by the b13726 adapter on both Emacs and NeLisp. This is
+parser coverage only: the command-line planner, tensor selection/mixes,
+imatrix file handling, and llama-quantize execution are still open.
+
+| Check | Result |
+| --- | --- |
+| b13726 type-name and enum parse, Emacs | pass, 37 types |
+| b13726 type-name and enum parse, NeLisp | pass, 37 types |
+| Tensor assignment and file parsing against reference executable | not yet compared |
+| Quantization mix and tensor selection | not implemented |
+| Imatrix merge/statistics | not implemented |
+| Option parser timing | not measured |
+
+## Hooks wanted
+
+- The existing GGUF model read/write path needs a quantize command entry point
+  that can apply these options while choosing tensor types and writing output.
+- The type descriptors and codecs need an imatrix reader/merge/statistics
+  surface before the quantizer can reproduce `llama-quantize` weighted flows.
