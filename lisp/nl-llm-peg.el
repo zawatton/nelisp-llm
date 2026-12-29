@@ -1496,6 +1496,17 @@ Return the rule name."
                  (error "JSON schema error at %s: type must not be empty"
                         schema-path))
                 (all-of-objects
+                 (let ((nl-llm-peg--grammar-seen nil)
+                       (nl-llm-peg--grammar-definitions nil)
+                       (nl-llm-peg--grammar-ref-active nil)
+                       (index 0))
+                   (dolist (part all-of)
+                     (nl-llm-peg--grammar-expression
+                      (nl-llm-peg-schema
+                       (car args) (format "%s-allOf-%d" name index) part
+                       nil root-schema
+                       (format "%s/allOf/%d" schema-path index)))
+                     (setq index (1+ index))))
                  (nl-llm-peg--grammar-schema-object
                   (car args) name merged-all-of-object root-schema
                   schema-path merged-all-of-object-paths))

@@ -85,6 +85,7 @@ int main() {
         {"schema-property-invalid-pattern", R"({"type":"object","properties":{"text":{"type":"string","pattern":5}}})"},
         {"schema-property-invalid-array-count", R"({"type":"object","properties":{"items":{"type":"array","minItems":-1}}})"},
         {"schema-allof-invalid-descendant", R"({"allOf":[{"type":"object","properties":{"bad":false}}]})"},
+        {"schema-allof-object-and-false", R"({"allOf":[{"type":"object","properties":{"known":{"type":"string"}}},false]})"},
         {"schema-anyof-invalid-descendant", R"({"anyOf":[{"type":"object","properties":{"bad":false}}]})"},
         {"schema-minimum-invalid-type", R"({"type":"integer","minimum":"1"})"},
         {"schema-exclusive-minimum-invalid-but-shadowed", R"({"type":"integer","minimum":1,"exclusiveMinimum":"2"})"},
