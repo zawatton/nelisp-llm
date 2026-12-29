@@ -109,6 +109,42 @@ offset) is not supported by this runtime's file layer`. The CLI logger now
 passes `t`, the documented append value, and the same session-log test passes on
 both runtimes.
 
+## Reference HTTP cases
+
+These cases come from b13726 `examples/llama-eval/llama-eval.py` and the
+deterministic client checks in `test/cli-front-test.el`.
+
+| # | Reference case | Lisp result | Test |
+|---:|---|---|---|
+| 1 | Root URL becomes `/v1/chat/completions` | same endpoint | endpoint/request body |
+| 2 | `/v1` URL adds `/chat/completions` | same endpoint | endpoint/request body |
+| 3 | Complete endpoint remains unchanged | same endpoint | endpoint/request body |
+| 4 | `Content-Type: application/json` | exact header | endpoint/request body |
+| 5 | Configured API key uses `Authorization: Bearer` | exact header | endpoint/request body |
+| 6 | OpenCode host gets `x-opencode-session` | exact header | OpenCode session header |
+| 7 | Regular host omits OpenCode session header | omitted | OpenCode session header |
+| 8 | Request carries model and user message | same JSON fields | endpoint/request body |
+| 9 | Request uses `n_predict` | same JSON field | endpoint/request body |
+| 10 | Temperature is sent only when configured | same optional field | endpoint/request body |
+| 11 | Top-k, top-p, and min-p are optional | same optional fields | endpoint/request body |
+| 12 | Reasoning effort is optional | same optional field | endpoint/request body |
+| 13 | Message content is returned as text | same extraction | response benchmark summary |
+| 14 | Completion tokens come from usage | same count | response benchmark summary |
+| 15 | Server predicted tokens/second is retained | same metric | response benchmark summary |
+| 16 | Server predicted milliseconds is retained | same metric | response benchmark summary |
+| 17 | Choice finish reason is retained | same reason | response benchmark summary |
+| 18 | Transport exception is retried | retry | retries server errors |
+| 19 | Invalid JSON is retried | retry | retries server errors |
+| 20 | HTTP 408 is retryable | retry | retries server errors |
+| 21 | HTTP 409 is retryable | retry | retries server errors |
+| 22 | HTTP 425 is retryable | retry | retries server errors |
+| 23 | HTTP 429 is retryable | retry | retries server errors |
+| 24 | HTTP 5xx is retryable | retry | retries server errors |
+| 25 | HTTP 400 stops without another attempt | stop | stops on client errors |
+| 26 | Missing choices is retryable | retry | retries empty replies |
+| 27 | Empty reply content is retryable | retry | retries empty replies |
+| 28 | Retry delay doubles on each resend | exponential wait | retries server errors |
+
 ## Hooks wanted
 
 The batched-bench path needs a backend `:generate-batch` hook that accepts
