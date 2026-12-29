@@ -295,6 +295,14 @@
       (nl-llm-toolcall-test-check "Command7 reasoning and action removed"
         (and (equal "think" (plist-get result :reasoning))
              (equal "" (plist-get result :content)))))
+    (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
+           (result (nl-llm-toolcall-parse
+                    command7
+                    "<|START_THINKING|>plan<|END_THINKING|><|START_RESPONSE|>answer<|END_RESPONSE|>"
+                    nil)))
+      (nl-llm-toolcall-test-check "Command7 response markers are stripped"
+        (and (equal "plan" (plist-get result :reasoning))
+             (equal "answer" (plist-get result :content)))))
     (let ((result (nl-llm-toolcall-parse parser "<think>reason</think>answer" nil)))
       (nl-llm-toolcall-test-check "reasoning extracted" (equal "reason" (plist-get result :reasoning)))
       (nl-llm-toolcall-test-check "content after reasoning" (equal "answer" (plist-get result :content))))

@@ -609,6 +609,11 @@ markers remain in content until their call can be parsed."
                        (nl-llm-toolcall--pending-start text format)))
          (spans (if pending (append raw-spans (list (cons pending (length text)))) raw-spans))
          (without-tools (nl-llm-toolcall--remove-spans text spans))
+         (without-tools (if (eq format 'command7)
+                            (replace-regexp-in-string
+                             (regexp-opt '("<|START_RESPONSE|>" "<|END_RESPONSE|>"))
+                             "" without-tools t t)
+                          without-tools))
          (reason (if (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)
                      (list without-tools "")
                    (nl-llm-toolcall--reasoning without-tools))))

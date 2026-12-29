@@ -78,7 +78,7 @@ than writing expected output by hand.
 | 33 | PEG invalid UTF-8 consumed and recorded | Pass | Open: Lisp strings cannot preserve the reference byte-run AST metadata |
 | 34 | Qwen3 coder tool call with declared parameters | Pass | Match for parameter tags, declared parameter-name grammar, and supported schema checks |
 | 35 | Qwen3 non-coder tool call | Pass | Match for the JSON call wrapper and call-forcing grammar |
-| 36 | Command7 parser output comparison | Pass | Match: action array ID, name and parameters are extracted; reasoning is preserved |
+| 36 | Command7 parser output comparison | Pass | Match: action array ID, name and parameters are extracted; reasoning and response markers are mapped |
 | 37 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
 | 38 | Tagged arguments containing a quote | Pass | Match for quoted and unquoted parameter strings |
 | 39 | Tagged argument containing embedded `</think>` text | Pass | Match inside quoted JSON arguments |
@@ -147,6 +147,5 @@ family grammar builders or a 150,000-entry tool-name lookup.
 
 Automatic tokenizer lookup for `nl-llm-peg-token` needs a caller-provided
 vocabulary text-to-ID mapping; `nl-llm-peg-token-id` accepts explicit IDs and
-the parse call accepts a per-character token stream. Command7's response
-markers (`<|START_RESPONSE|>` and `<|END_RESPONSE|>`) still need mapping. A full PEG
-grammar generator needs a public way to serialize arbitrary parser rules.
+the parse call accepts a per-character token stream. A full PEG grammar
+generator needs a public way to serialize arbitrary parser rules.
