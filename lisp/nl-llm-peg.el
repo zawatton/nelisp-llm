@@ -1412,6 +1412,21 @@ Return the rule name."
                      ((and (plist-member schema :maxLength)
                            (not (and (integerp (plist-get schema :maxLength))
                                      (>= (plist-get schema :maxLength) 0)))) :maxLength))))
+              (invalid-integer-bound-key
+               (and (equal type "integer")
+                    (cond
+                     ((and (plist-member schema :minimum)
+                           (not (numberp (plist-get schema :minimum)))) :minimum)
+                     ((and (not (plist-member schema :minimum))
+                           (plist-member schema :exclusiveMinimum)
+                           (not (numberp (plist-get schema :exclusiveMinimum))))
+                      :exclusiveMinimum)
+                     ((and (plist-member schema :maximum)
+                           (not (numberp (plist-get schema :maximum)))) :maximum)
+                     ((and (not (plist-member schema :maximum))
+                           (plist-member schema :exclusiveMaximum)
+                           (not (numberp (plist-get schema :exclusiveMaximum))))
+                      :exclusiveMaximum))))
               (integer-bounds
                (and (equal type "integer")
                     (or (plist-member schema :minimum)
@@ -1514,6 +1529,10 @@ Return the rule name."
                  (error "JSON schema error at %s: %s must be a non-negative integer"
                         schema-path
                         (substring (symbol-name invalid-string-count-key) 1)))
+                (invalid-integer-bound-key
+                 (error "JSON schema error at %s: %s must be a number"
+                        schema-path
+                        (substring (symbol-name invalid-integer-bound-key) 1)))
                 (type-list
                (mapconcat #'nl-llm-peg--grammar-schema-add-primitive
                           type-list " | "))
