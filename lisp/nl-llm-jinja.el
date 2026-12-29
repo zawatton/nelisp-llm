@@ -3181,7 +3181,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
          (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
     (pcase name
       ("append"
-       (unless (= (length positional) 1)
+       (when (null positional)
          (error "Jinja append expects one argument"))
        (let ((updated (vconcat array (vector (car positional)))))
          (nl-llm-jinja--store-object-value vars object-expression updated)

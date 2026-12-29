@@ -237,6 +237,8 @@ CASES = [
      "{{ data.dictsort()|tojson }}", {"data": {}}),
     ("join numeric and string arrays",
      "{{ [1, 'x', 2.5]|join('|') }}|{{ ['a', 'b']|join(d=';') }}", {}),
+    ("append ignores extra arguments",
+     "{% set xs = [1] %}{{ xs.append(2, 3)|tojson }}|{{ xs|tojson }}", {}),
 ]
 
 
