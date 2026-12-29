@@ -572,6 +572,7 @@
                  "JSON schema conversion failed:\n"
                  "JSON schema error at #: schema must be an object")))
        ((and (stringp (plist-get schema :type))
+             (member path '("/v1/chat/completions" "/v1/responses"))
              (not (member (plist-get schema :type)
                           '("object" "string" "array" "integer"
                             "number" "boolean" "null"))))
@@ -579,7 +580,7 @@
          (concat "Unable to generate parser for this template. "
                  "Automatic parser generation failed: JSON schema "
                  "error at #: unrecognized type " (plist-get schema :type))))
-       (t
+       ((member path '("/v1/chat/completions" "/v1/responses"))
         (nl-llm-server--invalid-request-route
          "Failed to initialize samplers: std::exception"))))))
 
@@ -844,7 +845,7 @@
                (stringp format-value)
                (not (member format-value '("none" "auto" "deepseek"
                                             "deepseek-legacy"))))
-      (if (equal path "/v1/responses")
+      (if (member path '("/v1/chat/completions" "/v1/responses"))
           (nl-llm-server--server-error-route
            (concat "Unknown reasoning format: " format-value))
         (nl-llm-server--invalid-request-route
@@ -853,7 +854,7 @@
 
 (defun nl-llm-server--media-input-error (body path)
   "Return the reference error for media inputs unavailable to this backend."
-  (when (and (equal path "/v1/chat/completions")
+  (when (and (member path '("/v1/chat/completions" "/apply-template"))
              (nl-llm-server--json-object-p body)
              (nl-llm-server--json-array-p (plist-get body :messages)))
     (catch 'unsupported-media

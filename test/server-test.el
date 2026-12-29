@@ -3200,4 +3200,53 @@
     (should (= (car route) 200))
     (should (equal (plist-get (cadr route) :tokens) []))))
 
+(ert-deftest nl-llm-server-unknown-reasoning-format-is-a-server-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:messages ((:role "user" :content "hi"))
+                   :max_tokens 1 :reasoning_format "") nil)))
+    (should (= (car route) 500))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Unknown reasoning format: "))))
+
+(ert-deftest nl-llm-server-apply-template-rejects-unsupported-media ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/apply-template"
+                 '(:messages ((:role "user"
+                               :content ((:type "image_url"
+                                          :image_url (:url "x")))))) nil)))
+    (should (= (car route) 500))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "image input is not supported - hint: if this is "
+                           "unexpected, you may need to provide the mmproj")))))
+
+(ert-deftest nl-llm-server-completions-ignore-json-schema-extra-field ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/completions"
+                 '(:prompt "hello" :max_tokens 1 :json_schema (:a 1)) nil)))
+    (should (= (car route) 200))))
+
+(ert-deftest nl-llm-server-completion-json-schema-rejects-nonobjects ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/completion"
+                 '(:prompt "hello" :n_predict 1 :json_schema "1") nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   (concat "Field 'json_schema': \"json_schema\": "
+                           "JSON schema conversion failed:\n"
+                           "JSON schema error at #: schema must be an object")))))
+
+(ert-deftest nl-llm-server-completion-unknown-reasoning-format-is-client-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/completion"
+                 '(:prompt "hello" :n_predict 1 :reasoning_format "") nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Field 'reasoning_format': Unknown reasoning format: "))))
+
 (ert-run-tests-batch-and-exit)
