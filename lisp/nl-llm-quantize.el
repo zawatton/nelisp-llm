@@ -517,6 +517,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "nvfp4")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-nvfp4-reference floats)))
+    (when (string= name "tq2_0")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-tq2-0-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -1016,6 +1019,37 @@ Decodes implemented scalar and block GGML types to a float vector."
                       (when (< err0 best0) (setq best0 err0 q0 q))
                       (when (< err1 best1) (setq best1 err1 q1 q))))
                   (aset result (+ dst 4 (* sub 8) j) (logior q0 (ash q1 4))))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-tq2-0-reference (floats)
+  "Encode FLOATS as TQ2_0 blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 256) 66) 0)))
+    (unless (= (% count 256) 0)
+      (error "TQ2_0 input length must be a multiple of 256"))
+    (dotimes (block (/ count 256))
+      (let ((src (* block 256)) (dst (* block 66)) (amax 0.0))
+        (dotimes (j 256) (setq amax (max amax (abs (aref floats (+ src j))))))
+        (let* ((half (nl-llm-ggml--f32-bits-to-half
+                      (nl-llm-ggml--float-to-f32-bits amax)))
+               (inverse (if (= amax 0.0) 0.0
+                          (nl-llm-ggml--ieee-to-float
+                           (nl-llm-ggml--float-to-f32-bits (/ 1.0 amax)) 8 23 127))))
+          (aset result (+ dst 64) (logand half 255))
+          (aset result (+ dst 65) (ash half -8))
+          (dotimes (chunk 2)
+            (dotimes (m 32)
+              (let ((packed 0))
+                (dotimes (plane 4)
+                  (let* ((w (nl-llm-ggml--ieee-to-float
+                             (nl-llm-ggml--float-to-f32-bits
+                              (* (aref floats (+ src (* chunk 128) m (* plane 32)))
+                                 inverse)) 8 23 127))
+                         (rounded (if (< w 0.0) (ceiling (- w 0.5))
+                                    (floor (+ w 0.5))))
+                         (q (logand (1+ rounded) 3)))
+                    (setq packed (logior packed (ash q (* plane 2)))))
+                (aset result (+ dst (* chunk 32) m) packed))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)
