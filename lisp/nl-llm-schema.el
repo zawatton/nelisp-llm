@@ -157,29 +157,134 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                             " " (nl-llm-schema--more-digits (1- length) less))
                   "")))))))
 
+(defconst nl-llm-schema--space-rule
+  "| \" \" | \"\\n\"{1,2} [ \\t]{0,20}"
+  "JSON whitespace production from llama.cpp b13726.")
+
+(defconst nl-llm-schema--primitive-rules
+  '(("boolean" . ("(\"true\" | \"false\")"))
+    ("decimal-part" . ("[0-9]{1,16}"))
+    ("integral-part" . ("[0] | [1-9] [0-9]{0,15}"))
+    ("integer" . ("(\"-\"? integral-part)" "integral-part"))
+    ("number" . ("(\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?"
+                  "integral-part" "decimal-part"))
+    ("null" . ("\"null\""))
+    ("char" . ("[^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})"))
+    ("string" . ("\"\\\"\" char* \"\\\"\"" "char")))
+  "Primitive productions used by the JSON Schema converter.")
+
+(defun nl-llm-schema--add-rule (rules name value)
+  "Add NAME with VALUE to RULES and return the final safe name."
+  (let ((safe (replace-regexp-in-string "[^A-Za-z0-9-]+" "-" name))
+        (suffix 0))
+    (while (and (gethash safe rules) (not (equal (gethash safe rules) value)))
+      (setq safe (concat (replace-regexp-in-string "[0-9]+\\'" "" safe)
+                         (number-to-string suffix))
+            suffix (1+ suffix)))
+    (puthash safe value rules)
+    safe))
+
+(defun nl-llm-schema--add-primitive (rules name &optional rule-name)
+  "Add primitive NAME under RULE-NAME and add dependencies to RULES."
+  (let ((definition (assoc-string name nl-llm-schema--primitive-rules))
+        (rule-name (or rule-name name)))
+    (unless definition (error "Unknown JSON Schema primitive: %s" name))
+    (let ((parts (cdr definition)))
+      (nl-llm-schema--add-rule rules rule-name (car parts))
+      (dolist (dependency (cdr parts))
+        (unless (gethash dependency rules)
+          (nl-llm-schema--add-primitive rules dependency))))
+    rule-name))
+
+(defun nl-llm-schema--format-rules (rules)
+  "Format RULES in the sorted order used by llama.cpp."
+  (let (names)
+    (maphash (lambda (name _value) (push name names)) rules)
+    (setq names (sort names #'string<))
+    (mapconcat (lambda (name) (format "%s ::= %s\n" name (gethash name rules)))
+               names "")))
+
+(defun nl-llm-schema--repetition (item minimum maximum &optional separator)
+  "Format repeated ITEM with bounds and optional SEPARATOR."
+  (let ((has-maximum (numberp maximum)))
+    (when (and has-maximum (> minimum maximum)) (setq maximum minimum))
+    (cond
+     ((and has-maximum (= maximum 0)) "")
+     ((and has-maximum (= minimum 0) (= maximum 1)) (concat item "?"))
+     ((null separator)
+      (cond ((and (= minimum 1) (not has-maximum)) (concat item "+"))
+            ((and (= minimum 0) (not has-maximum)) (concat item "*"))
+            (t (format "%s{%d,%s}" item minimum
+                       (if has-maximum (number-to-string maximum) "")))))
+     (t
+      (let* ((inner (nl-llm-schema--repetition
+                     (format "(%s %s)" separator item)
+                     (if (= minimum 0) 0 (1- minimum))
+                     (if has-maximum (1- maximum) nil)))
+             (body (format "%s %s" item inner)))
+        (if (= minimum 0) (concat "(" body ")?") body))))))
+
+(defun nl-llm-schema--visit (schema name rules)
+  "Convert supported SCHEMA to a production in RULES under NAME."
+  (let ((type (nl-llm-schema--get schema "type")))
+    (cond
+     ((equal type "integer")
+      (let ((minimum (nl-llm-schema--get schema "minimum"))
+            (maximum (nl-llm-schema--get schema "maximum")))
+        (when (and (null minimum) (null maximum))
+          (setq minimum nil maximum nil))
+        (if (and (null minimum) (null maximum))
+            (nl-llm-schema--add-primitive
+             rules "integer" (if (equal name "root") "root" name))
+          (nl-llm-schema--add-rule
+           rules name (concat "(" (nl-llm-schema--integer-range minimum maximum) ")")))))
+     ((member type '("boolean" "null" "number"))
+      (nl-llm-schema--add-primitive
+       rules type (if (equal name "root") "root" type)))
+     ((equal type "array")
+      (let* ((items (nl-llm-schema--get schema "items"))
+             (prefix (nl-llm-schema--get schema "prefixItems"))
+             (item (or items prefix))
+             (item-name (nl-llm-schema--get item "type"))
+             (minimum (or (nl-llm-schema--get schema "minItems") 0))
+             (maximum (nl-llm-schema--get schema "maxItems")))
+        (unless (member item-name '("string" "boolean" "number" "integer" "null"))
+          (error "Unsupported array item schema"))
+        (nl-llm-schema--visit item item-name rules)
+        (nl-llm-schema--add-rule
+         rules name
+         (concat "\"[\" space "
+                 (nl-llm-schema--repetition
+                  item-name minimum maximum "\",\" space")
+                 " space \"]\""))))
+     ((equal type "string")
+      (let ((minimum (or (nl-llm-schema--get schema "minLength") 0))
+            (maximum (nl-llm-schema--get schema "maxLength")))
+        (if (or (> minimum 0) maximum)
+            (let ((char-rule (nl-llm-schema--add-primitive rules "char")))
+              (nl-llm-schema--add-rule
+               rules name
+               (let ((quote (char-to-string ?\"))
+                     (slash (char-to-string ?\\)))
+                 (concat quote slash quote quote " "
+                         (nl-llm-schema--repetition char-rule minimum maximum)
+                         " " quote slash quote quote))))
+          (nl-llm-schema--add-primitive
+           rules "string" (if (equal name "root") "root" "string")))))
+     (t (error "Unsupported JSON schema type: %S" type)))))
+
 (defun nl-llm-schema-to-grammar (schema)
-  "Convert an integer JSON SCHEMA object or JSON string to GBNF."
+  "Convert supported JSON SCHEMA object or JSON string to GBNF."
   (when (stringp schema)
     (setq schema
           (json-parse-string schema :object-type 'alist :array-type 'list
                              :null-object nil :false-object :false)))
-  (let ((type (nl-llm-schema--get schema "type"))
-        (minimum (nl-llm-schema--get schema "minimum"))
-        (maximum (nl-llm-schema--get schema "maximum")))
-    (unless (equal type "integer")
-      (error "Unsupported JSON schema type: %S" type))
-    (when (and minimum (not (integerp minimum)))
-      (error "Integer minimum must be an integer"))
-    (when (and maximum (not (integerp maximum)))
-      (error "Integer maximum must be an integer"))
-    (when (and minimum maximum (> minimum maximum))
-      (error "Integer range is empty"))
-    (if (and (null minimum) (null maximum))
-        (concat "integral-part ::= [0] | [1-9] [0-9]{0,15}\n"
-                "root ::= (\"-\"? integral-part)\n"
-                "space ::= | \" \" | \"\\n\"{1,2} [ \\t]{0,20}\n")
-      (format "root ::= (%s)\nspace ::= | \" \" | \"\\n\"{1,2} [ \\t]{0,20}\n"
-              (nl-llm-schema--integer-range minimum maximum)))))
+  (unless (and (listp schema) (consp (car-safe schema)))
+    (error "JSON schema must be an object"))
+  (let ((rules (make-hash-table :test 'equal)))
+    (puthash "space" nl-llm-schema--space-rule rules)
+    (nl-llm-schema--visit schema "root" rules)
+    (nl-llm-schema--format-rules rules)))
 
 (provide 'nl-llm-schema)
 ;;; nl-llm-schema.el ends here
