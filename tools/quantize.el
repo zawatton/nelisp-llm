@@ -439,6 +439,19 @@ Otherwise apply llama.cpp's token embedding rules for low-bit ftypes."
          ((member mode '("tq1_0" "tq2_0" "q2_0" "ptq1_0")) 'q4_K)
          (t type)))))
 
+(defun nl-llm-quantize-mxfp4-moe-adjustment (type ftype tensor-name)
+  "Return b13726 MXFP4_MOE mix type for TENSOR-NAME.
+Expert tensors use `mxfp4'; other tensors use `q8_0'. Preserve TYPE for
+other FTYPE values."
+  (unless (and (nl-llm-ggml-type type)
+               (or (symbolp ftype) (stringp ftype))
+               (stringp tensor-name))
+    (error "Invalid MXFP4_MOE adjustment arguments"))
+  (if (string= (downcase (if (symbolp ftype) (symbol-name ftype) ftype))
+               "mxfp4_moe")
+      (if (nl-llm-quantize-tensor-expert-p tensor-name) 'mxfp4 'q8_0)
+    type))
+
 (defvar nl-llm-quantize--quantized-types)
 
 (defun nl-llm-quantize-raon1-mini-floor-adjustment

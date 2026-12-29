@@ -82,6 +82,10 @@ that adapter.
   Q2_0, and PTQ1_0 default mix adjustments. The reference differential
   harness sweeps every GGML candidate type, all affected ftypes, default
   types, and every valid type pin on Emacs and NeLisp.
+- `MXFP4_MOE` selection uses b13726's exact `_exps.`/`_chexps.` expert
+  markers: expert tensors become `mxfp4`, other tensors become `q8_0`, and
+  non-MoE ftypes preserve their candidate. Its reference test compares all
+  GGML candidate types across expert and nonexpert names on both runtimes.
 - Tensor compatibility fallbacks from b13726 `fallback_type_for` and
   `compatible_type_for` are ported in `tools/quantize.el`. The differential
   test extracts those exact C++ functions from the pinned source, links them
