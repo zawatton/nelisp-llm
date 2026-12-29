@@ -12,14 +12,30 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 LIB = LLAMA / "build/bin"
-SEED = 0xA0870
+SEED = int(os.environ.get("QUANT_ENCODER_SEED", "657520"))
 rng = random.Random(SEED)
 blocks = int(os.environ.get("QUANT_ENCODER_BLOCKS", "1000"))
 values = []
-for _ in range(blocks):
+patterns = ("uniform", "gaussian", "sparse", "ramp", "bimodal", "constant", "plateau")
+for block in range(blocks):
     sigma = 10.0 ** rng.uniform(-6, 3)
-    values.extend(struct.unpack("<f", struct.pack("<f", rng.uniform(-12, 12) * sigma))[0]
-                  for _ in range(256))
+    pattern = patterns[block % len(patterns)]
+    for i in range(256):
+        if pattern == "uniform":
+            value = rng.uniform(-12, 12) * sigma
+        elif pattern == "gaussian":
+            value = rng.gauss(0, 3) * sigma
+        elif pattern == "sparse":
+            value = rng.uniform(-12, 12) * sigma if rng.randrange(8) == 0 else 0.0
+        elif pattern == "ramp":
+            value = (24 * i / 255 - 12) * sigma
+        elif pattern == "bimodal":
+            value = (-1 if i & 1 else 1) * rng.uniform(0.5, 12) * sigma
+        elif pattern == "constant":
+            value = rng.choice((-1, 1)) * sigma
+        else:
+            value = (-1 if i < 128 else 1) * sigma
+        values.append(struct.unpack("<f", struct.pack("<f", value))[0])
 raw = struct.pack("<" + "f" * len(values), *values)
 all_types = (("q4_0", 2, 18), ("q4_1", 3, 20), ("q5_0", 6, 22),
              ("q5_1", 7, 24), ("q1_0", 41, 18), ("q2_0", 42, 18),

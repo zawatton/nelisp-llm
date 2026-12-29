@@ -34,8 +34,20 @@ that adapter.
 - Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
   Emacs and NeLisp by `test/quant-random-reference.py`.
 - Encoder comparisons use one generated raw little-endian f32 input file shared
-  by the C reference and both Lisp runtimes; each format checks at least 1,000
-  random blocks over input scales from 1e-6 to 1e3; mismatches report block and byte.
+  by the C reference and both Lisp runtimes; each format is configured for
+  1,000 256-float blocks over input scales from 1e-6 to 1e3. Mismatches report
+  block and byte. The generator cycles through uniform, Gaussian, sparse,
+  ramp, bimodal, constant-magnitude, and two-level plateau blocks.
+  `QUANT_ENCODER_SEED` selects the
+  deterministic seed and `QUANT_ENCODER_BLOCKS` reduces the run for quick
+  checks.
+- All 16 currently passing encoder types passed 7 varied 256-float blocks each
+  on seed 657520 in both runtimes. This set excludes Q2_K, which has its own
+  recorded differential failure below.
+- Broader random-shape preflight: Q4_0 passed 10 seeds (1, 2, 3, 4, 5, 17, 29,
+  101, 65537, 987654321), 7 varied 256-float blocks per seed, both runtimes.
+  Q4_0 also passed 1,000 varied blocks on seed 657520. This does not establish
+  coverage for the other formats.
 - The encoder harness reports aggregate differential throughput in MiB/s for
   each runtime, counting one full input traversal per tested type; the number
   includes Lisp startup and reference byte comparison.
