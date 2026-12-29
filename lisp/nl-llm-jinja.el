@@ -968,6 +968,27 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (setq value (nl-llm-jinja--member value key)))
     value))
 
+(defun nl-llm-jinja--unicode-whitespace-p (character)
+  "Return whether CHARACTER is whitespace in b13726's Python strip set."
+  (or (<= 9 character 13)
+      (<= 28 character 32)
+      (memq character '(#x85 #xa0 #x1680 #x2028 #x2029 #x202f #x205f #x3000))
+      (<= #x2000 character #x200a)))
+
+(defun nl-llm-jinja--strip-whitespace (string left right)
+  "Strip b13726's Unicode whitespace from STRING on LEFT and RIGHT."
+  (let ((start 0) (end (length string)))
+    (when left
+      (while (and (< start end)
+                  (nl-llm-jinja--unicode-whitespace-p (aref string start)))
+        (setq start (1+ start))))
+    (when right
+      (while (and (> end start)
+                  (nl-llm-jinja--unicode-whitespace-p
+                   (aref string (1- end))))
+        (setq end (1- end))))
+    (substring string start end)))
+
 (defun nl-llm-jinja--ascii-case (string uppercase)
   "Change ASCII letters in STRING according to UPPERCASE."
   (mapconcat
@@ -1413,7 +1434,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (memq (aref string (1- end)) characters))
                     (setq end (1- end)))
                   (substring string start end))
-                (string-trim string)))))))
+                (nl-llm-jinja--strip-whitespace string t t)))))))
     ("capitalize"
      (let ((string (nl-llm-jinja--ascii-case
                     (nl-llm-jinja--string value) nil)))
@@ -2634,23 +2655,24 @@ When CALLER is non-nil, bind it as the macro's caller function."
          ("replace" (nl-llm-jinja--filter value "replace" arguments))
          ("strip" (nl-llm-jinja--filter value "trim" arguments))
          ((or "lstrip" "rstrip")
-          (let* ((chars (nl-llm-jinja--filter-argument arguments "chars" 0))
-                 (characters
-                  (progn
-                    (when (and chars (not (null chars)) (not (stringp chars)))
-                      (signal 'error
-                              (list (format "%s() argument must be None or str"
-                                            name))))
-                    (string-to-list (or chars " \t\n\r"))))
-                 (start 0)
-                 (end (length value)))
-            (when (equal name "lstrip")
-              (while (and (< start end) (memq (aref value start) characters))
-                (setq start (1+ start))))
-            (when (equal name "rstrip")
-              (while (and (> end start) (memq (aref value (1- end)) characters))
-                (setq end (1- end))))
-            (substring value start end)))
+          (let ((chars (nl-llm-jinja--filter-argument arguments "chars" 0)))
+            (when (and chars (not (null chars)) (not (stringp chars)))
+              (signal 'error
+                      (list (format "%s() argument must be None or str" name))))
+            (if (null chars)
+                (nl-llm-jinja--strip-whitespace
+                 value (equal name "lstrip") (equal name "rstrip"))
+              (let ((characters (string-to-list chars))
+                    (start 0) (end (length value)))
+                (when (equal name "lstrip")
+                  (while (and (< start end)
+                              (memq (aref value start) characters))
+                    (setq start (1+ start))))
+                (when (equal name "rstrip")
+                  (while (and (> end start)
+                              (memq (aref value (1- end)) characters))
+                    (setq end (1- end))))
+                (substring value start end)))))
          ("isalnum"
           (if (and (> (length value) 0)
                    (cl-every (lambda (character)
