@@ -16,7 +16,9 @@ def main():
     generator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(generator)
     aliases = ("llama3", "dbrx", "glm4", "mpt", "deepseek-v3",
-               "hunyuan-dense", "hy_v4", "joyai-llm", "spark2_5")
+               "hunyuan-dense", "hy_v4", "joyai-llm", "spark2_5",
+               "smollm", "codeshell", "exaone", "minerva-7b", "mellum2",
+               "trillion", "granite-docling")
     data = base.read_bytes()
     key = b"tokenizer.ggml.pre"
     pos = data.find(key)

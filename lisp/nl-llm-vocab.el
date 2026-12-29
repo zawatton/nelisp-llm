@@ -1447,7 +1447,8 @@
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
-                         "modern-bert" "mpt" "olmo" "jais"))
+                         "modern-bert" "mpt" "olmo" "jais" "trillion"
+                         "granite-docling"))
                (nl-llm-vocab--gpt2-chunks text))
               ((member (nl-llm-vocab-pre v)
                        '("llama3" "llama-v3" "falcon3" "falcon-h1"
@@ -1455,7 +1456,8 @@
                          "dbrx" "smaug-bpe" "chatglm-bpe"))
                (nl-llm-vocab--llama3-chunks text))
               ((member (nl-llm-vocab-pre v)
-                       '("starcoder" "refact" "command-r"
+                       '("starcoder" "refact" "command-r" "smollm"
+                         "codeshell" "exaone" "minerva-7b" "mellum2"
                          "qwen2" "qwen35" "llama-bpe"))
                (nl-llm-vocab--num1-chunks
                 text nil (if (equal (nl-llm-vocab-pre v) "llama-bpe") 3 1)))
