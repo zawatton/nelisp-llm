@@ -8,6 +8,8 @@
 /* Q8_K has a public dequantizer but no ggml_type_traits to_float callback. */
 extern void dequantize_row_q8_K(const void * x, float * y, int64_t k);
 extern void quantize_row_q8_K_ref(const float * x, void * y, int64_t k);
+extern size_t quantize_q2_K(const float * src, void * dst, int64_t nrow,
+                            int64_t n_per_row, const float * quant_weights);
 extern float ggml_fp16_to_fp32(uint16_t x);
 
 int main(int argc, char **argv) {
@@ -23,20 +25,28 @@ int main(int argc, char **argv) {
         return 0;
     }
     int encode = argc == 4 && strcmp(argv[1], "--encode") == 0;
-    if ((!encode && argc != 3) || (encode && argc != 4)) return 2;
-    enum ggml_type type = (enum ggml_type)strtol(argv[encode ? 2 : 1], NULL, 10);
-    int64_t n = strtoll(argv[encode ? 3 : 2], NULL, 10);
+    int encode_imatrix = argc == 4 && strcmp(argv[1], "--encode-imatrix") == 0;
+    if ((!encode && !encode_imatrix && argc != 3) || ((encode || encode_imatrix) && argc != 4)) return 2;
+    enum ggml_type type = (enum ggml_type)strtol(argv[(encode || encode_imatrix) ? 2 : 1], NULL, 10);
+    int64_t n = strtoll(argv[(encode || encode_imatrix) ? 3 : 2], NULL, 10);
     const struct ggml_type_traits *traits = ggml_get_type_traits(type);
     int q8k_decode = !encode && type == GGML_TYPE_Q8_K;
     int q8_1_decode = !encode && type == GGML_TYPE_Q8_1;
     int q8k_encode = encode && type == GGML_TYPE_Q8_K;
-    if (!traits || (encode ? (!traits->from_float_ref && !q8k_encode) : (!traits->to_float && !q8k_decode && !q8_1_decode)) || n < 0 || n % traits->blck_size) return 3;
+    int q2k_encode_imatrix = encode_imatrix && type == GGML_TYPE_Q2_K;
+    if (!traits || ((encode || encode_imatrix) ? (!traits->from_float_ref && !q8k_encode && !q2k_encode_imatrix) : (!traits->to_float && !q8k_decode && !q8_1_decode)) || n < 0 || n % traits->blck_size) return 3;
     size_t bytes = (size_t)(n / traits->blck_size) * traits->type_size;
-    if (encode) {
+    if (encode || encode_imatrix) {
         float *src = malloc((size_t)n * sizeof(float));
         void *dst = malloc(bytes ? bytes : 1);
         if (!src || !dst || fread(src, sizeof(float), (size_t)n, stdin) != (size_t)n) return 4;
-        if (q8k_encode) quantize_row_q8_K_ref(src, dst, n);
+        if (q2k_encode_imatrix) {
+            float *weights = malloc((size_t)n * sizeof(float));
+            if (!weights || fread(weights, sizeof(float), (size_t)n, stdin) != (size_t)n) return 4;
+            quantize_q2_K(src, dst, 1, n, weights);
+            free(weights);
+        }
+        else if (q8k_encode) quantize_row_q8_K_ref(src, dst, n);
         else traits->from_float_ref(src, dst, n);
         if (fwrite(dst, 1, bytes, stdout) != bytes) return 5;
         free(src); free(dst);

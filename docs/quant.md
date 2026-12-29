@@ -103,7 +103,13 @@ that adapter.
   runtimes. Each run used identical raw f32 input for the C reference and Lisp.
   The latest 1,000-block run took 27.33 s in Emacs (0.04 MiB/s) and 229.83 s
   in NeLisp (0.004 MiB/s), including startup and byte comparison.
-- Encoders for remaining IQ kinds and every importance matrix path remain open,
+- Q2_K importance-matrix encoding is ported, and `test/quant-q2-imatrix-reference.py`
+  compares the exact shared raw-f32 values against b13726 across varied shapes,
+  distributions, and weights. It currently fails on Emacs at seed 7851, 3 blocks,
+  sparse inputs, random positive weights, byte 91 (got 227, expected 226); the
+  NeLisp comparison is not reached. The one-byte difference is in the packed
+  group scale/min field. This exact failure remains reproducible in the test.
+- Encoders for remaining IQ kinds and other importance matrix paths remain open,
   along with quantize tensor mixes, command-line overrides, and imatrix
   parsing/merge/statistics.
 - Runtime benchmarks and optimization on Emacs and NeLisp.

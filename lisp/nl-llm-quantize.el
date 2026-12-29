@@ -1477,11 +1477,11 @@ Decodes implemented scalar and block GGML types to a float vector."
         (logior sign result))))))
 
 (cl-defun nl-llm-ggml-encode (type floats &optional imatrix)
-  "Encode FLOATS using GGML TYPE; IMATRIX is reserved for weighted codecs."
-  (when imatrix (error "IMATRIX encoding is not implemented for %s"
-                       (nl-llm-ggml--type-name type)))
+  "Encode FLOATS using GGML TYPE; IMATRIX supplies per-value weights for Q2_K."
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
+    (when (and imatrix (not (string= name "q2_K")))
+      (error "IMATRIX encoding is not implemented for %s" name))
     (when (string= name "q4_0")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q4-0-reference floats)))
@@ -1526,7 +1526,9 @@ Decodes implemented scalar and block GGML types to a float vector."
         (nl-llm-ggml--encode-q8-k-reference floats)))
     (when (string= name "q2_K")
       (cl-return-from nl-llm-ggml-encode
-        (nl-llm-ggml--encode-q2-k-reference floats)))
+        (if imatrix
+            (nl-llm-ggml--encode-q2-k-imatrix-reference floats imatrix)
+          (nl-llm-ggml--encode-q2-k-reference floats))))
     (when (string= name "q3_K")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q3-k-reference floats)))
@@ -1640,7 +1642,7 @@ Decodes implemented scalar and block GGML types to a float vector."
       (encode-coding-string result 'binary))))))
 
 (defun nl-llm-ggml--encode-q8-reference (type floats &optional imatrix)
-  "Encode FLOATS using GGML TYPE; IMATRIX is reserved for weighted codecs."
+  "Encode FLOATS using GGML TYPE; IMATRIX supplies per-value weights for Q2_K."
   (when imatrix (error "IMATRIX encoding is not implemented for %s"
                        (nl-llm-ggml--type-name type)))
   (let* ((name (nl-llm-ggml--type-name type))
@@ -2427,6 +2429,238 @@ Decodes implemented scalar and block GGML types to a float vector."
                     (dotimes (i 16) (aset l i (aref laux i))))))))))
         (vector scale (* -1.0 minimum) l))))
 
+(defun nl-llm-ggml--make-qkx3-quants-reference
+    (floats start weights nmax rmin rdelta nstep codes)
+  "Fit b13726 Q2_K weighted group codes, scale, and minimum."
+  (let ((minimum (aref floats start)) (maximum (aref floats start))
+        (sum-w 0.0) (sum-x 0.0) (scale 0.0) (best-error 0.0)
+        (aux (make-vector 16 0)))
+    (dotimes (i 16)
+      (let* ((x (aref floats (+ start i))) (w (aref weights i)))
+        (when (< x minimum) (setq minimum x))
+        (when (> x maximum) (setq maximum x))
+        (setq sum-w (nl-llm-ggml--round-f32 (+ sum-w w))
+              sum-x (nl-llm-ggml--round-f32
+                     (+ sum-x (nl-llm-ggml--round-f32 (* w x)))))))
+    (when (> minimum 0.0) (setq minimum 0.0))
+    (if (<= maximum minimum)
+        (progn (dotimes (i 16) (aset codes i 0)) (vector 0.0 (- minimum) codes))
+      (let* ((iscale (nl-llm-ggml--round-f32
+                      (/ (float nmax) (nl-llm-ggml--round-f32 (- maximum minimum))))))
+        (setq scale (nl-llm-ggml--round-f32 (/ 1.0 iscale)))
+        (dotimes (i 16)
+          (let* ((x (aref floats (+ start i)))
+                 (q (max 0 (min nmax (nl-llm-ggml--nearest-int-f32
+                                     (nl-llm-ggml--round-f32
+                                      (* iscale (nl-llm-ggml--round-f32 (- x minimum))))))))
+                 (difference (nl-llm-ggml--round-f32
+                              (- (nl-llm-ggml--round-f32
+                                  (+ (nl-llm-ggml--round-f32 (* scale q)) minimum)) x)))
+                 (square (nl-llm-ggml--round-f32 (* difference difference)))
+                 (weighted (nl-llm-ggml--round-f32 (* (aref weights i) square))))
+            (aset codes i q)
+            (setq best-error (nl-llm-ggml--round-f32 (+ best-error weighted)))))
+        (dotimes (step (1+ nstep))
+          (let* ((step-scale (nl-llm-ggml--round-f32 (* rdelta step)))
+                 (step-limit (nl-llm-ggml--round-f32
+                              (+ (nl-llm-ggml--round-f32 (+ rmin step-scale)) nmax)))
+                 (candidate-iscale (nl-llm-ggml--round-f32
+                                    (/ step-limit
+                                       (nl-llm-ggml--round-f32 (- maximum minimum)))))
+                 (sum-l 0.0) (sum-l2 0.0) (sum-xl 0.0))
+            (dotimes (i 16)
+              (let* ((x (aref floats (+ start i)))
+                     (v (nl-llm-ggml--round-f32
+                         (* candidate-iscale (nl-llm-ggml--round-f32 (- x minimum)))))
+                     (q (if (> v 0.0)
+                            (nl-llm-ggml--nearest-int-f32 (min v nmax)) 0))
+                     (w (aref weights i))
+                     (wl (nl-llm-ggml--round-f32 (* w q)))
+                     (wll (nl-llm-ggml--round-f32 (* wl q)))
+                     (wlx (nl-llm-ggml--round-f32 (* wl x))))
+                (aset aux i q)
+                (setq sum-l (nl-llm-ggml--round-f32 (+ sum-l wl))
+                      sum-l2 (nl-llm-ggml--round-f32 (+ sum-l2 wll))
+                      sum-xl (nl-llm-ggml--round-f32 (+ sum-xl wlx)))))
+            (let* ((det (nl-llm-ggml--round-f32
+                         (- (nl-llm-ggml--round-f32 (* sum-w sum-l2))
+                            (nl-llm-ggml--round-f32 (* sum-l sum-l)))))
+                   (new-scale 0.0) (new-min 0.0))
+              (when (> det 0.0)
+                (setq new-scale
+                      (nl-llm-ggml--round-f32
+                       (/ (nl-llm-ggml--round-f32
+                           (- (nl-llm-ggml--round-f32 (* sum-w sum-xl))
+                              (nl-llm-ggml--round-f32 (* sum-x sum-l)))) det))
+                      new-min
+                      (nl-llm-ggml--round-f32
+                       (/ (nl-llm-ggml--round-f32
+                           (- (nl-llm-ggml--round-f32 (* sum-l2 sum-x))
+                              (nl-llm-ggml--round-f32 (* sum-l sum-xl)))) det)))
+                (when (> new-min 0.0)
+                  (setq new-min 0.0
+                        new-scale (nl-llm-ggml--round-f32 (/ sum-xl sum-l2))))
+                (let ((error-sum 0.0))
+                  (dotimes (i 16)
+                    (let* ((x (aref floats (+ start i)))
+                           (difference (nl-llm-ggml--round-f32
+                                        (- (nl-llm-ggml--round-f32
+                                            (+ (nl-llm-ggml--round-f32
+                                                (* new-scale (aref aux i))) new-min)) x)))
+                           (square (nl-llm-ggml--round-f32 (* difference difference)))
+                           (weighted (nl-llm-ggml--round-f32
+                                      (* (aref weights i) square))))
+                      (setq error-sum (nl-llm-ggml--round-f32 (+ error-sum weighted)))))
+                  (when (< error-sum best-error)
+                    (setq best-error error-sum scale new-scale minimum new-min)
+                    (dotimes (i 16) (aset codes i (aref aux i)))))))))
+        (vector scale (- minimum) codes)))))
+
+(defun nl-llm-ggml--make-qp-quants-reference (values weights nmax)
+  "Fit positive VALUES to codes using the b13726 weighted qp search."
+  (let ((maximum 0.0) (codes (make-vector (length values) 0)))
+    (dotimes (i (length values)) (setq maximum (max maximum (aref values i))))
+    (if (< maximum 1e-15)
+        (vector 0.0 codes)
+      (let* ((iscale (nl-llm-ggml--round-f32 (/ (float nmax) maximum)))
+             (scale (nl-llm-ggml--round-f32 (/ 1.0 iscale)))
+             (best 0.0) (sum-lx 0.0) (sum-l2 0.0))
+        (dotimes (i (length values))
+          (let* ((q (nl-llm-ggml--nearest-int-f32
+                     (nl-llm-ggml--round-f32 (* iscale (aref values i)))))
+                 (difference (nl-llm-ggml--round-f32
+                              (- (aref values i) (nl-llm-ggml--round-f32 (* scale q)))))
+                 (weighted (nl-llm-ggml--round-f32
+                            (* (aref weights i)
+                               (nl-llm-ggml--round-f32 (* difference difference))))))
+            (aset codes i q)
+            (setq best (nl-llm-ggml--round-f32 (+ best weighted)))))
+        (dotimes (step 8)
+          (let* ((signed-step (- step 4))
+                 (iscale-c (nl-llm-ggml--round-f32
+                            (/ (nl-llm-ggml--round-f32 (+ (* 0.1 signed-step) nmax)) maximum)))
+                 (scale-c (nl-llm-ggml--round-f32 (/ 1.0 iscale-c)))
+                 (error-sum 0.0))
+            (unless (= signed-step 0)
+              (dotimes (i (length values))
+                (let* ((q (min nmax (nl-llm-ggml--nearest-int-f32
+                                    (nl-llm-ggml--round-f32 (* iscale-c (aref values i))))))
+                       (difference (nl-llm-ggml--round-f32
+                                    (- (aref values i) (nl-llm-ggml--round-f32 (* scale-c q)))))
+                       (weighted (nl-llm-ggml--round-f32
+                                  (* (aref weights i)
+                                     (nl-llm-ggml--round-f32 (* difference difference))))))
+                  (setq error-sum (nl-llm-ggml--round-f32 (+ error-sum weighted)))))
+              (when (< error-sum best) (setq best error-sum iscale iscale-c)))))
+        (dotimes (i (length values))
+          (let* ((q (min nmax (nl-llm-ggml--nearest-int-f32
+                              (nl-llm-ggml--round-f32 (* iscale (aref values i))))))
+                 (w (aref weights i)))
+            (aset codes i q)
+            (setq sum-lx (nl-llm-ggml--round-f32
+                          (+ sum-lx (nl-llm-ggml--round-f32
+                                     (* (nl-llm-ggml--round-f32 (* w (aref values i))) q))))
+                  sum-l2 (nl-llm-ggml--round-f32
+                          (+ sum-l2 (nl-llm-ggml--round-f32
+                                     (* (nl-llm-ggml--round-f32 (* w q)) q)))))))
+        (dotimes (_try 5)
+          (let ((changed 0))
+            (dotimes (i (length values))
+              (let* ((w (aref weights i)) (x (aref values i)) (q (aref codes i))
+                     (slx (nl-llm-ggml--round-f32
+                           (- sum-lx (nl-llm-ggml--round-f32 (* (nl-llm-ggml--round-f32 (* w x)) q)))))
+                     (sl2 (nl-llm-ggml--round-f32
+                           (- sum-l2 (nl-llm-ggml--round-f32 (* (nl-llm-ggml--round-f32 (* w q)) q)))))
+                     (new-q (if (and (> slx 0.0) (> sl2 0.0))
+                                (min nmax (nl-llm-ggml--nearest-int-f32
+                                           (nl-llm-ggml--round-f32
+                                            (/ (nl-llm-ggml--round-f32 (* x sl2)) slx)))) q)))
+                (unless (= new-q q)
+                  (let* ((new-slx (nl-llm-ggml--round-f32
+                                   (+ slx (nl-llm-ggml--round-f32
+                                           (* (nl-llm-ggml--round-f32 (* w x)) new-q)))))
+                         (new-sl2 (nl-llm-ggml--round-f32
+                                   (+ sl2 (nl-llm-ggml--round-f32
+                                           (* (nl-llm-ggml--round-f32 (* w new-q)) new-q)))))
+                         (left (nl-llm-ggml--round-f32
+                                (* (nl-llm-ggml--round-f32 (* new-slx new-slx)) sum-l2)))
+                         (right (nl-llm-ggml--round-f32
+                                 (* (nl-llm-ggml--round-f32 (* sum-lx sum-lx)) new-sl2))))
+                    (when (> left right)
+                      (aset codes i new-q)
+                      (setq sum-lx new-slx sum-l2 new-sl2 changed (1+ changed)))))))
+            (ignore changed)))
+        (vector (if (> sum-l2 0.0)
+                    (nl-llm-ggml--round-f32 (/ sum-lx sum-l2)) 0.0)
+                codes)))))
+
+(defun nl-llm-ggml--encode-q2-k-imatrix-reference (floats imatrix)
+  "Encode Q2_K FLOATS using one b13726 importance weight per value."
+  (let* ((count (length floats)) (result (make-string (* (/ count 256) 84) 0)))
+    (unless (and (= (% count 256) 0) (= (length imatrix) count))
+      (error "Q2_K imatrix requires matching 256-value rows and weights"))
+    (dotimes (block (/ count 256))
+      (let* ((src (* block 256)) (dst (* block 84))
+             (sum-x2 0.0) (sigma2 0.0) (scales (make-vector 16 0.0))
+             (mins (make-vector 16 0.0)) (sw (make-vector 16 0.0))
+             (groups (make-vector 16 nil)))
+        (dotimes (i 256)
+          (let ((x (aref floats (+ src i))))
+            (setq sum-x2 (nl-llm-ggml--round-f32
+                          (+ sum-x2 (nl-llm-ggml--round-f32 (* x x)))))))
+        (setq sigma2 (nl-llm-ggml--round-f32 (/ sum-x2 256.0)))
+        (dotimes (group 16)
+          (let ((weights (make-vector 16 0.0)) (codes (make-vector 16 0)))
+            (dotimes (i 16)
+              (let* ((index (+ src (* group 16) i))
+                     (x (aref floats index))
+                     (root (nl-llm-ggml--round-f32
+                            (sqrt (nl-llm-ggml--round-f32
+                                   (+ sigma2 (nl-llm-ggml--round-f32 (* x x))))))))
+                (aset weights i (nl-llm-ggml--round-f32 (* (aref imatrix index) root)))
+                (setq sw (let ((total (aref sw group)))
+                           (aset sw group (nl-llm-ggml--round-f32 (+ total (aref weights i)))) sw))))
+            (let ((solution (nl-llm-ggml--make-qkx3-quants-reference
+                             floats (+ src (* group 16)) weights 3 -0.9 0.05 36 codes)))
+              (aset scales group (aref solution 0))
+              (aset mins group (aref solution 1))
+              (aset groups group (aref solution 2)))))
+        (let* ((dsol (nl-llm-ggml--make-qp-quants-reference scales sw 15))
+               (msol (nl-llm-ggml--make-qp-quants-reference mins sw 15))
+               (d (nl-llm-ggml--f32-bits-to-half
+                   (nl-llm-ggml--float-to-f32-bits (aref dsol 0))))
+               (m (nl-llm-ggml--f32-bits-to-half
+                   (nl-llm-ggml--float-to-f32-bits (aref msol 0))))
+               (decoded-d (nl-llm-ggml--ieee-to-float d 5 10 15))
+               (decoded-m (nl-llm-ggml--ieee-to-float m 5 10 15)))
+          (dotimes (group 16)
+            (let* ((a (aref (aref dsol 1) group)) (b (aref (aref msol 1) group))
+                   (field (logior a (ash b 4)))
+                   (gd (nl-llm-ggml--round-f32 (* decoded-d a)))
+                   (gm (nl-llm-ggml--round-f32 (* decoded-m b))))
+              (aset result (+ dst group) field)
+              (dotimes (i 16)
+                (unless (= gd 0.0)
+                  (let* ((index (+ src (* group 16) i))
+                         (x (aref floats index))
+                         (q (max 0 (min 3 (nl-llm-ggml--nearest-int-f32
+                                           (nl-llm-ggml--round-f32
+                                            (/ (nl-llm-ggml--round-f32 (+ x gm)) gd)))))))
+                    (aset (aref groups group) i q))))))
+          (dotimes (chunk 2)
+            (dotimes (i 32)
+              (let ((packed 0))
+                (dotimes (plane 4)
+                  (setq packed (logior packed
+                                       (ash (aref (aref groups (+ (* chunk 8) (* 2 plane) (/ i 16)))
+                                                  (% i 16)) (* plane 2))))
+                (aset result (+ dst 16 (* chunk 32) i) packed))))
+          (aset result (+ dst 80) (logand d 255))
+          (aset result (+ dst 81) (ash d -8))
+          (aset result (+ dst 82) (logand m 255))
+            (aset result (+ dst 83) (ash m -8))))))
+    (encode-coding-string result 'binary)))
+
 (defun nl-llm-ggml--encode-q2-k-reference (floats)
   "Encode FLOATS as Q2_K blocks following llama.cpp b13726."
   (let* ((count (length floats))
@@ -2478,7 +2712,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                               (max 0 (min 3 (nl-llm-ggml--nearest-int-f32
                                (nl-llm-ggml--round-f32
                                 (/ (nl-llm-ggml--round-f32 (+ v gm)) gd))))))))
-                    (aset codes (+ (* group 16) i) q))))
+                    (aset codes (+ (* group 16) i) q)))))
             (dotimes (j 16) (aset result (+ dst j) (aref scales j)))
             (dotimes (chunk 2)
               (dotimes (j 32)
@@ -2491,7 +2725,7 @@ Decodes implemented scalar and block GGML types to a float vector."
             (aset result (+ dst 80) (logand dh 255))
             (aset result (+ dst 81) (ash dh -8))
             (aset result (+ dst 82) (logand mh 255))
-            (aset result (+ dst 83) (ash mh -8))))))))
+            (aset result (+ dst 83) (ash mh -8)))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--encode-q3-k-reference (floats)
