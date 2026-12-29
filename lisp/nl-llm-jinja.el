@@ -37,9 +37,24 @@
                                       (or (= end length)
                                           (memq (aref expression end)
                                                 '(32 9 10)))))))
-              (when (and (<= end length) before-ok after-ok
-                         (equal (substring expression position end) operator))
-                (setq found (cons operator position))))))
+              (let* ((left (string-trim (substring expression 0 position)))
+                     (unary-minus (and (equal operator "-")
+                                       (or (string-empty-p left)
+                                           (memq (aref left (1- (length left)))
+                                                 '(43 45 42 47 37 126)))))
+                     (slash-part (and (equal operator "/")
+                                      (or (and (> position 0)
+                                               (= (aref expression (1- position)) 47))
+                                          (and (< end length)
+                                               (= (aref expression end) 47)))))
+                     (better (or (null found) (> position (cdr found))
+                                 (and (= position (cdr found))
+                                      (> op-length (length (car found)))))))
+                (when (and better (not unary-minus) (not slash-part)
+                           (<= end length)
+                           before-ok after-ok
+                           (equal (substring expression position end) operator))
+                  (setq found (cons operator position)))))))
          (t nil)))
       (setq position (1+ position)))
     found))
@@ -425,16 +440,30 @@
              (nth 2 node) (nth 3 node)) vars))
        ('for
         (let* ((items (nl-llm-jinja--eval (nth 2 node) vars))
-               (sequence (cond ((stringp items) (string-to-list items))
+               (sequence (cond ((stringp items)
+                                (mapcar #'char-to-string (string-to-list items)))
                                ((hash-table-p items) (nl-llm-jinja--hash-keys items))
                                ((listp items) items)
                                ((vectorp items) (append items nil))
                                (t nil))))
-          (mapconcat
-           (lambda (item)
-             (nl-llm-jinja--render-nodes
-              (nth 3 node) (nl-llm-jinja--bind vars (nth 1 node) item)))
-           sequence "")))
+          (let ((length (length sequence)))
+            (mapconcat
+             #'identity
+             (cl-loop for item in sequence
+                      for index from 0
+                      collect
+                      (let* ((loop-info
+                              `(("index" . ,(1+ index))
+                                ("index0" . ,index)
+                                ("first" . ,(if (= index 0) t :false))
+                                ("last" . ,(if (= index (1- length)) t :false))
+                                ("length" . ,length)
+                                ("revindex" . ,(- length index))
+                                ("revindex0" . ,(- length index 1))))
+                             (local (nl-llm-jinja--bind vars (nth 1 node) item)))
+                        (nl-llm-jinja--render-nodes
+                         (nth 3 node) (nl-llm-jinja--bind local "loop" loop-info))))
+             ""))))
        (_ (error "Invalid compiled Jinja node"))))
    nodes ""))
 

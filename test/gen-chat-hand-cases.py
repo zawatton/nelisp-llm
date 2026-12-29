@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Generate a hand-picked b13726 parity table and reference fixtures."""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+REF = Path(os.environ["LLAMA_REF"])
+BIN = REF / "build/bin/test-chat-template"
+CASES = [
+    ("empty source", "", {}),
+    ("plain literal", "alpha beta", {}),
+    ("leading spaces", "  alpha", {}),
+    ("literal newline", "a\nb", {}),
+    ("literal tab", "a\tb", {}),
+    ("UTF-8 literal", "café", {}),
+    ("string variable", "{{ name }}", {"name": "Ada"}),
+    ("positive integer", "{{ value }}", {"value": 47}),
+    ("zero integer", "{{ value }}", {"value": 0}),
+    ("negative literal", "{{ -7 }}", {}),
+    ("true literal", "{{ true }}", {}),
+    ("false literal", "{{ false }}", {}),
+    ("missing variable", "{{ absent }}", {}),
+    ("dotted member", "{{ user.name }}", {"user": {"name": "Ada"}}),
+    ("missing dotted member", "{{ user.absent }}", {"user": {"name": "Ada"}}),
+    ("index zero", "{{ items[0] }}", {"items": ["a", "b"]}),
+    ("index one", "{{ items[1] }}", {"items": ["a", "b"]}),
+    ("index out of range", "{{ items[8] }}", {"items": ["a", "b"]}),
+    ("quoted key", "{{ data['x'] }}", {"data": {"x": "ok"}}),
+    ("nested index member", "{{ rows[0].name }}", {"rows": [{"name": "Ada"}]}),
+    ("addition", "{{ 2 + 3 }}", {}),
+    ("multiplication precedence", "{{ 2 + 3 * 4 }}", {}),
+    ("parenthesized arithmetic", "{{ (2 + 3) * 4 }}", {}),
+    ("subtraction", "{{ 9 - 4 }}", {}),
+    ("negative operand", "{{ 8 + -3 }}", {}),
+    ("multiplication", "{{ 6 * 7 }}", {}),
+    ("division", "{{ 3 / 2 }}", {}),
+    ("floor division", "{{ 7 // 2 }}", {}),
+    ("modulo", "{{ 7 % 3 }}", {}),
+    ("string concatenation", "{{ 'a' ~ 'b' }}", {}),
+    ("equal true", "{{ role == 'user' }}", {"role": "user"}),
+    ("equal false", "{{ role == 'assistant' }}", {"role": "user"}),
+    ("not equal", "{{ role != 'assistant' }}", {"role": "user"}),
+    ("greater than", "{{ 4 > 3 }}", {}),
+    ("less than", "{{ 3 < 4 }}", {}),
+    ("greater or equal", "{{ 4 >= 4 }}", {}),
+    ("less or equal", "{{ 4 <= 4 }}", {}),
+    ("string membership true", "{{ 'Ad' in name }}", {"name": "Ada"}),
+    ("string membership false", "{{ 'xy' in name }}", {"name": "Ada"}),
+    ("sequence membership", "{{ 'b' in items }}", {"items": ["a", "b"]}),
+    ("and true", "{{ enabled and count > 1 }}", {"enabled": True, "count": 2}),
+    ("and false", "{{ enabled and count > 1 }}", {"enabled": False, "count": 2}),
+    ("or fallback", "{{ false or 'fallback' }}", {}),
+    ("not false", "{{ not false }}", {}),
+    ("upper filter", "{{ value|upper }}", {"value": "hello"}),
+    ("lower filter", "{{ value|lower }}", {"value": "HELLO"}),
+    ("trim filter", "{{ value|trim }}", {"value": "  hi  "}),
+    ("strip alias", "{{ value|strip }}", {"value": "  hi  "}),
+    ("string length", "{{ value|length }}", {"value": "abcd"}),
+    ("array length", "{{ items|length }}", {"items": [1, 2, 3]}),
+    ("count alias", "{{ items|count }}", {"items": [1, 2, 3]}),
+    ("tojson mapping", "{{ data|tojson }}", {"data": {"a": 1, "b": "ok"}}),
+    ("tojson sequence", "{{ items|tojson }}", {"items": [1, "x", True]}),
+    ("string filter", "{{ value|string }}", {"value": 12}),
+    ("if true", "{% if enabled %}yes{% else %}no{% endif %}", {"enabled": True}),
+    ("if false else", "{% if enabled %}yes{% else %}no{% endif %}", {"enabled": False}),
+    ("nested if", "{% if outer %}{% if inner %}a{% else %}b{% endif %}{% endif %}",
+     {"outer": True, "inner": False}),
+    ("sequence loop", "{% for x in items %}[{{ x }}]{% endfor %}", {"items": [1, 2]}),
+    ("empty loop", "{% for x in items %}x{% endfor %}", {"items": []}),
+    ("string loop", "{% for x in value %}{{ x }}{% endfor %}", {"value": "ab"}),
+    ("truthy string", "{% if value %}yes{% else %}no{% endif %}", {"value": "x"}),
+    ("falsey zero", "{% if value %}yes{% else %}no{% endif %}", {"value": 0}),
+]
+
+
+def elisp(value):
+    if value is True:
+        return "t"
+    if value is False:
+        return ":false"
+    if value is None:
+        return "nil"
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, list):
+        return "[" + " ".join(elisp(item) for item in value) + "]"
+    if isinstance(value, dict):
+        return "(" + " ".join(
+            "(" + elisp(key) + " . " + elisp(item) + ")"
+            for key, item in value.items()) + ")"
+    raise TypeError(type(value))
+
+
+def main():
+    registry = []
+    for number, (name, template, values) in enumerate(CASES, 1):
+        stem = f"chat-hand-{number:02d}"
+        template_path = ROOT / "fixtures" / f"{stem}.jinja"
+        json_path = ROOT / "fixtures" / f"{stem}.json"
+        expected_path = ROOT / "fixtures" / f"{stem}.expected"
+        template_path.write_text(template, encoding="utf-8")
+        json_path.write_text(json.dumps(values, ensure_ascii=False,
+                                        separators=(",", ":")), encoding="utf-8")
+        subprocess.run([str(BIN), "--no-common", "--json", str(json_path),
+                        "--output", str(expected_path), str(template_path)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       check=True)
+        registry.append((name, template, values, expected_path.name))
+
+    rows = " ".join("[" + " ".join(map(elisp, row)) + "]" for row in registry)
+    (ROOT / "fixtures/chat-hand-data.el").write_text(
+        ";;; Generated by gen-chat-hand-cases.py.\n"
+        f"(setq nl-llm-chat-hand-cases [{rows}])\n", encoding="utf-8")
+    print(f"reference hand cases: {len(CASES)}")
+
+
+if __name__ == "__main__":
+    main()

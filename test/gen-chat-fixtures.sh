@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-REF=${LLAMA_REF:-/tmp/llama-ref}
+REF=${LLAMA_REF:-../llama-ref}
+export LLAMA_REF=$REF
 mkdir -p test/fixtures
 "$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-literal.json \
@@ -47,6 +48,18 @@ mkdir -p test/fixtures
   --output test/fixtures/chat-kwargs.expected test/chat-kwargs.jinja \
   >/dev/null 2>&1
 "$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-thinking.json \
+  --output test/fixtures/chat-thinking.expected test/chat-thinking.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-prefill.json \
+  --output test/fixtures/chat-prefill.expected test/chat-prefill.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-tools.json \
+  --output test/fixtures/chat-tools.expected test/chat-tools.jinja \
+  >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-tojson.json \
   --output test/fixtures/chat-tojson.expected test/chat-tojson.jinja \
   >/dev/null 2>&1
@@ -56,3 +69,14 @@ for case in arithmetic compare concat boolean; do
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \
     >/dev/null 2>&1
 done
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-loop.json \
+  --output test/fixtures/chat-loop.expected test/chat-loop.jinja \
+  >/dev/null 2>&1
+python3 test/gen-chat-random.py
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-random.json \
+  --output test/fixtures/chat-random.expected test/chat-random.jinja \
+  >/dev/null 2>&1
+python3 test/gen-chat-hand-cases.py
+python3 test/gen-chat-builtin-names.py

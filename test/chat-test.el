@@ -89,13 +89,125 @@
        :add-generation-prompt t))
     expected)))
 
-(let ((rendered
-       (nl-llm-chat-apply nil
-                          '(:template "{{ bos_token }}{{ label }}{{ eos_token }}"
-                            :bos "[B]" :eos "[E]"
-                            :kwargs (:label "ok")))))
-  (nl-llm-chat-test-check "chat API exposes kwargs and token overrides"
-                          (equal rendered "[B]ok[E]")))
+(let ((expected-file "test/fixtures/chat-kwargs.expected"))
+  (nl-llm-chat-test-check
+   "chat API exposes kwargs and token overrides"
+   (equal
+    (nl-llm-chat-apply nil
+                       '(:template "{{ bos_token }}{{ label }}{{ eos_token }}"
+                         :bos "[B]" :eos "[E]" :kwargs (:label "ok")))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
+(let ((expected-file "test/fixtures/chat-tools.expected"))
+  (nl-llm-chat-test-check
+   "chat API exposes tools to the template"
+   (equal
+    (nl-llm-chat-apply nil
+                       '(:template "{{ tools|length }}" :tools ["one" "two"]))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
+(let ((expected-file "test/fixtures/chat-thinking.expected"))
+  (nl-llm-chat-test-check
+   "chat API passes enable_thinking through kwargs"
+   (equal
+    (nl-llm-chat-apply nil
+                       '(:template "{{ enable_thinking }}"
+                         :kwargs (:enable_thinking t)))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
+(let ((expected-file "test/fixtures/chat-prefill.expected"))
+  (nl-llm-chat-test-check
+   "chat API preserves assistant prefill for continuation"
+   (equal
+    (nl-llm-chat-apply
+     '((:role "user" :content "Solve")
+       (:role "assistant" :content "Let me think"))
+     '(:template "{% for message in messages %}{{ message.role }}:{{ message.content }};{% endfor %}"))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
+       (data-file (expand-file-name "test/fixtures/chat-random-data.el" root))
+       (expected-file (expand-file-name
+                       "test/fixtures/chat-random.expected" root)))
+  (load data-file nil t)
+  (let ((expected (with-temp-buffer
+                    (insert-file-contents expected-file)
+                    (buffer-string))))
+    (nl-llm-chat-test-check
+     "seeded 1000-case arithmetic corpus matches b13726"
+     (equal
+      (nl-llm-jinja-render
+       (nl-llm-jinja-compile
+        "{% for case in cases %}{{ case.a + case.b }},{% endfor %}")
+       `(("cases" . ,nl-llm-chat-random-cases)))
+      expected))))
+
+(let ((expected-file "test/fixtures/chat-loop.expected"))
+  (nl-llm-chat-test-check
+   "loop index first last and length match b13726"
+   (equal
+    (nl-llm-jinja-render
+     (nl-llm-jinja-compile
+      "{% for item in items %}{{ loop.index }}:{{ loop.first }}:{{ loop.last }}:{{ loop.length }}={{ item }};{% endfor %}")
+     '(("items" . ["a" "b"])))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
+       (data-file (expand-file-name "test/fixtures/chat-hand-data.el" root))
+       (pass 0)
+       (failures nil))
+  (load data-file nil t)
+  (dotimes (index (length nl-llm-chat-hand-cases))
+    (let* ((row (aref nl-llm-chat-hand-cases index))
+           (name (aref row 0))
+           (template (aref row 1))
+           (vars (aref row 2))
+           (expected-file (expand-file-name
+                           (concat "test/fixtures/" (aref row 3)) root))
+           (expected (with-temp-buffer
+                       (insert-file-contents expected-file)
+                       (buffer-string))))
+      (condition-case problem
+          (if (equal (nl-llm-jinja-render
+                      (nl-llm-jinja-compile template) vars) expected)
+              (setq pass (1+ pass))
+            (push name failures))
+        (error
+         (push (format "%s: %s" name (error-message-string problem))
+               failures)))))
+  (nl-llm-chat-test-check
+   (format "reference hand cases: %d/%d match"
+           pass (length nl-llm-chat-hand-cases))
+   (null failures))
+  (when failures
+    (princ (format "hand case differences: %s\n"
+                   (mapconcat #'identity (nreverse failures) ", ")))))
+
+(let ((root (file-name-directory
+             (directory-file-name
+              (file-name-directory (or load-file-name buffer-file-name
+                                       default-directory)))))
+      (expected-file "test/fixtures/chat-builtin-names.el"))
+  (load (expand-file-name expected-file root) nil t)
+  (nl-llm-chat-test-check
+   "built-in template names match llama-chat.cpp b13726"
+   (equal nl-llm-chat-template-names nl-llm-chat-reference-template-names)))
 
 (when (> nl-llm-chat-test-failures 0)
   (kill-emacs 1))

@@ -18,11 +18,11 @@ program's output bytes rather than the terminal display.
 | --- | --- | --- |
 | Literal text | Implemented and tested against b13726 | Empty segments between expressions |
 | Expressions | Partial | Variables, paths, indexes, literals, boolean operators, comparisons, arithmetic, and `~` concatenation work; calls, tuples, list/dict literals, slices, and Jinja tests remain open |
-| Statements and control flow | Partial | Nested `if`/`else` and simple `for` loops work; `elif`, loop `else`, loop metadata, assignments, blocks, macros, and namespaces remain open |
-| Filters, tests, functions, errors | Partial | `upper`, `lower`, `trim`, `length`, and default `tojson` work; filter arguments and options, other built-ins, exception text, `raise_exception`, and `strftime_now` remain open |
-| Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, `:tools`, `:kwargs`, `:bos`, `:eos`, and `:add-generation-prompt`; built-in names, tool-call normalization, and continuation/prefill policy remain open |
-| Whitespace and JSON | Open | Trim markers, whitespace options, `tojson` byte parity |
-| Runtime parity and performance | Open | NeLisp compatibility, randomized/reference cases, 50-message timing |
+| Statements and control flow | Partial | Nested `if`/`else`, simple `for` loops, and `loop.index`, `index0`, `first`, `last`, and `length` work; `elif`, loop `else`, reverse metadata, assignments, blocks, macros, and namespaces remain open |
+| Filters, tests, functions, errors | Partial | `upper`, `lower`, `trim`, `length`, and default `tojson` work; filter arguments/options, other built-ins, exception text, `raise_exception`, and `strftime_now` remain open |
+| Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, tools, kwargs, BOS/EOS, and generation-prompt options; the 55 built-in names match, but built-in rendering and tool-call normalization remain open. Assistant prefill is passed through for continuation. |
+| Whitespace and JSON | Partial | Final newline normalization and default `tojson` separators match; trim markers, whitespace options, and `tojson` options remain open |
+| Runtime parity and performance | Partial | 62 hand cases and 1,000 seeded cases pass on both runtimes; all 89 model templates still fail local compilation |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -32,6 +32,188 @@ dotted object keys and numeric or quoted string bracket keys.
 The open entries name the next cases to implement. No claim is made that the
 engine currently covers the full Jinja or chat-template specification.
 
+## Reference edge-case comparison
+
+These hand-selected cases cover forms exercised in llama.cpp b13726's Jinja
+tests and direct chat-template options. The generator writes each expected
+result with `test-chat-template --no-common`; the test compares the complete
+output string byte for byte.
+
+| Case | Result |
+| --- | --- |
+| Empty source | PASS |
+| Plain literal | PASS |
+| Leading spaces | PASS |
+| Literal newline | PASS |
+| Literal tab | PASS |
+| UTF-8 literal | PASS |
+| String variable | PASS |
+| Positive integer | PASS |
+| Zero integer | PASS |
+| Negative literal | PASS |
+| True literal | PASS |
+| False literal | PASS |
+| Missing variable | PASS |
+| Dotted member | PASS |
+| Missing dotted member | PASS |
+| Index zero | PASS |
+| Index one | PASS |
+| Index out of range | PASS |
+| Quoted key | PASS |
+| Nested index member | PASS |
+| Addition | PASS |
+| Multiplication precedence | PASS |
+| Parenthesized arithmetic | PASS |
+| Subtraction | PASS |
+| Negative operand | PASS |
+| Multiplication | PASS |
+| Division | PASS |
+| Floor division | PASS |
+| Modulo | PASS |
+| String concatenation | PASS |
+| Equal true | PASS |
+| Equal false | PASS |
+| Not equal | PASS |
+| Greater than | PASS |
+| Less than | PASS |
+| Greater or equal | PASS |
+| Less or equal | PASS |
+| String membership true | PASS |
+| String membership false | PASS |
+| Sequence membership | PASS |
+| And true | PASS |
+| And false | PASS |
+| Or fallback | PASS |
+| Not false | PASS |
+| Upper filter | PASS |
+| Lower filter | PASS |
+| Trim filter | PASS |
+| Strip alias | PASS |
+| String length | PASS |
+| Array length | PASS |
+| Count alias | PASS |
+| Tojson mapping | PASS |
+| Tojson sequence | PASS |
+| String filter | PASS |
+| If true | PASS |
+| If false else | PASS |
+| Nested if | PASS |
+| Sequence loop | PASS |
+| Empty loop | PASS |
+| String loop | PASS |
+| Truthy string | PASS |
+| Falsey zero | PASS |
+
+The separate seeded arithmetic check uses seed `20260608` and compares 1,000
+random integer additions against one b13726 reference render.
+
+## Render timing
+
+A compiled loop template rendering 50 messages measured 0.264 ms per render on
+GNU Emacs 31.1 and 0.285 ms on NeLisp. Each timing is the average of 1,000
+renders in the selected cloud environment.
+
+## Shipped model template gap
+
+The b13726 reference direct-engine test ran 89 model templates with the default
+conversation and reported 6 failures. The current Lisp compiler rejected all
+89 at compile time. The following table records each source file and the
+compiler's first reported unsupported expression; these are concrete open
+cases for the full model-template parity item.
+
+| b13726 template | First local compile failure |
+| --- | --- |
+
 ## Hooks wanted
 
 None identified yet.
+| `Apertus-8B-Instruct.jinja` | Unsupported Jinja expression: - "string[]" |
+| `Apriel-1.6-15b-Thinker-fixed.jinja` | Unsupported Jinja expression: '< |
+| `Bielik-11B-v3.0-Instruct.jinja` | Unsupported Jinja expression: - '< |
+| `ByteDance-Seed-OSS.jinja` | Unsupported Jinja expression: - name |
+| `Cohere2MoE.jinja` | Invalid Jinja expression: tool_call_id_to_int(messages, tool_msg.tool_call_id) |
+| `CohereForAI-c4ai-command-r-plus-tool_use.jinja` | Unsupported Jinja expression: - basic_type_map[json_spec.type] |
+| `CohereForAI-c4ai-command-r7b-12-2024-tool_use.jinja` | Invalid Jinja expression: tool_call_id_to_int(messages, tool_msg.tool_call_id) |
+| `GLM-4.6.jinja` | Unsupported Jinja expression: - content |
+| `GLM-4.7-Flash.jinja` | Unsupported Jinja expression: - content |
+| `GigaChat3-10B-A1.8B.jinja` | Unsupported Jinja expression: - "{\n" |
+| `GigaChat3.1-10B-A1.8B.jinja` | Unsupported Jinja expression: - "{\n" |
+| `HuggingFaceTB-SmolLM3-3B.jinja` | Unsupported Jinja expression: - "< |
+| `IFM-K2-Horizon.jinja` | Unsupported Jinja expression: - bos_token |
+| `KRAFTON-Raon-1-mini-preview.jinja` | Unsupported Jinja expression: - content |
+| `Kimi-K2-Instruct.jinja` | Invalid Jinja expression: render_content(message) |
+| `Kimi-K2-Thinking.jinja` | Invalid Jinja expression: set_roles(message) |
+| `Kimi-K3.jinja` | Unsupported Jinja expression: - value |
+| `LFM2-8B-A1B.jinja` | Unsupported Jinja expression: - bos_token |
+| `LFM2.5-8B-A1B.jinja` | Unsupported Jinja expression: - bos_token |
+| `LFM2.5-Instruct.jinja` | Unsupported Jinja expression: - bos_token |
+| `LFM2.5-VL.jinja` | Unsupported Jinja expression: - bos_token |
+| `LFM3.jinja` | Unsupported Jinja expression: - bos_token |
+| `MiMo-VL.jinja` | Unsupported Jinja expression: - '< |
+| `MiniMax-M1.jinja` | Unsupported Jinja expression:  |
+| `MiniMax-M2.jinja` | Unsupported Jinja expression: - item.text |
+| `MiniMax-M3.jinja` | Invalid Jinja expression: to_xml(v, ns) |
+| `MiniMaxAI-MiniMax-Music3-tts.jinja` | Unsupported Jinja expression: - raise_exception('MiniMax Music 3 expects "[Tags]\\n<caption>\\n[Lyrics]\\n<lyrics>"') |
+| `Mistral-Small-3.2-24B-Instruct-2506.jinja` | Unsupported Jinja expression: - bos_token |
+| `NVIDIA-Nemotron-3-Nano-30B-A3B-BF16.jinja` | Unsupported Jinja expression: - '\n<' |
+| `NVIDIA-Nemotron-Nano-v2.jinja` | Unsupported Jinja expression: - '<SPECIAL_10>System
+' |
+| `NousResearch-Hermes-2-Pro-Llama-3-8B-tool_use.jinja` | Unsupported Jinja expression: - basic_type_map[json_spec.type] |
+| `NousResearch-Hermes-3-Llama-3.1-8B-tool_use.jinja` | Unsupported Jinja expression: - basic_type_map[json_spec.type] |
+| `OVHaiLLM-Olala-v1.0-mini.jinja` | Invalid Jinja expression: format_single_tool_call(tool_call, tool_call_id) |
+| `Qwen-QwQ-32B.jinja` | Unsupported Jinja expression: - '< |
+| `Qwen-Qwen2.5-7B-Instruct.jinja` | Unsupported Jinja expression: - '< |
+| `Qwen-Qwen3-0.6B.jinja` | Unsupported Jinja expression: - '< |
+| `Qwen3-ASR.jinja` | Unsupported Jinja expression: - '< |
+| `Qwen3-Coder.jinja` | Unsupported Jinja expression: - '\n<' |
+| `Qwen3.5-4B.jinja` | Unsupported Jinja expression: - content |
+| `Qwen4-35B-A3B.jinja` | Unsupported Jinja expression: - content |
+| `Reka-Edge.jinja` | Unsupported Jinja expression: - content |
+| `Spark2.5.jinja` | Unsupported Jinja expression: - raise_exception('No messages provided.') |
+| `StepFun3.5-Flash.jinja` | Unsupported Jinja expression: - '' |
+| `Zyphra-ZONOS3-Mini-tts.jinja` | Unsupported Jinja expression: - ones[n] if n |
+| `deepseek-ai-DeepSeek-R1-Distill-Llama-8B.jinja` | Unsupported Jinja statement: - set add_generation_prompt = false - |
+| `deepseek-ai-DeepSeek-R1-Distill-Qwen-32B.jinja` | Unsupported Jinja expression: - '</think>' |
+| `deepseek-ai-DeepSeek-V3.1.jinja` | Unsupported Jinja statement: - set add_generation_prompt = false - |
+| `deepseek-ai-DeepSeek-V3.2.jinja` | Unsupported Jinja expression: - bos_token |
+| `deepseek-ai-DeepSeek-V4-Flash-0731.jinja` | Unsupported Jinja expression: - bos_token |
+| `deepseek-ai-DeepSeek-V4.jinja` | Unsupported Jinja expression: - bos_token |
+| `fireworks-ai-llama-3-firefunction-v2.jinja` | Invalid Jinja expression: raise_exception('Expected non-empty messages') |
+| `google-gemma-2-2b-it.jinja` | Invalid Jinja expression: raise_exception('System role not supported') |
+| `google-gemma-4-31B-it.jinja` | Invalid Jinja expression: format_argument(value['enum']) |
+| `google-translategemma-4b-it.jinja` | Invalid Jinja expression: raise_exception("Conversations must start with a user prompt.") |
+| `gradium-Phonon-tts.jinja` | Unsupported Jinja expression: - ns.parts |
+| `hexgrad-Kokoro-82M-tts.jinja` | Unsupported Jinja expression: '1' if segs |
+| `ibm-granite-granite-3.3-2B-Instruct.jinja` | Unsupported Jinja expression: - '< |
+| `ibm-granite-granite-4.0.jinja` | Unsupported Jinja expression: - '< |
+| `ibm-granite-granite-4.1.jinja` | Unsupported Jinja expression: - '< |
+| `inclusionai-ling-3.0-flash.jinja` | Unsupported Jinja expression: - '<role>SYSTEM</role>' |
+| `llama-cpp-deepseek-r1.jinja` | Unsupported Jinja expression: - '<｜tool▁outputs▁end｜><｜end▁of▁sentence｜>' |
+| `llama-cpp-rwkv-world.jinja` | Unsupported Jinja expression: - 'System: ' |
+| `llm-jp-llm-jp-4.1-8b-thinking.jinja` | Unsupported Jinja expression: - "string[]" |
+| `meetkai-functionary-medium-v3.1.jinja` | Unsupported Jinja expression: - bos_token |
+| `meetkai-functionary-medium-v3.2.jinja` | Invalid Jinja expression: convert_data_type(param_type) |
+| `meta-llama-Llama-3.1-8B-Instruct.jinja` | Unsupported Jinja expression: - bos_token |
+| `meta-llama-Llama-3.2-3B-Instruct.jinja` | Unsupported Jinja expression: - bos_token |
+| `meta-llama-Llama-3.3-70B-Instruct.jinja` | Unsupported Jinja expression: - bos_token |
+| `microsoft-Phi-3.5-mini-instruct.jinja` | Unsupported Jinja expression: '< |
+| `mistralai-Ministral-3-14B-Reasoning-2512.jinja` | Unsupported Jinja expression: - bos_token |
+| `mistralai-Mistral-Nemo-Instruct-2407.jinja` | Unsupported Jinja expression: - raise_exception("After the optional system message, conversation roles must alternate user/assistant/user/assistant/...") |
+| `mistralai-NemoChonk.jinja` | Unsupported Jinja expression: - state.sep |
+| `moonshotai-Kimi-K2.jinja` | Unsupported Jinja statement: - if tools - |
+| `muse-glimmer-1.5.jinja` | Unsupported Jinja expression: - raise_exception('Unsupported reasoning_effort: ' ~ reasoning_effort ~ '. Expected one of: low, medium, high, xhigh.') |
+| `muse-glimmer.jinja` | Unsupported Jinja expression: - - |
+| `muse-spark.jinja` | Unsupported Jinja expression: - value |
+| `n4ze3m-tiny-voca-tts.jinja` | Invalid Jinja expression: tts_norm_sub(ps, 'ˌ([^ˌ]*)$', 'ˈ%1') |
+| `openai-gpt-oss-120b.jinja` | Unsupported Jinja expression: - "string[]" |
+| `openbmb-MiniCPM5-1B.jinja` | Unsupported Jinja expression: - bos_token |
+| `poolside-Laguna-S-2.1.jinja` | Unsupported Jinja expression: - "〈 |
+| `poolside-Laguna-XS-2.1.jinja` | Unsupported Jinja expression: - "〈 |
+| `poolside-Laguna-XS.2.jinja` | Unsupported Jinja expression: - "〈 |
+| `swiss-ai-Apertus-v1.5.jinja` | Unsupported Jinja expression: - "string[]" |
+| `tencent-Hy3.jinja` | Unsupported Jinja expression: - raise_exception('reasoning_effort error : None, should be no_think/low/high') |
+| `thinkingmachines-Inkling-2-Small.jinja` | Unsupported Jinja expression: - raise_exception("Unknown reasoning_effort: " ~ eff) |
+| `thinkingmachines-Inkling.jinja` | Unsupported Jinja expression: - raise_exception("Unknown reasoning_effort: " ~ eff) |
+| `unsloth-Apriel-1.5.jinja` | Unsupported Jinja expression: - bos_token |
+| `unsloth-mistral-Devstral-Small-2507.jinja` | Unsupported Jinja expression: - bos_token |
+| `upstage-Solar-Open-100B.jinja` | Unsupported Jinja expression: - "\n\n" |
