@@ -1,2 +1,3 @@
 before<think>reason</think><｜DSML｜function_calls><｜DSML｜invoke name="lookup"><｜DSML｜parameter name="city" string="true">Paris</｜DSML｜parameter><｜DSML｜parameter name="count" string="false">2</｜DSML｜parameter></｜DSML｜invoke></｜DSML｜function_calls>after	success	282	beforeafter	reason	lookup	Paris	2
-before<think>reason</think><｜DSML｜function_calls><｜DSML｜invoke	need-more	70	before	reason			
+before<think>reason</think><｜DSML｜function_calls><｜DSML｜invoke	need-more	70	before	reason	-	-	-
+Calling both</think><｜DSML｜function_calls><｜DSML｜invoke name="get_time"><｜DSML｜parameter name="city" string="true">Paris</｜DSML｜parameter></｜DSML｜invoke><｜DSML｜invoke name="get_weather"><｜DSML｜parameter name="city" string="true">Paris</｜DSML｜parameter></｜DSML｜invoke></｜DSML｜function_calls>	success	330	Calling both		get_time,get_weather	Paris	-

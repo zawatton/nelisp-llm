@@ -104,7 +104,7 @@ than writing expected output by hand.
 | 58 | Mistral `[TOOL_CALLS][{...}]` array wrapper | Pass | Match through JSON array scanning |
 | 59 | Mistral call ID with leading zeroes | Pass | Match: explicit ID text is preserved |
 | 60 | Partial Python call and arguments streamed token by token | Pass | Match |
-| 61 | DeepSeek DSML invoke with typed parameters and `<think>` reasoning | Pass | Match for single invoke; Open: parallel invokes in one `function_calls` block (b13726 `test-chat.cpp`, “Multiple parallel tool calls with reasoning”) currently merge parameters into the first call |
+| 61 | DeepSeek DSML invoke with typed parameters and `<think>` reasoning, including two parallel invokes in one block | Pass | Match; reference PEG fixture checks both names and input end offset |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and

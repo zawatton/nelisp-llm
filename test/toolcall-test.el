@@ -292,6 +292,16 @@
       (nl-llm-toolcall-test-check "DSML reasoning and block removal"
         (and (equal (nth 4 expected) (plist-get parsed :reasoning))
              (equal (nth 3 expected) (plist-get parsed :content))))
+      (let* ((parallel-row (split-string (nth 2 rows) "\t"))
+             (parallel-result (nl-llm-toolcall-parse dsml (car parallel-row) nil))
+             (calls (plist-get parallel-result :tool-calls)))
+        (nl-llm-toolcall-test-check "DSML parallel invokes from reference PEG case"
+          (and (equal "success" (nth 1 parallel-row))
+               (= (string-bytes (car parallel-row))
+                  (string-to-number (nth 2 parallel-row)))
+               (equal (nth 5 parallel-row)
+                      (mapconcat (lambda (call) (plist-get call :name)) calls ","))
+               (= 2 (length calls)))))
       (nl-llm-toolcall-test-check "DSML partial block withheld"
         (let ((partial (nl-llm-toolcall-parse
                         dsml (car expected-partial) t)))
