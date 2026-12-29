@@ -1039,6 +1039,16 @@ Return the rule name."
           (error "Invalid pattern %s" pattern))
          (t (concat "\"\\\"\" (" (car body) ") \"\\\"\"")))))))
 
+(defun nl-llm-peg--grammar-schema-count (schema key default)
+  "Read non-negative integer schema count KEY, defaulting to DEFAULT."
+  (if (not (plist-member schema key))
+      default
+    (let ((value (plist-get schema key)))
+      (unless (and (integerp value) (>= value 0))
+        (error "JSON schema error at #: %s must be a non-negative integer"
+               (substring (symbol-name key) 1)))
+      value)))
+
 (defun nl-llm-peg--grammar-schema-array (child name schema root-schema)
   "Build an array schema rule NAME from CHILD and SCHEMA."
   (let* ((items (if (plist-member schema :items)
@@ -1064,8 +1074,8 @@ Return the rule name."
       (let* ((item-name (concat name "-item"))
              (item-rule (nl-llm-peg--grammar-expression
                          (nl-llm-peg-schema child item-name items nil root-schema)))
-             (minimum (or (plist-get schema :minItems) 0))
-             (maximum (or (plist-get schema :maxItems) -1)))
+             (minimum (nl-llm-peg--grammar-schema-count schema :minItems 0))
+             (maximum (nl-llm-peg--grammar-schema-count schema :maxItems -1)))
         (concat "\"[\" space "
                 (nl-llm-peg--grammar-schema-repeat
                  item-rule minimum maximum
