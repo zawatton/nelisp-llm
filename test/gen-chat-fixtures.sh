@@ -69,7 +69,7 @@ done
   --json test/chat-tojson.json \
   --output test/fixtures/chat-tojson.expected test/chat-tojson.jinja \
   >/dev/null 2>&1
-for case in arithmetic compare concat boolean tojson-ascii tojson-sort tojson-indent; do
+for case in arithmetic compare concat boolean tojson-ascii tojson-sort tojson-indent replace; do
   "$REF/build/bin/test-chat-template" --no-common \
     --json "test/chat-$case.json" \
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \

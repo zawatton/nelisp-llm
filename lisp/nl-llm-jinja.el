@@ -355,6 +355,12 @@
                             (t (error "Jinja join filter requires a sequence")))))
        (mapconcat #'nl-llm-jinja--string sequence
                   (nl-llm-jinja--string separator))))
+    ("replace"
+     (let ((old (nl-llm-jinja--string (or (car arguments) "")))
+           (new (nl-llm-jinja--string (or (cadr arguments) "")))
+           (string (nl-llm-jinja--string value)))
+       (if (string-empty-p old) string
+         (replace-regexp-in-string (regexp-quote old) new string t t))))
     ("first"
      (cond ((and (vectorp value) (> (length value) 0)) (aref value 0))
            ((and (listp value) value) (car value))
