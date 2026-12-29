@@ -65,16 +65,16 @@ remaining error-text differences:
 
 | Tool | Error-text differences | Named failing families |
 |---|---:|---|
-| `llama-cli` | 33 | JSON parser diagnostics, CPU ranges, speculative constraints |
-| `llama-completion` | 35 | JSON parser diagnostics, numeric handler messages |
-| `llama-perplexity` | 24 | enum and logit-bias errors |
-| `llama-imatrix` | 24 | JSON parser diagnostics, file and RPC errors |
+| `llama-cli` | 6 | JSON parser diagnostics, removed numeric option ordering, tensor-buffer diagnostics |
+| `llama-completion` | 6 | JSON parser diagnostics, non-UTF-8 diagnostics |
+| `llama-perplexity` | 5 | JSON parser diagnostics |
+| `llama-imatrix` | 11 | JSON parser diagnostics, file quote style, output-format diagnostics |
 | `llama-bench` | 549 | benchmark-specific option and range diagnostics |
 | `llama-gguf-split` | 364 | split-tool parser messages and size validation |
-| `llama-batched-bench` | 45 | enum and output-format diagnostics |
+| `llama-batched-bench` | 32 | enum, integer-list, and output-format diagnostics |
 
 The same 100-case CLI diagnostic seed `7` has one mismatch on both runtimes:
-the detailed nlohmann JSON parse error for `--chat-template-kwargs on`.
+the detailed nlohmann JSON parse error for `--chat-template-kwargs on`; random seed `104729` still exposes JSON parser diagnostics and tool-specific error wording listed above.
 Diagnostic mismatches can be written as JSON with `--mismatch-json`; the
 generated corpus records each argv and both error lines.
 
