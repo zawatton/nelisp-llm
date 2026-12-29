@@ -124,6 +124,21 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-special-ids.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+chat = ROOT / "llama-template-list"
+chat.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "special_tokens_map.json", "config.json"):
+    (chat / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+chat_config = json.loads((ROOT / "llama" / "tokenizer_config.json").read_text())
+chat_config["chat_template"] = [
+    {"name": "default", "template": "Default {{ messages }}"},
+    {"name": "tool-use", "template": "Tool {{ messages }}"},
+]
+(chat / "tokenizer_config.json").write_text(json.dumps(chat_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(chat), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-template-list.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -146,4 +161,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated twelve reference metadata cases and one BPE reference verdict")
+print("generated thirteen reference metadata cases and one BPE reference verdict")

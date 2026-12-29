@@ -967,6 +967,26 @@ config families with a SentencePiece tokenizer.model."
                       ("tokenizer.ggml.padding_token_id" 0) ("tokenizer.ggml.eot_token_id" 107)))
         (setq records (nl-llm-gguf-cli--hf-add records (car item) 4 (cadr item))))
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
+    (let* ((jinja (expand-file-name "chat_template.jinja" directory))
+           (chat-json (expand-file-name "chat_template.json" directory))
+           (template (gethash "chat_template" tokenizer-config)))
+      (cond ((file-exists-p jinja)
+             (setq template (with-temp-buffer
+                              (insert-file-contents jinja)
+                              (buffer-string))))
+            ((file-exists-p chat-json)
+             (setq template
+                   (gethash "chat_template"
+                            (nl-llm-gguf-cli--hf-json chat-json)))))
+      (dolist (replacement (nl-llm-gguf-cli--set-chat-template nil template))
+        (let ((value (cdr replacement)))
+          (setq records
+                (nl-llm-gguf-cli--hf-add
+                 records (car replacement)
+                 (if (and (consp value) (eq (car value) :array)) 9 8)
+                 (if (and (consp value) (eq (car value) :array))
+                     (cons (nth 1 value) (cddr value))
+                   value))))))
     (nl-llm-gguf-write-new output records nil 3 32 'no-pad)))
 
 (defun nl-llm-gguf-cli--float32-bits-to-f16 (bits)
