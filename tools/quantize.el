@@ -97,6 +97,19 @@ OVERRIDES is the ordered list returned by the parse functions above."
         value
       (error "Invalid scoring %S for --target-scoring" text))))
 
+(defun nl-llm-quantize-validate-target-options (options)
+  "Validate target-selection OPTIONS using b13726 command-line rules.
+OPTIONS is a plist with optional :target-bpw, :target-size, and
+:target-scoring keys.  Return t when the target flags are consistent."
+  (let ((has-bpw (plist-member options :target-bpw))
+        (has-size (plist-member options :target-size))
+        (scoring (plist-get options :target-scoring)))
+    (when (and has-bpw has-size)
+      (error "Cannot combine --target-bpw and --target-size"))
+    (when (and scoring (not (or has-bpw has-size)))
+      (error "--target-scoring needs --target-bpw or --target-size"))
+    t))
+
 (defun nl-llm-quantize--parse-c-number-prefix (text)
   "Return a plist for the C-locale floating prefix in TEXT.
 The plist contains :value, :end (the character after the prefix), and :token.

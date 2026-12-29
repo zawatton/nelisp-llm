@@ -54,6 +54,30 @@ def reference_accepts(option, value, directory):
     return "failed to load model" in proc.stdout.lower()
 
 
+def reference_scoring_accepts(value, directory):
+    proc = subprocess.run(
+        [str(quantize), "--target-scoring", value, str(directory / "missing-model.gguf"),
+         str(directory / "out.gguf"), "Q4_0"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+    )
+    return "invalid scoring" not in proc.stdout.lower()
+
+
+def reference_target_combo(has_bpw, has_size, has_scoring, directory):
+    args = [str(quantize)]
+    if has_bpw:
+        args += ["--target-bpw", "4"]
+    if has_size:
+        args += ["--target-size", "1k"]
+    if has_scoring:
+        args += ["--target-scoring", "auto"]
+    args += [str(directory / "missing-model.gguf"), str(directory / "out.gguf"), "Q4_0"]
+    proc = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, check=False)
+    output = proc.stdout.lower()
+    return "needs --target-bpw" not in output and "usage:" not in output
+
+
 with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
     directory = Path(tmp)
     forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize-options)"]
@@ -149,6 +173,53 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
             f"{json.dumps(expected_ftype)}) "
             f"(error \"get_ftype bpw={value!r} expected={expected_ftype}\"))")
     cases += len(bpw_cases)
+    scoring_values = (
+        ("auto", "auto"), ("AUTO", "auto"), ("estimated", "estimated"),
+        ("EsTiMaTeD", "estimated"), ("measured", "measured"),
+        ("MEASURED", "measured"), ("", None), ("automatic", None),
+        ("estimate", None), (" measured", None), ("measured ", None),
+        ("auto\t", None),
+    )
+    for text, expected_scoring in scoring_values:
+        accepted = reference_scoring_accepts(text, directory)
+        if accepted != (expected_scoring is not None):
+            raise AssertionError(f"b13726 scoring classifier mismatch for {text!r}")
+        if accepted:
+            forms.append(
+                f"(unless (equal (nl-llm-quantize-parse-target-scoring {json.dumps(text)}) "
+                f"{json.dumps(expected_scoring)}) (error \"target-scoring {text!r}\"))")
+        else:
+            forms.append(
+                f"(unless (condition-case nil "
+                f"(progn (nl-llm-quantize-parse-target-scoring {json.dumps(text)}) nil) "
+                f"(error t)) (error \"target-scoring accepted {text!r}\"))")
+        cases += 1
+    for has_bpw in (False, True):
+        for has_size in (False, True):
+            for has_scoring in (False, True):
+                accepted = reference_target_combo(has_bpw, has_size, has_scoring, directory)
+                expected = not (has_bpw and has_size) and not (has_scoring and not (has_bpw or has_size))
+                if accepted != expected:
+                    raise AssertionError(
+                        f"b13726 target flag combination mismatch: {has_bpw} {has_size} {has_scoring}")
+                options = []
+                if has_bpw:
+                    options.extend((":target-bpw", "4.0"))
+                if has_size:
+                    options.extend((":target-size", "1024"))
+                if has_scoring:
+                    options.extend((":target-scoring", '"auto"'))
+                plist = "'(" + " ".join(options) + ")"
+                if expected:
+                    forms.append(
+                        f"(unless (nl-llm-quantize-validate-target-options {plist}) "
+                        f"(error \"target flag combination rejected {has_bpw} {has_size} {has_scoring}\"))")
+                else:
+                    forms.append(
+                        f"(unless (condition-case nil "
+                        f"(progn (nl-llm-quantize-validate-target-options {plist}) nil) "
+                        f"(error t)) (error \"target flag combination accepted {has_bpw} {has_size} {has_scoring}\"))")
+                cases += 1
     forms.append(f'(princ "TARGET OPTIONS PASS cases={cases} source=b13726\\n")')
     script = directory / "target-options.el"
     script.write_text("\n".join(forms) + "\n")
