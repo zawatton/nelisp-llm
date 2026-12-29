@@ -13,6 +13,8 @@ CASES = [
     {"input": []},
     {"input": None},
     {"input": 3},
+    {"input": [None]},
+    {"input": {"prompt_string": 4}},
 ]
 records = []
 for body in CASES:

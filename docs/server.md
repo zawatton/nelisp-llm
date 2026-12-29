@@ -39,8 +39,9 @@ selected token utility type errors return exact reference
 400 errors. `/detokenize` also returns the reference's 500 range-check object
 for negative and out-of-vocabulary token IDs. The disabled `/props` update and
 `/rerank` errors match the reference. Enabled embedding requests validate
-required content, encoding format, and empty input cases against a b13726
-server started with mean pooling. `/apply-template` and `/v1/messages/count_tokens` match the test model
+required content, encoding format, empty input cases, and prompt shapes against
+b13726 with mean pooling. The fixture has nine varied cases.
+`/apply-template` and `/v1/messages/count_tokens` match the test model
 conversation template and token count. `/infill` returns the exact b13726
 unsupported-model error
 when the backend exposes no infill hook; FIM-capable generation is not wired yet. Request data is passed to the backend as a plist.

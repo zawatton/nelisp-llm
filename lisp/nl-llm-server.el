@@ -328,11 +328,23 @@ This exercises the save file protocol without pretending to contain KV data."
                 messages)))
       (nreverse messages))))
 
+(defun nl-llm-server--embedding-subprompt-valid-p (prompt)
+  "Return non-nil when PROMPT matches b13726's input subprompt shapes."
+  (cond
+   ((stringp prompt) t)
+   ((nl-llm-server--json-object-p prompt)
+    (and (plist-member prompt :prompt_string)
+         (nl-llm-server--embedding-subprompt-valid-p
+          (plist-get prompt :prompt_string))))
+   ((listp prompt)
+    (if (cl-some #'numberp prompt)
+        (cl-every (lambda (item) (or (numberp item) (stringp item))) prompt)
+      (cl-every #'nl-llm-server--embedding-subprompt-valid-p prompt)))
+   (t nil)))
+
 (defun nl-llm-server--embedding-input-valid-p (input)
   "Return non-nil when INPUT has a supported top-level embedding shape."
-  (or (stringp input)
-      (nl-llm-server--json-object-p input)
-      (and (listp input) (not (nl-llm-server--json-object-p input)))))
+  (nl-llm-server--embedding-subprompt-valid-p input))
 
 (defun nl-llm-server--query-value (query name)
   "Return parameter NAME from QUERY, or nil when it is absent."
@@ -949,6 +961,15 @@ This exercises the save file protocol without pretending to contain KV data."
                (equal (plist-get body :content) "")))
       (list 400 (list :error (list :code 400 :message "Input content cannot be empty"
                                    :type "invalid_request_error")) nil))
+     ((and (equal method "POST")
+           (member path '("/embeddings" "/v1/embeddings"))
+           (plist-get nl-llm-server-backend :embeddings-enabled)
+           (nl-llm-server--json-object-p (plist-get body :input))
+           (plist-member (plist-get body :input) :prompt_string)
+           (not (or (stringp (plist-get (plist-get body :input) :prompt_string))
+                    (listp (plist-get (plist-get body :input) :prompt_string)))))
+      (nl-llm-server--type-error
+       "string" (plist-get (plist-get body :input) :prompt_string)))
      ((and (equal method "POST")
            (member path '("/embeddings" "/v1/embeddings"))
            (plist-get nl-llm-server-backend :embeddings-enabled)
