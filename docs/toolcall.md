@@ -64,7 +64,7 @@ than writing expected output by hand.
 | 19 | PEG `through(content, delimiter, rest)` | Pass | Match for content through one delimiter |
 | 20 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
 | 21 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references |
-| 22 | PEG trigger rule and lazy grammar generation | Pass | Partial: core PEG combinators and one literal `until` delimiter serialize to GBNF; automatic trigger metadata, lazy generation, multi-delimiter `until`, lookahead and negated sets remain unsupported |
+| 22 | PEG trigger rule and lazy grammar generation | Pass | Partial: core PEG combinators, one literal `until`/`through` delimiter and simple negated character sets serialize to GBNF; automatic trigger metadata, lazy generation, multi-delimiter `until` and lookahead remain unsupported |
 | 23 | PEG token ID registered in the builder | Pass | Match: host alist/hash table resolves special token strings; unmatched text stays literal |
 | 24 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
 | 25 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
@@ -150,5 +150,5 @@ host vocabulary lookup is supplied through `nl-llm-peg-token-id-map`;
 `nl-llm-peg-token-id` accepts explicit IDs and the parse call accepts a
 per-character token stream. Invalid byte ranges are available on parse results
 and tagged nodes. The PEG GBNF serializer rejects multi-delimiter `until`,
-lookahead, negated sets and token IDs without reverse vocabulary text. Full
+lookahead, multi-character negated sets and token IDs without reverse vocabulary text. Full
 lazy generation still needs trigger metadata tied to parser rules.

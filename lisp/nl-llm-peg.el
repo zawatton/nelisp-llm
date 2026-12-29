@@ -173,7 +173,12 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
                    body minimum (or maximum minimum))))))
       ('token-set
        (if (cadr args)
-           (error "Negated token-set cannot be represented as GBNF")
+           (if (cl-every (lambda (text) (= (length text) 1)) (car args))
+               (let ((chars (mapcar (lambda (text) (aref text 0)) (car args))))
+                 (when (cl-some (lambda (char) (memq char '(?\] ?\\ ?^ ?-))) chars)
+                   (error "Negated token-set contains a GBNF class metacharacter"))
+                 (concat "[^" (apply #'string chars) "]"))
+             (error "Negated multi-character token-set cannot be represented as GBNF"))
          (concat "(" (mapconcat #'nl-llm-peg--grammar-quote (car args) " | ") ")")))
       ('token-id (error "Token ID GBNF needs a reverse vocabulary map"))
       ('until
@@ -184,6 +189,12 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
            (push name nl-llm-peg--grammar-seen)
            (push (cons name (list :until args)) nl-llm-peg--grammar-definitions))
          name))
+      ('through
+       (let ((content (nl-llm-peg--grammar-expression (nth 0 args)))
+             (delimiter (nl-llm-peg--grammar-expression (nth 1 args))))
+         (if (nth 2 args)
+             (concat "(" content " " delimiter " | " content ")")
+           (concat content " " delimiter))))
       ('sequence
        (if args (mapconcat #'nl-llm-peg--grammar-expression args " ") "\"\""))
       ('choice
@@ -279,8 +290,8 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
 (defun nl-llm-peg-grammar (parser)
   "Return GBNF for supported PARSER combinators.
 Tags and atomic nodes are erased. `until' accepts one literal delimiter.
-Lookahead, negated sets and multi-delimiter `until' are rejected because a
-plain GBNF expression cannot preserve those PEG behaviors."
+`through' serializes its content and delimiter. Lookahead and multi-delimiter
+`until' are rejected because plain GBNF cannot preserve those PEG behaviors."
   (unless (nl-llm-peg-parser-p parser)
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
   (let* ((nl-llm-peg--grammar-definitions nil)

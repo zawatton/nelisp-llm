@@ -92,6 +92,13 @@
     (nl-llm-toolcall-test-check "PEG grammar serializes until delimiter"
       (string-match-p "^until-[a-f0-9]+ ::= "
                       (nl-llm-peg-grammar (nl-llm-peg-until "</x>"))))
+    (nl-llm-toolcall-test-check "PEG grammar serializes through delimiter"
+      (string-match-p "until-[a-f0-9]+-0"
+                      (nl-llm-peg-grammar
+                       (nl-llm-peg-through (nl-llm-peg-until "!") "!"))))
+    (nl-llm-toolcall-test-check "PEG grammar serializes negated character token set"
+      (string-match-p "\\[\\^xy\\]"
+                      (nl-llm-peg-grammar (nl-llm-peg-token-set '("x" "y") t))))
     (let* ((rule (nl-llm-peg-rule-ref "letters"))
            (_ (nl-llm-peg-define-rule
                rule (nl-llm-peg-choice
