@@ -1223,6 +1223,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (error "Jinja sum filter requires numeric values"))
            (setq total (+ total number))))
        total))
+    ("dictsort" (nl-llm-jinja--mapping-method value "dictsort" arguments))
     ("first"
      (cond ((and (vectorp value) (> (length value) 0)) (aref value 0))
            ((and (listp value) value) (car value))
@@ -1860,6 +1861,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         ((equal operator "!=") (if (equal left right) :false t))
         ((equal operator "~") (concat (nl-llm-jinja--string left)
                                        (nl-llm-jinja--string right)))
+        ((and (equal operator "+") (or (stringp left) (stringp right)))
+         (concat (nl-llm-jinja--string left) (nl-llm-jinja--string right)))
+        ((and (equal operator "+") (vectorp left) (vectorp right))
+         (vconcat left right))
         ((equal operator "+") (+ left right))
         ((equal operator "-") (- left right))
         ((equal operator "*") (* left right))
