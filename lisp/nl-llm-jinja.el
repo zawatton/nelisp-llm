@@ -976,13 +976,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (t character))))
    (string-to-list string) ""))
 
+(defun nl-llm-jinja--keyword-argument-p (argument)
+  "Return non-nil if evaluated ARGUMENT is a keyword/value pair."
+  (and (consp argument) (stringp (car argument))))
+
 (defun nl-llm-jinja--filter-argument (arguments name position)
   "Return keyword NAME or positional POSITION from filter ARGUMENTS."
   (let ((keyword (assoc-string name arguments)))
     (if keyword
         (cdr keyword)
       (let ((argument (nth position arguments)))
-        (unless (consp argument) argument)))))
+        (unless (nl-llm-jinja--keyword-argument-p argument) argument)))))
 
 (defun nl-llm-jinja--undefined-filter (name)
   "Return b13726 NAME's result when applied to an undefined value."
@@ -1009,7 +1013,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ("int"
      (let* ((keyword-default (assoc-string "default" arguments))
             (keyword-base (assoc-string "base" arguments))
-            (positional (cl-remove-if #'consp arguments))
+            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (default (if keyword-default (cdr keyword-default)
                        (or (car positional) 0)))
             (base (if keyword-base (cdr keyword-base) (nth 1 positional))))
@@ -1027,7 +1031,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ("float"
      (let* ((keyword-default (assoc-string "default" arguments))
             (default (if keyword-default (cdr keyword-default)
-                       (if (consp (car-safe arguments)) 0.0
+                       (if (nl-llm-jinja--keyword-argument-p
+                            (car-safe arguments)) 0.0
                          (or (car arguments) 0.0)))))
        (cond ((numberp value) (float value))
              ((eq value t) 1.0)
@@ -1079,7 +1084,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            ((hash-table-p value) (hash-table-count value))
            (t (error "Jinja length filter requires a sequence or mapping"))))
     ((or "default" "d")
-     (let* ((positional (cl-remove-if #'consp arguments))
+     (let* ((positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (fallback (car positional))
             (keyword-boolean (assoc-string "boolean" arguments))
             (argument-count (1+ (length arguments)))
@@ -1095,7 +1100,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (or (eq value nl-llm-jinja--missing) (null value)))
            fallback value)))
     ("join"
-     (let* ((positional (cl-remove-if #'consp arguments))
+     (let* ((positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (keyword-delimiter (assoc-string "d" arguments))
             (keyword-attribute (assoc-string "attribute" arguments))
             (separator (if keyword-delimiter (cdr keyword-delimiter)
@@ -1148,7 +1153,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
                             (t (error "Jinja %s filter requires a sequence" name))))
-            (positional (cl-remove-if #'consp arguments))
+            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (case-sensitive (if case-keyword (nl-llm-jinja--truthy-p
@@ -1181,7 +1186,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
                             (t (error "Jinja sort filter requires a sequence"))))
-            (positional (cl-remove-if #'consp arguments))
+            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (reverse-keyword (assoc-string "reverse" arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
@@ -1213,7 +1218,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
                             (t (error "Jinja unique filter requires a sequence"))))
-            (positional (cl-remove-if #'consp arguments))
+            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (case-sensitive (if case-keyword (nl-llm-jinja--truthy-p
@@ -1236,7 +1241,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
                             (t (error "Jinja map filter requires a sequence"))))
-            (positional (cl-remove-if #'consp arguments))
+            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (default-keyword (assoc-string "default" arguments))
             (attribute (if attribute-keyword (cdr attribute-keyword) nil))
@@ -1257,7 +1262,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
                             (t (error "Jinja %s filter requires a sequence" name))))
-            (positional (cl-remove-if #'consp arguments))
+            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (attribute-filter (string-suffix-p "attr" name))
             (attribute (and attribute-filter (car positional)))
             (test-name (nth (if attribute-filter 1 0) positional))
@@ -1302,7 +1307,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
                             (t (error "Jinja sum filter requires a sequence"))))
-            (positional (cl-remove-if #'consp arguments))
+            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (start-keyword (assoc-string "start" arguments))
             (attribute (if attribute-keyword (cdr attribute-keyword)
@@ -1357,16 +1362,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (vector (car pair) (cdr pair))
                             (cdr pair))) pairs))))
     ("indent"
-     (let* ((width-arg (or (assoc-string "width" arguments) (nth 0 arguments)))
-            (first-arg (or (assoc-string "first" arguments) (nth 1 arguments)))
-            (blank-arg (or (assoc-string "blank" arguments) (nth 2 arguments)))
-            (width (if (consp width-arg) (cdr width-arg) width-arg))
+     (let* ((width-arg (nl-llm-jinja--filter-argument arguments "width" 0))
+            (first-arg (nl-llm-jinja--filter-argument arguments "first" 1))
+            (blank-arg (nl-llm-jinja--filter-argument arguments "blank" 2))
+            (width width-arg)
             (first (and first-arg
-                        (nl-llm-jinja--truthy-p
-                         (if (consp first-arg) (cdr first-arg) first-arg))))
+                        (nl-llm-jinja--truthy-p first-arg)))
             (blank (and blank-arg
-                        (nl-llm-jinja--truthy-p
-                         (if (consp blank-arg) (cdr blank-arg) blank-arg))))
+                        (nl-llm-jinja--truthy-p blank-arg)))
             (indent (cond ((integerp width) (make-string (max 0 width) ?\s))
                           ((stringp width) width)
                           (t "    ")))
@@ -1835,7 +1838,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (signal 'error
                     (list (format "Function 'raise_exception' expected between 1 and 999 arguments, got %d"
                                   (length arguments)))))
-          (let ((message (if (consp (car arguments))
+          (let ((message (if (nl-llm-jinja--keyword-argument-p
+                              (car arguments))
                              nl-llm-jinja--missing
                            (car arguments))))
             (unless (stringp message)
@@ -1844,7 +1848,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                message "raise_exception"))
             (error "Jinja Exception: %s" message)))
          ("strftime_now"
-          (let ((positional (cl-remove-if #'consp arguments)))
+          (let ((positional
+                 (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
             (unless arguments
               (signal 'error
                       (list "Function 'strftime_now' expected between 1 and 999 arguments, got 0")))
@@ -1933,7 +1938,9 @@ When CALLER is non-nil, bind it as the macro's caller function."
                 (nl-llm-jinja--array-mutation value (nth 1 expression)
                                               name arguments vars))
                ("slice"
-                (let ((positional (cl-remove-if #'consp arguments)))
+                (let ((positional
+                       (cl-remove-if #'nl-llm-jinja--keyword-argument-p
+                                     arguments)))
                   (unless (= (length positional) 3)
                     (error "Undefined is not an int value"))
                   (let ((fields (mapcar (lambda (item) (list 'literal item))
@@ -2545,7 +2552,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
 (defun nl-llm-jinja--array-mutation (array object-expression name arguments vars)
   "Apply mutating array method NAME to ARRAY at OBJECT-EXPRESSION."
   (unless (vectorp array) (error "Jinja %s requires an array" name))
-  (let ((positional (cl-remove-if #'consp arguments)))
+  (let ((positional
+         (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
     (pcase name
       ("append"
        (unless (= (length positional) 1)
@@ -2575,17 +2583,21 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                  (push (cons key value) result)) mapping)
                       (nreverse result))
                   mapping))
-         (positional (cl-remove-if #'consp arguments))
+         (positional
+          (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
          (case-arg (or (assoc-string "case_sensitive" arguments)
                        (nth 0 positional)))
          (by-arg (or (assoc-string "by" arguments) (nth 1 positional)))
          (reverse-arg (or (assoc-string "reverse" arguments)
                           (nth 2 positional)))
          (case-sensitive (nl-llm-jinja--truthy-p
-                          (if (consp case-arg) (cdr case-arg) case-arg)))
-         (by (if (consp by-arg) (cdr by-arg) by-arg))
+                          (if (nl-llm-jinja--keyword-argument-p case-arg)
+                              (cdr case-arg) case-arg)))
+         (by (if (nl-llm-jinja--keyword-argument-p by-arg)
+                 (cdr by-arg) by-arg))
          (reverse (nl-llm-jinja--truthy-p
-                   (if (consp reverse-arg) (cdr reverse-arg) reverse-arg))))
+                   (if (nl-llm-jinja--keyword-argument-p reverse-arg)
+                       (cdr reverse-arg) reverse-arg))))
     (pcase name
       ((or "keys" "list" "items" "values")
        (nl-llm-jinja--filter mapping name arguments))
