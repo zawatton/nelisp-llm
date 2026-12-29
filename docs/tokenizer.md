@@ -194,12 +194,10 @@ The MiniCPM5 callback's case-insensitive contractions, three-digit numeric
 chunks, punctuation tails, and whitespace rules match all 127 generated cases
 in both runtimes. The ExaOne MoE spaced-word pattern and single newline or
 slash punctuation tail match all 127 generated cases in both runtimes.
-The AFMOE grouped-script and digit-run callback matches 118/127 generated
-cases on both runtimes. Remaining failures are `edge-23`, `edge-27`,
-`random-4e454c495350-0016`, `random-00b13726-0017`,
-`random-00c0ffee-0018`, `random-5eed1234-0019`,
-`random-31415926-0021`, `random-deadbeef-0022`, and
-`random-7f00c0de-0023`.
+The AFMOE grouped-script and digit-run callback matches all 127 generated
+cases on both runtimes. Numeric runs are divided into the reference's leading
+1-to-3 digit group followed by groups of three, and the callback accumulates
+chunks linearly for long input.
 The Soprano lowercase and whitespace-normalization path matches 100/127
 generated cases on both runtimes. Remaining failures are `edge-35`, `edge-40`,
 `edge-41`, `edge-42`, `edge-43`, `edge-44`, `edge-46`, `edge-47`, `edge-48`,

@@ -1055,31 +1055,37 @@
         (cond
          ((nl-llm-unicode-digit-p c)
           (when (< start i)
-            (setq out (nconc out
-                             (nl-llm-vocab--deepseek3-chunks
-                              (substring text start i)))))
+            (setq out (nconc (reverse
+                              (nl-llm-vocab--deepseek3-chunks
+                               (substring text start i))) out)))
           (let ((end i))
             (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
               (setq i (1+ i)))
-            (setq out (nconc out (list (substring text end i))))
+            (let ((remainder (% (- i end) 3)) (first t))
+              (when (= remainder 0) (setq remainder 3))
+              (while (< end i)
+                (let ((next (min i (+ end (if first remainder 3)))))
+                  (push (substring text end next) out)
+                  (setq
+                        end next first nil))))
             (setq start i)))
          ((nl-llm-vocab--afmoe-script-p c)
           (when (< start i)
-            (setq out (nconc out
-                             (nl-llm-vocab--deepseek3-chunks
-                              (substring text start i)))))
+            (setq out (nconc (reverse
+                              (nl-llm-vocab--deepseek3-chunks
+                               (substring text start i))) out)))
           (let ((end i))
             (while (and (< i n)
                         (nl-llm-vocab--afmoe-script-p (aref text i)))
               (setq i (1+ i)))
-            (setq out (nconc out (list (substring text end i))))
+            (push (substring text end i) out)
             (setq start i)))
          (t (setq i (1+ i))))))
     (when (< start n)
-      (setq out (nconc out
-                       (nl-llm-vocab--deepseek3-chunks
-                        (substring text start n)))))
-    out))
+      (setq out (nconc (reverse
+                        (nl-llm-vocab--deepseek3-chunks
+                         (substring text start n))) out)))
+    (nreverse out)))
 
 (defun nl-llm-vocab--soprano-normalize (text)
   "Lowercase TEXT and collapse each whitespace run to one ASCII space."
