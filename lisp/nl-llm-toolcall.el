@@ -421,6 +421,21 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
         (setq i (max header-end span-end))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--python-json-text (text)
+  "Convert Python boolean/null and string literals in TEXT to JSON syntax."
+  (let ((regexp
+         "\\(?:\"\\(?:\\\\.\\|[^\"\\\\]\\)*\"\\|'\\(?:\\\\.\\|[^'\\\\]\\)*'\\|\\_<True\\_>\\|\\_<False\\_>\\|\\_<None\\_>\\)"))
+    (replace-regexp-in-string
+     regexp
+     (lambda (match)
+       (cond ((equal match "True") "true")
+             ((equal match "False") "false")
+             ((equal match "None") "null")
+             ((= (aref match 0) ?')
+              (concat "\"" (substring match 1 -1) "\""))
+             (t match)))
+     text t t)))
+
 (defun nl-llm-toolcall--python-arguments (text)
   "Parse comma-separated Python keyword arguments in TEXT into a plist."
   (let ((i 0) (length (length text)) (start 0) (quoted nil) (escaped nil)
@@ -447,9 +462,9 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                (raw (match-string 2 piece))
                (value (cond ((equal raw "True") t) ((equal raw "False") :false)
                             ((equal raw "None") nil)
-                            ((and (> (length raw) 1) (= (aref raw 0) ?'))
-                             (substring raw 1 (1- (length raw))))
-                            (t (condition-case nil (json-parse-string raw)
+                            (t (condition-case nil
+                                   (json-parse-string
+                                    (nl-llm-toolcall--python-json-text raw))
                                  (error raw))))))
           (setq result (append result (list key value))))))
     result))

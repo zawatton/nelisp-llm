@@ -306,6 +306,23 @@
                       (mapconcat (lambda (call)
                                    (json-serialize (plist-get call :arguments)))
                                  calls ";"))))))
+      (let* ((rows (with-temp-buffer
+                     (insert-file-contents "test/fixtures/llama-b13726-lfm2.tsv")
+                     (split-string (buffer-string) "\n" t)))
+             (lfm2 (nl-llm-toolcall-parser "<|tool_call_start|>" nil))
+             (nested (mapcar (lambda (line)
+                               (let* ((row (split-string line "\t"))
+                                      (parsed (nl-llm-toolcall-parse lfm2 (car row) nil))
+                                      (call (car (plist-get parsed :tool-calls))))
+                                 (and (equal "success" (nth 1 row))
+                                      (= (string-bytes (car row))
+                                         (string-to-number (nth 2 row)))
+                                      (equal (nth 3 row) (plist-get call :name))
+                                      (equal (json-serialize (json-parse-string (nth 4 row)))
+                                             (json-serialize (plist-get call :arguments))))))
+                             (nthcdr 2 rows))))
+        (nl-llm-toolcall-test-check "LFM2 nested Python and JSON literals match b13726"
+          (and (= (length nested) 2) (not (memq nil nested)))))
     (let ((kimi (nl-llm-toolcall-parser
                  "<|tool_calls_section_begin|><|tool_call_begin|>" nil))
           (rows (with-temp-buffer

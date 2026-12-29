@@ -7,7 +7,7 @@
 
 int main() {
     const common_json tools = common_json::parse(
-        R"([{"type":"function","function":{"name":"special_function","parameters":{"type":"object","properties":{"arg1":{"type":"integer"}},"required":["arg1"]}}},{"type":"function","function":{"name":"get_time","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}}])");
+        R"([{"type":"function","function":{"name":"special_function","parameters":{"type":"object","properties":{"arg1":{"type":"integer"}},"required":["arg1"]}}},{"type":"function","function":{"name":"get_time","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}},{"type":"function","function":{"name":"set_config","parameters":{"type":"object","properties":{"config":{"type":"object"}},"required":["config"]}}}])");
     auto arena = build_chat_peg_parser([&](common_chat_peg_builder & parser) {
         return parser.sequence({
             parser.literal("<|tool_call_start|>"),
@@ -37,4 +37,6 @@ int main() {
     };
     emit("<|tool_call_start|>[special_function(arg1=1)]<|tool_call_end|>");
     emit("<|tool_call_start|>[special_function(arg1=1), get_time(city=\"Paris\")]<|tool_call_end|>");
+    emit("<|tool_call_start|>[set_config(config={\"enabled\": True, \"count\": 3})]<|tool_call_end|>");
+    emit("<|tool_call_start|>[set_config(config={\"enabled\": true, \"note\": null})]<|tool_call_end|>");
 }
