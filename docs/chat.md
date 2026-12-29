@@ -133,8 +133,10 @@ output string byte for byte.
 
 The seeded arithmetic check uses seed `20260608` and compares 1,000 random
 integer additions against b13726. A second differential corpus covers 384 inputs
-across 16 printed seeds and eight shapes: numeric scalars, Unicode and whitespace
-text (including split, casing, format, and prefix/suffix methods), sequences, mappings (including object member access and `dictsort`), records, and stepped slices. Its expected output is
+across 16 printed seeds and nine shapes: numeric scalars, Unicode and whitespace
+text (including split, casing, format, and prefix/suffix methods), sequences,
+mappings (including object member access and `dictsort`), records, stepped
+slices, macros, caller closures, and undefined values. Its expected output is
 rendered by b13726 and compared byte for byte on Emacs and NeLisp.
 
 ## Render timing

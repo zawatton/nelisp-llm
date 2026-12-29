@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
          7, 99, 65537, 1234567, 9876543, 0xBAD5EED, 0x5EED, 0xDEADBEEF]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "undefined")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "undefined")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 
@@ -46,6 +46,9 @@ def make_cases(seed):
             cases.append({"kind": kind, "value": value, "start": start,
                           "stop": stop, "step": step})
         elif kind == "macro":
+            cases.append({"kind": kind, "name": rng.choice(NAMES),
+                          "suffix": rng.choice(["!", "?", "...", "-"])})
+        elif kind == "caller":
             cases.append({"kind": kind, "name": rng.choice(NAMES),
                           "suffix": rng.choice(["!", "?", "...", "-"])})
         else:
