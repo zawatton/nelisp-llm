@@ -43,7 +43,7 @@
                   "if" "elif" "for" "range" "slice" "set" "list-literal" "mapping-literal" "tuple-literal" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
-                  "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
+                  "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "selectattr" "rejectattr" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
                   "reverse" "first" "last"
                   "first-empty" "last-empty"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
@@ -118,6 +118,8 @@
                        ((or (equal case "unique") (equal case "unique-case")) nil)
                        ((or (equal case "map-attribute")
                             (equal case "map-filter")) nil)
+                       ((or (equal case "selectattr")
+                            (equal case "rejectattr")) nil)
                        ((or (equal case "min") (equal case "max"))
                         '(("values" . [5 2 8])))
                        ((equal case "min-attribute")

@@ -686,6 +686,22 @@
                       (error "Jinja map requires an attribute or filter name"))
                     (nl-llm-jinja--filter item filter-name filter-arguments)))
                 sequence))))
+    ((or "selectattr" "rejectattr")
+     (let* ((sequence (cond ((vectorp value) (append value nil))
+                            ((listp value) value)
+                            (t (error "Jinja %s filter requires a sequence" name))))
+            (attribute (car (cl-remove-if #'consp arguments)))
+            (reject (equal name "rejectattr")))
+       (unless (stringp attribute)
+         (error "Jinja %s requires an attribute name" name))
+       (vconcat
+        (cl-remove-if-not
+         (lambda (item)
+           (let ((selected
+                  (nl-llm-jinja--truthy-p
+                   (nl-llm-jinja--member item attribute))))
+             (if reject (not selected) selected)))
+         sequence))))
     ("sum"
      (let* ((sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
