@@ -60,7 +60,8 @@ decode reads the encoded array once instead of opening the model once per item.
 This implementation is not yet a complete port of b13726 `gguf.cpp`. The 63-case
 table covers selected headers; additional parity cases still need to cover GGUFv1
 and byte-swapped versions, string length limits, tensor name limits and
-duplicates, dimension overflow, row block misalignment, and payload truncation.
+duplicates, dimension overflow, row block misalignment, and payload truncation. The rank-zero and zero-sized
+tensor cases now match b13726 through `test-gguf-rank-zero`.
 HF family conversion and legacy converters remain unfinished. The writer supports
 primitive typed metadata arrays; duplicate-key behavior needs more parity cases.
 
@@ -214,3 +215,72 @@ parity. LoRA/PEFT remains blocked at reference import by the missing Python
 dependencies. These are the named blockers for conversion parity, not
 implemented converters.
 The default plain-text `gguf_dump.py` output is now also implemented and compared exactly with b13726 on the metadata and tensor fixtures, both with and without tensor rows. Markdown output is compared byte for byte against b13726 on metadata-only and tensor fixtures, with and without tensor rows, on Emacs and NeLisp.
+## 63 hand-picked header cases
+
+The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emacs and NeLisp columns are the results of the test harness against the same generated files.
+
+| Case | b13726 | Emacs | NeLisp |
+| --- | --- | --- | --- |
+| magic-byte-0 | reject | reject | reject |
+| magic-byte-1 | reject | reject | reject |
+| magic-byte-2 | reject | reject | reject |
+| magic-byte-3 | reject | reject | reject |
+| version-0 | reject | reject | reject |
+| version-1 | reject | reject | reject |
+| version-2 | accept | accept | accept |
+| version-4 | reject | reject | reject |
+| version-4294967295 | reject | reject | reject |
+| truncated-0 | reject | reject | reject |
+| truncated-1 | reject | reject | reject |
+| truncated-2 | reject | reject | reject |
+| truncated-3 | reject | reject | reject |
+| truncated-4 | reject | reject | reject |
+| truncated-5 | reject | reject | reject |
+| truncated-6 | reject | reject | reject |
+| truncated-7 | reject | reject | reject |
+| truncated-8 | reject | reject | reject |
+| truncated-9 | reject | reject | reject |
+| truncated-10 | reject | reject | reject |
+| truncated-11 | reject | reject | reject |
+| truncated-12 | reject | reject | reject |
+| truncated-13 | reject | reject | reject |
+| truncated-14 | reject | reject | reject |
+| truncated-15 | reject | reject | reject |
+| truncated-16 | reject | reject | reject |
+| truncated-17 | reject | reject | reject |
+| truncated-18 | reject | reject | reject |
+| truncated-19 | reject | reject | reject |
+| tensor-count-one | reject | reject | reject |
+| tensor-count-two | reject | reject | reject |
+| tensor-count-max | reject | reject | reject |
+| kv-count-zero | accept | accept | accept |
+| kv-count-24 | accept | accept | accept |
+| kv-count-26 | reject | reject | reject |
+| kv-count-max | reject | reject | reject |
+| empty-first-key | reject | reject | reject |
+| huge-first-key | reject | reject | reject |
+| duplicate-first-key | reject | reject | reject |
+| nul-first-key | reject | reject | reject |
+| type-13 | reject | reject | reject |
+| type-max | reject | reject | reject |
+| u8-value-zero | accept | accept | accept |
+| bool-scalar-two | accept | accept | accept |
+| string-length-max | reject | reject | reject |
+| string-length-zero | reject | reject | reject |
+| string-invalid-utf8 | accept | accept | accept |
+| array-type-13 | reject | reject | reject |
+| nested-array-type | reject | reject | reject |
+| array-type-max | reject | reject | reject |
+| array-length-zero | reject | reject | reject |
+| array-length-one | reject | reject | reject |
+| array-length-max | reject | reject | reject |
+| bool-array-two | accept | accept | accept |
+| float32-positive-infinity | accept | accept | accept |
+| alignment-zero | reject | reject | reject |
+| alignment-three | reject | reject | reject |
+| alignment-one | accept | accept | accept |
+| alignment-32 | accept | accept | accept |
+| alignment-64 | accept | accept | accept |
+| alignment-type-int32 | reject | reject | reject |
+| alignment-high-bit | accept | accept | accept |
+| typed-empty-array | accept | accept | accept |

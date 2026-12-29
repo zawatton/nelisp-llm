@@ -735,4 +735,7 @@ test-gguf-large-array: lisp/nl-llm-gguf.elc
 test-gguf-tensor-types: lisp/nl-llm-gguf.elc
 	python3 test/gguf-tensor-types-test.py
 
+test-gguf-rank-zero: lisp/nl-llm-gguf.elc
+	python3 test/gguf-rank-zero-test.py
+
 .PHONY: test-gguf-dump test-gguf-safetensors test-gguf-new-metadata test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override
