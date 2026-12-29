@@ -111,14 +111,40 @@
                               (eq (aref base 0) (aref base (1- (length base)))))
                          (cons t (substring base 1 -1)))))
                  (node
-                  (if (string-match "\\`range[[:space:]]*(\\(.*\\))\\'" base)
-                      (list 'call "range"
-                            (unless (string-empty-p (string-trim (match-string 1 base)))
-                              (mapcar #'nl-llm-jinja--parse-argument
-                                      (nl-llm-jinja--split-arguments
-                                       (match-string 1 base)))))
-                    (if literal (list 'literal (cdr literal))
-                      (cons 'var (nl-llm-jinja--parse-path base))))))
+                  (cond
+                   ((string-match "\\`range[[:space:]]*(\\(.*\\))\\'" base)
+                    (list 'call "range"
+                          (unless (string-empty-p (string-trim (match-string 1 base)))
+                            (mapcar #'nl-llm-jinja--parse-argument
+                                    (nl-llm-jinja--split-arguments
+                                     (match-string 1 base))))))
+                   ((and (>= (length base) 2) (eq (aref base 0) ?\[)
+                         (eq (aref base (1- (length base))) ?\]))
+                    (cons 'list
+                          (unless (string-empty-p
+                                   (string-trim (substring base 1 -1)))
+                            (mapcar #'nl-llm-jinja--parse-expression
+                                    (nl-llm-jinja--split-arguments
+                                     (substring base 1 -1))))))
+                   ((and (>= (length base) 2) (eq (aref base 0) ?{)
+                         (eq (aref base (1- (length base))) ?}))
+                    (cons 'mapping
+                          (unless (string-empty-p
+                                   (string-trim (substring base 1 -1)))
+                            (mapcar
+                             (lambda (part)
+                               (unless (string-match
+                                        "\\`[[:space:]]*\\([\"'][^\"']*[\"']\\)[[:space:]]*:[[:space:]]*\\(.+\\)\\'"
+                                        part)
+                                 (error "Unsupported Jinja mapping item: %s" part))
+                               (cons (nl-llm-jinja--parse-expression
+                                      (match-string 1 part))
+                                     (nl-llm-jinja--parse-expression
+                                      (match-string 2 part))))
+                             (nl-llm-jinja--split-arguments
+                              (substring base 1 -1))))))
+                   (literal (list 'literal (cdr literal)))
+                   (t (cons 'var (nl-llm-jinja--parse-path base))))))
             (if (cdr parts)
                 (list 'filters node (mapcar #'nl-llm-jinja--parse-filter
                                             (cdr parts)))
@@ -827,6 +853,15 @@
     ('tuple (vconcat (mapcar (lambda (item)
                                (nl-llm-jinja--eval item vars))
                              (cdr expression))))
+    ('list (vconcat (mapcar (lambda (item)
+                              (nl-llm-jinja--eval item vars))
+                            (cdr expression))))
+    ('mapping
+     (or (mapcar (lambda (pair)
+                   (cons (nl-llm-jinja--eval (car pair) vars)
+                         (nl-llm-jinja--eval (cdr pair) vars)))
+                 (cdr expression))
+         (make-hash-table :test 'equal)))
     ('call
      (let ((arguments (mapcar (lambda (argument)
                                 (nl-llm-jinja--eval argument vars))
