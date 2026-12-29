@@ -390,6 +390,13 @@ cases above.
   `n_predict: 0`; it does not prove sampled token output.
 - Match every remaining request/response/error field and run its
   Python server tests with the deterministic backend where applicable.
+- Finish enabled `/rerank` results. The route validates 292 b13726 cases and
+  dispatches valid bodies through `:rerank`, but no model ranker or media
+  loader is present. The named unverified cases are score calculation and
+  ordering for valid document lists, `top_n` truncation of ranked results,
+  successful remote image retrieval, and private-host, redirect, timeout, and
+  over-size URL failures. These require the model backend plus a bounded media
+  loader that implements b13726's URL policy.
 - Finish live resumable streaming: keep generation alive after a client
   disconnect, stream newly appended bytes to attached readers, cancel only on
   `DELETE`, and expire sessions at the reference TTL. Completed-session replay
