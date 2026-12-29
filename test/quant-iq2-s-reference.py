@@ -86,9 +86,13 @@ with tempfile.TemporaryDirectory(prefix="nl-iq2-s-reference-") as directory:
                 f"{weights_expr})) (i 0)) "
                 f"(while (and (< i (length expected)) (= (aref actual i) (aref expected i))) "
                 f"(setq i (1+ i))) "
-                f"(unless (= i (length expected)) (error \"IQ2_S {mode} seed={seed} "
-                f"block=%d byte=%d got=%d want=%d\" (/ i 82) (% i 82) "
-                f"(aref actual i) (aref expected i))))")
+                f"(unless (= i (length expected)) "
+                f"(let* ((start (* (/ i 82) 82)) (end (+ start 82))) "
+                f"(error \"IQ2_S {mode} seed={seed} block=%d byte=%d got=%d want=%d "
+                f"actual-block=%S expected-block=%S\" (/ i 82) (% i 82) "
+                f"(aref actual i) (aref expected i) "
+                f"(string-to-list (substring actual start end)) "
+                f"(string-to-list (substring expected start end))))))")
     forms.append(f'(princ "IQ2_S PASS cases={cases * 2} seeds={len(seeds)} shapes={len(shapes)}\\n")')
     script = temp / "iq2-s.el"
     script.write_text("\n".join(forms) + "\n")
