@@ -77,7 +77,9 @@
            (template (with-temp-buffer
                        (insert-file-contents template-file)
                        (buffer-string)))
-           (vars (cond ((equal case "not-defined") '(("flag" . t)))
+           (vars (cond ((equal case "dict-call")
+                        '(("data" . (("c" . 3) ("d" . 4)))))
+                       ((equal case "not-defined") '(("flag" . t)))
                        ((equal case "name") '(("name" . "Ada")))
                        ((equal case "path")
                         '(("user" . (("name" . "Ada")))))
