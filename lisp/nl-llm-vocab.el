@@ -948,7 +948,12 @@
               (setq matched t))))
         (unless matched
           (when (and spark (memq c '(?\r ?\n)))
-            (setq j (1+ i) matched t)))
+            (let ((end (1+ i)) mixed)
+              (while (and (< end n) (nl-llm-unicode-space-p (aref text end)))
+                (unless (memq (aref text end) '(?\r ?\n))
+                  (setq mixed t))
+                (setq end (1+ end)))
+              (unless mixed (setq j (1+ i) matched t)))))
         (unless matched
           (when (nl-llm-unicode-space-p c)
             (let ((end (1+ i)) line-end)
@@ -959,7 +964,7 @@
                   (when (memq (aref text k) '(?\r ?\n))
                     (setq line-end (1+ k)))
                   (setq k (1+ k))))
-              (setq j (or line-end end)))
+              (setq j (if spark end (or line-end end))))
             ;; Let the one-character optional prefix attach to a following
             ;; letter when a whitespace run has a final space before it.
             (unless (and (> (- j i) 1) (< j n)
