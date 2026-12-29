@@ -55,6 +55,8 @@ CASES = [
     ("string membership false", "{{ 'xy' in name }}", {"name": "Ada"}),
     ("sequence membership", "{{ 'b' in items }}", {"items": ["a", "b"]}),
     ("object key membership", "{{ 'a' in data }},{{ 'missing' not in data }}", {"data": {"a": 1}}),
+    ("numeric boolean array equality", "{{ [0, 1.0, false] == [false, 1, 0.0] }}", {}),
+    ("numeric boolean object equality", "{{ {0: 1, none: 2, 1.0: 3, '0': 4, true: 5} == {false: 1, none: 2, 1: 5, '0': 4} }}", {}),
     ("undefined membership", "{{ 'x' in absent }}|{{ 'x' not in absent }}", {}),
     ("and true", "{{ enabled and count > 1 }}", {"enabled": True, "count": 2}),
     ("and false", "{{ enabled and count > 1 }}", {"enabled": False, "count": 2}),

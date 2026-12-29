@@ -1726,11 +1726,18 @@ When CALLER is non-nil, bind it as the macro's caller function."
                               (nl-llm-jinja--eval item vars))
                             (cdr expression))))
     ('mapping
-     (or (mapcar (lambda (pair)
-                   (cons (nl-llm-jinja--eval (car pair) vars)
-                         (nl-llm-jinja--eval (cdr pair) vars)))
-                 (cdr expression))
-         (make-hash-table :test 'equal)))
+     (let (fields)
+       (dolist (pair (cdr expression))
+         (let* ((key (nl-llm-jinja--eval (car pair) vars))
+                (value (nl-llm-jinja--eval (cdr pair) vars))
+                (existing (cl-find-if
+                           (lambda (field)
+                             (nl-llm-jinja--key-equal-p key (car field)))
+                           fields)))
+           (if existing
+               (setcdr existing value)
+             (push (cons key value) fields))))
+       (or (nreverse fields) (make-hash-table :test 'equal))))
     ('slice
      (let* ((value (nl-llm-jinja--eval (nth 1 expression) vars))
             (fields (nth 2 expression))
@@ -2095,7 +2102,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
                 (when (= divisor 0)
                   (error "divisibleby: division by zero"))
                 (or (= divisor -1) (= (% value divisor) 0))))
-             ((or "equalto" "sameas")
+             ("equalto"
+              (nl-llm-jinja--value-equal-p
+               value (nl-llm-jinja--eval (nth 3 expression) vars)))
+             ("sameas"
               (equal value (nl-llm-jinja--eval (nth 3 expression) vars))))
            t :false)))
     ('filters
@@ -2182,8 +2192,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
        (cond
         ((equal operator "and") (if right right :false))
         ((equal operator "or") right)
-        ((equal operator "==") (if (equal left right) t :false))
-        ((equal operator "!=") (if (equal left right) :false t))
+        ((equal operator "==") (if (nl-llm-jinja--value-equal-p left right) t :false))
+        ((equal operator "!=") (if (nl-llm-jinja--value-equal-p left right) :false t))
         ((equal operator "~") (concat (nl-llm-jinja--string left)
                                        (nl-llm-jinja--string right)))
         ((and (equal operator "+") (or (stringp left) (stringp right)))
@@ -2216,15 +2226,21 @@ When CALLER is non-nil, bind it as the macro's caller function."
          (let ((found (cond ((stringp right)
                             (and (stringp left)
                                  (string-match-p (regexp-quote left) right)))
-                           ((vectorp right) (member left (append right nil)))
+                           ((vectorp right)
+                            (cl-some (lambda (item)
+                                       (nl-llm-jinja--value-equal-p left item))
+                                     (append right nil)))
                            ((hash-table-p right)
                             (not (eq (gethash left right nl-llm-jinja--missing)
                                      nl-llm-jinja--missing)))
                            ((and (consp right) (consp (car right)))
-                            (if (stringp left)
-                                (assoc-string left right)
-                              (assoc left right)))
-                           ((listp right) (member left right))
+                            (cl-some (lambda (pair)
+                                       (nl-llm-jinja--key-equal-p left (car pair)))
+                                     right))
+                           ((listp right)
+                            (cl-some (lambda (item)
+                                       (nl-llm-jinja--value-equal-p left item))
+                                     right))
                            (t nil))))
            (if (if (equal operator "in") found (not found)) t :false)))
         (t (error "Unsupported Jinja operator: %s" operator)))))
@@ -2237,6 +2253,67 @@ When CALLER is non-nil, bind it as the macro's caller function."
            (and (stringp value) (string-empty-p value))
            (and (or (listp value) (vectorp value))
                 (= (length value) 0)))))
+
+(defun nl-llm-jinja--numeric-value-p (value)
+  "Return non-nil when VALUE participates in Jinja numeric equality."
+  (or (numberp value) (eq value t) (eq value :false)))
+
+(defun nl-llm-jinja--numeric-value (value)
+  "Return VALUE as the number used by Jinja equality."
+  (cond ((eq value t) 1) ((eq value :false) 0) (t value)))
+
+(defun nl-llm-jinja--key-equal-p (left right)
+  "Compare mapping keys LEFT and RIGHT with Jinja key semantics."
+  (if (or (and (stringp left) (symbolp right))
+          (and (symbolp left) left (stringp right)))
+      (equal (if (symbolp left) (symbol-name left) left)
+             (if (and (symbolp right) right) (symbol-name right) right))
+    (nl-llm-jinja--value-equal-p left right)))
+
+(defun nl-llm-jinja--value-equal-p (left right)
+  "Compare LEFT and RIGHT with b13726 Jinja value equality."
+  (cond
+   ((and (nl-llm-jinja--numeric-value-p left)
+         (nl-llm-jinja--numeric-value-p right))
+    (= (nl-llm-jinja--numeric-value left)
+       (nl-llm-jinja--numeric-value right)))
+   ((and (stringp left) (stringp right)) (equal left right))
+   ((or (eq left nl-llm-jinja--missing)
+        (eq right nl-llm-jinja--missing))
+    (and (eq left nl-llm-jinja--missing)
+         (eq right nl-llm-jinja--missing)))
+   ((or (null left) (null right)) (and (null left) (null right)))
+   ((and (vectorp left) (vectorp right))
+    (and (= (length left) (length right))
+         (let ((index 0) (same t))
+           (while (and same (< index (length left)))
+             (setq same
+                   (nl-llm-jinja--value-equal-p
+                    (aref left index) (aref right index))
+                   index (1+ index)))
+           same)))
+   ((and (hash-table-p left) (hash-table-p right))
+    (and (= (hash-table-count left) (hash-table-count right))
+         (let ((same t))
+           (maphash
+            (lambda (key value)
+              (let ((other (gethash key right nl-llm-jinja--missing)))
+                (unless (and (not (eq other nl-llm-jinja--missing))
+                             (nl-llm-jinja--value-equal-p value other))
+                  (setq same nil))))
+            left)
+           same)))
+   ((and (consp left) (consp right)
+         (consp (car left)) (consp (car right)))
+    (and (= (length left) (length right))
+         (let ((a left) (b right) (same t))
+           (while (and same a b)
+             (setq same
+                   (and (nl-llm-jinja--value-equal-p (caar a) (caar b))
+                        (nl-llm-jinja--value-equal-p (cdar a) (cdar b)))
+                   a (cdr a) b (cdr b)))
+           same)))
+   (t (equal left right))))
 
 (defun nl-llm-jinja--value-type-name (value)
   "Return the b13726 type label for VALUE."
