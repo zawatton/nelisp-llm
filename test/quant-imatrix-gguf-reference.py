@@ -41,7 +41,7 @@ def align(value, alignment):
     return (value + alignment - 1) // alignment * alignment
 
 
-def make_gguf(path, include_probes=True):
+def make_gguf(path, include_probes=True, drop_probe_key=None):
     values = {
         "blk.0.weight.in_sum2": [1.25, -2.0, 3.0, 4.0],
         "blk.0.weight.in_sum": [5.0, -6.0, 7.0, 8.0],
@@ -61,6 +61,8 @@ def make_gguf(path, include_probes=True):
                      kv_u32("imatrix.probe.chunk_size", 128),
                      kv_u32("imatrix.probe.chunk_count", 7),
                      ggstr("imatrix.probe.dataset") + u32(8) + ggstr("probe-set")]
+    if drop_probe_key is not None:
+        metadata = [item for item in metadata if not item.startswith(ggstr(drop_probe_key))]
     metadata = b"".join(metadata)
     # Tensor information length is independent of its offset values.
     info_size = sum(len(ggstr(name)) + 4 + 8 + 4 + 8 for name in values)
@@ -122,6 +124,8 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
     make_gguf(gguf)
     gguf_no_probes = temp / "imatrix-no-probes.gguf"
     make_gguf(gguf_no_probes, include_probes=False)
+    gguf_partial_probes = temp / "imatrix-partial-probes.gguf"
+    make_gguf(gguf_partial_probes, drop_probe_key="imatrix.probe.types")
     cpp = temp / "imatrix-ref.cpp"
     helper = temp / "imatrix-ref"
     cpp.write_text(source)
@@ -134,6 +138,10 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
                             stdout=subprocess.PIPE, check=True).stdout.rstrip("\n").split("\t")
     fields_no_probes = subprocess.run([str(helper), str(gguf_no_probes)], text=True,
                                       stdout=subprocess.PIPE, check=True).stdout.rstrip("\n").split("\t")
+    partial_probe_result = subprocess.run([str(helper), str(gguf_partial_probes)],
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if partial_probe_result.returncode != 2:
+        raise AssertionError("b13726 accepted incomplete imatrix probe arrays")
     pos = 0
     chunk_count, chunk_size, has_metadata, ndatasets = map(int, fields[:4])
     pos = 4
@@ -201,7 +209,13 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
     (error "GGUF empty-probe reference mismatch: %S" matrix)))
 (princ "IMATRIX GGUF NO-PROBES PASS\\n")
 '''
-    script.write_text(";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize)\n" + form + no_probe_form)
+    partial_probe_form = f'''(unless (condition-case nil
+                         (progn (nl-llm-quantize-read-imatrix-gguf {json.dumps(str(gguf_partial_probes))}) nil)
+                       (error t))
+  (error "GGUF reader accepted incomplete probe arrays"))
+(princ "IMATRIX GGUF PARTIAL-PROBES REJECTED\\n")
+'''
+    script.write_text(";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize)\n" + form + no_probe_form + partial_probe_form)
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp")],
         [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),

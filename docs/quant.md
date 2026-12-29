@@ -544,7 +544,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
-| Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp for generated probe and no-probe fixtures |
+| Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |
 | Option parser timing | not measured |
 
 ## Hooks wanted
