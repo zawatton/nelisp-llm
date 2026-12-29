@@ -1,0 +1,1008 @@
+{
+  "reference": "llama.cpp b13726",
+  "cases": [
+    {
+      "request": {
+        "content": "",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": []
+      }
+    },
+    {
+      "request": {
+        "content": "",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": []
+      }
+    },
+    {
+      "request": {
+        "content": "a",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          1
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "a",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 1,
+            "piece": "1"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "A",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          1
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "A",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 1,
+            "piece": "1"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "0",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          0
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "0",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 0,
+            "piece": "0"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": " ",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          0
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": " ",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 0,
+            "piece": "0"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "\t",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          1
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "\t",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 1,
+            "piece": "1"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "\n",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          2
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "\n",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 2,
+            "piece": "2"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "\r\n",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          5
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "\r\n",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 5,
+            "piece": "5"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abc",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          2
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abc",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 2,
+            "piece": "2"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abcd",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          2
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abcd",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 2,
+            "piece": "2"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abcde",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          3
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abcde",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 3,
+            "piece": "3"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abcdef",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abcdef",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 3,
+            "piece": "3"
+          },
+          {
+            "id": 6,
+            "piece": "6"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abcdefghij",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "abcdefghij",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 3,
+            "piece": "3"
+          },
+          {
+            "id": 0,
+            "piece": "0"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "hello world",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          2,
+          2,
+          4
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "hello world",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 2,
+            "piece": "2"
+          },
+          {
+            "id": 2,
+            "piece": "2"
+          },
+          {
+            "id": 4,
+            "piece": "4"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "one two three",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          2,
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "one two three",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 2,
+            "piece": "2"
+          },
+          {
+            "id": 4,
+            "piece": "4"
+          },
+          {
+            "id": 2,
+            "piece": "2"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "<s>",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          7
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "<s>",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 7,
+            "piece": "7"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "</s>",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          6
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "</s>",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 6,
+            "piece": "6"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "<|im_start|>user",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          3,
+          2,
+          5,
+          2
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "<|im_start|>user",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 3,
+            "piece": "3"
+          },
+          {
+            "id": 2,
+            "piece": "2"
+          },
+          {
+            "id": 5,
+            "piece": "5"
+          },
+          {
+            "id": 2,
+            "piece": "2"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "<|im_end|>",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "<|im_end|>",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 3,
+            "piece": "3"
+          },
+          {
+            "id": 5,
+            "piece": "5"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "é",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          6
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "é",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 6,
+            "piece": "6"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "ñ",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          6
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "ñ",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 6,
+            "piece": "6"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "漢",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          4
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "漢",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 4,
+            "piece": "4"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "🙂",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          0
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "🙂",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 0,
+            "piece": "0"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "é",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          2
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "é",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 2,
+            "piece": "2"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "a\u0000b",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          3
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "a\u0000b",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 3,
+            "piece": "3"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "quote: \"x\"",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          4,
+          6
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "quote: \"x\"",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 4,
+            "piece": "4"
+          },
+          {
+            "id": 6,
+            "piece": "6"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "backslash \\",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          4,
+          6,
+          4
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "backslash \\",
+        "add_special": false,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 4,
+            "piece": "4"
+          },
+          {
+            "id": 6,
+            "piece": "6"
+          },
+          {
+            "id": 4,
+            "piece": "4"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "[1,2,3]",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "[1,2,3]",
+        "add_special": true,
+        "parse_special": true,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 0,
+            "piece": "0"
+          },
+          {
+            "id": 2,
+            "piece": "2"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "line1\nline2",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          5,
+          6,
+          2
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": "line1\nline2",
+        "add_special": false,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 5,
+            "piece": "5"
+          },
+          {
+            "id": 6,
+            "piece": "6"
+          },
+          {
+            "id": 2,
+            "piece": "2"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": " ",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": false
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          6
+        ]
+      }
+    },
+    {
+      "request": {
+        "content": " ",
+        "add_special": true,
+        "parse_special": false,
+        "with_pieces": true
+      },
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": 6,
+            "piece": "6"
+          }
+        ]
+      }
+    }
+  ]
+}

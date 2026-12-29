@@ -1,176 +1,11 @@
-# Server implementation notes
-
-## Decision
-
-The HTTP layer is an Emacs network process with one filter per accepted
-connection. Request bodies are buffered only up to a fixed limit; complete
-requests are consumed in order, so persistent connections can send more than
-one request without blocking the accept loop. The execution seam is a plist
-with `:model-info`, `:tokenize`, `:detokenize`, `:render`, `:generate`, and
-`:embed`. The deterministic backend is the only backend in this change.
-
-Both new Elisp files carry the requested llama.cpp b13726 MIT attribution.
-This is an initial transport and backend seam, not a claim of complete
-llama.cpp server compatibility.
-
-## Implemented here
-
-`nl-llm-http.el` parses HTTP/1.1 request lines and headers, content-length
-bodies, and chunked bodies, with 32 KiB header and 16 MiB body limits. The
-server uses `make-network-process`, reuses accepted connections, provides a
-path prefix, bearer key check, CORS headers, optional static files, and a
-small deterministic implementation for health, props, models, completion,
-chat completion (non-streaming), responses, messages token counting,
-tokenize, detokenize, apply-template, embeddings, rerank, slots, adapters,
-and metrics routes. Request data is passed to the backend as a plist.
-
-The endpoint payloads beyond health, props, model listing, and test-vocabulary
-tokenize/detokenize remain contract scaffolding. `/health` and `/v1/health`
-match reference status and JSON with an API key configured (health is public
-in b13726). `/props`, `/models`, and `/v1/models` match reference fixtures for
-the generated test model, including all captured metadata fields.
-`/tokenize` and `/detokenize` match the b13726 test vocabulary for the small
-captured cases and the random suite below. `/completion` matches the complete
-reference response for a zero-token request, including the normalized default
-generation settings and zero timing fields (`server-completion-zero.json`).
-The backend timing contract supplies the values for requests that generate
-tokens; no tolerance is used in this fixture comparison.
-Completion endpoints do not yet implement non-empty generation parity, stop sequences, `n`, logprobs,
-usage accounting from a real backend, tool execution, streaming, or resumable
-streams. `slots` is a placeholder. There is no queue, client-disconnect
-cancellation, timeout policy, unix socket, or router/preset management. The
-`/v1/messages` response is placeholder output.
-
-## Blocked reference work
-
-The prescribed `tools/ai/llm-cloud-start.sh` from `cloud/llm-probe` now
-completes, and `/tmp/llama-ref` contains the b13726 source and CPU binaries.
-The setup could not download the optional SmolLM2 model because
-`huggingface.co` returned HTTP 403. A 13 KiB one-layer test GGUF is generated
-by `test/generate-tiny-server-model.py` with b13726's `GGUFWriter`; llama-server
-loads it and serves requests. Its zero weights are suitable for protocol and
-HTTP tests, not language-quality or production-generation comparisons.
-
-`test/generate-server-fixtures.py` captured health, auth errors, `/props`,
-`/models`, `/v1/models`, `/tokenize`, and `/detokenize` status and JSON from
-the reference server into `test/fixtures/server-basic.json`. The test backend takes the captured
-creation timestamp as a fixed clock input, so the complete model response is
-compared exactly. These fixture cases pass on both runtimes. Differential
-comparisons for other endpoints, 1,000 randomized cases, and the reference
-Python suite have not yet been run.
-
-`make test-server` and `make test-server-nelisp` run six tests: content-length
-parsing, chunked parsing, deterministic completion, health/auth/model/detokenize fixtures,
-and 80 real HTTP comparisons against the reference. The 80 rows vary the
-health routes, query strings, and Accept, User-Agent, Origin, Authorization,
-Connection, and Host headers. The latest test bodies took about 1.7 seconds
-on each runtime. A seeded 1,000-case tokenizer differential suite also runs:
-`test/generate-server-token-random.py` printed seed `13726`, captured all
-responses from b13726 in `test/fixtures/server-token-random.json` (214 KiB),
-and both runtimes passed every case. The suite took about 81 ms on Emacs and
-205 ms on NeLisp. These timings cover the 8-token test vocabulary, not
-throughput, large bodies, or a 150,000-entry production vocabulary. Production
-token lookup has not been implemented or timed.
-
-## Hooks wanted
-
-- Add async request scheduling, bounded slots, client disconnect cancellation,
-  per-connection/request timers, and unix-domain listening.
-- Match non-empty completion response settings and run llama.cpp b13726
-  generation option cases; the current completion fixture covers only `n_predict: 0`.
-- Match every remaining request/response/error field and run its
-  Python server tests with the deterministic backend where applicable.
-- Implement OpenAI and Anthropic SSE byte-for-byte, `Last-Event-ID` resume,
-  stop sequences, `n`, logprobs, and correct usage/timings.
-- Implement slot save/restore/erase, LoRA adapter state, router presets and
-  load/unload using backend hooks.
-- Extend the random differential suite to remaining endpoints. The 80-row
-  HTTP table below covers health paths and header variants; it does not cover
-  the required 60 hand-picked generation options or server Python tests yet.
-
-## Reference HTTP hand-case table
-
-These 80 hand-selected route/header combinations were captured from the b13726 reference with `test/generate-server-http-cases.py`. The Emacs and NeLisp HTTP integration test replays each row and compares status and every JSON field. All rows passed.
-
-| Case | Request | Header variation | Reference status and JSON | Local comparison |
-| --- | --- | --- | --- | --- |
-| path-00-headers-00 | `GET /health` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-00-headers-01 | `GET /health` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-00-headers-02 | `GET /health` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-00-headers-03 | `GET /health` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-00-headers-04 | `GET /health` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-00-headers-05 | `GET /health` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-00-headers-06 | `GET /health` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-00-headers-07 | `GET /health` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-01-headers-00 | `GET /v1/health` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-01-headers-01 | `GET /v1/health` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-01-headers-02 | `GET /v1/health` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-01-headers-03 | `GET /v1/health` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-01-headers-04 | `GET /v1/health` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-01-headers-05 | `GET /v1/health` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-01-headers-06 | `GET /v1/health` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-01-headers-07 | `GET /v1/health` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-02-headers-00 | `GET /health?check=1` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-02-headers-01 | `GET /health?check=1` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-02-headers-02 | `GET /health?check=1` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-02-headers-03 | `GET /health?check=1` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-02-headers-04 | `GET /health?check=1` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-02-headers-05 | `GET /health?check=1` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-02-headers-06 | `GET /health?check=1` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-02-headers-07 | `GET /health?check=1` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-03-headers-00 | `GET /v1/health?check=1` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-03-headers-01 | `GET /v1/health?check=1` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-03-headers-02 | `GET /v1/health?check=1` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-03-headers-03 | `GET /v1/health?check=1` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-03-headers-04 | `GET /v1/health?check=1` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-03-headers-05 | `GET /v1/health?check=1` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-03-headers-06 | `GET /v1/health?check=1` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-03-headers-07 | `GET /v1/health?check=1` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-04-headers-00 | `GET /health?model=test` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-04-headers-01 | `GET /health?model=test` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-04-headers-02 | `GET /health?model=test` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-04-headers-03 | `GET /health?model=test` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-04-headers-04 | `GET /health?model=test` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-04-headers-05 | `GET /health?model=test` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-04-headers-06 | `GET /health?model=test` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-04-headers-07 | `GET /health?model=test` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-05-headers-00 | `GET /v1/health?model=test` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-05-headers-01 | `GET /v1/health?model=test` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-05-headers-02 | `GET /v1/health?model=test` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-05-headers-03 | `GET /v1/health?model=test` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-05-headers-04 | `GET /v1/health?model=test` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-05-headers-05 | `GET /v1/health?model=test` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-05-headers-06 | `GET /v1/health?model=test` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-05-headers-07 | `GET /v1/health?model=test` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-06-headers-00 | `GET /health?empty=` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-06-headers-01 | `GET /health?empty=` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-06-headers-02 | `GET /health?empty=` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-06-headers-03 | `GET /health?empty=` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-06-headers-04 | `GET /health?empty=` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-06-headers-05 | `GET /health?empty=` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-06-headers-06 | `GET /health?empty=` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-06-headers-07 | `GET /health?empty=` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-07-headers-00 | `GET /v1/health?empty=` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-07-headers-01 | `GET /v1/health?empty=` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-07-headers-02 | `GET /v1/health?empty=` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-07-headers-03 | `GET /v1/health?empty=` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-07-headers-04 | `GET /v1/health?empty=` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-07-headers-05 | `GET /v1/health?empty=` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-07-headers-06 | `GET /v1/health?empty=` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-07-headers-07 | `GET /v1/health?empty=` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-08-headers-00 | `GET /health?path=%2F` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-08-headers-01 | `GET /health?path=%2F` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-08-headers-02 | `GET /health?path=%2F` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-08-headers-03 | `GET /health?path=%2F` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-08-headers-04 | `GET /health?path=%2F` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-08-headers-05 | `GET /health?path=%2F` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-08-headers-06 | `GET /health?path=%2F` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-08-headers-07 | `GET /health?path=%2F` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
-| path-09-headers-00 | `GET /v1/health?path=%2F` | `(none)` | `200 {"status":"ok"}` | pass |
-| path-09-headers-01 | `GET /v1/health?path=%2F` | `Accept: application/json` | `200 {"status":"ok"}` | pass |
-| path-09-headers-02 | `GET /v1/health?path=%2F` | `Accept: */*` | `200 {"status":"ok"}` | pass |
-| path-09-headers-03 | `GET /v1/health?path=%2F` | `User-Agent: llm-server-case` | `200 {"status":"ok"}` | pass |
-| path-09-headers-04 | `GET /v1/health?path=%2F` | `Origin: http://localhost` | `200 {"status":"ok"}` | pass |
-| path-09-headers-05 | `GET /v1/health?path=%2F` | `Authorization: Bearer incorrect` | `200 {"status":"ok"}` | pass |
-| path-09-headers-06 | `GET /v1/health?path=%2F` | `Connection: close` | `200 {"status":"ok"}` | pass |
-| path-09-headers-07 | `GET /v1/health?path=%2F` | `Host: test.invalid` | `200 {"status":"ok"}` | pass |
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíëm½N‹Z–‹­¦ëeŠw¬ÔŒM•ÉÙ•È¥µÁ±•µ•¹Ñ…Ñ¥½¸¹½Ñ•Ì((ŒŒ•¥Í¥½¸()Q¡”!QQ@±…å•È¥Ì…¸µ…Ì¹•Ñİ½É¬ÁÉ½•ÍÌİ¥Ñ ½¹”™¥±Ñ•ÈÁ•È…•ÁÑ•)½¹¹•Ñ¥½¸¸I•ÅÕ•ÍĞ‰½‘¥•Ì…É”‰Õ™™•É•½¹±äÕÀÑ¼„™¥á•±¥µ¥Ğì½µÁ±•Ñ”)É•ÅÕ•ÍÑÌ…É”½¹ÍÕµ•¥¸½É‘•È°Í¼Á•ÉÍ¥ÍÑ•¹Ğ½¹¹•Ñ¥½¹Ì…¸Í•¹µ½É”Ñ¡…¸)½¹”É•ÅÕ•ÍĞİ¥Ñ¡½ÕĞ‰±½­¥¹œÑ¡”…•ÁĞ±½½À¸Q¡”•á•ÕÑ¥½¸Í•…´¥Ì„Á±¥ÍĞ)İ¥Ñ €éµ½‘•°µ¥¹™½€°€éÑ½­•¹¥é•€°€é‘•Ñ½­•¹¥é•€°€éÉ•¹‘•É€°€é•¹•É…Ñ•€°…¹)€é•µ‰•‘€¸Q¡”‘•Ñ•Éµ¥¹¥ÍÑ¥Œ‰…­•¹¥ÌÑ¡”½¹±ä‰…­•¹¥¸Ñ¡¥Ì¡…¹”¸()	½Ñ ¹•Ü±¥ÍÀ™¥±•Ì…ÉÉäÑ¡”É•ÅÕ•ÍÑ•±±…µ„¹ÁÀˆÄÌÜÈØ5%P…ÑÑÉ¥‰ÕÑ¥½¸¸)Q¡¥Ì¥Ì…¸¥¹¥Ñ¥…°ÑÉ…¹ÍÁ½ÉĞ…¹‰…­•¹Í•…´°¹½Ğ„±…¥´½˜½µÁ±•Ñ”)±±…µ„¹ÁÀÍ•ÉÙ•È½µÁ…Ñ¥‰¥±¥Ñä¸((ŒŒ%µÁ±•µ•¹Ñ•¡•É”()¹°µ±±´µ¡ÑÑÀ¹•±€Á…ÉÍ•Ì!QQ@¼Ä¸ÄÉ•ÅÕ•ÍĞ±¥¹•Ì…¹¡•…‘•ÉÌ°½¹Ñ•¹Ğµ±•¹Ñ )‰½‘¥•Ì°…¹¡Õ¹­•‰½‘¥•Ì°İ¥Ñ €ÌÈ-¥¡•…‘•È…¹€ÄØ5¥‰½‘ä±¥µ¥ÑÌ¸Q¡”)Í•ÉÙ•ÈÕÍ•Ìµ…­”µ¹•Ñİ½É¬µÁÉ½•ÍÍ€°É•ÕÍ•Ì…•ÁÑ•½¹¹•Ñ¥½¹Ì°ÁÉ½Ù¥‘•Ì„)Á…Ñ ÁÉ•™¥à°‰•…É•È­•ä¡•¬°=IL¡•…‘•ÉÌ°½ÁÑ¥½¹…°ÍÑ…Ñ¥Œ™¥±•Ì°…¹„)Íµ…±°‘•Ñ•Éµ¥¹¥ÍÑ¥Œ¥µÁ±•µ•¹Ñ…Ñ¥½¸™½È¡•…±Ñ °ÁÉ½ÁÌ°µ½‘•±Ì°½µÁ±•Ñ¥½¸°)¡…Ğ½µÁ±•Ñ¥½¸€¡¹½¸µÍÑÉ•…µ¥¹œ¤°É•ÍÁ½¹Í•Ì°µ•ÍÍ…•ÌÑ½­•¸½Õ¹Ñ¥¹œ°)Ñ½­•¹¥é”°‘•Ñ½­•¹¥é”°…ÁÁ±äµÑ•µÁ±…Ñ”°•µ‰•‘‘¥¹Ì°É•É…¹¬°Í±½ÑÌ°…‘…ÁÑ•ÉÌ°)…¹µ•ÑÉ¥ÌÉ½ÕÑ•Ì¸I•ÅÕ•ÍĞ‘…Ñ„¥ÌÁ…ÍÍ•Ñ¼Ñ¡”‰…­•¹…Ì„Á±¥ÍĞ¸()Q¡”•¹‘Á½¥¹ĞÁ…å±½…‘Ì‰•å½¹¡•…±Ñ °ÁÉ½ÁÌ°µ½‘•°±¥ÍÑ¥¹œ°…¹Ñ•ÍĞµÙ½…‰Õ±…Éä)Ñ½­•¹¥é”½‘•Ñ½­•¹¥é”É•µ…¥¸½¹ÑÉ…ĞÍ…™™½±‘¥¹œ¸€½¡•…±Ñ¡€…¹€½ØÄ½¡•…±Ñ¡€)µ…Ñ É•™•É•¹”ÍÑ…ÑÕÌ…¹)M=8İ¥Ñ …¸A$­•ä½¹™¥ÕÉ•€¡¡•…±Ñ ¥ÌÁÕ‰±¥Œ)¥¸ˆÄÌÜÈØ¤¸€½ÁÉ½ÁÍ€°€½µ½‘•±Í€°…¹€½ØÄ½µ½‘•±Í€µ…Ñ É•™•É•¹”™¥áÑÕÉ•Ì™½È)Ñ¡”•¹•É…Ñ•Ñ•ÍĞµ½‘•°°¥¹±Õ‘¥¹œ…±°…ÁÑÕÉ•µ•Ñ…‘…Ñ„™¥•±‘Ì¸)€½Ñ½­•¹¥é•€…¹€½‘•Ñ½­•¹¥é•€µ…Ñ Ñ¡”ˆÄÌÜÈØÑ•ÍĞÙ½…‰Õ±…Éä™½ÈÑ¡”Íµ…±°)…ÁÑÕÉ•…Í•Ì…¹Ñ¡”É…¹‘½´ÍÕ¥Ñ”‰•±½Ü¸€½½µÁ±•Ñ¥½¹€µ…Ñ¡•ÌÑ¡”½µÁ±•Ñ”)É•™•É•¹”É•ÍÁ½¹Í”™½È„é•É¼µÑ½­•¸É•ÅÕ•ÍĞ°¥¹±Õ‘¥¹œÑ¡”¹½Éµ…±¥é•‘•™…Õ±Ğ)•¹•É…Ñ¥½¸Í•ÑÑ¥¹Ì…¹é•É¼Ñ¥µ¥¹œ™¥•±‘Ì€¡Í•ÉÙ•Èµ½µÁ±•Ñ¥½¸µé•É¼¹©Í½¹€¤¸)Q¡”‰…­•¹Ñ¥µ¥¹œ½¹ÑÉ…ĞÍÕÁÁ±¥•ÌÑ¡”Ù…±Õ•Ì™½ÈÉ•ÅÕ•ÍÑÌÑ¡…Ğ•¹•É…Ñ”)Ñ½­•¹Ìì¹¼Ñ½±•É…¹”¥ÌÕÍ•¥¸Ñ¡¥Ì™¥áÑÕÉ”½µÁ…É¥Í½¸¸)½µÁ±•Ñ¥½¸•¹‘Á½¥¹ÑÌ‘¼¹½Ğå•Ğ¥µÁ±•µ•¹Ğ¹½¸µ•µÁÑä•¹•É…Ñ¥½¸Á…É¥Ñä°ÍÑ½ÀÍ•ÅÕ•¹•Ì°¹€°±½ÁÉ½‰Ì°)ÕÍ…”…½Õ¹Ñ¥¹œ™É½´„É•…°‰…­•¹°Ñ½½°•á•ÕÑ¥½¸°ÍÑÉ•…µ¥¹œ°½ÈÉ•ÍÕµ…‰±”)ÍÑÉ•…µÌ¸Í±½ÑÍ€¥Ì„Á±…•¡½±‘•È¸Q¡•É”¥Ì¹¼ÅÕ•Õ”°±¥•¹Ğµ‘¥Í½¹¹•Ğ)…¹•±±…Ñ¥½¸°Ñ¥µ•½ÕĞÁ½±¥ä°Õ¹¥àÍ½­•Ğ°½ÈÉ½ÕÑ•È½ÁÉ•Í•Ğµ…¹…•µ•¹Ğ¸Q¡”)€½ØÄ½µ•ÍÍ…•Í€É•ÍÁ½¹Í”¥ÌÁ±…•¡½±‘•È½ÕÑÁÕĞ¸((ŒŒ	±½­•É•™•É•¹”İ½É¬()Q¡”ÁÉ•ÍÉ¥‰•Ñ½½±Ì½…¤½±±´µ±½ÕµÍÑ…ÉĞ¹Í¡€™É½´±½Õ½±±´µÁÉ½‰•€¹½Ü)½µÁ±•Ñ•Ì°…¹€½ÑµÀ½±±…µ„µÉ•™€½¹Ñ…¥¹ÌÑ¡”ˆÄÌÜÈØÍ½ÕÉ”…¹AT‰¥¹…É¥•Ì¸)Q¡”Í•ÑÕÀ½Õ±¹½Ğ‘½İ¹±½…Ñ¡”½ÁÑ¥½¹…°Mµ½±14Èµ½‘•°‰•…ÕÍ”)¡Õ¥¹™…”¹½€É•ÑÕÉ¹•!QQ@€ĞÀÌ¸€ÄÌ-¥½¹”µ±…å•ÈÑ•ÍĞU¥Ì•¹•É…Ñ•)‰äÑ•ÍĞ½•¹•É…Ñ”µÑ¥¹äµÍ•ÉÙ•Èµµ½‘•°¹Áå€İ¥Ñ ˆÄÌÜÈØÌU]É¥Ñ•É€ì±±…µ„µÍ•ÉÙ•È)±½…‘Ì¥Ğ…¹Í•ÉÙ•ÌÉ•ÅÕ•ÍÑÌ¸%ÑÌé•É¼İ•¥¡ÑÌ…É”ÍÕ¥Ñ…‰±”™½ÈÁÉ½Ñ½½°…¹)!QQ@Ñ•ÍÑÌ°¹½Ğ±…¹Õ…”µÅÕ…±¥Ñä½ÈÁÉ½‘ÕÑ¥½¸µ•¹•É…Ñ¥½¸½µÁ…É¥Í½¹Ì¸()Ñ•ÍĞ½•¹•É…Ñ”µÍ•ÉÙ•Èµ™¥áÑÕÉ•Ì¹Áå€…ÁÑÕÉ•¡•…±Ñ °…ÕÑ •ÉÉ½ÉÌ°€½ÁÉ½ÁÍ€°)€½µ½‘•±Í€°€½ØÄ½µ½‘•±Í€°€½Ñ½­•¹¥é•€°…¹€½‘•Ñ½­•¹¥é•€ÍÑ…ÑÕÌ…¹)M=8™É½´)Ñ¡”É•™•É•¹”Í•ÉÙ•È¥¹Ñ¼Ñ•ÍĞ½™¥áÑÕÉ•Ì½Í•ÉÙ•Èµ‰…Í¥Œ¹©Í½¹€¸Q¡”Ñ•ÍĞ‰…­•¹Ñ…­•ÌÑ¡”…ÁÑÕÉ•)É•…Ñ¥½¸Ñ¥µ•ÍÑ…µÀ…Ì„™¥á•±½¬¥¹ÁÕĞ°Í¼Ñ¡”½µÁ±•Ñ”µ½‘•°É•ÍÁ½¹Í”¥Ì)½µÁ…É••á…Ñ±ä¸Q¡•Í”™¥áÑÕÉ”…Í•ÌÁ…ÍÌ½¸‰½Ñ ÉÕ¹Ñ¥µ•Ì¸¥™™•É•¹Ñ¥…°)½µÁ…É¥Í½¹Ì™½È½Ñ¡•È•¹‘Á½¥¹ÑÌ°€Ä°ÀÀÀÉ…¹‘½µ¥é•…Í•Ì°…¹Ñ¡”É•™•É•¹”)AåÑ¡½¸ÍÕ¥Ñ”¡…Ù”¹½Ğå•Ğ‰••¸ÉÕ¸¸()µ…­”Ñ•ÍĞµÍ•ÉÙ•É€…¹µ…­”Ñ•ÍĞµÍ•ÉÙ•Èµ¹•±¥ÍÁ€ÉÕ¸Í¥àÑ•ÍÑÌè½¹Ñ•¹Ğµ±•¹Ñ )Á…ÉÍ¥¹œ°¡Õ¹­•Á…ÉÍ¥¹œ°‘•Ñ•Éµ¥¹¥ÍÑ¥Œ½µÁ±•Ñ¥½¸°¡•…±Ñ ½…ÕÑ ½µ½‘•°½‘•Ñ½­•¹¥é”™¥áÑÕÉ•Ì°)…¹€àÀÉ•…°!QQ@½µÁ…É¥Í½¹Ì……¥¹ÍĞÑ¡”É•™•É•¹”¸Q¡”€àÀÉ½İÌÙ…ÉäÑ¡”)¡•…±Ñ É½ÕÑ•Ì°ÅÕ•ÉäÍÑÉ¥¹Ì°…¹•ÁĞ°UÍ•Èµ•¹Ğ°=É¥¥¸°ÕÑ¡½É¥é…Ñ¥½¸°)½¹¹•Ñ¥½¸°…¹!½ÍĞ¡•…‘•ÉÌ¸Q¡”±…Ñ•ÍĞÑ•ÍĞ‰½‘¥•ÌÑ½½¬…‰½ÕĞ€Ä¸ÜÍ•½¹‘Ì)½¸•… ÉÕ¹Ñ¥µ”¸Í••‘•€Ä°ÀÀÀµ…Í”Ñ½­•¹¥é•È‘¥™™•É•¹Ñ¥…°ÍÕ¥Ñ”…±Í¼ÉÕ¹Ìè)Ñ•ÍĞ½•¹•É…Ñ”µÍ•ÉÙ•ÈµÑ½­•¸µÉ…¹‘½´¹Áå€ÁÉ¥¹Ñ•Í••€ÄÌÜÈÙ€°…ÁÑÕÉ•…±°)É•ÍÁ½¹Í•Ì™É½´ˆÄÌÜÈØ¥¸Ñ•ÍĞ½™¥áÑÕÉ•Ì½Í•ÉÙ•ÈµÑ½­•¸µÉ…¹‘½´¹©Í½¹€€ ÈÄĞ-¥¤°)…¹‰½Ñ ÉÕ¹Ñ¥µ•ÌÁ…ÍÍ••Ù•Éä…Í”¸Q¡”ÍÕ¥Ñ”Ñ½½¬…‰½ÕĞ€àÄµÌ½¸µ…Ì…¹(ÈÀÔµÌ½¸9•1¥ÍÀ¸Q¡•Í”Ñ¥µ¥¹Ì½Ù•ÈÑ¡”€àµÑ½­•¸Ñ•ÍĞÙ½…‰Õ±…Éä°¹½Ğ)Ñ¡É½Õ¡ÁÕĞ°±…É”‰½‘¥•Ì°½È„€ÄÔÀ°ÀÀÀµ•¹ÑÉäÁÉ½‘ÕÑ¥½¸Ù½…‰Õ±…Éä¸AÉ½‘ÕÑ¥½¸)Ñ½­•¸±½½­ÕÀ¡…Ì¹½Ğ‰••¸¥µÁ±•µ•¹Ñ•½ÈÑ¥µ•¸((ŒŒ!½½­Ìİ…¹Ñ•((´‘…Íå¹ŒÉ•ÅÕ•ÍĞÍ¡•‘Õ±¥¹œ°‰½Õ¹‘•Í±½ÑÌ°±¥•¹Ğ‘¥Í½¹¹•Ğ…¹•±±…Ñ¥½¸°(€Á•Èµ½¹¹•Ñ¥½¸½É•ÅÕ•ÍĞÑ¥µ•ÉÌ°…¹Õ¹¥àµ‘½µ…¥¸±¥ÍÑ•¹¥¹œ¸(´5…Ñ ¹½¸µ•µÁÑä½µÁ±•Ñ¥½¸É•ÍÁ½¹Í”Í•ÑÑ¥¹Ì…¹ÉÕ¸±±…µ„¹ÁÀˆÄÌÜÈØ(€•¹•É…Ñ¥½¸½ÁÑ¥½¸…Í•ÌìÑ¡”ÕÉÉ•¹Ğ½µÁ±•Ñ¥½¸™¥áÑÕÉ”½Ù•ÉÌ½¹±ä¹}ÁÉ•‘¥Ğè€Á€¸(´5…Ñ •Ù•ÉäÉ•µ…¥¹¥¹œÉ•ÅÕ•ÍĞ½É•ÍÁ½¹Í”½•ÉÉ½È™¥•±…¹ÉÕ¸¥ÑÌ(€AåÑ¡½¸Í•ÉÙ•ÈÑ•ÍÑÌİ¥Ñ Ñ¡”‘•Ñ•Éµ¥¹¥ÍÑ¥Œ‰…­•¹İ¡•É”…ÁÁ±¥…‰±”¸(´%µÁ±•µ•¹Ğ=Á•¹$…¹¹Ñ¡É½Á¥ŒMM‰åÑ”µ™½Èµ‰åÑ”°1…ÍĞµÙ•¹Ğµ%€É•ÍÕµ”°(€ÍÑ½ÀÍ•ÅÕ•¹•Ì°¹€°±½ÁÉ½‰Ì°…¹½ÉÉ•ĞÕÍ…”½Ñ¥µ¥¹Ì¸(´%µÁ±•µ•¹ĞÍ±½ĞÍ…Ù”½É•ÍÑ½É”½•É…Í”°1½I…‘…ÁÑ•ÈÍÑ…Ñ”°É½ÕÑ•ÈÁÉ•Í•ÑÌ…¹(€±½…½Õ¹±½…ÕÍ¥¹œ‰…­•¹¡½½­Ì¸(´áÑ•¹Ñ¡”É…¹‘½´‘¥™™•É•¹Ñ¥…°ÍÕ¥Ñ”Ñ¼É•µ…¥¹¥¹œ•¹‘Á½¥¹ÑÌ¸Q¡”€àÀµÉ½Ü(€!QQ@Ñ…‰±”‰•±½Ü½Ù•ÉÌ¡•…±Ñ Á…Ñ¡Ì…¹¡•…‘•ÈÙ…É¥…¹ÑÌì¥Ğ‘½•Ì¹½Ğ½Ù•È(€Ñ¡”É•ÅÕ¥É•€ØÀ¡…¹µÁ¥­••¹•É…Ñ¥½¸½ÁÑ¥½¹Ì½ÈÍ•ÉÙ•ÈAåÑ¡½¸Ñ•ÍÑÌå•Ğ¸((ŒŒI•™•É•¹”!QQ@¡…¹µ…Í”Ñ…‰±”()Q¡•Í”€àÀ¡…¹µÍ•±•Ñ•É½ÕÑ”½¡•…‘•È½µ‰¥¹…Ñ¥½¹Ìİ•É”…ÁÑÕÉ•™É½´Ñ¡”ˆÄÌÜÈØÉ•™•É•¹”İ¥Ñ Ñ•ÍĞ½•¹•É…Ñ”µÍ•ÉÙ•Èµ¡ÑÑÀµ…Í•Ì¹Áå€¸Q¡”µ…Ì…¹9•1¥ÍÀ!QQ@¥¹Ñ•É…Ñ¥½¸Ñ•ÍĞÉ•Á±…åÌ•… É½Ü…¹½µÁ…É•ÌÍÑ…ÑÕÌ…¹•Ù•Éä)M=8™¥•±¸±°É½İÌÁ…ÍÍ•¸()ğ…Í”ğI•ÅÕ•ÍĞğ!•…‘•ÈÙ…É¥…Ñ¥½¸ğI•™•É•¹”ÍÑ…ÑÕÌ…¹)M=8ğ1½…°½µÁ…É¥Í½¸ğ)ğ€´´´ğ€´´´ğ€´´´ğ€´´´ğ€´´´ğ)ğÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÀğP€½¡•…±Ñ¡€ğ€¡¹½¹”¥€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÄğP€½¡•…±Ñ¡€ğ•ÁĞè…ÁÁ±¥…Ñ¥½¸½©Í½¹€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÈğP€½¡•…±Ñ¡€ğ•ÁĞè€¨¼©€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÌğP€½¡•…±Ñ¡€ğUÍ•Èµ•¹Ğè±±´µÍ•ÉÙ•Èµ…Í•€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀĞğP€½¡•…±Ñ¡€ğ=É¥¥¸è¡ÑÑÀè¼½±½…±¡½ÍÑ€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÔğP€½¡•…±Ñ¡€ğÕÑ¡½É¥é…Ñ¥½¸è	•…É•È¥¹½ÉÉ•Ñ€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀØğP€½¡•…±Ñ¡€ğ½¹¹•Ñ¥½¸è±½Í•€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÀµ¡•…‘•ÉÌ´ÀÜğP€½¡•…±Ñ¡€ğ!½ÍĞèÑ•ÍĞ¹¥¹Ù…±¥‘€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÀğP€½ØÄ½¡•…±Ñ¡€ğ€¡¹½¹”¥€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÄğP€½ØÄ½¡•…±Ñ¡€ğ•ÁĞè…ÁÁ±¥…Ñ¥½¸½©Í½¹€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÈğP€½ØÄ½¡•…±Ñ¡€ğ•ÁĞè€¨¼©€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÌğP€½ØÄ½¡•…±Ñ¡€ğUÍ•Èµ•¹Ğè±±´µÍ•ÉÙ•Èµ…Í•€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀĞğP€½ØÄ½¡•…±Ñ¡€ğ=É¥¥¸è¡ÑÑÀè¼½±½…±¡½ÍÑ€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÔğP€½ØÄ½¡•…±Ñ¡€ğÕÑ¡½É¥é…Ñ¥½¸è	•…É•È¥¹½ÉÉ•Ñ€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀØğP€½ØÄ½¡•…±Ñ¡€ğ½¹¹•Ñ¥½¸è±½Í•€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÄµ¡•…‘•ÉÌ´ÀÜğP€½ØÄ½¡•…±Ñ¡€ğ!½ÍĞèÑ•ÍĞ¹¥¹Ù…±¥‘€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÀğP€½¡•…±Ñ ı¡•¬ôÅ€ğ€¡¹½¹”¥€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÄğP€½¡•…±Ñ ı¡•¬ôÅ€ğ•ÁĞè…ÁÁ±¥…Ñ¥½¸½©Í½¹€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÈğP€½¡•…±Ñ ı¡•¬ôÅ€ğ•ÁĞè€¨¼©€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÌğP€½¡•…±Ñ ı¡•¬ôÅ€ğUÍ•Èµ•¹Ğè±±´µÍ•ÉÙ•Èµ…Í•€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀĞğP€½¡•…±Ñ ı¡•¬ôÅ€ğ=É¥¥¸è¡ÑÑÀè¼½±½…±¡½ÍÑ€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÔğP€½¡•…±Ñ ı¡•¬ôÅ€ğÕÑ¡½É¥é…Ñ¥½¸è	•…É•È¥¹½ÉÉ•Ñ€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀØğP€½¡•…±Ñ ı¡•¬ôÅ€ğ½¹¹•Ñ¥½¸è±½Í•€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÈµ¡•…‘•ÉÌ´ÀÜğP€½¡•…±Ñ ı¡•¬ôÅ€ğ!½ÍĞèÑ•ÍĞ¹¥¹Ù…±¥‘€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÀğP€½ØÄ½¡•…±Ñ ı¡•¬ôÅ€ğ€¡¹½¹”¥€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÄğP€½ØÄ½¡•…±Ñ ı¡•¬ôÅ€ğ•ÁĞè…ÁÁ±¥…Ñ¥½¸½©Í½¹€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÈğP€½ØÄ½¡•…±Ñ ı¡•¬ôÅ€ğ•ÁĞè€¨¼©€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÌğP€½ØÄ½¡•…±Ñ ı¡•¬ôÅ€ğUÍ•Èµ•¹Ğè±±´µÍ•ÉÙ•Èµ…Í•€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀĞğP€½ØÄ½¡•…±Ñ ı¡•¬ôÅ€ğ=É¥¥¸è¡ÑÑÀè¼½±½…±¡½ÍÑ€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÔğP€½ØÄ½¡•…±Ñ ı¡•¬ôÅ€ğÕÑ¡½É¥é…Ñ¥½¸è	•…É•È¥¹½ÉÉ•Ñ€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀØğP€½ØÄ½¡•…±Ñ ı¡•¬ôÅ€ğ½¹¹•Ñ¥½¸è±½Í•€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀÌµ¡•…‘•ÉÌ´ÀÜğP€½ØÄ½¡•…±Ñ ı¡•¬ôÅ€ğ!½ÍĞèÑ•ÍĞ¹¥¹Ù…±¥‘€ğ€ÈÀÀì‰ÍÑ…ÑÕÌˆè‰½¬‰õ€ğÁ…ÍÌğ)ğÁ…Ñ ´ÀĞµ¡•…‘•ÉÌ´ÀÀğm½¶‰ËkºwµçLŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÈÑUÚX[Û[Ù[]\İÜİˆ\İš[˜[YŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÑUİŒKÚX[Û[Ù[]\İ
+›Û™JXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLHÑUİŒKÚX[Û[Ù[]\İXØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLˆÑUİŒKÚX[Û[Ù[]\İXØÙ\ˆ
+‹Ê˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÈÑUİŒKÚX[Û[Ù[]\İ\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÑUİŒKÚX[Û[Ù[]\İÜšYÚ[ˆ‹ËÛØØ[ÜİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLHÑUİŒKÚX[Û[Ù[]\İ]]Üš^˜][Ûˆ™X\™\ˆ[˜ÛÜœ™XİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLˆÑUİŒKÚX[Û[Ù[]\İÛÛ›™Xİ[ÛˆÛÜÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÈÑUİŒKÚX[Û[Ù[]\İÜİˆ\İš[˜[YŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLÑUÚX[Ù[\OX
+›Û™JXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLHÑUÚX[Ù[\OXXØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLˆÑUÚX[Ù[\OXXØÙ\ˆ
+‹Ê˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLÈÑUÚX[Ù[\OX\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLÑUÚX[Ù[\OXÜšYÚ[ˆ‹ËÛØØ[ÜİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLHÑUÚX[Ù[\OX]]Üš^˜][Ûˆ™X\™\ˆ[˜ÛÜœ™XİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLˆÑUÚX[Ù[\OXÛÛ›™Xİ[ÛˆÛÜÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]L‹ZXY\œËLÈÑUÚX[Ù[\OXÜİˆ\İš[˜[YŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLÑUİŒKÚX[Ù[\OX
+›Û™JXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLHÑUİŒKÚX[Ù[\OXXØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLˆÑUİŒKÚX[Ù[\OXXØÙ\ˆ
+‹Ê˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLÈÑUİŒKÚX[Ù[\OX\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLÑUİŒKÚX[Ù[\OXÜšYÚ[ˆ‹ËÛØØ[ÜİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLHÑUİŒKÚX[Ù[\OX]]Üš^˜][Ûˆ™X\™\ˆ[˜ÛÜœ™XİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLˆÑUİŒKÚX[Ù[\OXÛÛ›™Xİ[ÛˆÛÜÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LËZXY\œËLÈÑUİŒKÚX[Ù[\OXÜİˆ\İš[˜[YŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÑUÚX[Ü]IL‘˜
+›Û™JXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLHÑUÚX[Ü]IL‘˜XØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLˆÑUÚX[Ü]IL‘˜XØÙ\ˆ
+‹Ê˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÈÑUÚX[Ü]IL‘˜\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÑUÚX[Ü]IL‘˜ÜšYÚ[ˆ‹ËÛØØ[ÜİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLHÑUÚX[Ü]IL‘˜]]Üš^˜][Ûˆ™X\™\ˆ[˜ÛÜœ™XİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLˆÑUÚX[Ü]IL‘˜ÛÛ›™Xİ[ÛˆÛÜÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LZXY\œËLÈÑUÚX[Ü]IL‘˜Üİˆ\İš[˜[YŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÑUİŒKÚX[Ü]IL‘˜
+›Û™JXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLHÑUİŒKÚX[Ü]IL‘˜XØÙ\ˆ\XØ][Û‹ÚœÛÛ˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLˆÑUİŒKÚX[Ü]IL‘˜XØÙ\ˆ
+‹Ê˜ŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÈÑUİŒKÚX[Ü]IL‘˜\Ù\‹PYÙ[ˆK\Ù\™\‹XØ\ÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÑUİŒKÚX[Ü]IL‘˜ÜšYÚ[ˆ‹ËÛØØ[ÜİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLHÑUİŒKÚX[Ü]IL‘˜]]Üš^˜][Ûˆ™X\™\ˆ[˜ÛÜœ™XİŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLˆÑUİŒKÚX[Ü]IL‘˜ÛÛ›™Xİ[ÛˆÛÜÙXŒÈœİ]\Èˆ›ÚÈŸX\ÜÈŸ]LKZXY\œËLÈÑUİŒKÚX[Ü]IL‘˜Üİˆ\İš[˜[YŒÈœİ]\Èˆ›ÚÈŸX\ÜÈ‚ˆÈÈ™Y™\™[˜ÙHÚÙ[š^™\ˆ[™XØ\ÙHX›B‚•\ÙHŒ^ÛÜ[ÛˆÛÛXš[˜][ÛœÈÙ\™HÙ[XİYœ›ÛHÚÙ[š^™\ˆYÙHØ\Ù\È[™˜İÚÙ[š^™XÜ[ÛœÈ[ˆHŒLÍÌˆ‘PQQKˆ™Y™\™[˜ÙH™\ÜÛœÙ\ÈÙ\™HØ\\™YB˜\İÙÙ[™\˜]K\Ù\™\‹]ÚÙ[‹YYÙKœX[™™\^YYÛˆ[XXÜÈ[™™S\ÜÚ]^Xİ’”ÓÓˆÛÛ\\š\ÛÛ‹ˆ]™\H›İÈ\ÜÙY‚‚ŸÈÛÛ[YÜÜXÚX[\œÙWÜÜXÚX[Ú]ÜYXÙ\È™Y™\™[˜ÙHQÈÈYXÙH[ÙH™\İ[ŸKKHKKHKKHKKHKKHKKHKKHŸH˜[ÙH˜[ÙH˜[ÙH×X\ÜÈŸˆ˜[ÙH˜[ÙHYH×X\ÜÈŸÈXYH˜[ÙH˜[ÙHÌWX\ÜÈŸXYH˜[ÙHYHŞÈšYŒKœYXÙHˆŒHŸWX\ÜÈŸHX˜[ÙHYH˜[ÙHÌWX\ÜÈŸˆX˜[ÙHYHYHŞÈšYŒKœYXÙHˆŒHŸWX\ÜÈŸÈYHYH˜[ÙHÌX\ÜÈŸYHYHYHŞÈšYŒœYXÙHˆŒŸWX\ÜÈŸH˜[ÙH˜[ÙH˜[ÙHÌX\ÜÈŸL˜[ÙH˜[ÙHYHŞÈšYŒœYXÙHˆŒŸWX\ÜÈŸLHYH˜[ÙH˜[ÙHÌWX\ÜÈŸLˆYH˜[ÙHYHŞÈšYŒKœYXÙHˆŒHŸWX\ÜÈŸLÈ˜˜[ÙHYH˜[ÙHÌ—X\ÜÈŸM˜˜[ÙHYHYHŞÈšYŒ‹œYXÙHˆŒˆŸWX\ÜÈŸMH—˜YHYH˜[ÙHÍWX\ÜÈŸMˆ—˜YHYHYHŞÈšYKœYXÙHˆHŸWX\ÜÈŸMÈX˜Ø˜[ÙH˜[ÙH˜[ÙHÌ—X\ÜÈŸNX˜Ø˜[ÙH˜[ÙHYHŞÈšYŒ‹œYXÙHˆŒˆŸWX\ÜÈŸNHX˜ÙYH˜[ÙH˜[ÙHÌ—X\ÜÈŸŒX˜ÙYH˜[ÙHYHŞÈšYŒ‹œYXÙHˆŒˆŸWX\ÜÈŸŒHX˜ÙX˜[ÙHYH˜[ÙHÌ×X\ÜÈŸŒˆX˜ÙX˜[ÙHYHYHŞÈšYŒËœYXÙHˆŒÈŸWX\ÜÈŸŒÈX˜ÙY˜YHYH˜[ÙHÌË—X\ÜÈŸX˜ÙY˜YHYHYHŞÈšYŒËœYXÙHˆŒÈŸKÈšY‹œYXÙHˆˆŸWX\ÜÈŸHX˜ÙY™ÚZ˜˜[ÙH˜[ÙH˜[ÙHÌËX\ÜÈŸˆX˜ÙY™ÚZ˜˜[ÙH˜[ÙHYHŞÈšYŒËœYXÙHˆŒÈŸKÈšYŒœYXÙHˆŒŸWX\ÜÈŸÈ[ÈÛÜ›YH˜[ÙH˜[ÙHÌ‹‹X\ÜÈŸ[ÈÛÜ›YH˜[ÙHYHŞÈšYŒ‹œYXÙHˆŒˆŸKÈšYŒ‹œYXÙHˆŒˆŸKÈšYœYXÙHˆŸWX\ÜÈŸHÛ™HÛÈ™YX˜[ÙHYH˜[ÙHÌ‹—X\ÜÈŸÌÛ™HÛÈ™YX˜[ÙHYHYHŞÈšYŒ‹œYXÙHˆŒˆŸKÈšYœYXÙHˆŸKÈšYŒ‹œYXÙHˆŒˆŸWX\ÜÈŸÌHÏ˜YHYH˜[ÙHÍ×X\ÜÈŸÌˆÏ˜YHYHYHŞÈšYËœYXÙHˆÈŸWX\ÜÈŸÌÈÜÏ˜˜[ÙH˜[ÙH˜[ÙHÍ—X\ÜÈŸÍÜÏ˜˜[ÙH˜[ÙHYHŞÈšY‹œYXÙHˆˆŸWX\ÜÈŸÍH[WÜİ\\Ù\˜YH˜[ÙH˜[ÙHÌË‹K—X\ÜÈŸÍˆ[WÜİ\\Ù\˜YH˜[ÙHYHŞÈšYŒËœYXÙHˆŒÈŸKÈšYŒ‹œYXÙHˆŒˆŸKÈšYKœYXÙHˆHŸKÈšYŒ‹œYXÙHˆŒˆŸWX\ÜÈŸÍÈ[WÙ[™˜˜[ÙHYH˜[ÙHÌËWX\ÜÈŸÎ[WÙ[™˜˜[ÙHYHYHŞÈšYŒËœYXÙHˆŒÈŸKÈšYKœYXÙHˆHŸWX\ÜÈŸÎH0êXYHYH˜[ÙHÍ—X\ÜÈŸ0êXYHYHYHŞÈšY‹œYXÙHˆˆŸWX\ÜÈŸH0ìX˜[ÙH˜[ÙH˜[ÙHÍ—X\ÜÈŸˆ0ìX˜[ÙH˜[ÙHYHŞÈšY‹œYXÙHˆˆŸWX\ÜÈŸÈ9¯(˜YH˜[ÙH˜[ÙHÍX\ÜÈŸ9¯(˜YH˜[ÙHYHŞÈšYœYXÙHˆŸWX\ÜÈŸH<'æ`˜˜[ÙHYH˜[ÙHÌX\ÜÈŸˆ<'æ`˜˜[ÙHYHYHŞÈšYŒœYXÙHˆŒŸWX\ÜÈŸÈs XYHYH˜[ÙHÌ—X\ÜÈŸs XYHYHYHŞÈšYŒ‹œYXÙHˆŒˆŸWX\ÜÈŸHW˜˜[ÙH˜[ÙH˜[ÙHÌ×X\ÜÈŸLW˜˜[ÙH˜[ÙHYHŞÈšYŒËœYXÙHˆŒÈŸWX\ÜÈŸLH][İNˆ˜YH˜[ÙH˜[ÙHÍ—X\ÜÈŸLˆ][İNˆ˜YH˜[ÙHYHŞÈšYœYXÙHˆŸKÈšY‹œYXÙHˆˆŸWX\ÜÈŸLÈ˜XÚÜÛ\Ú˜[ÙHYH˜[ÙHÍ‹X\ÜÈŸM˜XÚÜÛ\Ú˜[ÙHYHYHŞÈšYœYXÙHˆŸKÈšY‹œYXÙHˆˆŸKÈšYœYXÙHˆŸWX\ÜÈŸMHÌK‹×XYHYH˜[ÙHÌ—X\ÜÈŸMˆÌK‹×XYHYHYHŞÈšYŒœYXÙHˆŒŸKÈšYŒ‹œYXÙHˆŒˆŸWX\ÜÈŸMÈ[™LW›[™L˜˜[ÙH˜[ÙH˜[ÙHÍK‹—X\ÜÈŸN[™LW›[™L˜˜[ÙH˜[ÙHYHŞÈšYKœYXÙHˆHŸKÈšY‹œYXÙHˆˆŸKÈšYŒ‹œYXÙHˆŒˆŸWX\ÜÈŸNH0¨YH˜[ÙH˜[ÙHÍ—X\ÜÈŸŒ0¨YH˜[ÙHYHŞÈšY‹œYXÙHˆˆŸWX\ÜÈ
