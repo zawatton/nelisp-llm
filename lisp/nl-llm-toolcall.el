@@ -588,8 +588,10 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                         (args (plist-get value :parameters)))
                     (when (and (stringp id) (stringp name))
                       (push (nl-llm-toolcall--call id name args) calls)))))
-              (when (or (> (length calls) before) (not partial))
-                (push (cons start span-end) spans)))
+              (let ((added (- (length calls) before)))
+                (cond ((> added 0)
+                       (dotimes (_ added) (push (cons start span-end) spans)))
+                      ((not partial) (push (cons start span-end) spans)))))
             (setq cursor span-end)))))
     (list (nreverse calls) (nreverse spans))))
 

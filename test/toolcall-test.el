@@ -801,19 +801,73 @@
                          (nl-llm-toolcall-test-unhex (nth 0 fields)) 'utf-8))
                  (actual (nl-llm-toolcall-parse cohere2 input nil)))
             (setq count (1+ count))
-            (unless (and (equal (nth 1 fields) "success")
-                         (equal (decode-coding-string
-                                 (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)
-                                (plist-get actual :content))
-                         (equal (decode-coding-string
-                                 (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)
-                                (plist-get actual :reasoning)))
+            (let ((expected-count (if (> (length fields) 4)
+                                      (string-to-number (nth 4 fields)) 0))
+                  (calls (plist-get actual :tool-calls)))
+              (unless (and (equal (nth 1 fields) "success")
+                           (equal (decode-coding-string
+                                   (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)
+                                  (plist-get actual :content))
+                           (equal (decode-coding-string
+                                   (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)
+                                  (plist-get actual :reasoning))
+                           (= expected-count (length calls))
+                           (cl-loop for call-index from 0 below expected-count
+                                    for field-index = (+ 5 (* call-index 3))
+                                    for call = (nth call-index calls)
+                                    always (and (equal (nth field-index fields)
+                                                       (plist-get call :id))
+                                                (equal (nth (1+ field-index) fields)
+                                                       (plist-get call :name))
+                                                (equal (json-parse-string
+                                                        (nth (+ field-index 2) fields)
+                                                        :object-type 'plist :array-type 'list)
+                                                       (plist-get call :arguments)))))
               (setq mismatches (1+ mismatches))))
-          (forward-line 1)))
+          (forward-line 1))))
       (nl-llm-toolcall-test-check
-       (format "Cohere2 MoE content/reasoning matches b13726 (%d cases)" count)
+       (format "Cohere2 MoE content/reasoning/actions match b13726 (%d cases)" count)
        (and (eq 'cohere2moe (nl-llm-toolcall-parser-format cohere2))
-            (= count 2) (= mismatches 0))))
+            (= count 4) (= mismatches 0))))
+    (let* ((cohere2 (nl-llm-toolcall-parser "<|START_TEXT|><|START_ACTION|>" nil))
+           (fixture-lines (with-temp-buffer
+                            (insert-file-contents "test/fixtures/llama-b13726-cohere2moe.tsv")
+                            (split-string (buffer-string) "\n" t)))
+           (stream (decode-coding-string
+                    (nl-llm-toolcall-test-unhex
+                     (car (split-string (car (last fixture-lines)) "\t"))) 'utf-8))
+           (content "") (reasoning "")
+           (ids (make-hash-table :test #'eql))
+           (names (make-hash-table :test #'eql))
+           (arguments (make-hash-table :test #'eql))
+           (previous (nl-llm-toolcall-parse cohere2 "" t)) (index 1))
+      (while (<= index (length stream))
+        (let* ((current (nl-llm-toolcall-parse cohere2 (substring stream 0 index)
+                                               (< index (length stream))))
+               (delta (nl-llm-toolcall-delta previous current)))
+          (setq content (concat content (plist-get delta :content))
+                reasoning (concat reasoning (plist-get delta :reasoning)))
+          (dolist (call (plist-get delta :tool-calls))
+            (let ((at (plist-get call :index)))
+              (when (plist-get call :id) (puthash at (plist-get call :id) ids))
+              (when (plist-get call :name)
+                (puthash at (concat (gethash at names "") (plist-get call :name)) names))
+              (puthash at (concat (gethash at arguments "")
+                                  (plist-get call :arguments)) arguments)))
+          (setq previous current index (1+ index))))
+      (let* ((final (nl-llm-toolcall-parse cohere2 stream nil))
+             (calls (plist-get final :tool-calls)))
+        (nl-llm-toolcall-test-check "CoHere2 every-prefix stream deltas reconstruct parallel calls"
+          (and (equal content (plist-get final :content))
+               (equal reasoning (plist-get final :reasoning))
+               (= (length calls) (hash-table-count ids))
+               (cl-loop for call in calls for at from 0
+                        always (and (equal (plist-get call :id) (gethash at ids))
+                                    (equal (plist-get call :name) (gethash at names))
+                                    (equal (plist-get call :arguments)
+                                           (json-parse-string (gethash at arguments)
+                                                              :object-type 'plist
+                                                              :array-type 'list))))))))
     (let* ((tools (list
                    (list :function (list :name "empty_args" :parameters
                                          (list :type "object" :properties nil)))
