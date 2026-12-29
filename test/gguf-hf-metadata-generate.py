@@ -476,6 +476,29 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "gemma3n.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+for case_name, intermediate_size, shared_layers in (
+        ("gemma3n-unknown-wide-scalar", 24, 1),
+        ("gemma3n-unknown-wide-vector", [16, 32], 1)):
+    case = ROOT / case_name
+    case.mkdir(exist_ok=True)
+    for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+        (case / filename).write_bytes((gemma3n / filename).read_bytes())
+    case_text = json.loads(json.dumps(gemma3n_text))
+    case_text.update({
+        "intermediate_size": intermediate_size,
+        "num_kv_shared_layers": shared_layers,
+        # The reference AutoConfig drops this unrecognized config key.
+        "use_double_wide_mlp": True,
+        "activation_sparsity_pattern": [0.25, 0.75],
+    })
+    (case / "config.json").write_text(json.dumps({
+        "model_type": "gemma3n", "architectures": ["Gemma3nForCausalLM"],
+        "text_config": case_text}))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                    str(case), "--vocab-only", "--model-name", "Test",
+                    "--outfile", str(ROOT / (case_name + ".reference.gguf"))], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 gemma3_defaults = ROOT / "gemma3-defaults"
 gemma3_defaults.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):

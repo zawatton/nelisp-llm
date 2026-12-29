@@ -36,7 +36,9 @@
                    "qwen3" "qwen3-classifier-null" "qwen3-embedding-config"
                    "qwen3-embedding-null" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
                    "gemma3-defaults" "gemma3-rope-default"
-                   "gemma3-window-missing-pattern" "gemma3-window-pattern-one" "gemma3n"
+                   "gemma3-window-missing-pattern" "gemma3-window-pattern-one"
+                   "gemma3n" "gemma3n-unknown-wide-scalar"
+                   "gemma3n-unknown-wide-vector"
                    "qwen3-mrope" "qwen3-mrope-empty"))
     (let* ((directory (expand-file-name family root))
            (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))

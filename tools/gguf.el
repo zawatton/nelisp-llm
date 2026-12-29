@@ -1029,10 +1029,16 @@ config families with a SentencePiece tokenizer.model."
              (blocks (gethash "num_hidden_layers" config)))
         (when (and (equal family "gemma3n")
                    (equal (car mapping) "feed_forward_length")
-                   (numberp value) (integerp blocks))
-          (unless (nl-llm-gguf-cli--hf-truthy
-                   (gethash "use_double_wide_mlp" config))
-            (setq value (cons 4 (make-list blocks value)))))
+                   (integerp blocks)
+                   (or (numberp value)
+                       (and (listp value) (= (length value) blocks)
+                            (cl-every #'numberp value))))
+          ;; Transformers' Gemma3nTextConfig expands scalar intermediate_size
+          ;; to one entry per layer. The pinned b13726 converter receives this
+          ;; normalized list from AutoConfig; unrecognized raw JSON keys such
+          ;; as use_double_wide_mlp are not present in its hparams.
+          (setq value (cons 4 (if (numberp value)
+                                  (make-list blocks value) value))))
         (when (or (numberp value) (and (consp value) (integerp (car value))))
           (setq records
                 (nl-llm-gguf-cli--hf-add
