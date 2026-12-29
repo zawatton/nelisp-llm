@@ -161,14 +161,24 @@ This exercises the save file protocol without pretending to contain KV data."
                                    (plist-get body :messages)))
                      ""))
          (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
-         (pieces nil) (n 0) (result nil)
-         (params body))
-    (setq result
-          (funcall (plist-get nl-llm-server-backend :generate) ids params
-                   (lambda (_id piece _prob) (push piece pieces) (setq n (1+ n)))))
-    (let ((text (apply #'concat (nreverse pieces)))
-          (usage (list :prompt_tokens (length ids) :completion_tokens n
-                       :total_tokens (+ (length ids) n))))
+         (params body)
+         (choice-count (if (equal path "/completion") 1
+                         (truncate (max 1 (min 16 (or (plist-get body :n) 1)))))))
+    (let (choices result total-tokens)
+      (dotimes (index choice-count)
+        (let (pieces (count 0))
+          (setq result
+                (funcall (plist-get nl-llm-server-backend :generate) ids params
+                         (lambda (_id piece _prob)
+                           (push piece pieces)
+                           (setq count (1+ count)))))
+          (push (list index (apply #'concat (nreverse pieces)) count) choices)
+          (setq total-tokens (+ (or total-tokens 0) count))))
+      (setq choices (nreverse choices))
+      (let* ((text (cadar choices))
+             (n (caddar choices))
+             (usage (list :prompt_tokens (length ids) :completion_tokens total-tokens
+                          :total_tokens (+ (length ids) total-tokens))))
       (cond
        ((equal path "/completion")
         (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
@@ -219,11 +229,24 @@ This exercises the save file protocol without pretending to contain KV data."
                                :predicted_per_second (if (> predicted-ms 0) (/ (* 1000.0 n) predicted-ms) 0.0)))))
        ((equal path "/v1/completions")
         (list :id "cmpl-test" :object "text_completion" :created (floor (float-time))
-              :model "test-model" :choices (vector (list :text text :index 0 :logprobs nil :finish_reason "stop")) :usage usage))
+              :model "test-model"
+              :choices (vconcat (mapcar (lambda (choice)
+                                          (list :text (cadr choice) :index (car choice)
+                                                :logprobs nil
+                                                :finish_reason (if (equal (plist-get result :stop-reason)
+                                                                          "stop") "stop" "length")))
+                                        choices))
+              :usage usage))
        (t
         (list :id "chatcmpl-test" :object "chat.completion" :created (floor (float-time))
-              :model "test-model" :choices (vector (list :index 0 :message (list :role "assistant" :content text)
-                                                          :finish_reason "stop")) :usage usage))))))
+              :model "test-model"
+              :choices (vconcat (mapcar (lambda (choice)
+                                          (list :index (car choice)
+                                                :message (list :role "assistant" :content (cadr choice))
+                                                :finish_reason (if (equal (plist-get result :stop-reason)
+                                                                          "stop") "stop" "length")))
+                                        choices))
+              :usage usage)))))))
 
 (defun nl-llm-server--messages (body)
   "Create a non-streaming Anthropic style message for BODY."
@@ -381,6 +404,28 @@ This exercises the save file protocol without pretending to contain KV data."
       (list 400 (list :error
                       (list :code 400 :message "'messages' is required"
                             :type "invalid_request_error")) nil))
+     ((and (equal method "POST")
+           (member path '("/v1/completions" "/v1/chat/completions"))
+           (plist-member body :n)
+           (not (numberp (plist-get body :n))))
+      (nl-llm-server--type-error "number" (plist-get body :n)))
+     ((and (equal method "POST")
+           (member path '("/v1/completions" "/v1/chat/completions"))
+           (plist-member body :n)
+           (let* ((maximum (or (plist-get
+                               (funcall (plist-get nl-llm-server-backend :model-info))
+                               :n-slots) 1))
+                  (count (plist-get body :n)))
+             (or (< count 1) (> count maximum))))
+      (let* ((maximum (or (plist-get
+                           (funcall (plist-get nl-llm-server-backend :model-info))
+                           :n-slots) 1))
+             (count (plist-get body :n)))
+        (list 400 (list :error
+                        (list :code 400
+                              :message (format "Field 'n': Value must be between 1 <= value <= %s, but got %s"
+                                               maximum count)
+                              :type "invalid_request_error")) nil)))
      ((and (not (equal method "POST"))
            (member path '("/completion" "/v1/completions"
                           "/v1/chat/completions" "/tokenize")))

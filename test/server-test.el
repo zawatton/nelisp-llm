@@ -125,6 +125,34 @@
                    "stop"))
     (should (string-suffix-p "data: [DONE]\n\n" (nth 1 route)))))
 
+(ert-deftest nl-llm-server-completion-n-choices ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/completions"
+                 '(:n 2 :prompt "hello") nil))
+         (payload (nth 1 route))
+         (choices (append (plist-get payload :choices) nil)))
+    (should (= (car route) 200))
+    (should (= (length choices) 2))
+    (should (= (plist-get (car choices) :index) 0))
+    (should (= (plist-get (cadr choices) :index) 1))
+    (should (equal (plist-get (car choices) :text) "ok"))
+    (should (= (plist-get (plist-get payload :usage) :completion_tokens) 4))))
+
+(ert-deftest nl-llm-server-completion-n-reference-limits ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route "POST" "/v1/completions"
+                                      '(:n 5 :prompt "hello") nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (nth 1 route) :error) :message)
+                   "Field 'n': Value must be between 1 <= value <= 4, but got 5")))
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route "POST" "/v1/completions"
+                                      '(:n "x" :prompt "hello") nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (nth 1 route) :error) :message)
+                   "[json.exception.type_error.302] type must be number, but is string"))))
+
 (ert-deftest nl-llm-server-http-invalid-framing ()
   (dolist (wire '("POST / HTTP/1.1\r\nContent-Length: nope\r\n\r\n"
                   "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n"
