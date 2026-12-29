@@ -7,7 +7,10 @@ connection. Request bodies are buffered only up to a fixed limit; complete
 requests are consumed in order, so persistent connections can send more than
 one request without blocking the accept loop. The execution seam is a plist
 with `:model-info`, `:tokenize`, `:detokenize`, `:render`, `:generate`, and
-`:embed`. The deterministic backend is the only backend in this change.
+`:embed`. Optional `:generate-start`, `:generate-poll`, and `:generate-cancel`
+hooks let a model backend yield to other connections and cancel work after a
+client disconnect; synchronous `:generate` remains the fallback. The
+deterministic backend is the only backend in this change.
 
 Both new Elisp files carry the requested llama.cpp b13726 MIT attribution.
 This is an initial transport and backend seam, not a claim of complete
@@ -75,8 +78,9 @@ OpenAI chat SSE honors `n` with independently generated indexed choices and
 emits an empty-choices usage chunk after each choice when
 `stream_options.include_usage` is true. The SSE shape fixture comes from the
 b13726 server with `n=2`; both runtimes replay all nine frames. These frames
-are buffered until the synchronous backend returns; live token delivery and
-disconnect cancellation remain open under Hooks wanted.
+are buffered until the backend job returns. The async path cancels after a
+client disconnect, while live token delivery and reconnecting to an active
+stream remain open under Hooks wanted.
 The deterministic backend batches string prompts and detokenizes numeric token
 arrays before calling its embedding hook. OpenAI embedding responses count
 prompt tokens and encode `encoding_format: "base64"` as little-endian float32
