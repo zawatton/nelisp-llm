@@ -29,6 +29,17 @@
 
 (let ((s (nl-llm-sampler-make '(:samplers "greedy"))))
   (sampler-test-check "greedy ties choose lowest id" (= (nl-llm-sampler-sample s [2.0 2.0 1.0]) 0)))
+(sampler-test-check "b13726 compact sampling sequence aliases"
+                    (equal (nl-llm-sampler--parse-seq "dkypsmtxiae" t)
+                           '("dry" "top-k" "typical" "top-p" "top-n-sigma"
+                             "min-p" "temp-ext" "xtc" "infill"
+                             "adaptive-p" "penalties")))
+(sampler-test-check "b13726 sampler name aliases"
+                    (equal (nl-llm-sampler--parse-seq
+                            "top_k;top-k;topk;typ_p;typ-p;typp;typ;temperature;temp")
+                           '("top-k" "top-k" "top-k" "typical" "typical" "typical"
+                             "typical" "temp-ext" "temp-ext")))
+
 (let ((s (nl-llm-sampler-make '(:samplers "top-k; temp; greedy" :top-k 2 :seed 13))))
   (sampler-test-check "all-zero logits remain finite"
                       (numberp (nl-llm-sampler-sample s [0.0 0.0 0.0])))
