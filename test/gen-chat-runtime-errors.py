@@ -18,6 +18,7 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("rsplit-too-many",
                        "Function 'rsplit' expected between 1 and 3 arguments, got 4"),
                       ("split-empty", "empty separator"),
+                      ("split-empty-before-maxsplit", "empty separator"),
                       ("split-maxsplit-none", "None is not an int value"),
                       ("macro-depth", "macro calls are nested more than 128 levels deep"),
                       ("strftime-empty", "strftime_now: failed to format time"),
