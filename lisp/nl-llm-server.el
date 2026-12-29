@@ -554,6 +554,40 @@ This exercises the save file protocol without pretending to contain KV data."
                    :response response :timings timings))))))
     (apply #'concat frames)))
 
+(defun nl-llm-server--responses-completion (body)
+  "Return a non-streaming Responses object for BODY."
+  (let* ((messages (nl-llm-server--responses-messages (plist-get body :input)))
+         (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
+         (params (copy-sequence body))
+         (_ (setq params (plist-put params :prompt prompt)))
+         (_ (when (plist-member params :max_output_tokens)
+              (setq params (plist-put params :max_tokens
+                                      (plist-get params :max_output_tokens)))))
+         (answer (nl-llm-server--completion params "/v1/chat/completions"))
+         (choice (aref (plist-get answer :choices) 0))
+         (text (plist-get (plist-get choice :message) :content))
+         (finish (plist-get choice :finish_reason))
+         (completed (equal finish "stop"))
+         (status (if completed "completed" "incomplete"))
+         (created (floor (float-time)))
+         (info (funcall (plist-get nl-llm-server-backend :model-info)))
+         (usage (plist-get answer :usage))
+         (output
+          (if (string-empty-p text) []
+            (vector
+             (list :content (vector (list :type "output_text" :annotations []
+                                         :logprobs [] :text text))
+                   :id "msg-test" :role "assistant" :status status
+                   :type "message")))))
+    (list :completed_at (if completed created nil) :created_at created
+          :id "resp-test" :model (plist-get info :id) :object "response"
+          :output output :status status
+          :incomplete_details (unless completed (list :reason "max_output_tokens"))
+          :usage (list :input_tokens (plist-get usage :prompt_tokens)
+                       :output_tokens (plist-get usage :completion_tokens)
+                       :total_tokens (plist-get usage :total_tokens)
+                       :input_tokens_details (list :cached_tokens 0)))))
+
 (defun nl-llm-server--query-value (query name)
   "Return parameter NAME from QUERY, or nil when it is absent."
   (when query
@@ -1208,19 +1242,7 @@ This exercises the save file protocol without pretending to contain KV data."
      ((equal path "/v1/responses")
       (if (nl-llm-server--json-true-p (plist-get body :stream))
           (list 200 (nl-llm-server--responses-stream body) "text/event-stream")
-        (let* ((input (plist-get body :input))
-               (messages (nl-llm-server--responses-messages input))
-               (prompt (funcall (plist-get nl-llm-server-backend :render) messages))
-               (params (copy-sequence body))
-               (_ (setq params (plist-put params :prompt prompt)))
-               (_ (when (plist-member params :max_output_tokens)
-                    (setq params (plist-put params :max_tokens
-                                            (plist-get params :max_output_tokens)))))
-               (answer (nl-llm-server--completion params "/v1/chat/completions")))
-          (list 200 (list :id "resp-test" :object "response" :status "completed"
-                          :output (vector (list :type "message" :role "assistant"
-                                                :content (vector (list :type "output_text"
-                                                                       :text (plist-get (plist-get (aref (plist-get answer :choices) 0) :message) :content)))))) nil))))
+        (list 200 (nl-llm-server--responses-completion body) nil)))
      ((and (equal method "POST") (equal path "/v1/messages/count_tokens")
            (not (plist-member body :messages)))
       (list 500 (list :error (list :code 500 :message "'messages' is required"

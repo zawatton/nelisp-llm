@@ -871,6 +871,48 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json (plist-get case :body))))))))
 
+(ert-deftest nl-llm-server-responses-completion-envelope ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-responses-completion.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object nil :false-object nil))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key")
+         (reference (plist-get fixture :body))
+         (route (nl-llm-server--route
+                 "POST" "/v1/responses" (plist-get fixture :request)
+                 '(("Authorization" . "Bearer fixture-key"))))
+         (actual (cadr route))
+         (reference-item (elt (plist-get reference :output) 0))
+         (actual-item (elt (plist-get actual :output) 0))
+         (reference-part (elt (plist-get reference-item :content) 0))
+         (actual-part (elt (plist-get actual-item :content) 0)))
+    (should (= (car route) (plist-get fixture :status)))
+    (should (equal (plist-get actual :object) (plist-get reference :object)))
+    (should (equal (plist-get actual :status) (plist-get reference :status)))
+    (should (equal (plist-get actual :model) (plist-get reference :model)))
+    (should (> (plist-get actual :created_at) 0))
+    (should (null (plist-get actual :completed_at)))
+    (should (equal (plist-get actual-item :type) (plist-get reference-item :type)))
+    (should (equal (plist-get actual-item :role) (plist-get reference-item :role)))
+    (should (equal (plist-get actual-item :status) (plist-get reference-item :status)))
+    (should (equal (plist-get actual-part :type) (plist-get reference-part :type)))
+    (should (equal (nl-llm-server-test--canonical-json
+                    (plist-get actual-part :annotations))
+                   (nl-llm-server-test--canonical-json
+                    (plist-get reference-part :annotations))))
+    (should (equal (nl-llm-server-test--canonical-json
+                    (plist-get actual-part :logprobs))
+                   (nl-llm-server-test--canonical-json
+                    (plist-get reference-part :logprobs))))
+    (should (equal (plist-get (plist-get actual :incomplete_details) :reason)
+                   (plist-get (plist-get reference :incomplete_details) :reason)))
+    (should (= (plist-get (plist-get actual :usage) :output_tokens)
+               (plist-get (plist-get reference :usage) :output_tokens)))))
+
 (ert-deftest nl-llm-server-reference-post-only-methods ()
   (let* ((fixture-path (expand-file-name "fixtures/server-post-only-methods.json"
                                          nl-llm-server-test--directory))

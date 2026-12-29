@@ -132,7 +132,11 @@ sequence. IDs, timestamps, and generation text remain backend-specific.
 text-delta, done, and completed/incomplete event sequence for simple text
 responses. A deterministic test checks the event order and usage count. Tool
 calls and resumable event replay remain open; IDs, timestamps, and timings are
-backend-specific. `GET /slots`
+backend-specific. Non-stream Responses now returns the reference envelope,
+output text item, usage, and incomplete reason from backend generation. Its
+reference fixture test checks the item/content shape and output token count;
+IDs, timestamp, input token count, and generated text remain backend-specific.
+`GET /slots`
 matches the reference idle response for the test backend. POST slot actions
 return the exact b13726 501 error when no slot save path is
 configured. Enabled save/restore/erase, busy-state reporting, and slot queue
@@ -179,7 +183,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 59 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 60 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
