@@ -77,6 +77,11 @@ that adapter.
   its chunk-size scaling. Modern merge behavior matches the reference loop for
   first contribution, single-count expansion, activation accumulation and
   activation clearing, plus a sum-size rejection case.
+- Token embedding ftype rules from b13726 `llama-quant.cpp`, including
+  explicit `token_embedding_type` pins and the IQ2/IQ1, IQ3_XXS, ternary,
+  Q2_0, and PTQ1_0 default mix adjustments. The reference differential
+  harness sweeps every GGML candidate type, all affected ftypes, default
+  types, and every valid type pin on Emacs and NeLisp.
 - Tensor compatibility fallbacks from b13726 `fallback_type_for` and
   `compatible_type_for` are ported in `tools/quantize.el`. The differential
   test extracts those exact C++ functions from the pinned source, links them

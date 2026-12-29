@@ -423,6 +423,22 @@ model and ordered FFN-down context used by `llama-quant.cpp'."
           (t type)))
    (t type)))
 
+(defun nl-llm-quantize-token-embedding-adjustment (type ftype &optional token-type)
+  "Return b13726 token-embedding type for candidate TYPE and FTYPE.
+When TOKEN-TYPE is a valid GGML enum type it overrides the default mix.
+Otherwise apply llama.cpp's token embedding rules for low-bit ftypes."
+  (unless (and (nl-llm-ggml-type type)
+               (or (symbolp ftype) (stringp ftype))
+               (or (null token-type) (nl-llm-ggml-type token-type)))
+    (error "Invalid token embedding adjustment arguments"))
+  (let ((mode (downcase (if (symbolp ftype) (symbol-name ftype) ftype))))
+    (or token-type
+        (cond
+         ((member mode '("iq2_xxs" "iq2_xs" "iq1_s" "iq1_m")) 'q2_K)
+         ((member mode '("iq2_s" "iq2_m" "iq3_xxs")) 'iq3_s)
+         ((member mode '("tq1_0" "tq2_0" "q2_0" "ptq1_0")) 'q4_K)
+         (t type)))))
+
 (defvar nl-llm-quantize--quantized-types)
 
 (defun nl-llm-quantize-raon1-mini-floor-adjustment
