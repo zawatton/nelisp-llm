@@ -93,6 +93,16 @@
   (nl-llm-cli-test--check "string range value option"
                           (equal (nl-llm-args-parse '("--cpu-range=1-4"))
                                  '(:cpu_range "1-4")))
+  (nl-llm-cli-test--check "CPU range format follows reference"
+                          (and (equal (plist-get
+                                       (nl-llm-args-parse '("--cpu-range" "-1-4"))
+                                       :cpu_range)
+                                      "-1-4")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse '("--cpu-range" "abc"))
+                                     nil)
+                                 (user-error t))))
   (nl-llm-cli-test--check "boolean negation"
                           (and (equal (nl-llm-args-parse '("--perf")) '(:perf t))
                                (equal (nl-llm-args-parse '("--no-perf")) '(:perf nil))))
