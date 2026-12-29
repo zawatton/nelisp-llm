@@ -222,6 +222,31 @@
         (nl-llm-cli-front--check "glob double star includes nested files"
                                  (string-match-p "nested/deep.txt"
                                                  (plist-get (cadr messages) :content))))
+        (let ((default-directory directory))
+          (nl-llm-cli--command session "/glob nested/*.txt" (lambda (_text) nil)))
+        (nl-llm-cli-session-turn session "rooted glob")
+        (setq messages (nl-llm-cli-session-messages session))
+        (nl-llm-cli-front--check "glob literal directory prefix narrows traversal"
+                                 (and (string-match-p "nested/deep.txt"
+                                                      (plist-get (cadr messages) :content))
+                                      (not (string-match-p "match.txt"
+                                                           (plist-get (cadr messages) :content)))))
+        (let* ((home (expand-file-name "home-root" directory))
+               (home-child (expand-file-name "homeonly" home))
+               (process-environment (cons (concat "HOME=" home)
+                                          process-environment))
+               (default-directory directory))
+          (make-directory home-child t)
+          (write-region "home glob" nil (expand-file-name "home.txt" home-child)
+                        nil 'silent)
+          (nl-llm-cli--command session "/glob ~/homeonly/*.txt" (lambda (_text) nil))
+          (nl-llm-cli-session-turn session "home glob")
+          (setq messages (nl-llm-cli-session-messages session))
+          (nl-llm-cli-front--check "glob expands tilde in literal directory prefix"
+                                   (and (string-match-p "home.txt"
+                                                        (plist-get (cadr messages) :content))
+                                        (string-match-p "home glob"
+                                                        (plist-get (cadr messages) :content)))))
     (delete-directory directory t))
 
 (let* ((backend (nl-llm-cli-front--logit-backend))

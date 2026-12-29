@@ -106,6 +106,23 @@ BACKEND is a plist with :render (messages to prompt), :tokenize, :generate
                 index (1+ index))))))
     (concat regexp "\\'")))
 
+(defun nl-llm-cli--glob-root (pattern)
+  "Return (ROOT . MATCH-PATTERN) for reference-style glob PATTERN.
+ROOT is the literal directory prefix before the last slash preceding a
+glob metacharacter, or `default-directory' when there is no such prefix."
+  (let* ((start (string-match "[!*?\\[]" pattern))
+         (slash (and start (> start 0)
+                     (string-match "\\(.*\\)/" (substring pattern 0 start))))
+         (prefix (and slash (match-string 1 (substring pattern 0 start)))))
+    (if prefix
+        (let ((root prefix)
+              (match-pattern (substring pattern (+ (length prefix) 1))))
+          (when (and (not (eq system-type 'windows-nt))
+                     (string-prefix-p "~" root))
+            (setq root (expand-file-name root)))
+          (cons (expand-file-name root default-directory) match-pattern))
+      (cons default-directory pattern))))
+
 (defun nl-llm-cli-session-turn (session user-text &optional callback)
   "Generate one turn for USER-TEXT in SESSION and return display text.
 
@@ -201,11 +218,14 @@ READER defaults to `read-string' and is injectable for tests."
     t)
    ((string-prefix-p "/glob " input)
     (let* ((pattern (string-trim (substring input 6)))
-           (regexp (nl-llm-cli--glob-regexp pattern))
+           (root-and-pattern (nl-llm-cli--glob-root pattern))
+           (root (car root-and-pattern))
+           (regexp (nl-llm-cli--glob-regexp (cdr root-and-pattern)))
            (count 0))
       (catch 'limit
-        (dolist (path (nl-llm-cli--walk-files default-directory))
-          (let ((relative (file-relative-name path default-directory)))
+        (dolist (path (condition-case nil (nl-llm-cli--walk-files root)
+                        (file-error nil)))
+          (let ((relative (file-relative-name path root)))
             (when (string-match-p regexp relative)
               (if (nl-llm-cli--stage-text-file session path)
                   (funcall writer (format "Loaded text from '%s'" path))

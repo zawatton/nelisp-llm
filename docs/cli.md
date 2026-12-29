@@ -119,7 +119,11 @@ boundaries.
 `/read <file>` stages the reference `--- File: <file> ---` block into the next
 user message and reports missing-file errors. `/glob <pattern>` walks regular
 files and stages matching text with `*`, `**`, `?`, and bracket classes; the
-reference's 100-file cap is applied.
+reference's 100-file cap is applied. As in `cli-context.cpp`, a glob pattern
+with a metacharacter and a preceding slash uses the literal directory prefix
+through its last slash as the recursive traversal root. On POSIX, a `~` in
+that prefix expands from `HOME`. Tests cover ordinary and recursive globs,
+directory-root narrowing, and home-prefix expansion on both runtimes.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
 single-turn plain text, positional/file prompts, conversation mode switches,
