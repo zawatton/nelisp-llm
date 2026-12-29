@@ -239,9 +239,12 @@
        (log-q1 (- 0.6931471805599453 log-z))
        (expected-kld (+ (* (exp log-p0) (- log-p0 log-q0))
                         (* (exp log-p1) (- log-p1 log-q1)))))
-  (nl-llm-cli-front--check "reference perplexity formula" (= (plist-get ppl :perplexity)
-                                                              (exp (- (nl-llm-cli-log-softmax
-                                                                       [2.0 0.0] 1)))))
+  (nl-llm-cli-front--check "reference perplexity moments"
+                           (let ((loss (- (nl-llm-cli-log-softmax [2.0 0.0] 1))))
+                             (and (= (plist-get ppl :perplexity) (exp loss))
+                                  (= (plist-get ppl :negative-log-likelihood) loss)
+                                  (= (plist-get ppl :negative-log-likelihood-square-sum)
+                                     (* loss loss)))))
   (nl-llm-cli-front--check "reference perplexity report lines"
                            (equal
                             (concat
