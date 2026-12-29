@@ -18,6 +18,7 @@ greedy|0,-1,-2,7
 greedy|-9,-8,-7,-6
 dry-basic|0,10,0,0,9
 dry-single-breaker|0,10,0,0,9
+dry-multi-breaker|0,10,0,0,9
 top-k:1|1,2,3
 top-k:2|1,5,4,0
 top-k:3|1,5,4,0

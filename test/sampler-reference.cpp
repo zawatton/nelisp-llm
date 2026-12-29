@@ -25,10 +25,12 @@ int main(int argc, char ** argv) {
     bool support = false;
     if (mode == "greedy") {
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
-    } else if (mode == "dry-basic" || mode == "dry-single-breaker") {
+    } else if (mode == "dry-basic" || mode == "dry-single-breaker" ||
+               mode == "dry-multi-breaker") {
         const std::vector<std::vector<llama_token>> breakers =
-            mode == "dry-single-breaker" ? std::vector<std::vector<llama_token>>{{1}}
-                                          : std::vector<std::vector<llama_token>>{};
+            mode == "dry-single-breaker" ? std::vector<std::vector<llama_token>>{{1}} :
+            mode == "dry-multi-breaker" ? std::vector<std::vector<llama_token>>{{1, 2}} :
+                                          std::vector<std::vector<llama_token>>{};
         llama_sampler_chain_add(chain, llama_sampler_init_dry_testing(
             1.0f, 2.0f, 2, 64, breakers));
         llama_sampler_chain_add(chain, llama_sampler_init_greedy());
