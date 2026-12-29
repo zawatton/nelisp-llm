@@ -535,7 +535,8 @@
     (while (and ordered probabilities)
       (unless done
         (push (car ordered) out)
-        (setq cum (+ cum (caar probabilities)) kept (1+ kept))
+        (setq cum (nl-llm-sampler--f32-round (+ cum (caar probabilities)))
+              kept (1+ kept))
         (when (and (>= cum cutoff) (>= kept min-keep)) (setq done t)))
       (setq ordered (cdr ordered) probabilities (cdr probabilities)))
     (nreverse out)))

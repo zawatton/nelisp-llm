@@ -170,6 +170,34 @@ for seed in $(seq 0 9); do
   expected=$("$tmp" "$mode" "$LOGITS")
   printf '%s|%s|%s\n' "$mode" "$LOGITS" "$expected" >> "$fixture"
 done
+while IFS='|' read -r seed logits; do
+  mode="fuzz-chain:$((seed % 12)):$seed"
+  expected=$("$tmp" "$mode" "$logits")
+  printf '%s|%s|%s\n' "$mode" "$logits" "$expected" >> "$fixture"
+done < <(python3 - <<'PY'
+import random
+for seed in range(3500, 3540):
+    rng = random.Random(seed)
+    shape = (seed - 3500) % 6
+    count = rng.randint(1, 256)
+    if shape == 0:
+        values = [rng.uniform(-15, 15) for _ in range(count)]
+    elif shape == 1:
+        values = [rng.choice([-20, -5, -1, 0, 0.01, 0.02, 1, 5, 20]) for _ in range(count)]
+    elif shape == 2:
+        step = rng.choice([0.1, 0.15625, 0.5, 1.0])
+        values = [(count - i) * step for i in range(count)]
+    elif shape == 3:
+        magnitude = rng.uniform(0.1, 300)
+        values = [magnitude if i % 2 == 0 else -magnitude for i in range(count)]
+    elif shape == 4:
+        base = rng.uniform(-0.01, 0.01)
+        values = [base + rng.randint(-3, 3) * 0.0001 for _ in range(count)]
+    else:
+        values = [0.0] * count
+    print(f"{seed}|{','.join(format(value, '.9g') for value in values)}")
+PY
+)
 for seed in $(seq 0 99); do
   a=$(( (seed * 1103515245 + 12345) % 2001 - 1000 ))
   b=$(( (seed * 1664525 + 1013904223) % 2001 - 1000 ))

@@ -142,13 +142,18 @@ across twelve combinations and seeds are printed by the generator. Twenty more
 reference cases use 129–224 candidates and exercise the b13726 bucketed
 partial-sort path above its 128-candidate threshold; ten more cases request
 K above 128 with fewer than 128 candidates to check the reference's clamp
-before path selection. The fixture is 206,701 bytes. `make test-sampler` and
+before path selection. Forty additional seeded cases use decimal-valued
+uniform, clustered-tie, descending, alternating, near-equal, and all-zero
+logits. The fixture is 256,712 bytes. `make test-sampler` and
 `make test-sampler-nelisp` pass all fixture and
 random checks, including 1,000 dist seeds, 200 dynamic-temperature cases, 200
 adaptive-p cases, and 200 Mirostat cases. No differential mismatch remains in
 the checked-in matrix. An additional holdout run generated seeds 1200–2199
 across the same five logit shapes and twelve chain orders; both runtimes passed
 all 1,000 holdout cases. The holdout rows were discarded after comparison.
+Another 300 holdout cases used decimal values and varied lengths from 1 to 256
+across six shapes; both runtimes passed these too. These rows were also
+discarded after comparison.
 
 The sampler uses b13726 float32 softmax arithmetic, including underflow, and
 its exact candidate ordering for both the direct partial-sort and bucketed
