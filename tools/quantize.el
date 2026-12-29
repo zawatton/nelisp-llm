@@ -254,6 +254,20 @@ The default result is `q4_K'."
      (t 'q4_K)))
    (t 'q4_K)))
 
+(defun nl-llm-quantize-q5-k-m-layer-adjustment (category layer layer-count)
+  "Return b13726 Q5_K_M layer adjustment for CATEGORY.
+Selected attention-v-like and FFN-down layers become `q6_K'; other layers
+retain `q5_K'."
+  (unless (and (memq category nl-llm-quantize--tensor-categories)
+               (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0))
+    (error "Invalid Q5_K_M layer adjustment arguments"))
+  (if (and (or (nl-llm-quantize-attention-v-category-p category)
+               (eq category 'ffn_down))
+           (nl-llm-quantize-use-more-bits-p layer layer-count))
+      'q6_K
+    'q5_K))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0

@@ -107,6 +107,9 @@ that adapter.
 - Q4_K_M's attention-v and FFN-down layer adjustments are ported, including
   the Falcon first-sixteenth rule. Source-extracted predicate and branch
   checks cover 30,270 boundary and seeded varied cases on both runtimes.
+- Q5_K_M's attention-v and FFN-down layer adjustments are ported against the
+  matching b13726 branches; 12,060 boundary and seeded varied cases pass on
+  both runtimes.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -616,6 +619,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |
 | Unused K/V tensor name and layer cutoff | exact results for 3,672 names and cutoffs on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down layer adjustments | exact results for 30,270 cases on Emacs and NeLisp |
+| Q5_K_M attention-v and FFN-down layer adjustments | exact results for 12,060 cases on Emacs and NeLisp |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |
 | Option parser timing | not measured |
