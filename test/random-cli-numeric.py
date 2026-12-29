@@ -11,13 +11,25 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REFERENCE = Path(os.environ.get("LLAMA_CLI_REF", "/tmp/llama-ref/build/bin/llama-cli"))
+REFERENCE = Path(os.environ["LLAMA_CLI_REF"])
 GENERATOR = importlib.machinery.SourceFileLoader(
     "cli_option_generator", str(ROOT / "test/generate-cli-options.py")).load_module()
 
 
 def values(kind, rng):
     """Return values from syntactically and semantically distinct shapes."""
+    if kind == "token-bias":
+        return [
+            lambda: f"{rng.randrange(-2**31, 2**31)}{rng.choice(['+', '-'])}{rng.uniform(-100, 100):.6g}",
+            lambda: rng.choice(["1+0", "1-0", "0+1e-6", "7-2.5tail",
+                                "-4+inf", "9-nan", "2147483647+3.25"]),
+            lambda: rng.choice(["", "bad", "1", "1x2", "1*3", "+-1", "1+",
+                                "2147483648+1", "-2147483649-1"]),
+            lambda: f" {rng.randrange(-1000, 1000)} {rng.choice(['+', '-'])} {rng.randrange(100)} suffix",
+            lambda: rng.choice(["1 +2", "1 -2", "1+ 2", "1- 2", "1++2", "1--2"]),
+            lambda: rng.choice(["2+1e", "2+0x1p2", "2+3e", "2+0x1.8p1junk", "2+nan(payload)"]),
+            lambda: rng.choice(["1.5+2", "0x10+2", "999999999999999999999+2", "1\n+2"]),
+        ]
     if kind == "float":
         return [
             lambda: f"{rng.uniform(-1e6, 1e6):.{rng.randrange(1, 10)}g}",
@@ -53,6 +65,7 @@ def main():
     args = parser.parse_args()
     help_text = GENERATOR.reference_output(REFERENCE, "--help")
     numeric_kinds = GENERATOR.reference_numeric_kinds()
+    validators = GENERATOR.reference_custom_validators()
     rows = GENERATOR.options_from_help(help_text)
     options = []
     for names, _, _ in rows:
@@ -60,6 +73,8 @@ def main():
                      if name in numeric_kinds), None)
         if kind:
             options.append((names[0], kind))
+        elif next((validators[name] for name in names if name in validators), None) == "token-bias":
+            options.append((names[0], "token-bias"))
     if not options:
         raise SystemExit("reference help had no numeric options")
 

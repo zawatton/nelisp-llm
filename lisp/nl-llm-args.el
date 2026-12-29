@@ -354,6 +354,29 @@
         t)
     (error nil)))
 
+(defun nl-llm-args--token-bias-value (text label)
+  "Parse TEXT like b13726's logit-bias handler; LABEL is for errors."
+  (unless (string-match "\\`[ \t\n\r\f\v]*\\([+-]?[0-9]+\\)" text)
+    (user-error "Invalid token bias for %s: %s" label text))
+  (let* ((token-text (match-string 1 text))
+         (token (string-to-number token-text))
+         (tail (substring text (match-end 0)))
+         (space-end (if (string-match "\\`[ \t\n\r\f\v]*" tail)
+                        (match-end 0) 0)))
+    (unless (<= (- (expt 2 31)) token (1- (expt 2 31)))
+      (user-error "Invalid token bias for %s: %s" label text))
+    (when (>= space-end (length tail))
+      (user-error "Invalid token bias for %s: %s" label text))
+    (let* ((sign (aref tail space-end))
+           (bias-text (substring tail (1+ space-end))))
+      (unless (and (or (= sign ?+) (= sign ?-))
+                   (nl-llm-args--stof-valid-p bias-text))
+        (user-error "Invalid token bias for %s: %s" label text))
+      (let ((bias (float (nl-llm-args--number-value
+                          '(:numeric-kind "float" :value-hint "F")
+                          bias-text label))))
+        (vector token (if (= sign ?-) (- bias) bias))))))
+
 (defun nl-llm-args--kv-override-valid-p (item)
   "Return whether ITEM follows b13726 string_parse_kv_override syntax."
   (let ((equals (string-match "=" item)))
@@ -450,19 +473,6 @@
                               (nl-llm-args--stof-valid-p (cadr parts)))))
                      (nl-llm-args--csv-fields value))))
       (user-error "Invalid scaled file list for %s: %s" label value))
-    (when (and (equal validator "token-bias")
-               (not (and (string-match
-                          "\\`[[:space:]]*\\([+-]?[0-9]+\\)[[:space:]]*\\([+-]\\)\\(.*\\)\\'"
-                          value)
-                         (let ((token-id (match-string 1 value))
-                               (bias (match-string 3 value)))
-                         (condition-case nil
-                             (progn
-                               (nl-llm-args--number-value
-                                '(:numeric-kind "int") token-id label)
-                               (nl-llm-args--stof-valid-p bias))
-                           (error nil))))))
-      (user-error "Invalid token bias for %s: %s" label value))
     (when (and allowed
                (not (member validator '("device-list" "tensor-buffer"
                                         "kv-override" "csv-enum" "unsigned-list")))
@@ -482,15 +492,18 @@
                      ((equal value "-1") "auto")
                      (t value))
              value)))
-      (if (equal (plist-get row :value-transform) "system-prompt-file")
-          (with-temp-buffer
-            (insert-file-contents validated)
-            (let ((content (buffer-string)))
-              (if (and (> (length content) 0)
-                       (= (aref content (1- (length content))) ?\n))
-                  (substring content 0 -1)
-                content)))
-        validated))))
+      (cond
+       ((equal validator "token-bias")
+        (nl-llm-args--token-bias-value validated label))
+       ((equal (plist-get row :value-transform) "system-prompt-file")
+        (with-temp-buffer
+          (insert-file-contents validated)
+          (let ((content (buffer-string)))
+            (if (and (> (length content) 0)
+                     (= (aref content (1- (length content))) ?\n))
+                (substring content 0 -1)
+              content))))
+       (t validated)))))
 (defun nl-llm-args-parse-ini (text &optional preset)
   "Parse preset TEXT, selecting PRESET or the reference default section.
 Global `*' options are applied first; unknown keys are ignored like config.ini."

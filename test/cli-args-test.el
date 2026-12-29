@@ -221,7 +221,7 @@
                                        (nl-llm-args-parse
                                         '("--logit-bias" "1-4"))
                                        :sampling_logit_bias)
-                                      "1-4")
+                                      [1 -4.0])
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse
@@ -571,6 +571,11 @@
  (equal (nl-llm-args-parse
          '("--reverse-prompt" "first" "--reverse-prompt" "second"))
         '(:antiprompt ("first" "second"))))
+(nl-llm-cli-test--check
+ "repeated logit biases append parsed token-float pairs"
+ (equal (nl-llm-args-parse
+         '("--logit-bias" "1-4" "--logit-bias" "2+3"))
+        '(:sampling_logit_bias ([1 -4.0] [2 3.0]))))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=34 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=35 failures=%d\n" nl-llm-cli-test--failures))

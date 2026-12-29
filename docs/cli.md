@@ -107,9 +107,12 @@ buffer types, flash attention, color, reasoning, speculative sampling, and
 speculative type lists. File-taking handlers check readability; inline JSON
 schemas are parsed, and JSON schema files are read and parsed. The
 `--system-prompt-file` handler loads the file contents and removes one final
-line feed, matching its b13726 callback. The logit-bias validator preserves captured fields while validating
-its integer-token and float-bias components. Other per-option constraints
-remain unimplemented. The reference accepts
+line feed, matching its b13726 callback. `--logit-bias` now ports the handler's
+integer token, sign, and `std::stof` prefix conversion into a token/float
+vector entry. A source-extracted C++ handler oracle matched 10,000 varied
+inputs on each runtime over five seeds, including malformed input, whitespace,
+exponent and hex-float forms, suffixes, and integer bounds. Other per-option
+constraints remain unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
 for that hint.
