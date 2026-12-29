@@ -10,8 +10,9 @@ port notice. The public entry points are `nl-llm-toolcall-parser`,
 
 The PEG core has literal/token, sequence, ordered choice, repetition,
 optional, positive/negative lookahead, any character, character classes,
-space, until/through delimiters, start/end, tags, atomic parsing, quoted strings and
-JSON values. Results distinguish `success`, `fail`, and `need-more`, and tagged
+space, until/through delimiters, start/end, tags, atomic parsing, named rule
+references, quoted strings and JSON values. Results distinguish `success`,
+`fail`, and `need-more`, and tagged
 nodes carry source offsets, text and child nodes. It does not yet port the full
 reference builder/arena API (notably rule references, grammar generation,
 schema parsers, token IDs, `through`, `permute`, Python/JSON grammar builders,
@@ -55,7 +56,7 @@ than writing expected output by hand.
 | 18 | PEG `until` with multiple delimiters | Pass | Match |
 | 19 | PEG `through(content, delimiter, rest)` | Pass | Match for content through one delimiter |
 | 20 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
-| 21 | PEG named recursive rule reference | Pass | Open: no rule table or recursive refs yet |
+| 21 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references |
 | 22 | PEG trigger rule and lazy grammar generation | Pass | Open: trigger metadata/GBNF generation is absent |
 | 23 | PEG token ID registered in the builder | Pass | Open: token strings currently act as literals |
 | 24 | PEG negated token set | Pass | Open: no token-set parser |
