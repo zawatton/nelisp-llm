@@ -12,6 +12,18 @@ CASES = [
     ('minimum-three', '{"type":"integer","minimum":3}'),
     ('minimum-nine', '{"type":"integer","minimum":9}'),
     ('minimum-ten', '{"type":"integer","minimum":10}'),
+    ('minimum-25', '{"type":"integer","minimum":25}'),
+    ('maximum-30', '{"type":"integer","maximum":30}'),
+    ('minimum-negative-5', '{"type":"integer","minimum":-5}'),
+    ('minimum-negative-123', '{"type":"integer","minimum":-123}'),
+    ('maximum-negative-5', '{"type":"integer","maximum":-5}'),
+    ('maximum-1', '{"type":"integer","maximum":1}'),
+    ('maximum-100', '{"type":"integer","maximum":100}'),
+    ('range-0-23', '{"type":"integer","minimum":0,"maximum":23}'),
+    ('range-15-300', '{"type":"integer","minimum":15,"maximum":300}'),
+    ('range-5-30', '{"type":"integer","minimum":5,"maximum":30}'),
+    ('range-neg123-42', '{"type":"integer","minimum":-123,"maximum":42}'),
+    ('range-neg10-10', '{"type":"integer","minimum":-10,"maximum":10}'),
 ]
 
 
