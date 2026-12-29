@@ -346,10 +346,10 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (required (mapcar (lambda (key)
                                  (if (symbolp key) (symbol-name key) key)) required))
              (optional-one (and (null required) (= (length properties) 1)))
-             (optional-many (and (null required) (> (length properties) 1)
+             (optional-many (and (> (length properties) (length required))
                                  (eq (nl-llm-schema--get schema "additionalProperties")
                                      :false)))
-             (names nil))
+             (names nil) (required-rules nil))
         (dolist (property properties)
           (let* ((key (if (symbolp (car property))
                           (symbol-name (car property)) (car property)))
@@ -364,9 +364,14 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
             (nl-llm-schema--add-rule
              rules key-rule
              (concat (nl-llm-schema--literal key) " space \":\" space " property-type))
-            (push key-rule names)))
-        (setq names (nreverse names))
-        (unless (or (= (length names) (length required)) optional-one optional-many)
+            (if (member key required)
+                (push key-rule required-rules)
+              (push key-rule names))))
+        (setq names (nreverse names)
+              required-rules (nreverse required-rules))
+        (unless (or (= (+ (length names) (length required-rules))
+                       (length properties))
+                    optional-one optional-many)
           (error "Optional object properties are unsupported"))
         (nl-llm-schema--add-rule
          rules name
@@ -394,11 +399,17 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                                  (if (cdr tail)
                                      (concat " " (add-rest tail)) "")) suffixes)
                    (setq tail (cdr tail)))))
-             (concat "\"{\" space  (" (mapconcat #'identity (nreverse suffixes) " | ")
-                     " )? space \"}\"")))
+             (concat "\"{\" space "
+                     (if required-rules
+                         (concat (mapconcat #'identity required-rules " \",\" space ")
+                                 " ( \",\" space ( ")
+                       " (")
+                     (mapconcat #'identity (nreverse suffixes) " | ")
+                     (if required-rules " ) )? space \"}\""
+                       " )? space \"}\""))))
           (t
            (concat "\"{\" space "
-                   (mapconcat #'identity names " \",\" space ")
+                   (mapconcat #'identity (append required-rules names) " \",\" space ")
                    " space \"}\""))))))
      ((equal type "string")
       (let ((pattern (nl-llm-schema--get schema "pattern"))
