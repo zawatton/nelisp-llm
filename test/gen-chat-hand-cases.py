@@ -251,6 +251,12 @@ CASES = [
      "{{ data|tojson(separators=[1, 2]) }}|"
      "{{ data|tojson(separators='ignored') }}",
      {"data": {"a": 1, "b": 2}}),
+    ("tojson separator as_string conversions",
+     "{{ data|tojson(separators=[none, ':']) }}|"
+     "{{ data|tojson(separators=[true, ':']) }}|"
+     "{{ data|tojson(separators=[2.5, ':']) }}|"
+     "{{ data|tojson(separators=[[1, 'x'], ':']) }}",
+     {"data": {"a": 1, "b": 2}}),
 ]
 
 

@@ -1836,7 +1836,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (sort-keys (eq sort-keys t))
               (separator-list
                (and (vectorp separators) (not (stringp separators))
-                    (mapcar #'nl-llm-jinja--string
+                    (mapcar (lambda (separator)
+                              (if (null separator) "None"
+                                (nl-llm-jinja--string separator)))
                             (append separators nil))))
               (item-separator (or (car separator-list)
                                   (if (>= indent 0) "," ", ")))
