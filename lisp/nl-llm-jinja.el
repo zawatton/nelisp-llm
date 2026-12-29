@@ -631,15 +631,26 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (push (list 'macro name params (car body-result)) nodes)
               (setq index (1+ (nth 1 body-result)))) )
            ((equal tag "set")
-            (unless (string-match
-                     "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
-                     (cdr token))
-              (error "Invalid Jinja set statement: %s" (cdr token)))
-            (let ((target (match-string 1 (cdr token)))
-                  (source (match-string 2 (cdr token))))
-              (push (list 'set (nl-llm-jinja--parse-path target)
-                          (nl-llm-jinja--expression source)) nodes))
-            (setq index (1+ index)))
+            (if (string-match
+                 "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
+                 (cdr token))
+                (let ((target (match-string 1 (cdr token)))
+                      (source (match-string 2 (cdr token))))
+                  (push (list 'set (nl-llm-jinja--parse-path target)
+                              (nl-llm-jinja--expression source)) nodes)
+                  (setq index (1+ index)))
+              (if (string-match
+                   "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*\\'"
+                   (cdr token))
+                  (let* ((target (match-string 1 (cdr token)))
+                         (body-result (nl-llm-jinja--parse-sequence
+                                       tokens (1+ index) '("endset"))))
+                    (unless (equal (nth 2 body-result) "endset")
+                      (error "Jinja set block has no endset"))
+                    (push (list 'set-block (nl-llm-jinja--parse-path target)
+                                (car body-result)) nodes)
+                    (setq index (1+ (nth 1 body-result))))
+                (error "Invalid Jinja set statement: %s" (cdr token)))) )
            (t (error "Unsupported Jinja statement: %s" (cdr token)))))))
     (list (nreverse nodes) index done)))
 
@@ -1980,6 +1991,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        ('set
         (let* ((path (nth 1 node))
                (value (nl-llm-jinja--eval (nth 2 node) vars)))
+          (if (cdr path)
+              (let ((root (nl-llm-jinja--lookup (car path) vars)))
+                (setq vars
+                      (nl-llm-jinja--bind
+                       vars (car path)
+                       (nl-llm-jinja--set-member root (cdr path) value))))
+            (setq vars (nl-llm-jinja--bind vars (car path) value))))
+        "")
+       ('set-block
+        (let* ((path (nth 1 node))
+               (value (nl-llm-jinja--render-nodes (nth 2 node) vars)))
           (if (cdr path)
               (let ((root (nl-llm-jinja--lookup (car path) vars)))
                 (setq vars
