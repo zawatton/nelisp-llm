@@ -6,6 +6,7 @@
 
 (require 'cl-lib)
 (require 'nl-llm-gguf)
+(require 'nl-llm-convert-tensor-data)
 
 (defun nl-llm-convert--nested-architecture (config)
   "Return architecture selection from CONFIG, or nil when it is absent.
@@ -60,6 +61,77 @@ are included because that method only examines names."
                (:constructor nl-llm-convert-index--make))
   "Deferred descriptors and source-name map from one local HF checkpoint."
   tensors source-names backend)
+
+(cl-defstruct (nl-llm-convert-tensor-map
+               (:constructor nl-llm-convert-tensor-map--make))
+  "Architecture-specific source and GGUF tensor-name lookup table."
+  mapping)
+
+(defun nl-llm-convert--format-tensor-template (template block-id)
+  "Replace b13726's {bid} placeholder in TEMPLATE with BLOCK-ID."
+  (replace-regexp-in-string "{bid}" (number-to-string block-id)
+                            template t t))
+
+(defun nl-llm-convert-build-tensor-map (architecture block-count)
+  "Build b13726's TensorNameMap for ARCHITECTURE and BLOCK-COUNT."
+  (let* ((arch (if (symbolp architecture) (symbol-name architecture) architecture))
+         (supported (cdr (assoc-string arch nl-llm-convert--model-tensors)))
+         (mapping (make-hash-table :test 'equal))
+         (block-mappings (copy-tree nl-llm-convert--tensor-block-mappings))
+         (specific (cdr (assoc-string arch
+                                      nl-llm-convert--tensor-arch-block-mappings))))
+    (unless supported (error "Unknown model architecture: %s" arch))
+    (dolist (entry specific)
+      (let ((old (assoc-string (car entry) block-mappings)))
+        (if old (setcdr old (cdr entry))
+          (setq block-mappings (append block-mappings (list entry))))))
+    (dolist (entry nl-llm-convert--tensor-global-mappings)
+      (let* ((tensor (car entry))
+             (target (cdr (assoc-string tensor nl-llm-convert--tensor-names))))
+        (when (and target (member tensor supported))
+          (puthash target (cons tensor target) mapping)
+          (dolist (alias (cdr entry))
+            (puthash alias (cons tensor target) mapping)))))
+    (dotimes (block-id block-count)
+      (dolist (entry block-mappings)
+        (let* ((tensor (car entry))
+               (target-template
+                (cdr (assoc-string tensor nl-llm-convert--tensor-names))))
+          (when (and target-template (member tensor supported))
+            (let ((target (nl-llm-convert--format-tensor-template
+                           target-template block-id)))
+              (puthash target (cons tensor target) mapping)
+              (dolist (alias (cdr entry))
+                (puthash (nl-llm-convert--format-tensor-template alias block-id)
+                         (cons tensor target) mapping)))))))
+    (nl-llm-convert-tensor-map--make :mapping mapping)))
+
+(defun nl-llm-convert-tensor-type-and-name (tensor-map key &optional try-suffixes)
+  "Return (TENSOR-TYPE . GGUF-NAME) for KEY in TENSOR-MAP.
+
+If not found directly, TRY-SUFFIXES are removed and restored in order as in
+b13726 `TensorNameMap.get_type_and_name'."
+  (let* ((mapping (nl-llm-convert-tensor-map-mapping tensor-map))
+         (result (gethash key mapping)))
+    (or result
+        (catch 'found
+          (dolist (suffix try-suffixes)
+            (when (and (string-suffix-p suffix key)
+                       (> (length key) (length suffix)))
+              (let ((base (gethash (substring key 0 (- (length key)
+                                                       (length suffix)))
+                                   mapping)))
+                (when base
+                  (throw 'found (cons (car base)
+                                      (concat (cdr base) suffix)))))))))))
+
+(defun nl-llm-convert-tensor-name (tensor-map key &optional try-suffixes)
+  "Return mapped GGUF tensor name for KEY, or nil."
+  (cdr (nl-llm-convert-tensor-type-and-name tensor-map key try-suffixes)))
+
+(defun nl-llm-convert-tensor-type (tensor-map key &optional try-suffixes)
+  "Return mapped GGUF tensor type name for KEY, or nil."
+  (car (nl-llm-convert-tensor-type-and-name tensor-map key try-suffixes)))
 
 (defun nl-llm-convert--python-string-list (strings)
   "Format STRINGS as Python's repr for a list of ordinary strings."

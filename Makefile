@@ -751,7 +751,10 @@ test-gguf-hf-metadata-nelisp: test/gguf-hf-metadata-generate.py
 	PYTHONPATH=/tmp/llm/python-deps:/tmp/llama-ref/src/gguf-py python3 test/gguf-hf-metadata-generate.py /tmp/gguf-hf-cases
 	GGUF_HF_CASE_DIR=/tmp/gguf-hf-cases $(NELISP) -L lisp -L tools --load test/gguf-hf-metadata-test.el
 
-test-convert: lisp/nl-llm-convert-base.elc test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-hparams-generate.py test/convert-hparams-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-index-generate.py test/convert-index-test.el test/convert-models-generate.py
+test-convert: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-tensor-data.el test/convert-tensor-data-generate.py test/convert-tensor-map-generate.py test/convert-tensor-map-test.el test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-hparams-generate.py test/convert-hparams-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-index-generate.py test/convert-index-test.el test/convert-models-generate.py
+	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-data-generate.py --check
+	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-map-generate.py /tmp/convert-tensor-map-cases.json
+	CONVERT_TENSOR_MAP_CASES=/tmp/convert-tensor-map-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-tensor-map-test.el
 	python3 test/convert-architecture-generate.py /tmp/convert-architecture-cases/architecture-cases.json
 	CONVERT_ARCH_CASE_DIR=/tmp/convert-architecture-cases $(EMACS) -Q --batch -L lisp -l test/convert-architecture-test.el
 	python3 test/convert-hparam-generate.py /tmp/convert-hparam-cases/hparam-cases.json
@@ -764,7 +767,10 @@ test-convert: lisp/nl-llm-convert-base.elc test/convert-architecture-generate.py
 	CONVERT_INDEX_CASE_DIR=/tmp/convert-index-cases $(EMACS) -Q --batch -L lisp -l test/convert-index-test.el
 	python3 test/convert-models-generate.py --check
 
-test-convert-nelisp: test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-hparams-generate.py test/convert-hparams-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-index-generate.py test/convert-index-test.el test/convert-models-generate.py
+test-convert-nelisp: lisp/nl-llm-convert-tensor-data.el test/convert-tensor-data-generate.py test/convert-tensor-map-generate.py test/convert-tensor-map-test.el test/convert-architecture-generate.py test/convert-architecture-test.el test/convert-hparam-generate.py test/convert-hparam-test.el test/convert-hparams-generate.py test/convert-hparams-test.el test/convert-parts-generate.py test/convert-parts-test.el test/convert-index-generate.py test/convert-index-test.el test/convert-models-generate.py
+	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-data-generate.py --check
+	PYTHONPATH=/tmp/llama-ref/src/gguf-py python3 test/convert-tensor-map-generate.py /tmp/convert-tensor-map-cases.json
+	CONVERT_TENSOR_MAP_CASES=/tmp/convert-tensor-map-cases.json $(NELISP) -L lisp --load test/convert-tensor-map-test.el
 	python3 test/convert-architecture-generate.py /tmp/convert-architecture-cases/architecture-cases.json
 	CONVERT_ARCH_CASE_DIR=/tmp/convert-architecture-cases $(NELISP) -L lisp --load test/convert-architecture-test.el
 	python3 test/convert-hparam-generate.py /tmp/convert-hparam-cases/hparam-cases.json
