@@ -22,7 +22,7 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | `abs`, integer conversion with base and defaults, float conversion with defaults and exponent strings, sequence `min`/`max` with `attribute` and `case_sensitive`, sequence `sort` with `reverse`, `case_sensitive`, and `attribute`, `unique` with `case_sensitive` and `attribute`, `list` and `items` on mappings, `map` with attribute extraction or a named filter, `select`/`reject` and `selectattr`/`rejectattr` with truthiness or the implemented named tests, and `sum` with `attribute` and `start`, `string`/`safe`, `upper`, `lower`, `capitalize`, `title`, `trim` with character arguments, `length`/`count` (including undefined values), undefined `wordcount`, `default` with positional or keyword `boolean`, `join` with `d` and `attribute`, `first`, `last`, sequence `reverse`, `replace` with count, the string `indent` filter with width/first/blank options, and `tojson` with `ensure_ascii`, `sort_keys`, `indent`, and positional or keyword `separators` work; remaining filters/tests/functions remain open; general function calls for `dict`, `namespace`, `raise_exception`, and `strftime_now` are implemented, along with macros with positional and keyword arguments, default values, and `*`/`**` argument expansion, plus single-filter blocks with arguments. Macro `{% call %}` caller blocks remain open. A reference probe of `macro f(a, b=a + 1)` aborts with an undefined-value error, so parameter-dependent defaults use the reference error behavior; global defaults are supported. The direct `raise_exception` CLI probe aborts, so its fixture generator captures the final reference diagnostic line. A b13726 direct CLI probe of `join(attribute="user.name")` aborts, so no fixture is available for nested join attributes. |
 | Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, tools, kwargs, BOS/EOS, and generation-prompt options; the 54 built-in names match, but built-in rendering and tool-call normalization remain open. Assistant prefill is passed through for continuation. |
 | Whitespace and JSON | Partial | Final newline normalization, `{{-`/`-}}` and `{%-`/`-%}` whitespace trimming, and `tojson` separators, key sorting, ASCII escaping, and indentation match; remaining whitespace options remain open. The direct b13726 CLI aborts with `Unexpected token: }}` for the tested `{{+ name +}}` form, so it cannot produce a fixture for `+` expression controls. |
-| Runtime parity and performance | Partial | 62 reference hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; all 89 model templates compile locally, and a default conversation byte sweep matches 74 of 83 templates |
+| Runtime parity and performance | Partial | 62 reference hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; all 89 model templates compile locally, and a default conversation byte sweep matches 78 of 83 templates |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -142,15 +142,12 @@ renders in the selected cloud environment.
 ## Shipped model template compile scan
 
 All 89 templates in the b13726 source tree compile with the Lisp engine. A
-direct byte comparison of a default two-message conversation has 74 exact
+direct byte comparison of a default two-message conversation has 78 exact
 matches among 83 templates that render successfully in the reference. The
-remaining nine differences are seven leading or internal whitespace cases
-(`Apriel-1.6-15b-Thinker-fixed`, `HuggingFaceTB-SmolLM3-3B`, `MiniMax-M1`,
-`OVHaiLLM-Olala-v1.0-mini`, plus the three `muse-*` templates), four
-`strftime_now` date outputs (`meta-llama-Llama-3.2-3B-Instruct` and the three
-`muse-*` templates), and `NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` where the
-reference emits a newline after `<think>`. The four `muse-*` entries are
-counted in both categories. Six additional templates raise the same input
+remaining five differences are `meta-llama-Llama-3.2-3B-Instruct` and the
+three `muse-*` templates, which use `strftime_now` and differ by date or
+result text in the current environment, plus `NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`
+where the reference emits a newline after `<think>`. Six additional templates raise the same input
 exceptions in both engines because their required structured input is absent.
 This sweep does not establish byte parity for tools, images, reasoning
 variants, or prefill inputs across all templates.

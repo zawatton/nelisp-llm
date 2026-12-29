@@ -571,7 +571,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                      (line-start
                       (1+ (or (cl-position ?\n template :end open :from-end t)
                               -1))))
-                (when (and statement (not trim-left) (>= line-start position)
+                (when (and (or statement comment) (not trim-left)
+                           (>= line-start position)
                            (string-match-p
                             "\\`[ \t]*\\'"
                             (substring template line-start open)))
@@ -588,7 +589,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                 (push (if statement (cons 'stmt content)
                         (nl-llm-jinja--expression content)) tokens)))
             (setq position (+ close (if trim-right 3 2)))
-            (when (and statement (not trim-right) (< position length)
+            (when (and (or statement comment) (not trim-right)
+                       (< position length)
                        (= (aref template position) ?\n))
               (setq position (1+ position)))
             (when trim-right
