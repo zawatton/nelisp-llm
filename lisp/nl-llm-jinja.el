@@ -1233,6 +1233,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (list (format "Unknown (built-in) filter '%s' for type %s"
                           (if (equal name "count") "length" name)
                           (nl-llm-jinja--value-type-name value)))))
+  (when (and (equal name "list")
+             (not (eq value nl-llm-jinja--missing))
+             (not (or (hash-table-p value)
+                      (and (consp value) (consp (car value)))
+                      (and (vectorp value) (not (stringp value)))
+                      (and (consp value) (listp value)
+                           (not (consp (car value)))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'list' for type %s"
+                          (nl-llm-jinja--value-type-name value)))))
   (when (and (member name '("select" "reject" "selectattr" "rejectattr"))
              (not (eq value nl-llm-jinja--missing))
              (not (null value))

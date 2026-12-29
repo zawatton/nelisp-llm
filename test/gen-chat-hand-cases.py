@@ -219,10 +219,13 @@ CASES = [
      "{{ [1, 2, 3]|last('ignored') }}|"
      "{{ []|first|default('empty') }}|"
      "{{ []|last|default('empty') }}", {}),
-    ("length counts unicode code points and object keys",
+    ("length counts UTF-8 bytes and object keys",
      "{{ 'café😀'|length }}|{{ 'café😀'|count }}|"
      "{{ data|length }}|{{ []|length }}",
      {"data": {"a": 1, "é": 2}}),
+    ("list array copy", "{{ items|list|tojson }}", {"items": [1, "x", True]}),
+    ("list mapping keys", "{{ data|list|tojson }}", {"data": {"a": 1, "b": 2}}),
+    ("list undefined", "{{ absent|list|tojson }}", {}),
 ]
 
 

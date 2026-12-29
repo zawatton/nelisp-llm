@@ -287,3 +287,8 @@ both non-empty and empty arrays plus `None` and numeric receiver errors.
 accept arrays, and use b13726's unknown-filter diagnostic for `None` and numeric
 receivers. Reference cases cover non-ASCII strings, mappings, empty arrays, and
 invalid receiver types.
+
+The `list` filter copies arrays and returns mapping keys for object receivers;
+undefined produces an empty array, while `None`, strings, numbers, and booleans
+use the reference's unknown-filter error. These return and error cases are
+generated directly from b13726 fixtures and pass on both runtimes.
