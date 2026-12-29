@@ -86,12 +86,14 @@ This exercises the save file protocol without pretending to contain KV data."
                               messages "")
                    "<|im_start|>assistant\n"))
         :generate (lambda (_prompt params callback)
-                    (let* ((limit (or (plist-get params :n_predict) 2))
+                    (let* ((requested (plist-get params :n_predict))
+                           (limit (or requested 128))
                            (ids (cond ((<= limit 0) nil)
                                       ((= limit 1) '(111))
                                       (t '(111 107)))))
                       (dolist (id ids) (funcall callback id (string id) nil))
-                      (list :stop-reason (if ids "stop" "limit")
+                      (list :stop-reason (if (and requested (>= (length ids) requested))
+                                             "limit" "stop")
                             :prompt-n 0 :predicted-n (length ids)
                             :prompt-ms 0.0 :predicted-ms 0.0)))
         :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
@@ -293,6 +295,67 @@ This exercises the save file protocol without pretending to contain KV data."
                                                        (/ predicted-ms count) 0.0)
                            :predicted_per_second (if (> predicted-ms 0)
                                                      (/ (* 1000.0 count) predicted-ms) 0.0))))))
+
+(defun nl-llm-server--messages-stream (body)
+  "Return an Anthropic Messages SSE body for BODY."
+  (let* ((prompt (funcall (plist-get nl-llm-server-backend :render)
+                          (plist-get body :messages)))
+         (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
+         (info (funcall (plist-get nl-llm-server-backend :model-info)))
+         (params (list :n_predict (or (plist-get body :max_tokens) 128)
+                       :temperature (plist-get body :temperature)
+                       :stop (plist-get body :stop_sequences)))
+         (pieces nil) (n 0) result frames)
+    (setq result
+          (funcall (plist-get nl-llm-server-backend :generate) ids params
+                   (lambda (_id piece _prob)
+                     (push piece pieces)
+                     (setq n (1+ n)))))
+    (setq pieces (nreverse pieces))
+    (cl-labels ((event (name object)
+                  (concat "event: " name "\ndata: "
+                          (nl-llm-server--json object) "\n\n")))
+      (push (event "message_start"
+                   (list :type "message_start"
+                         :message (list :id "msg-test" :type "message"
+                                        :role "assistant" :content []
+                                        :model (plist-get info :id)
+                                        :stop_reason :json-null :stop_sequence :json-null
+                                        :usage (list :cache_read_input_tokens 0
+                                                     :input_tokens (length ids)
+                                                     :output_tokens 0)))) frames)
+      (push (event "content_block_start"
+                   (list :type "content_block_start" :index 0
+                         :content_block (list :type "text" :text ""))) frames)
+      (dolist (piece pieces)
+        (push (event "content_block_delta"
+                     (list :type "content_block_delta" :index 0
+                           :delta (list :type "text_delta" :text piece))) frames))
+      (push (event "content_block_stop" (list :type "content_block_stop" :index 0)) frames)
+      (let* ((prompt-ms (or (plist-get result :prompt-ms) 0.0))
+             (predicted-ms (or (plist-get result :predicted-ms) 0.0))
+             (stop (if (equal (plist-get result :stop-reason) "stop")
+                       "end_turn" "max_tokens")))
+        (push (event "message_delta"
+                     (list :type "message_delta"
+                           :delta (list :stop_reason stop :stop_sequence :json-null)
+                           :usage (list :output_tokens n)
+                           :timings (list :cache_n 0 :prompt_n (length ids)
+                                          :prompt_ms prompt-ms
+                                          :prompt_per_token_ms
+                                          (if (> (length ids) 0)
+                                              (/ prompt-ms (length ids)) 0.0)
+                                          :prompt_per_second
+                                          (if (> prompt-ms 0)
+                                              (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                                          :predicted_n n :predicted_ms predicted-ms
+                                          :predicted_per_token_ms
+                                          (if (> n 0) (/ predicted-ms n) 0.0)
+                                          :predicted_per_second
+                                          (if (> predicted-ms 0)
+                                              (/ (* 1000.0 n) predicted-ms) 0.0)))) frames))
+      (push (event "message_stop" (list :type "message_stop")) frames)
+      (apply #'concat (nreverse frames)))))
 
 (defun nl-llm-server--chat-stream (body)
   "Return an OpenAI chat completion SSE body for BODY."
@@ -501,7 +564,10 @@ This exercises the save file protocol without pretending to contain KV data."
            (not (plist-member body :messages)))
       (list 500 (list :error (list :code 500 :message "'messages' is required"
                                    :type "server_error")) nil))
-     ((equal path "/v1/messages") (list 200 (nl-llm-server--messages body) nil))
+     ((equal path "/v1/messages")
+      (if (plist-get body :stream)
+          (list 200 (nl-llm-server--messages-stream body) "text/event-stream")
+        (list 200 (nl-llm-server--messages body) nil)))
      ((equal path "/infill")
       (let ((infill (plist-get nl-llm-server-backend :infill)))
         (if infill

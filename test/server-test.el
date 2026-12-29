@@ -100,6 +100,33 @@
     (should (equal (plist-get payload :stop_reason) "max_tokens"))
     (should (= (plist-get (plist-get payload :usage) :output_tokens) 0))))
 
+(ert-deftest nl-llm-server-messages-sse-event-sequence ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-messages-sse.json"
+                                         nl-llm-server-test--directory))
+         (reference (json-parse-string (with-temp-buffer
+                                         (insert-file-contents fixture-path)
+                                         (buffer-string))
+                                       :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/messages"
+                 '(:stream t :max_tokens 1
+                   :messages ((:role "user" :content "hello"))) nil))
+         (frames (split-string (nth 1 route) "\n\n" t))
+         (events (mapcar (lambda (frame) (car (split-string frame "\n"))) frames))
+         (delta (json-parse-string
+                 (substring (nth 2 frames) (length "event: content_block_delta\ndata: "))
+                 :object-type 'plist :array-type 'list))
+         (final (json-parse-string
+                 (substring (nth 4 frames) (length "event: message_delta\ndata: "))
+                 :object-type 'plist :array-type 'list)))
+    (should (= (car route) 200))
+    (should (equal (nth 2 route) "text/event-stream"))
+    (should (equal (mapcar (lambda (event) (substring event 7)) events)
+                   (plist-get reference :events)))
+    (should (equal (plist-get (plist-get delta :delta) :text) "o"))
+    (should (equal (plist-get (plist-get final :delta) :stop_reason) "max_tokens"))))
+
 (ert-deftest nl-llm-server-chat-sse-token-frames ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

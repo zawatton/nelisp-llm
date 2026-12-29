@@ -98,8 +98,12 @@ zero and one token deterministic cases.
 timing, and `[DONE]` frames in the b13726 event shape. A deterministic test
 checks frame order and decoded token data. IDs, fingerprints, timings, and
 token text are test-backend values, so the stream is not byte-identical to a
-model-backed reference response yet. Streaming for the other API families is
-still open. `GET /slots` matches the reference idle response for the test backend. POST slot actions return the exact b13726 501 error when no slot save path is
+model-backed reference response yet. `/v1/messages` streaming emits the
+Anthropic message, content block, delta, and stop events. Its six event names
+match the captured sequence in `test/fixtures/server-messages-sse.json`, made
+by `test/generate-server-messages-sse-fixture.py`; generated values and timings
+remain backend-specific. Streaming for completion, responses, and resumable
+streams is still open. `GET /slots` matches the reference idle response for the test backend. POST slot actions return the exact b13726 501 error when no slot save path is
 configured. Enabled save/restore/erase, busy-state reporting, and slot queue
 behavior remain unimplemented.
 There is no queue, client-disconnect
@@ -129,7 +133,7 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run 42 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 43 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
