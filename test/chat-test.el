@@ -93,7 +93,8 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "undefined-int" "undefined-float" "array-int" "array-float"
                 "object-int" "object-float" "string-strip-type"
                 "tojson-depth" "macro-depth" "strftime-empty"
-                "strftime-buffer"))
+                "strftime-buffer" "int-base-range" "int-base-type"
+                "int-default-type"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

@@ -130,8 +130,10 @@ def make_cases(seed):
                                                "0o-1", "--1", "12abc", ".5", "1.",
                                                "-0.5", "1e3", "1e-3", "nan", "inf",
                                                "9223372036854775808"]),
-                          "base": rng.choice([0, 2, 8, 10, 16, 36]),
-                          "default": rng.choice([-7, 0, 7, 42])})
+                          "base": rng.choice([0, 2, 8, 10, 16, 36,
+                                               0.0, 2.0, 8.0, 10.0, 16.0, 36.0,
+                                               False]),
+                          "default": rng.choice([-7, 0, 7, 42, False, 2.5])})
         elif kind == "float-string":
             cases.append({"kind": kind,
                           "value": rng.choice(["", "3junk", ".5", "1.", "-0.5",

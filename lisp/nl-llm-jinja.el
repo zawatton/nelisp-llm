@@ -1053,19 +1053,19 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (keyword-base (assoc-string "base" arguments))
             (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (default (if keyword-default (cdr keyword-default)
-                       (or (car positional) 0)))
+                       (if positional (car positional) 0)))
+            (base-supplied (or keyword-base (> (length positional) 1)))
             (base (if keyword-base (cdr keyword-base) (nth 1 positional))))
        (cond ((numberp value) (truncate value))
              ((eq value t) 1)
              ((or (null value) (eq value :false)) 0)
              ((stringp value)
-              (if (integerp base)
-                  (or (nl-llm-jinja--parse-integer value base)
-                      (nl-llm-jinja--parse-int-float value default)
-                      default)
-                (or (nl-llm-jinja--parse-integer value 10)
-                    (nl-llm-jinja--parse-int-float value default)
-                    default)))
+              (let* ((base (if base-supplied
+                               (nl-llm-jinja--as-int-argument base)
+                             10))
+                     (parsed (or (nl-llm-jinja--parse-integer value base)
+                                 (nl-llm-jinja--parse-int-float value nil))))
+                (if parsed parsed (nl-llm-jinja--as-int-argument default))))
              (t default))))
     ("float"
      (let* ((keyword-default (assoc-string "default" arguments))
@@ -1542,6 +1542,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                  (< number 9223372036854775808.0))
             (nl-llm-jinja--float-to-int (float number))
           default)))))
+
+(defun nl-llm-jinja--as-int-argument (value)
+  "Convert numeric VALUE as the b13726 `value::as_int' method does."
+  (cond ((integerp value) value)
+        ((floatp value) (nl-llm-jinja--float-to-int value))
+        ((eq value t) 1)
+        ((eq value :false) 0)
+        (t (error "%s is not an int value"
+                  (nl-llm-jinja--value-type-name value)))))
 
 (defun nl-llm-jinja--parse-float-prefix (string)
   "Parse the leading floating value in STRING like C++ std::stod.
