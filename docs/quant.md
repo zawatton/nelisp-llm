@@ -62,7 +62,9 @@ that adapter.
 - The legacy imatrix reader parses tensor names, call counts, f32 sums, and
   optional chunk-count/dataset tails in Lisp. A C++ harness calls b13726
   `common_imatrix_load` for three generated files (no tail, chunk only, and
-  chunk plus dataset); all four entries match on Emacs and NeLisp.
+  chunk plus dataset); all four entries match on Emacs and NeLisp. The legacy
+  `llama-quantize` sum normalization also matches exact f32 bits, including
+  positive and zero call-count behavior.
 - Tensor compatibility fallbacks from b13726 `fallback_type_for` and
   `compatible_type_for` are ported in `tools/quantize.el`. The differential
   test extracts those exact C++ functions from the pinned source, links them

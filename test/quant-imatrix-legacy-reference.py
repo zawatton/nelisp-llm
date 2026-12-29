@@ -12,6 +12,8 @@ llama = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 lib = llama / "build/bin"
 source = r'''#include <iomanip>
 #include <iostream>
+#include <cstdint>
+#include <cstring>
 #include "imatrix-loader.h"
 int main(int argc, char **argv) {
     common_imatrix m;
@@ -23,6 +25,17 @@ int main(int argc, char **argv) {
         for (auto v : e.counts) std::cout << "\t" << v;
         std::cout << "\t" << e.sums.size() << std::setprecision(9);
         for (auto v : e.sums) std::cout << "\t" << v;
+        std::cout << "\n";
+        std::vector<float> values = e.sums;
+        if (e.counts[0] > 0) {
+            for (auto & v : values) v /= e.counts[0];
+        }
+        std::cout << "V\t" << name << "\t" << values.size();
+        for (auto v : values) {
+            uint32_t bits;
+            std::memcpy(&bits, &v, sizeof(bits));
+            std::cout << "\t" << bits;
+        }
         std::cout << "\n";
     }
 }
@@ -81,8 +94,12 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-legacy-") as directory:
         chunk_count = int(meta[1])
         datasets = [line.split("\t", 1)[1] for line in rows if line.startswith("D\t")]
         expected_entries = []
+        expected_values = {}
         for line in rows:
             cols = line.split("\t")
+            if cols[0] == "V":
+                expected_values[cols[1]] = [int(x) for x in cols[3:]]
+                continue
             if cols[0] != "E":
                 continue
             name = cols[1]
@@ -92,6 +109,8 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-legacy-") as directory:
             nsums = int(cols[pos])
             sums = [float(x) for x in cols[pos + 1:pos + 1 + nsums]]
             expected_entries.append((name, counts, sums))
+        expected_entries = [(*entry, expected_values[entry[0]])
+                            for entry in expected_entries]
         forms.append(
             f"(let ((im (nl-llm-quantize-read-imatrix-legacy {lisp_string(str(path))}))) "
             f"(unless (and (eq (plist-get im :format) 'legacy) "
@@ -104,7 +123,10 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-legacy-") as directory:
             f"(let* ((entry (assoc (car expected) (plist-get im :entries))) "
             f"(data (cdr entry))) "
             f"(unless (and entry (equal (append (plist-get data :counts) nil) (cadr expected)) "
-            f"(equal (append (plist-get data :sums) nil) (caddr expected))) "
+            f"(equal (append (plist-get data :sums) nil) (caddr expected)) "
+            f"(equal (mapcar #'nl-llm-ggml--float-to-f32-bits "
+            f"(append (plist-get (nl-llm-quantize-imatrix-normalize-entry data t) :values) nil)) "
+            f"(cadddr expected))) "
             f"(error \"legacy imatrix data mismatch: {label} %s\" (car expected))))))")
     forms.append(f'(princ "legacy imatrix PASS cases={len(samples)} entries=4\\n")')
     script = temp / "legacy-imatrix.el"

@@ -1495,6 +1495,55 @@ Each entry is (NAME . PLIST), with :counts and :sums vectors."
           :entries (sort entries (lambda (a b) (string< (car a) (car b))))
           :datasets datasets :chunk-count chunk-count)))
 
+(defun nl-llm-quantize-imatrix-normalize-entry (entry legacy)
+  "Normalize loaded imatrix ENTRY as `llama-quantize' does.
+LEGACY selects the single-count legacy branch. Return nil when the entry has
+no counts or sums; otherwise return :values, :activations, and :statistics
+vectors."
+  (let* ((counts (plist-get entry :counts))
+         (sums (plist-get entry :sums))
+         (activations (plist-get entry :activations))
+         (statistics (plist-get entry :stats))
+         (ncounts (length counts))
+         (nsums (length sums)))
+    (when (and (> ncounts 0) (> nsums 0))
+      (let* ((ne0 (/ nsums ncounts))
+             (values (make-vector nsums 0.0))
+             (normalized-activations
+              (and (> (length activations) 0)
+                   (make-vector (length activations) 0.0))))
+        (if legacy
+            (let ((count (aref counts 0)))
+              (dotimes (i nsums)
+                (aset values i
+                      (if (> count 0)
+                          (nl-llm-ggml--round-f32
+                           (/ (aref sums i) (float count)))
+                        (aref sums i))))
+              (when normalized-activations
+                (dotimes (i (length activations))
+                  (aset normalized-activations i
+                        (if (> count 0)
+                            (nl-llm-ggml--round-f32
+                             (/ (aref activations i) (float count)))
+                          (aref activations i))))))
+          (dotimes (row ncounts)
+            (let ((count (nl-llm-ggml--round-f32 (float (aref counts row)))))
+              (dotimes (i ne0)
+                (let ((index (+ (* row ne0) i)))
+                  (aset values index
+                        (if (> count 0.0)
+                            (nl-llm-ggml--round-f32 (/ (aref sums index) count))
+                          1.0))
+                  (when normalized-activations
+                    (aset normalized-activations index
+                          (if (> count 0.0)
+                              (nl-llm-ggml--round-f32
+                               (/ (aref activations index) count))
+                            0.0))))))))
+        (list :values values :activations normalized-activations
+              :statistics (copy-sequence statistics))))))
+
 (defun nl-llm-ggml-decode-to-f32-string (type string n)
   "Return N decoded TYPE values as a little-endian f32 unibyte STRING."
   (let ((name (nl-llm-ggml--type-name type)))
