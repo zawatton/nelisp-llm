@@ -1340,6 +1340,29 @@ Return the rule name."
                (and (or (equal type "string") (null type))
                     (or (plist-member schema :minLength)
                         (plist-member schema :maxLength))))
+              (string-schema
+               (and (not (plist-member schema :allOf))
+                    (or (equal type "string")
+                        (and (null type)
+                             (or (plist-member schema :pattern)
+                                 (plist-member schema :minLength)
+                                 (plist-member schema :maxLength)
+                                 (plist-member schema :format))))))
+              (invalid-pattern
+               (and string-schema (plist-member schema :pattern)
+                    (not (stringp (plist-get schema :pattern)))))
+              (invalid-format
+               (and string-schema (plist-member schema :format)
+                    (not (stringp (plist-get schema :format)))))
+              (invalid-string-count-key
+               (and string-schema
+                    (cond
+                     ((and (plist-member schema :minLength)
+                           (not (and (integerp (plist-get schema :minLength))
+                                     (>= (plist-get schema :minLength) 0)))) :minLength)
+                     ((and (plist-member schema :maxLength)
+                           (not (and (integerp (plist-get schema :maxLength))
+                                     (>= (plist-get schema :maxLength) 0)))) :maxLength))))
               (integer-bounds
                (and (equal type "integer")
                     (or (plist-member schema :minimum)
@@ -1418,6 +1441,13 @@ Return the rule name."
                  (error "JSON schema error at #: properties must be an object"))
                 (invalid-additional
                  (error "JSON schema error at #: additionalProperties must be a boolean or a schema"))
+                (invalid-pattern
+                 (error "JSON schema error at #: pattern must be a string"))
+                (invalid-format
+                 (error "JSON schema error at #: format must be a string"))
+                (invalid-string-count-key
+                 (error "JSON schema error at #: %s must be a non-negative integer"
+                        (substring (symbol-name invalid-string-count-key) 1)))
                 (type-list
                (mapconcat #'nl-llm-peg--grammar-schema-add-primitive
                           type-list " | "))
