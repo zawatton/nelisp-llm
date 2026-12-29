@@ -1424,6 +1424,25 @@
              (list :tools (list (list :name "choose" :parameters anyof-schema))
                    :tool-choice "choose")))
            (anyof-grammar (nl-llm-toolcall-grammar anyof-parser))
+           (single-anyof-schema
+            '(:oneOf ((:type "object" :required ("only")
+                       :properties (:only (:type "string"))))))
+           (single-anyof-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "single" :parameters single-anyof-schema))
+                   :tool-choice "single")))
+           (single-anyof-grammar (nl-llm-toolcall-grammar single-anyof-parser))
+           (mixed-anyof-schema
+            '(:anyOf ((:type "object" :required ("city")
+                       :properties (:city (:type "string")))
+                      (:type "string") (:type "integer"))))
+           (mixed-anyof-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             (list :tools (list (list :name "mixed" :parameters mixed-anyof-schema))
+                   :tool-choice "mixed")))
+           (mixed-anyof-grammar (nl-llm-toolcall-grammar mixed-anyof-parser))
            (allof-schema
             '(:allOf ((:type "object" :required ("result")
                        :properties (:result (:type "string"))))))
@@ -1497,6 +1516,13 @@
         (and (string-match-p "gemma4-required-0 ::= (" anyof-grammar)
              (string-match-p (regexp-quote "city:") anyof-grammar)
              (string-match-p (regexp-quote "time:") anyof-grammar)))
+      (nl-llm-toolcall-test-check "Gemma one-child oneOf visits its child directly"
+        (and (string-match-p "gemma4-arguments ::= gemma4-required-0" single-anyof-grammar)
+             (not (string-match-p "gemma4-required-1" single-anyof-grammar))))
+      (nl-llm-toolcall-test-check "Gemma anyOf collapses loose alternatives once"
+        (string-match-p
+         (regexp-quote "gemma4-required-0 ::= ( gemma4-required-1 | gemma4-value )")
+         mixed-anyof-grammar))
       (nl-llm-toolcall-test-check "Gemma single-child allOf grammar uses its child shape"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" allof-grammar)
              (string-match-p (regexp-quote "result:") allof-grammar)))
