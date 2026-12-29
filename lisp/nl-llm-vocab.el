@@ -999,12 +999,9 @@
               (setq matched t))))
         (unless matched
           (when (and spark (memq c '(?\r ?\n)))
-            (let ((end (1+ i)) mixed)
-              (while (and (< end n) (nl-llm-unicode-space-p (aref text end)))
-                (unless (memq (aref text end) '(?\r ?\n))
-                  (setq mixed t))
-                (setq end (1+ end)))
-              (unless mixed (setq j (1+ i) matched t)))))
+            ;; Spark's source regex has the one-character CR/LF alternative
+            ;; before its generic whitespace alternatives.
+            (setq j (1+ i) matched t)))
         (unless matched
           (when (nl-llm-unicode-space-p c)
             (let ((end (1+ i)) line-end)
