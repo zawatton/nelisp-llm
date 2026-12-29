@@ -41,7 +41,7 @@
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length" "count"
                   "if" "for" "range" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
-                  "boolean" "default" "default-bool" "trim-chars" "join" "tojson-ascii"
+                  "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "float" "float-default" "number-exponents" "safe" "min" "max"
                   "reverse" "first" "last"
@@ -77,6 +77,8 @@
                        ((equal case "boolean")
                         '(("enabled" . t) ("count" . 2)))
                        ((equal case "join") '(("items" . ["a" "b" "c"])))
+                       ((equal case "join-attribute")
+                        '(("users" . [( ("name" . "Ada")) (("name" . "Lin"))])))
                        ((equal case "tojson")
                         '(("data" . (("a" . 1) ("b" . "ok")))))
                        ((equal case "tojson-ascii")

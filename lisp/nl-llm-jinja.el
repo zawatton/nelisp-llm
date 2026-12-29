@@ -459,11 +459,22 @@
              (or (eq value nl-llm-jinja--missing) (null value)))
            fallback value)))
     ("join"
-     (let* ((separator (or (car arguments) ""))
+     (let* ((positional (cl-remove-if #'consp arguments))
+            (keyword-delimiter (assoc-string "d" arguments))
+            (keyword-attribute (assoc-string "attribute" arguments))
+            (separator (if keyword-delimiter (cdr keyword-delimiter)
+                         (or (car positional) "")))
+            (attribute (if keyword-attribute (cdr keyword-attribute)
+                         (cadr positional)))
             (sequence (cond ((vectorp value) (append value nil))
                             ((listp value) value)
                             (t (error "Jinja join filter requires a sequence")))))
-       (mapconcat #'nl-llm-jinja--string sequence
+       (mapconcat (lambda (item)
+                    (nl-llm-jinja--string
+                     (if attribute
+                         (nl-llm-jinja--member item attribute)
+                       item)))
+                  sequence
                   (nl-llm-jinja--string separator))))
     ("replace"
      (let ((old (nl-llm-jinja--string (or (car arguments) "")))
