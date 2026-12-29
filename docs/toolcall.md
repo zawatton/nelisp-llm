@@ -69,7 +69,7 @@ than writing expected output by hand.
 | 31 | PEG schema-required object property | Pass | Open: no schema-aware parser |
 | 32 | PEG schema enum and numeric bounds | Pass | Open: no schema-aware parser |
 | 33 | PEG invalid UTF-8 consumed and recorded | Pass | Open: Lisp strings cannot preserve the reference byte-run AST metadata |
-| 34 | Qwen3 coder tool call with declared parameters | Pass | Open: declared-tool schema filtering is not implemented |
+| 34 | Qwen3 coder tool call with declared parameters | Pass | Open: parameter-schema validation is not implemented; declared names are filtered |
 | 35 | Qwen3 non-coder tool call | Pass | Open: family-specific grammar construction is not implemented |
 | 36 | Command7 parser output comparison | Pass | Open: no tokenizer-aware parser entry point |
 | 37 | Prefix-colliding tool names | Pass | Open: tool-name trie/longest-prefix selection is absent |
@@ -79,10 +79,10 @@ than writing expected output by hand.
 | 41 | Multiple tool calls in one `<tool_call>` block | Pass | Open: direct XML block parallel-call grammar is absent |
 | 42 | Calls with required/optional parameters | Pass | Open: required/optional tool schema enforcement is absent |
 | 43 | Empty-argument call | Pass | Match for JSON/tagged wrappers with empty body |
-| 44 | Unknown tool name | Pass | Open: unknown-name rejection/allowance is not configured by tool choice |
+| 44 | Unknown tool name | Pass | Match when `:tools` declares the allowed names |
 | 45 | Required tool choice | Pass | Open: `:tool-choice` is not enforced |
-| 46 | No tool choice | Pass | Open: parser does not suppress calls based on `:tool-choice` |
-| 47 | Parallel tool calls disabled | Pass | Open: `:parallel-tool-calls` is not enforced |
+| 46 | No tool choice | Pass | Match: calls are parsed by default |
+| 47 | Parallel tool calls disabled | Pass | Match: only the first call is returned when `:parallel-tool-calls` is nil |
 | 48 | Parallel JSON calls in an array | Pass | Match for a JSON array of named call objects |
 | 49 | Parallel `[TOOL_CALLS]` markers | Pass | Match for repeated marker sections |
 | 50 | `<arg_key>...</arg_key><arg_value>...</arg_value>` | Pass | Match |
@@ -96,6 +96,11 @@ than writing expected output by hand.
 | 58 | Mistral `[TOOL_CALLS][{...}]` array wrapper | Pass | Match through JSON array scanning |
 | 59 | Mistral call ID with leading zeroes | Pass | Match: explicit ID text is preserved |
 | 60 | Partial Python call and arguments streamed token by token | Pass | Match |
+
+Tool selection accepts `:tools` as OpenAI-style plist declarations,
+`:tool-choice` as `:none`, a tool name, or a function-choice plist, and
+`:parallel-tool-calls` as a boolean. It filters parsed calls and preserves
+their text when rejected. `:required` does not force grammar generation yet.
 
 The b13726 `test-chat-peg-parser` run passed 42 tests and 215 assertions;
 `test-chat-auto-parser` passed 113 tests and 531 assertions; `test-chat` and
