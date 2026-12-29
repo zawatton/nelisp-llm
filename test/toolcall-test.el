@@ -754,6 +754,44 @@
                (call (car (plist-get final :tool-calls))))
           (nl-llm-toolcall-test-check "MiniCPM5 all-prefix deltas sum to reference call"
             (and call (equal arguments (json-serialize (plist-get call :arguments))))))))
+    (let* ((tools (list (list :function (list :name "special_function" :parameters
+                                               (list :type "object" :properties
+                                                     (list :arg1 (list :type "integer")))))))
+           (giga (nl-llm-toolcall-parser
+                  "<|role_sep|><|message_sep|>" (list :tools tools)))
+           (path "test/fixtures/llama-b13726-gigachat-v3.tsv")
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents path)
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (nl-llm-toolcall-test-unhex (nth 0 fields)))
+                 (actual (nl-llm-toolcall-parse giga input nil))
+                 (call (car (plist-get actual :tool-calls)))
+                 (expected-content (decode-coding-string
+                                    (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (has-call (> (length fields) 3))
+                 (expected-arguments (and has-call
+                                          (json-parse-string (nth 4 fields)
+                                                             :object-type 'plist :array-type 'list))))
+            (setq count (1+ count))
+            (unless (and (equal "success" (nth 1 fields))
+                         (equal expected-content (plist-get actual :content))
+                         (if has-call
+                             (and (equal "special_function" (plist-get call :name))
+                                  (equal expected-arguments (plist-get call :arguments)))
+                           (null call)))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "GigaChat v3 headers and calls match b13726 (%d cases)" count)
+       (and (eq 'gigachat-v3 (nl-llm-toolcall-parser-format giga))
+            (= count 3) (= mismatches 0)
+            (member "<|message_sep|>\n\nfunction call<|role_sep|>\n"
+                    (nl-llm-toolcall-trigger-words giga))
+            (string-match-p "function call" (nl-llm-toolcall-grammar giga)))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7

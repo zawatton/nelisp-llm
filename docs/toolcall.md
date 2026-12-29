@@ -62,82 +62,83 @@ than writing expected output by hand.
 | 12 | Harmony `assistant to=python` plus `<|call|>` | Pass | Match |
 | 13 | `[TOOL_CALLS]name[CALL_ID]id[ARGS]{...}` and Mistral `[TOOL_CALLS][{name,arguments,id}]` | Pass | Both marker forms parse with the reference field mappings |
 | 14 | MiniCPM5 `<function name="…"><param name="…">…</param></function>` | Pass | Empty args, typed JSON parameters and CDATA string values match the b13726 PEG output |
-| 15 | Python `name(query='cats', page=2)` arguments | Pass | Match |
-| 16 | Every prefix of a tagged call, streamed deltas | Pass | Match |
-| 17 | PEG literal prefix ending before the full literal | Pass | Match |
-| 18 | PEG choice backtracking after a partial first branch | Pass | Match: first non-failing branch retains `need-more` |
-| 19 | PEG `until` with multiple delimiters | Pass | Match |
-| 20 | PEG `through(content, branches, optional)` | Pass | Match for ordered delimiter/rest branches and optional end-of-input |
-| 21 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
-| 22 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references and rule AST nodes |
-| 23 | PEG trigger rule and lazy grammar generation | Pass | Literal, token, and mixed starts use generated Aho-Corasick scanners; duplicate starts with different rest rules remain open |
-| 24 | PEG token ID registered in the builder | Pass | Match: host alist/hash table resolves special token strings; unmatched text stays literal |
-| 25 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
-| 26 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
-| 27 | PEG JSON array with nested object | Pass | Match for complete JSON values |
-| 28 | PEG incomplete JSON object prefix | Pass | Match for nested JSON rule nodes, repaired root value and reference AST counts across all 17 generated complete/partial JSON cases |
-| 29 | PEG partial number at end of stream | Pass | Match: 17 generated JSON cases pin ambiguous number prefixes to `need-more` |
-| 30 | PEG single-quoted Python string | Pass | Match for Python keyword-call argument values |
-| 31 | PEG Python `True`, `False`, and `None` | Pass | Match for keyword-call values; full Python grammar is absent |
-| 32 | PEG schema-required object property | Pass | Match for declared JSON tool schemas |
-| 33 | PEG schema enum and numeric bounds | Pass | Match for declared JSON tool schemas |
-| 34 | PEG invalid UTF-8 consumed and recorded | Pass | Match: unibyte byte runs become replacements and propagate to tagged AST nodes |
-| 35 | Qwen3 coder tool call with declared parameters | Pass | Match for parameter tags, declared parameter-name grammar, and supported schema checks |
-| 36 | Qwen3 non-coder tool call | Pass | Match for the JSON call wrapper and call-forcing grammar |
-| 37 | Command7 parser output comparison | Pass | Match: action array ID, name and parameters are extracted; reasoning and response markers are mapped |
-| 38 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
-| 39 | Tagged arguments containing a quote | Pass | Match for quoted and unquoted parameter strings |
-| 40 | Tagged argument containing embedded `</think>` text | Pass | Match inside quoted JSON arguments |
-| 41 | Tagged argument containing embedded `<tool_call>` text | Pass | Match inside quoted JSON arguments with nested close tags |
-| 42 | Multiple tool calls in one `<tool_call>` block | Pass | Match for repeated nested `<function=...>` blocks |
-| 43 | Calls with required/optional parameters | Pass | Match for required and optional JSON object properties |
-| 44 | Empty-argument call | Pass | Match for JSON/tagged wrappers with empty body |
-| 45 | Unknown tool name | Pass | Match when `:tools` declares the allowed names |
-| 46 | Required tool choice | Pass | Match in generated call-forcing grammar; parse results do not require a call |
-| 47 | No tool choice | Pass | Match: calls are parsed by default |
-| 48 | Parallel tool calls disabled | Pass | Match: only the first call is returned when `:parallel-tool-calls` is nil |
-| 49 | Parallel JSON calls in an array | Pass | Match for a JSON array of named call objects |
-| 50 | Parallel `[TOOL_CALLS]` markers | Pass | Match for repeated marker sections |
-| 51 | `<arg_key>...</arg_key><arg_value>...</arg_value>` | Pass | Match |
-| 52 | XML `<invoke name=...>` tool syntax | Pass | Match for child-tag arguments |
-| 53 | XML typed arguments and arrays | Pass | Match for JSON scalar and array values inside parameter tags |
-| 54 | MiniMax `</mm:think>` reasoning close | Pass | Match for paired `<mm:think>` tags |
-| 55 | `<|START_THINKING|>...<|END_THINKING|>` | Pass | Match |
-| 56 | `<|START_TEXT|>...<|END_TEXT|>` | Pass | Match |
-| 57 | `<|channel|>analysis<|message|>...<|end|>` | Pass | Match |
-| 58 | Content channel followed by final channel | Pass | Match for final channel wrapper |
-| 59 | Mistral `[TOOL_CALLS][{...}]` array wrapper | Pass | Match through JSON array scanning |
-| 60 | Mistral call ID with leading zeroes | Pass | Match: explicit ID text is preserved |
-| 61 | Partial Python call and arguments streamed token by token | Pass | Match |
-| 62 | DeepSeek DSML invoke with typed parameters and `<think>` reasoning, including two parallel invokes in one block | Pass | Match; reference PEG fixture checks both names and input end offset |
-| 63 | `<think>reason</think>` followed by a newline and content | Pass | Match; reference PEG fixture checks consumed whitespace and both output fields |
-| 64 | DSML single and parallel call prefixes streamed character by character | Pass | Match; concatenated local deltas equal the fixture-checked final parse |
-| 65 | LFM2 `<|tool_call_start|>[name(args)]` | Pass | Match; b13726 `python_style_tool_calls` fixture checks status, end, name, and JSON arguments |
-| 66 | LFM2 parallel bracket list with integer and string arguments | Pass | Match; b13726 fixture checks both calls, arguments, status, and end offset |
-| 67 | LFM2 single and parallel calls streamed at every character prefix | Pass | Match; concatenated deltas reproduce fixture-checked names and argument JSON |
-| 68 | LFM2 nested Python booleans/nulls in dict/list arguments | Pass | Match: Python `True`/`False`/`None` tokens are normalized outside quoted strings before parsing nested JSON values |
-| 69 | Kimi K2 section with one `functions.name:index` call and JSON object arguments | Pass | Match: reference `common_chat_peg_builder` fixture checks end offset, call name, ID, and exact raw argument text |
-| 70 | Kimi K2 section with two calls and distinct numeric suffixes | Pass | Match: reference fixture checks both calls, IDs, and raw argument text in order |
-| 71 | Kimi K2 output streamed at every character prefix | Pass | Match: section content is withheld until complete; accumulated content and raw argument deltas equal the reference fixture parse |
-| 72 | Kimi K2 partial unclosed reasoning with `{"arg1": ` arguments (`test-chat.cpp`, partial tool call) | Pass | Match: call ID and raw JSON prefix are returned while reasoning is extracted and marker text is withheld |
-| 73 | Token-ID then literal-character lazy trigger scanner (`test-gbnf-generation.cpp`, “scanning grammar lets other named tokens through”) | Pass | Match: generated `trigger`, `trigger-01`, and `tool-rest` rules are compared with a b13726 GBNF fixture |
-| 74 | Token-only lazy trigger scanner | Pass | Match: generated `trigger` and `tool-rest` rules are compared with a b13726 library experiment fixture |
-| 75 | Token-ID plus two-character lazy trigger start | Pass | Match: generated scanner states and fallback rules are compared with a b13726 library experiment fixture |
-| 76 | Two token-prefixed trigger rules in one lazy grammar | Pass | Match: both rest branches, trie state numbers, and fallback rules are compared with a b13726 library experiment fixture |
-| 77 | Two-token trigger start and token-only fallback | Pass | Match: the token set is serialized with the reference negative-token grammar and compared with a b13726 fixture |
-| 78 | Multi-symbol token prefix falls back to a second trigger prefix | Pass | Match: token sequence failure links and resulting rest branches are compared with b13726 |
-| 79 | Trigger words preserve registered token spelling | Pass | Match: token text resolved through the caller vocabulary remains available on the PEG node |
-| 80 | Malformed JSON array child (`[nullx]`, randomized shape 3) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
-| 81 | Mismatched nested JSON delimiters (`[[-217,-165}]]`, randomized shape 5) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
-| 82 | Malformed JSON object value (`{\"kp0\":x457}`, randomized shape 4) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
-| 83 | Incomplete nested JSON object (`{\"kl2\":{},\"kr1\":{\"kz0\":false},`, randomized shape 2) | Pass | Both parsers return `need-more`, end 30, and 12 reachable nodes, including the empty partial key |
-| 84 | Python quote conversion fixtures (escaped apostrophes, embedded double quotes, backslashes, newlines, mixed quotes) | Pass | A character-by-character port matches all seven outputs from `test-chat-auto-parser.cpp` |
-| 85 | Python quote conversion randomized inputs (16 seeds × 64 cases, eight shapes) | Pass | 1,024 output strings from the reference test helper match byte for byte |
-| 86 | Cohere `Action:` JSON code block (single `tool_name`/`parameters` call, `test-chat.cpp`) | Pass | Content, empty ID, tool name, and argument object match a fixture generated through b13726 `standard_json_tools` |
-| 87 | Every character prefix of a Cohere markdown action block | Pass | Accumulated content, reasoning, and argument deltas equal the final parse |
-| 88 | Mistral `[TOOL_CALLS]` JSON array (reference ID, name, and arguments) | Pass | Fields match a fixture generated with b13726 `standard_json_tools`; every prefix reconstructs the final parse |
-| 89 | GPT-OSS recipient in role and channel headers (`test-chat.cpp`) | Pass | `functions.` is removed from the tool name, and both header forms keep deltas append-only at every prefix |
-| 73 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
+| 15 | GigaChat v3 message header plus `function call` JSON block | Pass | Call identity, arguments, leading content and no-call output match b13726 |
+| 16 | Python `name(query='cats', page=2)` arguments | Pass | Match |
+| 17 | Every prefix of a tagged call, streamed deltas | Pass | Match |
+| 18 | PEG literal prefix ending before the full literal | Pass | Match |
+| 19 | PEG choice backtracking after a partial first branch | Pass | Match: first non-failing branch retains `need-more` |
+| 20 | PEG `until` with multiple delimiters | Pass | Match |
+| 21 | PEG `through(content, branches, optional)` | Pass | Match for ordered delimiter/rest branches and optional end-of-input |
+| 22 | PEG `permute` parser fields in any order | Pass | Match for up to six fields; larger inputs follow the reference sequence fallback |
+| 23 | PEG named recursive rule reference | Pass | Match for caller-defined recursive references and rule AST nodes |
+| 24 | PEG trigger rule and lazy grammar generation | Pass | Literal, token, and mixed starts use generated Aho-Corasick scanners; duplicate starts with different rest rules remain open |
+| 25 | PEG token ID registered in the builder | Pass | Match: host alist/hash table resolves special token strings; unmatched text stays literal |
+| 26 | PEG negated token set | Pass | Match for text token sets; tokenizer IDs are not involved |
+| 27 | PEG JSON string escaping and Unicode | Pass | Match for JSON library-supported strings |
+| 28 | PEG JSON array with nested object | Pass | Match for complete JSON values |
+| 29 | PEG incomplete JSON object prefix | Pass | Match for nested JSON rule nodes, repaired root value and reference AST counts across all 17 generated complete/partial JSON cases |
+| 30 | PEG partial number at end of stream | Pass | Match: 17 generated JSON cases pin ambiguous number prefixes to `need-more` |
+| 31 | PEG single-quoted Python string | Pass | Match for Python keyword-call argument values |
+| 32 | PEG Python `True`, `False`, and `None` | Pass | Match for keyword-call values; full Python grammar is absent |
+| 33 | PEG schema-required object property | Pass | Match for declared JSON tool schemas |
+| 34 | PEG schema enum and numeric bounds | Pass | Match for declared JSON tool schemas |
+| 35 | PEG invalid UTF-8 consumed and recorded | Pass | Match: unibyte byte runs become replacements and propagate to tagged AST nodes |
+| 36 | Qwen3 coder tool call with declared parameters | Pass | Match for parameter tags, declared parameter-name grammar, and supported schema checks |
+| 37 | Qwen3 non-coder tool call | Pass | Match for the JSON call wrapper and call-forcing grammar |
+| 38 | Command7 parser output comparison | Pass | Match: action array ID, name and parameters are extracted; reasoning and response markers are mapped |
+| 39 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
+| 40 | Tagged arguments containing a quote | Pass | Match for quoted and unquoted parameter strings |
+| 41 | Tagged argument containing embedded `</think>` text | Pass | Match inside quoted JSON arguments |
+| 42 | Tagged argument containing embedded `<tool_call>` text | Pass | Match inside quoted JSON arguments with nested close tags |
+| 43 | Multiple tool calls in one `<tool_call>` block | Pass | Match for repeated nested `<function=...>` blocks |
+| 44 | Calls with required/optional parameters | Pass | Match for required and optional JSON object properties |
+| 45 | Empty-argument call | Pass | Match for JSON/tagged wrappers with empty body |
+| 46 | Unknown tool name | Pass | Match when `:tools` declares the allowed names |
+| 47 | Required tool choice | Pass | Match in generated call-forcing grammar; parse results do not require a call |
+| 48 | No tool choice | Pass | Match: calls are parsed by default |
+| 49 | Parallel tool calls disabled | Pass | Match: only the first call is returned when `:parallel-tool-calls` is nil |
+| 50 | Parallel JSON calls in an array | Pass | Match for a JSON array of named call objects |
+| 51 | Parallel `[TOOL_CALLS]` markers | Pass | Match for repeated marker sections |
+| 52 | `<arg_key>...</arg_key><arg_value>...</arg_value>` | Pass | Match |
+| 53 | XML `<invoke name=...>` tool syntax | Pass | Match for child-tag arguments |
+| 54 | XML typed arguments and arrays | Pass | Match for JSON scalar and array values inside parameter tags |
+| 55 | MiniMax `</mm:think>` reasoning close | Pass | Match for paired `<mm:think>` tags |
+| 56 | `<|START_THINKING|>...<|END_THINKING|>` | Pass | Match |
+| 57 | `<|START_TEXT|>...<|END_TEXT|>` | Pass | Match |
+| 58 | `<|channel|>analysis<|message|>...<|end|>` | Pass | Match |
+| 59 | Content channel followed by final channel | Pass | Match for final channel wrapper |
+| 60 | Mistral `[TOOL_CALLS][{...}]` array wrapper | Pass | Match through JSON array scanning |
+| 61 | Mistral call ID with leading zeroes | Pass | Match: explicit ID text is preserved |
+| 62 | Partial Python call and arguments streamed token by token | Pass | Match |
+| 63 | DeepSeek DSML invoke with typed parameters and `<think>` reasoning, including two parallel invokes in one block | Pass | Match; reference PEG fixture checks both names and input end offset |
+| 64 | `<think>reason</think>` followed by a newline and content | Pass | Match; reference PEG fixture checks consumed whitespace and both output fields |
+| 65 | DSML single and parallel call prefixes streamed character by character | Pass | Match; concatenated local deltas equal the fixture-checked final parse |
+| 66 | LFM2 `<|tool_call_start|>[name(args)]` | Pass | Match; b13726 `python_style_tool_calls` fixture checks status, end, name, and JSON arguments |
+| 67 | LFM2 parallel bracket list with integer and string arguments | Pass | Match; b13726 fixture checks both calls, arguments, status, and end offset |
+| 68 | LFM2 single and parallel calls streamed at every character prefix | Pass | Match; concatenated deltas reproduce fixture-checked names and argument JSON |
+| 69 | LFM2 nested Python booleans/nulls in dict/list arguments | Pass | Match: Python `True`/`False`/`None` tokens are normalized outside quoted strings before parsing nested JSON values |
+| 70 | Kimi K2 section with one `functions.name:index` call and JSON object arguments | Pass | Match: reference `common_chat_peg_builder` fixture checks end offset, call name, ID, and exact raw argument text |
+| 71 | Kimi K2 section with two calls and distinct numeric suffixes | Pass | Match: reference fixture checks both calls, IDs, and raw argument text in order |
+| 72 | Kimi K2 output streamed at every character prefix | Pass | Match: section content is withheld until complete; accumulated content and raw argument deltas equal the reference fixture parse |
+| 73 | Kimi K2 partial unclosed reasoning with `{"arg1": ` arguments (`test-chat.cpp`, partial tool call) | Pass | Match: call ID and raw JSON prefix are returned while reasoning is extracted and marker text is withheld |
+| 74 | Token-ID then literal-character lazy trigger scanner (`test-gbnf-generation.cpp`, “scanning grammar lets other named tokens through”) | Pass | Match: generated `trigger`, `trigger-01`, and `tool-rest` rules are compared with a b13726 GBNF fixture |
+| 75 | Token-only lazy trigger scanner | Pass | Match: generated `trigger` and `tool-rest` rules are compared with a b13726 library experiment fixture |
+| 76 | Token-ID plus two-character lazy trigger start | Pass | Match: generated scanner states and fallback rules are compared with a b13726 library experiment fixture |
+| 77 | Two token-prefixed trigger rules in one lazy grammar | Pass | Match: both rest branches, trie state numbers, and fallback rules are compared with a b13726 library experiment fixture |
+| 78 | Two-token trigger start and token-only fallback | Pass | Match: the token set is serialized with the reference negative-token grammar and compared with a b13726 fixture |
+| 79 | Multi-symbol token prefix falls back to a second trigger prefix | Pass | Match: token sequence failure links and resulting rest branches are compared with b13726 |
+| 80 | Trigger words preserve registered token spelling | Pass | Match: token text resolved through the caller vocabulary remains available on the PEG node |
+| 81 | Malformed JSON array child (`[nullx]`, randomized shape 3) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
+| 82 | Mismatched nested JSON delimiters (`[[-217,-165}]]`, randomized shape 5) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
+| 83 | Malformed JSON object value (`{\"kp0\":x457}`, randomized shape 4) | Pass | Both parsers return `fail`, end 0, and no reachable AST nodes |
+| 84 | Incomplete nested JSON object (`{\"kl2\":{},\"kr1\":{\"kz0\":false},`, randomized shape 2) | Pass | Both parsers return `need-more`, end 30, and 12 reachable nodes, including the empty partial key |
+| 85 | Python quote conversion fixtures (escaped apostrophes, embedded double quotes, backslashes, newlines, mixed quotes) | Pass | A character-by-character port matches all seven outputs from `test-chat-auto-parser.cpp` |
+| 86 | Python quote conversion randomized inputs (16 seeds × 64 cases, eight shapes) | Pass | 1,024 output strings from the reference test helper match byte for byte |
+| 87 | Cohere `Action:` JSON code block (single `tool_name`/`parameters` call, `test-chat.cpp`) | Pass | Content, empty ID, tool name, and argument object match a fixture generated through b13726 `standard_json_tools` |
+| 88 | Every character prefix of a Cohere markdown action block | Pass | Accumulated content, reasoning, and argument deltas equal the final parse |
+| 89 | Mistral `[TOOL_CALLS]` JSON array (reference ID, name, and arguments) | Pass | Fields match a fixture generated with b13726 `standard_json_tools`; every prefix reconstructs the final parse |
+| 90 | GPT-OSS recipient in role and channel headers (`test-chat.cpp`) | Pass | `functions.` is removed from the tool name, and both header forms keep deltas append-only at every prefix |
+| 74 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and
@@ -177,7 +178,7 @@ prefixes. The 1,024-case run matches status, end offset, top-level result count,
 and recursive reachable AST node count. On parse failure the reference arena
 may retain unreachable nodes; the fixture counts nodes reachable through the
 public parse result, which is the data returned by this Lisp API.
-Python-style argument quote normalization is ported as a stateful character
+GigaChat v3 uses its exact message-separator function-call header and supports one declared JSON call. Python-style argument quote normalization is ported as a stateful character
 scan. Its seven source test cases plus 1,024 deterministic randomized inputs
 across eight quote and escape shapes match the b13726 test helper byte for byte.
 The test binary output was generated from the tag b13726 source archive. The
