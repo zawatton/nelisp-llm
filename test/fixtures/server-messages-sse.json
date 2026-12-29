@@ -6,5 +6,7 @@
     "content_block_stop",
     "message_delta",
     "message_stop"
-  ]
+  ],
+  "start_stop_reason": null,
+  "start_stop_sequence": null
 }

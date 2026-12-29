@@ -197,7 +197,9 @@ match the captured sequence in `test/fixtures/server-messages-sse.json`, made
 by `test/generate-server-messages-sse-fixture.py`; generated values and timings
 remain backend-specific. It also omits empty text blocks and carries the
 matched stop sequence into the final message delta, compared with the
-seeded b13726 fixture `server-messages-stop-stream.json`. `/v1/completions` streaming now emits token chunks,
+seeded b13726 fixture `server-messages-stop-stream.json`. Its start event
+stop fields serialize as JSON `null`, captured in `server-messages-sse.json`.
+`/v1/completions` streaming now emits token chunks,
 a final usage/timings chunk, and `[DONE]`; a deterministic test checks that
 sequence. IDs, timestamps, and generation text remain backend-specific.
 Chat SSE includes per-token `logprobs.content` entries when callback

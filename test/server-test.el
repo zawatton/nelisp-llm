@@ -247,7 +247,8 @@
          (reference (json-parse-string (with-temp-buffer
                                          (insert-file-contents fixture-path)
                                          (buffer-string))
-                                       :object-type 'plist :array-type 'list))
+                                       :object-type 'plist :array-type 'list
+                                       :null-object :json-null))
          (nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route
                  "POST" "/v1/messages"
@@ -255,6 +256,10 @@
                    :messages ((:role "user" :content "hello"))) nil))
          (frames (split-string (nth 1 route) "\n\n" t))
          (events (mapcar (lambda (frame) (car (split-string frame "\n"))) frames))
+         (start (json-parse-string
+                 (substring (car frames) (length "event: message_start\ndata: "))
+                 :object-type 'plist :array-type 'list
+                 :null-object :json-null :false-object :json-false))
          (delta (json-parse-string
                  (substring (nth 2 frames) (length "event: content_block_delta\ndata: "))
                  :object-type 'plist :array-type 'list))
@@ -265,6 +270,10 @@
     (should (equal (nth 2 route) "text/event-stream"))
     (should (equal (mapcar (lambda (event) (substring event 7)) events)
                    (plist-get reference :events)))
+    (should (eq (plist-get (plist-get start :message) :stop_reason)
+                (plist-get reference :start_stop_reason)))
+    (should (eq (plist-get (plist-get start :message) :stop_sequence)
+                (plist-get reference :start_stop_sequence)))
     (should (equal (plist-get (plist-get delta :delta) :text) "o"))
     (should (equal (plist-get (plist-get final :delta) :stop_reason) "max_tokens"))))
 

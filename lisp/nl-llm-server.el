@@ -341,9 +341,25 @@ This exercises the save file protocol without pretending to contain KV data."
                 (t (setq loaded nil) (list 200 (list :success t) nil)))))))
     backend))
 
+(defun nl-llm-server--json-encode-normalize (value)
+  "Replace the explicit JSON null marker in VALUE with an encoder null."
+  (cond
+   ((eq value :json-null) nil)
+   ((and (consp value) (keywordp (car value)))
+    (let ((tail value) result)
+      (while tail
+        (push (car tail) result)
+        (push (nl-llm-server--json-encode-normalize (cadr tail)) result)
+        (setq tail (cddr tail)))
+      (nreverse result)))
+   ((consp value) (mapcar #'nl-llm-server--json-encode-normalize value))
+   ((vectorp value)
+    (vconcat (mapcar #'nl-llm-server--json-encode-normalize (append value nil))))
+   (t value)))
+
 (defun nl-llm-server--json (object)
-  "Encode OBJECT as JSON."
-  (json-encode object))
+  "Encode OBJECT as JSON, preserving explicit JSON null markers."
+  (json-encode (nl-llm-server--json-encode-normalize object)))
 
 (defun nl-llm-server--json-dump (value)
   "Serialize normalized JSON VALUE compactly with b13726 object-key order."
