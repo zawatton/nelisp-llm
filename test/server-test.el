@@ -267,6 +267,45 @@
     (should (equal (plist-get (plist-get delta :delta) :text) "o"))
     (should (equal (plist-get (plist-get final :delta) :stop_reason) "max_tokens"))))
 
+(ert-deftest nl-llm-server-reference-anthropic-stop-sequence-sse-fixture ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-messages-stop-stream.json"
+                                         nl-llm-server-test--directory))
+         (reference (json-parse-string (with-temp-buffer
+                                         (insert-file-contents fixture-path)
+                                         (buffer-string))
+                                       :object-type 'plist :array-type 'list))
+         (backend (nl-llm-server-test-backend))
+         (request '(:stream t :max_tokens 10 :stop_sequences ("2")
+                    :extra_params (:seed 42)
+                    :messages ((:role "user" :content "hi"))))
+         (body nil))
+    (setq backend
+          (plist-put backend :generate
+                     (lambda (_prompt _params callback)
+                       (funcall callback 2 "" nil)
+                       (list :stop-reason "stop" :stop-sequence "2"
+                             :prompt-n 1 :predicted-n 1
+                             :prompt-ms 0.0 :predicted-ms 0.0))))
+    (let* ((nl-llm-server-backend backend)
+           (route (nl-llm-server--route "POST" "/v1/messages" request nil))
+           (frames (split-string (nth 1 route) "\n\n" t))
+           (events (mapcar (lambda (frame) (car (split-string frame "\n"))) frames))
+           (delta-frame (cl-find-if (lambda (frame)
+                                      (string-prefix-p "event: message_delta" frame))
+                                    frames))
+           (delta (json-parse-string
+                   (substring delta-frame (length "event: message_delta\ndata: "))
+                   :object-type 'plist :array-type 'list)))
+      (should (= (car route) 200))
+      (should (equal (mapcar (lambda (event) (substring event 7)) events)
+                     (plist-get reference :events)))
+      (should (equal (plist-get delta :delta) (plist-get reference :delta)))
+      (should (equal (plist-get delta :usage) (plist-get reference :usage))))
+    (setq body (plist-put (copy-sequence request) :stream nil))
+    (let* ((nl-llm-server-backend backend)
+           (route (nl-llm-server--route "POST" "/v1/messages" body nil)))
+      (should (equal (plist-get (cadr route) :stop_sequence) "2")))))
+
 (ert-deftest nl-llm-server-chat-sse-token-frames ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

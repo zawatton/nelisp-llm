@@ -1,0 +1,14 @@
+{
+  "events": [
+    "message_start",
+    "message_delta",
+    "message_stop"
+  ],
+  "delta": {
+    "stop_reason": "end_turn",
+    "stop_sequence": "2"
+  },
+  "usage": {
+    "output_tokens": 1
+  }
+}

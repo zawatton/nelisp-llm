@@ -149,7 +149,9 @@ model-backed reference response yet. `/v1/messages` streaming emits the
 Anthropic message, content block, delta, and stop events. Its six event names
 match the captured sequence in `test/fixtures/server-messages-sse.json`, made
 by `test/generate-server-messages-sse-fixture.py`; generated values and timings
-remain backend-specific. `/v1/completions` streaming now emits token chunks,
+remain backend-specific. It also omits empty text blocks and carries the
+matched stop sequence into the final message delta, compared with the
+seeded b13726 fixture `server-messages-stop-stream.json`. `/v1/completions` streaming now emits token chunks,
 a final usage/timings chunk, and `[DONE]`; a deterministic test checks that
 sequence. IDs, timestamps, and generation text remain backend-specific.
 `/v1/responses` streaming emits the created, in-progress, item, content-part,
