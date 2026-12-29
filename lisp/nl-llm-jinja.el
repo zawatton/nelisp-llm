@@ -398,15 +398,19 @@
                   (truncate (string-to-number (match-string 0 value))) default))
              (t default))))
     ("float"
-     (cond ((numberp value) (float value))
-           ((eq value t) 1.0)
-           ((or (null value) (eq value :false)) 0.0)
-           ((stringp value)
-            (if (string-match
-                 "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?"
-                 value)
-                (float (string-to-number (match-string 0 value))) 0.0))
-           (t 0.0)))
+     (let* ((keyword-default (assoc-string "default" arguments))
+            (default (if keyword-default (cdr keyword-default)
+                       (if (consp (car-safe arguments)) 0.0
+                         (or (car arguments) 0.0)))))
+       (cond ((numberp value) (float value))
+             ((eq value t) 1.0)
+             ((or (null value) (eq value :false)) 0.0)
+             ((stringp value)
+              (if (string-match
+                   "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?"
+                   value)
+                  (float (string-to-number (match-string 0 value))) default))
+             (t default))))
     ((or "upper" "lower" "trim" "strip")
      (let ((string (nl-llm-jinja--string value)))
        (pcase name
