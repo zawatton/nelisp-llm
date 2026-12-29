@@ -760,7 +760,7 @@ REPLACEMENTS is an alist of metadata key to string value."
 
 (defun nl-llm-gguf-cli--hf-truthy (value)
   "Return whether JSON VALUE is truthy in Python, as used by b13726."
-  (not (or (null value) (eq value :false)
+  (not (or (null value) (eq value :null) (eq value :false)
            (and (numberp value) (= value 0))
            (and (stringp value) (= (length value) 0))
            (and (hash-table-p value) (= (hash-table-count value) 0))
@@ -781,8 +781,10 @@ REPLACEMENTS is an alist of metadata key to string value."
           (setq pooling-found t
                 pooling-path (gethash "path" module :missing))
           (when (eq pooling-path :missing)
-            (error "gguf-hf: pooling module is missing its path")))))
-    (if (not (null pooling-path))
+            (error "gguf-hf: pooling module is missing its path"))
+          (when (eq pooling-path :null)
+            (setq pooling-path nil)))))
+    (if pooling-path
         (let* ((pooling (nl-llm-gguf-cli--hf-json
                          (expand-file-name "config.json"
                                            (expand-file-name pooling-path directory))))
@@ -797,7 +799,7 @@ REPLACEMENTS is an alist of metadata key to string value."
       (let* ((file (expand-file-name "embedding_config.json" directory))
              (pooling (and (file-exists-p file)
                            (gethash "pooling" (nl-llm-gguf-cli--hf-json file)))))
-        (cond ((null pooling) nil)
+        (cond ((or (null pooling) (eq pooling :null)) nil)
               ((equal pooling "last_token") 3)
               (t (error "gguf-hf: unsupported embedding_config.json pooling %S" pooling)))))))
 
