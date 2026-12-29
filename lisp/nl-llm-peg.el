@@ -499,7 +499,10 @@ Return the rule name."
   "Build a JSON object rule for schema NAME using CHILD and SCHEMA."
   (cl-block nl-llm-peg--grammar-schema-object
    (let* ((properties (plist-get schema :properties))
-         (required (plist-get schema :required))
+         (required-value (plist-get schema :required))
+         (required
+          (when (or (listp required-value) (vectorp required-value))
+            (cl-remove-if-not #'stringp (append required-value nil))))
          (has-additional (plist-member schema :additionalProperties))
          (additional (plist-get schema :additionalProperties))
          (pairs (cl-loop for (key value) on properties by #'cddr

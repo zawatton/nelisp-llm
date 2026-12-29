@@ -189,6 +189,15 @@
                                                                         :format 5))
                  ("schema-array-invalid-format-ignored" . (:items (:type "string")
                                                              :format 5))
+                 ("schema-required-invalid-type-ignored" . (:type "object"
+                                                               :required "name"
+                                                               :properties (:name (:type "string"))))
+                 ("schema-required-nonstring-entry-ignored" . (:type "object"
+                                                                :required (7)
+                                                                :properties (:name (:type "string"))))
+                 ("schema-required-unknown-name-ignored" . (:type "object"
+                                                             :required ("ghost")
+                                                             :properties (:name (:type "string"))))
                  ("ref-invalid-type" . (:$ref 5))
                  ("ref-unsupported-uri" . (:$ref "https://example.com/schema"))
                  ("ref-object-missing" . (:$ref "#/$defs/missing"))
@@ -415,7 +424,7 @@
                            (sort reference-primitives #'string<)
                            (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 102) (= mismatches 0)))))
+    (and (= count 105) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -969,7 +978,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (102 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (105 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))
