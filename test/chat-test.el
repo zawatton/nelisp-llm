@@ -40,7 +40,7 @@
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length"
-                  "if" "for" "tojson" "arithmetic" "compare" "concat"
+                  "if" "for" "defined" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "join" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "replace" "capitalize"
                   "title" "abs" "int" "float" "safe" "min" "max"
@@ -60,6 +60,7 @@
                        ((equal case "upper") '(("value" . "hello")))
                        ((equal case "length") '(("values" . [1 2 3])))
                        ((equal case "if") '(("enabled" . t)))
+                       ((equal case "defined") '(("name" . "x")))
                        ((equal case "compare") '(("role" . "user")))
                        ((equal case "boolean")
                         '(("enabled" . t) ("count" . 2)))

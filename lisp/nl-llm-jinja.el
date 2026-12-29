@@ -82,7 +82,12 @@
             (list 'binary (string-trim operator)
                   (nl-llm-jinja--parse-expression left)
                   (nl-llm-jinja--parse-expression right)))
-        (if (string-prefix-p "not " expression)
+        (if (string-match
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\)\\'"
+             expression)
+            (list 'test (match-string 2 expression)
+                  (nl-llm-jinja--parse-expression (match-string 1 expression)))
+          (if (string-prefix-p "not " expression)
             (list 'not (nl-llm-jinja--parse-expression (substring expression 4)))
           (let* ((parts (split-string expression "[[:space:]]*|[[:space:]]*"))
                  (base (string-trim (car parts)))
@@ -101,7 +106,7 @@
             (if (cdr parts)
                 (list 'filters node (mapcar #'nl-llm-jinja--parse-filter
                                             (cdr parts)))
-              node)))))))
+              node))))))))
 
 (defun nl-llm-jinja--parse-filter (source)
   "Compile a filter SOURCE with optional simple positional arguments."
@@ -558,6 +563,12 @@
     ('literal (cadr expression))
     ('kw (cons (cadr expression)
                (nl-llm-jinja--eval (nth 2 expression) vars)))
+    ('test
+     (let ((value (nl-llm-jinja--eval (nth 2 expression) vars)))
+       (if (if (equal (cadr expression) "defined")
+               (not (eq value nl-llm-jinja--missing))
+             (eq value nl-llm-jinja--missing))
+           t :false)))
     ('filters
      (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
        (dolist (filter (nth 2 expression))
@@ -639,7 +650,7 @@
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'filters 'binary 'not)
+       ((or 'var 'literal 'filters 'binary 'not 'test)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if
         (nl-llm-jinja--render-nodes
