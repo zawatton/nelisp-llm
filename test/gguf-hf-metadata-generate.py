@@ -80,6 +80,18 @@ for variant, rope_type, nested in (("llama-yarn", "yarn", False),
                     "--outfile", str(ROOT / f"{variant}.reference.gguf")], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+norms = ROOT / "llama-norms"
+norms.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (norms / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+norms_config = json.loads((ROOT / "llama" / "config.json").read_text())
+norms_config["layer_norm_eps"] = 0.00005
+(norms / "config.json").write_text(json.dumps(norms_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(norms), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-norms.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -102,4 +114,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated nine reference metadata cases and one BPE reference verdict")
+print("generated ten reference metadata cases and one BPE reference verdict")

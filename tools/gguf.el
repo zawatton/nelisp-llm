@@ -904,10 +904,16 @@ config families with a SentencePiece tokenizer.model."
                  (member family '("llama" "mistral" "qwen2" "qwen3")))
         (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base")
                                                6 rope-theta))))
-    (let ((epsilon (or (gethash "rms_norm_eps" config) (gethash "layer_norm_epsilon" config))))
+    (let ((epsilon (or (gethash "rms_norm_eps" config) (gethash "norm_eps" config))))
       (when (numberp epsilon)
         (setq records (nl-llm-gguf-cli--hf-add records
                                                (concat prefix ".attention.layer_norm_rms_epsilon") 6 epsilon))))
+    (let ((epsilon (or (gethash "layer_norm_eps" config)
+                       (gethash "layer_norm_epsilon" config)
+                       (gethash "norm_epsilon" config))))
+      (when (numberp epsilon)
+        (setq records (nl-llm-gguf-cli--hf-add records
+                                               (concat prefix ".attention.layer_norm_epsilon") 6 epsilon))))
     (when (and head-dim (member family '("llama" "qwen3" "gemma")))
       (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.key_length") 4 head-dim)
             records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.value_length") 4 head-dim)))
