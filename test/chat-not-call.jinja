@@ -1,1 +1,1 @@
-{{ not(enabled) }}|{{ not(text.startswith("x")) }}|{{ not (number > 0) }}
+{{ not(enabled) }}|{{ not(text.startswith("x")) }}|{{ not (number > 0) }}|{{ not(number > 0 and text.startswith("a")) }}
