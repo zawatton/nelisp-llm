@@ -556,6 +556,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "q4_K")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q4-k-reference floats)))
+    (when (string= name "q5_K")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-q5-k-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (with-no-warnings
@@ -1770,6 +1773,110 @@ Decodes implemented scalar and block GGML types to a float vector."
                 (aset result (+ dst 16 (* chunk 32) i)
                       (logior (aref lanes (+ (* chunk 64) i))
                               (ash (aref lanes (+ (* chunk 64) i 32)) 4)))))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-q5-k-reference (floats)
+  "Encode FLOATS as Q5_K blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 256) 176) 0)))
+    (unless (= (% count 256) 0)
+      (error "Q5_K input length must be a multiple of 256"))
+    (dotimes (block (/ count 256))
+      (let ((src (* block 256)) (dst (* block 176))
+            (scales (make-vector 12 0)) (group-scales (make-vector 8 0.0))
+            (mins (make-vector 8 0.0)) (lanes (make-vector 256 0))
+            (max-scale 0.0) (max-min 0.0))
+        (dotimes (group 8)
+          (let ((sum-x2 0.0) (weights (make-vector 32 0.0)))
+            (dotimes (i 32)
+              (let ((x (aref floats (+ src (* group 32) i))))
+                (setq sum-x2
+                      (nl-llm-ggml--round-f32
+                       (+ sum-x2 (nl-llm-ggml--round-f32 (* x x)))))))
+            (let ((average (nl-llm-ggml--round-f32 (sqrt (/ sum-x2 32.0)))))
+              (dotimes (i 32)
+                (aset weights i
+                      (nl-llm-ggml--round-f32
+                       (+ average (abs (aref floats (+ src (* group 32) i))))))))
+            (let* ((solution (nl-llm-ggml--make-qkx2-quants-k-reference
+                              floats (+ src (* group 32)) weights 32 31 -0.5 0.1 15))
+                   (scale (aref solution 0)) (minimum (aref solution 1)))
+              (aset group-scales group scale)
+              (aset mins group minimum)
+              (setq max-scale (max max-scale scale)
+                    max-min (max max-min minimum))
+              (dotimes (i 32)
+                (aset lanes (+ (* group 32) i) (aref (aref solution 2) i)))))
+        (let* ((inv-scale (if (> max-scale 0.0)
+                              (nl-llm-ggml--round-f32 (/ 63.0 max-scale)) 0.0))
+               (inv-min (if (> max-min 0.0)
+                            (nl-llm-ggml--round-f32 (/ 63.0 max-min)) 0.0)))
+          (dotimes (group 8)
+            (let* ((scale-code (if (= inv-scale 0.0) 0
+                                 (max 0 (min 63
+                                             (nl-llm-ggml--nearest-int-f32
+                                              (nl-llm-ggml--round-f32
+                                               (* inv-scale
+                                                  (aref group-scales group))))))))
+                   (min-code (if (= inv-min 0.0) 0
+                               (max 0 (min 63
+                                           (nl-llm-ggml--nearest-int-f32
+                                            (nl-llm-ggml--round-f32
+                                             (* inv-min (aref mins group)))))))))
+              (if (< group 4)
+                  (progn
+                    (aset scales group scale-code)
+                    (aset scales (+ group 4) min-code))
+                (aset scales (+ group 4)
+                      (logior (logand scale-code 15) (ash (logand min-code 15) 4)))
+                (aset scales (- group 4)
+                      (logior (aref scales (- group 4))
+                              (ash (ash scale-code -4) 6)))
+                (aset scales group
+                      (logior (aref scales group) (ash (ash min-code -4) 6))))))
+          (let* ((d (if (= inv-scale 0.0) 0.0
+                      (nl-llm-ggml--round-f32 (/ max-scale 63.0))))
+                 (dm (if (= inv-min 0.0) 0.0
+                       (nl-llm-ggml--round-f32 (/ max-min 63.0))))
+                 (dh (nl-llm-ggml--f32-bits-to-half
+                      (nl-llm-ggml--float-to-f32-bits d)))
+                 (mh (nl-llm-ggml--f32-bits-to-half
+                      (nl-llm-ggml--float-to-f32-bits dm)))
+                 (decoded-d (nl-llm-ggml--ieee-to-float dh 5 10 15))
+                 (decoded-m (nl-llm-ggml--ieee-to-float mh 5 10 15)))
+            (dotimes (group 8)
+              (let* ((sm (nl-llm-ggml--get-scale-min-k4 scales 0 group))
+                     (gd (nl-llm-ggml--round-f32 (* decoded-d (aref sm 0))))
+                     (gm (nl-llm-ggml--round-f32 (* decoded-m (aref sm 1)))))
+                (unless (= gd 0.0)
+                  (dotimes (i 32)
+                    (let* ((v (aref floats (+ src (* group 32) i)))
+                           (q (max 0 (min 31
+                                          (nl-llm-ggml--nearest-int-f32
+                                           (nl-llm-ggml--round-f32
+                                            (/ (nl-llm-ggml--round-f32 (+ v gm))
+                                               gd)))))))
+                      (aset lanes (+ (* group 32) i) q)))))
+            (dotimes (i 12) (aset result (+ dst 4 i) (aref scales i)))
+            (aset result dst (logand dh 255))
+            (aset result (1+ dst) (ash dh -8))
+            (aset result (+ dst 2) (logand mh 255))
+            (aset result (+ dst 3) (ash mh -8))
+            (dotimes (chunk 4)
+              (dotimes (i 32)
+                (let* ((l1 (aref lanes (+ (* chunk 64) i)))
+                       (l2 (aref lanes (+ (* chunk 64) i 32)))
+                       (high-index (+ dst 16 i))
+                       (low1 (if (> l1 15) (- l1 16) l1))
+                       (low2 (if (> l2 15) (- l2 16) l2)))
+                  (when (> l1 15)
+                    (aset result high-index
+                          (logior (aref result high-index) (ash 1 (* 2 chunk)))))
+                  (when (> l2 15)
+                    (aset result high-index
+                          (logior (aref result high-index) (ash 2 (* 2 chunk)))))
+                  (aset result (+ dst 48 (* chunk 32) i)
+                        (logior low1 (ash low2 4))))))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)

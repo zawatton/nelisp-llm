@@ -81,9 +81,13 @@ that adapter.
 - Q4_K matches the reference for the recorded 10 seed and seven-shape checks.
   Its 1,000-block run remains unverified: the seven-block NeLisp run took
   29.90 s, which projects to over an hour for 1,000 blocks at that rate.
-- Encoders for Q5_K and Q6_K, remaining IQ kinds, and every importance matrix
-  path remain open, along with quantize tensor mixes, command-line overrides,
-  and imatrix parsing/merge/statistics.
+- Q5_K encoding is present but fails the shared raw-f32 random differential at
+  `seed=657520`, block 1, byte 20 (`got=6`, `want=4`) on the Gaussian block.
+  The port is not reference-correct yet; header fields match and the first
+  mismatch is in the packed high-bit plane.
+- Encoders for Q6_K, remaining IQ kinds, and every importance matrix path remain
+  open, along with quantize tensor mixes, command-line overrides, and imatrix
+  parsing/merge/statistics.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
