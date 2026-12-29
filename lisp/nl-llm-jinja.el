@@ -2012,7 +2012,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
               (nl-llm-jinja--typed-argument-error
                "St10shared_ptrIN5jinja14value_string_tEE"
                (car positional) "strftime_now"))
-            (format-time-string (car positional))))
+            (let ((formatted (format-time-string (car positional))))
+              (if (or (string-empty-p formatted)
+                      (>= (string-bytes formatted) 100))
+                  (error "strftime_now: failed to format time")
+                formatted))))
          ((or "dict" "namespace")
           (let* ((keywords (cl-remove-if-not
                             (lambda (arg) (and (consp arg)
