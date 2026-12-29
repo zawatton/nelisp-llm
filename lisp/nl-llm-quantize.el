@@ -487,6 +487,9 @@ Decodes implemented scalar and block GGML types to a float vector."
     (when (string= name "q2_0")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q2-0-reference floats)))
+    (when (string= name "q1_0")
+      (cl-return-from nl-llm-ggml-encode
+        (nl-llm-ggml--encode-q1-0-reference floats)))
     (when (member name '("q8_0" "q8_1"))
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-reference type floats nil)))
@@ -847,6 +850,29 @@ Decodes implemented scalar and block GGML types to a float vector."
                    (shift (* (% j 4) 2)))
               (aset result offset
                     (logior (aref result offset) (ash q shift))))))))
+    (encode-coding-string result 'binary)))
+
+(defun nl-llm-ggml--encode-q1-0-reference (floats)
+  "Encode FLOATS as Q1_0 blocks following llama.cpp b13726."
+  (let* ((count (length floats))
+         (result (make-string (* (/ count 128) 18) 0)))
+    (unless (= (% count 128) 0)
+      (error "Q1_0 input length must be a multiple of 128"))
+    (dotimes (block (/ count 128))
+      (let ((src (* block 128)) (dst (* block 18)) (sum 0.0))
+        (dotimes (j 128)
+          (setq sum (nl-llm-ggml--ieee-to-float
+                     (nl-llm-ggml--float-to-f32-bits
+                      (+ sum (abs (aref floats (+ src j))))) 8 23 127)))
+        (let ((half (nl-llm-ggml--f32-bits-to-half
+                     (nl-llm-ggml--float-to-f32-bits (/ sum 128.0)))))
+          (aset result dst (logand half 255))
+          (aset result (1+ dst) (ash half -8))
+          (dotimes (j 128)
+            (when (>= (aref floats (+ src j)) 0.0)
+              (let* ((offset (+ dst 2 (/ j 8)))
+                     (bit (ash 1 (% j 8))))
+                (aset result offset (logior (aref result offset) bit))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml-to-int8-rows (type string rows cols)

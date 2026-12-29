@@ -17,7 +17,7 @@ values = [struct.unpack("<f", struct.pack("<f", rng.uniform(-12, 12)))[0]
           for _ in range(32 * 128)]
 raw = struct.pack("<" + "f" * len(values), *values)
 types = (("q4_0", 2, 18), ("q4_1", 3, 20), ("q5_0", 6, 22),
-         ("q5_1", 7, 24), ("q2_0", 42, 18),
+         ("q5_1", 7, 24), ("q1_0", 41, 18), ("q2_0", 42, 18),
          ("q8_0", 8, 34), ("q8_1", 9, 36))
 with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
     temp = Path(temp)
