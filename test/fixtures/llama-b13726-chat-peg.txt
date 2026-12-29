@@ -32,9 +32,9 @@ comparison
   current_parse
   current_parse                                                                 [PASS]
   [bench] current_parse_benchmark complete
-  [bench] current_parse_benchmark complete (n=100 avg=14us rate=68917/s)        [PASS]
+  [bench] current_parse_benchmark complete (n=100 avg=<timing>)        [PASS]
   [bench] current_parse_benchmark incremental
-  [bench] current_parse_benchmark incremental (n=20 avg=1141us rate=876/s)      [PASS]
+  [bench] current_parse_benchmark incremental (n=20 avg=<timing>)      [PASS]
 comparison                                                                      [PASS]
 prefix tool names
   parse long tool name

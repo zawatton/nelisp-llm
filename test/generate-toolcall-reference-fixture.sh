@@ -13,6 +13,9 @@ oracle=$(mktemp)
 trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle"' EXIT
 "$ref" >"$out"
 grep -q '^failures *: 0$' "$out"
+# The reference test prints wall-clock benchmark numbers; normalize only those
+# fields so regenerated fixtures remain reproducible while retaining all cases.
+sed -E -i 's/avg=[0-9]+us rate=[0-9]+\/s/avg=<timing>/' "$out"
 (cd /tmp/llama-ref/src && /tmp/llama-ref/build/bin/test-chat-auto-parser >"$auto" 2>&1)
 grep -q '^failures *: 0$' "$auto"
 (cd /tmp/llama-ref/src && /tmp/llama-ref/build/bin/test-chat-template >"$template" 2>&1)
