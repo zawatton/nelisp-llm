@@ -2000,12 +2000,21 @@
             (let ((nonparallel-calls
                    (mapcar (lambda (call)
                              (list (plist-get call :name) (plist-get call :arguments)))
-                           (plist-get actual-nonparallel :tool-calls))))
+                           (plist-get actual-nonparallel :tool-calls)))
+                  (expected-nonparallel
+                   (if (and (not (string-empty-p content)) (> (length expected-calls) 1))
+                       nil
+                     expected-calls))
+                  (nonparallel-fails
+                   (and (not (string-empty-p content)) (> (length expected-calls) 1))))
             (setq count (1+ count))
             (unless (and (equal content (plist-get actual :content))
                          (equal reasoning (plist-get actual :reasoning))
                          (equal expected-calls actual-calls)
-                         (equal expected-calls nonparallel-calls)
+                         (equal expected-nonparallel nonparallel-calls)
+                         (or (not nonparallel-fails)
+                             (and (string-empty-p (plist-get actual-nonparallel :content))
+                                  (string-empty-p (plist-get actual-nonparallel :reasoning))))
                          (or (equal "success" (nth 1 fields))
                              (and (equal "fail" (nth 1 fields))
                                   (null calls) (string-empty-p content)
@@ -2014,7 +2023,23 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Functionary v3.2 b13726 random fixture [16 seeds; %d cases]" count)
-       (and (= count 1029) (= mismatches 0))))
+       (and (= count 1030) (= mismatches 0))))
+    (let ((functionary (nl-llm-toolcall-parser
+                        ">>>all >>>${recipient}"
+                        '(:tools ((:name "special_function")) :parallel-tool-calls nil)))
+          (ok nil))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-functionary-nonparallel.tsv")
+        (let* ((fields (split-string (buffer-string) "\t"))
+               (input (decode-coding-string (nl-llm-toolcall-test-unhex (nth 0 fields)) 'utf-8))
+               (actual (nl-llm-toolcall-parse functionary input nil)))
+          (setq ok (and (equal "fail" (nth 1 fields))
+                        (string-empty-p (plist-get actual :content))
+                        (string-empty-p (plist-get actual :reasoning))
+                        (null (plist-get actual :tool-calls))))))
+      (nl-llm-toolcall-test-check
+       "Functionary nonparallel content plus two calls matches b13726 failure"
+       ok))
     (let* ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
                                            '(:tools ((:name "lookup") (:name "search"))
                                              :parallel-tool-calls t)))

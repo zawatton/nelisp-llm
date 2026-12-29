@@ -394,7 +394,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                  (body (match-end 0)))
             (if (string= name "all")
                 (let ((trigger (string-match ">>>" text body)))
-                  (setq at (if trigger (+ trigger 3) (length text))))
+                  (setq at (or trigger (length text))))
               (let* ((object (string-match "[ \t\r\n]*{" text body))
                      (begin (and object (match-end 0)))
                      (json-start (and begin (1- begin)))
@@ -1866,11 +1866,14 @@ markers remain in content until their call can be parsed."
          (specific-name (nl-llm-toolcall--selected-name tool-choice))
          (functionary-invalid
           (and (eq format 'functionary-v3-2)
-               (cl-some (lambda (call)
-                          (not (if specific-name
-                                   (equal specific-name (plist-get call :name))
-                                 (member (plist-get call :name) allowed))))
-                        (car scanned))))
+               (or (cl-some (lambda (call)
+                              (not (if specific-name
+                                       (equal specific-name (plist-get call :name))
+                                     (member (plist-get call :name) allowed))))
+                            (car scanned))
+                   (and (not (nl-llm-toolcall-parser-parallel-tool-calls parser))
+                        (> (length (car scanned)) 1)
+                        (> (car (car (cadr scanned))) 0)))))
          (call-spans
           (let ((pairs (cl-loop for call in (car scanned)
                                 for span in (cadr scanned) collect (cons call span))))

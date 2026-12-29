@@ -46,7 +46,9 @@ int main() {
                                p.tool_args(p.json()));
             tools |= p.rule("tool-" + name, tool);
         }
-        return generation_prompt + p.choice({content, p.one_or_more(tools)}) + p.end();
+        auto mixed = p.literal("all\n") + p.content(p.until(">>>")) + p.literal(">>>") +
+                     p.one_or_more(tools);
+        return generation_prompt + p.choice({mixed, content, p.one_or_more(tools)}) + p.end();
     });
     const std::string prefix = "<|start_header_id|>assistant<|end_header_id|>\n\n>>>";
     std::vector<std::string> inputs = {
@@ -55,6 +57,7 @@ int main() {
         prefix + "special_function\n{\"arg1\": 1}special_function\n{\"arg1\": 2}",
         prefix + "not_declared\n{\"arg1\": 3}",
         prefix + "all\ntext\n{\"arg1\": 4}",
+        prefix + "all\nBefore call >>>lookup\n{\"arg1\": 5}search\n{\"arg1\": 6}",
     };
     const std::array<std::uint32_t, 16> seeds = {
         833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639, 610839776, 3735928559,
