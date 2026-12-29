@@ -66,7 +66,8 @@
 
 (dolist (name '("filter" "escaped" "test" "odd" "lower"
                 "divisibleby" "bad-divisor" "range-zero" "range-count"
-                "range-type" "range-bound" "raise-count" "raise-type"))
+                "range-type" "range-bound" "raise-count" "raise-type"
+                "default-no-arg"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

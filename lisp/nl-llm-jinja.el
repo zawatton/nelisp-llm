@@ -1039,10 +1039,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (let* ((positional (cl-remove-if #'consp arguments))
             (fallback (car positional))
             (keyword-boolean (assoc-string "boolean" arguments))
+            (argument-count (1+ (length arguments)))
             (boolean-arg (if keyword-boolean (cdr keyword-boolean)
                            (cadr positional)))
             (check-bool (and boolean-arg
                              (nl-llm-jinja--truthy-p boolean-arg))))
+       (unless (<= 2 argument-count 3)
+         (signal 'error
+                 (list (format "Function 'default' expected between 2 and 3 arguments, got %d"
+                               argument-count))))
        (if (if check-bool (not (nl-llm-jinja--truthy-p value))
              (or (eq value nl-llm-jinja--missing) (null value)))
            fallback value)))
