@@ -128,13 +128,14 @@ RETRIES is the number of resends. DELAY is the initial exponential delay."
   "Benchmark PROMPTS against an OpenAI-compatible endpoint.
 
 BASE-URL may be a server root, `/v1', or a complete completions endpoint.
-MODEL is sent in each request. API-KEY is optional. OPTIONS may set
-  `:n-predict' (or the compatibility alias `:max-tokens'), `:temperature',
+MODEL is sent in each request. API-KEY defaults to `LLAMA_API_KEY'.
+OPTIONS may set `:n-predict' (or the `:max-tokens' alias), `:temperature',
   `:top-k', `:top-p', `:min-p', `:reasoning-effort', `:session-id', and
   `:session-ids' (one per prompt), `:task-ids' (generate unique session ids),
 and `:timeout'. REQUEST is injectable and
 receives URL, HEADERS, and JSON BODY; the default performs an HTTP POST."
-  (let* ((endpoint (nl-llm-openai--endpoint base-url))
+  (let* ((api-key (or api-key (getenv "LLAMA_API_KEY")))
+         (endpoint (nl-llm-openai--endpoint base-url))
          (n-predict (or (plist-get options :n-predict)
                         (plist-get options :max-tokens) -1))
          (timeout (or (plist-get options :timeout) 120))

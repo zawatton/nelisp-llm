@@ -297,7 +297,8 @@ other 4xx responses. Before each resend it prints the reference URL/reason/
 retry-count/wait line to stderr; on NeLisp it uses the message channel because
 that runtime does not bind `external-debugging-output`. `:retry-writer` can
 capture the line in tests. HTTP status retry reasons and null-reply reasons
-follow the reference.
+follow the reference. When no key is passed, the client uses `LLAMA_API_KEY`,
+matching the reference argparse default; an explicit API key takes precedence.
 The request client accepts per-prompt `:session-ids` and sends each one as
 `x-opencode-session` only to an OpenCode host, matching `ServerConfig.headers`;
 `:task-ids` generates a fresh `<task-id>-<uuid4 hex>` value per prompt, as in
