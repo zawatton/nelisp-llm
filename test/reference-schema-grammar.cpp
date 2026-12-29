@@ -54,6 +54,10 @@ int main() {
         {"type-array", R"({"type":"array"})"},
         {"any-value", R"({})"},
         {"schema-true", R"(true)"},
+        {"schema-false", R"(false)"},
+        {"schema-type-empty-array", R"({"type":[]})"},
+        {"schema-type-invalid-union-item", R"({"type":["string",5]})"},
+        {"schema-type-invalid-scalar", R"({"type":5})"},
         {"allof-nonnumeric", R"({"allOf":[{"type":"string"},{"type":"integer"}]})"},
         {"allof-number-only", R"({"allOf":[{"type":"number","minimum":1},{"type":"number","maximum":5}]})"},
         {"allof-disjoint-enums", R"({"allOf":[{"enum":["x"]},{"enum":["y"]}]})"},
@@ -63,6 +67,8 @@ int main() {
         {"type-union-length", R"({"type":["integer","string"],"minLength":2,"maxLength":4})"},
         {"type-union-object-array", R"({"type":["object","array"],"properties":{"name":{"type":"string"}},"items":{"type":"integer"}})"},
         {"type-union-anyof-precedence", R"({"type":["string","null"],"anyOf":[{"const":"only"}]})"},
+        {"type-invalid-const-precedence", R"({"type":5,"const":"ready"})"},
+        {"anyof-invalid-type-precedence", R"({"type":[5],"anyOf":[{"const":"ready"}]})"},
         {"ref-local-definition", R"({"$defs":{"label":{"const":"ready"}},"$ref":"#/$defs/label"})"},
         {"ref-empty-path-segment", R"({"type":"object","properties":{"target":{"$ref":"#/$defs//label"}},"$defs":{"":{"label":{"const":"ready"}}}})"},
         {"ref-array-index-prefix", R"({"type":"object","properties":{"target":{"$ref":"#/$defs/1tail"}},"$defs":[{"const":0},{"const":1}]})"},
@@ -120,14 +126,20 @@ int main() {
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);
-        auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
-            return p.schema(p.json(), "schema-wrapper", schema);
-        });
-        const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
-            parser.build_grammar(builder);
-        });
+        std::string output;
+        try {
+            auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+                return p.schema(p.json(), "schema-wrapper", schema);
+            });
+            const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+                parser.build_grammar(builder);
+            });
+            output = relevant_rules(grammar);
+        } catch (const std::exception & error) {
+            output = "ERROR:" + std::string(error.what());
+        }
         std::cout << item.first << '\t';
-        hex_text(relevant_rules(grammar));
+        hex_text(output);
         std::cout << '\n';
     }
 }

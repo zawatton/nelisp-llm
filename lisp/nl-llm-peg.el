@@ -1178,15 +1178,25 @@ Return the rule name."
                (and (not (stringp type))
                     (or (listp type) (vectorp type))
                     (append type nil)))
+              (empty-type-array
+               (and (vectorp type) (= (length type) 0)))
+              (invalid-type
+               (and type (not (or (stringp type) (listp type) (vectorp type)))))
               (alternatives
                (or (and (not (plist-member schema :properties))
                         (or (and (plist-member schema :oneOf)
                                  (plist-get schema :oneOf))
                             (plist-get schema :anyOf)))
                    (and type-list
-                        (mapcar (lambda (item)
-                                  (plist-put (copy-sequence schema) :type item))
-                                type-list))))
+                        (let ((index 0))
+                          (dolist (item type-list)
+                            (unless (stringp item)
+                              (error "JSON schema error at #/type/%d: type must be a string or an array of strings"
+                                     index))
+                            (setq index (1+ index)))
+                          (mapcar (lambda (item)
+                                    (plist-put (copy-sequence schema) :type item))
+                                  type-list)))))
               (all-of (plist-get schema :allOf))
               (single-all-of (and (listp all-of) (= (length all-of) 1)))
               (all-of-objects
@@ -1309,7 +1319,8 @@ Return the rule name."
                      (plist-get schema :format))))
               (expression
                (cond
-                (false-schema (error "false schema is not supported"))
+                (false-schema
+                 (error "JSON schema error at #: false schema is not supported"))
                 (ref-present
                  (nl-llm-peg--grammar-schema-ref
                   (car args) root-schema reference))
@@ -1324,6 +1335,8 @@ Return the rule name."
                                   nil root-schema))
                                 branch-names))
                    (mapconcat #'identity branch-names " | ")))
+                (empty-type-array
+                 (error "JSON schema error at #: type must not be empty"))
                 (all-of-objects
                  (nl-llm-peg--grammar-schema-object
                   (car args) name merged-all-of-object root-schema))
@@ -1352,6 +1365,8 @@ Return the rule name."
                               (lambda (value)
                                 (nl-llm-peg--grammar-quote (json-serialize value)))
                               enum " | ") ")"))
+                (invalid-type
+                 (error "JSON schema error at #: type must be a string or an array of strings"))
                 (type-list
                (mapconcat #'nl-llm-peg--grammar-schema-add-primitive
                           type-list " | "))
