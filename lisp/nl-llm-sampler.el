@@ -866,6 +866,8 @@
     (when (>= target 0.0)
       (setq sample-pairs
             (cl-loop for x in pairs for prob in original
+                     if (= (car x) -1.0e+INF) collect x
+                     else
                      for distance = (nl-llm-sampler--f32-round
                                      (* (nl-llm-sampler--f32-round
                                          (abs (nl-llm-sampler--f32-round
