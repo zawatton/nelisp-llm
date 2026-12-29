@@ -24,11 +24,11 @@
                              (substring line (1+ separator))))
                  (parsed nil) (accepted nil) (done nil))
             (condition-case nil
-                (let* ((grammar (nl-llm-grammar-parse grammar-text))
-                       (state (nl-llm-grammar-start grammar)))
+                (let ((grammar (nl-llm-grammar-parse grammar-text)))
                   (setq parsed t)
                   (condition-case nil
-                      (let ((next (nl-llm-grammar-accept state candidate)))
+                      (let* ((state (nl-llm-grammar-start grammar))
+                             (next (nl-llm-grammar-accept state candidate)))
                         (setq accepted t done (nl-llm-grammar-done-p next)))
                     (error nil)))
               (error nil))
