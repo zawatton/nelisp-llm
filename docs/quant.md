@@ -204,8 +204,8 @@ that adapter.
   execution. The legacy imatrix reader and legacy sum normalization are
   implemented. Legacy and modern entry merging plus b13726 vector statistics are
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
-  with tensor sums, activations, counts, stats, datasets, and chunk metadata;
-  probe metadata and full quantizer integration remain open.
+  with tensor sums, activations, counts, stats, datasets, chunk metadata, and
+  probe arrays/scalars. Full quantizer integration remains open.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
