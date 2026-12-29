@@ -41,7 +41,7 @@
                                        default-directory))))))
   (dolist (case '("name" "missing" "path" "index" "upper" "length" "count"
                   "if" "for" "range" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
-                  "boolean" "default" "join" "tojson-ascii"
+                  "boolean" "default" "default-bool" "join" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "float" "float-default" "number-exponents" "safe" "min" "max"
                   "reverse" "first" "last"
