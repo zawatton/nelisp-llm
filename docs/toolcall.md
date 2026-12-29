@@ -213,10 +213,11 @@ built its `mtmd` dependency.
 
 On the provided GNU Emacs 31.1 runtime, 20 parses of 150,000 plain characters
 took 0.089 seconds (about 4.47 ms per parse, 33.5 MB/s). This measures the
-generic non-partial parser path. Inkling scans marker positions linearly and
-uses declared names only for required tool choice; automatic choice does not
-scan the vocabulary. It does not measure family grammar construction or a
-150,000-entry tool-name lookup.
+generic non-partial parser path. A Functionary parser with 150,000 declared
+tool names completed 1,000 calls to the last name in 0.138 seconds (0.138 ms
+per parse), excluding parser construction. The name membership table is built
+once with the parser and reused; parse-time recipient checks are linear in the
+number of calls. This does not measure grammar construction.
 
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files

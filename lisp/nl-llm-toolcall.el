@@ -12,14 +12,27 @@
 (require 'nl-llm-peg)
 
 (cl-defstruct (nl-llm-toolcall-parser (:constructor nl-llm-toolcall--make-parser))
-  template format tools tool-choice parallel-tool-calls reasoning-format thinking-enabled)
+  template format tools tool-choice parallel-tool-calls reasoning-format thinking-enabled
+  tool-names tool-name-set)
+
+(defun nl-llm-toolcall--declared-name (tool)
+  "Return TOOL's declared name from a normalized OpenAI-style tool value."
+  (let ((function (if (listp tool) (plist-get tool :function) nil)))
+    (or (and (listp function) (plist-get function :name))
+        (and (listp tool) (plist-get tool :name)))))
 
 (defun nl-llm-toolcall-parser (template-text plist)
   "Build a tool-call parser for TEMPLATE-TEXT and configuration PLIST.
 PLIST may provide :tools and :format.  Format is inferred from the template
 when omitted.  The returned parser is immutable and safe to reuse."
   (unless (stringp template-text) (signal 'wrong-type-argument (list 'stringp template-text)))
-  (let ((format (or (plist-get plist :format)
+  (let* ((tools (plist-get plist :tools))
+         (tool-names (delq nil (mapcar #'nl-llm-toolcall--declared-name tools)))
+         (tool-name-set
+          (when tool-names
+            (let ((set (make-hash-table :test #'equal)))
+              (dolist (name tool-names set) (puthash name t set)))))
+         (format (or (plist-get plist :format)
                     (cond ((and (string-match-p "<atem:function_calls>" template-text)
                                 (string-match-p "<|eom|>" template-text)) 'muse)
                           ((and (string-match-p "<|START_TEXT|>" template-text)
@@ -81,7 +94,8 @@ when omitted.  The returned parser is immutable and safe to reuse."
                            ((string-match-p "function\\|tool_calls" template-text) 'json)
                            (t 'generic)))))
     (nl-llm-toolcall--make-parser :template template-text :format format
-                                  :tools (plist-get plist :tools)
+                                  :tools tools :tool-names tool-names
+                                  :tool-name-set tool-name-set
                                   :tool-choice (plist-get plist :tool-choice)
                                   :parallel-tool-calls
                                   (if (plist-member plist :parallel-tool-calls)
@@ -89,12 +103,6 @@ when omitted.  The returned parser is immutable and safe to reuse."
                                   :reasoning-format (plist-get plist :reasoning-format)
                                   :thinking-enabled (if (plist-member plist :thinking-enabled)
                                                         (plist-get plist :thinking-enabled) t))))
-
-(defun nl-llm-toolcall--declared-name (tool)
-  "Return TOOL's declared name from a normalized OpenAI-style tool value."
-  (let ((function (if (listp tool) (plist-get tool :function) nil)))
-    (or (and (listp function) (plist-get function :name))
-        (and (listp tool) (plist-get tool :name)))))
 
 (defun nl-llm-toolcall--selected-name (choice)
   "Return a specific tool name encoded by CHOICE, if any."
@@ -1861,15 +1869,15 @@ markers remain in content until their call can be parsed."
          (tool-choice (nl-llm-toolcall-parser-tool-choice parser))
          (allowed (unless (and (eq format 'inkling)
                               (not (eq (nl-llm-toolcall-parser-tool-choice parser) 'required)))
-                    (delq nil (mapcar #'nl-llm-toolcall--declared-name
-                                      (nl-llm-toolcall-parser-tools parser)))))
+                    (nl-llm-toolcall-parser-tool-names parser)))
+         (allowed-set (nl-llm-toolcall-parser-tool-name-set parser))
          (specific-name (nl-llm-toolcall--selected-name tool-choice))
          (functionary-invalid
           (and (eq format 'functionary-v3-2)
                (or (cl-some (lambda (call)
                               (not (if specific-name
                                        (equal specific-name (plist-get call :name))
-                                     (member (plist-get call :name) allowed))))
+                                     (gethash (plist-get call :name) allowed-set))))
                             (car scanned))
                    (and (not (nl-llm-toolcall-parser-parallel-tool-calls parser))
                         (> (length (car scanned)) 1)
@@ -1885,7 +1893,7 @@ markers remain in content until their call can be parsed."
                                                 (plist-get (car pair) :name))) pairs))
                         (allowed
                          (cl-remove-if-not
-                          (lambda (pair) (member (plist-get (car pair) :name) allowed)) pairs))
+                          (lambda (pair) (gethash (plist-get (car pair) :name) allowed-set)) pairs))
                         (t pairs)))
             (unless (or (nl-llm-toolcall-parser-parallel-tool-calls parser)
                         (and (eq format 'functionary-v3-2)
