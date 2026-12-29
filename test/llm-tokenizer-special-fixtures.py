@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Generate BOS/SEP reference cases using llama.cpp b13726 llama-tokenize."""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def main():
+    binary, bert, spm, output = map(Path, sys.argv[1:5])
+    cases = [("bert-empty", bert, "", False),
+             ("bert-hello", bert, "hello", False),
+             ("bert-no-bos", bert, "hello", True),
+             ("spm-empty", spm, "", False),
+             ("spm-hello", spm, "hello", False)]
+    records = []
+    for name, model, text, no_bos in cases:
+        args = [str(binary), "-m", str(model), "--stdin", "--ids"]
+        if no_bos:
+            args.append("--no-bos")
+        run = subprocess.run(args, input=text.encode(), stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, check=True)
+        vectors = re.findall(r"\[(.*?)\]", run.stdout.decode(), re.S)
+        ids = [int(x) for x in vectors[-1].split(",") if x.strip()]
+        cps = " ".join("#x%x" % ord(c) for c in text)
+        records.append("(%s %s (%s) (%s))" % (json.dumps(name), "nil" if no_bos else "t", cps,
+                       " ".join(map(str, ids))))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("; generated from llama-tokenize b13726\n(%s)\n" %
+                      "\n ".join(records), encoding="utf-8")
+    print("special cases=%d fixture_bytes=%d" % (len(cases), output.stat().st_size))
+
+
+if __name__ == "__main__":
+    main()

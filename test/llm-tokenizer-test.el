@@ -2,6 +2,9 @@
 
 (require 'nl-llm-vocab)
 
+(defvar llm-tok-spm-bad 0)
+(defvar llm-tok-main-bad 0)
+
 (defun llm-tok--u (raw at n)
   "Read unsigned little-endian integer of N bytes from RAW at AT."
   (let ((v 0) (i 0))
@@ -121,7 +124,7 @@
          (tokens (nl-llm-vocab-encode v sample nil nil))
          (elapsed (- (float-time) started)))
     (princ (format "100KB encode: %.3fs, %d tokens\n" elapsed (length tokens))))
-  (when (> bad 0) (kill-emacs 1)))
+  (setq llm-tok-main-bad bad))
 
 (let* ((v (nl-llm-vocab-from-gguf-metadata
            (llm-tok--gguf-metadata
@@ -137,6 +140,32 @@
           (princ (format "SPM FAIL %s expected=%S actual=%S\n"
                          (car case) expected actual))))))
   (princ (format "SPM cases=%d differences=%d\n" (length cases) bad))
-  (when (> bad 0) (kill-emacs 1)))
+  (setq llm-tok-spm-bad bad))
+
+(let* ((bert (nl-llm-vocab-from-gguf-metadata
+              (llm-tok--gguf-metadata
+               "/tmp/llama-ref/src/models/ggml-vocab-bert-bge.gguf")))
+       (spm (nl-llm-vocab-from-gguf-metadata
+             (llm-tok--gguf-metadata
+              "/tmp/llama-ref/src/models/ggml-vocab-llama-spm.gguf")))
+       (cases (llm-tok--fixture "test/fixtures/llm-tokenizer-special.eld"))
+       (bad 0))
+  (dolist (case cases)
+    (let* ((name (car case)) (add (nth 1 case))
+           (text (apply #'string (nth 2 case)))
+           (expected (vconcat (nth 3 case)))
+           (v (if (string-prefix-p "bert-" name) bert spm))
+           (actual (nl-llm-vocab-encode v text add t)))
+      (unless (equal expected actual)
+        (setq bad (1+ bad))
+        (princ (format "SPECIAL FAIL %s expected=%S actual=%S\n"
+                       name expected actual)))))
+  (unless (and (gethash 2 (nl-llm-vocab-eog spm))
+               (eq t (gethash 2 (nl-llm-vocab-eog spm))))
+    (setq bad (1+ bad))
+    (princ "SPECIAL FAIL SPM EOG default id 2\n"))
+  (princ (format "special cases=%d differences=%d\n" (length cases) bad))
+  (when (or (> bad 0) (> llm-tok-spm-bad 0) (> llm-tok-main-bad 0))
+    (kill-emacs 1)))
 
 ;;; llm-tokenizer-test.el ends here

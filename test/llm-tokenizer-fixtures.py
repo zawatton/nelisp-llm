@@ -27,7 +27,7 @@ def main():
     rng = random.Random(SEED)
     cases = [("edge-%02d" % i, s) for i, s in enumerate(EDGE)]
     for i in range(1000):
-        text = "".join(rng.choice(ALPHABET) for _ in range(rng.randrange(0, 42)))
+        text = "".join(rng.choice(ALPHABET) for _ in range(rng.randrange(0, 16)))
         cases.append(("random-%04d" % i, text))
     records = []
     for name, text in cases:

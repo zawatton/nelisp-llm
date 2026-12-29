@@ -31,24 +31,22 @@ seeded random Unicode inputs, plus 46 BERT WordPiece inputs from the b13726
 vocab test data.  The random seed is `86059539583824`; fixtures are generated
 by `llama-tokenize` and exact ID vectors are compared.  It does not yet
 reproduce all b13726 behavior.  In particular, the full ordered BPE
-pre-tokenizer regex families and their exceptions, SPM score-queue
-segmentation, full WPM normalization compatibility, UGM precompiled
-normalization and Viterbi scoring, PLaMo2/3 suffix-score algorithm, and all
-`tokenizer.ggml.*` special-token defaults are not implemented.  RWKV longest
+pre-tokenizer regex families and their exceptions, full WPM normalization
+compatibility, UGM precompiled normalization and Viterbi scoring, PLaMo2/3
+suffix-score algorithm, and all
+`tokenizer.ggml.*` special-token defaults outside the tested llama and BERT
+defaults are not implemented.  RWKV longest
 byte matching and escaped byte spellings are implemented from b13726 source,
 but no RWKV vocabulary fixture is available here to establish parity.  A
 mismatch is a failure; tests do not relax their comparisons.
 
 The SPM score-queue path is implemented and is exercised against 1,063 inputs
-from `llama-tokenize` using `ggml-vocab-llama-spm.gguf`.  It currently has 530
-differences.  Named edge failures include `edge-04` (single space), `edge-05`
-(double space), `edge-07` (newline), `edge-08` (CRLF), `edge-11` (punctuation),
-`edge-14` (contraction), `edge-32`, `edge-35`, and `edge-58` through `edge-60`
-(Unicode and whitespace).  The test reports the first ten mismatches; all
-random cases are still compared exactly.
+from `llama-tokenize` using `ggml-vocab-llama-spm.gguf`; all ID vectors match.
+Five reference-generated special-token cases also verify default BOS and SEP
+handling and the SPM EOG default.
 
 On this cloud environment, encoding 100 KB of repeated ASCII text with the
-GPT-2 vocabulary took 0.939 seconds in GNU Emacs 31.1 and 2.049 seconds in
+GPT-2 vocabulary took 0.851 seconds in GNU Emacs 31.1 and 2.113 seconds in
 NeLisp.  These are single-run measurements, not a benchmark distribution.
 All-model `.inp`/`.out` parity has not been established.  Do not treat this
 implementation as feature-complete for the llama.cpp goal.
@@ -60,7 +58,8 @@ implementation as feature-complete for the llama.cpp goal.
 the b13726 `llama-tokenize` executable; the GPT-2 generator prints the random
 seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
-setup.
+setup.  All checked-in tokenizer fixtures total 216,108 bytes, below the
+300 KB task limit.
 
 ## NeLisp notes
 
