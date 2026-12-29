@@ -2275,7 +2275,7 @@ IMATRIX supplies per-value weights to supported weighted quantizers."
         (nl-llm-ggml--encode-iq2-s-reference floats imatrix)))
     (when (string= name "iq1_m")
       (cl-return-from nl-llm-ggml-encode
-        (nl-llm-ggml--encode-iq1-m-zero-reference floats)))
+        (nl-llm-ggml--encode-iq1-m-reference floats imatrix)))
     (when (string= name "iq4_xs")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-iq4-xs-reference floats imatrix)))
@@ -6000,14 +6000,185 @@ row with zero lanes to a multiple of four; :scales is little-endian f32."
                   (aset result offset (logior (aref result offset) (ash l 4))))))))))
     (encode-coding-string result 'binary)))
 
-(defun nl-llm-ggml--encode-iq1-m-zero-reference (floats)
-  "Encode all-zero IQ1_M blocks, the exact zero-row b13726 case."
-  (let ((count (length floats)))
+(defun nl-llm-ggml--iq1-m-fit-group (x weight grid map cache x-plus x-minus)
+  "Return the b13726 IQ1_M fit for one 16-value group."
+  (let ((ordered (vconcat (cl-stable-sort
+                           (let (pairs)
+                             (dotimes (i 16) (push (cons (aref x i) i) pairs))
+                             (nreverse pairs))
+                           (lambda (a b) (< (car a) (car b))))))
+        (best-score -3.402823466e38) (best-scale 0.0)
+        (best-k 0) (best-levels (make-vector 16 1))
+        (maximum 0.0))
+    (dotimes (i 16) (setq maximum (max maximum (abs (aref x i)))))
+    (if (< maximum 1.0e-7)
+        [0.0 0 0 0]
+      (dotimes (i1 17)
+        (let ((i2 i1))
+          (while (<= i2 16)
+            (dotimes (k 4)
+              (let* ((levels (make-vector 16 0))
+                     (xg0 (if (< k 2) x-plus x-minus))
+                     (xg1 (if (= (% k 2) 0) x-plus x-minus))
+                     (sumqx 0.0) (sumq2 0.0))
+                (dotimes (pos 16)
+                  (let* ((idx (cdr (aref ordered pos)))
+                         (level (if (< pos i1) 0 (if (< pos i2) 1 2)))
+                         (xg (if (< idx 8) xg0 xg1))
+                         (q (aref xg level))
+                         (wxq (nl-llm-ggml--round-f32 (* (aref weight idx) q))))
+                    (aset levels idx level)
+                    (setq sumqx (nl-llm-ggml--round-f32
+                                 (+ sumqx (nl-llm-ggml--round-f32
+                                           (* wxq (aref x idx)))))
+                          sumq2 (nl-llm-ggml--round-f32
+                                 (+ sumq2 (nl-llm-ggml--round-f32 (* wxq q)))))))
+                (when (and (> sumq2 0.0)
+                           (> (nl-llm-ggml--round-f32 (* sumqx sumqx))
+                              (nl-llm-ggml--round-f32 (* best-score sumq2))))
+                  (setq best-scale (nl-llm-ggml--round-f32 (/ sumqx sumq2))
+                        best-score (nl-llm-ggml--round-f32 (* best-scale sumqx))
+                        best-k k best-levels levels)))
+            (setq i2 (1+ i2))))))
+      (when (< best-scale 0.0)
+        (setq best-scale (- best-scale) best-k (aref [3 2 1 0] best-k))
+        (dotimes (i 16) (aset best-levels i (- 2 (aref best-levels i)))))
+      (let ((indexes (make-vector 2 0)) (all-on-grid t))
+        (dotimes (sub 2)
+          (let ((code 0))
+            (dotimes (j 8)
+              (setq code (logior code (ash (aref best-levels (+ (* sub 8) j)) (* 2 j)))))
+            (let ((index (aref map code)))
+              (when (< index 0)
+                (setq all-on-grid nil)
+                (let ((neighbors (aref cache code)))
+                  (unless neighbors
+                    (setq neighbors (nl-llm-ggml--iq1-s-neighbours code grid))
+                    (aset cache code neighbors))
+                  (setq index
+                        (nl-llm-ggml--iq1-s-best-neighbour
+                         neighbors grid (cl-subseq x (* sub 8) (+ (* sub 8) 8))
+                         (cl-subseq weight (* sub 8) (+ (* sub 8) 8)) best-scale
+                         (if (if (= sub 0) (< best-k 2) (= (% best-k 2) 0))
+                             x-plus x-minus)))))
+              (aset indexes sub index))))
+        (when (not all-on-grid)
+          (let ((sumqx 0.0) (sumq2 0.0))
+            (dotimes (sub 2)
+              (let ((xg (if (if (= sub 0) (< best-k 2) (= (% best-k 2) 0))
+                            x-plus x-minus))
+                    (index (aref indexes sub)))
+                (dotimes (j 8)
+                  (let* ((i (+ (* sub 8) j))
+                         (q (aref xg (/ (- (aref grid (+ (* index 8) j)) 1) 2)))
+                         (wq (nl-llm-ggml--round-f32 (* (aref weight i) q))))
+                    (setq sumqx (nl-llm-ggml--round-f32
+                                 (+ sumqx (nl-llm-ggml--round-f32 (* wq (aref x i)))))
+                          sumq2 (nl-llm-ggml--round-f32
+                                 (+ sumq2 (nl-llm-ggml--round-f32 (* wq q))))))))
+            (when (and (> sumqx 0.0) (> sumq2 0.0))
+              (setq best-scale (nl-llm-ggml--round-f32 (/ sumqx sumq2)))))))
+        (vector best-scale best-k (aref indexes 0) (aref indexes 1))))))
+
+(defun nl-llm-ggml--encode-iq1-m-reference (floats imatrix)
+  "Encode IQ1_M FLOATS using the b13726 16-value group search."
+  (let* ((count (length floats)) (result (make-string (* (/ count 256) 56) 0))
+         (grid nl-llm-ggml--iq1-s-code-grid) (map (make-vector 43692 -1))
+         (cache (make-vector 43692 nil)) (x-plus [-0.875 0.125 1.125])
+         (x-minus [-1.125 -0.125 0.875]) (masks [0 128 8 136]))
     (unless (= (% count 256) 0)
       (error "IQ1_M requires rows that are multiples of 256 values"))
-    (unless (cl-every (lambda (value) (< (abs value) 1.0e-15)) floats)
-      (error "IQ1_M nonzero encoding is not implemented yet"))
-    (make-string (* (/ count 256) 56) 0)))
+    (when (and imatrix (/= (length imatrix) count))
+      (error "IQ1_M imatrix must match the float count"))
+    (dotimes (i 2048) (aset map (nl-llm-ggml--iq1-s-grid-code grid (* i 8)) i))
+    (dotimes (block (/ count 256))
+      (let* ((src (* block 256)) (dst (* block 56)) (sumx2 0.0)
+             (sigma2 0.0) (weights (make-vector 256 0.0))
+             (scales (make-vector 16 0.0)) (shifts (make-vector 16 0))
+             (indexes (make-vector 32 0)) (max-scale 0.0))
+        (dotimes (i 256)
+          (let ((value (aref floats (+ src i))))
+            (setq sumx2 (nl-llm-ggml--round-f32
+                         (+ sumx2 (nl-llm-ggml--round-f32 (* value value)))))))
+        (setq sigma2 (nl-llm-ggml--round-f32
+                      (/ (nl-llm-ggml--round-f32 (* 2.0 sumx2)) 256.0)))
+        (dotimes (group 16)
+          (let ((x (make-vector 16 0.0)) (w (make-vector 16 0.0)))
+            (dotimes (i 16)
+              (let* ((at (+ src (* group 16) i)) (value (aref floats at))
+                     (weight (if imatrix
+                                 (nl-llm-ggml--round-f32
+                                  (* (aref imatrix at)
+                                     (nl-llm-ggml--round-f32
+                                      (sqrt (nl-llm-ggml--round-f32
+                                             (+ sigma2
+                                                (nl-llm-ggml--round-f32
+                                                 (* value value))))))))
+                               (nl-llm-ggml--round-f32 (* value value)))))
+                (aset x i value) (aset w i weight)
+                (aset weights (+ (* group 16) i) weight)))
+            (let ((fit (nl-llm-ggml--iq1-m-fit-group x w grid map cache x-plus x-minus)))
+              (aset scales group (aref fit 0)) (aset shifts group (aref fit 1))
+              (aset indexes (* group 2) (aref fit 2))
+              (aset indexes (1+ (* group 2)) (aref fit 3))
+              (setq max-scale (max max-scale (aref fit 0))))))
+        (when (> max-scale 0.0)
+          (let* ((d (nl-llm-ggml--round-f32 (/ max-scale 15.0)))
+                 (id (nl-llm-ggml--round-f32 (/ 1.0 d)))
+                 (levels (make-vector 16 0)) (sumqx 0.0) (sumq2 0.0))
+            (dotimes (group 16)
+              (let ((level (max 0 (min 7
+                                      (nl-llm-ggml--nearest-int-f32
+                                       (nl-llm-ggml--round-f32
+                                        (* 0.5
+                                           (nl-llm-ggml--round-f32
+                                            (- (nl-llm-ggml--round-f32
+                                                (* id (aref scales group))) 1.0)))))))))
+                (aset levels group level)
+                (dotimes (sub 2)
+                  (let* ((index (aref indexes (+ (* group 2) sub)))
+                         (xg (if (if (= sub 0) (< (aref shifts group) 2)
+                                   (= (% (aref shifts group) 2) 0)) x-plus x-minus))
+                         (factor (1+ (* 2 level))))
+                    (dotimes (j 8)
+                      (let* ((i (+ (* group 16) (* sub 8) j))
+                             (q (nl-llm-ggml--round-f32
+                                 (* (aref xg (/ (- (aref grid (+ (* index 8) j)) 1) 2))
+                                    factor)))
+                             (wq (nl-llm-ggml--round-f32 (* (aref weights i) q))))
+                        (setq sumqx (nl-llm-ggml--round-f32
+                                     (+ sumqx (nl-llm-ggml--round-f32
+                                               (* wq (aref floats (+ src i))))))
+                              sumq2 (nl-llm-ggml--round-f32
+                                     (+ sumq2 (nl-llm-ggml--round-f32 (* wq q))))))))))
+            (when (> sumq2 0.0)
+              (setq d (nl-llm-ggml--round-f32 (/ sumqx sumq2))))
+            (let* ((half (nl-llm-ggml--f32-bits-to-half
+                          (nl-llm-ggml--float-to-f32-bits
+                           (nl-llm-ggml--round-f32 (* d 1.1125)))))
+                   (scale-offset (+ dst 48)))
+              (dotimes (group 16)
+                (let* ((i0 (aref indexes (* group 2))) (i1 (aref indexes (1+ (* group 2))))
+                       (qh (+ dst 32 group)) (word (+ scale-offset (* 2 (/ group 4))))
+                       (shift (* 3 (% group 4))) (value (nl-llm-ggml--read-u16le result word))
+                       (value (logior value (ash (aref levels group) shift))))
+                  (aset result (+ dst (* group 2)) (logand i0 255))
+                  (aset result (+ dst (* group 2) 1) (logand i1 255))
+                  (aset result qh
+                        (logior (aref result qh) (logand (ash i0 -8) 15)
+                                (ash (logand (ash i1 -8) 15) 4)
+                                (aref masks (max 0 (min 3 (aref shifts group))))))
+                  (aset result word (logand value 255))
+                  (aset result (1+ word) (logand (ash value -8) 255))))
+              (aset result (+ scale-offset 1)
+                    (logior (aref result (+ scale-offset 1)) (ash (logand half 15) 4)))
+              (aset result (+ scale-offset 3)
+                    (logior (aref result (+ scale-offset 3)) (logand half 240)))
+              (aset result (+ scale-offset 5)
+                    (logior (aref result (+ scale-offset 5)) (ash (logand half 3840) -4)))
+              (aset result (+ scale-offset 7)
+                    (logior (aref result (+ scale-offset 7)) (ash (logand half 61440) -8)))))))))
+    (encode-coding-string result 'binary)))
 
 (provide 'nl-llm-quantize)
 

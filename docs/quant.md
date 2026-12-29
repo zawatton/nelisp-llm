@@ -162,13 +162,12 @@ that adapter.
   block 0 byte 0 is `got=36`, `want=248`, and the remaining block bytes also
   differ, confirming this is a fitting/search mismatch rather than a write
   confined to one packed field.
-- IQ1_M has its first exact case: an all-zero 256-value row produces the same
-  56 bytes as b13726, both without weights and with an all-one importance
-  vector. `test/quant-iq1-m-zero-reference.py` checks both modes on Emacs and
-  NeLisp from shared raw f32 input. Nonzero IQ1_M remains open: the broad
-  raw-f32 test `test/quant-iq1-m-reference.py` names the first missing case as
-  seed 11, one 256-value Gaussian row, plain mode. The current Lisp entry
-  reports `IQ1_M nonzero encoding is not implemented yet` for that input.
+- IQ1_M now has a Lisp port of its 16-value split search and packed block
+  layout. The zero-row case still passes in plain and weighted modes on both
+  runtimes via `test/quant-iq1-m-zero-reference.py`. Nonzero parity remains
+  open: `test/quant-iq1-m-reference.py` compares shared raw f32 rows and
+  currently fails on seed 11, one 256-value Gaussian row, plain mode, byte 0
+  (`got=19`, `want=29`); it prints both complete blocks for diagnosis.
 
 - All currently enumerated IQ block decoders pass the fixture, 1,000-case random,
   and 290-case edge suites on both runtimes.

@@ -22,7 +22,8 @@ with tempfile.TemporaryDirectory(prefix="nl-iq1-m-reference-") as directory:
         str(root / "test/quant-reference.c"), "-L", str(lib), "-lggml-base",
         f"-Wl,-rpath,{lib}", "-o", str(helper),
     ], check=True)
-    forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)"]
+    forms = [";;; -*- lexical-binding: t; -*-", "(setq debug-on-error t)",
+             "(require 'nl-llm-quantize)"]
     cases = 0
     for seed in seeds:
         rng = random.Random(seed)
@@ -66,8 +67,10 @@ with tempfile.TemporaryDirectory(prefix="nl-iq1-m-reference-") as directory:
                 f"(actual (nl-llm-ggml-encode 'iq1_m (nl-llm-ggml-decode 'f32 raw {count}) {wexpr})) "
                 f"(i 0)) (while (and (< i (length expected)) (= (aref actual i) (aref expected i))) "
                 f"(setq i (1+ i))) (unless (= i (length expected)) "
-                f"(error \"IQ1_M {mode} seed={seed} byte=%d got=%d want=%d\" "
-                f"i (aref actual i) (aref expected i))))")
+                f"(error \"IQ1_M {mode} seed={seed} byte=%d got=%d want=%d actual=%S expected=%S\" "
+                f"i (aref actual i) (aref expected i) "
+                f"(string-to-list (substring actual 0 56)) "
+                f"(string-to-list (substring expected 0 56)))))")
     forms.append(f'(princ "IQ1_M PASS cases={cases * 2} seeds={len(seeds)} shapes={len(shapes)}\\n")')
     script = temp / "iq1-m.el"
     script.write_text("\n".join(forms) + "\n")
