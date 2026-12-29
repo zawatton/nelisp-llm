@@ -30,6 +30,8 @@ that adapter.
 - Q4_K and Q5_K super-block decoding.
 - Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
   Emacs and NeLisp by `test/quant-random-reference.py`.
+- Encoder comparisons use one generated raw little-endian f32 input file shared
+  by the C reference and both Lisp runtimes; mismatches report block and byte.
 - 220 hand-selected edge comparisons generated from the GGML layouts and
   compared byte-for-byte by `test/quant-edge-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large

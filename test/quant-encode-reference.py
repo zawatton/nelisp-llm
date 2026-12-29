@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Compare Q8_0 and Q8_1 encoding with llama.cpp b13726."""
-import base64
+"""Reference compare encoders with a shared raw little-endian f32 file."""
 import os
+import json
 from pathlib import Path
 import random
 import struct
@@ -16,29 +16,37 @@ rng = random.Random(SEED)
 values = [struct.unpack("<f", struct.pack("<f", rng.uniform(-12, 12)))[0]
           for _ in range(32 * 128)]
 raw = struct.pack("<" + "f" * len(values), *values)
-with tempfile.TemporaryDirectory(prefix="nl-q8-encode-") as temp:
-    helper = Path(temp) / "quant-reference"
+types = (("q4_0", 2, 18), ("q8_0", 8, 34), ("q8_1", 9, 36))
+with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
+    temp = Path(temp)
+    input_path = temp / "input-f32le.bin"
+    input_path.write_bytes(raw)
+    helper = temp / "quant-reference"
     subprocess.run([os.environ.get("CC", "cc"), "-O2", "-I",
                     str(LLAMA / "src/ggml/include"),
                     str(ROOT / "test/quant-reference.c"), "-L", str(LIB),
                     "-lggml-base", f"-Wl,-rpath,{LIB}", "-o", str(helper)], check=True)
-    forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)",
-             "(require 'base64)",
-             f"(let ((values (nl-llm-ggml-decode 'f32 (base64-decode-string \"{base64.b64encode(raw).decode()}\") 4096)))"]
-    for name, type_id in (("q4_0", 2), ("q8_0", 8), ("q8_1", 9)):
-        expected = subprocess.run([str(helper), "--encode", str(type_id), "4096"],
-                                  input=raw, stdout=subprocess.PIPE, check=True).stdout
-        encoded = base64.b64encode(expected).decode()
+    forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)"]
+    for name, type_id, block_bytes in types:
+        expected_path = temp / f"{name}.reference.bin"
+        with input_path.open("rb") as source, expected_path.open("wb") as expected:
+            subprocess.run([str(helper), "--encode", str(type_id), str(len(values))],
+                           stdin=source, stdout=expected, check=True)
         forms.append(
-            f"(let* ((expected (base64-decode-string \"{encoded}\")) "
+            f"(let* ((raw (with-temp-buffer (set-buffer-multibyte nil) "
+            f"(insert-file-contents-literally {json.dumps(str(input_path))}) (buffer-string))) "
+            f"(values (nl-llm-ggml-decode 'f32 raw {len(values)})) "
+            f"(expected (with-temp-buffer (set-buffer-multibyte nil) "
+            f"(insert-file-contents-literally {json.dumps(str(expected_path))}) (buffer-string))) "
             f"(actual (nl-llm-ggml-encode '{name} values)) (i 0)) "
             "(while (and (< i (length expected)) (= (aref actual i) (aref expected i))) "
             "(setq i (1+ i))) "
-            f"(unless (= i (length expected)) (princ (format \"seed={SEED} {name} byte=%d got=%d want=%d\\n\" i (aref actual i) (aref expected i))) (kill-emacs 1)))"
+            f"(unless (= i (length expected)) (princ (format \"seed={SEED} {name} block=%d byte=%d got=%d want=%d\\n\" "
+            f"(/ i {block_bytes}) (% i {block_bytes}) (aref actual i) (aref expected i))) "
+            "(kill-emacs 1)) "
+            f"(princ \"{name} ENCODE PASS seed={SEED} values={len(values)}\\n\"))"
         )
-        forms.append(f'(princ "{name} ENCODE PASS seed={SEED} values=4096\\n")')
-    forms.append(")")
-    script = Path(temp) / "encode.el"
+    script = temp / "encode.el"
     script.write_text("\n".join(forms) + "\n")
     for runtime in ([os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp")],
                     [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
