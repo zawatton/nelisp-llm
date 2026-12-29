@@ -400,6 +400,22 @@ items are its arguments. FILE-TYPE is the enum name such as `MOSTLY_F16'."
       (emit 'add_file_type file-type))
     (nreverse operations))))
 
+(defun nl-llm-convert-afmoe-gguf-operations (hparams)
+  "Return the extra writer calls from b13726 AfmoeModel.set_gguf_parameters.
+HParams is the model configuration hash table.  The inherited Llama calls are
+intentionally not included."
+  (let ((operations nil))
+    (dolist (entry '(("num_shared_experts" . add_expert_shared_count)
+                     ("moe_intermediate_size" . add_expert_feed_forward_length)
+                     ("num_dense_layers" . add_leading_dense_block_count)
+                     ("route_norm" . add_expert_weights_norm)
+                     ("route_scale" . add_expert_weights_scale)
+                     ("sliding_window" . add_sliding_window)))
+      (let ((value (gethash (car entry) hparams :missing)))
+        (unless (or (eq value :missing) (eq value :null))
+          (push (list (cdr entry) value) operations))))
+    (nreverse operations)))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 
