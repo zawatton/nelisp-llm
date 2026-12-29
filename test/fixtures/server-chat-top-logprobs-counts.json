@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {
+      "stream": false,
+      "requested": 1.5,
+      "status": 200,
+      "top_counts": [
+        1
+      ]
+    },
+    {
+      "stream": false,
+      "requested": 2.9,
+      "status": 200,
+      "top_counts": [
+        2
+      ]
+    },
+    {
+      "stream": true,
+      "requested": 1.5,
+      "status": 200,
+      "top_counts": [
+        1
+      ]
+    },
+    {
+      "stream": true,
+      "requested": 2.9,
+      "status": 200,
+      "top_counts": [
+        2
+      ]
+    }
+  ]
+}
