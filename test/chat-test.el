@@ -42,7 +42,7 @@
   (dolist (case '("name" "missing" "path" "index" "upper" "length"
                   "if" "for" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "join" "tojson-ascii"
-                  "tojson-sort"))
+                  "tojson-sort" "tojson-indent"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
@@ -67,6 +67,9 @@
                         '(("data" . "✓ 😀")))
                        ((equal case "tojson-sort")
                         '(("data" . (("z" . 0) ("a" . 1)))))
+                       ((equal case "tojson-indent")
+                        '(("data" . (("z" . [1 (("b" . "x"))])
+                                     ("a" . [])))))
                        ((equal case "for") '(("items" . ["a" "b" "c"])))))
            (expected (with-temp-buffer
                        (insert-file-contents expected-file)
