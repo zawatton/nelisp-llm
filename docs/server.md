@@ -69,7 +69,8 @@ values receive the captured b13726 HTTP 400 close response.
 
 The HTTP keep-alive test sends two sequential requests over one TCP connection;
 both Emacs and NeLisp return two responses (about 1 ms and 14 ms in the latest
-run). Pipelined request bytes are also consumed in order by the parser loop.
+run). A second test keeps one request incomplete while a peer gets a health
+response, confirming the incomplete client does not stall accepts or peers.
 
 The endpoint payloads beyond health, props, model listing, and test-vocabulary
 tokenize/detokenize remain contract scaffolding. `/health` and `/v1/health`
@@ -111,7 +112,7 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run 35 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 36 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the

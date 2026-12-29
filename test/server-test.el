@@ -214,6 +214,34 @@
       (when (process-live-p client) (delete-process client))
       (nl-llm-server-stop))))
 
+(ert-deftest nl-llm-server-http-incomplete-client-does-not-block-peer ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key nil)
+         (server (nl-llm-server-start 0))
+         (port (process-contact server :service))
+         (slow (make-network-process :name "nl-llm-incomplete-client"
+                                     :host "127.0.0.1" :service port
+                                     :coding 'binary :noquery t))
+         (fast (make-network-process :name "nl-llm-peer-client"
+                                     :host "127.0.0.1" :service port
+                                     :coding 'binary :noquery t))
+         (reply ""))
+    (unwind-protect
+        (progn
+          (set-process-filter fast (lambda (_process data)
+                                     (setq reply (concat reply data))))
+          (process-send-string slow "POST /completion HTTP/1.1\r\nHost: local\r\nContent-Length: 50\r\n\r\n{")
+          (process-send-string fast "GET /health HTTP/1.1\r\nHost: local\r\n\r\n")
+          (let ((deadline (+ (float-time) 2)))
+            (while (and (< (float-time) deadline)
+                        (not (string-match-p "HTTP/1.1 200 OK" reply)))
+              (accept-process-output fast 0.02)))
+          (should (string-match-p "HTTP/1.1 200 OK" reply))
+          (should (string-match-p "\"status\":\"ok\"" reply)))
+      (when (process-live-p slow) (delete-process slow))
+      (when (process-live-p fast) (delete-process fast))
+      (nl-llm-server-stop))))
+
 (ert-deftest nl-llm-server-backend-completion ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
          (route (nl-llm-server--route "POST" "/v1/chat/completions" '(:messages nil) nil)))
