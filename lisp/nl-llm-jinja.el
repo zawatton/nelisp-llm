@@ -393,7 +393,7 @@
              ((or (null value) (eq value :false)) 0)
              ((stringp value)
               (if (string-match
-                   "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?[[:space:]]*\\'"
+                   "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?\\(?:[eE][-+]?[0-9]+\\)?[[:space:]]*\\'"
                    value)
                   (truncate (string-to-number (match-string 0 value))) default))
              (t default))))
@@ -407,7 +407,7 @@
              ((or (null value) (eq value :false)) 0.0)
              ((stringp value)
               (if (string-match
-                   "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?"
+                   "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?\\(?:[eE][-+]?[0-9]+\\)?"
                    value)
                   (float (string-to-number (match-string 0 value))) default))
              (t default))))
