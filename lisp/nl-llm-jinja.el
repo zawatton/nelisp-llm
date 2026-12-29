@@ -525,23 +525,34 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (while (< position length)
       (let* ((expression-open (string-match "{{" template position))
              (statement-open (string-match "{%" template position))
+             (comment-open (string-match "{#" template position))
              (open (cond ((null expression-open) statement-open)
                          ((null statement-open) expression-open)
                          ((< expression-open statement-open) expression-open)
-                         (t statement-open))))
+                         (t statement-open)))
+             (open (cond ((null open) comment-open)
+                         ((null comment-open) open)
+                         ((< comment-open open) comment-open)
+                         (t open))))
         (if (null open)
             (progn
               (push (cons 'text (substring template position)) tokens)
               (setq position length))
-          (let* ((statement (eq (aref template (1+ open)) ?%))
-                 (delimiter (if statement "%}" "}}"))
+          (let* ((comment (eq (aref template (1+ open)) ?#))
+                 (statement (eq (aref template (1+ open)) ?%))
+                 (delimiter (cond (comment "#}") (statement "%}")
+                                  (t "}}")))
                  (trim-left (and (< (+ open 2) length)
                                  (eq (aref template (+ open 2)) ?-)))
                  (content-start (+ open (if trim-left 3 2)))
-                 (close-trim (nl-llm-jinja--find-template-close
-                              template content-start (concat "-" delimiter)))
-                 (close-normal (nl-llm-jinja--find-template-close
-                                template content-start delimiter))
+                 (close-trim (if comment
+                                 (string-match "-#}" template content-start)
+                               (nl-llm-jinja--find-template-close
+                                template content-start (concat "-" delimiter))))
+                 (close-normal (if comment
+                                   (string-match "#}" template content-start)
+                                 (nl-llm-jinja--find-template-close
+                                  template content-start delimiter)))
                  (close (cond ((null close-normal) close-trim)
                               ((null close-trim) close-normal)
                               ((< close-trim close-normal) close-trim)
@@ -555,10 +566,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (unless close
               (error "Unclosed Jinja %s at byte %d"
                      (if statement "statement" "expression") open))
-            (let ((content (string-trim
-                            (substring template content-start close))))
-              (push (if statement (cons 'stmt content)
-                      (nl-llm-jinja--expression content)) tokens))
+            (unless comment
+              (let ((content (string-trim
+                              (substring template content-start close))))
+                (push (if statement (cons 'stmt content)
+                        (nl-llm-jinja--expression content)) tokens)))
             (setq position (+ close (if trim-right 3 2)))
             (when trim-right
               (while (and (< position length)
