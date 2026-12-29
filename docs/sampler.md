@@ -139,9 +139,9 @@ The generated differential matrix contains 81 hand-picked cases above plus 1,200
 varied chain cases from the b13726 reference. Inputs rotate among pseudo-random,
 repeated, descending, alternating-tie, and all-equal logits; chain order varies
 across twelve combinations and seeds are printed by the generator. The latest
-Emacs and NeLisp runs still have seven typical-sampling mismatches:
-`fuzz-chain` variant 5 at seed 185, variant 4 at 340, 616, and 1108, variant 5
-at 653 and 725, and variant 0 at 864. These remain open pending exact parity
+Emacs and NeLisp runs still have four typical-sampling mismatches:
+`fuzz-chain` variant 4 at seeds 340, 616, and 1108, and variant 0 at seed 864.
+These remain open pending exact parity
 for tied typical candidate ordering. The dynamic
 temperature cases pass after matching b13726 float32 entropy arithmetic.
 Mirostat applies the configured temperature internally before computing its

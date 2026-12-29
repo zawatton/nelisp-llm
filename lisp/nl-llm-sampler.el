@@ -569,14 +569,15 @@
                (score (nl-llm-sampler--f32-round
                        (abs (nl-llm-sampler--f32-round
                              (- (nl-llm-sampler--f32-round (- (log prob))) entropy))))))
-          (push (list score index x) ranked))
+          (push (list score index x (nth index pairs)) ranked))
         (setq index (1+ index)))
       (setq ranked (nl-llm-sampler--libstd-sort (nreverse ranked)))
       (dolist (entry ranked)
         (unless done
-          (let ((x (nth 2 entry)))
-            (push (cons (+ (log (max (car x) 1.0e-300)) 0.0) (cdr x)) result)
-            (setq cumulative (nl-llm-sampler--f32-round (+ cumulative (car x)))))
+          (let ((probability (nth 2 entry)) (x (nth 3 entry)))
+            (push x result)
+            (setq cumulative
+                  (nl-llm-sampler--f32-round (+ cumulative (car probability)))))
           (when (and (> cumulative (nl-llm-sampler--f32-round cutoff))
                      (>= (length result) min-keep))
             (setq done t))))
