@@ -212,8 +212,7 @@ scan the vocabulary. It does not measure family grammar construction or a
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes the same 153
-checks.
+check fails against stale bytecode. The source run then passes all 165 checks.
 
 ## Hooks wanted
 
