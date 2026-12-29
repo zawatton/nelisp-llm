@@ -31,7 +31,12 @@ def main():
                "minimax-m2", "granite-embed-multi-97m", "tiny_aya",
                "cohere2moe", "minicpm5", "exaone-moe", "afmoe",
                "soprano", "laguna", "zonos3", "k2-horizon", "raon", "flint",
-               "kimi-k2", "youtu", "bilge")
+               "kimi-k2", "youtu", "bilge", "a.x-4.0", "chatglm-bpe",
+               "command-r", "deepseek-coder", "deepseek-llm", "falcon",
+               "falcon-h1", "falcon3", "gemma4", "gigachat", "jais",
+               "jina-de", "jina-es", "jina-v2-de", "jina-v2-es",
+               "jina-v5-nano", "lfm2", "mellum", "midm-2.0", "modern-bert",
+               "phi-2", "refact", "smaug-bpe", "starcoder")
     selected = os.environ.get("LLM_TOKENIZER_PRE_ALIAS_FILTER")
     if selected:
         wanted = set(selected.split(","))

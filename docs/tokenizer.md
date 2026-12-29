@@ -73,6 +73,10 @@ Spark2.5 matches all 127 generated cases in both runtimes, including mixed
 CR/LF and Unicode whitespace sequences.
 Bilge uses the existing contraction-free llama3 callback path; its own 127
 generated reference cases are included in the alias test matrix.
+The expanded reference batch covers 24 additional mapped pre-tokenizer names,
+including Falcon, DeepSeek Coder/LLM, Jina variants, StarCoder, Refact, and
+Command-R. Both runtimes matched all 3,101 generated vectors in this batch;
+the full harness reported zero differences across 4,358 model cases.
 The 63-row edge table below is the GPT-2 reference table; it
 does not claim coverage of every pre-type.
 
