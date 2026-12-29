@@ -45,10 +45,11 @@ other program-specific options, and Windows config paths and legacy config
 migration. The INI parser supports global, default, and named preset sections;
 system defaults apply before environment values, then CLI arguments. Values
 from advertised environment variables seed the plist, with command-line values
-taking precedence. Environment value validation currently covers integer `N`
-hints and the reference boolean spellings `0`, `1`, `true`, `false`, `on`, and
-`off`; enum/string validation and other per-option constraints remain
-unimplemented. The reference accepts
+taking precedence. Numeric validation supports integer `N`, float `F`/`P`, the
+`<0|1>` and numeric-range hints, and the reference `--moe-cache-cpu-share`
+interval. Boolean environment values use the reference spellings `0`, `1`,
+`true`, `false`, `on`, and `off`; other enum/string validation and per-option
+constraints remain unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
 for that hint.
@@ -205,37 +206,39 @@ None identified in the existing Lisp files so far.
 | 35 | `--keep` | present | present | keep sentinel |
 | 36 | `--swa-full` | present | present | boolean flag |
 | 37 | `--kv-offload-dir` | present | present | directory option |
-| 38 | `-fa` | present | present | flash attention short alias |
-| 39 | `--flash-attn` | present | present | enum option |
-| 40 | `-p` | present | present | prompt short alias |
-| 41 | `--prompt` | present | present | prompt value |
-| 42 | `--perf` | present | present | positive boolean alias |
-| 43 | `--no-perf` | present | present | negative boolean alias |
-| 44 | `-f` | present | present | prompt file short alias |
-| 45 | `--file` | present | present | prompt file value |
-| 46 | `-bf` | present | present | binary prompt alias |
-| 47 | `--binary-file` | present | present | binary prompt file |
-| 48 | `-e` | present | present | escape short alias |
-| 49 | `--escape` | present | present | positive escape alias |
-| 50 | `--no-escape` | present | present | negative escape alias |
-| 51 | `--rope-scaling` | present | present | enum value hint |
-| 52 | `--rope-scale` | present | present | float value |
-| 53 | `--rope-freq-base` | present | present | rope default |
-| 54 | `--rope-freq-scale` | present | present | rope scale |
-| 55 | `--yarn-orig-ctx` | present | present | YaRN integer option |
-| 56 | `--yarn-ext-factor` | present | present | YaRN default |
-| 57 | `--yarn-attn-factor` | present | present | YaRN scale |
-| 58 | `--yarn-beta-slow` | present | present | YaRN correction value |
-| 59 | `--yarn-beta-fast` | present | present | YaRN beta value |
-| 60 | `-kvo` | present | present | positive offload short alias |
-| 61 | `--kv-offload` | present | present | positive offload |
-| 62 | `-nkvo` | present | present | negative offload short alias |
-| 63 | `--no-kv-offload` | present | present | negative offload long alias |
-| 64 | `--repack` | present | present | positive repack |
-| 65 | `-nr` | present | present | negative repack short alias |
-| 66 | `--no-repack` | present | present | negative repack long alias |
-| 67 | `--no-host` | present | present | negative host flag |
-| 68 | `-ctk` | present | present | cache type short alias |
-| 69 | `--cache-type-k` | present | present | cache type value |
-| 70 | `-ctv` | present | present | cache V type alias |
-| 71 | `--cache-type-v` | present | present | cache V type value |
+| 38 | `--moe-cache-cpu-share` | present | present | bounded float option |
+| 39 | `-fa` | present | present | flash attention short alias |
+| 40 | `--flash-attn` | present | present | enum option |
+| 41 | `-p` | present | present | prompt short alias |
+| 42 | `--prompt` | present | present | prompt value |
+| 43 | `--perf` | present | present | positive boolean alias |
+| 44 | `--no-perf` | present | present | negative boolean alias |
+| 45 | `-f` | present | present | prompt file short alias |
+| 46 | `--file` | present | present | prompt file value |
+| 47 | `-bf` | present | present | binary prompt alias |
+| 48 | `--binary-file` | present | present | binary prompt file |
+| 49 | `-e` | present | present | escape short alias |
+| 50 | `--escape` | present | present | positive escape alias |
+| 51 | `--no-escape` | present | present | negative escape alias |
+| 52 | `--rope-scaling` | present | present | enum value hint |
+| 53 | `--rope-scale` | present | present | float value |
+| 54 | `--rope-freq-base` | present | present | rope default |
+| 55 | `--rope-freq-scale` | present | present | rope scale |
+| 56 | `--yarn-orig-ctx` | present | present | YaRN integer option |
+| 57 | `--yarn-ext-factor` | present | present | YaRN default |
+| 58 | `--yarn-attn-factor` | present | present | YaRN scale |
+| 59 | `--yarn-beta-slow` | present | present | YaRN correction value |
+| 60 | `--yarn-beta-fast` | present | present | YaRN beta value |
+| 61 | `-kvo` | present | present | positive offload short alias |
+| 62 | `--kv-offload` | present | present | positive offload |
+| 63 | `-nkvo` | present | present | negative offload short alias |
+| 64 | `--no-kv-offload` | present | present | negative offload long alias |
+| 65 | `--repack` | present | present | positive repack |
+| 66 | `-nr` | present | present | negative repack short alias |
+| 67 | `--no-repack` | present | present | negative repack long alias |
+| 68 | `--no-host` | present | present | negative host flag |
+| 69 | `--spec-draft-p-split` | present | present | speculative float option |
+| 70 | `-ctk` | present | present | cache type short alias |
+| 71 | `--cache-type-k` | present | present | cache type value |
+| 72 | `-ctv` | present | present | cache V type alias |
+| 73 | `--cache-type-v` | present | present | cache V type value |

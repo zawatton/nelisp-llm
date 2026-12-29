@@ -33,6 +33,7 @@ CASES = [
     ("-ub", "short ubatch alias"), ("--ubatch-size", "physical batch default"),
     ("--keep", "keep sentinel"), ("--swa-full", "boolean flag"),
     ("--kv-offload-dir", "directory option"),
+    ("--moe-cache-cpu-share", "bounded float option"),
     ("-fa", "flash attention short alias"), ("--flash-attn", "enum option"),
     ("-p", "prompt short alias"), ("--prompt", "prompt value"),
     ("--perf", "positive boolean alias"), ("--no-perf", "negative boolean alias"),
@@ -51,6 +52,7 @@ CASES = [
     ("--no-kv-offload", "negative offload long alias"),
     ("--repack", "positive repack"), ("-nr", "negative repack short alias"),
     ("--no-repack", "negative repack long alias"), ("--no-host", "negative host flag"),
+    ("--spec-draft-p-split", "speculative float option"),
     ("-ctk", "cache type short alias"), ("--cache-type-k", "cache type value"),
     ("-ctv", "cache V type alias"), ("--cache-type-v", "cache V type value"),
 ]

@@ -25,7 +25,7 @@ def main():
     randomizer = random.Random(SEED)
     cases = []
     for _ in range(1000):
-        family = randomizer.randrange(6)
+        family = randomizer.randrange(7)
         if family == 0:
             value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
             argv = ["--threads", value]
@@ -39,9 +39,17 @@ def main():
             argv = ["--prompt", randomizer.choice(["hello", "two words", "π prompt"])]
         elif family == 4:
             argv = ["--not-a-reference-option"]
-        else:
+        elif family == 5:
             argv = ["--cpu-range", randomizer.choice(
                 ["0-3", "-1-4", "3-", "-3", "3", "abc", "1-2,abc"])]
+        else:
+            option, value = randomizer.choice([
+                ("--moe-cache-cpu-share", "0.5"),
+                ("--moe-cache-cpu-share", "1.1"),
+                ("--moe-cache-cpu-share", "bad"),
+                ("--spec-draft-p-split", "2.0"),
+                ("--spec-draft-p-split", "bad")])
+            argv = [option, value]
         ref = subprocess.run([str(REFERENCE), *argv, "--help"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              check=False)

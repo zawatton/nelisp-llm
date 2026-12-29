@@ -120,6 +120,9 @@ def main():
         default_match = re.search(r"\(default:\s*([^)]*)\)", description, re.S)
         default_text = (" ".join(default_match.group(1).split())
                         if default_match else None)
+        value_range_match = re.search(r"from ([0-9.]+) to ([0-9.]+)", description)
+        value_range = (f"({value_range_match.group(1)} . {value_range_match.group(2)})"
+                       if value_range_match else "nil")
         positive = next((name for name in names
                          if name.startswith("--") and not name.startswith("--no-")), None)
         parameter = PARAMETER_OVERRIDES.get(
@@ -144,22 +147,37 @@ def main():
             f":takes-value {'t' if value_hint else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
             f":default-text {lisp_string(default_text) if default_text is not None else 'nil'} "
+            f":value-range {value_range} "
             f":description {lisp_string(description)})")
+    numeric_value_source = r'''(defun nl-llm-args--numeric-row-p (row)
+  "Return non-nil when ROW's help syntax describes a numeric value."
+  (let ((hint (plist-get row :value-hint)))
+    (and hint
+         (or (member hint '("N" "F" "P" "<0|1>"))
+             (string-match-p "[0-9]\\.\\.\\." hint)))))
+
+(defun nl-llm-args--number-value (row value label)
+  "Convert numeric VALUE for ROW and check its reference range."
+  (unless (string-match-p "\\`[+-]?[0-9]+\\(?:\\.[0-9]+\\)?\\'" value)
+    (user-error "Invalid numeric value for %s: %s" label value))
+  (let ((number (string-to-number value))
+        (range (plist-get row :value-range)))
+    (when (and range (or (< number (car range)) (> number (cdr range))))
+      (user-error "Invalid value for %s: %s" label value))
+    number))
+'''.splitlines()
     environment_source = [
         "(defun nl-llm-args--environment-value (row value)",
         '  "Convert VALUE read from ROW\'s reference environment variable."',
-        "  (let ((hint (plist-get row :value-hint)))",
-        "    (cond",
+        "  (cond",
         "     ((not (plist-get row :takes-value))",
         "      (cond ((member value '(\"0\" \"false\" \"off\")) nil)",
         "            ((member value '(\"1\" \"true\" \"on\")) t)",
         "            (t (user-error \"Invalid %s value: %s\"",
         "                          (plist-get row :environment) value))))",
-        "     ((and hint (string-match-p \"\\\\_<N\\\\_>\" hint))",
-        "      (unless (string-match-p \"\\\\`[+-]?[0-9]+\\\\(?:\\\\.[0-9]+\\\\)?\\\\'\" value)",
-        "        (user-error \"Invalid %s value: %s\" (plist-get row :environment) value))",
-        "      (string-to-number value))",
-        "     (t value))))",
+        "     ((nl-llm-args--numeric-row-p row)",
+        "      (nl-llm-args--number-value row value (plist-get row :environment)))",
+        "     (t value)))",
         ""]
     ini_source = r'''(defun nl-llm-args-parse-ini (text &optional preset)
   "Parse preset TEXT, selecting PRESET or the reference default section.
@@ -208,17 +226,8 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
                                                '("0" "false" "off" "disabled")))
                             (parsed
                              (if (plist-get row :takes-value)
-                                 (if (and (plist-get row :value-hint)
-                                          (string-match-p
-                                           "\\_<N\\_>"
-                                           (plist-get row :value-hint)))
-                                     (progn
-                                       (unless (string-match-p
-                                                "\\`[+-]?[0-9]+\\(?:\\.[0-9]+\\)?\\'"
-                                                value)
-                                         (user-error "Invalid preset value for %s: %s"
-                                                     key value))
-                                       (string-to-number value))
+                                 (if (nl-llm-args--numeric-row-p row)
+                                     (nl-llm-args--number-value row value key)
                                    value)
                                (progn
                                  (unless (or truth falsehood)
@@ -359,6 +368,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         *ini_source,
         *system_config_source,
         *environment_defaults_source,
+        *numeric_value_source,
         "(defun nl-llm-args-parse (arguments)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
@@ -385,13 +395,8 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "              (if (plist-get row :takes-value)",
         "                  (let ((value (or inline (pop remaining))))",
         "                    (unless value (user-error \"Option requires a value: %s\" name))",
-        "                    (when (and (plist-get row :value-hint)",
-        "                               (or (string-match-p \"\\\\_<N\\\\_>\" (plist-get row :value-hint))",
-        "                                   (string-match-p \"[0-9]\\\\.\\\\.\\\\.\" (plist-get row :value-hint))",
-        "                                   (string-match-p \"<0|1>\" (plist-get row :value-hint))))",
-        "                      (unless (string-match-p \"\\\\`[+-]?[0-9]+\\\\(?:\\\\.[0-9]+\\\\)?\\\\'\" value)",
-        "                        (user-error \"Invalid numeric value for %s: %s\" name value))",
-        "                      (setq value (string-to-number value)))",
+        "                    (when (nl-llm-args--numeric-row-p row)",
+        "                      (setq value (nl-llm-args--number-value row value name)))",
         "                    (when (and (eq parameter :cpu_range)",
         "                               (not (string-match-p \",\" value))",
         "                               (not (string-match-p",

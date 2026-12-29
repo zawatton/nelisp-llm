@@ -138,6 +138,18 @@
                                      (nl-llm-args-parse '("--cpu-range" "abc"))
                                      nil)
                                  (user-error t))))
+  (nl-llm-cli-test--check "float values and reference range check"
+                          (let ((values (nl-llm-args-parse
+                                         '("--moe-cache-cpu-share" "0.5"
+                                           "--spec-draft-p-split" "2.0"))))
+                            (and (= (plist-get values :moe_cache_cpu_share) 0.5)
+                                 (= (plist-get values :spec_draft_p_split) 2.0)
+                                 (condition-case nil
+                                     (progn
+                                       (nl-llm-args-parse
+                                        '("--moe-cache-cpu-share" "1.1"))
+                                       nil)
+                                   (user-error t)))))
   (nl-llm-cli-test--check "boolean negation"
                           (and (equal (nl-llm-args-parse '("--perf")) '(:perf t))
                                (equal (nl-llm-args-parse '("--no-perf")) '(:perf nil))))
@@ -191,4 +203,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=21 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=22 failures=%d\n" nl-llm-cli-test--failures))
