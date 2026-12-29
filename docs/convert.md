@@ -63,7 +63,9 @@ cases, 1,034 post-processor cases, 1,128 special-token shape cases, 1,139 pre-to
 source loop, and 252 cross-model tokenization cases over nine b13726 GGUF
 vocabularies, plus a tokenizer.json reconstructed from the full GPT-2 GGUF
 vocabulary whose check-text hash resolves to b13726's `gpt-2` mapping, plus
-48 tokenizer.json added-token cases executed from the b13726 base assembly loop. GGUF
+48 tokenizer.json added-token cases executed from the b13726 base assembly loop,
+and 128 SentencePiece ModelProto decoding and padding cases from reference
+GGUF vocabulary data. GGUF
 UTF-8 string decoding preserves literal carriage returns.
 
 ## Not implemented yet
