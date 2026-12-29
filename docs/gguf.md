@@ -21,10 +21,12 @@ payload bytes, and range checks match in both runtimes.
 `nl-llm-gguf-write` reproduces both the metadata-only and tensor fixtures
 byte-for-byte; this check passes in Emacs and NeLisp through `test-gguf-write`.
 
-`test-gguf-random` tests 1,000 seeded scalar/array values from seed `20260307`.
-The fixture is generated and read through the b13726 GGUF library; all values
-match exactly under Emacs and NeLisp. One warm run of generation plus both
-comparisons took 2.276 seconds.
+`test-gguf-random` tests 3,072 seeded scalar/array metadata values across 16
+seeds. Fixtures vary GGUF v2/v3, all 12 scalar kinds, all array element kinds,
+array lengths from 0 through 128, integer boundaries, finite float bit patterns,
+and UTF-8 strings up to 255 generated characters. Each fixture is checked
+against expected contents read by the b13726 GGUF library; all cases match in
+Emacs and NeLisp. Individual GGUF fixtures remain below 300 KB.
 
 `test-gguf-edge` compares 63 hand-picked header mutations against the b13726
 `llama-gguf` executable. All 63 accept/reject results match in both runtimes;
