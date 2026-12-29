@@ -620,6 +620,24 @@
       (nl-llm-toolcall-test-check "marker call id" (equal "abc" (plist-get call :id)))
       (nl-llm-toolcall-test-check "marker call args"
         (= 3 (plist-get (plist-get call :arguments) :q))))
+    (let* ((mistral (nl-llm-toolcall-parser "[TOOL_CALLS]" nil))
+           (text (concat "[TOOL_CALLS][{\"name\": \"special_function\", "
+                         "\"arguments\": {\"arg1\": 1}, \"id\": \"123456789\"}]"))
+           (result (nl-llm-toolcall-parse mistral text nil))
+           (call (car (plist-get result :tool-calls)))
+           (fields (with-temp-buffer
+                     (insert-file-contents "test/fixtures/llama-b13726-mistral-json-tools.tsv")
+                     (split-string (buffer-string) "\t"))))
+      (nl-llm-toolcall-test-check "Mistral marked JSON array matches b13726 fixture"
+        (and (equal "success" (nth 0 fields))
+             (= 1 (string-to-number (nth 3 fields)))
+             (equal (nth 4 fields) (plist-get call :id))
+             (equal (nth 5 fields) (plist-get call :name))
+             (= 1 (plist-get (plist-get call :arguments) :arg1))))
+      (nl-llm-toolcall-test-check "Mistral marked JSON trigger grammar"
+        (and (eq 'marked-json (nl-llm-toolcall-parser-format mistral))
+             (member "[TOOL_CALLS]" (nl-llm-toolcall-trigger-words mistral))
+             (string-match-p "object (ws" (nl-llm-toolcall-grammar mistral)))))
     (let* ((command7 (nl-llm-toolcall-parser
                       "Command7 <|START_ACTION|>" '(:format command7)))
            (result (nl-llm-toolcall-parse
@@ -746,6 +764,8 @@
           (equal arguments (json-serialize (plist-get call :arguments))))))
     (dolist (case (list (cons python-parser "search(query=\"cats\", page=2)")
                         (cons marked-parser "[TOOL_CALLS]lookup[ARGS]{\"q\":2}")
+                        (cons marked-parser
+                              "[TOOL_CALLS][{\"name\":\"lookup\",\"arguments\":{\"q\":2},\"id\":\"c1\"}]")
                         (cons json-parser "{\"name\":\"find\",\"arguments\":{\"q\":2}}")
                         (cons harmony-parser "<|assistant to=python|>{\"code\":\"x\"}<|call|>")
                         (cons (nl-llm-toolcall-parser "Command7" '(:format command7))

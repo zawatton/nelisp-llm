@@ -60,7 +60,7 @@ than writing expected output by hand.
 | 10 | Nested `<function=name>` inside `<tool_call>` | Pass | Match |
 | 11 | `<parameter=key>value</parameter>` values | Pass | Match |
 | 12 | Harmony `assistant to=python` plus `<|call|>` | Pass | Match |
-| 13 | `[TOOL_CALLS]name[CALL_ID]id[ARGS]{...}` | Pass | Match |
+| 13 | `[TOOL_CALLS]name[CALL_ID]id[ARGS]{...}` and Mistral `[TOOL_CALLS][{name,arguments,id}]` | Pass | Both marker forms parse with the reference field mappings |
 | 14 | Python `name(query='cats', page=2)` arguments | Pass | Match |
 | 15 | Every prefix of a tagged call, streamed deltas | Pass | Match |
 | 16 | PEG literal prefix ending before the full literal | Pass | Match |
@@ -134,6 +134,7 @@ than writing expected output by hand.
 | 84 | Python quote conversion randomized inputs (16 seeds × 64 cases, eight shapes) | Pass | 1,024 output strings from the reference test helper match byte for byte |
 | 85 | Cohere `Action:` JSON code block (single `tool_name`/`parameters` call, `test-chat.cpp`) | Pass | Content, empty ID, tool name, and argument object match a fixture generated through b13726 `standard_json_tools` |
 | 86 | Every character prefix of a Cohere markdown action block | Pass | Accumulated content, reasoning, and argument deltas equal the final parse |
+| 87 | Mistral `[TOOL_CALLS]` JSON array (reference ID, name, and arguments) | Pass | Fields match a fixture generated with b13726 `standard_json_tools`; every prefix reconstructs the final parse |
 | 72 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

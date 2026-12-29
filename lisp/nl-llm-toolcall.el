@@ -643,10 +643,25 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
   (let ((i 0) calls spans)
     (while (string-match "\\[TOOL_CALLS\\]" text i)
       (let* ((start (match-beginning 0)) (name-start (match-end 0))
+             (list-start (progn
+                           (while (and (< name-start (length text))
+                                       (memq (aref text name-start) '(32 9 10 13)))
+                             (setq name-start (1+ name-start)))
+                           name-start))
+             (list-end (and (< list-start (length text))
+                            (= (aref text list-start) ?\[)
+                            (nl-llm-toolcall--find-end text list-start ?\[ ?\])))
              (args-tag (string-match "\\[ARGS\\]" text name-start))
              (args-tag-end (and args-tag (match-end 0)))
              (next (string-match "\\[TOOL_CALLS\\]" text name-start)))
-        (if (null args-tag) (setq i (length text))
+        (if list-end
+            (let ((found (nl-llm-toolcall--scan-json
+                          (substring text list-start list-end))))
+              (dolist (call (car found))
+                (push call calls)
+                (push (cons start list-end) spans))
+              (setq i list-end))
+          (if (null args-tag) (setq i (length text))
           (let* ((header (string-trim (substring text name-start args-tag)))
                  (id (and (string-match "\\[CALL_ID\\]\\([^[]+\\)" header)
                           (string-trim (match-string 1 header))))
@@ -663,7 +678,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
               (push (nl-llm-toolcall--call id name
                                            (if (string-empty-p raw) nil (nl-llm-toolcall--json-read raw))) calls)
               (push (cons start end) spans))
-            (setq i (max (1+ start) end))))))
+            (setq i (max (1+ start) end)))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--marked-json-complete-p (text start)
@@ -987,8 +1002,11 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                                 " name " (funcall quote "\"")
                                 (funcall quote ",\"arguments\":") " arguments "
                                 (funcall quote "}")))
-                 ('marked-json (concat (funcall quote "[TOOL_CALLS]") " name "
-                                       (funcall quote "[ARGS]") " arguments"))
+                 ('marked-json
+                  (concat (funcall quote "[TOOL_CALLS]") " ( "
+                          (funcall quote "[") " ws object (ws " (funcall quote ",")
+                          " ws object)* ws " (funcall quote "]") " | name "
+                          (funcall quote "[ARGS]") " arguments )"))
                  (_ nil))))
     (if (or (null root) (memq choice '(:none none))) ""
       (concat "root ::= " root "\nname ::= " name-rule "\n"
