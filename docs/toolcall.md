@@ -72,10 +72,10 @@ than writing expected output by hand.
 | 28 | PEG partial number at end of stream | Pass | Match: 17 generated JSON cases pin ambiguous number prefixes to `need-more` |
 | 29 | PEG single-quoted Python string | Pass | Match for Python keyword-call argument values |
 | 30 | PEG Python `True`, `False`, and `None` | Pass | Match for keyword-call values; full Python grammar is absent |
-| 31 | PEG schema-required object property | Pass | Open: no schema-aware parser |
-| 32 | PEG schema enum and numeric bounds | Pass | Open: no schema-aware parser |
+| 31 | PEG schema-required object property | Pass | Match for declared JSON tool schemas |
+| 32 | PEG schema enum and numeric bounds | Pass | Match for declared JSON tool schemas |
 | 33 | PEG invalid UTF-8 consumed and recorded | Pass | Open: Lisp strings cannot preserve the reference byte-run AST metadata |
-| 34 | Qwen3 coder tool call with declared parameters | Pass | Open: parameter-schema validation is not implemented; declared names are filtered |
+| 34 | Qwen3 coder tool call with declared parameters | Pass | Open: family-specific Qwen3 coder parsing is not implemented; declared JSON schemas are checked |
 | 35 | Qwen3 non-coder tool call | Pass | Open: family-specific grammar construction is not implemented |
 | 36 | Command7 parser output comparison | Pass | Open: no tokenizer-aware parser entry point |
 | 37 | Prefix-colliding tool names | Pass | Open: tool-name trie/longest-prefix selection is absent |
@@ -83,7 +83,7 @@ than writing expected output by hand.
 | 39 | Tagged argument containing embedded `</think>` text | Pass | Open: schema-delimited content disambiguation is absent |
 | 40 | Tagged argument containing embedded `<tool_call>` text | Pass | Open: nested marker escaping is absent |
 | 41 | Multiple tool calls in one `<tool_call>` block | Pass | Open: direct XML block parallel-call grammar is absent |
-| 42 | Calls with required/optional parameters | Pass | Open: required/optional tool schema enforcement is absent |
+| 42 | Calls with required/optional parameters | Pass | Match for required and optional JSON object properties |
 | 43 | Empty-argument call | Pass | Match for JSON/tagged wrappers with empty body |
 | 44 | Unknown tool name | Pass | Match when `:tools` declares the allowed names |
 | 45 | Required tool choice | Pass | Open: `:tool-choice` is not enforced |
@@ -106,7 +106,10 @@ than writing expected output by hand.
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
 `:tool-choice` as `:none`, a tool name, or a function-choice plist, and
 `:parallel-tool-calls` as a boolean. It filters parsed calls and preserves
-their text when rejected. `:required` does not force grammar generation yet.
+their text when rejected. JSON parameters check `type`, `required`, `enum`,
+`minimum`, `maximum`, and nested `properties`; `pattern`, `oneOf`, formats, and
+other JSON Schema keywords are not implemented. `:required` does not force
+grammar generation yet.
 
 The b13726 `test-chat-peg-parser` run passed 42 tests and 215 assertions;
 `test-chat-auto-parser` passed 113 tests and 531 assertions; `test-chat` and
