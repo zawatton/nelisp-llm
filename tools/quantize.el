@@ -775,6 +775,24 @@ counter. FALCON, EXPERT-COUNT, and MODEL-70B apply the reference special cases."
            (memq type '(q3_K q4_K))) 'q5_K)
      (t type))))
 
+(defun nl-llm-quantize-q3-k-m-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 Q3_K_M using CONTEXT.
+CONTEXT may contain :attention-index, :ffn-down-index, :ffn-down-count,
+:falcon, :expert-count, and :model-70b. The callback applies the relevant
+attention counter or FFN-down layer coordinates for each tensor category."
+  (let ((attention-index (or (plist-get context :attention-index) 0))
+        (down-index (or (plist-get context :ffn-down-index) 0))
+        (down-count (or (plist-get context :ffn-down-count) 0))
+        (falcon (plist-get context :falcon))
+        (experts (or (plist-get context :expert-count) 1))
+        (model-70b (plist-get context :model-70b)))
+    (lambda (_default _tensor-name category)
+      (if (eq category 'ffn_down)
+          (nl-llm-quantize-q3-k-m-layer-adjustment
+           category down-index down-count attention-index falcon experts model-70b)
+        (nl-llm-quantize-q3-k-m-layer-adjustment
+         category 0 0 attention-index falcon experts model-70b)))))
+
 (defun nl-llm-quantize-q3-k-l-layer-adjustment
     (category falcon expert-count)
   "Return b13726 Q3_K_L category adjustment for CATEGORY.
