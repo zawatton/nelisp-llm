@@ -43,6 +43,14 @@ mkdir -p test/fixtures
   --json test/chat-api.json \
   --output test/fixtures/chat-api.expected test/chat-api.jinja \
   >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" \
+  --json test/chat-api-generation-default.json \
+  --output test/fixtures/chat-api-generation-default.expected \
+  test/chat-api-generation-default.jinja >/dev/null 2>&1
+"$REF/build/bin/test-chat-template" --no-common \
+  --json test/chat-api-generation-disabled.json \
+  --output test/fixtures/chat-api-generation-disabled.expected \
+  test/chat-api-generation-default.jinja >/dev/null 2>&1
 "$REF/build/bin/test-chat-template" --no-common \
   --json test/chat-kwargs.json \
   --output test/fixtures/chat-kwargs.expected test/chat-kwargs.jinja \

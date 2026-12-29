@@ -288,6 +288,22 @@
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((template "{% if add_generation_prompt %}yes{% else %}no{% endif %}"))
+  (nl-llm-chat-test-check
+   "chat API defaults generation prompt on"
+   (equal
+    (nl-llm-chat-apply nil '(:template "{% if add_generation_prompt %}yes{% else %}no{% endif %}"))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/chat-api-generation-default.expected")
+      (buffer-string))))
+  (nl-llm-chat-test-check
+   "chat API can disable generation prompt"
+   (equal
+    (nl-llm-chat-apply nil (list :template template :add-generation-prompt nil))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/chat-api-generation-disabled.expected")
+      (buffer-string)))))
+
 (let ((expected-file "test/fixtures/chat-tools.expected"))
   (nl-llm-chat-test-check
    "chat API exposes tools to the template"
