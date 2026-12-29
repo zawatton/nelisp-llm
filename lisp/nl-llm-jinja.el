@@ -1462,6 +1462,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
    ((eq value :false) "false")
    ((eq value t) "true")
    ((null value) "null")
+   ((floatp value) (nl-llm-jinja--float-json value))
    ((numberp value) (number-to-string value))
    ((stringp value) (nl-llm-jinja--json-string value ensure-ascii))
    ((hash-table-p value)
@@ -2606,6 +2607,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((eq value t) "True")
         ((eq value :false) "False")
         ((null value) "None")
+        ((floatp value) (nl-llm-jinja--float-string value))
         ((numberp value) (number-to-string value))
         (t (nl-llm-jinja--string value))))
 
@@ -2771,14 +2773,85 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((eq value :false) "False")
         ((null value) "")
         ((stringp value) value)
-        ((floatp value)
-         (let ((printed (downcase (number-to-string value))))
-           (cond ((string-match-p "nan" printed) "nan")
-                 ((string-match-p "inf" printed)
-                  (if (string-prefix-p "-" printed) "-inf" "inf"))
-                 (t (number-to-string value)))))
+        ((floatp value) (nl-llm-jinja--float-string value))
         ((numberp value) (number-to-string value))
         (t (format "%s" value))))
+
+(defun nl-llm-jinja--float-string (value)
+  "Return VALUE using the b13726 shortest float representation."
+  (let* ((printed (number-to-string value))
+         (lower (downcase printed)))
+    (cond
+     ((string-match-p "nan" lower) "nan")
+     ((string-match-p "inf" lower)
+      (if (string-prefix-p "-" lower) "-inf" "inf"))
+     (t
+      (let* ((negative (or (< value 0) (string-prefix-p "-" printed)))
+             (magnitude (abs value))
+             (is-power-of-two (= (car (frexp magnitude)) 0.5))
+             (precision (if (< magnitude 2.2250738585072014e-308) 0 14))
+             digits exponent)
+        (while (null digits)
+          (let* ((scientific
+                  (format (format "%%.%de" precision) magnitude))
+                 (matched
+                  (string-match
+                   "\\`\\([0-9]+\\(?:\\.[0-9]+\\)?\\)[eE]\\([+-]?[0-9]+\\)\\'"
+                   scientific))
+                 (mantissa (if matched (match-string 1 scientific) "0"))
+                 (candidate-digits
+                  (replace-regexp-in-string "\\." "" mantissa))
+                 (candidate-exponent
+                  (if matched (string-to-number (match-string 2 scientific)) 0))
+                 (candidate
+                  (concat candidate-digits "e"
+                          (number-to-string (- candidate-exponent precision)))))
+            (cond
+             ((or (= precision 16) (= (string-to-number candidate) magnitude))
+              (setq digits candidate-digits exponent candidate-exponent))
+             ((and is-power-of-two
+                   (/= (aref candidate-digits
+                             (1- (length candidate-digits))) ?9))
+              (let* ((last (1- (length candidate-digits)))
+                     (bumped (concat (substring candidate-digits 0 last)
+                                     (char-to-string
+                                      (1+ (aref candidate-digits last)))))
+                     (bumped-value
+                      (string-to-number
+                       (concat bumped "e"
+                               (number-to-string
+                                (- candidate-exponent precision))))))
+                (if (= bumped-value magnitude)
+                    (setq digits bumped exponent candidate-exponent)
+                  (setq precision (1+ precision)))))
+             (t (setq precision (1+ precision))))))
+        (while (and (> (length digits) 1) (eq (aref digits (1- (length digits))) ?0))
+          (setq digits (substring digits 0 -1)))
+        (let ((point (1+ exponent))
+              (sign (if negative "-" "")))
+          (if (and (> point -4) (<= point 16))
+              (cond ((<= point 0)
+                     (concat sign "0." (make-string (- point) ?0) digits))
+                    ((>= point (length digits))
+                     (concat sign digits
+                             (make-string (- point (length digits)) ?0)
+                             ".0"))
+                    (t (concat sign (substring digits 0 point) "."
+                               (substring digits point))))
+            (concat sign (substring digits 0 1)
+                    (if (> (length digits) 1)
+                        (concat "." (substring digits 1)) "")
+                    "e" (if (>= exponent 0) "+" "-")
+                    (format "%02d" (abs exponent)))))))
+     (t printed))))
+
+(defun nl-llm-jinja--float-json (value)
+  "Return JSON's float spelling for VALUE as b13726 does."
+  (let ((printed (nl-llm-jinja--float-string value)))
+    (cond ((equal printed "nan") "NaN")
+          ((equal printed "inf") "Infinity")
+          ((equal printed "-inf") "-Infinity")
+          (t printed))))
 
 (defun nl-llm-jinja-render (compiled vars)
   "Render COMPILED with VARS and return the resulting string."

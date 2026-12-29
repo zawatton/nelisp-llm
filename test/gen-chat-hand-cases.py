@@ -88,6 +88,8 @@ CASES = [
     ("count alias", "{{ items|count }}", {"items": [1, 2, 3]}),
     ("tojson mapping", "{{ data|tojson }}", {"data": {"a": 1, "b": "ok"}}),
     ("tojson sequence", "{{ items|tojson }}", {"items": [1, "x", True]}),
+    ("tojson floats", "{{ data|tojson }}", {"data": [0.1, 1.0, 100.0, 8.3, 123456789.0, 48.858844, 0.30000000000000004, -0.0, 5.960464477539063e-08]}),
+    ("tojson float exponent formatting", "{{ data|tojson }}", {"data": [1e15, 1e16, 0.0001, 0.00001, 1.5e10, -2.5e-7, 5e-324, 1.7976931348623157e308]}),
     ("string filter", "{{ value|string }}", {"value": 12}),
     ("if true", "{% if enabled %}yes{% else %}no{% endif %}", {"enabled": True}),
     ("if false else", "{% if enabled %}yes{% else %}no{% endif %}", {"enabled": False}),
