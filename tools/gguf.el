@@ -844,9 +844,32 @@ config families with a SentencePiece tokenizer.model."
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
     (nl-llm-gguf-write-new output records nil 3 32)))
 
-(defun nl-llm-gguf-cli-lora-f32 (directory base-directory output)
+(defun nl-llm-gguf-cli--float32-bits-to-f16 (bits)
+  "Convert IEEE binary32 BITS to a round-to-nearest-even binary16 integer."
+  (let* ((sign (ash (logand bits #x80000000) -16))
+         (exponent (logand (ash bits -23) 255))
+         (fraction (logand bits #x7fffff)))
+    (cond
+     ((= exponent 255)
+      (if (= fraction 0) (logior sign #x7c00)
+        (logior sign #x7c00 (max 1 (ash fraction -13)))))
+     ((= exponent 0) sign)
+     ((< exponent 113)
+      (let ((subnormal (nl-llm-gguf-write--round-shift
+                        (+ fraction #x800000) (- 126 exponent))))
+        (if (>= subnormal 1024) (logior sign #x0400)
+          (logior sign subnormal))))
+     (t
+      (let* ((half-exponent (- exponent 112))
+             (half-fraction (nl-llm-gguf-write--round-shift fraction 13)))
+        (when (>= half-fraction 1024)
+          (setq half-exponent (1+ half-exponent) half-fraction 0))
+        (if (>= half-exponent 31) (logior sign #x7c00)
+          (logior sign (ash half-exponent 10) half-fraction)))))))
+
+(defun nl-llm-gguf-cli-lora-write (directory base-directory output output-type)
   "Convert one supported Llama attention/MLP F32 LoRA pair to OUTPUT.
-BASE-DIRECTORY supplies the Llama config used for architecture validation."
+OUTPUT-TYPE is the symbol `f32' or `f16'. BASE-DIRECTORY supplies config."
   (let* ((adapter (nl-llm-gguf-cli--hf-json (expand-file-name "adapter_config.json" directory)))
          (base (nl-llm-gguf-cli--hf-json (expand-file-name "config.json" base-directory)))
          (file (nl-llm-gguf-safetensors-open (expand-file-name "adapter_model.safetensors" directory)))
@@ -857,6 +880,8 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
          (records nil))
     (unless (equal (gethash "model_type" base) "llama")
       (error "gguf-lora: supported base architecture is Llama"))
+    (unless (memq output-type '(f32 f16))
+      (error "gguf-lora: output type must be f32 or f16"))
     (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
     (dolist (name (nl-llm-gguf-safetensors-keys file))
       (unless (string-match
@@ -875,10 +900,24 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
              (destination (concat "blk." block "." target ".weight.lora_" which))
              (source (nl-llm-gguf-safetensors-tensor file name))
              (shape (plist-get source :shape)))
-        (unless (equal (plist-get source :dtype) "F32")
-          (error "gguf-lora: only F32 adapter tensors are supported"))
+        (unless (member (plist-get source :dtype) '("F32" "F16"))
+          (error "gguf-lora: adapter tensors must be F32 or F16"))
+        (when (and (eq output-type 'f32) (equal (plist-get source :dtype) "F16"))
+          (error "gguf-lora: F16 input to F32 output is not supported yet"))
         (when (/= (length shape) 2) (error "gguf-lora: adapter tensor must have rank two"))
-        (let ((data (nl-llm-gguf-safetensors-string file name)))
+        (let* ((data (nl-llm-gguf-safetensors-string file name))
+               (element-bytes (if (eq output-type 'f16) 2 4)))
+          (when (and (eq output-type 'f16) (equal (plist-get source :dtype) "F32"))
+            (let ((offset 0) (pieces nil))
+              (while (< offset (length data))
+                (let ((bits (logior (aref data offset)
+                                    (ash (aref data (+ offset 1)) 8)
+                                    (ash (aref data (+ offset 2)) 16)
+                                    (ash (aref data (+ offset 3)) 24))))
+                  (push (nl-llm-gguf-write--uint
+                         (nl-llm-gguf-cli--float32-bits-to-f16 bits) 2) pieces))
+                (setq offset (+ offset 4)))
+              (setq data (apply #'concat (nreverse pieces)))))
           (let ((permute-heads (and (equal section "self_attn")
                                     (cond ((equal projection "q") heads)
                                           ((equal projection "k") kv-heads)))))
@@ -886,15 +925,16 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
             (unless (and (integerp permute-heads) (> permute-heads 0)
                          (= (% (aref shape 0) (* permute-heads 2)) 0))
               (error "gguf-lora: projection row count is incompatible with head count"))
-            (let ((rank (aref shape 1))
+            (let ((row-bytes (* (aref shape 1) element-bytes))
                   (chunk (/ (aref shape 0) (* permute-heads 2))) (pieces nil))
               (dotimes (head permute-heads)
                 (dotimes (column chunk)
                   (dotimes (half 2)
                     (let ((row (+ (* (+ (* head 2) half) chunk) column)))
-                      (push (substring data (* row rank 4) (* (1+ row) rank 4)) pieces)))))
+                      (push (substring data (* row row-bytes) (* (1+ row) row-bytes)) pieces)))))
               (setq data (apply #'concat (nreverse pieces)))))
-          (push (list :name destination :type 0 :dims (vector (aref shape 1) (aref shape 0))
+          (push (list :name destination :type (if (eq output-type 'f16) 1 0)
+                      :dims (vector (aref shape 1) (aref shape 0))
                       :data data) tensors)))))
     (setq tensors (sort tensors (lambda (a b) (string< (plist-get a :name) (plist-get b :name)))))
     (unless (= (length tensors) 2) (error "gguf-lora: expected exactly one supported Llama A/B pair"))
@@ -912,6 +952,14 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
                 (list "general.quantization_version" 4 2)))
     (nl-llm-gguf-write-new output records tensors 3 32)))
 
+(defun nl-llm-gguf-cli-lora-f32 (directory base-directory output)
+  "Convert one supported Llama attention/MLP F32 LoRA pair to OUTPUT."
+  (nl-llm-gguf-cli-lora-write directory base-directory output 'f32))
+
+(defun nl-llm-gguf-cli-lora-f16 (directory base-directory output)
+  "Convert one supported Llama attention/MLP LoRA pair to F16 OUTPUT."
+  (nl-llm-gguf-cli-lora-write directory base-directory output 'f16))
+
 (defun nl-llm-gguf-cli-main (&optional arguments)
   "Run the GGUF split/merge command with ARGUMENTS."
   (catch 'finished
@@ -924,7 +972,7 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
         (force nil) (dry-set nil) (dump-json nil) (dump-array nil) (no-tensors nil)
         (dump-markdown nil)
         (hf-directory nil) (hf-output nil) (hf-model-name nil)
-        (lora-directory nil) (lora-base nil) (lora-output nil)
+        (lora-directory nil) (lora-base nil) (lora-output nil) (lora-outtype 'f32)
         (new-input nil) (new-output nil)
         (new-replacements nil) (new-removals nil) (chat-template nil)
         (chat-config nil) (chat-file nil) (specials nil) (special-ids nil)
@@ -965,9 +1013,10 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
          ((equal option "--model-name")
           (unless args (error "gguf-hf: missing value for --model-name"))
           (setq hf-model-name (pop args)))
-         ((equal option "--convert-lora-f32")
+         ((member option '("--convert-lora-f32" "--convert-lora-f16"))
           (unless (>= (length args) 3) (error "gguf-lora: expected adapter directory, base directory, output"))
-          (setq lora-directory (pop args) lora-base (pop args) lora-output (pop args)))
+          (setq lora-outtype (if (equal option "--convert-lora-f16") 'f16 'f32)
+                lora-directory (pop args) lora-base (pop args) lora-output (pop args)))
          ((member option '("--general-name" "--general-description" "--pre-tokenizer"))
           (unless args (error "gguf-new-metadata: missing value for %s" option))
           (let ((key (cond ((equal option "--general-name") "general.name")
@@ -1014,7 +1063,7 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
     (cond
      (lora-directory
       (when positional (error "gguf-lora: unexpected positional arguments"))
-      (nl-llm-gguf-cli-lora-f32 lora-directory lora-base lora-output))
+      (nl-llm-gguf-cli-lora-write lora-directory lora-base lora-output lora-outtype))
      (hf-directory
       (when positional (error "gguf-hf: unexpected positional arguments"))
       (nl-llm-gguf-cli-hf-metadata hf-directory hf-output hf-model-name))
@@ -1094,7 +1143,7 @@ BASE-DIRECTORY supplies the Llama config used for architecture validation."
                      "--general-description" "--pre-tokenizer" "--remove-metadata" "--chat-template"
                      "--chat-template-file" "--chat-template-config"
                      "--special-token" "--special-token-by-id" "--convert-hf-metadata"
-                     "--convert-lora-f32" "--model-name" "--force"
+                     "--convert-lora-f32" "--convert-lora-f16" "--model-name" "--force"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 

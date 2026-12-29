@@ -38,9 +38,10 @@ for seed, (label, section, projection) in enumerate(projections):
         f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_A.weight": torch.randn(rank, input_size),
         f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_B.weight": torch.randn(output_size, rank),
     }, str(adapter / "adapter_model.safetensors"))
-    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
-                    str(adapter), "--base", str(base),
-                    "--outfile", str(root / f"reference-{projection}.gguf"),
-                    "--outtype", "f32"], check=True, stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL)
-print("generated pinned Llama F32 LoRA attention/MLP cases")
+    for output_type in ("f32", "f16"):
+        subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                        str(adapter), "--base", str(base),
+                        "--outfile", str(root / f"reference-{projection}-{output_type}.gguf"),
+                        "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+print("generated pinned Llama LoRA attention/MLP F32/F16 cases")
