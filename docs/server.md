@@ -146,11 +146,13 @@ frame shape is checked by `test/generate-server-completion-stream-n-fixture.py`.
 Stop strings now accept the b13726 string and array shapes, stop at the first
 completed sequence across token-piece boundaries, remove the stop text, and
 report `stop_type`, `stopping_word`, token usage, and OpenAI/Anthropic finish
-reasons. `test/generate-server-stop-fixture.py` compares 1,106 b13726 responses
-across 11 printed seeds, including overlapping and nonmatching sequences. The
-fixture is 259 KB. Its replay test took about 0.14 seconds on Emacs and 1.08
-seconds on NeLisp in the latest full-suite run. Stop handling scans each new
-token piece with a rolling suffix and uses linear storage in generated text.
+reasons. `test/generate-server-stop-fixture.py` compares 1,109 b13726 success
+responses and three type-error responses across 11 printed seeds, including
+overlapping and nonmatching sequences. It also preserves b13726's handling of
+null/object/array members in a stop array. The fixture is 261 KB. Its replay
+took 0.20 seconds on Emacs and 0.65 seconds on NeLisp in the latest full-suite
+run. Stop handling scans each new token piece with a rolling suffix and uses
+linear storage in generated text.
 Completion streaming usage appears only when
 `stream_options.include_usage` is true for chat completions; text completions
 include per-choice usage in their final stream frame regardless of that flag.

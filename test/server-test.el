@@ -1898,7 +1898,15 @@
           (should (equal (plist-get body :stopping_word)
                          (plist-get expected :stopping_word)))
           (should (= (plist-get (plist-get body :timings) :predicted_n)
-                     (plist-get expected :predicted_n))))))))
+                     (plist-get expected :predicted_n)))))
+      (dolist (case (plist-get fixture :errors))
+        (let* ((request (list :prompt "hi" :n_predict 2
+                              :stop (plist-get case :stop)))
+               (route (nl-llm-server--route "POST" "/completion" request nil)))
+          (should (= (car route) (plist-get case :status)))
+          (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                         (nl-llm-server-test--canonical-json
+                          (plist-get case :expected)))))))))
 
 (ert-deftest nl-llm-server-reference-token-shapes ()
   (let* ((fixture-path (expand-file-name "fixtures/server-token-shapes.json"

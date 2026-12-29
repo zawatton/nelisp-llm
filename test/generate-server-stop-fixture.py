@@ -3,6 +3,7 @@
 import argparse
 import json
 import random
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -18,6 +19,9 @@ cases = [
     ("multiple", ["8", "77"]),
     ("earliest_completion", ["77", "7"]),
     ("no_match", ["5"]),
+    ("array_null", [None]),
+    ("array_object", [{}]),
+    ("array_array", [[]]),
 ]
 seeds = [3, 17, 29, 42, 81, 127, 313, 512, 1024, 2027, 9001]
 print("random stop seeds: " + ", ".join(map(str, seeds)))
@@ -69,5 +73,26 @@ for name, stop in cases:
         },
     })
 
-Path(args.output).write_text(json.dumps({"cases": records}, indent=1) + "\n")
-print(f"captured {len(records)} b13726 stop cases to {args.output}")
+error_cases = []
+for name, invalid_item in [
+        ("number", 1), ("boolean", True), ("late-number", 1)]:
+    stop = ["7", invalid_item] if name == "late-number" else [invalid_item]
+    body = {"prompt": "hi", "n_predict": 2, "temperature": 0,
+            "seed": 42, "stop": stop}
+    request = urllib.request.Request(
+        args.base_url.rstrip("/") + "/completion",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            status = response.status
+            result = json.loads(response.read())
+    except urllib.error.HTTPError as response:
+        status = response.code
+        result = json.loads(response.read())
+    error_cases.append({"name": name, "stop": stop,
+                        "status": status, "expected": result})
+
+Path(args.output).write_text(json.dumps({"cases": records,
+                                         "errors": error_cases}, indent=1) + "\n")
+print(f"captured {len(records)} stop and {len(error_cases)} error cases to {args.output}")

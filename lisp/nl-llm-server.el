@@ -440,10 +440,26 @@ This exercises the save file protocol without pretending to contain KV data."
       (cl-remove-if-not (lambda (item) (and (stringp item)
                                             (not (string-empty-p item))))
                         (append value nil)))
-     ((listp value)
+     ((and (listp value) (not (nl-llm-server--json-object-p value)))
       (cl-remove-if-not (lambda (item) (and (stringp item)
                                             (not (string-empty-p item)))) value))
      (t nil))))
+
+(defun nl-llm-server--stop-input-error (params)
+  "Return b13726's error for a non-string member of PARAMS stop arrays."
+  (let ((value (plist-get params :stop)))
+    (when (nl-llm-server--json-array-p value)
+      (let ((items (if (vectorp value) (append value nil) value))
+            invalid found)
+        (dolist (item items)
+          (when (and (not found)
+                     (member (nl-llm-server--json-type item)
+                             '("number" "boolean")))
+            (setq invalid item found t)))
+        (when found
+          (format (concat "Field 'stop': [json.exception.type_error.302] "
+                          "type must be string, but is %s")
+                  (nl-llm-server--json-type invalid)))))))
 
 (defun nl-llm-server--stop-match (tail piece sequences)
   "Return the earliest stop match in PIECE following TAIL.
@@ -1868,7 +1884,12 @@ The result is a cons of offset in the joined text and stop string."
                               "/v1/messages/count_tokens" "/apply-template"))
                (plist-member body :messages)
                (nl-llm-server--messages-validation-error
-                (plist-get body :messages)))))
+                (plist-get body :messages))))
+         (stop-error
+          (and (equal method "POST")
+               (member path '("/completion" "/v1/completions"
+                              "/v1/chat/completions" "/v1/messages"))
+               (nl-llm-server--stop-input-error body))))
     (cond
      ((and (equal method "GET") (member path '("/health" "/v1/health")))
       (list 200 (list :status "ok") nil))
@@ -1918,6 +1939,9 @@ The result is a cons of offset in the joined text and stop string."
                  (append (plist-get body :conversation_ids) nil) nil))
             "application/json; charset=utf-8"))
      (messages-error messages-error)
+     (stop-error
+      (list 400 (cdr (nl-llm-server--error
+                      400 stop-error 400 "invalid_request_error")) nil))
      ((and (equal method "POST") (equal path "/completion")
            (numberp (plist-get body :adaptive_decay))
            (> (plist-get body :adaptive_decay) 0.99))

@@ -85,6 +85,48 @@
    }
   },
   {
+   "name": "array_null",
+   "has_stop": true,
+   "stop": [
+    null
+   ],
+   "expected": {
+    "content": "77777",
+    "tokens_predicted": 5,
+    "stop_type": "limit",
+    "stopping_word": "",
+    "predicted_n": 5
+   }
+  },
+  {
+   "name": "array_object",
+   "has_stop": true,
+   "stop": [
+    {}
+   ],
+   "expected": {
+    "content": "77777",
+    "tokens_predicted": 5,
+    "stop_type": "limit",
+    "stopping_word": "",
+    "predicted_n": 5
+   }
+  },
+  {
+   "name": "array_array",
+   "has_stop": true,
+   "stop": [
+    []
+   ],
+   "expected": {
+    "content": "77777",
+    "tokens_predicted": 5,
+    "stop_type": "limit",
+    "stopping_word": "",
+    "predicted_n": 5
+   }
+  },
+  {
    "name": "seed-3-case-0",
    "has_stop": false,
    "stop": null,
@@ -15119,6 +15161,51 @@
     "stop_type": "limit",
     "stopping_word": "",
     "predicted_n": 5
+   }
+  }
+ ],
+ "errors": [
+  {
+   "name": "number",
+   "stop": [
+    1
+   ],
+   "status": 400,
+   "expected": {
+    "error": {
+     "code": 400,
+     "message": "Field 'stop': [json.exception.type_error.302] type must be string, but is number",
+     "type": "invalid_request_error"
+    }
+   }
+  },
+  {
+   "name": "boolean",
+   "stop": [
+    true
+   ],
+   "status": 400,
+   "expected": {
+    "error": {
+     "code": 400,
+     "message": "Field 'stop': [json.exception.type_error.302] type must be string, but is boolean",
+     "type": "invalid_request_error"
+    }
+   }
+  },
+  {
+   "name": "late-number",
+   "stop": [
+    "7",
+    1
+   ],
+   "status": 400,
+   "expected": {
+    "error": {
+     "code": 400,
+     "message": "Field 'stop': [json.exception.type_error.302] type must be string, but is number",
+     "type": "invalid_request_error"
+    }
    }
   }
  ]
