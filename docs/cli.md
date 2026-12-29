@@ -66,10 +66,13 @@ user message and reports missing-file errors. `/glob <pattern>` walks regular
 files and stages matching text with `*`, `**`, `?`, and bracket classes; the
 reference's 100-file cap is applied.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
-chat, with deterministic CLI integration tests. Item 3 remains partial: the
-library completion call is
-present, but the command-line completion front end and its exact output formats
-are not implemented.
+chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
+single-turn plain text, positional/file prompts, conversation mode switches,
+and exact captured reference output for `--help`, `--version`, and
+`--completion-bash`. Completion-specific options outside that subset remain
+unparsed; notably prompt cache flags, interactive controls, and grouped
+attention options are present in the generated reference inventory but not yet
+applied by this entry point.
 
 ## Evaluation and benchmark slices
 
@@ -192,25 +195,3 @@ None identified in the existing Lisp files so far.
 | 69 | `--cache-type-k` | present | present | cache type value |
 | 70 | `-ctv` | present | present | cache V type alias |
 | 71 | `--cache-type-v` | present | present | cache V type value |
-
-## HTTP reference header and retry cases
-
-These hand cases come from `examples/llama-eval/llama-eval.py`'s
-`ServerConfig.headers`, `auth_headers`, `post_with_retry`, and `_make_request`.
-
-| # | Reference case | Reference result | Lisp result |
-|---:|---|---|---|
-| 72 | JSON request content type | `Content-Type: application/json` | same |
-| 73 | API key `secret` | `Authorization: Bearer secret` | same |
-| 74 | OpenCode host plus session ID | send `x-opencode-session` | same |
-| 75 | Other host plus session ID | omit OpenCode session header | same |
-| 76 | HTTP 408 | retry | retry |
-| 77 | HTTP 409 | retry | retry |
-| 78 | HTTP 425 | retry | retry |
-| 79 | HTTP 429 | retry | retry |
-| 80 | HTTP 500 | retry | retry |
-| 81 | HTTP 400 | stop retrying | stop retrying |
-| 82 | response has no choices | retry | retry |
-| 83 | request token limit | send `n_predict` | same |
-| 84 | optional sampling values | send only configured fields | same |
-| 85 | server timing and finish reason | retain when present | same |

@@ -465,5 +465,44 @@
                                         (car (plist-get result :requests)) :text)
                                        "recovered"))))
 
+(let (written captured-parameters)
+  (let ((backend
+         (list :tokenize (lambda (text) (string-to-list text))
+               :detokenize (lambda (ids) (apply #'string ids))
+               :generate (lambda (_ids parameters callback)
+                           (setq captured-parameters parameters)
+                           (funcall callback ?o)
+                           (funcall callback ?k)
+                           '(:stop-reason "eos")))))
+    (nl-llm-cli-front--check
+     "completion help matches reference fixture"
+     (eq (nl-llm-completion-main nil '("--help")
+                                 (lambda (text) (setq written text))) :help))
+    (nl-llm-cli-front--check "completion help exact bytes"
+                             (equal written nl-llm-args--completion-help))
+    (setq written nil)
+    (nl-llm-cli-front--check
+     "completion version matches reference"
+     (eq (nl-llm-completion-main nil '("--version")
+                                 (lambda (text) (setq written text))) :version))
+    (nl-llm-cli-front--check "completion version exact bytes"
+                             (equal written nl-llm-args--completion-version))
+    (setq written nil)
+    (nl-llm-completion-main nil '("--completion-bash")
+                            (lambda (text) (setq written text)))
+    (nl-llm-cli-front--check "completion bash exact fixture"
+                             (equal written nl-llm-args--completion-script))
+    (setq written nil)
+    (let ((result (nl-llm-completion-main
+                   backend '("--prompt" "hi" "-no-cnv")
+                   (lambda (text) (setq written text)))))
+      (nl-llm-cli-front--check "completion writes generated text"
+                               (and (equal written "ok")
+                                    (equal (plist-get result :text) "ok")))
+      (nl-llm-cli-front--check "completion forwards conversation mode"
+                               (equal (plist-get captured-parameters
+                                                :conversation-mode)
+                                      nil)))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=37 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=44 failures=%d\n" nl-llm-cli-front--failures))

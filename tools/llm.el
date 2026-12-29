@@ -161,6 +161,42 @@ default performs an HTTP POST."
           :mean-latency-ms (if rows (/ (* 1000.0 total-time) (length rows)) 0.0)
           :tokens-per-second (if (> total-time 0) (/ total-tokens total-time) 0.0))))
 
+(defun nl-llm-completion-main (backend arguments &optional writer)
+  "Run the plain completion front end over BACKEND and ARGUMENTS.
+WRITER receives reference help/version/script or the generated completion text.
+The prompt may come from `--prompt', `--file', or positional text."
+  (let (filtered conversation conversation-set)
+    (dolist (argument (or arguments command-line-args-left))
+      (cond ((member argument '("-cnv" "--conversation"))
+             (setq conversation t conversation-set t))
+            ((member argument '("-no-cnv" "--no-conversation"))
+             (setq conversation nil conversation-set t))
+            (t (push argument filtered))))
+    (let* ((parsed (nl-llm-args-parse (nreverse filtered)))
+           (write-text (or writer #'princ))
+           (positionals (plist-get parsed :positionals))
+           (prompt (or (plist-get parsed :prompt)
+                       (and positionals (mapconcat #'identity positionals " "))))
+           (prompt (or prompt
+                       (and (plist-get parsed :file)
+                            (nl-llm-cli--read-file (plist-get parsed :file)))))
+           (parameters (if conversation-set
+                           (plist-put parsed :conversation-mode conversation)
+                         parsed)))
+      (cond
+       ((plist-get parsed :help)
+        (funcall write-text nl-llm-args--completion-help) :help)
+       ((plist-get parsed :version)
+        (funcall write-text nl-llm-args--completion-version) :version)
+       ((plist-get parsed :completion_bash)
+        (funcall write-text nl-llm-args--completion-script) :completion-bash)
+       ((null backend) (user-error "A model backend is required for completion"))
+       ((null prompt) (user-error "A prompt is required for completion"))
+       (t
+        (let ((result (nl-llm-cli-complete backend prompt parameters)))
+          (funcall write-text (plist-get result :text))
+          result))))))
+
 (defun nl-llm-cli-main (&optional backend arguments writer)
   "Dispatch ARGUMENTS through BACKEND and return the selected command result.
 

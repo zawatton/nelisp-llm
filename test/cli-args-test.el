@@ -46,7 +46,7 @@
                           (and (null (nl-llm-args-missing-options advertised parsed))
                                (null (nl-llm-args-missing-options parsed advertised))))
   (nl-llm-cli-test--check "program option inventories"
-                          (let ((ok (= (length nl-llm-args-program-option-names) 6)))
+                          (let ((ok (= (length nl-llm-args-program-option-names) 7)))
                             (dolist (entry nl-llm-args-program-option-names)
                               (let ((file (expand-file-name
                                            (concat (car entry) "-help.txt")

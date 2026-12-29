@@ -84,7 +84,7 @@ def main():
     version_text = reference_output(args.ref, "--version")
     completion_text = reference_output(args.ref, "--completion-bash")
     options = options_from_help(help_text)
-    other_programs = ("llama-perplexity", "llama-imatrix", "llama-bench",
+    other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
                       "llama-gguf-split", "llama-batched-bench")
     program_names = {}
     program_names["llama-cli"] = list(dict.fromkeys(
@@ -97,6 +97,14 @@ def main():
             for name in names))
         (args.help_fixture.parent / f"{program_name}-help.txt").write_text(
             program_help, encoding="utf-8")
+    completion_program = args.ref.with_name("llama-completion")
+    completion_help = reference_output(completion_program, "--help")
+    completion_version = reference_output(completion_program, "--version")
+    completion_script = reference_output(completion_program, "--completion-bash")
+    (args.help_fixture.parent / "llama-completion-version.txt").write_text(
+        completion_version, encoding="utf-8")
+    (args.help_fixture.parent / "llama-completion-completion.bash").write_text(
+        completion_script, encoding="utf-8")
     all_names = list(dict.fromkeys(name for names, _, _ in options for name in names))
     args.help_fixture.parent.mkdir(parents=True, exist_ok=True)
     args.help_fixture.write_text(help_text, encoding="utf-8")
@@ -148,6 +156,13 @@ def main():
         "",
         f"(defconst nl-llm-args--reference-completion {lisp_string(completion_text)}",
         '  "Exact `llama-cli --completion-bash` output from the reference.")',
+        "",
+        f"(defconst nl-llm-args--completion-help {lisp_string(completion_help)}",
+        '  "Exact `llama-completion --help` output from the reference.")',
+        f"(defconst nl-llm-args--completion-version {lisp_string(completion_version)}",
+        '  "Exact `llama-completion --version` output from the reference.")',
+        f"(defconst nl-llm-args--completion-script {lisp_string(completion_script)}",
+        '  "Exact `llama-completion --completion-bash` output from the reference.")',
         "",
         "(defconst nl-llm-args-option-table",
         "  '(",
@@ -212,7 +227,13 @@ def main():
         "Return a plist on success, or signal `user-error' for an unknown option.",
         "Value options are converted when their reference hint is numeric.",
         '"',
-        "  (let ((remaining arguments) (result nil) positional-mode positionals)",
+        "  (let ((remaining arguments)",
+        "        (result (let ((value (getenv \"LLAMA_ARG_THREADS\")))",
+        "                  (when value",
+        "                    (unless (string-match-p \"\\\\`[+-]?[0-9]+\\\\'\" value)",
+        "                      (user-error \"Invalid LLAMA_ARG_THREADS value: %s\" value))",
+        "                    (list :n_threads (string-to-number value)))))",
+        "        positional-mode positionals)",
         "    (while remaining",
         "      (let ((arg (pop remaining)))",
         "        (if (or positional-mode (equal arg \"--\"))",
