@@ -392,6 +392,7 @@
                                                (or (member model '("llama" "bert"))
                                                    (member pre '("llama3" "llama-v3" "llama-bpe"
                                                                  "falcon3" "falcon-h1" "midm-2.0"
+                                                                 "gemma4" "granite-embed-multi-311m"
                                                                  "jina-v5-nano" "lfm2" "tekken"
                                                                  "pixtral" "tekken-num3" "chameleon"
                                                                  "nemotron-3.5-embed"))))

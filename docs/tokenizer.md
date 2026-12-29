@@ -151,7 +151,7 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
-The latest harness measured 0.341 seconds in GNU Emacs 31.1 and 0.305 seconds
+The latest harness measured 0.300 seconds in GNU Emacs 31.1 and 0.299 seconds
 in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. A
 100 KB alternating `ab` input measured 0.514 seconds in Emacs and 0.342
 seconds in NeLisp, with exact 1024, 4096, and 100000 character reference
@@ -160,6 +160,14 @@ vectors. The compact repeated-character fixture also covers runs of 1,024,
 six.
 The latest filtered harness reported zero differences across 2,858 model
 cases in both runtimes, including the 12 default BOS/SEP checks.
+The full reference-generated alias run covered 13,361 rows across all 104
+pre-tokenizer aliases and Nomic UGM, plus the other fixed suites. Its first
+Emacs comparison found only two mismatches: default-add cases for
+`gemma4` and `granite-embed-multi-311m`. b13726's Gemma4 workaround forces
+BOS when metadata does not set it, so the metadata fallback now covers both
+pre-tokenizer names. The focused rerun reports zero differences across 1,578
+model cases in Emacs and NeLisp; the other 14,628 vectors in the full Emacs
+run already matched before this narrowly scoped fix.
 The 12 checked-in tokenizer fixtures total 658,039 bytes, and each fixture is
 under 300 KB. Vocabularies beyond the 19 shipped GGUF files still need
 additional parity probes.
