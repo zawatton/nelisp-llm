@@ -9,6 +9,28 @@
 (require 'nl-llm-unicode-data)
 (require 'ucs-normalize)
 
+(defconst nl-llm-vocab--deepseek-llm-letter-ranges
+  [#x41 #x5a #x61 #x7a #xb5 #xb5 #xc0 #xd6 #xd8 #xf6 #xf8 #x1ba #x1bc #x1bf
+   #x1c4 #x293 #x295 #x2af #x370 #x373 #x376 #x376 #x377 #x377 #x37b #x37d
+   #x37f #x37f #x386 #x386 #x388 #x38a #x38c #x38c #x38e #x3a1 #x3a3 #x3f5
+   #x3f7 #x481 #x48a #x52f #x531 #x556 #x10a0 #x10c5 #x13a0 #x13f5 #x13f8 #x13fd
+   #x1c90 #x1cba #x1cbd #x1cbf #x1d00 #x1d2b #x1d6b #x1d77 #x1d79 #x1d9a
+   #x1e00 #x1f15 #x1f18 #x1f1d #x1f20 #x1f45 #x1f48 #x1f4d #x1f50 #x1f57
+   #x1f59 #x1f59 #x1f5b #x1f5b #x1f5d #x1f5d #x1f5f #x1f7d #x1f80 #x1fb4
+   #x1fb6 #x1fbc #x1fbe #x1fbe #x1fc2 #x1fc4 #x1fc6 #x1fcc #x1fd0 #x1fd3
+   #x1fd6 #x1fdb #x1fe0 #x1fec #x1ff2 #x1ff4 #x1ff6 #x1ffc #x2102 #x2102
+   #x2107 #x2107 #x210a #x2113 #x2115 #x2115 #x2119 #x211d #x2124 #x2124
+   #x2126 #x2126 #x2128 #x2128 #x212a #x212d #x212f #x2134 #x2139 #x2139
+   #x213c #x213f #x2145 #x2149 #x214e #x214e #x2183 #x2183 #x2184 #x2184
+   #x2c00 #x2c7b #x2c7e #x2ce4 #x2ceb #x2cee #x2cf2 #x2cf2 #x2cf3 #x2cf3
+   #xa640 #xa66d #xa680 #xa69b #xa722 #xa76f #xa771 #xa787 #xa78b #xa78e
+   #xab70 #xabbf #xfb00 #xfb06 #xfb13 #xfb17 #xff21 #xff3a #xff41 #xff5a
+   #x10400 #x1044f #x104b0 #x104d3 #x104d8 #x104fb #x10c80 #x10cb2 #x10cc0 #x10cf2
+   #x118a0 #x118df #x1e900 #x1e943])
+
+(defconst nl-llm-vocab--deepseek-llm-punct-ranges
+  [#x21 #x2f #x3a #x7e #xff01 #xff0f #xff1a #xff5e #x2018 #x201f #x3000 #x3002])
+
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
   model pre pieces scores attrs ids merges byte-ids eog special special-trie special-ids
   trie add-bos add-eos add-sep nfc lowercase strip-accents byte-encode
@@ -398,6 +420,17 @@
       (setq out (nconc out (nl-llm-vocab--gpt2-chunks (substring text start n)))))
     out))
 
+(defun nl-llm-vocab--range-vector-p (codepoint ranges)
+  "Return non-nil when CODEPOINT belongs to sorted endpoint vector RANGES."
+  (let ((lo 0) (hi (/ (length ranges) 2)) found)
+    (while (and (< lo hi) (not found))
+      (let* ((mid (/ (+ lo hi) 2)) (start (aref ranges (* 2 mid)))
+             (end (aref ranges (1+ (* 2 mid)))))
+        (cond ((< codepoint start) (setq hi mid))
+              ((> codepoint end) (setq lo (1+ mid)))
+              (t (setq found t)))))
+    found))
+
 (defun nl-llm-vocab--default-bpe-chunks (text)
   "Split default BPE input with the b13726 fallback regex order."
   (let ((i 0) (n (length text)) (start 0) out)
@@ -610,6 +643,69 @@
       (setq chunks
             (split-by chunks
                       (lambda (chunk pos) (run chunk pos #'cjk nil))))
+      (split-by chunks
+                (lambda (chunk pos)
+                  (and (nl-llm-unicode-digit-p (aref chunk pos)) (1+ pos)))))))
+
+(defun nl-llm-vocab--deepseek-llm-chunks (text)
+  "Split TEXT with DeepSeek LLM's b13726 regex callback sequence."
+  (cl-labels
+      ((cjk (c) (or (and (<= #x0800 c) (<= c #x4e00))
+                    (and (<= #x4e00 c) (<= c #x9fa5))
+                    (and (<= #xac00 c) (<= c #xd7ff))))
+       (split-by (chunks matcher)
+         (let (out)
+           (dolist (chunk chunks)
+             (let ((i 0) (start 0) (n (length chunk)))
+               (while (< i n)
+                 (let ((end (funcall matcher chunk i)))
+                   (if end
+                       (progn
+                         (when (< start i) (push (substring chunk start i) out))
+                         (push (substring chunk i end) out)
+                         (setq i end start end))
+                     (setq i (1+ i)))))
+               (when (< start n) (push (substring chunk start n) out))))
+           (nreverse out)))
+       (run (chunk pos predicate optional-space)
+         (let ((start pos) (n (length chunk)))
+           (when (and optional-space (< start n)
+                      (nl-llm-unicode-space-p (aref chunk start)))
+             (setq start (1+ start)))
+           (when (and (< start n) (funcall predicate (aref chunk start)))
+             (setq start (1+ start))
+             (while (and (< start n) (funcall predicate (aref chunk start)))
+               (setq start (1+ start)))
+             start))))
+    (let ((chunks (list text)))
+      (setq chunks
+            (split-by chunks
+                      (lambda (chunk pos)
+                        (and (memq (aref chunk pos) '(?\r ?\n)) (1+ pos)))))
+      (setq chunks
+            (split-by
+             chunks
+             (lambda (chunk pos)
+               (run chunk pos
+                    (lambda (c) (nl-llm-vocab--range-vector-p
+                                 c nl-llm-vocab--deepseek-llm-letter-ranges)) t))))
+      (setq chunks
+            (split-by
+             chunks
+             (lambda (chunk pos)
+               (run chunk pos
+                    (lambda (c) (nl-llm-vocab--range-vector-p
+                                 c nl-llm-vocab--deepseek-llm-punct-ranges)) t))))
+      (setq chunks
+            (split-by
+             chunks
+             (lambda (chunk pos)
+               (when (and (nl-llm-unicode-space-p (aref chunk pos))
+                          (cl-every #'nl-llm-unicode-space-p
+                                    (substring chunk pos)))
+                 (length chunk)))))
+      (setq chunks
+            (split-by chunks (lambda (chunk pos) (run chunk pos #'cjk nil))))
       (split-by chunks
                 (lambda (chunk pos)
                   (and (nl-llm-unicode-digit-p (aref chunk pos)) (1+ pos)))))))
@@ -1067,12 +1163,13 @@
              (cond
               ((equal (nl-llm-vocab-pre v) "deepseek-coder")
                (nl-llm-vocab--deepseek-coder-chunks text))
+              ((equal (nl-llm-vocab-pre v) "deepseek-llm")
+               (nl-llm-vocab--deepseek-llm-chunks text))
               ((member (nl-llm-vocab-pre v)
-                       '("deepseek-llm" "starcoder" "refact" "command-r"
+                       '("starcoder" "refact" "command-r"
                          "qwen2" "qwen35" "llama-bpe"))
                (nl-llm-vocab--num1-chunks
-                text (equal (nl-llm-vocab-pre v) "deepseek-llm")
-                (if (equal (nl-llm-vocab-pre v) "llama-bpe") 3 1)))
+                text nil (if (equal (nl-llm-vocab-pre v) "llama-bpe") 3 1)))
               ((equal (nl-llm-vocab-model v) "gpt2")
                (if (equal (nl-llm-vocab-pre v) "default")
                    (nl-llm-vocab--default-bpe-chunks text)

@@ -89,11 +89,13 @@ following the source callback order. Comparisons stay exact.
 Together the fixed and random model tests contain 1,242 cases.
 
 I also ran an ephemeral 1,007-case cross-vocabulary probe (53 cases per model)
-through both runtimes. Both report the same 37 differences:
+through both runtimes. The first comparison found 37 differences. After
+porting DeepSeek LLM's ordered callbacks, its four failures disappeared; the
+same 53 indexed cases for that vocab now match in both runtimes. The remaining
+33 cases are:
 
 - Aquila: `random-00-16`, `random-00-32`.
 - BERT BGE: `random-02-14`, `random-02-22`, `random-02-38`.
-- DeepSeek LLM: `random-05-19`, `random-05-31`, `random-05-35`, `random-05-43`.
 - GPT-NeoX: `random-09-23`.
 - Llama SPM: `random-11-3`, `random-11-11`, `random-11-13`, `random-11-19`,
   `random-11-21`, `random-11-27`, `random-11-29`, `random-11-35`,
@@ -109,7 +111,7 @@ larger probes; the temporary 1,007-case fixture was removed after both runtimes
 were compared.
 
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
-the GPT-2 vocabulary took 0.99 seconds in GNU Emacs 31.1 and 1.45 seconds in
+the GPT-2 vocabulary took 0.73 seconds in GNU Emacs 31.1 and 1.71 seconds in
 NeLisp. These are single-run measurements. The current fixture set totals
 297,637 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
