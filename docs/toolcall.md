@@ -220,7 +220,7 @@ check fails against stale bytecode. The source run then passes all 205 checks.
 ## Hooks wanted
 
 Automatic tokenizer lookup for `nl-llm-peg-token` needs a caller-provided
-host vocabulary lookup is supplied through `nl-llm-peg-token-id-map`;
+host vocabulary map, supplied through `nl-llm-peg-token-id-map`;
 `nl-llm-peg-token-id` accepts explicit IDs and the parse call accepts a
 per-character token stream. Invalid byte ranges are available on parse results
 and tagged nodes. The PEG GBNF serializer drops positive and negative lookahead,
