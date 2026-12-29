@@ -139,6 +139,29 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-template-list.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+for family, source_name, template_value in (
+        ("llama-jinja", "chat_template.jinja", "Jinja {{ messages }}"),
+        ("llama-json-template", "chat_template.json", None)):
+    case = ROOT / family
+    case.mkdir(exist_ok=True)
+    for filename in ("tokenizer.model", "special_tokens_map.json", "config.json"):
+        (case / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+    case_config = json.loads((ROOT / "llama" / "tokenizer_config.json").read_text())
+    (case / "tokenizer_config.json").write_text(json.dumps(case_config))
+    if template_value is not None:
+        (case / source_name).write_text(template_value)
+        extra = case / "additional_chat_templates"
+        extra.mkdir(exist_ok=True)
+        (extra / "tools.jinja").write_text("Tools {{ messages }}")
+    else:
+        (case / source_name).write_text(json.dumps({"chat_template": [
+            {"name": "default", "template": "JSON {{ messages }}"},
+            {"name": "analysis", "template": "Think {{ messages }}"}]}))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                    str(case), "--vocab-only", "--model-name", "Test",
+                    "--outfile", str(ROOT / (family + ".reference.gguf"))], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 bpe = ROOT / "qwen2-bpe-unknown"
 bpe.mkdir(exist_ok=True)
 (bpe / "config.json").write_text((ROOT / "qwen2" / "config.json").read_text())
@@ -161,4 +184,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated thirteen reference metadata cases and one BPE reference verdict")
+print("generated fifteen reference metadata cases and one BPE reference verdict")

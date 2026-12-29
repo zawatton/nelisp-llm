@@ -218,8 +218,10 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
       (nl-llm-gguf-cli--replace-alist replacements "tokenizer.chat_template" value)
     (let ((names nil) (default nil))
       (dolist (choice value)
-        (let* ((name (or (gethash "name" choice) ""))
-               (template (gethash "template" choice))
+        (let* ((name (or (if (hash-table-p choice) (gethash "name" choice)
+                         (cdr (assoc "name" choice))) ""))
+               (template (if (hash-table-p choice) (gethash "template" choice)
+                           (cdr (assoc "template" choice))))
                (safe (replace-regexp-in-string "[^A-Za-z0-9]" "_" name)))
           (when (and (not (string-empty-p name)) (stringp template))
             (if (equal name "default")
@@ -973,12 +975,27 @@ config families with a SentencePiece tokenizer.model."
       (cond ((file-exists-p jinja)
              (setq template (with-temp-buffer
                               (insert-file-contents jinja)
-                              (buffer-string))))
+                              (buffer-string)))
+             (let ((additional (expand-file-name "additional_chat_templates" directory)))
+               (when (file-directory-p additional)
+                 (let ((files (directory-files additional t "\\.jinja\\'")))
+                   (when files
+                     (setq template
+                           (cons (list (cons "name" "default") (cons "template" template))
+                                 (mapcar
+                                  (lambda (file)
+                                    (list (cons "name" (file-name-base file))
+                                          (cons "template"
+                                                (with-temp-buffer
+                                                  (insert-file-contents file)
+                                                  (buffer-string)))))
+                                  files))))))))
             ((file-exists-p chat-json)
              (setq template
                    (gethash "chat_template"
                             (nl-llm-gguf-cli--hf-json chat-json)))))
-      (dolist (replacement (nl-llm-gguf-cli--set-chat-template nil template))
+      (when (or (stringp template) (listp template))
+       (dolist (replacement (nl-llm-gguf-cli--set-chat-template nil template))
         (let ((value (cdr replacement)))
           (setq records
                 (nl-llm-gguf-cli--hf-add
@@ -986,7 +1003,7 @@ config families with a SentencePiece tokenizer.model."
                  (if (and (consp value) (eq (car value) :array)) 9 8)
                  (if (and (consp value) (eq (car value) :array))
                      (cons (nth 1 value) (cddr value))
-                   value))))))
+                   value)))))))
     (nl-llm-gguf-write-new output records nil 3 32 'no-pad)))
 
 (defun nl-llm-gguf-cli--float32-bits-to-f16 (bits)
