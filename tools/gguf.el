@@ -927,6 +927,17 @@ config families with a SentencePiece tokenizer.model."
                  (numberp (gethash "rope_theta_swa" raw-rope)))
         (setq records (nl-llm-gguf-cli--hf-add records "gemma3.rope.freq_base_swa" 6
                                                (gethash "rope_theta_swa" raw-rope)))))
+    (let ((no-rope (gethash "no_rope_layers" config))
+          (blocks (gethash "num_hidden_layers" config)))
+      (when (and (listp no-rope) no-rope (integerp blocks))
+        (let ((pattern (if (= (length no-rope) blocks)
+                           (mapcar (lambda (value) (and (numberp value) (/= value 0))) no-rope)
+                         (cl-loop for index below blocks
+                                  collect (not (member index no-rope))))))
+          (setq records
+                (nl-llm-gguf-cli--hf-add
+                 records (concat prefix ".attention.rope_pattern") 9
+                 (cons 7 pattern))))))
     (let ((epsilon (or (gethash "rms_norm_eps" config) (gethash "norm_eps" config))))
       (when (numberp epsilon)
         (setq records (nl-llm-gguf-cli--hf-add records

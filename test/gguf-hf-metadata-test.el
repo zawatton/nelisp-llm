@@ -16,7 +16,7 @@
     (if (and (numberp left) (numberp right)) (= left right) (equal left right))))
 
 (let ((root (getenv "GGUF_HF_CASE_DIR")))
-  (dolist (family '("llama" "llama-bidirectional" "llama-yarn" "llama-yarn-nested"
+  (dolist (family '("llama" "llama-no-rope" "llama-bidirectional" "llama-yarn" "llama-yarn-nested"
                    "llama-linear" "llama-longrope" "llama-norms"
                    "llama-special-flags" "llama-special-ids"
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"
@@ -45,6 +45,6 @@
                      (error nil))))
     (unless (eq (if accepted t :false) (gethash "accepted" expected))
       (error "Qwen2 random BPE acceptance differs from b13726")))
-  (princ "GGUF HF metadata parity passed for 7 families and 13 Llama config variants\n"))
+  (princ "GGUF HF metadata parity passed for 7 families and 14 Llama config variants\n"))
 
 ;;; gguf-hf-metadata-test.el ends here
