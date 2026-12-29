@@ -5,13 +5,67 @@ import argparse
 import json
 import os
 import random
+import re
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = Path(os.environ.get("LLAMA_CLI_REF", "/tmp/llama-ref/build/bin/llama-cli"))
 SEED = 104743
+
+
+def option_rows_from_source():
+    """Read the complete generated option table, not a curated option list."""
+    source = (ROOT / "lisp/nl-llm-args.el").read_text(encoding="utf-8")
+    body = source.split("(defconst nl-llm-args-option-table", 1)[1].split(
+        "(defconst nl-llm-args-program-option-names", 1)[0]
+    rows = []
+    for line in body.splitlines():
+        if not line.lstrip().startswith("(:names "):
+            continue
+        names = re.search(r":names \(([^)]*)\)", line)
+        count = re.search(r":value-count ([0-9]+)", line)
+        takes = re.search(r":takes-value (t|nil)", line)
+        kind = re.search(r":numeric-kind (nil|\"[^\"]*\")", line)
+        hint = re.search(r":value-hint (nil|\"[^\"]*\")", line)
+        allowed = re.search(r":allowed-values \(([^)]*)\)", line)
+        if not (names and count and takes and kind and hint and allowed):
+            continue
+        rows.append({
+            "names": re.findall(r'"([^\"]+)"', names.group(1)),
+            "count": int(count.group(1)),
+            "takes": takes.group(1) == "t",
+            "kind": kind.group(1).strip('"') if kind.group(1) != "nil" else "",
+            "hint": hint.group(1).strip('"') if hint.group(1) != "nil" else "",
+            "allowed": re.findall(r'"([^\"]+)"', allowed.group(1)),
+        })
+    if not rows:
+        raise RuntimeError("generated option table was not readable")
+    return rows
+
+
+def random_value(randomizer, row):
+    """Choose among heterogeneous values and syntax shapes for one option."""
+    allowed = row["allowed"]
+    if allowed and randomizer.randrange(3) == 0:
+        return randomizer.choice(allowed)
+    if row["kind"] in ("int", "unsigned"):
+        return randomizer.choice([
+            "0", "-1", "1", "2", "8", "64", "511", "512",
+            "2147483647", "2147483648", "-2147483649", "1tail",
+            "  +2suffix", "1e2", "0x10", "", "bad", "π"])
+    if row["kind"] in ("float", "double"):
+        return randomizer.choice([
+            "0", "-0", "0.5", "-1", "1.0", "1e-3", "1e39",
+            "0x1p2", "nan", "inf", "-inf", "1.5suffix", "1e",
+            ".", "", "bad", "π"])
+    return randomizer.choice([
+        "", "x", "plain text", "two words", "--threads", "-1",
+        "auto", "on", "off", "enabled", "disabled", "none", "0x",
+        "1-4", "1,2,3", "1:0.5", "a=b", "π/路径", "bad-value"])
 
 
 def elisp_string(value):
@@ -77,8 +131,12 @@ def main():
     args = parser.parse_args()
     randomizer = random.Random(args.seed)
     cases = []
+    option_rows = option_rows_from_source()
+    reference_cwd = tempfile.mkdtemp(prefix="nl-llm-cli-options-")
     for _ in range(args.cases):
-        family = randomizer.randrange(23)
+        family = randomizer.randrange(24)
+        if randomizer.randrange(4) != 0:
+            family = 23
         if family == 0:
             value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
             argv = ["--threads", value]
@@ -170,7 +228,7 @@ def main():
                 randomizer.choice([
                     "-2", "-1", "-1tail", "0", "3", "3tail", "4",
                     "2147483648", "bad", "1e2", "  +2suffix"])]
-        else:
+        elif family == 22:
             argv = [randomizer.choice([
                 "--n-cpu-moe", "--moe-cache-mib", "--n-cpu-ffn",
                 "--repeat-last-n", "--dry-penalty-last-n",
@@ -179,9 +237,20 @@ def main():
                 randomizer.choice([
                     "-2", "-1", "0", "1", "2", "1024", "1025",
                     "2147483648", "bad", "1tail", "  +1suffix"])]
+        else:
+            row = randomizer.choice(option_rows)
+            option = randomizer.choice(row["names"])
+            argv = [option]
+            if row["takes"]:
+                argv.extend(random_value(randomizer, row)
+                            for _ in range(row["count"]))
+        # Reference callbacks can create a cache lock or path while parsing.
+        # Give each input the same clean cwd the Lisp side will get.
+        shutil.rmtree(reference_cwd)
+        os.mkdir(reference_cwd)
         ref = subprocess.run([str(REFERENCE), *argv, "--help"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             check=False)
+                             check=False, cwd=reference_cwd)
         cases.append((argv, ref.returncode == 0))
 
     entries = " ".join(
@@ -206,9 +275,12 @@ def main():
                    if not key.startswith("LLAMA_ARG_")}
     result = subprocess.run(
         [args.runner, "-Q", "--batch", "-L", str(ROOT / "lisp"),
-         "--eval", "(require 'nl-llm-args)", "--eval", expression],
+         "--eval", "(require 'nl-llm-args)", "--eval",
+         "(setq default-directory " + elisp_string(reference_cwd + "/") + ")",
+         "--eval", expression],
         env=environment, text=True, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, check=False)
+    shutil.rmtree(reference_cwd)
     print(result.stdout, end="")
     if result.returncode:
         raise SystemExit(result.returncode)

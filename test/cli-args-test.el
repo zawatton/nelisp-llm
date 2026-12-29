@@ -216,6 +216,18 @@
                                         '("--moe-cache-cpu-share" "1.1"))
                                        nil)
                                    (user-error t)))))
+  (nl-llm-cli-test--check "logit bias compound value keeps captured fields"
+                          (and (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--logit-bias" "1-4"))
+                                       :sampling_logit_bias)
+                                      "1-4")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--logit-bias" "bad"))
+                                     nil)
+                                 (user-error t))))
   (nl-llm-cli-test--check "two-value option maps both reference fields"
                           (and (equal
                                 (nl-llm-args-parse
@@ -372,6 +384,87 @@
                                   "[default]\nflash-attn=yes\n")
                                  nil)
                              (user-error t))))
+  (nl-llm-cli-test--check "handler enum and file checks"
+                          (and (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--cache-type-k" "q5_1"))
+                                       :cache_type_k)
+                                      "q5_1")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--cache-type-k" "q5_2"))
+                                     nil)
+                                 (user-error t))
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--numa" "numactl")) :numa)
+                                      "numactl")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse '("--numa" "enabled"))
+                                     nil)
+                                 (user-error t))
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--system-prompt-file"
+                                          "test/fixtures/llama-cli-help.txt"))
+                                       :system_prompt)
+                                      "test/fixtures/llama-cli-help.txt")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--system-prompt-file"
+                                        "not-a-real-prompt-file"))
+                                     nil)
+                                 (user-error t))))
+  (nl-llm-cli-test--check "generated backend-dependent and compound handler checks"
+                          (and (equal (plist-get
+                                       (nl-llm-args-parse '("--device" "none"))
+                                       :devices)
+                                      "none")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse '("--device" "CPU"))
+                                     nil)
+                                 (user-error t))
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--override-tensor" "blk.0=CPU"))
+                                       :override_tensor)
+                                      "blk.0=CPU")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--override-tensor" "blk.0=BAD"))
+                                     nil)
+                                 (user-error t))
+                               (equal (plist-get
+                                       (nl-llm-args-parse
+                                        '("--override-kv"
+                                          "key=bool:false,name=str:alpha"))
+                                       :override_kv)
+                                      "key=bool:false,name=str:alpha")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse
+                                      '("--override-kv" "key=bool:maybe"))
+                                     nil)
+                                 (user-error t))
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse '("--rpc" "host:50052"))
+                                     nil)
+                                 (user-error t))
+                               (equal (plist-get
+                                       (nl-llm-args-parse '("--fit-target" "0,1"))
+                                       :fit_target)
+                                      "0,1")
+                               (condition-case nil
+                                   (progn
+                                     (nl-llm-args-parse '("--fit-target" "off"))
+                                     nil)
+                                 (user-error t))))
   (nl-llm-cli-test--check "boolean negation"
                           (and (equal (nl-llm-args-parse '("--perf")) '(:no_perf nil))
                                (equal (nl-llm-args-parse '("--no-perf")) '(:no_perf t))))
@@ -437,12 +530,13 @@
  (let ((parsed (nl-llm-args-parse
                 '("--dry-multiplier" "1.25"
                   "--dry-sequence-breaker" "END"
-                  "--file" "p.txt"
+                  "--file" "test/fixtures/llama-cli-help.txt"
                   "--model" "m.gguf" "--mmproj" "x.gguf"
                   "--cpu-mask" "0x7" "--repeat-last-n" "17"))))
    (and (= (plist-get parsed :sampling_dry_multiplier) 1.25)
         (equal (plist-get parsed :sampling_dry_sequence_breakers) "END")
-        (equal (plist-get parsed :prompt_file) "p.txt")
+        (equal (plist-get parsed :prompt_file)
+               "test/fixtures/llama-cli-help.txt")
         (equal (plist-get parsed :model_path) "m.gguf")
         (equal (plist-get parsed :mmproj_path) "x.gguf")
         (equal (plist-get parsed :cpuparams_cpumask) "0x7")

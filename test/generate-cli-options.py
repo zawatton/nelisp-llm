@@ -86,7 +86,9 @@ def reference_numeric_kinds():
         if end is None:
             raise SystemExit("unterminated common_arg option in common/arg.cpp")
         block = source[start:end]
-        names_match = re.search(r"common_arg\s*\(\s*\{([^}]*)\}", block, re.S)
+        names_match = re.search(
+            r"common_arg\s*\(\s*(?:(?://[^\n]*(?:\n|$)|/\*.*?\*/)\s*)*\{([^}]*)\}",
+            block, re.S)
         if not names_match:
             continue
         names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
@@ -114,7 +116,9 @@ def reference_custom_validators():
     for index, start in enumerate(starts):
         end = starts[index + 1] if index + 1 < len(starts) else len(source)
         block = source[start:end]
-        names_match = re.search(r"common_arg\s*\(\s*\{([^}]*)\}", block, re.S)
+        names_match = re.search(
+            r"common_arg\s*\(\s*(?:(?://[^\n]*(?:\n|$)|/\*.*?\*/)\s*)*\{([^}]*)\}",
+            block, re.S)
         if not names_match:
             continue
         names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
@@ -141,10 +145,73 @@ def reference_custom_validators():
             validator = "float-list"
         elif "std::stof(parts[1])" in block:
             validator = "scaled-csv"
+        elif "string_parse_kv_override" in block:
+            validator = "kv-override"
+        elif "parse_tensor_buffer_overrides" in block:
+            validator = "tensor-buffer"
+        elif "parse_device_list(value)" in block:
+            validator = "device-list"
+        elif "llama_supports_rpc()" in block:
+            validator = "rpc-capability"
+        elif "std::stoull(split_arg[i])" in block:
+            validator = "unsigned-list"
+        elif "common_speculative_types_from_names" in block:
+            validator = "csv-enum"
+        elif "common_reasoning_format_from_name(value)" in block:
+            validator = "reasoning-format"
+        elif 'value == ""' in block and "GGML_NUMA_STRATEGY_DISTRIBUTE" in block:
+            validator = "empty-enum"
+        elif "is_truthy(value)" in block and "is_falsey(value)" in block:
+            validator = ("truthy-auto" if "is_autoy(value)" in block
+                         else "truthy-boolean")
+        elif "json::parse(value)" in block:
+            validator = "json"
+        elif ("json::parse(schema)" in block
+              and re.search(r"std::ifstream\s+\w+\s*\(\s*value\b", block)):
+            validator = "json-file"
+        elif (re.search(r"read_file\s*\(\s*value\s*\)", block)
+              or re.search(r"std::ifstream\s+\w+\s*\(\s*value\b", block)):
+            validator = "readable-file"
         if validator:
             for name in names:
                 result[name] = validator
     return result
+
+
+def reference_device_names(program):
+    """Return non-CPU device names printed by the pinned reference build."""
+    result = subprocess.run([str(program), "--list-devices"], check=False,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8")
+    names = re.findall(r"^\s+([A-Za-z0-9_.-]+):", result.stdout, re.M)
+    return ["none", *names]
+
+
+def reference_tensor_buffer_types(program):
+    """Ask the source handler for the buffer names compiled into its build."""
+    result = subprocess.run(
+        [str(program), "--override-tensor", "__codex__=__invalid__", "--help"],
+        check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8")
+    match = re.search(r"Available buffer types:\n((?:  .*\n)+)", result.stdout)
+    return re.findall(r"^  (\S+)\s*$", match.group(1), re.M) if match else []
+
+
+def reference_rpc_supported(program):
+    """Probe the reference's compile-time RPC guard without connecting."""
+    result = subprocess.run([str(program), "--rpc", "", "--help"], check=False,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8")
+    return "RPC not supported in this build" not in result.stdout
+
+
+def reference_max_devices():
+    """Read the b13726 implementation of llama_max_devices()."""
+    source = Path("/tmp/llama-ref/src/llama.cpp").read_text(encoding="utf-8")
+    match = re.search(r"size_t\s+llama_max_devices\s*\(\s*void\s*\)\s*\{\s*return\s+(\d+)\s*;", source)
+    if not match:
+        raise SystemExit("could not read llama_max_devices() from b13726 source")
+    return int(match.group(1))
 
 
 def reference_parameter_names():
@@ -195,7 +262,9 @@ def reference_parameter_names():
         if end is None:
             raise SystemExit("unterminated common_arg option in common/arg.cpp")
         block = source[start:end]
-        names_match = re.search(r"common_arg\s*\(\s*\{([^}]*)\}", block, re.S)
+        names_match = re.search(
+            r"common_arg\s*\(\s*(?:(?://[^\n]*(?:\n|$)|/\*.*?\*/)\s*)*\{([^}]*)\}",
+            block, re.S)
         if not names_match:
             continue
         names = re.findall(r'"(--?[A-Za-z0-9-]+)"', names_match.group(1))
@@ -238,7 +307,9 @@ def reference_value_ranges():
     for index, start in enumerate(option_starts):
         end = option_starts[index + 1] if index + 1 < len(option_starts) else len(source)
         block = source[start:end]
-        names_match = re.search(r"common_arg\s*\(\s*\{([^}]*)\}", block, re.S)
+        names_match = re.search(
+            r"common_arg\s*\(\s*(?:(?://[^\n]*(?:\n|$)|/\*.*?\*/)\s*)*\{([^}]*)\}",
+            block, re.S)
         bound = re.search(
             r"\b(\w+)\s*<\s*(GGML_SCHED_PRIO_LOW)\s*\|\|\s*\1\s*>\s*(GGML_SCHED_PRIO_REALTIME)",
             block)
@@ -332,6 +403,10 @@ def main():
     options = options_from_help(help_text)
     numeric_kinds = reference_numeric_kinds()
     custom_validators = reference_custom_validators()
+    device_names = reference_device_names(args.ref)
+    tensor_buffer_types = reference_tensor_buffer_types(args.ref)
+    rpc_supported = reference_rpc_supported(args.ref)
+    max_devices = reference_max_devices()
     parameter_names = reference_parameter_names()
     value_ranges = reference_value_ranges()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
@@ -369,6 +444,8 @@ def main():
                              if name in numeric_kinds), None)
         validator = next((custom_validators[name] for name in names
                           if name in custom_validators), None)
+        if validator == "rpc-capability" and not rpc_supported:
+            validator = "unsupported-rpc"
         names_lisp = " ".join(lisp_string(name) for name in names)
         env_match = re.search(r"\(env: ([A-Z][A-Z0-9_]*)\)", description)
         environment = lisp_string(env_match.group(1)) if env_match else "nil"
@@ -415,9 +492,32 @@ def main():
                           if allowed_match and allowed_match.group(1)
                           else (["0", "1"] if value_hint == "<0|1>"
                                 and not numeric_kind else []))
-        if {"on", "off", "auto"}.issubset(allowed_values):
+        if not allowed_values:
+            listed = re.search(
+                r"allowed values:\s*(.*?)(?:\n\s*\(|\n\(default|$)",
+                description, re.S)
+            if listed:
+                allowed_values = re.findall(
+                    r"[A-Za-z0-9_]+", listed.group(1))
+        if not allowed_values:
+            allowed_values = re.findall(
+                r"(?:^|\n)-\s+([A-Za-z][A-Za-z0-9_-]*):", description)
+        if validator == "csv-enum":
+            allowed_values = re.findall(r"[A-Za-z0-9_-]+", value_hint)
+        elif validator == "device-list":
+            allowed_values = device_names
+        elif validator == "tensor-buffer":
+            allowed_values = tensor_buffer_types
+        elif validator == "empty-enum":
+            allowed_values.append("")
+        if validator == "truthy-auto":
             allowed_values.extend(["enabled", "disabled", "true", "false",
                                    "1", "0", "-1"])
+        elif validator == "truthy-boolean":
+            allowed_values.extend(["enabled", "disabled", "true", "false",
+                                   "1", "0"])
+        elif validator == "reasoning-format":
+            allowed_values.append("auto")
         has_positive = any(name.startswith("--") and not name.startswith("--no-")
                            for name in names)
         negated = ([name for name in names
@@ -434,6 +534,7 @@ def main():
         programs = [program for program, supported in program_sets.items()
                     if any(name in supported for name in names)]
         programs_lisp = "(" + " ".join(lisp_string(program) for program in programs) + ")"
+        value_limit = max_devices if validator == "unsigned-list" else "nil"
         rows.append(
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
@@ -448,6 +549,7 @@ def main():
             f":default-text {lisp_string(default_text) if default_text is not None else 'nil'} "
             f":value-range {value_range} "
             f":value-min {value_min} "
+            f":value-limit {value_limit} "
             f":value-forbidden ({' '.join(str(v) for v in handler_range[2]) if handler_range else ''}) "
             f":allowed-values ({' '.join(lisp_string(value) for value in allowed_values)}) "
             f":description {lisp_string(description)})")
@@ -600,10 +702,83 @@ def main():
         t)
     (error nil)))
 
+(defun nl-llm-args--kv-override-valid-p (item)
+  "Return whether ITEM follows b13726 string_parse_kv_override syntax."
+  (let ((equals (string-match "=" item)))
+    (and equals (< equals 128)
+         (let ((value (substring item (1+ equals))))
+           (and (string-match "\\`\\(int\\|float\\|bool\\|str\\):\\(.*\\)\\'"
+                              value)
+                (or (not (equal (match-string 1 value) "bool"))
+                    (member (match-string 2 value) '("true" "false")))
+                (or (not (equal (match-string 1 value) "str"))
+                    (<= (length (match-string 2 value)) 127)))))))
+
 (defun nl-llm-args--validate-value (row value label)
   "Check string VALUE against ROW's generated allowed values."
   (let ((allowed (plist-get row :allowed-values))
         (validator (plist-get row :validator)))
+    (when (equal validator "unsupported-rpc")
+      (user-error "RPC support is disabled in the reference build"))
+    (when (and (equal validator "device-list")
+               (not (let ((items (split-string value "," nil)))
+                      (and items
+                           (if (equal items '("none")) t
+                             (and (not (member "none" items))
+                                  (cl-every (lambda (item) (member item allowed))
+                                            items)))))))
+      (user-error "Invalid device list for %s: %s" label value))
+    (when (and (equal validator "tensor-buffer")
+               (not (and (not (string-empty-p value))
+                         (cl-every
+                     (lambda (item)
+                       (let ((equals (string-match "=" item)))
+                         (and equals
+                              (member (substring item (1+ equals)) allowed))))
+                          (nl-llm-args--csv-fields value)))))
+      (user-error "Invalid tensor buffer override for %s: %s" label value))
+    (when (and (equal validator "kv-override")
+               (not (and (not (string-empty-p value))
+                         (cl-every #'nl-llm-args--kv-override-valid-p
+                                   (nl-llm-args--csv-fields value)))))
+      (user-error "Invalid KV override for %s: %s" label value))
+    (when (equal validator "unsigned-list")
+      (let ((items (split-string value "[,/]+" nil))
+            (limit (plist-get row :value-limit)))
+        (unless (and items (<= (length items) limit)
+                     (cl-every
+                      (lambda (item)
+                        (condition-case nil
+                            (progn
+                              (nl-llm-args--number-value
+                               '(:numeric-kind "unsigned") item label)
+                              t)
+                          (error nil)))
+                      items))
+          (user-error "Invalid unsigned list for %s: %s" label value))))
+    (when (and (member validator '("readable-file" "json-file"))
+               (not (and (file-regular-p value) (file-readable-p value))))
+      (user-error "Cannot read file for %s: %s" label value))
+    (when (equal validator "json-file")
+      (condition-case nil
+          (with-temp-buffer
+            (insert-file-contents value)
+            (if (fboundp 'json-parse-string)
+                (json-parse-string (buffer-string))
+              (json-read-from-string (buffer-string))))
+        (error (user-error "Invalid JSON file for %s: %s" label value))))
+    (when (and (equal validator "csv-enum")
+               (not (and (not (string-empty-p value))
+                         (cl-every
+                          (lambda (item) (member item allowed))
+                          (split-string value "," nil)))))
+      (user-error "Invalid value for %s: %s" label value))
+    (when (equal validator "json")
+      (condition-case nil
+          (if (fboundp 'json-parse-string)
+              (json-parse-string value)
+            (json-read-from-string value))
+        (error (user-error "Invalid JSON for %s: %s" label value))))
     (when (equal validator "removed")
       (user-error "Option has been removed: %s" label))
     (when (and (equal validator "strict-double-list")
@@ -627,15 +802,19 @@ def main():
                (not (and (string-match
                           "\\`[[:space:]]*\\([+-]?[0-9]+\\)[[:space:]]*\\([+-]\\)\\(.*\\)\\'"
                           value)
+                         (let ((token-id (match-string 1 value))
+                               (bias (match-string 3 value)))
                          (condition-case nil
                              (progn
                                (nl-llm-args--number-value
-                                '(:numeric-kind "int") (match-string 1 value) label)
-                               (nl-llm-args--stof-valid-p
-                                (match-string 3 value)))
-                           (error nil)))))
+                                '(:numeric-kind "int") token-id label)
+                               (nl-llm-args--stof-valid-p bias))
+                           (error nil))))))
       (user-error "Invalid token bias for %s: %s" label value))
-    (when (and allowed (not (member value allowed)))
+    (when (and allowed
+               (not (member validator '("device-list" "tensor-buffer"
+                                        "kv-override" "csv-enum" "unsigned-list")))
+               (not (member value allowed)))
       (user-error "Invalid value for %s: %s" label value))
     (when (and (equal (plist-get row :value-hint) "lo-hi")
                (not (nl-llm-args--cpu-range-valid-p value)))
@@ -772,6 +951,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         ";; Generated option rows: python3 test/generate-cli-options.py.",
         "",
         "(require 'cl-lib)",
+        "(require 'json)",
         "",
         f"(defconst nl-llm-args--reference-help {lisp_string(help_text)}",
         '  "Exact `llama-cli --help` text from the pinned reference build.")',

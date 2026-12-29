@@ -26,16 +26,18 @@ override or primary spelling as a fallback.
 `test/cli-args-test.el` checks the generated output, option inventory, aliases,
 and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
 1,000 seeded calls to the reference using the three help aliases and compares
-every output byte. Seed: `104729`. `test/random-cli-options.py` chooses 1,000
-seeded values/aliases, asks the reference for each acceptance status, and
-compares that status with `nl-llm-args-parse` on both runtimes. Seed: `104743`;
-both runs had zero mismatches. Run it with `python3 test/random-cli-options.py
---runner /path/to/emacs` or the corresponding NeLisp executable.
+every output byte. Seed: `104729`. `test/random-cli-options.py` now selects
+across all 211 generated option rows, varies aliases and value shapes, asks the
+reference for each acceptance status, and compares that status with
+`nl-llm-args-parse`. Seeds `104743` through `104750` covered 8,000 cases on
+Emacs; 110 acceptance differences remain, listed below. Seed `104743` also ran
+on NeLisp and had the same six differences. Run it with
+`python3 test/random-cli-options.py --runner /path/to/emacs` or NeLisp.
 
 Option and environment names use generated hash indexes. On this 351-spelling
-table, 1,000 parser cases took 49 ms on Emacs and 1.38 s on NeLisp; the 1,000
-reference process invocations took about 4 s on this runner. The parser timings
-include system config checks and cover only the implemented argument slice.
+table, 1,000 parser cases took about 75–100 ms on Emacs and 2.76 s on NeLisp;
+1,000 reference process invocations took about 4 s on this runner. The parser
+timings include system config checks.
 Reference default descriptions are retained as `:default-text` metadata; they
 are not yet expanded into a fully defaulted parameter plist.
 
@@ -94,13 +96,40 @@ taking precedence. Numeric validation supports integer `N`, float `F`/`P`, the
 `<0|1>` and numeric-range hints, and the reference `--moe-cache-cpu-share`
 interval. Boolean environment values use the reference spellings `0`, `1`,
 `true`, `false`, `on`, `off`, `enabled`, and `disabled`. Generated enum syntax
-is checked for the options that advertise a finite set, including flash
-attention, color, reasoning, and speculative sampling; tri state aliases
-normalize to `on`, `off`, or `auto`. Other per-option constraints remain
-unimplemented. The reference accepts
+is checked for finite values advertised in syntax/help and in selected
+handlers, including cache types, NUMA modes, flash attention, color, reasoning,
+speculative sampling, and speculative type lists. File-taking handlers check
+readability; inline JSON schemas are parsed, and JSON schema files are read and
+parsed. The logit-bias validator preserves captured fields while validating
+its integer-token and float-bias components. Other per-option constraints
+remain unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
 for that hint.
+
+The broad run's 110 mismatches are all reference rejections that the parser
+still accepts. Seeds and affected options are:
+
+| Seed | Cases | Failing option spellings |
+|---:|---:|---|
+| 104743 | 6 | `-mu`, `--docker-repo`, `-mmu`, `-hf` |
+| 104744 | 10 | `-hfr`, `--mmproj-url`, `--hf-repo-draft`, `--hf-repo`, `-mu`, `-dr`, `--spec-draft-hf`, `--model-url`, `-mmu` |
+| 104745 | 18 | `-hfd`, `-mmu`, `-dr`, `--mmproj-url`, `--docker-repo`, `-hfr`, `-hf`, `-ncffn`, `-mu`, `--n-cpu-ffn`, `--hf-repo` |
+| 104746 | 12 | `-hfr`, `-dr`, `-hfrd`, `-mu`, `-hf`, `--docker-repo`, `--mmproj-url`, `--hf-repo-draft` |
+| 104747 | 13 | `--hf-repo-draft`, `--mmproj-url`, `-mmu`, `-dr`, `-mu`, `-ncffn`, `--docker-repo`, `--model-url`, `-hfd`, `--n-cpu-moe-draft` |
+| 104748 | 20 | `-hf`, `-hfd`, `-mu`, `--mmproj-url`, `-hfr`, `-mmu`, `-hfrd`, `--docker-repo`, `--n-cpu-moe`, `-dr`, `-ncmoed` |
+| 104749 | 15 | `-dr`, `--hf-repo`, `--model-url`, `-mu`, `--mmproj-url`, `--docker-repo`, `-hfrd`, `-mmu` |
+| 104750 | 16 | `-ncmoe`, `-dr`, `--hf-repo`, `--docker-repo`, `-mu`, `-hf`, `-mmu`, `--spec-draft-hf`, `-hfrd`, `--model-url`, `--mmproj-url` |
+
+The model, multimodal, Hugging Face, and Docker options can resolve or download
+remote artifacts while `llama-cli --help` is running. Exact reference results
+therefore depend on network and cache state, and cannot be reproduced by this
+standalone parser without implementing those clients. The `-ncffn`, `--n-cpu-ffn`,
+`--n-cpu-moe-draft`, `--n-cpu-moe`, `-ncmoed`, and `-ncmoe` failures use values
+of `2147483647`; the reference expands one override per layer and fails with
+`std::bad_alloc`, so these resource-exhaustion cases are not safely reproduced.
+The random script prints the exact argv for each mismatch. These remain open
+cases rather than accepted parity.
 
 ## Chat and completion slices
 
