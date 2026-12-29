@@ -6,6 +6,7 @@
 
 (require 'json)
 (require 'cl-lib)
+(require 'nl-llm-regex)
 
 (defun nl-llm-schema--get (schema key)
   "Return KEY from alist or hash table SCHEMA."
@@ -368,9 +369,18 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                    (mapconcat #'identity names " \",\" space ")
                    " space \"}\"")))))
      ((equal type "string")
-      (let ((minimum (or (nl-llm-schema--get schema "minLength") 0))
+      (let ((pattern (nl-llm-schema--get schema "pattern"))
+            (minimum (or (nl-llm-schema--get schema "minLength") 0))
             (maximum (nl-llm-schema--get schema "maxLength")))
-        (if (or (> minimum 0) maximum)
+        (if pattern
+            (condition-case nil
+                (let ((parsed (nl-llm-regex-to-rule pattern name)))
+                  (dolist (rule (cdr parsed))
+                    (nl-llm-schema--add-rule rules (car rule) (cdr rule)))
+                  (nl-llm-schema--add-rule rules name (car parsed)))
+              (error (nl-llm-schema--add-primitive rules "string")
+                     (nl-llm-schema--add-rule rules name "string")))
+          (if (or (> minimum 0) maximum)
             (let ((char-rule (nl-llm-schema--add-primitive rules "char")))
               (nl-llm-schema--add-rule
                rules name
@@ -380,7 +390,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                          (nl-llm-schema--repetition char-rule minimum maximum)
                          " " quote slash quote quote))))
           (nl-llm-schema--add-primitive
-           rules "string" (if (equal name "root") "root" "string")))))
+           rules "string" (if (equal name "root") "root" "string"))))))
      (t (error "Unsupported JSON schema type: %S" type)))))
 
 (defun nl-llm-schema-to-grammar (schema)
