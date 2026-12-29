@@ -861,6 +861,8 @@ config families with a SentencePiece tokenizer.model."
          (special-map (nl-llm-gguf-cli--hf-json (expand-file-name "special_tokens_map.json" directory)))
          (family (or (gethash "model_type" raw-config) (gethash "model_type" config)))
          (prefix (cond ((member family '("llama" "mistral")) "llama")
+                       ((equal family "qwen2_moe") "qwen2moe")
+                       ((equal family "qwen3_moe") "qwen3moe")
                        ((member family '("qwen2" "qwen3" "gemma" "gemma2" "gemma3")) family)
                        (t (error "gguf-hf: unsupported model_type %s" family))))
          (sp (nl-llm-gguf-cli--hf-sentencepiece (expand-file-name "tokenizer.model" directory)))
@@ -972,7 +974,8 @@ config families with a SentencePiece tokenizer.model."
                  records (concat prefix ".rope.dimension_sections") 9
                  (cons 4 (cl-subseq sections 0 4))))))
       (when (and (numberp rope-theta) (not (equal family "gemma"))
-                 (member family '("llama" "mistral" "qwen2" "qwen3" "gemma3")))
+                 (member family '("llama" "mistral" "qwen2" "qwen3"
+                                  "qwen2_moe" "qwen3_moe" "gemma3")))
         (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".rope.freq_base")
                                                6 rope-theta)))
       (let ((sliding-rope (and (hash-table-p raw-rope)
@@ -1052,6 +1055,14 @@ config families with a SentencePiece tokenizer.model."
       (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.key_length") 4 head-dim)
             records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.value_length") 4 head-dim)))
     (setq records (nl-llm-gguf-cli--hf-add records "general.file_type" 4 1))
+    (when (member family '("qwen2_moe" "qwen3_moe"))
+      (dolist (item '(("moe_intermediate_size" . "expert_feed_forward_length")
+                      ("shared_expert_intermediate_size" . "expert_shared_feed_forward_length")))
+        (let ((value (gethash (car item) config)))
+          (when (numberp value)
+            (setq records
+                  (nl-llm-gguf-cli--hf-add records
+                                           (concat prefix "." (cdr item)) 4 value))))))
     (when (member family '("qwen2" "qwen3"))
       (let ((pooling (nl-llm-gguf-cli--hf-pooling-type directory))
             (classifier-pooling (gethash "classifier_pooling" config))

@@ -215,6 +215,11 @@ A generated Qwen2 tokenizer.json/BPE case was rejected by b13726 with
 `NotImplementedError: BPE pre-tokenizer was not recognized - update get_vocab_base_pre()`;
 the random tokenizer's hash is not registered, so no GGUF output exists. The
 test records that reference verdict, and Emacs and NeLisp both reject the case.
+Qwen2-MoE and Qwen3-MoE metadata field mappings exist, but their attempted tiny
+reference fixtures could not pass the b13726 tokenizer stage: the random
+SentencePiece tokenizer is not accepted by the Qwen tokenizer class, and forcing
+LlamaTokenizer reaches the same unrecognized BPE pre-tokenizer error. No parity
+claim is made for these two model types.
 
 ## 64 hand-picked header cases
 
