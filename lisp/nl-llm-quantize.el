@@ -951,7 +951,7 @@ Decodes implemented scalar and block GGML types to a float vector."
                       ((string= name "f8_e4m3") 1)
                       ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                                       "q5_0" "q5_1" "q8_0" "q8_1" "mxfp4" "nvfp4"
-                                      "tq1_0" "tq2_0" "ptq1_0" "iq1_s" "iq2_xxs" "iq2_xs" "iq3_xxs" "iq3_s" "iq2_s" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K"
+                                      "tq1_0" "tq2_0" "ptq1_0" "iq1_s" "iq2_xxs" "iq2_xs" "iq3_xxs" "iq3_s" "iq2_s" "iq1_m" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K"
                                       "q6_K" "q4_K" "q5_K")) nil)
                       (t (error "Decoder not implemented for GGML type %s" name))))
          (required (if width (* n width)
@@ -1147,6 +1147,38 @@ Decodes implemented scalar and block GGML types to a float vector."
                             (aset result (+ base (* ib 32) (* lane 8) j)
                                   (nl-llm-ggml--round-f32
                                    (* (nl-llm-ggml--round-f32 (* db grid-value)) sign))))))))))
+               ((string= name "iq1_m")
+                (let* ((sc (vector 0 0 0 0))
+                       (raw-scale (logior
+                                   (ash (nl-llm-ggml--read-u16le string (+ offset 48)) -12)
+                                   (logand (ash (nl-llm-ggml--read-u16le string (+ offset 50)) -8) #xf0)
+                                   (logand (ash (nl-llm-ggml--read-u16le string (+ offset 52)) -4) #xf00)
+                                   (logand (nl-llm-ggml--read-u16le string (+ offset 54)) #xf000)))
+                       (d (nl-llm-ggml--ieee-to-float raw-scale 5 10 15)))
+                  (dotimes (i 4)
+                    (aset sc i (nl-llm-ggml--read-u16le string (+ offset 48 (* i 2)))))
+                  (dotimes (ib 8)
+                    (let* ((scale-word (aref sc (/ ib 2)))
+                           (shift (* 6 (% ib 2)))
+                           (dl1 (nl-llm-ggml--round-f32
+                                 (* d (1+ (* 2 (logand (ash scale-word (- shift)) 7))))))
+                           (dl2 (nl-llm-ggml--round-f32
+                                 (* d (1+ (* 2 (logand (ash scale-word (- (+ shift 3))) 7))))))
+                           (qh0 (aref string (+ offset 32 (* ib 2))))
+                           (qh1 (aref string (+ offset 33 (* ib 2)))))
+                      (dotimes (lane 4)
+                        (let* ((qh (if (< lane 2) qh0 qh1))
+                               (index (logior
+                                       (aref string (+ offset (* ib 4) lane))
+                                       (logand (ash qh (if (or (= lane 0) (= lane 2)) 8 4)) 1792)))
+                               (delta (if (/= 0 (logand qh (if (or (= lane 0) (= lane 2)) 8 128)))
+                                          -0.125 0.125))
+                               (dl (if (< lane 2) dl1 dl2)))
+                          (dotimes (j 8)
+                            (aset result (+ base (* ib 32) (* lane 8) j)
+                                  (nl-llm-ggml--round-f32
+                                   (* dl (+ (aref nl-llm-ggml--iq1-s-grid
+                                                 (+ (* index 8) j)) delta)))))))))))
                ((string= name "iq2_s")
                 (dotimes (ib 8)
                   (let* ((scale-byte (aref string (+ offset 74 ib)))
@@ -1411,7 +1443,7 @@ Decodes implemented scalar and block GGML types to a float vector."
         (encode-coding-string result 'binary)))
      ((member name '("q1_0" "q2_0" "q4_0" "q4_1"
                      "q5_0" "q5_1" "q8_0" "q8_1" "mxfp4" "nvfp4"
-                     "tq1_0" "tq2_0" "ptq1_0" "iq1_s" "iq2_xxs" "iq2_xs" "iq3_xxs" "iq3_s" "iq2_s" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K" "q6_K"
+                     "tq1_0" "tq2_0" "ptq1_0" "iq1_s" "iq2_xxs" "iq2_xs" "iq3_xxs" "iq3_s" "iq2_s" "iq1_m" "iq4_nl" "iq4_xs" "q8_K" "q2_K" "q3_K" "q6_K"
                      "q4_K" "q5_K"))
       (nl-llm-ggml--vector-to-f32-string
        (nl-llm-ggml-decode type string n)))
