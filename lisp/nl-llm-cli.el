@@ -438,32 +438,51 @@ CHUNK-INDEX is one-based for OUTPUT-TYPE zero; TOKEN-OFFSET is used otherwise."
                               (aref rows position) (aref ids (1+ position)))))))
     (list :log-likelihood score :tokens (length continuation-ids))))
 
-(defun nl-llm-cli-multiple-choice (backend prompt choices answer &optional normalize)
+(defun nl-llm-cli-multiple-choice (backend prompt choices answer)
   "Score CHOICES after PROMPT and return selected index and correctness.
-When NORMALIZE is non-nil, select by mean log likelihood per token."
-  (let ((scores nil) (index 0) (best-index nil) (best-score nil))
-    (dolist (choice choices)
-      (let* ((score (nl-llm-cli-score-continuation backend prompt choice))
-             (value (plist-get score :log-likelihood))
-             (selection-score (if normalize
-                                  (/ value (plist-get score :tokens))
-                                value)))
-        (push (append score (list :selection-score selection-score)) scores)
-        (when (or (null best-score) (> selection-score best-score))
-          (setq best-score selection-score best-index index))
+The reference selects by mean log likelihood per token."
+  (when (or (string-empty-p prompt) (null choices))
+    (error "Multiple-choice task needs a question and answers"))
+  (let* ((sequences (mapcar (lambda (choice)
+                              (when (string-empty-p choice)
+                                (error "Multiple-choice answer is empty"))
+                              (nl-llm-cli--call backend :tokenize
+                                                (concat prompt " " choice)))
+                            choices))
+         (common 0) scores (index 0) (best-index nil) (best-score nil))
+    (while (and (cl-every (lambda (ids) (< common (length ids))) sequences)
+                (cl-every (lambda (ids)
+                            (= (nth common ids) (nth common (car sequences))))
+                          (cdr sequences)))
+      (setq common (1+ common)))
+    (dolist (ids sequences)
+      (let* ((rows (nl-llm-cli--call backend :logits (vconcat ids)))
+             (rows (if (vectorp rows) rows (vconcat rows)))
+             (count (- (length ids) common))
+             (value 0.0))
+        (dotimes (offset count)
+          (let ((target (+ common offset)))
+            (setq value (+ value (nl-llm-cli-log-softmax
+                                  (aref rows (max 0 (1- target)))
+                                  (nth target ids))))))
+        (let ((selection-score (if (> count 0) (/ value count) 0.0)))
+          (push (list :log-likelihood value :tokens count
+                      :selection-score selection-score) scores)
+          (when (or (null best-score) (> selection-score best-score))
+            (setq best-score selection-score best-index index)))
         (setq index (1+ index))))
     (list :selected best-index :correct (equal best-index answer)
-          :scores (nreverse scores))))
+          :scores (nreverse scores) :common-prefix common)))
 
 (defun nl-llm-cli-hellaswag (backend prompt endings answer)
   "Score HellaSwag ENDINGS by reference mean log likelihood per token."
   (append (list :task 'hellaswag)
-          (nl-llm-cli-multiple-choice backend prompt endings answer t)))
+          (nl-llm-cli-multiple-choice backend prompt endings answer)))
 
 (defun nl-llm-cli-winogrande (backend prompt choices answer)
   "Score WinoGrande CHOICES by reference mean log likelihood per token."
   (append (list :task 'winogrande)
-          (nl-llm-cli-multiple-choice backend prompt choices answer t)))
+          (nl-llm-cli-multiple-choice backend prompt choices answer)))
 
 (defun nl-llm-cli-hellaswag-score-task (backend task)
   "Score one parsed HellaSwag TASK with BACKEND."

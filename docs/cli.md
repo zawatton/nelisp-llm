@@ -150,7 +150,9 @@ program's reference set.
 The :logits path accepts rows as vectors/lists or packed little-endian f32
 strings. It implements stable log-softmax, perplexity, continuation likelihood,
 multiple choice, HellaSwag and WinoGrande mean-token likelihood selection, and
-KL(base || test). Perplexity retains the sum of squared token losses and formats
+KL(base || test). Multiple-choice candidates are tokenized as complete
+`question + space + answer` strings and scored from their common prefix, as in
+`multiple_choice_prepare_one_task`. Perplexity retains the sum of squared token losses and formats
 the reference final estimate line and both chunk output types.
 `test/generate-perplexity-report.py` and
 `test/generate-perplexity-chunk-report.py` extract those formulas from

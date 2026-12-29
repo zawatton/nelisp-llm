@@ -307,10 +307,15 @@
        (raw (nl-llm-cli-multiple-choice backend "a" '("b" "aab") 1))
        (hellaswag (nl-llm-cli-hellaswag backend "a" '("b" "aab") 1))
        (winogrande (nl-llm-cli-winogrande backend "a" '("b" "aab") 1)))
-  (nl-llm-cli-front--check "normalized choice score changes winner"
-                           (and (= (plist-get raw :selected) 0)
+  (nl-llm-cli-front--check "multiple choice uses reference mean likelihood"
+                           (and (= (plist-get raw :selected) 1)
                                 (= (plist-get hellaswag :selected) 1)
                                 (= (plist-get winogrande :selected) 1)
+                                (= (plist-get (car (plist-get raw :scores))
+                                              :selection-score)
+                                   (/ (plist-get (car (plist-get raw :scores))
+                                                 :log-likelihood)
+                                      (plist-get (car (plist-get raw :scores)) :tokens)))
                                 (numberp (plist-get
                                           (cadr (plist-get hellaswag :scores))
                                           :selection-score)))))
