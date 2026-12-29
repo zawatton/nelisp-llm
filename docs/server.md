@@ -36,6 +36,10 @@ conversation template and token count. `/infill` returns the exact b13726
 unsupported-model error
 when the backend exposes no infill hook; FIM-capable generation is not wired yet. Request data is passed to the backend as a plist.
 
+The HTTP keep-alive test sends two sequential requests over one TCP connection;
+both Emacs and NeLisp return two responses (about 1 ms and 14 ms in the latest
+run). Pipelined request bytes are also consumed in order by the parser loop.
+
 The endpoint payloads beyond health, props, model listing, and test-vocabulary
 tokenize/detokenize remain contract scaffolding. `/health` and `/v1/health`
 match reference status and JSON with an API key configured (health is public
