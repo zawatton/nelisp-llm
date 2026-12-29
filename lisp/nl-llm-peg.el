@@ -281,7 +281,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
     (error "Unsupported $ref %s, only references into the same document are supported"
            reference))
   (let ((target root))
-    (dolist (token (split-string (substring reference 1) "/" t))
+    (dolist (token (cdr (split-string (substring reference 1) "/" nil)))
       (cond
        ((and (listp target) (keywordp (car target)))
         (let ((key (intern (concat ":" token))))
