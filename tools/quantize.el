@@ -76,7 +76,7 @@ follow the enum range accepted by b13726, including reserved enum slots."
   "Read FILE as whitespace-separated --tensor-type assignments."
   (with-temp-buffer
     (insert-file-contents file)
-    (let ((tokens (split-string (buffer-string) "[ \t\r\n]+" t))
+    (let ((tokens (split-string (buffer-string) "[ \t\r\n\f\v]+" t))
           (result nil))
       (dolist (token tokens (nreverse result))
         (push (nl-llm-quantize-parse-tensor-type token) result)))))

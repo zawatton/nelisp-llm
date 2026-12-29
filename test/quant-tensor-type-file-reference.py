@@ -14,6 +14,8 @@ cases = (
     ("single assignment", "blk.0.attn_q.weight=Q4_0"),
     ("several lines", "attn_q=Q4_0\noutput.weight=Q8_0\n"),
     ("tabs and blank lines", "\tattn_q=Q5_0\n\noutput=IQ4_NL\t"),
+    ("vertical tab separators", "attn_q=Q4_0\voutput=Q8_0"),
+    ("form feed separators", "attn_q=Q4_0\foutput=Q8_0"),
     ("case insensitive type", "attn_q=q5_1"),
     ("duplicate assignment", "attn_q=Q4_0 attn_q=Q5_1"),
     ("regex metacharacters", "blk\\.[0-9]+\\.attn_q=Q4_0"),
