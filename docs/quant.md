@@ -142,12 +142,12 @@ that adapter.
   then fails at seed 657520, block 3, byte 48 (got 33, expected 32) in packed
   quantized values. The test also prints the first eight block bytes on mismatch.
   This test is in `test/quant-encode-reference.py` under the `iq4_xs` type entry.
-- IQ4_NL encoding is present, but its shared-raw-f32 differential in
-  `test/quant-encode-reference.py` fails at seed 657520, block 78, byte 2
-  (got 0, expected 136). Inspection of b13726 `quantize_row_iq4_nl_impl`
-  shows that the Lisp port currently evaluates only the initial scale; it
-  does not yet evaluate the `ntry` alternate scales and weighted least-squares
-  score. Porting that search is required before IQ4_NL is reference-equal.
+- IQ4_NL now evaluates the 16 b13726 scale candidates and their weighted
+  least-squares scores, with binary32 rounding at each float operation. The
+  shared-raw-f32 differential still fails at seed 657520, block 1, byte 0
+  (got 32, expected 251). The first block matches; the search loop or its
+  binary32 arithmetic still differs on the second block. This failing case is
+  in `test/quant-encode-reference.py`.
 - Q6_K importance-matrix encoding and C reference support are ported. Its
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. It currently fails at seed 7851, three blocks, sparse
