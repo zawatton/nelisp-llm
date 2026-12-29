@@ -33,13 +33,15 @@ under 0.1 seconds. These timings cover only the implemented argument slice.
 ## Remaining cases for item 1
 
 The option table is complete as an inventory, but parsing is not. Named
-remaining cases are `--cpu-range lo-hi`, `--no-kv-offload`, environment
-precedence such as `LLAMA_ARG_THREADS`, bounds such as `--poll <0...100>`,
-exact mapping of every option to its `common_params` plist key, the other
-`common/arg.cpp` program-specific option sets, preset selection, and `.ini`
-loading. Numeric validation currently recognizes common `N`, numeric range,
-and `<0|1>` syntax; enum/string validation and per-option constraints remain
-unimplemented.
+remaining cases are `--cpu-range lo-hi`, environment precedence such as
+`LLAMA_ARG_THREADS`, exact mapping of every option to its `common_params` plist
+key, full metadata and parser behavior for other program-specific options,
+preset selection, and `.ini` loading. Numeric validation currently recognizes
+common `N`, numeric range, and `<0|1>` syntax; enum/string validation and
+per-option constraints remain unimplemented. The reference accepts
+`--poll 101 --help` and `--poll -1 --help`
+with exit status 0, so no numeric bound is imposed by the CLI argument parser
+for that hint.
 
 ## Chat and completion slices
 

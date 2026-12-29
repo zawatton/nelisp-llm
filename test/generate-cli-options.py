@@ -19,7 +19,9 @@ PARAMETER_OVERRIDES = {
     "--predict": "n_predict",
     "--batch-size": "n_batch",
     "--ubatch-size": "n_ubatch",
+    "--kv-offload": "no_kv_offload",
 }
+INVERTED_BOOLEAN_OPTIONS = {"--kv-offload"}
 
 
 def reference_output(program, argument):
@@ -122,10 +124,12 @@ def main():
                    if name.startswith("--no-") or
                    (name.startswith("-n") and any(x.startswith("--no-") for x in names))]
         negated_lisp = " ".join(lisp_string(name) for name in negated)
+        inverted = positive in INVERTED_BOOLEAN_OPTIONS
         rows.append(
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
             f":parameter :{parameter} :syntax {lisp_string(syntax)} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
+            f":positive-value {'nil' if inverted else 't'} "
             f":takes-value {'t' if value_hint else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
             f":description {lisp_string(description)})")
@@ -236,7 +240,9 @@ def main():
         "                    (setq result (plist-put result parameter value)))",
         "                (when inline (user-error \"Option does not take a value: %s\" name))",
         "                (setq result (plist-put result parameter",
-        "                                       (not (member name (plist-get row :negated))))))))))))",
+        "                                       (if (member name (plist-get row :negated))",
+        "                                           (not (plist-get row :positive-value))",
+        "                                         (plist-get row :positive-value)))))))))))",
         "    (when positionals (setq result (plist-put result :positionals (nreverse positionals))))",
         "    result))",
         "",

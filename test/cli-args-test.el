@@ -93,6 +93,11 @@
   (nl-llm-cli-test--check "boolean negation"
                           (and (equal (nl-llm-args-parse '("--perf")) '(:perf t))
                                (equal (nl-llm-args-parse '("--no-perf")) '(:perf nil))))
+  (nl-llm-cli-test--check "inverted KV offload boolean"
+                          (and (equal (nl-llm-args-parse '("--kv-offload"))
+                                      '(:no_kv_offload nil))
+                               (equal (nl-llm-args-parse '("--no-kv-offload"))
+                                      '(:no_kv_offload t))))
   (nl-llm-cli-test--check "missing and invalid values rejected"
                           (and (condition-case nil
                                    (progn (nl-llm-args-parse '("--threads")) nil)
@@ -103,4 +108,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=12 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=13 failures=%d\n" nl-llm-cli-test--failures))
