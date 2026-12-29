@@ -36,7 +36,7 @@ OPTIONS = [
     ("n_predict", 0), ("n_predict", 1), ("top_k", 1),
     ("top_p", 0.95), ("min_p", 0.05), ("typical_p", 1.0),
     ("repeat_penalty", 1.0), ("presence_penalty", 0.0),
-    ("frequency_penalty", 0.0),
+    ("frequency_penalty", 0.0), ("adaptive_decay", 1.0),
 ]
 
 

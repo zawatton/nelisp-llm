@@ -796,7 +796,7 @@
                                      :null-object nil :false-object nil))
          (nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-api-key "fixture-key"))
-    (should (= (length (plist-get fixture :cases)) 62))
+    (should (= (length (plist-get fixture :cases)) 63))
     (dolist (case (plist-get fixture :cases))
       (let ((route (nl-llm-server--route
                     "POST" "/completion" (plist-get case :request)
@@ -806,13 +806,51 @@
                             (plist-get case :case) (plist-get case :option)
                             (plist-get case :value) (car route)
                             (plist-get case :status))))
-        (unless (equal (nl-llm-server-test--canonical-json
+        (unless
+            (if (= (car route) 200)
+                (equal (nl-llm-server-test--canonical-json
                         (plist-get (cadr route) :generation_settings))
                        (nl-llm-server-test--canonical-json
                         (plist-get (plist-get case :body) :generation_settings)))
+              (equal (nl-llm-server-test--canonical-json (cadr route))
+                     (nl-llm-server-test--canonical-json (plist-get case :body))))
           (ert-fail (format "case %s option %s=%S differs from b13726"
                             (plist-get case :case) (plist-get case :option)
                             (plist-get case :value))))))))
+
+(ert-deftest nl-llm-server-reference-completion-random-options ()
+  (let ((nl-llm-server-backend (nl-llm-server-test-backend))
+        (nl-llm-server-api-key "fixture-key"))
+    (dolist (seed '(13726 2026 17 91 65537 424242 9001))
+      (let* ((fixture-path
+              (expand-file-name (format "fixtures/server-completion-options-random-%d.json"
+                                         seed)
+                                nl-llm-server-test--directory))
+             (fixture (json-parse-string (with-temp-buffer
+                                           (insert-file-contents fixture-path)
+                                           (buffer-string))
+                                         :object-type 'plist :array-type 'list
+                                         :null-object nil :false-object nil)))
+        (should (= (plist-get fixture :seed) seed))
+        (should (= (length (plist-get fixture :cases)) 80))
+        (dolist (case (plist-get fixture :cases))
+          (let ((route (nl-llm-server--route
+                        "POST" "/completion" (plist-get case :request)
+                        '(("Authorization" . "Bearer fixture-key")))))
+            (unless (= (car route) (plist-get case :status))
+              (ert-fail (format "seed %d case %d status %s, expected %s"
+                                seed (plist-get case :case) (car route)
+                                (plist-get case :status))))
+            (unless
+                (if (= (car route) 200)
+                    (equal (nl-llm-server-test--canonical-json
+                            (plist-get (cadr route) :generation_settings))
+                           (nl-llm-server-test--canonical-json
+                            (plist-get (plist-get case :body) :generation_settings)))
+                  (equal (nl-llm-server-test--canonical-json (cadr route))
+                         (nl-llm-server-test--canonical-json (plist-get case :body))))
+              (ert-fail (format "seed %d case %d option projection differs from b13726"
+                                seed (plist-get case :case))))))))))
 
 (ert-deftest nl-llm-server-reference-post-only-methods ()
   (let* ((fixture-path (expand-file-name "fixtures/server-post-only-methods.json"

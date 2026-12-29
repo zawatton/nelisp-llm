@@ -1030,6 +1030,17 @@ This exercises the save file protocol without pretending to contain KV data."
      ((not (nl-llm-server--auth-p headers))
       (list 401 (cdr (nl-llm-server--error 401 "Invalid API Key" 401 "authentication_error")) nil))
      (messages-error messages-error)
+     ((and (equal method "POST") (equal path "/completion")
+           (numberp (plist-get body :adaptive_decay))
+           (> (plist-get body :adaptive_decay) 0.99))
+      (list 400
+            (list :error
+                  (list :code 400
+                        :message (format
+                                  (concat "Field 'adaptive_decay': Value must be between "
+                                          "0.000000 <= value <= 0.990000, but got %.6f")
+                                  (plist-get body :adaptive_decay))
+                        :type "invalid_request_error")) nil))
      ((and (equal path "/props") (equal method "POST"))
       (let ((update (plist-get nl-llm-server-backend :props-update)))
         (if update (list 200 (funcall update body) nil)

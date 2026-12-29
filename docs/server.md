@@ -179,7 +179,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 57 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 58 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
@@ -192,6 +192,11 @@ and both runtimes passed every case. The suite took about 90 ms on Emacs and
 215 ms on NeLisp. These timings cover the 8-token test vocabulary, not
 throughput, large bodies, or a 150,000-entry production vocabulary. Production
 token lookup has not been implemented or timed.
+
+A second seeded differential generator combines completion option values and
+prompt shapes across seven printed seeds (`13726,2026,17,91,65537,424242,9001`).
+It captured and compared 560 zero-token completion cases against b13726; each
+seed fixture is about 140 KiB. All seven seeds passed on both runtimes.
 
 The idle slot fixture matches the reference four-slot response exactly.
 With `--slot-save-path`, b13726 saves an empty slot with `n_saved: 0` and a
@@ -226,7 +231,7 @@ cases above.
 
 - Add async request scheduling, bounded slots, client disconnect cancellation,
   and per-request generation timers.
-- Match non-empty completion generation and response behavior. The 62-case
+- Match non-empty completion generation and response behavior. The 63-case
   option table compares the b13726 `generation_settings` projection at
   `n_predict: 0`; it does not prove sampled token output.
 - Match every remaining request/response/error field and run its
@@ -239,10 +244,10 @@ cases above.
   null, and non-string filenames return their exact reference errors.
 - Implement LoRA adapter state, router presets, and load/unload using backend
   hooks.
-- Extend the random differential suite to remaining endpoints and run the
-  applicable reference Python server tests. Random generators currently cover
-  tokenizer and message validation shapes, not random completion options or
-  sampled generation outputs.
+- Extend random differential coverage to remaining endpoints and run the
+  applicable reference Python server tests. Random generators cover tokenizer,
+  message validation, and zero-token completion option combinations; sampled
+  generation outputs remain untested with this deterministic backend.
 
 ## Reference HTTP hand-case table
 
@@ -333,10 +338,10 @@ These 80 hand-selected route/header combinations were captured from the b13726 r
 
 ## Reference completion option table
 
-These 62 hand-selected `/completion` option cases were captured from b13726 by
+These 63 hand-selected `/completion` option cases were captured from b13726 by
 `test/generate-server-completion-option-cases.py`. The deterministic test compares
-the full `generation_settings` projection and status for each case on Emacs and
-NeLisp. All 62 projections passed. The full response differs in `tokens_cached`
+the status and complete `generation_settings` projection for each case on Emacs
+and NeLisp. All 63 cases passed. The full response differs in `tokens_cached`
 for the empty prompt: the reference reports 11 while the test backend reports 0.
 
 | Case | Request option | Reference status and normalized setting | Local comparison |
@@ -403,6 +408,7 @@ for the empty prompt: the reference reports 11 while the test backend reports 0.
 | 59 | `repeat_penalty=1.0` | `200; repeat_penalty=1.0` | pass |
 | 60 | `presence_penalty=0.0` | `200; presence_penalty=0.0` | pass |
 | 61 | `frequency_penalty=0.0` | `200; frequency_penalty=0.0` | pass |
+| 62 | `adaptive_decay=1.0` | `400; adaptive_decay="<field absent>"` | pass |
 
 ## Reference tokenizer hand-case table
 
