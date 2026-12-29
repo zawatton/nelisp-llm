@@ -1840,9 +1840,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (sort-keys (nl-llm-jinja--as-bool sort-keys))
               (separator-list
                (and (vectorp separators) (not (stringp separators))
-                    (mapcar (lambda (separator)
-                              (if (null separator) "None"
-                                (nl-llm-jinja--string separator)))
+                    (mapcar #'nl-llm-jinja--as-string
                             (append separators nil))))
               (item-separator (or (car separator-list)
                                   (if (>= indent 0) "," ", ")))
@@ -2365,7 +2363,12 @@ When CALLER is non-nil, bind it as the macro's caller function."
 (defun nl-llm-jinja--eval (expression vars)
   "Evaluate compiled EXPRESSION in VARS."
   (pcase (car-safe expression)
-    ('var (nl-llm-jinja--resolve-path (cdr expression) vars))
+    ('var
+     (let ((value (nl-llm-jinja--resolve-path (cdr expression) vars)))
+       (when (eq value nl-llm-jinja--missing)
+         (setq nl-llm-jinja--undefined-hint
+               (mapconcat #'identity (cdr expression) ".")))
+       value))
     ('literal (cadr expression))
     ('index
      (nl-llm-jinja--member
@@ -3563,6 +3566,16 @@ When CALLER is non-nil, bind it as the macro's caller function."
        (_ (error "Invalid compiled Jinja node")))))
    nodes ""))
 
+(defun nl-llm-jinja--as-string (value)
+  "Return b13726's `as_string' result for VALUE, or its type error."
+  (if (eq value nl-llm-jinja--missing)
+      (error "%s is not a string value"
+             (if nl-llm-jinja--undefined-hint
+                 (format "Undefined (hint: '%s')"
+                         nl-llm-jinja--undefined-hint)
+               "Undefined"))
+    (if (null value) "None" (nl-llm-jinja--string value))))
+
 (defun nl-llm-jinja--string (value)
   "Return Jinja's display string for VALUE in the supported scalar subset."
   (cond ((eq value nl-llm-jinja--missing) "")
@@ -3699,7 +3712,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                (or (= (length compiled) 0)
                    (consp (aref compiled 0))))
     (error "Invalid compiled Jinja template"))
-  (let ((context (make-hash-table :test 'equal)))
+  (let ((context (make-hash-table :test 'equal))
+        (nl-llm-jinja--undefined-hint nil))
     (cond
      ((hash-table-p vars)
       (maphash (lambda (key value) (puthash key value context)) vars))

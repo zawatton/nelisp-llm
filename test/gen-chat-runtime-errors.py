@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent
 REF = Path(os.environ.get("LLAMA_REF", "../llama-ref")).resolve()
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 for name, message in (("tojson-depth", "value is nested more than 128 levels deep"),
+                      ("tojson-separator-undefined",
+                       "Undefined (hint: 'absent') is not a string value"),
                       ("macro-depth", "macro calls are nested more than 128 levels deep"),
                       ("strftime-empty", "strftime_now: failed to format time"),
                       ("strftime-buffer", "strftime_now: failed to format time"),
