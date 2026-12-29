@@ -145,6 +145,7 @@ than writing expected output by hand.
 | 95 | Kimi K3 XTML response, implicit think body, typed argument and partial think (`test-chat.cpp`) | Pass | Three outputs from a b13726 PEG builder compare response content, reasoning and integer arguments |
 | 96 | Ling 3 open thinking, close marker, tagged calls, parallel calls and stop marker (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning, and argument objects |
 | 97 | DeepSeek V3.2 forced-open thinking, content and DSML blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments; every-prefix deltas match |
+| 98 | DeepSeek V4 DSML `tool_calls`, content, reasoning and parallel invokes (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder plus the non-thinking content path compare content, reasoning and typed arguments |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

@@ -1224,6 +1224,59 @@
             (and (equal content (plist-get final :content))
                  (equal reasoning (plist-get final :reasoning)) call
                  (equal arguments (json-serialize (plist-get call :arguments))))))))
+    (let* ((tools (list (list :function (list :name "get_time" :parameters
+                                             (list :type "object" :properties
+                                                   (list :city (list :type "string")) :required '("city"))))
+                       (list :function (list :name "get_weather" :parameters
+                                             (list :type "object" :properties
+                                                   (list :city (list :type "string")) :required '("city"))))
+                       (list :function (list :name "special_function" :parameters
+                                             (list :type "object" :properties
+                                                   (list :arg1 (list :type "integer")) :required '("arg1"))))))
+           (deepseek-v4 (nl-llm-toolcall-parser "<｜Assistant｜><｜DSML｜tool_calls>"
+                                                (list :tools tools :reasoning-format 'deepseek
+                                                      :parallel-tool-calls t)))
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-deepseek-v4.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (nl-llm-toolcall-test-unhex (nth 0 fields)))
+                 (actual (nl-llm-toolcall-parse deepseek-v4 input nil))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (expected-calls nil) (index 4))
+            (while (< index (length fields))
+              (push (cons (nth index fields)
+                          (json-parse-string (nth (1+ index) fields)
+                                             :object-type 'plist :array-type 'list))
+                    expected-calls)
+              (setq index (+ index 2)))
+            (setq expected-calls (nreverse expected-calls) count (1+ count))
+            (unless (and (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (= (length expected-calls) (length (plist-get actual :tool-calls)))
+                         (cl-loop for expected in expected-calls
+                                  for call in (plist-get actual :tool-calls)
+                                  always (and (equal (car expected) (plist-get call :name))
+                                              (equal (cdr expected) (plist-get call :arguments)))))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "DeepSeek V4 DSML section matches b13726 (%d cases)" count)
+       (and (eq 'deepseek-dsml-v4 (nl-llm-toolcall-parser-format deepseek-v4))
+            (= count 5) (= mismatches 0)
+            (member "<｜DSML｜tool_calls>" (nl-llm-toolcall-trigger-words deepseek-v4))
+            (string-match-p "dsml-invoke" (nl-llm-toolcall-grammar deepseek-v4))))
+      (let ((off (nl-llm-toolcall-parser "<｜Assistant｜><｜DSML｜tool_calls>"
+                                         (list :tools tools :reasoning-format 'deepseek
+                                               :thinking-enabled nil))))
+        (let ((actual (nl-llm-toolcall-parse off "Hello, world!\nWhat's up?" nil)))
+          (nl-llm-toolcall-test-check "DeepSeek V4 disabled thinking preserves bare content"
+            (and (equal "Hello, world!\nWhat's up?" (plist-get actual :content))
+                 (equal "" (plist-get actual :reasoning)))))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7

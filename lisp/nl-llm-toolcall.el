@@ -24,6 +24,10 @@ when omitted.  The returned parser is immutable and safe to reuse."
                           ((and (string-match-p "Action:" template-text)
                                 (string-match-p "```json" template-text))
                            'cohere-markdown)
+                          ((and (string-match-p "｜DSML｜tool_calls>" template-text)
+                                (string-match-p "｜Assistant｜" template-text)) 'deepseek-dsml-v4)
+                          ((and (string-match-p "｜DSML｜ calls>" template-text)
+                                (string-match-p "｜Assistant｜" template-text)) 'deepseek-dsml-v41)
                           ((and (string-match-p "｜DSML｜" template-text)
                                 (string-match-p "｜Assistant｜" template-text)) 'deepseek-dsml)
                           ((string-match-p "｜DSML｜" template-text) 'dsml)
@@ -683,15 +687,17 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                     (= (aref raw (1- (length raw))) ?'))
                (substring raw 1 -1) raw)))))
 
-(defun nl-llm-toolcall--scan-dsml (text &optional partial)
+(defun nl-llm-toolcall--scan-dsml (text &optional partial block-name tag-space)
   "Scan DeepSeek DSML function-call blocks in TEXT."
   (ignore partial)
-  (let ((open "<｜DSML｜function_calls>")
-        (close-tag "</｜DSML｜function_calls>")
-        (invoke-open "<｜DSML｜invoke name=\"")
-        (invoke-close "</｜DSML｜invoke>")
-        (parameter-open-regexp "<｜DSML｜parameter name=\"\\([^\"]+\\)\"\\(?: string=\"\\(true\\|false\\)\"\\)?>")
-        (parameter-close "</｜DSML｜parameter>")
+  (let* ((space (if tag-space " " ""))
+        (block-name (or block-name "function_calls"))
+        (open (concat "<｜DSML｜" space block-name ">"))
+        (close-tag (concat "</｜DSML｜" space block-name ">"))
+        (invoke-open (concat "<｜DSML｜" space "invoke name=\""))
+        (invoke-close (concat "</｜DSML｜" space "invoke>"))
+        (parameter-open-regexp (concat "<｜DSML｜" space "parameter name=\"\\([^\"]+\\)\"\\(?: string=\"\\(true\\|false\\)\"\\)?>"))
+        (parameter-close (concat "</｜DSML｜" space "parameter>"))
         (cursor 0) calls spans)
     (while (string-match (regexp-quote open) text cursor)
       (let* ((start (match-beginning 0))
@@ -1053,6 +1059,8 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                       ('gigachat-v3 "<|message_sep|>\\n\\nfunction call<|role_sep|>\\n")
                       ('apertus "<|tools_prefix|>")
                       ('deepseek-dsml "<｜DSML｜function_calls>")
+                      ('deepseek-dsml-v4 "<｜DSML｜tool_calls>")
+                      ('deepseek-dsml-v41 "<｜DSML｜ calls>")
                       ('inkling "<|content_invoke_tool_json|>")
                       ('k2-horizon "<ifm|tool_calls>")
                       ('ling3 "<tool_call>")
@@ -1292,10 +1300,10 @@ markers remain in content until their call can be parsed."
   (let* ((decoded (nl-llm-peg--normalize-utf8 text partial))
          (format (nl-llm-toolcall-parser-format parser))
          (text (let* ((raw (car decoded))
-                      (raw (if (and (eq format 'deepseek-dsml)
+                 (raw (if (and (memq format '(deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
                                     (string-prefix-p "<｜Assistant｜>" raw))
                                 (substring raw (length "<｜Assistant｜>")) raw)))
-                 (cond ((and (eq format 'deepseek-dsml)
+                 (cond ((and (memq format '(deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
                              (nl-llm-toolcall-parser-thinking-enabled parser)
                              (not (string-match-p "<think>" raw)))
                         (concat "<think>" raw))
@@ -1308,6 +1316,10 @@ markers remain in content until their call can be parsed."
                        (t raw))))
          (scanned (cond ((memq format '(tagged qwen3 qwen3-coder ling3))
                         (nl-llm-toolcall--scan-tagged text partial))
+                        ((eq format 'deepseek-dsml-v4)
+                         (nl-llm-toolcall--scan-dsml text partial "tool_calls"))
+                        ((eq format 'deepseek-dsml-v41)
+                         (nl-llm-toolcall--scan-dsml text partial "calls" t))
                         ((memq format '(dsml deepseek-dsml))
                          (nl-llm-toolcall--scan-dsml text partial))
                         ((eq format 'command7)
@@ -1388,7 +1400,7 @@ markers remain in content until their call can be parsed."
                                                (cons (car span) end))
                                            span))
                       raw-spans))
-         (raw-spans (if (eq format 'deepseek-dsml)
+         (raw-spans (if (memq format '(deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
                         (mapcar (lambda (span)
                                   (let ((start (car span)))
                                     (while (and (> start 0)
@@ -1444,6 +1456,11 @@ markers remain in content until their call can be parsed."
                    (nl-llm-toolcall--reasoning without-tools)))
          (reason (if kimi-content kimi-content reason))
          (reason (if ling3-content ling3-content reason))
+         (reason (if (and (memq format '(deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
+                          (not (nl-llm-toolcall-parser-thinking-enabled parser)))
+                     (list (replace-regexp-in-string (regexp-opt '("<think>" "</think>")) ""
+                                                     (car reason) t t) "")
+                   reason))
          (reason (if (and (eq format 'inkling)
                           (not (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none)))
                      (list (replace-regexp-in-string
@@ -1465,6 +1482,8 @@ markers remain in content until their call can be parsed."
     ('cohere-markdown '("Action:" "```json"))
     ('dsml '("<｜DSML｜function_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
     ('deepseek-dsml '("<｜DSML｜function_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
+    ('deepseek-dsml-v4 '("<｜DSML｜tool_calls>" "<｜DSML｜invoke" "<｜DSML｜parameter"))
+    ('deepseek-dsml-v41 '("<｜DSML｜ calls>" "<｜DSML｜ invoke" "<｜DSML｜ parameter"))
     ('lfm2 '("<|tool_call_start|>" "<|tool_call_end|>"))
     ('kimi-k2 '("<|tool_call_begin|>"))
     ('minicpm5 '("<function" "<param"))
@@ -1524,8 +1543,7 @@ markers remain in content until their call can be parsed."
   "Return GBNF that requires one call in PARSER's format.
 Declared tools constrain the name rule.  Without declarations, TOOL is a
 placeholder name.  Parameter schemas are not yet embedded in the argument rule."
-  (let* ((format (if (eq (nl-llm-toolcall-parser-format parser) 'deepseek-dsml)
-                     'dsml (nl-llm-toolcall-parser-format parser)))
+  (let* ((format (nl-llm-toolcall-parser-format parser))
          (choice (nl-llm-toolcall-parser-tool-choice parser))
          (names (nl-llm-toolcall--grammar-names parser))
          (parameter-names (nl-llm-toolcall--grammar-parameter-names parser))
@@ -1535,6 +1553,15 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('dsml (concat (funcall quote "<｜DSML｜function_calls>")
                                 " dsml-invoke+ "
                                 (funcall quote "</｜DSML｜function_calls>")))
+                 ('deepseek-dsml (concat (funcall quote "<｜DSML｜function_calls>")
+                                         " dsml-invoke+ "
+                                         (funcall quote "</｜DSML｜function_calls>")))
+                 ('deepseek-dsml-v4 (concat (funcall quote "<｜DSML｜tool_calls>")
+                                            " dsml-invoke+ "
+                                            (funcall quote "</｜DSML｜tool_calls>")))
+                 ('deepseek-dsml-v41 (concat (funcall quote "<｜DSML｜ calls>")
+                                             " dsml-invoke+ "
+                                             (funcall quote "</｜DSML｜ calls>")))
                  ('command7 (concat (funcall quote "<|START_ACTION|>")
                                     " command7-array "
                                     (funcall quote "<|END_ACTION|>")))
@@ -1624,7 +1651,7 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                           " parameter-name " (funcall quote "\">")
                           " (json-value | string) " (funcall quote "</param>") "\n"
                           "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
-                (if (memq format '(dsml deepseek-dsml))
+                (if (memq format '(dsml deepseek-dsml deepseek-dsml-v4 deepseek-dsml-v41))
                   (concat
                    "dsml-invoke ::= " (funcall quote "<｜DSML｜invoke name=\"")
                    " name " (funcall quote "\">") " dsml-parameter* "
