@@ -1269,15 +1269,16 @@ Return the rule name."
                         (plist-member schema :maximum)
                         (plist-member schema :exclusiveMinimum)
                         (plist-member schema :exclusiveMaximum))))
-              (format-expression
-               (and (equal type "string")
-                    (stringp (plist-get schema :format))
-                    (nl-llm-peg--grammar-schema-format
-                     (plist-get schema :format))))
               (pattern-present
                (and (equal type "string")
                     (plist-member schema :pattern)
                     (stringp (plist-get schema :pattern))))
+              (format-expression
+               (and (not pattern-present)
+                    (equal type "string")
+                    (stringp (plist-get schema :format))
+                    (nl-llm-peg--grammar-schema-format
+                     (plist-get schema :format))))
               (type-list
                (and (listp type)
                     (cl-every (lambda (item)
@@ -1338,6 +1339,10 @@ Return the rule name."
                 (array-schema
                  (nl-llm-peg--grammar-schema-array
                   (car args) name schema root-schema))
+                (pattern-present
+                 (nl-llm-peg--grammar-schema-pattern
+                  (plist-get schema :pattern) name))
+                (format-expression format-expression)
                 (string-bounds
                  (nl-llm-peg--grammar-schema-add-primitive "char")
                  (let ((repeat (cond
@@ -1349,9 +1354,6 @@ Return the rule name."
                                            (if (< max-length 0) "" max-length))))))
                    (concat (nl-llm-peg--grammar-quote "\"") " " repeat " "
                            (nl-llm-peg--grammar-quote "\""))))
-                (pattern-present
-                 (nl-llm-peg--grammar-schema-pattern
-                  (plist-get schema :pattern) name))
                 (integer-bounds
                  (nl-llm-peg--grammar-bounded-integer
                   (if (plist-member schema :minimum)
@@ -1364,7 +1366,6 @@ Return the rule name."
                     (if (plist-member schema :exclusiveMaximum)
                         (1- (ceiling (plist-get schema :exclusiveMaximum)))
                       9223372036854775807))))
-                (format-expression format-expression)
                 ((member type '("string" "number" "integer" "boolean" "null" "array"))
                  (nl-llm-peg--grammar-schema-add-primitive type))
                 (t (nl-llm-peg--grammar-schema-add-primitive "value")))))
