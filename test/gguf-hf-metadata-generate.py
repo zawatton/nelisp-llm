@@ -208,6 +208,22 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "gemma3.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+gemma3_defaults = ROOT / "gemma3-defaults"
+gemma3_defaults.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (gemma3_defaults / filename).write_bytes((ROOT / "gemma" / filename).read_bytes())
+gemma3_default_text = json.loads(json.dumps(gemma3_text))
+for field in ("max_position_embeddings", "num_attention_heads", "head_dim",
+              "num_key_value_heads", "rms_norm_eps", "rope_parameters", "rope_theta"):
+    gemma3_default_text.pop(field, None)
+(gemma3_defaults / "config.json").write_text(json.dumps({
+    "model_type": "gemma3", "architectures": ["Gemma3ForCausalLM"],
+    "text_config": gemma3_default_text}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(gemma3_defaults), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "gemma3-defaults.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 llama_experts = ROOT / "llama-experts"
 llama_experts.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
@@ -311,4 +327,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated twenty-six reference metadata cases and one BPE reference verdict")
+print("generated twenty-seven reference metadata cases and one BPE reference verdict")
