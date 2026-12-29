@@ -287,6 +287,38 @@ the first eighth become `q5_K' except on Falcon; all others remain `q4_K'."
    ((and (eq category 'ffn_down) (not falcon) (< layer (/ layer-count 8))) 'q5_K)
    (t 'q4_K)))
 
+(defun nl-llm-quantize-iq1-iq2-mix-adjustment
+    (type category gqa-count expert-count ffn-down-index ffn-down-count)
+  "Return b13726 IQ1/IQ2 low-bit mix adjustment for one tensor.
+TYPE is one of `iq2_xxs', `iq2_xs', `iq1_s', `iq2_s', `iq2_m', or `iq1_m'.
+GQA-COUNT, EXPERT-COUNT, FFN-DOWN-INDEX, and FFN-DOWN-COUNT provide the
+model and ordered FFN-down context used by `llama-quant.cpp'."
+  (unless (and (memq type '(iq2_xxs iq2_xs iq1_s iq2_s iq2_m iq1_m))
+               (memq category nl-llm-quantize--tensor-categories)
+               (integerp gqa-count) (>= gqa-count 0)
+               (integerp expert-count) (>= expert-count 0)
+               (integerp ffn-down-index) (>= ffn-down-index 0)
+               (integerp ffn-down-count) (>= ffn-down-count 0))
+    (error "Invalid IQ1/IQ2 mix adjustment arguments"))
+  (cond
+   ((eq category 'token_embd)
+    (if (memq type '(iq2_s iq2_m)) 'iq3_s 'q2_K))
+   ((nl-llm-quantize-attention-v-category-p category)
+    (cond ((or (>= gqa-count 4) (>= expert-count 4)) 'q4_K)
+          ((memq type '(iq2_s iq2_m)) 'iq3_s)
+          (t 'q2_K)))
+   ((and (eq category 'attention_k) (= expert-count 8)) 'q4_K)
+   ((eq category 'ffn_down)
+    (if (< ffn-down-index (/ ffn-down-count 8))
+        (if (memq type '(iq2_s iq2_m)) 'iq3_s 'q2_K)
+      type))
+   ((eq category 'attention_output)
+    (cond ((= expert-count 8) 'q5_K)
+          ((memq type '(iq1_s iq1_m)) 'iq2_xxs)
+          ((memq type '(iq2_s iq2_m)) 'iq3_s)
+          (t type)))
+   (t type)))
+
 (defun nl-llm-quantize-q3-k-m-layer-adjustment
     (category layer layer-count attention-index falcon expert-count &optional model-70b)
   "Return b13726 Q3_K_M adjustment for CATEGORY and model context.
