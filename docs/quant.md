@@ -55,11 +55,16 @@ that adapter.
 - Q8_1 has no `to_float` callback in the b13726 `ggml_type_traits` table; its
   `d * qs` block interpretation is checked by the C adapter. Q8_K is checked
   against its public `dequantize_row_q8_K` function.
-- Encoding, importance-matrix quantization, row int8 conversion, quantize
-  tensor mixes, command-line overrides, and imatrix parsing/merge/statistics.
+- Q2_K encoding is present but fails the shared raw-f32 random differential at
+  `seed=657520`, block 0, byte 6 (`got=206`, `want=222`). The first differing
+  byte is a fitted group-scale field; zero and simple-pattern edge cases can
+  still match. Do not treat Q2_K as reference-correct yet.
+- Encoders for Q3_K through Q6_K, remaining IQ kinds, and every importance
+  matrix path remain open, along with quantize tensor mixes, command-line
+  overrides, and imatrix parsing/merge/statistics.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
-No speed result is claimed yet. The current fixture files total under 3 KB.
+The current fixture files total under 3 KB.
 
 ## Hooks wanted
 
