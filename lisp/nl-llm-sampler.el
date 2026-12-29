@@ -221,7 +221,7 @@
       (setq hole (1- second)))
     (nl-llm-sampler--heap-push heap hole top value)))
 
-(defun nl-llm-sampler--std-partial-sort (pairs count)
+(defun nl-llm-sampler--std-partial-sort-heap (pairs count)
   "Emulate libstdc++ partial_sort of PAIRS to COUNT using score-only ties."
   (let* ((n (length pairs)) (k (min (max count 0) n))
          (values (vconcat pairs)) (i 0))
@@ -247,6 +247,51 @@
             (nl-llm-sampler--heap-adjust values 0 (1- len) value))
           (setq len (1- len))))
       (cl-subseq values 0 k))))
+
+(defun nl-llm-sampler--partial-sort-bucket (pairs count)
+  "Port llama.cpp b13726's 128-bucket partial sort for PAIRS."
+  (let* ((buckets (make-vector 128 nil))
+         (needed (min (max count 0) (length pairs)))
+         (scale (nl-llm-sampler--f32-round 6.4)) (boundary 127) (have 0)
+         (out nil) (i 0))
+    (dolist (pair pairs)
+      (let* ((value (car pair))
+             (raw (cond ((= value -1.0e+INF) 0)
+                        ((= value 1.0e+INF) 127)
+                        ((/= value value) 0)
+                        (t (truncate (nl-llm-sampler--f32-round
+                                      (+ (nl-llm-sampler--f32-round (* scale value))
+                                         64.0))))))
+             (bucket (max 0 (min 127 raw))))
+        (aset buckets bucket (cons pair (aref buckets bucket)))))
+    (setq i 127)
+    (while (and (>= i 0) (< have needed))
+      (setq have (+ have (length (aref buckets i))))
+      (when (>= have needed) (setq boundary i))
+      (setq i (1- i)))
+    (when (> needed 0)
+      (setq have 0 i 127)
+      (while (and (>= i boundary) (< have needed))
+        (let* ((bucket (nreverse (aref buckets i)))
+               (take (- needed have))
+               (sorted (if (> i boundary)
+                           (nl-llm-sampler--libstd-sort
+                            (mapcar (lambda (x) (list (- (car x)) (cdr x) x)) bucket))
+                         (append (nl-llm-sampler--std-partial-sort-heap bucket take)
+                                 nil))))
+          (setq out
+                (nconc out (if (> i boundary)
+                               (mapcar (lambda (x) (nth 2 x)) sorted)
+                             sorted)))
+          (setq have (+ have (length sorted))))
+        (setq i (1- i))))
+    out))
+
+(defun nl-llm-sampler--std-partial-sort (pairs count)
+  "Emulate b13726's bucketed partial sort of PAIRS to COUNT."
+  (if (<= count 128)
+      (nl-llm-sampler--std-partial-sort-heap pairs count)
+    (nl-llm-sampler--partial-sort-bucket pairs count)))
 
 (defun nl-llm-sampler--top-k (pairs k &optional sorted)
   "Return top K PAIRS in descending score order using a bounded heap."
@@ -422,10 +467,8 @@
                         (cons (log (/ (car candidate) sum)) (cdr candidate))) kept))))))))
 
 (defun nl-llm-sampler--probabilities (pairs)
-  (if (null pairs) nil
-    (let ((mx (apply #'max (mapcar #'car pairs))) (sum 0.0))
-    (setq pairs (mapcar (lambda (x) (let ((v (exp (- (car x) mx)))) (setq sum (+ sum v)) (cons v (cdr x)))) pairs))
-      (mapcar (lambda (x) (cons (/ (car x) sum) (cdr x))) pairs))))
+  "Return b13726 float32 softmax probabilities for PAIRS."
+  (nl-llm-sampler--softmax-f32 pairs))
 
 (defun nl-llm-sampler--sum-f32 (values)
   "Sum VALUES with b13726 float32 accumulation."
@@ -559,11 +602,12 @@
            (probabilities (nl-llm-sampler--probabilities pairs))
            (entropy 0.0) (ranked nil) (index 0) (cumulative 0.0) (result nil) (done nil))
       (dolist (x probabilities)
-        (when (> (car x) 0.0)
-          (setq entropy (nl-llm-sampler--f32-round
-                         (+ entropy (nl-llm-sampler--f32-round
-                                     (* (- (car x))
-                                        (nl-llm-sampler--f32-round (log (car x))))))))))
+        (setq entropy
+              (nl-llm-sampler--f32-round
+               (+ entropy
+                  (nl-llm-sampler--f32-round
+                   (* (- (car x))
+                      (nl-llm-sampler--f32-round (log (car x)))))))))
       (dolist (x probabilities)
         (let* ((prob (car x))
                (score (nl-llm-sampler--f32-round
@@ -755,7 +799,11 @@
         (if (> n 0) (list (cons forced 1.0)) nil)
       (let ((ps (nl-llm-sampler--probabilities (nl-llm-sampler--prepare sampler logits))))
         (setq ps (sort ps (lambda (a b) (> (car a) (car b)))))
-        (cl-subseq ps 0 (min (max n 0) (length ps)))))))
+        (setq ps (cl-subseq ps 0 (min (max n 0) (length ps))))
+        (let ((total (apply #'+ (mapcar #'car ps))))
+          (if (> total 0.0)
+              (mapcar (lambda (x) (cons (/ (car x) total) (cdr x))) ps)
+            ps))))))
 
 ;;;###autoload
 (defun nl-llm-sampler-sample (sampler logits)
