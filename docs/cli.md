@@ -30,7 +30,7 @@ both runs had zero mismatches. Run it with `python3 test/random-cli-options.py
 --runner /path/to/emacs` or the corresponding NeLisp executable.
 
 Option and environment names use generated hash indexes. On this 351-spelling
-table, 1,000 parser cases took 45 ms on Emacs and 1.35 s on NeLisp; the 1,000
+table, 1,000 parser cases took 50 ms on Emacs and 1.22 s on NeLisp; the 1,000
 reference process invocations took about 4 s on this runner. The parser timings
 include system config checks and cover only the implemented argument slice.
 Reference default descriptions are retained as `:default-text` metadata; they

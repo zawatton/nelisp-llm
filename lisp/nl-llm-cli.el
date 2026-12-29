@@ -374,6 +374,19 @@ When NORMALIZE is non-nil, select by mean log likelihood per token."
   (append (list :task 'winogrande)
           (nl-llm-cli-multiple-choice backend prompt choices answer t)))
 
+(defun nl-llm-cli-hellaswag-score-task (backend task)
+  "Score one parsed HellaSwag TASK with BACKEND."
+  (nl-llm-cli-hellaswag backend (plist-get task :context)
+                        (plist-get task :endings) (plist-get task :label)))
+
+(defun nl-llm-cli-winogrande-score-task (backend task)
+  "Score one parsed WinoGrande TASK with BACKEND."
+  (nl-llm-cli-winogrande
+   backend (plist-get task :prefix)
+   (mapcar (lambda (choice) (concat choice (plist-get task :suffix)))
+           (plist-get task :choices))
+   (plist-get task :answer)))
+
 (defun nl-llm-cli-read-hellaswag (text)
   "Read reference six-line HellaSwag records from TEXT."
   (let ((lines (split-string (replace-regexp-in-string "\r" "" text) "\n"))

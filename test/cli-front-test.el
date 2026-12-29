@@ -273,6 +273,9 @@
               (nl-llm-cli-front--read-file
                (expand-file-name "fixtures/winogrande-small.csv"
                                  nl-llm-cli-front--test-directory))))
+       (backend (nl-llm-cli-front--logit-backend))
+       (hella-score (nl-llm-cli-hellaswag-score-task backend (car hella)))
+       (wino-score (nl-llm-cli-winogrande-score-task backend (car wino)))
        (task (car wino)))
   (nl-llm-cli-front--check "reference HellaSwag six-line reader"
                            (and (= (length hella) 1)
@@ -283,7 +286,12 @@
                                 (equal (plist-get task :prefix)
                                        "Sarah, the surgeon was better than Maria so ")
                                 (equal (plist-get task :choices) '("Sarah" "Maria"))
-                                (= (plist-get task :answer) 1))))
+                                (= (plist-get task :answer) 1)))
+  (nl-llm-cli-front--check "parsed tasks connect to logits scoring"
+                           (and (eq (plist-get hella-score :task) 'hellaswag)
+                                (eq (plist-get wino-score :task) 'winogrande)
+                                (= (length (plist-get hella-score :scores)) 4)
+                                (= (length (plist-get wino-score :scores)) 2))))
 
 (let* ((matrix (nl-llm-cli-bench-matrix '(:threads (1 2) :ctx-size (64 128))))
        (rows '((:model "tiny" :tokens 2) (:model "wide" :tokens 3))))
@@ -540,4 +548,4 @@
                                       nil)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=47 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=48 failures=%d\n" nl-llm-cli-front--failures))
