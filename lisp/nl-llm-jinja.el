@@ -416,7 +416,18 @@
        (pcase name
          ("upper" (upcase string))
          ("lower" (downcase string))
-         (_ (string-trim string)))))
+         (_ (if (car arguments)
+                (let ((characters
+                       (string-to-list (nl-llm-jinja--string (car arguments))))
+                      (start 0) (end (length string)))
+                  (while (and (< start end)
+                              (memq (aref string start) characters))
+                    (setq start (1+ start)))
+                  (while (and (> end start)
+                              (memq (aref string (1- end)) characters))
+                    (setq end (1- end)))
+                  (substring string start end))
+              (string-trim string))))))
     ("capitalize"
      (let ((string (downcase (nl-llm-jinja--string value))))
        (if (string-empty-p string) string
