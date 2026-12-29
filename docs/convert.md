@@ -76,6 +76,11 @@ The `AionModel.set_gguf_parameters` override has 1,543 cases from its exact
 method body: valid layer patterns, unsupported layer types, scaled RoPE,
 missing/default rope types, and seeded combinations. These prove the subclass
 metadata checks and two emitted values only.
+The Apertus xIELU tensor routing slice matches its exact b13726
+`modify_tensors` method on 1,030 generated streams, including shuffled complete
+layer sets, partial streams, interleaved parameter families, and duplicate
+layer IDs. This covers only the four activation parameter arrays, not general
+tensor transformation or model conversion.
 
 ## Not implemented yet
 

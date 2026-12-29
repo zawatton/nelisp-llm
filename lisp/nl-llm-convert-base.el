@@ -439,6 +439,30 @@ the two explicit validation failures in the reference method."
                                   (if (equal layer-type "sliding_attention") t :false))
                                 layer-types))))))))
 
+(defun nl-llm-convert-apertus-xielu-step (name value block-id layer-count state)
+  "Process one Apertus xIELU tensor event from b13726 modify_tensors.
+NAME is the tensor name, VALUE its scalar, BLOCK-ID its layer index, and
+LAYER-COUNT the configured number of layers.  STATE is a mutable hash table.
+Return a writer operation only when this event completes one parameter array;
+return nil for other tensors or incomplete arrays."
+  (let ((kind (cl-find-if (lambda (suffix) (string-suffix-p suffix name))
+                          '(".act_fn.alpha_n" ".act_fn.alpha_p"
+                            ".act_fn.beta" ".act_fn.eps"))))
+    (when kind
+      (let* ((field (substring kind (length ".act_fn.")))
+             (bucket (or (gethash field state)
+                         (let ((table (make-hash-table :test 'equal)))
+                           (puthash field table state)
+                           table))))
+        (puthash block-id (float value) bucket)
+        (when (= (hash-table-count bucket) layer-count)
+          (let ((indexes nil))
+            (maphash (lambda (index _stored) (push index indexes)) bucket)
+            (setq indexes (sort indexes #'<))
+          (let* (
+                 (method (intern (concat "add_xielu_" field))))
+            (list method (mapcar (lambda (index) (gethash index bucket)) indexes)))))))))
+
 (defun nl-llm-convert-model-part-names (directory prefix suffix)
   "Return sorted entries in DIRECTORY matching PREFIX and SUFFIX.
 
