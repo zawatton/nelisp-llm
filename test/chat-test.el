@@ -92,7 +92,7 @@
                   "reverse" "first" "last"
                   "first-empty" "last-empty" "not-defined"
                   "comment-whitespace" "global-defined" "python-literals"
-                  "test-tests"
+                  "test-tests" "chain"
                   "call-block"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
@@ -172,6 +172,7 @@
                         '(("whole" . 4) ("fraction" . 2.5)
                           ("object" . (("a" . 1))) ("array" . [1 2])
                           ("none" . nil)))
+                       ((equal case "chain") '(("x" . 42) ("y" . 500)))
                        ((equal case "membership") '(("items" . ["a" "b"])))
                        ((equal case "compare") '(("role" . "user")))
                        ((equal case "boolean")

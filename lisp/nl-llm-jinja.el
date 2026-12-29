@@ -69,6 +69,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (setq position (1+ position)))
     found))
 
+(defun nl-llm-jinja--find-operators (expression operators)
+  "Find all top-level OPERATORS in EXPRESSION, from left to right."
+  (let ((offset 0) matches match)
+    (while (setq match
+                 (nl-llm-jinja--find-operator
+                  (substring expression offset) operators :first))
+      (push (cons (car match) (+ offset (cdr match))) matches)
+      (setq offset (+ offset (cdr match) (length (car match)))))
+    (nreverse matches)))
+
 (defun nl-llm-jinja--decode-string-literal (source)
   "Decode Jinja string literal SOURCE contents, including b13726 hex escapes."
   (let ((position 0)
@@ -242,7 +252,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
-  (let ((expression (string-trim expression))
+  (catch 'nl-llm-jinja--comparison-chain
+    (let ((expression (string-trim expression))
         (groups '(("or") ("and") ("==" "!=" ">=" "<=" ">" "<"
                    " not in " " in ")
                   ("~") ("+" "-") ("*" "//" "/" "%")))
@@ -275,6 +286,24 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (let ((inside (substring expression 1 -1)))
         (unless (> (length (nl-llm-jinja--split-arguments inside)) 1)
           (setq expression inside))))
+    (let ((comparison-operators
+           (nl-llm-jinja--find-operators
+            expression '(" not in " " in " "==" "!=" ">=" "<=" ">" "<"))))
+      (when (and (> (length comparison-operators) 1)
+                 (not (nl-llm-jinja--find-operator
+                       expression '(" and " " or " " if "))))
+        (let ((start 0) operands)
+          (dolist (comparison comparison-operators)
+            (push (nl-llm-jinja--parse-expression
+                   (substring expression start (cdr comparison))) operands)
+            (setq start (+ (cdr comparison) (length (car comparison)))))
+          (push (nl-llm-jinja--parse-expression (substring expression start))
+                operands)
+          (throw 'nl-llm-jinja--comparison-chain
+                 (list 'comparison-chain (nreverse operands)
+                       (mapcar (lambda (comparison)
+                                 (string-trim (car comparison)))
+                               comparison-operators)))))
     (unless match
       (setq match (nl-llm-jinja--find-operator expression '(" if ") :first)))
     (dolist (operators groups)
@@ -457,7 +486,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (if (cdr parts)
                 (list 'filters node (mapcar #'nl-llm-jinja--parse-filter
                                             (cdr parts)))
-              node))))))))))))
+              node))))))))))))))
 
 (defun nl-llm-jinja--parse-filter (source)
   "Compile a filter SOURCE with optional simple positional arguments."
@@ -2082,6 +2111,24 @@ When CALLER is non-nil, bind it as the macro's caller function."
     ('not
      (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (cadr expression) vars))
          :false t))
+    ('comparison-chain
+     (let* ((operands (nth 1 expression))
+            (operators (nth 2 expression))
+            (left (nl-llm-jinja--eval (car operands) vars))
+            (remaining-operands (cdr operands))
+            (remaining-operators operators)
+            (result t))
+       (while (and remaining-operands remaining-operators
+                   (nl-llm-jinja--truthy-p result))
+         (let ((right (nl-llm-jinja--eval (car remaining-operands) vars)))
+           (setq result
+                 (nl-llm-jinja--eval
+                  (list 'binary (car remaining-operators)
+                        (list 'literal left) (list 'literal right)) vars)
+                 left right
+                 remaining-operands (cdr remaining-operands)
+                 remaining-operators (cdr remaining-operators))))
+       (if (nl-llm-jinja--truthy-p result) t :false)))
     ('binary
      (let* ((operator (nth 1 expression))
             (left (nl-llm-jinja--eval (nth 2 expression) vars))
@@ -2347,7 +2394,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
          ""
        (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'index 'member 'unary 'conditional 'select 'filters 'binary 'not 'test 'call 'method
+       ((or 'var 'literal 'index 'member 'unary 'conditional 'select 'filters 'binary 'comparison-chain 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if

@@ -47,6 +47,8 @@ CASES = [
     ("less than", "{{ 3 < 4 }}", {}),
     ("greater or equal", "{{ 4 >= 4 }}", {}),
     ("less or equal", "{{ 4 <= 4 }}", {}),
+    ("chained comparison", "{{ 1 <= x <= 100 }}", {"x": 42}),
+    ("chained comparison short circuit", "{{ 2 < 1 < absent }}", {}),
     ("string membership true", "{{ 'Ad' in name }}", {"name": "Ada"}),
     ("string membership false", "{{ 'xy' in name }}", {"name": "Ada"}),
     ("sequence membership", "{{ 'b' in items }}", {"items": ["a", "b"]}),
