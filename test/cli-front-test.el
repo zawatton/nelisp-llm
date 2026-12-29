@@ -190,10 +190,14 @@
        messages)
   (unwind-protect
       (let ((default-directory directory))
+        (make-directory (expand-file-name "nested" directory))
         (let ((coding-system-for-write 'utf-8-unix))
           (write-region "glob text" nil (expand-file-name "match.txt" directory)
                         nil 'silent)
           (write-region "skip" nil (expand-file-name "other.el" directory)
+                        nil 'silent)
+          (write-region "nested text" nil
+                        (expand-file-name "nested/deep.txt" directory)
                         nil 'silent))
         (nl-llm-cli--command session "/glob *.txt" (lambda (_text) nil))
         (nl-llm-cli-session-turn session "question")
@@ -208,7 +212,14 @@
                                       (not (string-match-p "other.el" (plist-get
                                                                        (cadr messages)
                                                                        :content))))))
-    (delete-directory directory t)))
+        (let ((default-directory directory))
+          (nl-llm-cli--command session "/glob **/*.txt" (lambda (_text) nil)))
+        (nl-llm-cli-session-turn session "again")
+        (setq messages (nl-llm-cli-session-messages session))
+        (nl-llm-cli-front--check "glob double star includes nested files"
+                                 (string-match-p "nested/deep.txt"
+                                                 (plist-get (cadr messages) :content))))
+    (delete-directory directory t))
 
 (let* ((backend (nl-llm-cli-front--logit-backend))
        (ppl (nl-llm-cli-perplexity backend '(0 1)))
@@ -436,4 +447,4 @@
                                        "recovered"))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=35 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=36 failures=%d\n" nl-llm-cli-front--failures))
