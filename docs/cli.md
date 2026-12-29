@@ -76,7 +76,11 @@ remaining error-text differences:
 The same 100-case CLI diagnostic seed `7` has one mismatch on both runtimes:
 the detailed nlohmann JSON parse error for `--chat-template-kwargs on`; random seed `104729` still exposes JSON parser diagnostics and tool-specific error wording listed above.
 Diagnostic mismatches can be written as JSON with `--mismatch-json`; the
-generated corpus records each argv and both error lines.
+generated corpus records each argv and both error lines. A separate
+acceptance-only sweep for the code in `cfbb086` ran ten seeds of 1,000 argv
+cases for each of the seven tools on each runtime (70,000 cases per
+runtime). Emacs and NeLisp both had zero acceptance differences. This
+sweep does not establish exact error-text or resulting-parameter parity.
 
 ## Remaining cases for item 1
 
