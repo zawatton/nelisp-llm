@@ -129,6 +129,13 @@ CASES = [
      "{{ '. a._ .'|lstrip(chars=' .') }}|"
      "{{ '. a._ .'|rstrip(chars=' .') }}|"
      "{{ '. a._ .'|strip(chars=none) }}", {}),
+    ("attribute sort option keywords",
+     "{{ rows|sort(reverse=true, case_sensitive=false, attribute='name')|tojson }}|"
+     "{{ rows|min(case_sensitive=false, attribute='name')|tojson }}|"
+     "{{ rows|max(case_sensitive=true, attribute='name')|tojson }}|"
+     "{{ rows|unique(case_sensitive=false, attribute='name')|tojson }}",
+     {"rows": [{"name": "b", "rank": 2}, {"name": "A", "rank": 1},
+                {"name": "a", "rank": 3}, {"name": "B", "rank": 4}]}),
 ]
 
 

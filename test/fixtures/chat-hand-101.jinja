@@ -1,0 +1,1 @@
+{{ rows|sort(reverse=true, case_sensitive=false, attribute='name')|tojson }}|{{ rows|min(case_sensitive=false, attribute='name')|tojson }}|{{ rows|max(case_sensitive=true, attribute='name')|tojson }}|{{ rows|unique(case_sensitive=false, attribute='name')|tojson }}

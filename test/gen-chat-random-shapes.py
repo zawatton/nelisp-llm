@@ -37,7 +37,9 @@ def make_cases(seed):
             rows = [{"name": rng.choice(NAMES), "active": rng.choice([True, False]),
                      "rank": rng.randint(-30, 30)}
                     for _ in range(rng.randint(1, 7))]
-            cases.append({"kind": kind, "rows": rows})
+            cases.append({"kind": kind, "rows": rows,
+                          "reverse": rng.choice([True, False]),
+                          "case_sensitive": rng.choice([True, False])})
         elif kind == "slice":
             value = rng.choice(["abcdefghijk", "0123456789", "alpha_beta"])
             start = rng.choice([-len(value) - 2, -5, -2, 0, 1, 3, len(value)])

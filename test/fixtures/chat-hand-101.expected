@@ -1,0 +1,1 @@
+[{"name": "b", "rank": 2}, {"name": "B", "rank": 4}, {"name": "A", "rank": 1}, {"name": "a", "rank": 3}]|{"name": "A", "rank": 1}|{"name": "b", "rank": 2}|[{"name": "b", "rank": 2}, {"name": "A", "rank": 1}]
