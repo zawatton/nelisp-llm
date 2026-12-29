@@ -976,6 +976,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (t character))))
    (string-to-list string) ""))
 
+(defun nl-llm-jinja--filter-argument (arguments name position)
+  "Return keyword NAME or positional POSITION from filter ARGUMENTS."
+  (let ((keyword (assoc-string name arguments)))
+    (if keyword
+        (cdr keyword)
+      (let ((argument (nth position arguments)))
+        (unless (consp argument) argument)))))
+
 (defun nl-llm-jinja--undefined-filter (name)
   "Return b13726 NAME's result when applied to an undefined value."
   (cond
@@ -1379,21 +1387,18 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (if trailing
             (concat "\n" (if blank indent "")) ""))))
     ("tojson"
-     (let ((ensure-ascii nil) (sort-keys nil) (indent nil) (separators nil)
-           (position 0))
-       (dolist (argument arguments)
-         (if (consp argument)
-             (pcase (car argument)
-               ("ensure_ascii" (setq ensure-ascii (cdr argument)))
-               ("sort_keys" (setq sort-keys (cdr argument)))
-               ("indent" (setq indent (cdr argument)))
-               ("separators" (setq separators (cdr argument))))
-           (pcase position
-             (0 (setq ensure-ascii argument))
-             (1 (setq indent argument))
-             (2 (setq separators argument))
-             (3 (setq sort-keys argument)))
-           (setq position (1+ position))))
+     (when (> (length arguments) 4)
+       (signal 'error
+               (list (format
+                      "Function 'tojson' expected between 1 and 5 arguments, got %d"
+                      (1+ (length arguments))))))
+     (let ((ensure-ascii (nl-llm-jinja--filter-argument
+                          arguments "ensure_ascii" 0))
+           (indent (nl-llm-jinja--filter-argument arguments "indent" 1))
+           (separators (nl-llm-jinja--filter-argument
+                        arguments "separators" 2))
+           (sort-keys (nl-llm-jinja--filter-argument
+                       arguments "sort_keys" 3)))
        (let ((json (nl-llm-jinja--json value ensure-ascii sort-keys)))
          (when separators
            (setq json (nl-llm-jinja--json-separators json separators)))
