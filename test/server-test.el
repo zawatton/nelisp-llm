@@ -1526,6 +1526,28 @@
                            (length (plist-get (cadr route) :results)))
                          (plist-get case :result_count))))))))))
 
+(ert-deftest nl-llm-server-reference-openai-n-schema-fixture ()
+  "Compare OpenAI choice-count conversion with captured b13726 responses."
+  (let* ((fixture-path (expand-file-name "fixtures/server-n.json"
+                                         nl-llm-server-test--directory))
+         (fixture (nl-llm-server--parse-json
+                   (with-temp-buffer
+                     (insert-file-contents fixture-path)
+                     (buffer-string))))
+         (nl-llm-server-backend (nl-llm-server-test-backend)))
+    (dolist (case (plist-get fixture :cases))
+      (let ((route (nl-llm-server--route
+                    "POST" "/v1/chat/completions"
+                    (plist-get case :request) nil)))
+        (should (= (car route) (plist-get case :status)))
+        (if (= (car route) 200)
+            (should (= (length (plist-get (cadr route) :choices))
+                       (plist-get case :choices)))
+          (should (equal (nl-llm-server-test--reference-json (cadr route))
+                         (nl-llm-server-test--reference-json
+                          (nth (plist-get case :expected_id)
+                               (plist-get fixture :expected))))))))))
+
 (ert-deftest nl-llm-server-rerank-formats-and-sorts-reference-ranks ()
   (let* ((backend (plist-put (nl-llm-server-test-backend) :rerank
                              (lambda (_body)

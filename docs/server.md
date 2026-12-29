@@ -51,6 +51,11 @@ The `:rerank` hook returns worker rank rows; the default test backend uses a
 deterministic lexical-overlap scorer, while the route sorts rows, applies
 `top_n`, totals evaluated tokens, and formats both standard and TEI responses.
 The test scorer does not claim model-score parity.
+OpenAI `n` now follows b13726's `n_cmpl` schema: null leaves the default,
+booleans and fractional numbers convert to `int32_t`, integer widths wrap as
+the C++ JSON conversion does, and values outside `1..n-slots` return the
+reference error. `server-n.json` compares 23 captured reference cases covering
+those boundaries and string, array, and object type errors.
 Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.

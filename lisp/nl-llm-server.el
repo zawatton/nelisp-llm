@@ -836,6 +836,28 @@ The result is a cons of offset in the joined text and stop string."
         -2147483648)))
    (t document-count)))
 
+(defun nl-llm-server--json-int32 (value)
+  "Convert JSON numeric VALUE like nlohmann's `get<int32_t>'."
+  (cond
+   ((eq value t) 1)
+   ((eq value :json-false) 0)
+   ((integerp value)
+    (if (<= -9223372036854775808 value 18446744073709551615)
+        (let ((wrapped (logand value #xffffffff)))
+          (if (>= wrapped #x80000000) (- wrapped #x100000000) wrapped))
+      -2147483648))
+   ((floatp value)
+    (let ((converted (truncate value)))
+      (if (<= -2147483648 converted 2147483647) converted -2147483648)))
+   (t (signal 'wrong-type-argument (list 'numberp value)))))
+
+(defun nl-llm-server--choice-count (body)
+  "Return the validated OpenAI choice count from BODY."
+  (let ((value (plist-get body :n)))
+    (if (or (not (plist-member body :n)) (eq value :json-null))
+        1
+      (nl-llm-server--json-int32 value))))
+
 (defun nl-llm-server--rerank-documents (body)
   "Return the selected documents value from rerank BODY.
 JSON null in `documents' falls back to `texts', matching b13726 `json_value'."
@@ -1360,7 +1382,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                                 (plist-get body :max_tokens))
                    body))
          (choice-count (if (equal path "/completion") 1
-                         (truncate (max 1 (min 16 (or (plist-get body :n) 1))))))
+                         (nl-llm-server--choice-count body)))
          (want-probabilities
           (if (equal path "/v1/chat/completions")
               (nl-llm-server--json-true-p (plist-get body :logprobs))
@@ -1897,7 +1919,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                    body))
          (created (floor (float-time)))
          (identifier "chatcmpl-test")
-         (choice-count (truncate (max 1 (min 16 (or (plist-get body :n) 1)))))
+         (choice-count (nl-llm-server--choice-count body))
          (top-count (let ((value (plist-get body :logprobs)))
                       (if (numberp value) (truncate value) value)))
          (want-probabilities (and (numberp top-count) (> top-count 0)))
@@ -1986,7 +2008,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                                 (plist-get body :max_tokens))
                    body))
          (id "chatcmpl-test") (created (floor (float-time)))
-         (count (truncate (max 1 (min 16 (or (plist-get body :n) 1)))))
+         (count (nl-llm-server--choice-count body))
          (want-logprobs (nl-llm-server--json-true-p (plist-get body :logprobs)))
          (top-count (let ((value (plist-get body :top_logprobs)))
                       (if (numberp value) (truncate value) value)))
@@ -2285,7 +2307,9 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
      ((and (equal method "POST")
            (member path '("/v1/completions" "/v1/chat/completions"))
            (plist-member body :n)
-           (not (numberp (plist-get body :n))))
+           (not (eq (plist-get body :n) :json-null))
+           (not (numberp (plist-get body :n)))
+           (not (memq (plist-get body :n) '(t :json-false))))
       (list 400 (list :error
                       (list :code 400
                             :message (concat "Field 'n': "
@@ -2299,15 +2323,16 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
      ((and (equal method "POST")
            (member path '("/v1/completions" "/v1/chat/completions"))
            (plist-member body :n)
+           (not (eq (plist-get body :n) :json-null))
            (let* ((maximum (or (plist-get
                                (funcall (plist-get nl-llm-server-backend :model-info))
                                :n-slots) 1))
-                  (count (plist-get body :n)))
+                  (count (nl-llm-server--json-int32 (plist-get body :n))))
              (or (< count 1) (> count maximum))))
       (let* ((maximum (or (plist-get
                            (funcall (plist-get nl-llm-server-backend :model-info))
                            :n-slots) 1))
-             (count (plist-get body :n)))
+             (count (nl-llm-server--json-int32 (plist-get body :n))))
         (list 400 (list :error
                         (list :code 400
                               :message (format "Field 'n': Value must be between 1 <= value <= %s, but got %s"
