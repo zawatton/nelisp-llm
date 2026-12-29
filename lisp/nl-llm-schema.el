@@ -346,6 +346,9 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (required (mapcar (lambda (key)
                                  (if (symbolp key) (symbol-name key) key)) required))
              (optional-one (and (null required) (= (length properties) 1)))
+             (optional-many (and (null required) (> (length properties) 1)
+                                 (eq (nl-llm-schema--get schema "additionalProperties")
+                                     :false)))
              (names nil))
         (dolist (property properties)
           (let* ((key (if (symbolp (car property))
@@ -353,7 +356,7 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                  (property-schema (cdr property))
                  (property-type (nl-llm-schema--get property-schema "type"))
                  (key-rule (concat key "-kv")))
-            (unless (and (or (member key required) optional-one) property-type
+            (unless (and (or (member key required) optional-one optional-many) property-type
                          (member property-type
                                  '("string" "boolean" "number" "integer" "null")))
               (error "Unsupported object property schema"))
@@ -363,15 +366,40 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
              (concat (nl-llm-schema--literal key) " space \":\" space " property-type))
             (push key-rule names)))
         (setq names (nreverse names))
-        (unless (or (= (length names) (length required)) optional-one)
+        (unless (or (= (length names) (length required)) optional-one optional-many)
           (error "Optional object properties are unsupported"))
         (nl-llm-schema--add-rule
          rules name
-         (if optional-one
-             (concat "\"{\" space  (" (car names) " )? space \"}\"")
+         (cond
+          (optional-one
+           (concat "\"{\" space  (" (car names) " )? space \"}\""))
+          (optional-many
+           (let ((suffixes nil))
+             (cl-labels
+                 ((add-rest (tail)
+                    (when (cdr tail)
+                      (let* ((current (car tail))
+                             (next (cadr tail))
+                             (rest (concat (replace-regexp-in-string "-kv\\'" "" current)
+                                           "-rest"))
+                             (next-rest (add-rest (cdr tail))))
+                        (nl-llm-schema--add-rule
+                         rules rest
+                         (concat "( \",\" space " next " )?"
+                                 (if next-rest (concat " " next-rest) "")))
+                        rest))))
+               (let ((tail names))
+                 (while tail
+                   (push (concat (car tail)
+                                 (if (cdr tail)
+                                     (concat " " (add-rest tail)) "")) suffixes)
+                   (setq tail (cdr tail)))))
+             (concat "\"{\" space  (" (mapconcat #'identity (nreverse suffixes) " | ")
+                     " )? space \"}\"")))
+          (t
            (concat "\"{\" space "
                    (mapconcat #'identity names " \",\" space ")
-                   " space \"}\"")))))
+                   " space \"}\""))))))
      ((equal type "string")
       (let ((pattern (nl-llm-schema--get schema "pattern"))
             (minimum (or (nl-llm-schema--get schema "minLength") 0))
