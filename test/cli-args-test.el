@@ -54,6 +54,17 @@
                                                            nl-llm-args--option-index)
                                                  :default-text)
                                       "0, 0 = loaded from model")))
+  (nl-llm-cli-test--check "INI global, default, and named preset sections"
+                          (let* ((path (expand-file-name
+                                        "test/fixtures/cli-preset.ini" root))
+                                 (global-default (nl-llm-args-read-ini path))
+                                 (named (nl-llm-args-read-ini path "small")))
+                            (and (= (plist-get global-default :n_threads) 2)
+                                 (= (plist-get global-default :n_ctx) 64)
+                                 (= (plist-get named :n_threads) 2)
+                                 (= (plist-get named :n_ctx) 128)
+                                 (plist-member named :perf)
+                                 (null (plist-get named :perf)))))
   (nl-llm-cli-test--check "program option inventories"
                           (let ((ok (= (length nl-llm-args-program-option-names) 7)))
                             (dolist (entry nl-llm-args-program-option-names)
@@ -165,4 +176,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=19 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=20 failures=%d\n" nl-llm-cli-test--failures))

@@ -161,6 +161,82 @@ def main():
         "      (string-to-number value))",
         "     (t value))))",
         ""]
+    ini_source = r'''(defun nl-llm-args-parse-ini (text &optional preset)
+  "Parse preset TEXT, selecting PRESET or the reference default section.
+Global `*' options are applied first; unknown keys are ignored like config.ini."
+  (let ((lines (split-string text "\r\n\\|\n\\|\r"))
+        (sections (make-hash-table :test 'equal))
+        (key-index (make-hash-table :test 'equal))
+        (section "default"))
+    (dolist (row nl-llm-args-option-table)
+      (dolist (name (plist-get row :names))
+        (puthash (replace-regexp-in-string "\\`-+" "" name) row key-index))
+      (let ((environment (plist-get row :environment)))
+        (when environment (puthash environment row key-index))))
+    (dolist (raw lines)
+      (let ((line (string-trim
+                   (replace-regexp-in-string "[ \t]+[;#].*\\'" "" raw))))
+        (cond
+         ((or (string-empty-p line) (string-prefix-p ";" line)
+              (string-prefix-p "#" line)))
+         ((string-match "\\`\\[\\([^]]+\\)\\]\\'" line)
+          (setq section (string-trim (match-string 1 line))))
+         ((string-match "\\`\\([[:alnum:]_.-]+\\)[ \t]*=[ \t]*\\(.*\\)\\'" line)
+          (let* ((key (match-string 1 line))
+                 (value (string-trim (match-string 2 line)))
+                 (values (or (gethash section sections)
+                             (let ((table (make-hash-table :test 'equal)))
+                               (puthash section table sections) table))))
+            (puthash key value values)))
+         (t (user-error "Invalid preset line: %s" line)))))
+    (let ((result nil)
+          (sections-to-apply (delete-dups (list "*" (or preset "default")))))
+      (dolist (name sections-to-apply)
+        (let ((values (gethash name sections)))
+          (when values
+            (maphash
+             (lambda (key value)
+               (unless (equal key "version")
+                 (let ((row (gethash key key-index)))
+                   (when row
+                     (let* ((parameter (plist-get row :parameter))
+                            (negative (member (concat "--" key)
+                                              (plist-get row :negated)))
+                            (positive (plist-get row :positive-value))
+                            (truth (member value '("1" "true" "on" "enabled")))
+                            (falsehood (member value
+                                               '("0" "false" "off" "disabled")))
+                            (parsed
+                             (if (plist-get row :takes-value)
+                                 (if (and (plist-get row :value-hint)
+                                          (string-match-p
+                                           "\\_<N\\_>"
+                                           (plist-get row :value-hint)))
+                                     (progn
+                                       (unless (string-match-p
+                                                "\\`[+-]?[0-9]+\\(?:\\.[0-9]+\\)?\\'"
+                                                value)
+                                         (user-error "Invalid preset value for %s: %s"
+                                                     key value))
+                                       (string-to-number value))
+                                   value)
+                               (progn
+                                 (unless (or truth falsehood)
+                                   (user-error "Invalid preset boolean for %s: %s"
+                                               key value))
+                                 (if (if negative (not positive) positive)
+                                     truth (not truth))))))
+                       (setq result (plist-put result parameter parsed)))))))
+             values))))
+      result)))
+'''.splitlines()
+    ini_source.extend([
+        "",
+        "(defun nl-llm-args-read-ini (path &optional preset)",
+        '  "Read preset PATH and parse its selected section named PRESET."',
+        "  (with-temp-buffer",
+        "    (insert-file-contents path)",
+        "    (nl-llm-args-parse-ini (buffer-string) preset)))"])
     generated = "\n".join([
         ";;; nl-llm-args.el --- llama.cpp command-line argument metadata  -*- lexical-binding: t; -*-",
         ";; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.",
@@ -243,6 +319,7 @@ def main():
         "  nl-llm-args--reference-completion)",
         "",
         *environment_source,
+        *ini_source,
         "(defun nl-llm-args-parse (arguments)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",

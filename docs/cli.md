@@ -41,7 +41,8 @@ are not yet expanded into a fully defaulted parameter plist.
 The option table is complete as an inventory, but parsing is not. Named
 remaining cases are comma-list `--cpu-range` validation, exact mapping of every
 option to its `common_params` plist key, full metadata and parser behavior for
-other program-specific options, preset selection, and `.ini` loading. Values
+other program-specific options, and automatic system config discovery. The
+explicit INI parser supports global, default, and named preset sections. Values
 from advertised environment variables seed the plist, with command-line values
 taking precedence. Environment value validation currently covers integer `N`
 hints and the reference boolean spellings `0`, `1`, `true`, `false`, `on`, and
