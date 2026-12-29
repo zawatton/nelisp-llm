@@ -175,6 +175,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (cons (string-trim (substring expression 0 last-open))
             (string-trim (substring expression (1+ last-open) (1- length)))))))
 
+(defun nl-llm-jinja--trailing-member-parts (expression)
+  "Return (OBJECT . MEMBER) for a member after a computed index."
+  (let ((position (nl-llm-jinja--find-operator expression '("."))))
+    (when position
+      (let ((object (string-trim (substring expression 0 (cdr position))))
+            (member (string-trim (substring expression
+                                             (1+ (cdr position))))))
+        (when (and (string-suffix-p "]" object)
+                   (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*\\'" member))
+          (cons object member))))))
+
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
   (let ((expression (string-trim expression))
@@ -309,6 +320,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                             (mapcar #'nl-llm-jinja--parse-argument
                                     (nl-llm-jinja--split-arguments
                                      (match-string 2 base))))))
+                   ((nl-llm-jinja--trailing-member-parts base)
+                    (let ((parts (nl-llm-jinja--trailing-member-parts base)))
+                      (list 'member
+                            (nl-llm-jinja--parse-expression (car parts))
+                            (cdr parts))))
                    ((nl-llm-jinja--trailing-index-parts base)
                     (let ((parts (nl-llm-jinja--trailing-index-parts base)))
                       (list 'index
@@ -1405,6 +1421,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (nl-llm-jinja--member
       (nl-llm-jinja--eval (nth 1 expression) vars)
       (nl-llm-jinja--eval (nth 2 expression) vars)))
+    ('member
+     (nl-llm-jinja--member
+      (nl-llm-jinja--eval (nth 1 expression) vars) (nth 2 expression)))
     ('unary
      (let ((value (nl-llm-jinja--eval (nth 2 expression) vars)))
        (unless (numberp value)
@@ -1918,7 +1937,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
    (lambda (node)
      (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'index 'unary 'conditional 'select 'filters 'binary 'not 'test 'call 'method
+       ((or 'var 'literal 'index 'member 'unary 'conditional 'select 'filters 'binary 'not 'test 'call 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--string (nl-llm-jinja--eval node vars)))
        ('if
