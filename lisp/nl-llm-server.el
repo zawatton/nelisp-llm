@@ -765,7 +765,12 @@
                        (nl-llm-server--invalid-request-route
                         (format "Field '%s': [json.exception.type_error.302] type must be %s, but is %s"
                                 name (symbol-name expected)
-                                (nl-llm-server--json-type (plist-get body key))))))))
+                                (nl-llm-server--json-type (plist-get body key))))))
+              (when (eq key :reasoning_format)
+                (let ((reasoning-error
+                       (nl-llm-server--reasoning-format-error body path)))
+                  (when reasoning-error
+                    (throw 'invalid reasoning-error)))))))
         (when (and (plist-member body :ignore_eos)
                    (not (or (eq (plist-get body :ignore_eos) :json-null)
                             (and (null (plist-get body :ignore_eos))
@@ -793,7 +798,7 @@
           (throw 'invalid
                  (nl-llm-server--invalid-request-route
                   (nl-llm-server--prompt-input-error (plist-get body :prompt)))))
-        nil)))))
+        nil))))
 
 (defun nl-llm-server--chat-option-error (body path)
   "Return b13726's chat parameter parsing error for BODY and PATH."

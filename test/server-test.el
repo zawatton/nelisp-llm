@@ -3374,4 +3374,14 @@
     (should (equal (plist-get (plist-get (cadr route) :error) :message)
                    "Field 'reasoning_format': Unknown reasoning format: "))))
 
+(ert-deftest nl-llm-server-reasoning-format-precedes-echo-type-error ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/completion"
+                 '(:prompt "hello" :n_predict 1 :reasoning_format "abc"
+                   :echo ["a"]) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Field 'reasoning_format': Unknown reasoning format: abc"))))
+
 (ert-run-tests-batch-and-exit)
