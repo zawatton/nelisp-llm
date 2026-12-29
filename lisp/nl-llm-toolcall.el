@@ -309,10 +309,14 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--value (raw)
   "Interpret RAW as JSON when possible, otherwise preserve it as text."
-  (condition-case nil (json-parse-string raw :object-type 'plist :array-type 'list)
+  (if (and (> (length raw) 1)
+           (= (aref raw 0) ?\")
+           (= (aref raw (1- (length raw))) ?\"))
+      raw
+    (condition-case nil (json-parse-string raw :object-type 'plist :array-type 'list)
     (error (if (and (> (length raw) 1) (= (aref raw 0) ?')
                     (= (aref raw (1- (length raw))) ?'))
-               (substring raw 1 -1) raw))))
+               (substring raw 1 -1) raw)))))
 
 (defun nl-llm-toolcall--scan-harmony (text &optional partial)
   "Scan Harmony-style `to=NAME' assistant headers in TEXT."

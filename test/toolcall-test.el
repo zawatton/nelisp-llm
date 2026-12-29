@@ -112,6 +112,12 @@
       (nl-llm-toolcall-test-check "tagged integer and array argument types"
         (and (= 3 (plist-get args :count))
              (equal '(1 2) (plist-get args :items)))))
+    (let* ((result (nl-llm-toolcall-parse
+                    parser "<tool_call>quoted_unquoted<parameter=quoted>\"foo\"</parameter><parameter=unquoted>printf(\"foo\");</parameter></tool_call>" nil))
+           (args (plist-get (car (plist-get result :tool-calls)) :arguments)))
+      (nl-llm-toolcall-test-check "tagged quoted and unquoted strings retain delimiters"
+        (and (equal "\"foo\"" (plist-get args :quoted))
+             (equal "printf(\"foo\");" (plist-get args :unquoted)))))
     (let* ((tool-spec '((:type "function" :function (:name "run" :parameters (:type "object")))
                         (:type "function" :function (:name "runtime" :parameters (:type "object")))))
            (collision-parser (nl-llm-toolcall-parser
@@ -232,7 +238,7 @@
       (nl-llm-toolcall-test-check "Qwen3 coder format and schema grammar"
         (and (eq 'qwen3-coder (nl-llm-toolcall-parser-format qwen))
              (string-match-p "parameter-name ::= \\\"city\\\" | \\\"days\\\"" grammar)
-             (equal "Oslo" (plist-get (plist-get call :arguments) :city))
+             (equal "\"Oslo\"" (plist-get (plist-get call :arguments) :city))
              (= 2 (plist-get (plist-get call :arguments) :days)))))
     (let* ((qwen (nl-llm-toolcall-parser "<tool_call>" nil))
            (result (nl-llm-toolcall-parse
