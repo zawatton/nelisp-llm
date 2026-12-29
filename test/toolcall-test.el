@@ -1404,12 +1404,24 @@
                           (list :tools (list (list :name "shape" :parameters shape-schema))
                                 :tool-choice "shape")))
            (shape-grammar (nl-llm-toolcall-grammar shape-parser))
+           (additional-parser
+            (nl-llm-toolcall-parser
+             "<|channel>thought<|tool_call>"
+             '(:tools ((:name "shape" :parameters
+                       (:type "object" :required ("path")
+                        :properties (:path (:type "string"))
+                        :additionalProperties t)))
+               :tool-choice "shape")))
+           (additional-grammar (nl-llm-toolcall-grammar additional-parser))
            (count 0) (mismatches 0))
       (nl-llm-toolcall-test-check "Gemma required object and array grammar keeps nested fields"
         (and (string-match-p "gemma4-arguments ::= gemma4-required-0" shape-grammar)
              (string-match-p (regexp-quote "edits:") shape-grammar)
              (string-match-p (regexp-quote "newText:") shape-grammar)
              (string-match-p (regexp-quote "oldText:") shape-grammar)))
+      (nl-llm-toolcall-test-check "Gemma additional properties grammar appends generic fields"
+        (and (string-match-p "gemma4-dict-kv\*" additional-grammar)
+             (string-match-p (regexp-quote "path:") additional-grammar)))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-gemma4.tsv")
         (goto-char (point-min))

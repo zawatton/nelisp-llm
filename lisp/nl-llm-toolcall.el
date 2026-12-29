@@ -1918,7 +1918,8 @@ markers remain in content until their call can be parsed."
            (let* ((type (plist-get node :type))
                   (properties (plist-get node :properties))
                   (items (plist-get node :items))
-                  (required (plist-get node :required)))
+                  (required (plist-get node :required))
+                  (additional (plist-get node :additionalProperties)))
              (cond
               ((and (equal type "object") properties
                     (cl-every (lambda (entry)
@@ -1958,6 +1959,9 @@ markers remain in content until their call can be parsed."
                                                     " ws " (cdr field)))
                                           fields
                                           (concat " ws " (funcall quote ",") " ws "))
+                                         (if (and additional (not (eq additional :false)))
+                                             (concat " (ws " (funcall quote ",")
+                                                     " ws gemma4-dict-kv)*") "")
                                          " ws " (funcall quote "}")))
                          rules))
                  (format "gemma4-required-%d" index)))
