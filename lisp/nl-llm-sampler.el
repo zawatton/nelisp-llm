@@ -908,10 +908,8 @@
                               (score (nl-llm-sampler--f32-round (- 5.0 quotient))))
                          (cons score (cdr x)))))))
     (let* ((ps (nl-llm-sampler--probabilities sample-pairs))
-           (r (nl-llm-sampler--uniform-from-state (nl-llm-sampler-adaptive-rng sampler)))
-           (acc 0.0) (i 0))
-      (while (and ps (< (+ acc (caar ps)) r))
-        (setq acc (+ acc (caar ps)) ps (cdr ps) i (1+ i)))
+           (i (nl-llm-sampler--discrete-index
+               ps (nl-llm-sampler-adaptive-rng sampler))))
       (setq selected-index i))
     (let ((selected-id (cdr (nth selected-index sample-pairs))))
       (if (>= target 0.0)
