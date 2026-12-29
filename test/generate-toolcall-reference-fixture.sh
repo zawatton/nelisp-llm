@@ -26,7 +26,8 @@ multi_token_trigger=$(mktemp)
 token_sequence_trigger=$(mktemp)
 token_failure_trigger=$(mktemp)
 json_random=$(mktemp)
-trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$token_trigger" "$token_only_trigger" "$token_long_trigger" "$multi_token_trigger" "$token_sequence_trigger" "$token_failure_trigger" "$json_random" "$random.json"' EXIT
+python_normalization=$(mktemp)
+trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$token_trigger" "$token_only_trigger" "$token_long_trigger" "$multi_token_trigger" "$token_sequence_trigger" "$token_failure_trigger" "$json_random" "$python_normalization" "$random.json"' EXIT
 "$ref" >"$out"
 grep -q '^failures *: 0$' "$out"
 # The reference test prints wall-clock benchmark numbers; normalize only those
@@ -173,6 +174,8 @@ c++ -std=c++17 -O2 \
   /tmp/llama-ref/build/common/libllama-common-base.a \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$json_random"
 "$json_random" >test/fixtures/llama-b13726-peg-json-random.tsv
+c++ -std=c++17 -O2 test/reference-python-json-normalization.cpp -o "$python_normalization"
+"$python_normalization" >test/fixtures/llama-b13726-python-json-normalization.tsv
 mkdir -p test/fixtures
 cp "$out" test/fixtures/llama-b13726-chat-peg.txt
 cp "$auto" test/fixtures/llama-b13726-chat-auto-parser.txt

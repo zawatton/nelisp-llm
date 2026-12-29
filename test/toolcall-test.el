@@ -590,6 +590,30 @@
         (equal "cats" (plist-get (plist-get call :arguments) :query)))
       (nl-llm-toolcall-test-check "Python integer argument"
         (= 2 (plist-get (plist-get call :arguments) :page))))
+    (let ((path (expand-file-name "fixtures/llama-b13726-python-json-normalization.tsv"
+                                  (file-name-directory (or load-file-name buffer-file-name))))
+          (count 0) (mismatches 0) seeds)
+      (when (file-readable-p path)
+        (with-temp-buffer
+          (insert-file-contents path)
+          (goto-char (point-min))
+          (while (not (eobp))
+            (let ((line (buffer-substring-no-properties
+                         (line-beginning-position) (line-end-position))))
+              (when (string-match "^# seeds=\\(.+\\)$" line)
+                (setq seeds (match-string 1 line)))
+              (let ((fields (split-string line "\t")))
+              (when (= (length fields) 2)
+                (setq count (1+ count))
+                (unless (equal (nl-llm-toolcall--python-json-text
+                                (nl-llm-toolcall-test-unhex (car fields)))
+                               (nl-llm-toolcall-test-unhex (cadr fields)))
+                  (setq mismatches (1+ mismatches)))))
+            (forward-line 1)))))
+      (nl-llm-toolcall-test-check
+       (format "b13726 Python quote normalization seeds %s (%d cases)"
+               (or seeds "missing") count)
+       (and (= count 1031) (= mismatches 0))))
     (let* ((result (nl-llm-toolcall-parse
                     marked-parser "[TOOL_CALLS]lookup[CALL_ID]abc[ARGS]{\"q\":3}" nil))
            (call (car (plist-get result :tool-calls))))

@@ -129,6 +129,8 @@ than writing expected output by hand.
 | 80 | Mismatched nested JSON delimiters (`[[-217,-165}]]`, randomized shape 5) | Open | b13726 returns four reachable failure nodes; Lisp returns none |
 | 81 | Malformed JSON object value (`{\"kp0\":x457}`, randomized shape 4) | Open | b13726 returns one reachable failure node; Lisp returns none |
 | 82 | Incomplete nested JSON object (`{\"kl2\":{},\"kr1\":{\"kz0\":false},`, randomized shape 2) | Open | Status and end match; b13726 returns 12 reachable nodes and Lisp returns 11 |
+| 83 | Python quote conversion fixtures (escaped apostrophes, embedded double quotes, backslashes, newlines, mixed quotes) | Pass | A character-by-character port matches all seven outputs from `test-chat-auto-parser.cpp` |
+| 84 | Python quote conversion randomized inputs (16 seeds × 64 cases, eight shapes) | Pass | 1,024 output strings from the reference test helper match byte for byte |
 | 72 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -169,6 +171,9 @@ prefixes. The 1,024-case run currently matches scalar statuses and end offsets.
 Remaining differences are confined to malformed-container failure trees and a
 node-count difference for an incomplete nested object; they remain in the
 fixture and are reported as named differential failures above.
+Python-style argument quote normalization is ported as a stateful character
+scan. Its seven source test cases plus 1,024 deterministic randomized inputs
+across eight quote and escape shapes match the b13726 test helper byte for byte.
 The test binary output was generated from the tag b13726 source archive. The
 initial CMake build needed `LLAMA_BUILD_SERVER=ON` for `test-chat`, which also
 built its `mtmd` dependency.

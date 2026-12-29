@@ -422,19 +422,51 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--python-json-text (text)
-  "Convert Python boolean/null and string literals in TEXT to JSON syntax."
-  (let ((regexp
-         "\\(?:\"\\(?:\\\\.\\|[^\"\\\\]\\)*\"\\|'\\(?:\\\\.\\|[^'\\\\]\\)*'\\|\\_<True\\_>\\|\\_<False\\_>\\|\\_<None\\_>\\)"))
-    (replace-regexp-in-string
-     regexp
-     (lambda (match)
-       (cond ((equal match "True") "true")
-             ((equal match "False") "false")
-             ((equal match "None") "null")
-             ((= (aref match 0) ?')
-              (concat "\"" (substring match 1 -1) "\""))
-             (t match)))
-     text t t)))
+  "Normalize Python literals and quoted strings in TEXT into JSON syntax.
+This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
+  (let ((index 0) (size (length text)) (single nil) (double nil) (parts nil))
+    (while (< index size)
+      (let ((char (aref text index)))
+        (cond
+         ((and (= char ?\\) (< (1+ index) size))
+          (let ((next (aref text (1+ index))))
+            (cond
+             (single
+              (cond ((= next ?') (push "'" parts) (setq index (1+ index)))
+                    ((= next ?\") (push "\\\"" parts) (setq index (1+ index)))
+                    (t (push (string char next) parts) (setq index (1+ index)))))
+             (double
+              (push (string char next) parts) (setq index (1+ index)))
+             (t (push (string char) parts)))))
+         ((and (or single double) (< char 32))
+          (let ((encoded (json-serialize (string char))))
+            (push (substring encoded 1 -1) parts)))
+         ((= char ?\")
+          (if single (push "\\\"" parts)
+            (setq double (not double)) (push "\"" parts)))
+         ((= char ?')
+          (if double (push "'" parts)
+            (setq single (not single)) (push "\"" parts)))
+         ((and (not single) (not double) (memq char '(?T ?F ?N))
+               (or (= index 0)
+                   (not (string-match-p "[[:alnum:]_]"
+                                        (string (aref text (1- index)))))))
+          (let* ((end index)
+                 (words '(("True" . "true") ("False" . "false")
+                          ("None" . "null"))))
+            (while (and (< end size)
+                        (string-match-p "[[:alnum:]_]" (string (aref text end))))
+              (setq end (1+ end)))
+            (let* ((token (substring text index end))
+                   (word (cl-find-if (lambda (pair)
+                                       (string-prefix-p token (car pair))) words)))
+              (if (and word (> (length token) 0))
+                  (progn (push (substring (cdr word) 0 (length token)) parts)
+                         (setq index (1- end)))
+                (push (string char) parts)))))
+         (t (push (string char) parts))))
+      (setq index (1+ index)))
+    (apply #'concat (nreverse parts))))
 
 (defun nl-llm-toolcall--python-arguments (text)
   "Parse comma-separated Python keyword arguments in TEXT into a plist."
