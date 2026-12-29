@@ -69,7 +69,9 @@
     (when (and (> (length expression) 1)
                (= (aref expression 0) ?\()
                (= (aref expression (1- (length expression))) ?\)))
-      (setq expression (substring expression 1 -1)))
+      (let ((inside (substring expression 1 -1)))
+        (unless (> (length (nl-llm-jinja--split-arguments inside)) 1)
+          (setq expression inside))))
     (when (string-match " not in " expression)
       (setq match (cons "not in" (1+ (match-beginning 0)))))
     (dolist (operators groups)
@@ -112,6 +114,12 @@
                          (cons t (substring base 1 -1)))))
                  (node
                   (cond
+                   ((and (>= (length base) 2) (eq (aref base 0) ?\()
+                         (eq (aref base (1- (length base))) ?\)))
+                    (cons 'tuple
+                          (mapcar #'nl-llm-jinja--parse-expression
+                                  (nl-llm-jinja--split-arguments
+                                   (substring base 1 -1)))))
                    ((string-match "\\`range[[:space:]]*(\\(.*\\))\\'" base)
                     (list 'call "range"
                           (unless (string-empty-p (string-trim (match-string 1 base)))
