@@ -780,18 +780,23 @@ target-exclude ordinal.
 
 ### IQ2_XXS encoder status
 
-The weighted IQ2_XXS encoder is present and the `iq2_xxs` shared-raw-f32
-comparison is wired into both quant test targets. The b13726 reference adapter
-uses type ID 16 and 66 bytes per 256-value block. The current implementation
-does not yet match the reference: `LLAMA_REF=/tmp/llama-ref python3
-test/quant-iq2-xxs-imatrix-reference.py` fails under Emacs at seed 7851,
-two blocks, byte 88 (`got=126`, `want=0`). The current code includes the
-reference's nearest-two-distance-band neighbor restriction and final grid
-projection/refit. The grid candidate error now rounds each multiply and sum
-through float32 like the C loop, and weighted sign-flip comparison uses the
-same float32 multiply chain. A repeat still fails at the same byte, so the
-remaining mismatch is elsewhere in candidate fitting. IQ2_XXS remains open
-with the named seed and byte above.
+The weighted IQ2_XXS encoder is present and its shared-raw-f32 comparison
+passes 24 cases on both runtimes. The b13726 reference adapter uses type ID 16
+and 66 bytes per 256-value block. An instrumented scratch copy of
+`ggml-quants.c` produced the same bytes as the unmodified reference. On seed
+7851, shape 2, the first divergence was a zero-fit group: C's `make_qp_quants`
+returned scale 0 and skipped packing that group's sign and grid words. Lisp
+had packed sign bits despite its zero scale. The Lisp path now matches that
+skip. The trace also exposed equal-error candidates at grid indices 197 and
+112; the search now follows b13726's first two distance bands in
+distance-then-index order.
+
+The b13726 compile command for `ggml-quants.c` in `build/compile_commands.json`
+has `-O3` and `-fopenmp`, with no `-march=native` or `-mfma`. For the captured
+IQ2_XXS and IQ2_XS rows, a scratch object built with that command and another
+built with `-ffp-contract=off` both matched stock `libggml-base`. This is
+evidence for the captured rows, not a guarantee about every host build; tests
+continue to use the shipped b13726 library as their reference.
 
 ### IQ2_XS encoder status
 
@@ -799,8 +804,8 @@ The weighted IQ2_XS encoder is present and its shared-raw-f32 comparisons are
 wired into both quant test targets. The b13726 reference adapter uses type ID
 17 and 74 bytes per 256-value block. All-zero and uniform-positive rows with
 unit weights pass on Emacs and NeLisp through the dedicated edge tests. The
-varied test fails under Emacs at seed 7851, one block, byte 4 (`got=7`,
-`want=0`). The differing word is the
-second 16-value group's first 8-lane grid index: Lisp selects grid entry 7
-(2-bit pattern `0x0016`), while b13726 selects entry 0 (`0x0000`). IQ2_XS
-remains open with this case recorded; no parity claim is made for it.
+varied test still fails under Emacs at seed 7851, one block, byte 4
+(`got=7`, `want=0`). The prior neighbor search could return nil for some
+queries because its loop left `best-g` inside the candidate loop; that control
+flow defect is fixed. The remaining mismatch is in this block and still needs
+the first-intermediate trace before a parity claim.
