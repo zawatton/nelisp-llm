@@ -2546,12 +2546,14 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
         (vector scale (* -1.0 minimum) l))))
 
 (defun nl-llm-ggml--make-qkx3-quants-reference
-    (floats start weights nmax rmin rdelta nstep codes)
-  "Fit b13726 Q2_K weighted group codes, scale, and minimum."
+    (floats start weights n nmax rmin rdelta nstep codes)
+  "Fit b13726 weighted group codes, scale, and minimum."
   (let ((minimum (aref floats start)) (maximum (aref floats start))
         (sum-w 0.0) (sum-x 0.0) (scale 0.0) (best-error 0.0)
-        (aux (make-vector 16 0)))
-    (dotimes (i 16)
+        (aux (make-vector n 0)))
+    (setq rmin (nl-llm-ggml--round-f32 rmin)
+          rdelta (nl-llm-ggml--round-f32 rdelta))
+    (dotimes (i n)
       (let* ((x (aref floats (+ start i))) (w (aref weights i)))
         (when (< x minimum) (setq minimum x))
         (when (> x maximum) (setq maximum x))
@@ -2560,11 +2562,11 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                      (+ sum-x (nl-llm-ggml--round-f32 (* w x)))))))
     (when (> minimum 0.0) (setq minimum 0.0))
     (if (<= maximum minimum)
-        (progn (dotimes (i 16) (aset codes i 0)) (vector 0.0 (- minimum) codes))
+        (progn (dotimes (i n) (aset codes i 0)) (vector 0.0 (- minimum) codes))
       (let* ((iscale (nl-llm-ggml--round-f32
                       (/ (float nmax) (nl-llm-ggml--round-f32 (- maximum minimum))))))
         (setq scale (nl-llm-ggml--round-f32 (/ 1.0 iscale)))
-        (dotimes (i 16)
+        (dotimes (i n)
           (let* ((x (aref floats (+ start i)))
                  (q (max 0 (min nmax (nl-llm-ggml--nearest-int-f32
                                      (nl-llm-ggml--round-f32
@@ -2572,8 +2574,8 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                  (difference (nl-llm-ggml--round-f32
                               (- (nl-llm-ggml--round-f32
                                   (+ (nl-llm-ggml--round-f32 (* scale q)) minimum)) x)))
-                 (square (nl-llm-ggml--round-f32 (* difference difference)))
-                 (weighted (nl-llm-ggml--round-f32 (* (aref weights i) square))))
+                 (weight-diff (nl-llm-ggml--round-f32 (* (aref weights i) difference)))
+                 (weighted (nl-llm-ggml--round-f32 (* weight-diff difference))))
             (aset codes i q)
             (setq best-error (nl-llm-ggml--round-f32 (+ best-error weighted)))))
         (dotimes (step (1+ nstep))
@@ -2584,7 +2586,7 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                                     (/ step-limit
                                        (nl-llm-ggml--round-f32 (- maximum minimum)))))
                  (sum-l 0.0) (sum-l2 0.0) (sum-xl 0.0))
-            (dotimes (i 16)
+            (dotimes (i n)
               (let* ((x (aref floats (+ start i)))
                      (v (nl-llm-ggml--round-f32
                          (* candidate-iscale (nl-llm-ggml--round-f32 (- x minimum)))))
@@ -2617,19 +2619,19 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                   (setq new-min 0.0
                         new-scale (nl-llm-ggml--round-f32 (/ sum-xl sum-l2))))
                 (let ((error-sum 0.0))
-                  (dotimes (i 16)
+                  (dotimes (i n)
                     (let* ((x (aref floats (+ start i)))
                            (difference (nl-llm-ggml--round-f32
                                         (- (nl-llm-ggml--round-f32
                                             (+ (nl-llm-ggml--round-f32
                                                 (* new-scale (aref aux i))) new-min)) x)))
-                           (square (nl-llm-ggml--round-f32 (* difference difference)))
-                           (weighted (nl-llm-ggml--round-f32
-                                      (* (aref weights i) square))))
+                           (weight-diff (nl-llm-ggml--round-f32
+                                         (* (aref weights i) difference)))
+                           (weighted (nl-llm-ggml--round-f32 (* weight-diff difference))))
                       (setq error-sum (nl-llm-ggml--round-f32 (+ error-sum weighted)))))
                   (when (< error-sum best-error)
                     (setq best-error error-sum scale new-scale minimum new-min)
-                    (dotimes (i 16) (aset codes i (aref aux i)))))))))
+                    (dotimes (i n) (aset codes i (aref aux i)))))))))
         (vector scale (- minimum) codes)))))
 
 (defun nl-llm-ggml--make-qp-quants-reference (values weights nmax)
@@ -2646,15 +2648,15 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                      (nl-llm-ggml--round-f32 (* iscale (aref values i)))))
                  (difference (nl-llm-ggml--round-f32
                               (- (aref values i) (nl-llm-ggml--round-f32 (* scale q)))))
-                 (weighted (nl-llm-ggml--round-f32
-                            (* (aref weights i)
-                               (nl-llm-ggml--round-f32 (* difference difference))))))
+                 (wdiff (nl-llm-ggml--round-f32 (* (aref weights i) difference)))
+                 (weighted (nl-llm-ggml--round-f32 (* wdiff difference))))
             (aset codes i q)
             (setq best (nl-llm-ggml--round-f32 (+ best weighted)))))
         (dotimes (step 8)
           (let* ((signed-step (- step 4))
                  (iscale-c (nl-llm-ggml--round-f32
-                            (/ (nl-llm-ggml--round-f32 (+ (* 0.1 signed-step) nmax)) maximum)))
+                            (/ (nl-llm-ggml--round-f32
+                             (+ (nl-llm-ggml--round-f32 (* 0.1 signed-step)) nmax)) maximum)))
                  (scale-c (nl-llm-ggml--round-f32 (/ 1.0 iscale-c)))
                  (error-sum 0.0))
             (unless (= signed-step 0)
@@ -2663,9 +2665,8 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                                     (nl-llm-ggml--round-f32 (* iscale-c (aref values i))))))
                        (difference (nl-llm-ggml--round-f32
                                     (- (aref values i) (nl-llm-ggml--round-f32 (* scale-c q)))))
-                       (weighted (nl-llm-ggml--round-f32
-                                  (* (aref weights i)
-                                     (nl-llm-ggml--round-f32 (* difference difference))))))
+                       (wdiff (nl-llm-ggml--round-f32 (* (aref weights i) difference)))
+                       (weighted (nl-llm-ggml--round-f32 (* wdiff difference))))
                   (setq error-sum (nl-llm-ggml--round-f32 (+ error-sum weighted)))))
               (when (< error-sum best) (setq best error-sum iscale iscale-c)))))
         (dotimes (i (length values))
@@ -2737,7 +2738,7 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                 (setq sw (let ((total (aref sw group)))
                            (aset sw group (nl-llm-ggml--round-f32 (+ total (aref weights i)))) sw))))
             (let ((solution (nl-llm-ggml--make-qkx3-quants-reference
-                             floats (+ src (* group 16)) weights 3 -0.9 0.05 36 codes)))
+                             floats (+ src (* group 16)) weights 16 3 -0.9 0.05 36 codes)))
               (aset scales group (aref solution 0))
               (aset mins group (aref solution 1))
               (aset groups group (aref solution 2)))))
@@ -3271,7 +3272,7 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                 (aset weights i w)
                 (aset sw group (nl-llm-ggml--round-f32 (+ (aref sw group) w)))))
             (let ((solution (nl-llm-ggml--make-qkx3-quants-reference
-                             floats (+ src (* group 32)) weights 15 -0.9 0.05 36 fit-codes)))
+                             floats (+ src (* group 32)) weights 32 15 -0.9 0.05 36 fit-codes)))
               (aset group-scales group (aref solution 0))
               (aset mins group (aref solution 1))
               (dotimes (i 32)
@@ -3348,7 +3349,7 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                   (aset weights i w)
                   (aset sw group (nl-llm-ggml--round-f32 (+ (aref sw group) w)))))
               (let ((solution (nl-llm-ggml--make-qkx3-quants-reference
-                               floats (+ src (* group 32)) weights 31 -0.9 0.05 36 fit-codes)))
+                               floats (+ src (* group 32)) weights 32 31 -0.9 0.05 36 fit-codes)))
                 (aset group-scales group (aref solution 0))
                 (aset mins group (aref solution 1))
                 (dotimes (i 32)
