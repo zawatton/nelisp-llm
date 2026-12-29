@@ -188,7 +188,13 @@ def main():
   (let ((allowed (plist-get row :allowed-values)))
     (when (and allowed (not (member value allowed)))
       (user-error "Invalid value for %s: %s" label value))
-    value))
+    (if (and allowed (member "auto" allowed)
+             (member "on" allowed) (member "off" allowed))
+        (cond ((member value '("enabled" "true" "1")) "on")
+              ((member value '("disabled" "false" "0")) "off")
+              ((equal value "-1") "auto")
+              (t value))
+      value)))
 '''.splitlines()
     environment_source = [
         "(defun nl-llm-args--environment-value (row value)",

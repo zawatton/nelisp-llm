@@ -165,12 +165,12 @@
                                        (nl-llm-args-parse
                                         '("--flash-attn" "enabled"))
                                        :flash_attn)
-                                      "enabled")
+                                      "on")
                                (equal (plist-get
                                        (nl-llm-args-parse
                                         '("--flash-attn" "-1"))
                                        :flash_attn)
-                                      "-1")
+                                      "auto")
                                (condition-case nil
                                    (progn
                                      (nl-llm-args-parse
