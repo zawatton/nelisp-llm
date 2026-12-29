@@ -2024,7 +2024,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
               (setq out (nconc out (if id (list id) (nl-llm-vocab--bpe v chunk))))))
           out)
     (if (member (nl-llm-vocab-pre v)
-                '("llama3" "llama-v3" "falcon3" "falcon-h1"
+                '("llama3" "llama-v3" "falcon3" "falcon-h1" "bilge"
                   "midm-2.0" "jina-v5-nano" "lfm2" "glm4" "glm5"))
         (let (out)
           (dolist (chunk (nl-llm-vocab--llama3-chunks text))

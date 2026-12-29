@@ -69,10 +69,10 @@ Poro Chat, Bloom, and GPT-3 Finnish pass the shared restricted-word callback;
 Viking passes the same callback followed by its single-digit split.
 Sarvam MoE, Domyn Small, MMBERT, and Granite Embed Multi 311M pass the raw
 UTF-8, escaped-space, newline-only BPE path.
-`spark2_5` has code for
-its additional single-digit and CR/LF callbacks; both runtimes still differ
-on three reference-generated whitespace rows: `random-00c0ffee-0050`,
-`random-5eed1234-0051`, and `random-deadbeef-0054`.
+Spark2.5 matches all 127 generated cases in both runtimes, including mixed
+CR/LF and Unicode whitespace sequences.
+Bilge uses the existing contraction-free llama3 callback path; its own 127
+generated reference cases are included in the alias test matrix.
 The 63-row edge table below is the GPT-2 reference table; it
 does not claim coverage of every pre-type.
 
