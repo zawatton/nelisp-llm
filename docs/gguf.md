@@ -69,7 +69,6 @@ bit, row block misalignment, truncated payload, offset gap, and overlapping
 offsets) match the reference in `test-gguf-invalid-tensor`. Empty tensor names,
 rank-zero tensors, and zero-sized tensors match in `test-gguf-rank-zero`. The
 family conversion and legacy converter limits are listed below.
-The writer's duplicate-key behavior needs more parity cases.
 
 ## Hooks wanted
 
@@ -102,6 +101,8 @@ b13726 Python writer byte for byte for architecture/string, integer, bool,
 finite float32/float64, primitive arrays, subnormal, infinity, and NaN metadata values. A two-tensor
 fixture also matches output bytes, offsets, alignment padding, and payloads. Tensor payloads are supplied as unibyte strings; the constructor validates
 rank, names, GGML type, and payload byte size before writing.
+Duplicate metadata keys replace the earlier value while retaining its first
+position, matching the reference writer byte for byte.
 
 The `tools/gguf.el` CLI now supports `--data-offset` and `--data-alignment`
 from the b13726 `gguf_dump.py` options. The 160-byte tensor fixture reports

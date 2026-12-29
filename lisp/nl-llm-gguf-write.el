@@ -105,10 +105,20 @@ For arrays, VALUE is (ELEMENT-TYPE . ITEMS)."
 METADATA is a list of (KEY TYPE VALUE) records; array VALUE is
 (ELEMENT-TYPE . ITEMS). TENSORS are plists with :name, :type, :dims and
 :data as an unibyte string. VERSION defaults to 3 and ALIGNMENT to 32."
-  (let ((fields (mapcar (lambda (item)
-                          (nl-llm-gguf-write-field (nth 0 item) (nth 1 item) (nth 2 item)))
-                        metadata))
+  (let ((fields nil)
+        (field-tail nil)
+        (field-index (make-hash-table :test 'equal))
         (records nil))
+    (dolist (item metadata)
+      (let* ((key (nth 0 item))
+             (field (nl-llm-gguf-write-field key (nth 1 item) (nth 2 item)))
+             (index (gethash key field-index 'missing)))
+        (if (eq index 'missing)
+            (let ((node (list field)))
+              (if field-tail (setcdr field-tail node) (setq fields node))
+              (setq field-tail node)
+              (puthash key node field-index))
+          (setcar index field))))
     (let ((source-at 0) (names (make-hash-table :test 'equal)))
       (dolist (item tensors)
         (let* ((name (plist-get item :name))
