@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
          7, 99, 65537, 1234567, 9876543, 0xBAD5EED, 0x5EED, 0xDEADBEEF]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "int64", "undefined")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 
@@ -59,6 +59,13 @@ def make_cases(seed):
             other = {key: scalar() for key in rng.sample(["a", "b", "c"], rng.randint(0, 3))}
             cases.append({"kind": kind, "left": left, "right": right,
                           "data": data, "other": other})
+        elif kind == "float":
+            values = [0.0, -0.0, 0.1, 1.0, 8.3, 100.0, 0.0001, 0.00001,
+                      1e15, 1e16, 1.5e10, -2.5e-7, 5e-324,
+                      1.7976931348623157e308,
+                      rng.uniform(-1e20, 1e20), rng.uniform(-1e-12, 1e-12)]
+            cases.append({"kind": kind, "value": rng.choice(values),
+                          "data": [rng.choice(values) for _ in range(rng.randint(1, 5))]})
         elif kind == "int64":
             values = [-9223372036854775808, -999999999999999999,
                       -9007199254740993, -1, 1, 9007199254740993,
