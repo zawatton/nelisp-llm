@@ -75,6 +75,43 @@
     (should (equal (nth 0 request) "POST"))
     (should (equal (nth 4 request) "ok"))))
 
+(ert-deftest nl-llm-server-http-malformed-request-closes-connection ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-malformed-http.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (expected (concat (format "HTTP/1.1 %d Bad Request\r\n"
+                                   (plist-get fixture :status))
+                           (let ((headers (plist-get fixture :headers)) parts)
+                             (while headers
+                               (push (format "%s: %s\r\n"
+                                             (substring (symbol-name (car headers)) 1)
+                                             (cadr headers)) parts)
+                               (setq headers (cddr headers)))
+                             (apply #'concat (nreverse parts)))
+                           "\r\n" (plist-get fixture :body)))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (server (nl-llm-server-start 0))
+         (client (make-network-process :name "nl-llm-bad-request-test-client"
+                                       :host "127.0.0.1"
+                                       :service (process-contact server :service)
+                                       :coding 'binary :noquery t))
+         (reply ""))
+    (unwind-protect
+        (progn
+          (set-process-filter client (lambda (_process data)
+                                       (setq reply (concat reply data))))
+          (process-send-string client (concat (plist-get fixture :request) "\r\n\r\n"))
+          (let ((deadline (+ (float-time) 2)))
+            (while (and (< (float-time) deadline)
+                        (not (string-match-p "Content-Length: 0" reply)))
+              (accept-process-output client 0.02)))
+          (should (equal reply expected)))
+      (when (process-live-p client) (delete-process client))
+      (nl-llm-server-stop))))
+
 (ert-deftest nl-llm-server-http-chunked ()
   (let ((request (nl-llm-http-parse "POST /health HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\n\r\n")))
     (should (equal (nth 4 request) "ok"))))

@@ -40,6 +40,9 @@ The chunked request decoder consumes both an empty trailer section and named
 trailers, then leaves any following keep-alive request at the correct byte
 offset. A b13726 HTTP probe with `X-Probe: yes` returned HTTP 200; parser tests
 check a trailer followed by a second request on both runtimes.
+Malformed request lines receive the reference's HTTP 400 empty-body response
+and the connection closes. The response is captured by
+`test/generate-server-malformed-http-fixture.py` and compared byte for byte.
 
 The HTTP keep-alive test sends two sequential requests over one TCP connection;
 both Emacs and NeLisp return two responses (about 1 ms and 14 ms in the latest

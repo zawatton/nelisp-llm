@@ -1,0 +1,10 @@
+{
+  "request": "BROKEN",
+  "status": 400,
+  "headers": {
+    "Server": "llama.cpp",
+    "Connection": "close",
+    "Content-Length": "0"
+  },
+  "body": ""
+}

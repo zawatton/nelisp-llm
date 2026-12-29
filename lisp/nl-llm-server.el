@@ -400,7 +400,17 @@
 (defun nl-llm-server--serve (process)
   "Process complete requests accumulated on PROCESS."
   (let ((buffer (or (process-get process 'nl-llm-buffer) "")) request)
-    (while (setq request (condition-case nil (nl-llm-http-parse buffer) (nl-llm-http-error nil)))
+    (while (setq request
+                 (condition-case nil
+                     (nl-llm-http-parse buffer)
+                   (nl-llm-http-error
+                    (process-send-string
+                     process
+                     (concat "HTTP/1.1 400 Bad Request\r\n"
+                             "Server: llama.cpp\r\nConnection: close\r\n"
+                             "Content-Length: 0\r\n\r\n"))
+                    (delete-process process)
+                    nil)))
       (setq buffer (substring buffer (nth 5 request)))
       (cl-incf nl-llm-server-requests)
       (let* ((body (if (string-empty-p (nth 4 request)) nil
