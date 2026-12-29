@@ -40,6 +40,49 @@
           "type": "invalid_request_error"
         }
       }
+    },
+    {
+      "method": "POST",
+      "path": "/slots/0?action=save",
+      "request": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.out_of_range.403] key 'filename' not found",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/slots/0?action=restore",
+      "request": {
+        "filename": null
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.type_error.302] type must be string, but is null",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/slots/0?action=restore",
+      "request": {
+        "filename": 4
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.type_error.302] type must be string, but is number",
+          "type": "invalid_request_error"
+        }
+      }
     }
   ]
 }

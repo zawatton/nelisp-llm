@@ -81,7 +81,8 @@
          (fixture (json-parse-string (with-temp-buffer
                                        (insert-file-contents fixture-path)
                                        (buffer-string))
-                                     :object-type 'plist :array-type 'list))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object :json-null))
          (expected (concat (format "HTTP/1.1 %d Bad Request\r\n"
                                    (plist-get fixture :status))
                            (let ((headers (plist-get fixture :headers)) parts)
@@ -257,7 +258,8 @@
          (fixture (json-parse-string (with-temp-buffer
                                        (insert-file-contents fixture-path)
                                        (buffer-string))
-                                     :object-type 'plist :array-type 'list))
+                                     :object-type 'plist :array-type 'list
+                                     :null-object :json-null))
          (nl-llm-server-backend (nl-llm-server-test-backend))
          (nl-llm-server-api-key "fixture-key")
          (nl-llm-server-slot-save-directory "/tmp/"))

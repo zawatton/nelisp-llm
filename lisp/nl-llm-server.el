@@ -444,6 +444,15 @@ This exercises the save file protocol without pretending to contain KV data."
           (list 400 (cdr (nl-llm-server--error
                           400 "Invalid action" 400 "invalid_request_error")) nil))
          ((and (member action '("save" "restore"))
+               (not (plist-member body :filename)))
+          (list 400 (list :error
+                          (list :code 400
+                                :message (concat "[json.exception.out_of_range.403] "
+                                                 "key 'filename' not found")
+                                :type "invalid_request_error")) nil))
+         ((and (member action '("save" "restore")) (not (stringp filename)))
+          (nl-llm-server--type-error "string" filename))
+         ((and (member action '("save" "restore"))
                (not (nl-llm-server--valid-slot-filename-p filename)))
           (list 400 (cdr (nl-llm-server--error
                           400 "Invalid filename" 400 "invalid_request_error")) nil))

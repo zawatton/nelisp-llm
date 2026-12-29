@@ -137,7 +137,8 @@ hand-picked tokenizer option cases, and 1,000 seeded tokenizer cases above.
   stop sequences, `n`, logprobs, and correct usage/timings.
 - Implement real KV cache serialization in the model backend's `:slot-action`
   callback. The deterministic callback covers empty slots; query parsing, slot
-  ID checks, action checks, and safe filename checks match b13726.
+  ID checks, action checks, and safe filename checks match b13726. Missing,
+  null, and non-string filenames return their exact reference errors.
 - Implement LoRA adapter state, router presets, and load/unload using backend
   hooks.
 - Extend the random differential suite to remaining endpoints. The 80-row

@@ -9,6 +9,9 @@ CASES = [
     ("/slots/0?action=unknown", {}),
     ("/slots/9?action=erase", {}),
     ("/slots/0?action=save", {"filename": "../escape.bin"}),
+    ("/slots/0?action=save", {}),
+    ("/slots/0?action=restore", {"filename": None}),
+    ("/slots/0?action=restore", {"filename": 4}),
 ]
 records = []
 for path, body in CASES:
