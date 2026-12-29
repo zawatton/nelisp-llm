@@ -380,8 +380,13 @@ exactly; 52 KL score outputs differed. The item remains open: seed
 tolerance was applied. The generator also covers tiny, medium, and large
 vocabularies, zero scales, threshold-adjacent base log probabilities, and
 several logit distributions. The source path still needs exact `expf`
-arithmetic parity before this function is accepted as reference-equal. The
-NeLisp full 1,000-case run was stopped after it remained on the first seed
+arithmetic parity before this function is accepted as reference-equal. A
+reference experiment isolated the named failure: for base log-probability
+`-2.48370361328125` (u16 code 65207), host C++ `expf` returns
+`0x1.55be86p-4`, while binary32 rounding of Elisp `exp` returns
+`0x1.55be84p-4`. The one-ULP difference survives into the double KL sum.
+The comparison remains exact and this experiment did not change the result.
+The NeLisp full 1,000-case run was stopped after it remained on the first seed
 for over two minutes. A seed-3 NeLisp smoke run over eight input shapes had
 zero decode mismatches and one score mismatch: case 4 returned
 `194.11364179919474` in the reference and `194.11364179174416` in Lisp.
