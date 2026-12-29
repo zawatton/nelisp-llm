@@ -38,6 +38,7 @@ including `*` and `**` expansions.
 Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.
+Compound `is not` tests now retain test precedence when joined by `and`/`or`.
 Negated Jinja tests cover both bare tests and parameterized `divisibleby`,
 `equalto`, and `sameas`; `is not in` is normalized to the reference's
 membership operator form.

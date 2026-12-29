@@ -247,17 +247,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                    " not in " " in ")
                   ("~") ("+" "-") ("*" "//" "/" "%")))
         (match (nl-llm-jinja--find-operator expression '(" if ") :first)))
-    (when (string-match
-           "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
-           expression)
+    (when (and (not (nl-llm-jinja--find-operator expression '(" and " " or ")))
+               (string-match
+                "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
+                expression))
       (setq expression (concat (match-string 1 expression) " not in "
                                (match-string 2 expression))))
     (when (string-match "\\`not(\\(.*\\))\\'" expression)
       (setq expression (concat "not " (match-string 1 expression))))
     (let ((negative-test
-           (when (string-match
+           (when (and (not (nl-llm-jinja--find-operator
+                            expression '(" and " " or ")))
+                      (string-match
                   "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
-                  expression)
+                       expression))
              (cons (match-string 1 expression) (match-string 2 expression)))))
       (when negative-test
         (setq expression
