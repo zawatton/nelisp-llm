@@ -199,13 +199,15 @@
 
 (defun nl-llm-sampler--discrete-index (weights state)
   "Draw from WEIGHTS with libstdc++ std::discrete_distribution and MT STATE."
-  (let* ((random (nl-llm-sampler--uniform-from-state state))
-         (total (apply #'+ (mapcar #'car weights)))
-         (sum 0.0) (index 0))
-    (while (and (< index (1- (length weights)))
-                (< (setq sum (+ sum (/ (car (nth index weights)) total))) random))
-      (setq index (1+ index)))
-    index))
+  (if (<= (length weights) 1)
+      0
+    (let* ((random (nl-llm-sampler--uniform-from-state state))
+           (total (apply #'+ (mapcar #'car weights)))
+           (sum 0.0) (index 0))
+      (while (and (< index (1- (length weights)))
+                  (< (setq sum (+ sum (/ (car (nth index weights)) total))) random))
+        (setq index (1+ index)))
+      index)))
 
 (defun nl-llm-sampler--better (a b)
   (or (> (car a) (car b)) (and (= (car a) (car b)) (< (cdr a) (cdr b)))))
