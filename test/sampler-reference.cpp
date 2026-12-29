@@ -119,6 +119,18 @@ int main(int argc, char ** argv) {
     } else if (mode.rfind("dist:", 0) == 0) {
         const uint32_t seed = (uint32_t) std::stoul(mode.substr(5));
         llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
+    } else if (mode.rfind("default:", 0) == 0) {
+        const uint32_t seed = (uint32_t) std::stoul(mode.substr(8));
+        llama_sampler_chain_add(chain, llama_sampler_init_penalties(
+            (int32_t) data.size(), 64, 1.0f, 0.0f, 0.0f));
+        llama_sampler_chain_add(chain, llama_sampler_init_top_n_sigma(-1.0f));
+        llama_sampler_chain_add(chain, llama_sampler_init_top_k(40));
+        llama_sampler_chain_add(chain, llama_sampler_init_typical(1.0f, 0));
+        llama_sampler_chain_add(chain, llama_sampler_init_top_p(0.95f, 0));
+        llama_sampler_chain_add(chain, llama_sampler_init_min_p(0.05f, 0));
+        llama_sampler_chain_add(chain, llama_sampler_init_xtc(0.0f, 0.1f, 0, seed));
+        llama_sampler_chain_add(chain, llama_sampler_init_temp_ext(0.8f, 0.0f, 1.0f));
+        llama_sampler_chain_add(chain, llama_sampler_init_dist(seed));
     } else if (mode.rfind("top-k:", 0) == 0) {
         const int k = std::stoi(mode.substr(6));
         llama_sampler_chain_add(chain, llama_sampler_init_top_k(k));

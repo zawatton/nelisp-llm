@@ -18,6 +18,7 @@ greedy|1,2,3
 greedy|3,2,1
 greedy|0,-1,-2,7
 greedy|-9,-8,-7,-6
+default:17|0,1,2,3,4,5
 dry-basic|0,10,0,0,9
 dry-single-breaker|0,10,0,0,9
 dry-multi-breaker|0,10,0,0,9

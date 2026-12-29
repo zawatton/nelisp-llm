@@ -13,9 +13,9 @@
 (defconst nl-llm-sampler--defaults
   '(:seed #xffffffff :top-k 40 :top-p 0.95 :min-p 0.05 :typical-p 1.0
     :temperature 0.8 :repeat-last-n 64 :repeat-penalty 1.0
-    :frequency-penalty 0.0 :presence-penalty 0.0 :min-keep 1
+    :frequency-penalty 0.0 :presence-penalty 0.0 :min-keep 0
     :ignore-eos nil :eos-id nil :logit-bias nil :grammar-mask nil
-    :samplers "top-k; tfs-z; typical; top-p; min-p; temp; dist"
+    :samplers "penalties; dry; top-n-sigma; top-k; typical; top-p; min-p; xtc; temp; dist"
     :sampling-seq nil :dynamic-temperature-range 0.0
     :dynamic-temperature-exponent 1.0 :top-n-sigma -1.0
     :xtc-probability 0.0 :xtc-threshold 0.1

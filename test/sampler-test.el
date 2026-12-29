@@ -51,6 +51,8 @@
     (dolist (row (split-string (buffer-string) "\n" t))
       (let* ((columns (split-string row "|"))
              (mode (nth 0 columns))
+             (default-fields (and (string-prefix-p "default:" mode)
+                                  (string-to-number (substring mode 8))))
              (infill-fields (and (member mode '("infill-eog" "infill-prefix"))
                                  (mapcar #'string-to-number
                                          (split-string (nth 1 columns) ":"))))
@@ -74,6 +76,7 @@
              (reasoning-case (member mode '("reasoning-basic" "reasoning-count"
                                             "reasoning-end")))
              (samplers (cond (infill-fields "top-k; infill; greedy")
+                             (default-fields (plist-get nl-llm-sampler--defaults :samplers))
                              (reasoning-case "greedy")
                              (top-k "top-k; greedy")
                              (dry-case "dry; greedy")
@@ -105,6 +108,7 @@
              (adaptive-fields (and (string-prefix-p "adaptive:" mode) (split-string mode ":")))
              (mirostat-fields (and (string-prefix-p "mirostat:" mode) (split-string mode ":")))
              (params (append `(:samplers ,samplers)
+                             (when default-fields (list :seed default-fields))
                              (when reasoning-case
                                (list :reasoning-budget-tokens
                                      (cond ((string= mode "reasoning-basic") 0)
