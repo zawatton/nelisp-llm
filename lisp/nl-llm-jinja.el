@@ -188,6 +188,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                    (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*\\'" member))
           (cons object member))))))
 
+(defun nl-llm-jinja--method-call-parts (expression)
+  "Return (OBJECT METHOD ARGUMENTS) for a top-level method call."
+  (let ((position (nl-llm-jinja--find-operator expression '("."))))
+    (when position
+      (let ((object (string-trim (substring expression 0 (cdr position))))
+            (suffix (string-trim (substring expression (1+ (cdr position))))))
+        (when (string-match
+               "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
+               suffix)
+          (list object (match-string 1 suffix) (match-string 2 suffix)))))))
+
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
   (let ((expression (string-trim expression))
@@ -326,6 +337,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (mapcar #'nl-llm-jinja--parse-argument
                                       (nl-llm-jinja--split-arguments
                                        arguments))))))
+                   ((nl-llm-jinja--method-call-parts base)
+                    (let ((parts (nl-llm-jinja--method-call-parts base)))
+                      (list 'method
+                            (nl-llm-jinja--parse-expression (car parts))
+                            (cadr parts)
+                            (unless (string-empty-p (string-trim (nth 2 parts)))
+                              (mapcar #'nl-llm-jinja--parse-argument
+                                      (nl-llm-jinja--split-arguments
+                                       (nth 2 parts)))))))
                    ((string-match
                      "\\`\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
                      base)
@@ -336,17 +356,6 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (mapcar #'nl-llm-jinja--parse-argument
                                       (nl-llm-jinja--split-arguments
                                        arguments))))))
-                   ((string-match
-                     "\\`\\(.+\\)\\.\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))\\'"
-                     base)
-                    (let ((object (match-string 1 base))
-                          (method (match-string 2 base))
-                          (arguments (match-string 3 base)))
-                      (list 'method (nl-llm-jinja--parse-expression object)
-                            method
-                            (unless (string-empty-p (string-trim arguments))
-                              (mapcar #'nl-llm-jinja--parse-argument
-                                      (nl-llm-jinja--split-arguments arguments))))))
                    ((nl-llm-jinja--trailing-member-parts base)
                     (let ((parts (nl-llm-jinja--trailing-member-parts base)))
                       (list 'member
