@@ -21,12 +21,15 @@ payload bytes, and range checks match in both runtimes.
 `nl-llm-gguf-write` reproduces both the metadata-only and tensor fixtures
 byte-for-byte; this check passes in Emacs and NeLisp through `test-gguf-write`.
 
-`test-gguf-random` tests 3,072 seeded scalar/array metadata values across 16
-seeds. Fixtures vary GGUF v2/v3, all 12 scalar kinds, all array element kinds,
-array lengths from 0 through 128, integer boundaries, finite float bit patterns,
-and UTF-8 strings up to 255 generated characters. Each fixture is checked
-against expected contents read by the b13726 GGUF library; all cases match in
-Emacs and NeLisp. Individual GGUF fixtures remain below 300 KB.
+`test-gguf-random` tests 3,072 seeded scalar/array metadata values and 64
+random tensor descriptors/payloads across 16 seeds. Fixtures vary GGUF v2/v3,
+all 12 scalar kinds, all array element kinds, array lengths from 0 through 128,
+integer boundaries, finite float bit patterns, UTF-8 strings up to 255 generated
+characters, all 37 b13726 tensor types, ranks 1 through 4, and zero through four
+quantization blocks per tensor row. The b13726 C++ reader accepts every file;
+expected metadata and tensor payload bytes come from the b13726 Python reader.
+All cases match in Emacs and NeLisp. Individual GGUF fixtures remain below
+300 KB.
 
 `test-gguf-edge` compares 63 hand-picked header mutations against the b13726
 `llama-gguf` executable. All 63 accept/reject results match in both runtimes;

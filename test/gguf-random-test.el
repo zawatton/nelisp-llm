@@ -17,18 +17,32 @@
    ((and (numberp expected) (numberp actual)) (= expected actual))
    (t (equal expected actual))))
 
+(defun gguf-random-unhex (hex)
+  "Decode hexadecimal string HEX to an unibyte string."
+  (let ((bytes (string-make-unibyte (make-string (/ (length hex) 2) 0))))
+    (dotimes (index (length bytes))
+      (aset bytes index (string-to-number (substring hex (* index 2) (+ (* index 2) 2)) 16)))
+    bytes))
+
 (let* ((dir (or (getenv "GGUF_RANDOM_DIR") "/tmp/gguf-random"))
        (files (directory-files dir nil "\\`expected-[0-9]+\\.json\\'"))
        (total 0) (seed-count 0))
   (dolist (expected-file files)
-    (let* ((seed (string-match "[0-9]+" expected-file))
+    (let* ((seed (progn (string-match "[0-9]+" expected-file)
+                        (match-string 0 expected-file)))
            (fixture (expand-file-name
-                     (concat "random-" (match-string 0 expected-file) ".gguf") dir))
+                     (concat "random-" seed ".gguf") dir))
            (expected (with-temp-buffer
                        (insert-file-contents (expand-file-name expected-file dir))
                        (goto-char (point-min))
                        (json-parse-buffer :object-type 'hash-table :array-type 'array
                                           :false-object nil)))
+           (expected-tensors
+            (with-temp-buffer
+              (insert-file-contents
+               (expand-file-name (concat "expected-tensors-" seed ".json") dir))
+              (goto-char (point-min))
+              (json-parse-buffer :object-type 'hash-table :array-type 'list)))
            (gguf (nl-llm-gguf-open fixture))
            (count 0))
       (maphash
@@ -40,8 +54,21 @@
            (setq count (1+ count))))
        expected)
       (unless (= count 192) (error "seed %s expected 192 values, got %d" seed count))
+      (unless (= (length expected-tensors) 4)
+        (error "seed %s expected four tensor cases, got %d" seed (length expected-tensors)))
+      (dolist (item expected-tensors)
+        (let* ((name (gethash "name" item))
+               (tensor (nl-llm-gguf-tensor gguf name))
+               (raw (nl-llm-gguf-tensor-string gguf name))
+               (dims (vconcat (gethash "dims" item))))
+          (unless (and tensor
+                       (= (plist-get tensor :type) (gethash "type" item))
+                       (equal (plist-get tensor :dims) dims)
+                       (equal raw (gguf-random-unhex (gethash "bytes_hex" item))))
+            (error "seed %s random tensor mismatch: %s" seed name))))
       (setq total (+ total count) seed-count (1+ seed-count))))
   (unless (= seed-count 16) (error "expected 16 random seeds, got %d" seed-count))
-  (princ (format "%d values match b13726 across %d seeds\n" total seed-count)))
+  (princ (format "%d values and %d tensors match b13726 across %d seeds\n"
+                 total (* seed-count 4) seed-count)))
 
 ;;; gguf-random-test.el ends here
