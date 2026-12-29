@@ -65,7 +65,7 @@ remaining error-text differences:
 
 | Tool | Error-text differences | Named failing families |
 |---|---:|---|
-| `llama-cli` | 6 | JSON parser diagnostics, removed numeric option ordering, tensor-buffer diagnostics |
+| `llama-cli` | 4 | JSON parser, non-UTF-8 parser, and tensor-buffer diagnostics |
 | `llama-completion` | 6 | JSON parser diagnostics, non-UTF-8 diagnostics |
 | `llama-perplexity` | 5 | JSON parser diagnostics |
 | `llama-imatrix` | 11 | JSON parser diagnostics, file quote style, output-format diagnostics |
@@ -76,7 +76,9 @@ remaining error-text differences:
 The same 100-case CLI diagnostic seed `7` has one mismatch on both runtimes:
 the detailed nlohmann JSON parse error for `--chat-template-kwargs on`; random seed `104729` still exposes JSON parser diagnostics and tool-specific error wording listed above.
 Diagnostic mismatches can be written as JSON with `--mismatch-json`; the
-generated corpus records each argv and both error lines. The batched
+generated corpus records each argv and both error lines. Ten seeds of
+1,000 CLI cases each had zero removed-numeric-option diagnostic
+differences on Emacs and NeLisp. The batched
 benchmark integer-list handler now follows the reference
 `string_split<int>` conversion and first-invalid-token text. Ten seeds
 of 1,000 random cases each produced zero integer-list diagnostic

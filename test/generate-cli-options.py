@@ -1256,11 +1256,16 @@ def main():
       (if (string-empty-p value) "Unsupported cache type:"
         (format "Unsupported cache type: %s" value)))
      ((equal validator "removed")
-      (mapconcat #'identity
-                 (cl-remove-if
-                  (lambda (line) (string-prefix-p "(env:" line))
-                  (split-string (plist-get row :description) "\n" t))
-                 " "))
+      (if (and (equal kind "int")
+               (condition-case nil
+                   (progn (nl-llm-args--number-value row value (car names)) nil)
+                 (user-error t)))
+          "stoi"
+        (mapconcat #'identity
+                   (cl-remove-if
+                    (lambda (line) (string-prefix-p "(env:" line))
+                    (split-string (plist-get row :description) "\n" t))
+                   " ")))
      ((member "--spec-type" names)
       (format "unknown speculative type: %s" value))
      ((member "--spec-draft-sampling" names)
