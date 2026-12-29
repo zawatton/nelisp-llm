@@ -76,35 +76,70 @@ BACKEND is a plist with :render (messages to prompt), :tokenize, :generate
                 ((file-regular-p path) (push path files))))))
     (nreverse files)))
 
-(defun nl-llm-cli--glob-regexp (pattern)
-  "Convert the reference's basic shell glob PATTERN to an Emacs regexp."
-  (let ((index 0) (length (length pattern)) (regexp "\\`"))
-    (while (< index length)
-      (let ((char (aref pattern index)))
-        (cond
-         ((eq char ?*)
-          (if (and (< (1+ index) length) (eq (aref pattern (1+ index)) ?*))
-              (setq regexp (concat regexp ".*") index (+ index 2))
-            (setq regexp (concat regexp "[^/]*") index (1+ index))))
-         ((eq char ??)
-          (setq regexp (concat regexp "[^/]") index (1+ index)))
-         ((eq char ?\[)
-          (let ((end (string-match "]" pattern (1+ index))))
-            (if end
-                (let ((body (substring pattern (1+ index) end)))
-                  (when (string-prefix-p "!" body)
-                    (setq body (concat "^" (substring body 1))))
-                  (setq regexp (concat regexp "[" body "]")
-                        index (1+ end)))
-              (setq regexp (concat regexp "\\[") index (1+ index)))))
-         (t
-          (setq regexp
-                (concat regexp
-                        (if (memq char '(?. ?+ ?^ ?$ ?\\ ?{ ?} ?| ?\())
-                            (concat "\\" (char-to-string char))
-                          (char-to-string char)))
-                index (1+ index))))))
-    (concat regexp "\\'")))
+(defun nl-llm-cli--glob-class-match-p (char pattern start end)
+  "Return whether CHAR matches PATTERN class bytes between START and END."
+  (let ((negated (and (< start end) (eq (aref pattern start) ?!)))
+        (matched nil))
+    (when negated (setq start (1+ start)))
+    (when (and (< start end) (memq (aref pattern start) '(?\] ?-)))
+      (setq matched (= char (aref pattern start)) start (1+ start)))
+    (while (and (< start end) (not matched))
+      (if (and (< (+ start 2) end) (eq (aref pattern (1+ start)) ?-)
+               (not (eq (aref pattern (+ start 2)) ?\])))
+          (let ((low (aref pattern start)) (high (aref pattern (+ start 2))))
+            (setq matched (and (<= low char) (<= char high)) start (+ start 3)))
+        (setq matched (= char (aref pattern start)) start (1+ start))))
+    (if negated (not matched) matched)))
+
+(defun nl-llm-cli--glob-match-p (pattern text)
+  "Match TEXT against PATTERN with b13726's recursive glob semantics."
+  (let ((plen (length pattern)) (tlen (length text)))
+    (cl-labels
+        ((match (pi ti depth)
+           (if (>= depth 128) nil
+             (catch 'result
+               (while (< pi plen)
+                 (let ((char (aref pattern pi)))
+                   (cond
+                    ((and (eq char ?*) (< (1+ pi) plen)
+                          (eq (aref pattern (1+ pi)) ?*))
+                     (let ((next (+ pi 2)) (index ti))
+                       (while (<= index tlen)
+                         (when (match next index (1+ depth))
+                           (throw 'result t))
+                         (if (= index tlen) (throw 'result nil)
+                           (setq index (1+ index))))))
+                    ((eq char ?*)
+                     (let ((next (1+ pi)) (index ti))
+                       (while (and (< index tlen) (not (eq (aref text index) ?/)))
+                         (when (match next index (1+ depth))
+                           (throw 'result t))
+                         (setq index (1+ index)))
+                       (throw 'result (match next index (1+ depth)))))
+                    ((and (eq char ??) (< ti tlen) (not (eq (aref text ti) ?/)))
+                     (setq pi (1+ pi) ti (1+ ti)))
+                    ((eq char ?\[)
+                     (let ((end (1+ pi)))
+                       (when (and (< end plen) (memq (aref pattern end) '(?\] ?-)))
+                         (setq end (1+ end)))
+                       (while (and (< end plen) (not (eq (aref pattern end) ?\])))
+                         (setq end (1+ end)))
+                       (if (< end plen)
+                           (progn
+                             (unless (and (< ti tlen)
+                                          (nl-llm-cli--glob-class-match-p
+                                           (aref text ti) pattern (1+ pi) end))
+                               (throw 'result nil))
+                             (setq pi (1+ end) ti (1+ ti)))
+                         (unless (and (< ti tlen) (eq (aref text ti) ?\[))
+                           (throw 'result nil))
+                         (setq pi (1+ pi) ti (1+ ti)))))
+                    (t
+                     (unless (and (< ti tlen) (= char (aref text ti)))
+                       (throw 'result nil))
+                     (setq pi (1+ pi) ti (1+ ti))))))
+               (= ti tlen)))))
+      (match 0 0 0))))
 
 (defun nl-llm-cli--glob-root (pattern)
   "Return (ROOT . MATCH-PATTERN) for reference-style glob PATTERN.
@@ -220,13 +255,13 @@ READER defaults to `read-string' and is injectable for tests."
     (let* ((pattern (string-trim (substring input 6)))
            (root-and-pattern (nl-llm-cli--glob-root pattern))
            (root (car root-and-pattern))
-           (regexp (nl-llm-cli--glob-regexp (cdr root-and-pattern)))
+           (match-pattern (cdr root-and-pattern))
            (count 0))
       (catch 'limit
         (dolist (path (condition-case nil (nl-llm-cli--walk-files root)
                         (file-error nil)))
           (let ((relative (file-relative-name path root)))
-            (when (string-match-p regexp relative)
+            (when (nl-llm-cli--glob-match-p match-pattern relative)
               (if (nl-llm-cli--stage-text-file session path)
                   (funcall writer (format "Loaded text from '%s'" path))
                 (funcall writer

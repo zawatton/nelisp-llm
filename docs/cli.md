@@ -123,7 +123,12 @@ reference's 100-file cap is applied. As in `cli-context.cpp`, a glob pattern
 with a metacharacter and a preceding slash uses the literal directory prefix
 through its last slash as the recursive traversal root. On POSIX, a `~` in
 that prefix expands from `HOME`. Tests cover ordinary and recursive globs,
-directory-root narrowing, and home-prefix expansion on both runtimes.
+directory-root narrowing, and home-prefix expansion on both runtimes. The
+matcher ports `common.cpp`'s recursive `glob_match` and `glob_class_match`,
+including slash boundaries, `**`, leading class negation, ranges, malformed
+classes, and the 128-recursion limit. `test/random-cli-glob.py` extracts those
+reference functions into a C++ oracle and compares 8,000 cases over eight
+seeds on Emacs and NeLisp; both reported zero mismatches.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
 single-turn plain text, positional/file prompts, conversation mode switches,
