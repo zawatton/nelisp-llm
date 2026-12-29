@@ -1427,13 +1427,20 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
              (progn (ignore (json-parse-string (string-trim (substring text (match-end 0))))) t)
            (error nil)))))
 
-(defun nl-llm-toolcall--pending-start (text format)
+(defun nl-llm-toolcall--pending-start (text format &optional parser)
   "Return the earliest open tool marker or incomplete trigger in TEXT."
   (let ((start nil)
         (open-regex (pcase format
                       ('command7 "<|START_ACTION|>")
                       ('cohere2moe "<|START_ACTION|>")
-                      ('muse "\\(?:<|start|>assistant\\)? to=[[:alnum:]_.-]+<|message|>")
+                      ('muse (let ((names (and parser
+                                               (delq nil (mapcar
+                                                          #'nl-llm-toolcall--declared-name
+                                                          (nl-llm-toolcall-parser-tools parser))))))
+                              (if names
+                                  (concat "\\(?:<|start|>assistant\\)? to="
+                                          (regexp-opt names) "<|message|>")
+                                "(?!)")))
                       ('functionary-v3-2 ">>>\\(?:all\\|[[:alnum:]_-]+\\)")
                       ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")
                       ('olala "<|channel_start|>tools<|content|><toolcalls>")
@@ -1852,7 +1859,7 @@ markers remain in content until their call can be parsed."
                                 raw-spans)
                       raw-spans))
          (pending (and partial (not (memq tool-choice '(:none none)))
-                       (nl-llm-toolcall--pending-start text format)))
+                       (nl-llm-toolcall--pending-start text format parser)))
          (spans (if pending
                     (sort (cons (cons pending (length text)) raw-spans)
                           (lambda (a b) (< (car a) (car b))))
@@ -1905,7 +1912,8 @@ markers remain in content until their call can be parsed."
                               text without-tools calls
                               (not (eq (nl-llm-toolcall-parser-reasoning-format parser) 'none))
                               (nl-llm-toolcall-parser-thinking-enabled parser))))
-         (reasoning-markers '("<|channel>thought" "<channel|>" "<|tool_call>"
+         (reasoning-markers
+          (append '("<|channel>thought" "<channel|>" "<|tool_call>"
                               "<think>" "</think>" "<｜DSML｜function_calls>"
                               "<｜DSML｜tool_calls>" "<｜DSML｜ calls>"
                               "<|inner_prefix|>" "<|inner_suffix|>"
@@ -1923,7 +1931,11 @@ markers remain in content until their call can be parsed."
                               "<|END_TEXT|>" "<|channel|>final<|message|>" "<|end|>"
                               "<|start|>assistant" " to=self<|message|>"
                               " to=user<|message|>" " to=commentary<|message|>"
-                              "<|eom|>" "<atem:function_calls>" "</atem:function_calls>"))
+                              "<|eom|>" "<atem:function_calls>" "</atem:function_calls>")
+                  (when (eq format 'muse)
+                    (cl-loop for name in allowed
+                             append (list (concat " to=" name "<|message|>")
+                                          (concat "<|start|>assistant to=" name "<|message|>"))))))
          (reasoning-text
           (if partial
               (let ((pending (nl-llm-toolcall--pending-marker-prefix without-tools reasoning-markers)))
@@ -2351,6 +2363,10 @@ rule."
                                     (funcall quote "<|END_ACTION|>")))
                  ('functionary-v3-2 (concat (funcall quote ">>>") " name "
                                             (funcall quote "\\n") " object"))
+                 ('muse (concat "muse-invoke"
+                                (if (nl-llm-toolcall-parser-parallel-tool-calls parser)
+                                    (concat " (" (funcall quote "<|eom|><|start|>assistant")
+                                            " muse-invoke)*") "")))
                  ('olala (concat (funcall quote "<|channel_start|>tools<|content|><toolcalls>")
                                  " olala-call+ " (funcall quote "</toolcalls><|channel_end|>")))
                  ('minimax-m3 (concat (funcall quote "]<]minimax[>[<tool_call>") " ws "
@@ -2437,6 +2453,20 @@ rule."
       (concat "root ::= " root "\nname ::= " name-rule "\n"
               (if (eq format 'minimax-m3)
                   (nl-llm-toolcall--minimax-grammar-rules parser quote) "")
+              (if (eq format 'muse)
+                  (concat
+                   "muse-invoke ::= " (funcall quote " to=")
+                   " name " (funcall quote "<|message|><atem:function_calls>")
+                   " ws " (if (nl-llm-toolcall-parser-parallel-tool-calls parser)
+                              "muse-tool-call+" "muse-tool-call") " ws "
+                   (funcall quote "</atem:function_calls>") "\n"
+                   "muse-tool-call ::= " (funcall quote "<atem:invoke name=\"")
+                   " name " (funcall quote "\">") " ws muse-parameter* "
+                   (funcall quote "</atem:invoke>") "\n"
+                   "muse-parameter ::= " (funcall quote "<atem:parameter name=\"")
+                   " parameter-name " (funcall quote "\">") " json-value "
+                   (funcall quote "</atem:parameter>") "\n"
+                   "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n") "")
               (if (eq format 'inkling)
                   (concat "inkling-call ::= name? " (funcall quote "<|content_invoke_tool_json|>")
                           " object " (funcall quote "<|end_message|>") "\n")

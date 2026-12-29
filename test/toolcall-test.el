@@ -880,7 +880,11 @@
                                            (json-parse-string (gethash at arguments)
                                                               :object-type 'plist
                                                               :array-type 'list))))))))
-    (let* ((muse (nl-llm-toolcall-parser "<atem:function_calls><|eom|>" nil))
+    (let* ((muse (nl-llm-toolcall-parser
+                  "<atem:function_calls><|eom|>"
+                  '(:tools ((:function (:name "special_function"
+                                      :parameters (:type "object"
+                                                   :properties (:arg1 (:type "integer")))))))))
            (count 0) (mismatches 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-muse.tsv")
@@ -892,19 +896,42 @@
                          (nl-llm-toolcall-test-unhex (nth 0 fields)) 'utf-8))
                  (actual (nl-llm-toolcall-parse muse input nil)))
             (setq count (1+ count))
-            (unless (and (equal (nth 1 fields) "success")
-                         (equal (decode-coding-string
-                                 (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)
-                                (plist-get actual :content))
-                         (equal (decode-coding-string
-                                 (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)
-                                (plist-get actual :reasoning)))
-              (setq mismatches (1+ mismatches))))
-          (forward-line 1)))
+            (let ((expected-count (if (> (length fields) 4)
+                                      (string-to-number (nth 4 fields)) 0))
+                  (calls (plist-get actual :tool-calls)))
+              (unless (and (equal (nth 1 fields) "success")
+                           (equal (decode-coding-string
+                                   (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)
+                                  (plist-get actual :content))
+                           (equal (decode-coding-string
+                                   (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)
+                                  (plist-get actual :reasoning))
+                           (= expected-count (length calls))
+                           (cl-loop for call-index from 0 below expected-count
+                                    for field-index = (+ 5 (* call-index 3))
+                                    for call = (nth call-index calls)
+                                    always (and (equal (nth field-index fields)
+                                                       (plist-get call :id))
+                                                (equal (nth (1+ field-index) fields)
+                                                       (plist-get call :name))
+                                                (equal (json-parse-string
+                                                        (nth (+ field-index 2) fields)
+                                                        :object-type 'plist :array-type 'list)
+                                                       (plist-get call :arguments)))))
+                (setq mismatches (1+ mismatches))))
+          (forward-line 1))))
       (nl-llm-toolcall-test-check
        (format "Muse content/reasoning matches b13726 (%d cases)" count)
        (and (eq 'muse (nl-llm-toolcall-parser-format muse))
-            (= count 3) (= mismatches 0))))
+            (= count 6) (= mismatches 0))))
+    (let ((grammar (nl-llm-toolcall-grammar
+                    (nl-llm-toolcall-parser "<atem:function_calls><|eom|>" nil))))
+      (nl-llm-toolcall-test-check "Muse call-forcing grammar uses recipient and ATEM calls"
+        (and (string-match-p (regexp-quote "muse-invoke ::= ") grammar)
+             (string-match-p (regexp-quote " to=") grammar)
+             (string-match-p (regexp-quote "<atem:function_calls>") grammar)
+             (string-match-p (regexp-quote "<atem:invoke name=") grammar)
+             (string-match-p (regexp-quote "<atem:parameter name=") grammar))))
     (let* ((tools (list
                    (list :function (list :name "empty_args" :parameters
                                          (list :type "object" :properties nil)))
@@ -2335,6 +2362,14 @@
                               "<|START_ACTION|>[{\"tool_call_id\":\"call_0\",\"tool_name\":\"plan_trip\",\"parameters\":{\"days\":14}}]<|END_ACTION|>")
                         (cons (nl-llm-toolcall-parser "Action:\n```json" nil)
                               "Action:\n```json\n[{\"tool_name\":\"special_function\",\"parameters\":{\"arg1\":1}}]\n```")
+                        (cons (nl-llm-toolcall-parser
+                               "<atem:function_calls><|eom|>"
+                               (list :tools (list (list :function
+                                                        (list :name "special_function")))))
+                              (concat "<|start|>assistant to=special_function<|message|>"
+                                      "<atem:function_calls>\n<atem:invoke name=\"special_function\">\n"
+                                      "<atem:parameter name=\"arg1\">1</atem:parameter>\n"
+                                      "</atem:invoke>\n</atem:function_calls>"))
                         (cons (nl-llm-toolcall-parser "<|tool_call_start|>" nil)
                               (car (split-string
                                     (car (with-temp-buffer
