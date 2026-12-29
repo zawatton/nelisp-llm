@@ -157,8 +157,15 @@ for index, (base, overrides) in enumerate(jobs):
     specials = [spelling for spelling in specials if spelling]
     (outdir / (str(index) + ".gguf")).write_bytes(build(raw, kv, overrides))
     with (outdir / (str(index) + ".in")).open("w", encoding="ascii") as stream:
-        for _ in range(ncase):
-            data = text(specials).encode().replace(b"\0", b"")
+        for case_index in range(ncase):
+            if case_index % 8 == 0:
+                invalid = [b"\x80", b"\xc0\xaf", b"\xe0\x80\x80",
+                           b"\xed\xa0\x80", b"\xf0\x80\x80\x80",
+                           b"\xf4\x90\x80\x80", b"\xe2\x82",
+                           b"\xf0\x9f\x92", b"\xe2\x28\xa1"]
+                data = rnd.choice(invalid) + text(specials).encode() + rnd.choice(invalid)
+            else:
+                data = text(specials).encode().replace(b"\0", b"")
             stream.write("%d %d %s\n" % (rnd.randrange(2), rnd.randrange(2), data.hex()))
     description = {key.rsplit(".", 1)[-1]: value for key, value in overrides.items()}
     (outdir / (str(index) + ".desc")).write_text(

@@ -77,10 +77,12 @@
     (apply #'unibyte-string (nreverse bytes))))
 
 (defun llm-tok-fuzz--hex (bytes)
-  (let ((out (make-string (* 2 (length bytes)) 0)) (digits "0123456789abcdef"))
-    (set-buffer-multibyte nil)
-    (dotimes (index (length bytes))
-      (let ((byte (aref bytes index)))
+  (let* ((raw (if (multibyte-string-p bytes)
+                  (encode-coding-string bytes 'utf-8 t) bytes))
+         (out (encode-coding-string (make-string (* 2 (length raw)) 0) 'utf-8 t))
+         (digits "0123456789abcdef"))
+    (dotimes (index (length raw))
+      (let ((byte (aref raw index)))
         (aset out (* 2 index) (aref digits (ash byte -4)))
         (aset out (1+ (* 2 index)) (aref digits (logand byte 15)))))
     out))
@@ -102,8 +104,7 @@
                (add (string= (nth 0 fields) "1"))
                (parse (string= (nth 1 fields) "1"))
                (raw (llm-tok-fuzz--unhex (nth 2 fields)))
-               (text (decode-coding-string raw 'utf-8-unix t))
-               (ids (nl-llm-vocab-encode vocab text add parse))
+               (ids (nl-llm-vocab-encode vocab raw add parse))
                (unparsed (nl-llm-vocab--detokenize-bytes vocab ids nil t))
                (plain (nl-llm-vocab--detokenize-bytes vocab ids nil nil)))
           (princ (format "%s|%s|%s\n"
@@ -111,3 +112,5 @@
                          (llm-tok-fuzz--hex unparsed)
                          (llm-tok-fuzz--hex plain))))
         (forward-line 1)))))
+
+(kill-emacs 0)
