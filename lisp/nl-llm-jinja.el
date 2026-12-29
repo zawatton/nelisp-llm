@@ -640,12 +640,19 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (setq index (nth 3 branches))))
            ((equal tag "for")
             (let* ((header (cdr token))
-                   (matched (string-match
-                             "\\`for[[:space:]]+\\(.+?\\)[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
-                             header)))
-              (unless matched (error "Invalid Jinja for statement: %s" header))
-              (let* ((target-source (match-string 1 header))
-                     (source-expression (match-string 2 header))
+                   (in-position
+                    (and (string-prefix-p "for " header)
+                         (nl-llm-jinja--find-operator
+                          (substring header 4) '(" in ")))))
+              (unless in-position
+                (error "Invalid Jinja for statement: %s" header))
+              (let* ((target-source
+                      (string-trim
+                       (substring header 4 (+ 4 (cdr in-position)))))
+                     (source-expression
+                      (string-trim
+                       (substring header (+ 4 (cdr in-position)
+                                            (length (car in-position))))))
                      (target-source
                       (if (and (> (length target-source) 1)
                                (eq (aref target-source 0) ?\()
