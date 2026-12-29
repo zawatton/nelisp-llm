@@ -373,6 +373,32 @@ or Q5_1 respectively. Other tensors and later layers retain TYPE."
       (if (eq type 'q4_0) 'q4_1 'q5_1)
     type))
 
+(defun nl-llm-quantize-iq3-xs-adjustment
+    (category layer layer-count gqa-count expert-count &optional falcon)
+  "Return b13726 IQ3_XS adjustment for CATEGORY and model context.
+The middle FFN-up/gate layers and attention K/Q tensors use `iq3_xxs';
+attention-v may use `q4_K', and eight-expert overrides are applied."
+  (unless (and (memq category nl-llm-quantize--tensor-categories)
+               (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0)
+               (integerp gqa-count) (>= gqa-count 0)
+               (integerp expert-count) (>= expert-count 0))
+    (error "Invalid IQ3_XS adjustment arguments"))
+  (let ((type
+         (cond
+          ((nl-llm-quantize-attention-v-category-p category)
+           (if (>= gqa-count 4) 'q4_K 'iq3_s))
+          ((memq category '(attention_k attention_q)) 'iq3_xxs)
+          ((and (memq category '(ffn_gate ffn_up))
+                (>= layer (/ layer-count 8))
+                (< layer (/ (* 7 layer-count) 8))) 'iq3_xxs)
+          ((and (eq category 'attention_output) (not falcon) (= expert-count 8))
+           'q5_K)
+          (t 'iq3_s))))
+    (if (and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8))
+        'q8_0
+      type)))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
