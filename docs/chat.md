@@ -322,3 +322,6 @@ The `keys`, `values`, and `items` filters are restricted to object mappings.
 `items` also returns an empty array for `None` and undefined, following the
 reference's per-type built-ins. Arrays and other invalid receivers use the
 reference error, including undefined hints for `keys` and `values`.
+Object method `join` reports b13726's `NotImplemented: object join not implemented`
+diagnostic; its fixture generator also captures the reference's exception-form
+diagnostics for this method.

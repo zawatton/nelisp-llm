@@ -109,7 +109,7 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "list-none" "list-number" "list-boolean" "list-string"
                 "keys-array" "keys-none" "keys-undefined"
                 "values-array" "values-none" "values-undefined"
-                "items-array"))
+                "items-array" "object-join"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

@@ -3194,6 +3194,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
          (if pair (cdr pair)
            (if (eq default nl-llm-jinja--missing) nil default))))
       ("string" (nl-llm-jinja--object-string pairs))
+      ("join" (error "NotImplemented: object join not implemented"))
       ("dictsort"
        (let ((index (if (equal by "value") 1 0)))
          (vconcat

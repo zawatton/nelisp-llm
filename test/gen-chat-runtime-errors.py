@@ -59,12 +59,17 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("values-array", "Unknown (built-in) filter 'values' for type Array"),
                       ("values-none", "Unknown (built-in) filter 'values' for type None"),
                       ("values-undefined", "Unknown (built-in) filter 'values' for type Undefined (hint: 'absent')"),
-                      ("items-array", "Unknown (built-in) filter 'items' for type Array")):
+                      ("items-array", "Unknown (built-in) filter 'items' for type Array"),
+                      ("object-join", "NotImplemented: object join not implemented")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
-    match = re.search(r"^Error: (.+)$", result.stdout + result.stderr, re.MULTILINE)
+    diagnostic = result.stdout + result.stderr
+    match = re.search(r"^Error: (.+)$", diagnostic, re.MULTILINE)
+    if not match:
+        match = re.search(r"Exception during execution: (.+)$", diagnostic,
+                          re.MULTILINE)
     if result.returncode == 0 or not match or match.group(1) != message:
         raise SystemExit(f"reference did not report the expected {name} error")
     (ROOT / f"fixtures/chat-test-{name}-error.expected").write_text(
