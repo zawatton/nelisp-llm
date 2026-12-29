@@ -1772,8 +1772,10 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                  (safe (and one two four one-pair two-pair
                             (= two (cdr one-pair))
                             (= four (cdr two-pair))
-                            (or (null two-one) (> (car two-one) (car two-pair)))
-                            (or (null one-two) (> (car one-two) (car two-pair))))))
+                            (or (null two-one)
+                                (> (car two-one) (max (car one-pair) (car two-pair))))
+                            (or (null one-two)
+                                (> (car one-two) (max (car one-pair) (car two-pair)))))))
             (when (and safe
                        (not (gethash (+ (* four width) four) ranks))
                        (not (gethash (+ (* four width) one) ranks))
