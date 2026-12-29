@@ -1,0 +1,316 @@
+{
+  "cases": [
+    {
+      "shape": "string",
+      "prompt": "x",
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "text_empty": [
+        false,
+        false
+      ],
+      "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 2,
+        "total_tokens": 3
+      }
+    },
+    {
+      "shape": "string_batch",
+      "prompt": [
+        "x",
+        "y"
+      ],
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "text_empty": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 4,
+        "total_tokens": 5
+      }
+    },
+    {
+      "shape": "token_array",
+      "prompt": [
+        1,
+        2
+      ],
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "text_empty": [
+        false,
+        false
+      ],
+      "usage": {
+        "prompt_tokens": 2,
+        "completion_tokens": 2,
+        "total_tokens": 4
+      }
+    },
+    {
+      "shape": "mixed",
+      "prompt": [
+        "x",
+        1
+      ],
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "text_empty": [
+        false,
+        false
+      ],
+      "usage": {
+        "prompt_tokens": 2,
+        "completion_tokens": 2,
+        "total_tokens": 4
+      }
+    },
+    {
+      "shape": "token_batch",
+      "prompt": [
+        [
+          1,
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "text_empty": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "usage": {
+        "prompt_tokens": 2,
+        "completion_tokens": 4,
+        "total_tokens": 6
+      }
+    },
+    {
+      "shape": "prompt_object",
+      "prompt": {
+        "prompt_string": "xy"
+      },
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "text_empty": [
+        false,
+        false
+      ],
+      "usage": {
+        "prompt_tokens": 1,
+        "completion_tokens": 2,
+        "total_tokens": 3
+      }
+    },
+    {
+      "shape": "multimodal_object",
+      "prompt": {
+        "prompt_string": "xy",
+        "multimodal_data": [
+          ""
+        ]
+      },
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "shape": "empty",
+      "prompt": [],
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" must not be empty",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "shape": "empty_object",
+      "prompt": {},
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "shape": "number",
+      "prompt": 3,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "shape": "invalid_member",
+      "prompt": [
+        "x",
+        {}
+      ],
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ],
+  "stream_events": [
+    {
+      "index": 0,
+      "finish_reason": null,
+      "text_empty": false,
+      "usage_keys": [],
+      "completion_tokens": null
+    },
+    {
+      "index": 0,
+      "finish_reason": "length",
+      "text_empty": true,
+      "usage_keys": [
+        "completion_tokens",
+        "prompt_tokens",
+        "prompt_tokens_details",
+        "total_tokens"
+      ],
+      "completion_tokens": 1
+    },
+    {
+      "index": 2,
+      "finish_reason": null,
+      "text_empty": false,
+      "usage_keys": [],
+      "completion_tokens": null
+    },
+    {
+      "index": 2,
+      "finish_reason": "length",
+      "text_empty": true,
+      "usage_keys": [
+        "completion_tokens",
+        "prompt_tokens",
+        "prompt_tokens_details",
+        "total_tokens"
+      ],
+      "completion_tokens": 1
+    },
+    {
+      "index": 1,
+      "finish_reason": null,
+      "text_empty": false,
+      "usage_keys": [],
+      "completion_tokens": null
+    },
+    {
+      "index": 1,
+      "finish_reason": "length",
+      "text_empty": true,
+      "usage_keys": [
+        "completion_tokens",
+        "prompt_tokens",
+        "prompt_tokens_details",
+        "total_tokens"
+      ],
+      "completion_tokens": 1
+    },
+    {
+      "index": 3,
+      "finish_reason": null,
+      "text_empty": false,
+      "usage_keys": [],
+      "completion_tokens": null
+    },
+    {
+      "index": 3,
+      "finish_reason": "length",
+      "text_empty": true,
+      "usage_keys": [
+        "completion_tokens",
+        "prompt_tokens",
+        "prompt_tokens_details",
+        "total_tokens"
+      ],
+      "completion_tokens": 1
+    },
+    {
+      "done": true
+    }
+  ]
+}

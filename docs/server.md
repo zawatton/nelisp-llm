@@ -144,9 +144,17 @@ and reference type/range errors captured by
 reference order and includes per-token logprobs when requested; the captured
 frame shape is checked by `test/generate-server-completion-stream-n-fixture.py`.
 Completion streaming usage appears only when
-`stream_options.include_usage` is true. Non-streaming generation parity, stop
+`stream_options.include_usage` is true for chat completions; text completions
+include per-choice usage in their final stream frame regardless of that flag.
+Non-streaming generation parity, stop
 sequences, exact usage accounting, tool execution, and resumable streams remain
 open.
+`/v1/completions` accepts b13726 prompt strings, batches of subprompts, flat
+integer token lists, mixed string/token lists, and objects with `prompt_string`.
+Batch choices and streaming choice indices follow the reference order. The
+captured shape fixtures cover 11 direct cases and 154 randomized prompt cases
+across 11 printed seeds. Text-only backends return the reference error when
+`multimodal_data` is supplied.
 OpenAI `max_tokens` now maps to the backend `n_predict` limit, covered by
 zero and one token deterministic cases.
 Chat logprobs requests match b13726 validation for `top_logprobs` without
@@ -377,6 +385,10 @@ cases above.
   applicable reference Python server tests. Random generators cover tokenizer,
   message validation, and zero-token completion option combinations; sampled
   generation outputs remain untested with this deterministic backend.
+- Empty prompts that tokenize to zero tokens (`""`, `{"prompt_string": []}`,
+  and `[[], []]`) did not produce a response from b13726 with the tiny test model
+  within a 20-second request timeout. The deterministic backend does complete
+  those inputs, so this edge cannot yet be compared as a stable response.
 
 ## Reference HTTP hand-case table
 

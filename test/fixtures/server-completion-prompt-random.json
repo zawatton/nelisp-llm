@@ -1,0 +1,2390 @@
+{
+  "cases": [
+    {
+      "prompt_json": "\"qqq\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 1,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", \"line\\nbreak\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 4,
+      "seed": 1,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[1]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 1,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", 6, \"line\\nbreak\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 1,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[1, 5], [0], [0]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 6,
+      "seed": 1,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"line\\nbreak\", 3]}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 1,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"qqqqqqq\", \"multimodal_data\": [\"\"]}",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 1,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "3",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 1,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"snowman \u2603\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 1,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", \"qqqqq\", \"qqqqqqqq\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 6,
+      "seed": 1,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[0, 7, 3, 6]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 1,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", 5, \"line\\nbreak\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 1,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[5, 7, 0, 7]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 1,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"qqqq\", 3]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 1,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"hello\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 7,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"a\", \"a\", \"qqqqqq\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 7,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[3, 0, 1, 6]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 7,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"hello\", 1, \"line\\nbreak\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 7,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[3], [6], [3]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 7,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"hello\"}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 7,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"q\", \"multimodal_data\": [\"\"]}",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 7,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "[\"x\", {}]",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 7,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"line\\nbreak\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 7,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"hello\", \"hello\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 7,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[4, 7, 5, 7]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 7,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"a\", 6, \"snowman \u2603\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 7,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[0, 1, 5, 5], [7, 7, 1]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 7,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"line\\nbreak\", \"a\"]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 7,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"a\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 42,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"hello\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 42,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[1, 6, 0, 0, 1]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 42,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"qqqq\", 0, \"hello\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 42,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[4, 0, 2, 6]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 42,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"snowman \u2603\", \"a\"]}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 42,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"a\", \"multimodal_data\": [\"\"]}",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 42,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "null",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 42,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"a\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 42,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"hello\", \"line\\nbreak\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 4,
+      "seed": 42,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[5, 2, 5]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 42,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", 1, \"qqq\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 42,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[6, 4, 3, 5]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 42,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [6, 4, 1]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 42,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"hello\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 103,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", \"snowman \u2603\", \"line\\nbreak\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 103,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[3]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 103,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"hello\", 1, \"qqq\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 103,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[6, 3, 3, 1]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 103,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"qqqq\"}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 103,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"hello\", \"multimodal_data\": [\"\"]}",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 103,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "[1.5]",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 103,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"line\\nbreak\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 103,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 103,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[1, 1, 6, 4, 0]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 103,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", 7, \"a\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 103,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[5], [0, 3, 3]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 103,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"line\\nbreak\"}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 103,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"a\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 2025,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"a\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 2025,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[3, 1, 6]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 2025,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"a\", 1, \"line\\nbreak\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 2025,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[0], [3]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 2025,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [7, 5, 0, 1]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 2025,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"qq\", \"multimodal_data\": [\"\"]}",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 2025,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "true",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 2025,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"snowman \u2603\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 2025,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", \"qq\", \"qqqqqqq\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 2025,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[3, 5]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 2025,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"qqqqqqqqq\", 4, \"snowman \u2603\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 2025,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[1, 2, 4], [2, 0, 5]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 2025,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [3, 4, 0]}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 2025,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"line\\nbreak\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 4099,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"hello\", \"a\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 4099,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[7, 2, 5]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 4099,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"q\", 5, \"qqqqqqqq\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 4099,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[0], [0, 2, 3]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 4099,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"snowman \u2603\", \"snowman \u2603\"]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 4099,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"snowman \u2603\", \"multimodal_data\": [\"\"]}",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 4099,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": 3}",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "[json.exception.type_error.302] type must be string, but is number",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 4099,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"line\\nbreak\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 4099,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"a\", \"a\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 4,
+      "seed": 4099,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[5, 2, 3]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 4099,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"hello\", 7, \"qqqqq\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 4099,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[6]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 4099,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [2]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 4099,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"qq\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 8191,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", \"qq\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 8191,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[2, 4, 4, 3, 5]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 8191,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", 2, \"line\\nbreak\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 8191,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[5, 4], [6, 3]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 8191,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"snowman \u2603\", 5]}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 8191,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"line\\nbreak\", \"multimodal_data\": [\"\"]}",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 8191,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "true",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 8191,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"qqqqq\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 8191,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"hello\", \"a\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 8191,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[6, 4, 4]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 8191,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", 5, \"hello\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 8191,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[2, 3, 0], [6]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 4,
+      "seed": 8191,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"hello\", 1]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 8191,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"snowman \u2603\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 12037,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"qqqqqqqq\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 12037,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[5, 6, 3, 3, 3]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 12037,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"hello\", 5, \"hello\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 12037,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[2, 0, 7]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 12037,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [6]}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 12037,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"a\", \"multimodal_data\": [\"\"]}",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 12037,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "[1.5]",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 12037,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"a\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 12037,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", \"a\", \"line\\nbreak\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 12037,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[3, 4]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 12037,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", 2, \"a\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 12037,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[4, 5, 1], [2, 1, 2, 4], [6, 7]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 12037,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"line\\nbreak\", \"snowman \u2603\"]}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 12037,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"snowman \u2603\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 65535,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"a\", \"a\", \"snowman \u2603\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 65535,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[5, 5, 1]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 65535,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"a\", 5, \"snowman \u2603\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 65535,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[6]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 65535,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [5, 5, 1, 3]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 65535,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"line\\nbreak\", \"multimodal_data\": [\"\"]}",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 65535,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "true",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 65535,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"hello\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 65535,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"qqq\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 65535,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[4, 2, 3, 3]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 65535,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", 2, \"hello\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 65535,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[5, 0, 7, 4]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 65535,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"snowman \u2603\"}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 65535,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"qqqq\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 104729,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"line\\nbreak\", \"hello\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 104729,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[0]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 104729,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", 4, \"a\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 104729,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[3, 6, 0]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 104729,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"a\", \"a\"]}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 104729,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"qqqqqqq\", \"multimodal_data\": [\"\"]}",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 104729,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "{}",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" elements must be a string, a list of tokens, a JSON object containing a prompt string, or a list of mixed strings & tokens.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 104729,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"line\\nbreak\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 104729,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", \"snowman \u2603\", \"line\\nbreak\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 104729,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[2]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 104729,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"hello\", 3, \"qqqqqqqq\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 104729,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[3], [3, 0], [2, 7, 5, 0]]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 104729,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [3, 7]}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 104729,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "\"a\"",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 999983,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", \"a\", \"line\\nbreak\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 999983,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[]",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" must not be empty",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 999983,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"a\", 4, \"qq\"]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 999983,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[1, 6, 0, 4], [2, 4, 3, 3], [6, 4, 3]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 6,
+      "seed": 999983,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": [\"hello\", \"line\\nbreak\"]}",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 999983,
+      "shape": "prompt_object"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"qqqq\", \"multimodal_data\": [\"\"]}",
+      "n": 1,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Multimodal data provided, but model does not support multimodal requests.",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 999983,
+      "shape": "multimodal"
+    },
+    {
+      "prompt_json": "[]",
+      "n": 2,
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "\"prompt\" must not be empty",
+          "type": "invalid_request_error"
+        }
+      },
+      "seed": 999983,
+      "shape": "invalid"
+    },
+    {
+      "prompt_json": "\"a\"",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 999983,
+      "shape": "string"
+    },
+    {
+      "prompt_json": "[\"snowman \u2603\", \"hello\", \"hello\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 3,
+      "seed": 999983,
+      "shape": "string_batch"
+    },
+    {
+      "prompt_json": "[1, 3, 7, 3, 3]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 999983,
+      "shape": "token_array"
+    },
+    {
+      "prompt_json": "[\"a\", 6, \"qqqqqqqq\"]",
+      "n": 1,
+      "status": 200,
+      "choice_indices": [
+        0
+      ],
+      "finish_reasons": [
+        "length"
+      ],
+      "completion_tokens": 1,
+      "seed": 999983,
+      "shape": "mixed"
+    },
+    {
+      "prompt_json": "[[4, 7], [2]]",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "finish_reasons": [
+        "length",
+        "length",
+        "length",
+        "length"
+      ],
+      "completion_tokens": 4,
+      "seed": 999983,
+      "shape": "token_batch"
+    },
+    {
+      "prompt_json": "{\"prompt_string\": \"line\\nbreak\"}",
+      "n": 2,
+      "status": 200,
+      "choice_indices": [
+        0,
+        1
+      ],
+      "finish_reasons": [
+        "length",
+        "length"
+      ],
+      "completion_tokens": 2,
+      "seed": 999983,
+      "shape": "prompt_object"
+    }
+  ]
+}
