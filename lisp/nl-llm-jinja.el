@@ -462,7 +462,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (push (string-trim (substring source start position)) parts)
           (setq start (1+ position)))))
       (setq position (1+ position)))
-    (push (string-trim (substring source start)) parts)
+    (let ((tail (string-trim (substring source start))))
+      (unless (string-empty-p tail) (push tail parts)))
     (nreverse parts)))
 
 (defalias 'nl-llm-jinja--expression #'nl-llm-jinja--parse-expression)
