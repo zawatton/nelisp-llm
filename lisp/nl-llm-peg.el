@@ -435,6 +435,142 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
    (t (format "%s{%d,%s}" item minimum
               (if (< maximum 0) "" maximum)))))
 
+(defun nl-llm-peg--grammar-more-digits (minimum maximum)
+  "Return b13726's grammar for a bounded count of decimal digits."
+  (if (and (= minimum 1) (= maximum 1))
+      "[0-9]"
+    (concat "[0-9]{" (number-to-string minimum)
+            (if (= minimum maximum) "" ",")
+            (if (= minimum maximum) "" (if maximum (number-to-string maximum) ""))
+            "}")))
+
+(defun nl-llm-peg--grammar-digit-range (from to)
+  "Return the GBNF class from digit character FROM through TO."
+  (if (= from to) (format "[%c]" from) (format "[%c-%c]" from to)))
+
+(defun nl-llm-peg--grammar-uniform-range (from to)
+  "Return b13726's fixed-width decimal range grammar from FROM to TO."
+  (let ((index 0) (limit (min (length from) (length to))) parts)
+    (while (and (< index limit) (= (aref from index) (aref to index)))
+      (setq index (1+ index)))
+    (when (> index 0) (push (concat "\"" (substring from 0 index) "\"") parts))
+    (when (and (< index (length from)) (< index (length to)))
+      (let* ((sub-length (- (length from) index 1))
+             (from-digit (aref from index))
+             (to-digit (aref to index))
+             (from-sub (substring from (1+ index)))
+             (to-sub (substring to (1+ index)))
+             (to-reached nil))
+        (when (> index 0) (push " " parts))
+        (if (= sub-length 0)
+            (push (nl-llm-peg--grammar-digit-range from-digit to-digit) parts)
+          (push "(" parts)
+          (if (string-match-p "\\`0+\\'" from-sub)
+              (progn
+                (push (nl-llm-peg--grammar-digit-range from-digit (1- to-digit)) parts)
+                (push " " parts)
+                (push (nl-llm-peg--grammar-more-digits sub-length sub-length) parts))
+            (progn
+              (push (nl-llm-peg--grammar-digit-range from-digit from-digit) parts)
+              (push " (" parts)
+              (push (nl-llm-peg--grammar-uniform-range
+                     from-sub (make-string sub-length ?9)) parts)
+              (push ")" parts)
+              (when (< from-digit (1- to-digit))
+                (push " | " parts)
+                (push (nl-llm-peg--grammar-digit-range
+                       (1+ from-digit)
+                       (if (string-match-p "\\`9+\\'" to-sub)
+                           to-digit (1- to-digit))) parts)
+                (push " " parts)
+                (push (nl-llm-peg--grammar-more-digits sub-length sub-length) parts)
+                (when (string-match-p "\\`9+\\'" to-sub)
+                  (setq to-reached t)))))
+          (unless to-reached
+            (push " | " parts)
+            (push (nl-llm-peg--grammar-digit-range to-digit to-digit) parts)
+            (push " " parts)
+            (push (nl-llm-peg--grammar-uniform-range
+                   (make-string sub-length ?0) to-sub) parts))
+          (push ")" parts))))
+    (mapconcat #'identity (nreverse parts) "")))
+
+(defun nl-llm-peg--grammar-bounded-integer-body (minimum maximum decimals top)
+  "Return b13726's integer grammar body for MINIMUM and MAXIMUM."
+  (let ((int-min -9223372036854775808)
+        (int-max 9223372036854775807)
+        (has-min (/= minimum -9223372036854775808))
+        (has-max (/= maximum 9223372036854775807))
+        output)
+    (cond
+     ((and has-min has-max)
+      (if (and (< minimum 0) (< maximum 0))
+          (concat "\"-\" ("
+                  (nl-llm-peg--grammar-bounded-integer-body
+                   (- maximum) (- minimum) decimals t) ")")
+        (when (< minimum 0)
+          (setq output
+                (concat "\"-\" ("
+                        (nl-llm-peg--grammar-bounded-integer-body 0 (- minimum) decimals t)
+                        ") | ")
+                minimum 0))
+        (let ((low-text (number-to-string minimum))
+              (high-text (number-to-string maximum)))
+          (cl-loop for length from (length low-text) below (length high-text)
+                   do (setq output
+                            (concat output
+                                    (nl-llm-peg--grammar-uniform-range
+                                     low-text (make-string length ?9)) " | ")
+                            low-text (concat "1" (make-string length ?0))))
+          (concat output (nl-llm-peg--grammar-uniform-range low-text high-text)))))
+     (has-min
+      (cond
+       ((< minimum 0)
+        (concat "\"-\" ("
+                (nl-llm-peg--grammar-bounded-integer-body int-min (- minimum) decimals nil)
+                ") | [0] | [1-9] "
+                (nl-llm-peg--grammar-more-digits 0 (1- decimals))))
+       ((= minimum 0)
+        (if top
+            (concat "[0] | [1-9] "
+                    (nl-llm-peg--grammar-more-digits 0 (max (1- decimals) 1)))
+          (nl-llm-peg--grammar-more-digits 1 decimals)))
+       ((<= minimum 9)
+        (let ((character (+ ?0 minimum)) (start (if top ?1 ?0)))
+          (concat
+           (if (> character start)
+               (concat (nl-llm-peg--grammar-digit-range start (1- character)) " "
+                       (nl-llm-peg--grammar-more-digits 1 (max (1- decimals) 1)) " | ") "")
+           (nl-llm-peg--grammar-digit-range character ?9) " "
+           (nl-llm-peg--grammar-more-digits 0 (max (1- decimals) 1)))))
+       (t
+        (let* ((text (number-to-string minimum))
+               (length (length text))
+               (character (aref text 0))
+               (less (max (1- decimals) 1)))
+          (concat
+           (if (> character ?1)
+               (concat (nl-llm-peg--grammar-digit-range (if top ?1 ?0) (1- character)) " "
+                       (nl-llm-peg--grammar-more-digits length less) " | ") "")
+           (nl-llm-peg--grammar-digit-range character character) " ("
+           (nl-llm-peg--grammar-bounded-integer-body
+            (string-to-number (substring text 1)) int-max less nil) ")"
+           (if (< character ?9)
+               (concat " | " (nl-llm-peg--grammar-digit-range (1+ character) ?9) " "
+                       (nl-llm-peg--grammar-more-digits (1- length) less)) ""))))))
+     (has-max
+      (if (>= maximum 0)
+          (concat (if top "\"-\" [1-9] [0-9]{0,15} | " "")
+                  (nl-llm-peg--grammar-bounded-integer-body 0 maximum decimals t))
+        (concat "\"-\" ("
+                (nl-llm-peg--grammar-bounded-integer-body (- maximum) int-max decimals nil)
+                ")")))
+     (t (error "Integer grammar needs a finite bound")))))
+
+(defun nl-llm-peg--grammar-bounded-integer (minimum maximum)
+  "Return the exact b13726 grammar for inclusive integer bounds."
+  (concat "(" (nl-llm-peg--grammar-bounded-integer-body minimum maximum 16 t) ")"))
+
 (defun nl-llm-peg--grammar-schema-array (child name schema)
   "Build an array schema rule NAME from CHILD and SCHEMA."
   (let* ((items (if (plist-member schema :items)
@@ -612,6 +748,37 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                          (push (cons encoded value) entries))))
                    (mapcar #'cdr (sort entries
                                        (lambda (a b) (string< (car a) (car b))))))))
+              (all-of-integers
+               (and (listp all-of) (> (length all-of) 1)
+                    (cl-every
+                     (lambda (part)
+                       (member (plist-get part :type) '("integer" "number")))
+                     all-of)
+                    (cl-some (lambda (part)
+                               (equal (plist-get part :type) "integer"))
+                             all-of)))
+              (merged-integer-minimum
+               (when all-of-integers
+                 (let ((minimum -9223372036854775808))
+                   (dolist (part all-of)
+                     (when (equal (plist-get part :type) "integer")
+                       (setq minimum
+                             (max minimum
+                                  (if (plist-member part :minimum)
+                                      (ceiling (plist-get part :minimum))
+                                    -9223372036854775808)))))
+                   minimum)))
+              (merged-integer-maximum
+               (when all-of-integers
+                 (let ((maximum 9223372036854775807))
+                   (dolist (part all-of)
+                     (when (equal (plist-get part :type) "integer")
+                       (setq maximum
+                             (min maximum
+                                  (if (plist-member part :maximum)
+                                      (floor (plist-get part :maximum))
+                                    9223372036854775807)))))
+                   maximum)))
               (constant (plist-member schema :const))
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
@@ -628,6 +795,10 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                         (plist-member schema :maxLength))
                     (or (plist-member schema :minLength)
                         (plist-member schema :maxLength))))
+              (integer-bounds
+               (and (equal type "integer")
+                    (or (plist-member schema :minimum)
+                        (plist-member schema :maximum))))
               (type-list
                (and (listp type)
                     (cl-every (lambda (item)
@@ -656,6 +827,9 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                                  (nl-llm-peg--grammar-quote
                                   (json-serialize value)))
                                merged-all-of-enum " | ") ")"))
+                (all-of-integers
+                 (nl-llm-peg--grammar-bounded-integer
+                  merged-integer-minimum merged-integer-maximum))
                 (single-all-of
                  (nl-llm-peg--grammar-expression
                   (nl-llm-peg-schema (car args) name (car all-of))))
@@ -693,6 +867,14 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                                            (if (< max-length 0) "" max-length))))))
                    (concat (nl-llm-peg--grammar-quote "\"") " " repeat " "
                            (nl-llm-peg--grammar-quote "\""))))
+                (integer-bounds
+                 (nl-llm-peg--grammar-bounded-integer
+                  (if (plist-member schema :minimum)
+                      (ceiling (plist-get schema :minimum))
+                    -9223372036854775808)
+                  (if (plist-member schema :maximum)
+                      (floor (plist-get schema :maximum))
+                    9223372036854775807)))
                 ((member type '("string" "number" "integer" "boolean" "null" "array"))
                  (when (equal type "integer")
                    (unless (member "integral-part" nl-llm-peg--grammar-seen)
@@ -720,10 +902,17 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
              (push (cons name (cons :raw expression))
                    nl-llm-peg--grammar-definitions)
              name))
+          (all-of-integers
+           (unless (member name nl-llm-peg--grammar-seen)
+             (push name nl-llm-peg--grammar-seen)
+             (push (cons name (cons :raw expression))
+                   nl-llm-peg--grammar-definitions)
+             name))
           (single-all-of name)
           ((or alternatives all-of-objects
                (and all-of-enums merged-all-of-enum)
-               constant enum-present type-list string-bounds
+               all-of-integers
+               constant enum-present type-list string-bounds integer-bounds
                object-schema array-schema)
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)

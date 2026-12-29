@@ -183,7 +183,16 @@
                                               ((:type "object" :properties
                                                 (:required (:type "string")))
                                                (:const 7))))
-                 ("allof-single-enum" . (:allOf ((:enum ("z" "a")))))))
+                 ("allof-single-enum" . (:allOf ((:enum ("z" "a")))))
+                 ("integer-range" . (:type "integer" :minimum 12 :maximum 34))
+                 ("integer-negative" . (:type "integer" :minimum -14 :maximum -3))
+                 ("integer-cross-zero" . (:type "integer" :minimum -5 :maximum 7))
+                 ("integer-minimum" . (:type "integer" :minimum 1234))
+                 ("integer-maximum" . (:type "integer" :maximum -123))
+                 ("integer-fractional" . (:type "integer" :minimum 2.3 :maximum 6.1))
+                 ("allof-integer-range" . (:allOf
+                                           ((:type "integer" :minimum 10 :maximum 25)
+                                            (:type "integer" :minimum 17 :maximum 20))))))
         (count 0)
         (mismatches 0))
     (with-temp-buffer
@@ -233,7 +242,7 @@
                            (car fields) reference-line actual-line
                            reference-rules actual-rules))))
         (forward-line 1))
-    (and (= count 31) (= mismatches 0)))))
+    (and (= count 38) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -272,7 +281,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "reference randomized schema grammar seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 16) (= count 256) (= mismatches 0))))
+    (and (= (length seeds) 16) (= count 288) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -781,7 +790,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (31 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (38 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))

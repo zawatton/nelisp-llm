@@ -46,6 +46,13 @@ int main() {
         {"allof-single-object", R"({"allOf":[{"type":"object","properties":{"optional":{"type":"string"}}}]})"},
         {"allof-object-and-leaf", R"({"allOf":[{"type":"object","properties":{"required":{"type":"string"}}},{"const":7}]})"},
         {"allof-single-enum", R"({"allOf":[{"enum":["z","a"]}]})"},
+        {"integer-range", R"({"type":"integer","minimum":12,"maximum":34})"},
+        {"integer-negative", R"({"type":"integer","minimum":-14,"maximum":-3})"},
+        {"integer-cross-zero", R"({"type":"integer","minimum":-5,"maximum":7})"},
+        {"integer-minimum", R"({"type":"integer","minimum":1234})"},
+        {"integer-maximum", R"({"type":"integer","maximum":-123})"},
+        {"integer-fractional", R"({"type":"integer","minimum":2.3,"maximum":6.1})"},
+        {"allof-integer-range", R"({"allOf":[{"type":"integer","minimum":10,"maximum":25},{"type":"integer","minimum":17,"maximum":20}]})"},
     };
     for (const auto & item : cases) {
         const auto schema = common_json::parse(item.second);
