@@ -1218,6 +1218,18 @@ def main():
           "lora-scaled format: FNAME:SCALE"
         "control-vector-scaled format: FNAME:SCALE"))
      ((equal validator "token-bias") "invalid input format")
+     ((equal validator "int-list")
+      (let* ((items (split-string value "," nil))
+             (items (if (and items (string-empty-p (car (last items))))
+                        (butlast items) items))
+             (bad (cl-find-if
+                   (lambda (item)
+                     (or (string-empty-p item)
+                         (not (string-match "\\`[ \\t]*[+-]?[0-9]+" item))
+                         (let ((number (string-to-number (match-string 0 item))))
+                           (or (< number -2147483648) (> number 2147483647)))))
+                   items)))
+        (format "invalid value: \"%s\"" (or bad value))))
      ((equal validator "float-list") "stof")
      ((equal validator "strict-double-list") "invalid value")
      ((and (equal validator "positive-finite-reciprocal")
