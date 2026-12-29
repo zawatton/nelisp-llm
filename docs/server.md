@@ -251,7 +251,8 @@ and cancels a registered async backend job, and `POST /v1/streams/lookup`
 reports active and completed sessions. Async generation can finish and retain
 the replay after its original client disconnects. Active `GET /v1/stream`
 starts a chunked response with the buffered prefix and follows later SSE bytes
-until generation finishes or the session is deleted.
+until generation finishes or the session is deleted. The live-reader test
+decodes the chunked response and compares its SSE bytes with the POST stream.
 Non-stream Responses now returns the reference envelope,
 output text item, usage, and incomplete reason from backend generation. Its
 reference fixture test checks the item/content shape and output token count;

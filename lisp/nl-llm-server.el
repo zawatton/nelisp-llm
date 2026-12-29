@@ -520,10 +520,11 @@ The result is a cons of offset in the joined text and stop string."
           (when conversation-id
             (remhash conversation-id nl-llm-server-stream-cancelled)
             (puthash conversation-id state nl-llm-server-stream-jobs)
-            (puthash conversation-id
-                     (list :data "" :dropped-prefix 0 :total-bytes 0
-                           :started-at (floor (float-time)) :completed-at nil)
-                     nl-llm-server-stream-sessions))
+            (unless (gethash conversation-id nl-llm-server-stream-sessions)
+              (puthash conversation-id
+                       (list :data "" :dropped-prefix 0 :total-bytes 0
+                             :started-at (floor (float-time)) :completed-at nil)
+                       nl-llm-server-stream-sessions)))
           (unwind-protect
               (progn
                 (while (and (not result) (not (aref state 1))
