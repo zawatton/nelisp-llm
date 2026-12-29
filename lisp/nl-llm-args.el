@@ -1343,6 +1343,54 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
                   (throw 'invalid "invalid range")))))
           "invalid range")))))
 
+(defun nl-llm-args--json-parse-error-detail (value schema-p)
+  "Format top-level JSON parse errors from VALUE like b13726 nlohmann JSON."
+  (let ((parsed (condition-case error-data
+                    (cons :ok (json-parse-string value))
+                  (error (list :error (car error-data) (nth 3 error-data)))))
+        (length (length value)))
+    (if (eq (car parsed) :ok)
+        (if (and schema-p (not (string-match-p "\\`[ \t\r\n]*{" value)))
+            "JSON schema conversion failed:"
+          nil)
+      (let* ((kind (nth 1 parsed))
+             (offset (or (nth 2 parsed) 0))
+             (start (string-match "[^ \t\r\n]" value))
+             (start (or start length))
+             (token (and (< start length) (aref value start)))
+             (read-end (min length (max 1 offset)))
+             (column (if (eq kind 'json-end-of-file)
+                         (1+ offset)
+                       (max 1 offset)))
+             (detail
+              (cond
+               ((= length 0)
+                "attempting to parse an empty input; check that your input string or stream contains the expected JSON")
+               ((= start length)
+                "unexpected end of input; expected '[', '{', or a literal")
+               ((eq kind 'json-trailing-content)
+                (let ((ch (aref value (max 0 (1- offset)))))
+                  (cond ((= ch ?,) "unexpected ','; expected end of input")
+                        ((or (and (>= ch ?0) (<= ch ?9)) (= ch ?-))
+                         "unexpected number literal; expected end of input")
+                        ((= ch ?:)
+                         "unexpected ':'; expected end of input")
+                        ((= ch ?\") "unexpected string literal; expected end of input")
+                        (t (format "invalid literal; last read: '%s'; expected end of input"
+                                   (substring value start (min length offset)))))))
+               ((and token (memq token '(?t ?f ?n)))
+                (format "invalid literal; last read: '%s'"
+                        (substring value start read-end)))
+               ((and token (= token ?-))
+                (format "invalid number; expected digit after '-'; last read: '%s'"
+                        (substring value start read-end)))
+               ((and token (or (= token ?-) (and (>= token ?0) (<= token ?9))))
+                "invalid number")
+               (t (format "invalid literal; last read: '%s'"
+                          (substring value start (min length (1+ start))))))))
+        (format "[json.exception.parse_error.101] parse error at line 1, column %d: syntax error while parsing value - %s"
+                column detail)))))
+
 (defun nl-llm-args--reference-error-detail (row value message)
   "Translate parser MESSAGE for ROW and VALUE to its b13726 exception text."
   (let ((kind (plist-get row :numeric-kind))
@@ -1351,7 +1399,8 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
     (cond
      ((equal validator "unsigned-list") "stoull")
      ((equal validator "empty-enum") "invalid value")
-     ((equal validator "tensor-buffer") "invalid value")
+     ((equal validator "tensor-buffer")
+      (if (string-match-p "=" value) "unknown buffer type" "invalid value"))
      ((equal validator "scaled-csv")
       (if (equal (plist-get row :value-transform) "scaled-lora")
           "lora-scaled format: FNAME:SCALE"
@@ -1456,6 +1505,10 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
      ((and (cl-some (lambda (name) (string-match-p "cpu-mask" name)) names)
            (string-match-p "CPU mask" message))
       "invalid cpumask")
+     ((member validator '("json" "json-schema-object"))
+      (or (nl-llm-args--json-parse-error-detail
+           value (equal validator "json-schema-object"))
+          message))
      ((and (plist-get row :handler-errors)
            (not (string-match-p
                  "\\(?:Invalid numeric value\\|Float out of range\\|Float underflow\\|Integer out of range\\|Unsigned integer out of range\\)"

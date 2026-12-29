@@ -39,8 +39,9 @@ aliases and values against a selected reference tool. Ten fresh seeds
 (`104729`, `8675309`, `3`, `29`, `101`, `2027`, `65537`, `11`, `131`, `9091`)
 ran 1,000 `llama-cli` cases each on Emacs and NeLisp with zero acceptance
 differences. The same ten seeds ran 1,000 cases for every other tool on both
-runtimes, with zero acceptance differences. The harness compares acceptance only; it does not yet
-compare diagnostic text or resulting parameter plists. Use `--program`,
+runtimes, with zero acceptance differences. `--diagnostics` additionally
+compares the first error line; the harness does not yet compare resulting
+parameter plists. Use `--program`,
 `--seed`, and `--cases` to select a tool and corpus.
 
 Option and environment names use generated hash indexes. On this 351-spelling
@@ -65,16 +66,20 @@ remaining error-text differences:
 
 | Tool | Error-text differences | Named failing families |
 |---|---:|---|
-| `llama-cli` | 4 | JSON parser and tensor-buffer diagnostics |
-| `llama-completion` | 6 | JSON parser diagnostics |
-| `llama-perplexity` | 5 | JSON parser diagnostics |
-| `llama-imatrix` | 4 | JSON parser diagnostics |
+| `llama-cli` | 1 | non-ASCII JSON error bytes |
+| `llama-completion` | 2 | non-ASCII JSON error bytes |
+| `llama-perplexity` | 0 | none in this seed |
+| `llama-imatrix` | 0 | none in this seed |
 | `llama-bench` | 549 | benchmark-specific option and range diagnostics |
 | `llama-gguf-split` | 364 | split-tool parser messages and size validation |
-| `llama-batched-bench` | 6 | JSON parser diagnostics |
+| `llama-batched-bench` | 1 | non-ASCII JSON error bytes |
 
-The same 100-case CLI diagnostic seed `7` has one mismatch on both runtimes:
-the detailed nlohmann JSON parse error for `--chat-template-kwargs on`; random seed `104729` still exposes JSON parser diagnostics and tool-specific error wording listed above.
+The JSON validator now uses Emacs JSON parser positions to format the common
+top-level nlohmann errors, including empty input, invalid literals, malformed
+negative numbers, and trailing tokens. The `--override-tensor` validators
+distinguish malformed entries from unknown buffer types. Seed `104729` still
+exposes non-ASCII JSON error bytes; the benchmark and split-tool families
+remain unchanged.
 Diagnostic mismatches can be written as JSON with `--mismatch-json`; the
 generated corpus records each argv and both error lines. Ten seeds of
 1,000 CLI cases each had zero removed-numeric-option diagnostic
