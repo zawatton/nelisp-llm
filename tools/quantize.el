@@ -399,6 +399,33 @@ attention-v may use `q4_K', and eight-expert overrides are applied."
         'q8_0
       type)))
 
+(defun nl-llm-quantize-iq3-xxs-adjustment
+    (category layer layer-count gqa-count expert-count has-imatrix &optional falcon)
+  "Return b13726 IQ3_XXS adjustment for CATEGORY and model context.
+GQA-COUNT, EXPERT-COUNT, HAS-IMATRIX, and FALCON control the reference
+attention and FFN-down rules."
+  (unless (and (memq category nl-llm-quantize--tensor-categories)
+               (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0)
+               (integerp gqa-count) (>= gqa-count 0)
+               (integerp expert-count) (>= expert-count 0))
+    (error "Invalid IQ3_XXS adjustment arguments"))
+  (cond
+   ((nl-llm-quantize-attention-v-category-p category)
+    (cond ((= expert-count 8) 'q8_0)
+          ((>= gqa-count 4) 'q4_K)
+          (has-imatrix 'iq3_xxs)
+          (t 'iq3_s)))
+   ((and (eq category 'attention_k) (= expert-count 8)) 'q8_0)
+   ((eq category 'attention_k) 'iq2_s)
+   ((eq category 'attention_q) 'iq2_s)
+   ((eq category 'ffn_down)
+    (if (and (not has-imatrix) (< layer (/ layer-count 8))) 'q4_K
+      (if has-imatrix 'iq3_xxs 'q3_K)))
+   ((and (eq category 'attention_output) (not falcon))
+    (if (= expert-count 8) 'q5_K 'iq3_s))
+   (t 'iq3_xxs)))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
