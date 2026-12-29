@@ -67,12 +67,16 @@ def compile_reference(directory):
                   source_statement("const float speed_pp ="),
                   source_statement("const float speed_tg ="),
                   source_statement("const float speed    =")]
+    headers = [source_statement('LOG("|%6s | %6s').replace("LOG(", "std::printf("),
+               source_statement('LOG("|%6s-|-%6s').replace("LOG(", "std::printf(")]
     # The source expression is placed directly in this small oracle; only the
     # hardware/model setup is replaced with stdin values.
     code = ("#include <cstdio>\n#include <iostream>\n#include <vector>\n"
             "struct Params { bool kv_unified; };\n"
             "int main(){ int maximum, shared, unified, tppus, ttgus, a,b,c;"
             "int n_batch,n_ubatch,flash_attn,n_gpu_layers,n_threads,n_threads_batch;"
+            "std::cout<<\"HEADER\\t\";" + headers[0] +
+            "std::cout<<\"HEADER\\t\";" + headers[1] +
             "while(std::cin>>maximum>>shared>>unified>>tppus>>ttgus>>n_batch>>n_ubatch>>flash_attn>>n_gpu_layers>>n_threads>>n_threads_batch>>a>>b>>c){"
             "std::vector<int> p(a),g(b),l(c);for(int &x:p)std::cin>>x;"
             "for(int &x:g)std::cin>>x;for(int &x:l)std::cin>>x;"
@@ -121,7 +125,10 @@ def lisp_run(runner, cases):
             f"p row {case['tpp']} {case['ttg']} 'jsonl)) "
             "(princ (concat \"MD\\t\" (nl-llm-cli-batched-bench-format-row "
             f"p row {case['tpp']} {case['ttg']} 'md)))))")
+    header = ("(dolist (line (split-string (nl-llm-cli-batched-bench-md-header) "
+              "\"\\n\" t)) (princ (concat \"HEADER\\t\" line \"\\n\")))\n")
     source = ("(load-file " + json.dumps(str(ROOT / "lisp/nl-llm-cli.el")) + ")\n" +
+              header +
               "\n".join(forms))
     with tempfile.NamedTemporaryFile("w", suffix=".el", encoding="utf-8") as file:
         file.write(source)
@@ -133,13 +140,15 @@ def lisp_run(runner, cases):
                                 stderr=subprocess.PIPE, check=False)
     if result.returncode:
         raise RuntimeError(result.stderr[-1000:])
-    rows, markdown = [], []
+    rows, markdown, headers = [], [], []
     for line in result.stdout.splitlines():
         if line.startswith("{"):
             rows.append(json.loads(line))
         elif line.startswith("MD\t"):
             markdown.append(line[3:])
-    return rows, markdown
+        elif line.startswith("HEADER\t"):
+            headers.append(line[7:])
+    return rows, markdown, headers
 
 
 def reference_run(binary, cases):
@@ -153,13 +162,15 @@ def reference_run(binary, cases):
                                        *p, *g, *l))))
     result = subprocess.run([str(binary)], input="\n".join(data) + "\n",
                             text=True, stdout=subprocess.PIPE, check=True)
-    rows, markdown = [], []
+    rows, markdown, headers = [], [], []
     for line in result.stdout.splitlines():
         if line.startswith("ROW\t"):
             rows.append(tuple(map(float, line.split("\t")[1:])))
         elif line.startswith("MD\t"):
             markdown.append(line[3:])
-    return rows, markdown
+        elif line.startswith("HEADER\t"):
+            headers.append(line[7:])
+    return rows, markdown, headers
 
 
 def main():
@@ -173,11 +184,12 @@ def main():
         binary = compile_reference(Path(temp))
         for seed in map(int, args.seeds.split(",")):
             cases = make_cases(seed, args.cases)
-            expected, expected_markdown = reference_run(binary, cases)
-            actual_rows, actual_markdown = lisp_run(args.runner, cases)
+            expected, expected_markdown, expected_headers = reference_run(binary, cases)
+            actual_rows, actual_markdown, actual_headers = lisp_run(args.runner, cases)
             actual = [tuple(float(row[field]) for field in FIELDS)
                       for row in actual_rows]
-            failures = []
+            failures = [] if expected_headers == actual_headers else [
+                (-1, expected_headers, actual_headers)]
             if len(expected) != len(actual):
                 raise SystemExit(f"seed={seed}: expected {len(expected)} rows, got {len(actual)}")
             for index, (want, got) in enumerate(zip(expected, actual)):

@@ -1116,6 +1116,15 @@ settings. T-PP-US and T-TG-US are measured microseconds."
         total-time total-speed))
       (_ (error "Unsupported batched benchmark format: %S" format)))))
 
+(defun nl-llm-cli-batched-bench-md-header ()
+  "Return the b13726 batched-bench Markdown header and separator."
+  (format
+   (concat "|%6s | %6s | %4s | %6s | %8s | %8s | %8s | %8s | %8s | %8s |\n"
+           "|%6s-|-%6s-|-%4s-|-%6s-|-%8s-|-%8s-|-%8s-|-%8s-|-%8s-|-%8s-|\n")
+   "PP" "TG" "B" "N_KV" "T_PP s" "S_PP t/s" "T_TG s" "S_TG t/s" "T s" "S t/s"
+   "------" "------" "----" "------" "--------" "--------" "--------"
+   "--------" "--------" "--------"))
+
 (defvar nl-llm-cli-bench-csv-reference-fields)
 
 (defun nl-llm-cli--bench-keys (row)
