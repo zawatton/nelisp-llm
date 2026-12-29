@@ -417,14 +417,15 @@
                                              (and (= (length breaker) 1)
                                                   (eql (car breaker) (cdr pair))))
                                            breakers)))
-                        (cons (- (car pair)
-                                 (* multiplier
-                                    (expt base
-                                          (min (- repeat allowed)
-                                               (if (> base 1.000001)
-                                                   (floor (/ 88.7228391 (log base)))
-                                                 (- repeat allowed))))))
-                              (cdr pair))
+                        (let* ((exponent
+                                (min (- repeat allowed)
+                                     (if (> base 1.000001)
+                                         (floor (/ 88.7228391 (log base)))
+                                       (- repeat allowed))))
+                               (power (nl-llm-sampler--f32-round (expt base exponent)))
+                               (penalty (nl-llm-sampler--f32-round (* multiplier power))))
+                          (cons (nl-llm-sampler--f32-round (- (car pair) penalty))
+                                (cdr pair)))
                       pair)))
                 pairs)))))
 
