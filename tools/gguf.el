@@ -1006,7 +1006,7 @@ config families with a SentencePiece tokenizer.model."
           (blocks (gethash "num_hidden_layers" config)))
       (when (and (listp no-rope) no-rope (integerp blocks))
         (let ((pattern (if (= (length no-rope) blocks)
-                           (mapcar (lambda (value) (and (numberp value) (/= value 0))) no-rope)
+                           (mapcar #'nl-llm-gguf-cli--hf-truthy no-rope)
                          (cl-loop for index below blocks
                                   collect (not (member index no-rope))))))
           (setq records

@@ -447,6 +447,18 @@ for family, no_rope in (("llama-no-rope-index", [1]),
                     "--outfile", str(ROOT / (family + ".reference.gguf"))], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+no_rope_mixed = ROOT / "llama-no-rope-mixed"
+no_rope_mixed.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (no_rope_mixed / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+no_rope_mixed_config = json.loads((ROOT / "llama" / "config.json").read_text())
+no_rope_mixed_config.update({"num_hidden_layers": 4, "no_rope_layers": [0, "active", [], {}]})
+(no_rope_mixed / "config.json").write_text(json.dumps(no_rope_mixed_config))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(no_rope_mixed), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "llama-no-rope-mixed.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 llama_bidirectional = ROOT / "llama-bidirectional"
 llama_bidirectional.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
