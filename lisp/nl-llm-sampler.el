@@ -818,7 +818,8 @@
                      (span (nl-llm-sampler--f32-round (- max-temp min-temp))))
                 (setq temp (nl-llm-sampler--f32-round
                             (+ min-temp (nl-llm-sampler--f32-round (* span power))))))))
-          (cond ((<= temp 0)
+          (unless (and (> delta 0.0) (<= (length pairs) 1))
+            (cond ((<= temp 0)
                  (let ((best (car pairs)) (rest (cdr pairs)))
                    (dolist (x rest)
                      (when (> (car x) (car best)) (setq best x)))
@@ -828,7 +829,7 @@
                 ((/= temp 1.0)
                  (setq pairs (mapcar (lambda (x)
                                        (cons (nl-llm-sampler--f32-round (/ (car x) temp))
-                                             (cdr x))) pairs))))))
+                                             (cdr x))) pairs)))))))
        ((string= name "dist") nil)
        (t nil)))
     pairs))
