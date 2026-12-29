@@ -21,6 +21,27 @@ Raise the same empty-array condition as indexing the reference Python list."
             ((stringp architectures) (cons t (aref architectures 0)))
             (t (error "'architectures' object is not subscriptable"))))))
 
+(defun nl-llm-convert-find-hparam (hparams keys &optional optional)
+  "Return the first key in KEYS present in HPARAMS.
+
+When OPTIONAL is non-nil, return nil if none are present.  Otherwise signal
+the b13726 `find_hparam' missing-key message."
+  (let* ((missing (make-symbol "missing")) (all-keys keys) (value missing))
+    (while (and keys (eq value missing))
+      (setq value (gethash (car keys) hparams missing)
+            keys (cdr keys)))
+    (if (eq value missing)
+        (if optional nil
+          (let* ((message (concat "could not find any of: ["
+                                  (mapconcat
+                                   (lambda (key) (format "'%s'" key))
+                                   all-keys ", ") "]"))
+                 (quote-char (if (and (string-match-p "'" message)
+                                      (not (string-match-p "\\\"" message)))
+                                 "\"" "'")))
+            (error "%s%s%s" quote-char message quote-char)))
+      value)))
+
 (defun nl-llm-convert-get-model-architecture (hparams model-type)
   "Return the b13726 model architecture in HPARAMS for MODEL-TYPE.
 
