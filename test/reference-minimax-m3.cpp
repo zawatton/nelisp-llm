@@ -29,7 +29,12 @@ int main() {
             p.tool_open(p.literal(ns + "<invoke name=\"") +
                 p.tool_name(p.literal("special_function")) + p.literal("\">")) + p.space() + number_arg +
             p.space() + p.tool_close(p.literal(ns + "</invoke>")));
-        auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather"), special_invoke });
+        auto empty_invoke = p.tool(
+            p.tool_open(p.literal(ns + "<invoke name=\"") +
+                p.tool_name(p.literal("empty_args")) + p.literal("\">")) +
+            p.tool_close(p.literal(ns + "</invoke>")));
+        auto invoke = p.choice({ make_invoke("get_time"), make_invoke("get_weather"),
+                                 special_invoke, empty_invoke });
         auto calls = p.literal(ns + "<tool_call>") + p.space() + invoke +
             p.zero_or_more(p.space() + invoke) + p.space() + p.literal(ns + "</tool_call>");
         auto content = p.content(p.until(ns + "<tool_call>"));
@@ -42,6 +47,11 @@ int main() {
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"special_function\">"
         "]<]minimax[>[<arg1>1]<]minimax[>[</arg1>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
+        "<mm:think>Let's call a tool:</mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"empty_args\">"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
         "<mm:think>Let me check the time</mm:think>"
