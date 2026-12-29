@@ -212,7 +212,7 @@ scan the vocabulary. It does not measure family grammar construction or a
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`; otherwise the auto-parser fixture
-check fails against stale bytecode. The source run then passes all 200 checks.
+check fails against stale bytecode. The source run then passes all 202 checks.
 
 ## Hooks wanted
 
@@ -220,12 +220,12 @@ Automatic tokenizer lookup for `nl-llm-peg-token` needs a caller-provided
 host vocabulary lookup is supplied through `nl-llm-peg-token-id-map`;
 `nl-llm-peg-token-id` accepts explicit IDs and the parse call accepts a
 per-character token stream. Invalid byte ranges are available on parse results
-and tagged nodes. The PEG GBNF serializer rejects lookahead, delimiters with
-GBNF character-class metacharacters and multi-character negated sets. Full
+and tagged nodes. The PEG GBNF serializer drops positive and negative lookahead,
+matching b13726's serializer. It still rejects delimiters with GBNF
+character-class metacharacters and multi-character negated character sets. Full
 scanning lazy generation still needs duplicate starts mapped to different rest
 rules. Multiple token-bearing rules, token sequences, and token-plus-literal
 suffixes are checked against b13726 fixtures.
-Lookahead GBNF remains outside the current serializer.
 Gemma continuation cases in `test-chat.cpp` (`continue_final_message` for a
 prefilled content or reasoning message) need the prior assistant prompt and
 parser state. `nl-llm-toolcall-parse` accepts only the parser, output text and

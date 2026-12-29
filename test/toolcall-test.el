@@ -263,6 +263,33 @@
     (nl-llm-toolcall-test-check "PEG grammar serializes negated character token set"
       (string-match-p "\\[\\^xy\\]"
                       (nl-llm-peg-grammar (nl-llm-peg-token-set '("x" "y") t))))
+    (let ((count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-peg-lookahead-grammar.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((row (split-string (buffer-substring-no-properties
+                                     (line-beginning-position) (line-end-position)) "\t"))
+                 (parser (pcase (car row)
+                           ("peek-sequence"
+                            (nl-llm-peg-sequence (nl-llm-peg-peek (nl-llm-peg-literal "x"))
+                                                 (nl-llm-peg-literal "x")))
+                           ("not-sequence"
+                            (nl-llm-peg-sequence (nl-llm-peg-negate (nl-llm-peg-literal "x"))
+                                                 (nl-llm-peg-literal "y")))
+                           ("lookahead-choice"
+                            (nl-llm-peg-choice (nl-llm-peg-peek (nl-llm-peg-literal "x"))
+                                               (nl-llm-peg-literal "a"))))))
+            (setq count (1+ count))
+            (unless (equal (car (split-string
+                                 (decode-coding-string
+                                  (nl-llm-toolcall-test-unhex (cadr row)) 'utf-8) "\n" t))
+                           (car (split-string (nl-llm-peg-grammar parser) "\n" t)))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "PEG b13726 lookahead grammar fixture (%d cases)" count)
+       (and (= count 3) (= mismatches 0))))
     (let* ((rule (nl-llm-peg-rule-ref "letters"))
            (_ (nl-llm-peg-define-rule
                rule (nl-llm-peg-choice

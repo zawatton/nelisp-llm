@@ -271,6 +271,9 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
       ('eps "\"\"")
       ('start "\"\"")
       ('end "\"\"")
+      ;; b13726 drops PEG lookahead from the generated GBNF.
+      ('peek "")
+      ('negate "")
       ('literal (nl-llm-peg--grammar-quote args))
       ('any ".")
       ('space "[ \\t\\n\\r]*")
@@ -327,10 +330,21 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
              (concat "(" content " " delimiter " | " content ")")
            (concat content " " delimiter))))
       ('sequence
-       (if args (mapconcat #'nl-llm-peg--grammar-expression args " ") "\"\""))
+       (let ((parts (delq nil
+                          (mapcar (lambda (child)
+                                    (let ((value (nl-llm-peg--grammar-expression child)))
+                                      (unless (string-empty-p value) value)))
+                                  args))))
+         (if parts (mapconcat #'identity parts " ") "\"\"")))
       ('choice
-       (if args (concat "(" (mapconcat #'nl-llm-peg--grammar-expression args " | ") ")")
-         "\"\""))
+       (let ((parts (delq nil
+                          (mapcar (lambda (child)
+                                    (let ((value (nl-llm-peg--grammar-expression child)))
+                                      (unless (string-empty-p value) value)))
+                                  args))))
+         (cond ((null parts) "")
+               ((null (cdr parts)) (car parts))
+               (t (concat "(" (mapconcat #'identity parts " | ") ")")))))
       ('repeat
        (let ((child (nl-llm-peg--grammar-expression (car args)))
              (minimum (cadr args)) (maximum (nth 2 args)))
