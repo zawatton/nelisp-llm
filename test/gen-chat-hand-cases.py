@@ -171,6 +171,14 @@ CASES = [
      "{{ rows|sort(attribute=none)|tojson }}|"
      "{{ rows|sort(reverse=true, case_sensitive=true, attribute='rank')|tojson }}",
      {"rows": [{"rank": 2}, {"rank": 1}, {"rank": 3}]}),
+    ("min max mixed number strings and ignored keyword",
+     "{{ [10, 2, '1']|min }}|{{ [10, 2, '1']|max }}|"
+     "{{ [3, 1]|min(unexpected=8) }}", {}),
+    ("min max explicit none and named attributes",
+     "{{ rows|min(attribute=none)|tojson }}|"
+     "{{ rows|min(attribute='rank')|tojson }}|"
+     "{{ rows|max(case_sensitive=true, attribute='rank')|tojson }}",
+     {"rows": [{"rank": 3}, {"rank": 1}, {"rank": 2}]}),
 ]
 
 

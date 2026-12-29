@@ -1038,6 +1038,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter 'sort' for type %s"
                           (nl-llm-jinja--value-type-name value)))))
+  (when (and (member name '("min" "max"))
+             (not (eq value nl-llm-jinja--missing))
+             (not (or (and (vectorp value) (not (stringp value)))
+                      (and (consp value) (listp value)
+                           (not (consp (car value)))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter '%s' for type %s"
+                          name (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "safe")
              (or (vectorp value) (hash-table-p value)
                  (and (consp value) (consp (car value)))))
@@ -1210,9 +1218,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            ((null value) nil)
            (t (error "Jinja reverse filter requires a sequence"))))
     ((or "min" "max")
-     (let* ((sequence (cond ((vectorp value) (append value nil))
-                            ((listp value) value)
-                            (t (error "Jinja %s filter requires a sequence" name))))
+     (when (> (length arguments) 3)
+       (signal 'error
+               (list (format "Function '%s' expected between 1 and 4 arguments, got %d"
+                             name (1+ (length arguments))))))
+     (let* ((sequence (cond ((and (vectorp value) (not (stringp value)))
+                             (append value nil))
+                            ((and (consp value) (listp value)
+                                  (not (consp (car value)))) value)
+                            (t nil)))
             (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
@@ -1220,26 +1234,35 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                               (cdr case-keyword))
                               (and (car positional)
                                    (nl-llm-jinja--truthy-p (car positional)))))
+            (attribute-present (or attribute-keyword (> (length positional) 1)))
             (attribute (if attribute-keyword (cdr attribute-keyword)
                          (cadr positional)))
             (result nl-llm-jinja--missing))
        (dolist (item sequence)
-         (let* ((item-key (if attribute (nl-llm-jinja--member item attribute) item))
-                (result-key (if (and attribute
+         (let* ((item-key (if attribute-present
+                              (if (and (hash-table-p item)
+                                       (not (or (stringp attribute)
+                                                (numberp attribute))))
+                                  nl-llm-jinja--missing
+                                (nl-llm-jinja--member item attribute))
+                            item))
+                (result-key (if (and attribute-present
                                      (not (eq result nl-llm-jinja--missing)))
-                                (nl-llm-jinja--member result attribute) result))
+                                (if (and (hash-table-p result)
+                                         (not (or (stringp attribute)
+                                                  (numberp attribute))))
+                                    nl-llm-jinja--missing
+                                  (nl-llm-jinja--member result attribute))
+                              result))
                 (item-key (if (and (stringp item-key) (not case-sensitive))
                               (nl-llm-jinja--ascii-case item-key nil) item-key))
                 (result-key (if (and (stringp result-key) (not case-sensitive))
                                 (nl-llm-jinja--ascii-case result-key nil)
                               result-key)))
          (when (or (eq result nl-llm-jinja--missing)
-                   (and (numberp item-key) (numberp result-key)
-                        (if (equal name "min") (< item-key result-key)
-                          (> item-key result-key)))
-                   (and (stringp item-key) (stringp result-key)
-                        (if (equal name "min") (string< item-key result-key)
-                          (string< result-key item-key))))
+                   (if (equal name "min")
+                       (nl-llm-jinja--value-sort-less-p item-key result-key)
+                     (nl-llm-jinja--value-sort-less-p result-key item-key)))
            (setq result item))))
        result))
     ("sort"
@@ -3003,6 +3026,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
 (defun nl-llm-jinja--value-sort-less-p (left right)
   "Return b13726 `value_compare' less-than semantics for sort keys."
   (cond ((and (numberp left) (numberp right)) (< left right))
+        ((and (memq left '(t :false)) (memq right '(t :false)))
+         (signal 'error (list "Unsupported comparison operator for bool type")))
         ((and (or (stringp left) (numberp left))
               (or (stringp right) (numberp right)))
          (string< (nl-llm-jinja--string left) (nl-llm-jinja--string right)))

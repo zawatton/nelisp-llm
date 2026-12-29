@@ -249,3 +249,9 @@ and handles explicit missing attributes. Reference fixtures cover mixed
 number/string keys, unknown keywords, explicit `None` attributes, `None`
 receivers, and excess arguments. Random shapes include scalar and record arrays
 with positional and keyword options.
+
+`min` and `max` now use the same reference comparison rules as `sort`, including
+numeric/string coercion, stable behavior for undefined attribute keys, and the
+reference Boolean ordering error. Receiver and argument-count checks, positional
+and named `case_sensitive`/`attribute`, empty arrays, and error paths are covered
+by reference fixtures and randomized scalar and record shapes.
