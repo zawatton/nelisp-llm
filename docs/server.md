@@ -179,7 +179,7 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 55 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 56 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
