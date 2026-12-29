@@ -25,6 +25,7 @@ that adapter.
 - IQ2_XS grid, packed sign index, and per-pair scale block decoding.
 - IQ3_XXS grid pairs and packed sign block decoding.
 - IQ3_S low and high index planes, sign bytes, and scale nibbles.
+- IQ2_S grid high bits, sign plane, and paired scales.
 - IQ4_NL lookup-table decoding.
 - IQ4_XS super-block decoding.
 - Q1_0, Q2_0, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q8_0, Q8_1, Q8_K, TQ1_0, TQ2_0, PTQ1_0, IQ4_NL, F8_E4M3, MXFP4, NVFP4, and Q6_K encoding without an importance
@@ -72,7 +73,7 @@ that adapter.
 
 ## Open items
 
-- Decoding remains unimplemented for IQ2_S,
+- Decoding remains unimplemented for IQ1_M,
   IQ2_S, and IQ1_M.
 - Q8_1 has no `to_float` callback in the b13726 `ggml_type_traits` table; its
   `d * qs` block interpretation is checked by the C adapter. Q8_K is checked
@@ -113,7 +114,7 @@ may be needed for weight-table metadata once the row converter is implemented.
 
 ## Hand-selected b13726 edge cases
 
-These 270 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
+These 280 cases are compared byte-for-byte with the reference `to_float` output by `test/quant-edge-reference.py`.
 
 | # | Type | Header-derived edge pattern | Result |
 |---:|---|---|---|
@@ -327,63 +328,73 @@ These 270 cases are compared byte-for-byte with the reference `to_float` output 
 | 208 | `iq3_s` | descending | exact reference match |
 | 209 | `iq3_s` | first-bit | exact reference match |
 | 210 | `iq3_s` | last-bit | exact reference match |
-| 211 | `q2_K` | zero | exact reference match |
-| 212 | `q2_K` | all-ones | exact reference match |
-| 213 | `q2_K` | alternating-55 | exact reference match |
-| 214 | `q2_K` | alternating-aa | exact reference match |
-| 215 | `q2_K` | low-nibble | exact reference match |
-| 216 | `q2_K` | high-nibble | exact reference match |
-| 217 | `q2_K` | ascending | exact reference match |
-| 218 | `q2_K` | descending | exact reference match |
-| 219 | `q2_K` | first-bit | exact reference match |
-| 220 | `q2_K` | last-bit | exact reference match |
-| 221 | `q6_K` | zero | exact reference match |
-| 222 | `q6_K` | all-ones | exact reference match |
-| 223 | `q6_K` | alternating-55 | exact reference match |
-| 224 | `q6_K` | alternating-aa | exact reference match |
-| 225 | `q6_K` | low-nibble | exact reference match |
-| 226 | `q6_K` | high-nibble | exact reference match |
-| 227 | `q6_K` | ascending | exact reference match |
-| 228 | `q6_K` | descending | exact reference match |
-| 229 | `q6_K` | first-bit | exact reference match |
-| 230 | `q6_K` | last-bit | exact reference match |
-| 231 | `q3_K` | zero | exact reference match |
-| 232 | `q3_K` | all-ones | exact reference match |
-| 233 | `q3_K` | alternating-55 | exact reference match |
-| 234 | `q3_K` | alternating-aa | exact reference match |
-| 235 | `q3_K` | low-nibble | exact reference match |
-| 236 | `q3_K` | high-nibble | exact reference match |
-| 237 | `q3_K` | ascending | exact reference match |
-| 238 | `q3_K` | descending | exact reference match |
-| 239 | `q3_K` | first-bit | exact reference match |
-| 240 | `q3_K` | last-bit | exact reference match |
-| 241 | `iq4_xs` | zero | exact reference match |
-| 242 | `iq4_xs` | all-ones | exact reference match |
-| 243 | `iq4_xs` | alternating-55 | exact reference match |
-| 244 | `iq4_xs` | alternating-aa | exact reference match |
-| 245 | `iq4_xs` | low-nibble | exact reference match |
-| 246 | `iq4_xs` | high-nibble | exact reference match |
-| 247 | `iq4_xs` | ascending | exact reference match |
-| 248 | `iq4_xs` | descending | exact reference match |
-| 249 | `iq4_xs` | first-bit | exact reference match |
-| 250 | `iq4_xs` | last-bit | exact reference match |
-| 251 | `q4_K` | zero | exact reference match |
-| 252 | `q4_K` | all-ones | exact reference match |
-| 253 | `q4_K` | alternating-55 | exact reference match |
-| 254 | `q4_K` | alternating-aa | exact reference match |
-| 255 | `q4_K` | low-nibble | exact reference match |
-| 256 | `q4_K` | high-nibble | exact reference match |
-| 257 | `q4_K` | ascending | exact reference match |
-| 258 | `q4_K` | descending | exact reference match |
-| 259 | `q4_K` | first-bit | exact reference match |
-| 260 | `q4_K` | last-bit | exact reference match |
-| 261 | `q5_K` | zero | exact reference match |
-| 262 | `q5_K` | all-ones | exact reference match |
-| 263 | `q5_K` | alternating-55 | exact reference match |
-| 264 | `q5_K` | alternating-aa | exact reference match |
-| 265 | `q5_K` | low-nibble | exact reference match |
-| 266 | `q5_K` | high-nibble | exact reference match |
-| 267 | `q5_K` | ascending | exact reference match |
-| 268 | `q5_K` | descending | exact reference match |
-| 269 | `q5_K` | first-bit | exact reference match |
-| 270 | `q5_K` | last-bit | exact reference match |
+| 211 | `iq2_s` | zero | exact reference match |
+| 212 | `iq2_s` | all-ones | exact reference match |
+| 213 | `iq2_s` | alternating-55 | exact reference match |
+| 214 | `iq2_s` | alternating-aa | exact reference match |
+| 215 | `iq2_s` | low-nibble | exact reference match |
+| 216 | `iq2_s` | high-nibble | exact reference match |
+| 217 | `iq2_s` | ascending | exact reference match |
+| 218 | `iq2_s` | descending | exact reference match |
+| 219 | `iq2_s` | first-bit | exact reference match |
+| 220 | `iq2_s` | last-bit | exact reference match |
+| 221 | `q2_K` | zero | exact reference match |
+| 222 | `q2_K` | all-ones | exact reference match |
+| 223 | `q2_K` | alternating-55 | exact reference match |
+| 224 | `q2_K` | alternating-aa | exact reference match |
+| 225 | `q2_K` | low-nibble | exact reference match |
+| 226 | `q2_K` | high-nibble | exact reference match |
+| 227 | `q2_K` | ascending | exact reference match |
+| 228 | `q2_K` | descending | exact reference match |
+| 229 | `q2_K` | first-bit | exact reference match |
+| 230 | `q2_K` | last-bit | exact reference match |
+| 231 | `q6_K` | zero | exact reference match |
+| 232 | `q6_K` | all-ones | exact reference match |
+| 233 | `q6_K` | alternating-55 | exact reference match |
+| 234 | `q6_K` | alternating-aa | exact reference match |
+| 235 | `q6_K` | low-nibble | exact reference match |
+| 236 | `q6_K` | high-nibble | exact reference match |
+| 237 | `q6_K` | ascending | exact reference match |
+| 238 | `q6_K` | descending | exact reference match |
+| 239 | `q6_K` | first-bit | exact reference match |
+| 240 | `q6_K` | last-bit | exact reference match |
+| 241 | `q3_K` | zero | exact reference match |
+| 242 | `q3_K` | all-ones | exact reference match |
+| 243 | `q3_K` | alternating-55 | exact reference match |
+| 244 | `q3_K` | alternating-aa | exact reference match |
+| 245 | `q3_K` | low-nibble | exact reference match |
+| 246 | `q3_K` | high-nibble | exact reference match |
+| 247 | `q3_K` | ascending | exact reference match |
+| 248 | `q3_K` | descending | exact reference match |
+| 249 | `q3_K` | first-bit | exact reference match |
+| 250 | `q3_K` | last-bit | exact reference match |
+| 251 | `iq4_xs` | zero | exact reference match |
+| 252 | `iq4_xs` | all-ones | exact reference match |
+| 253 | `iq4_xs` | alternating-55 | exact reference match |
+| 254 | `iq4_xs` | alternating-aa | exact reference match |
+| 255 | `iq4_xs` | low-nibble | exact reference match |
+| 256 | `iq4_xs` | high-nibble | exact reference match |
+| 257 | `iq4_xs` | ascending | exact reference match |
+| 258 | `iq4_xs` | descending | exact reference match |
+| 259 | `iq4_xs` | first-bit | exact reference match |
+| 260 | `iq4_xs` | last-bit | exact reference match |
+| 261 | `q4_K` | zero | exact reference match |
+| 262 | `q4_K` | all-ones | exact reference match |
+| 263 | `q4_K` | alternating-55 | exact reference match |
+| 264 | `q4_K` | alternating-aa | exact reference match |
+| 265 | `q4_K` | low-nibble | exact reference match |
+| 266 | `q4_K` | high-nibble | exact reference match |
+| 267 | `q4_K` | ascending | exact reference match |
+| 268 | `q4_K` | descending | exact reference match |
+| 269 | `q4_K` | first-bit | exact reference match |
+| 270 | `q4_K` | last-bit | exact reference match |
+| 271 | `q5_K` | zero | exact reference match |
+| 272 | `q5_K` | all-ones | exact reference match |
+| 273 | `q5_K` | alternating-55 | exact reference match |
+| 274 | `q5_K` | alternating-aa | exact reference match |
+| 275 | `q5_K` | low-nibble | exact reference match |
+| 276 | `q5_K` | high-nibble | exact reference match |
+| 277 | `q5_K` | ascending | exact reference match |
+| 278 | `q5_K` | descending | exact reference match |
+| 279 | `q5_K` | first-bit | exact reference match |
+| 280 | `q5_K` | last-bit | exact reference match |

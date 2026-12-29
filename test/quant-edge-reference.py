@@ -27,7 +27,7 @@ TYPE_INFO = {
     "ptq1_0": (143, 128, 28),
     "iq4_nl": (20, 32, 18), "iq1_s": (19, 256, 50),
     "iq2_xxs": (16, 256, 66), "iq2_xs": (17, 256, 74),
-    "iq3_xxs": (18, 256, 98), "iq3_s": (21, 256, 110),
+    "iq3_xxs": (18, 256, 98), "iq3_s": (21, 256, 110), "iq2_s": (22, 256, 82),
     "q2_K": (10, 256, 84),
     "q6_K": (14, 256, 210),
     "q3_K": (11, 256, 110),
@@ -99,7 +99,7 @@ for name, (type_id, block, size) in TYPE_INFO.items():
             data[:108] = payload(pattern, 108)
             struct.pack_into("<H", data, 108, HALF_SCALE[index])
             data = bytes(data)
-        elif name in ("iq2_xxs", "iq2_xs", "iq3_xxs", "iq3_s"):
+        elif name in ("iq2_xxs", "iq2_xs", "iq3_xxs", "iq3_s", "iq2_s"):
             data = bytearray(size)
             struct.pack_into("<H", data, 0, HALF_SCALE[index])
             data[2:] = payload(pattern, size - 2)
