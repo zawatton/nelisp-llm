@@ -35,7 +35,14 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("unique-too-many", "Function 'unique' expected between 1 and 3 arguments, got 4"),
                       ("map-no-arg", "Function 'map' expected between 2 and 999 arguments, got 1"),
                       ("map-bad-filter", "map: filter name must be a string"),
-                      ("map-type", "Unknown (built-in) filter 'map' for type Boolean")):
+                      ("map-type", "Unknown (built-in) filter 'map' for type Boolean"),
+                      ("select-unknown", "select: unknown test 'not-a-test'"),
+                      ("selectattr-missing", "Function 'selectattr' expected between 2 and 999 arguments, got 1"),
+                      ("select-odd-type", "Function '' expected value of type St10shared_ptrIN5jinja11value_int_tEE, got String"),
+                      ("select-div-zero", "divisibleby: division by zero"),
+                      ("select-div-missing", "Function '' expected between 2 and 999 arguments, got 1"),
+                      ("select-eq-missing", "Function '' expected between 2 and 2 arguments, got 1"),
+                      ("select-lower-type", "Function '' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got Integer")):
     result = subprocess.run(
         [str(REF / "build/bin/test-chat-template"), "--no-common",
          "--output", "/dev/null", str(ROOT / f"chat-test-{name}-error.jinja")],

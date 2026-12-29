@@ -1,0 +1,1 @@
+{{ [1, 'x', none, false]|select('number')|tojson }}|{{ rows|selectattr('missing', 'undefined')|tojson }}|{{ [true, false, true]|select('true')|tojson }}|{{ none|select|tojson }}

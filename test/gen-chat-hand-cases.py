@@ -195,6 +195,23 @@ CASES = [
      "{{ [1, 2]|map(default=9)|tojson }}|"
      "{{ none|map|tojson }}",
      {"rows": [{"rank": 2}, {}, {"rank": 5}]}),
+    ("select reject tests and attribute comparisons",
+     "{{ [0, 1, 2, 3]|select('odd')|tojson }}|"
+     "{{ [0, 1, 2, 3]|reject('even')|tojson }}|"
+     "{{ rows|selectattr('rank', 'ge', 2)|tojson }}|"
+     "{{ rows|rejectattr('name', 'equalto', 'A')|tojson }}",
+     {"rows": [{"name": "A", "rank": 1}, {"name": "b", "rank": 2},
+               {"name": "C", "rank": 3}]}),
+    ("select type and missing attribute tests",
+     "{{ [1, 'x', none, false]|select('number')|tojson }}|"
+     "{{ rows|selectattr('missing', 'undefined')|tojson }}|"
+     "{{ [true, false, true]|select('true')|tojson }}|"
+     "{{ none|select|tojson }}",
+     {"rows": [{"name": "a"}, {"name": "b"}]}),
+    ("select numeric and boolean compare plus sameas",
+     "{{ [1, 1.0, true, false, 2]|select('equalto', 1)|tojson }}|"
+     "{{ [1, 1.0, true, false, 2]|reject('sameas', 1)|tojson }}|"
+     "{{ [1, 2, 3, 4]|select('divisibleby', 2)|tojson }}", {}),
 ]
 
 

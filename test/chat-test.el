@@ -101,7 +101,10 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "sum-unknown-keyword" "sum-missing-attribute"
                 "sum-boolean" "sort-none" "sort-too-many"
                 "sort-boolean" "min-none" "min-too-many" "min-boolean"
-                "unique-too-many" "map-no-arg" "map-bad-filter" "map-type"))
+                "unique-too-many" "map-no-arg" "map-bad-filter" "map-type"
+                "select-unknown" "selectattr-missing" "select-odd-type"
+                "select-div-zero" "select-div-missing" "select-eq-missing"
+                "select-lower-type"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

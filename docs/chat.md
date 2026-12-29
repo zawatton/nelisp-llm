@@ -263,6 +263,12 @@ previous items for every token. Fixtures include integer/float and number/string
 equivalence, Boolean separation, nested arrays, attribute cases, and errors;
 the seeded corpus varies heterogeneous scalar and record arrays.
 
+`select`, `reject`, `selectattr`, and `rejectattr` now use the b13726 test
+registry, argument positions, attribute types, equality semantics, and error
+paths. Covered tests include type predicates, odd/even, divisibility, comparison,
+membership, `sameas`, and registered-test lookup. A 16-seed corpus varies scalar
+and record inputs, test names, and both inclusion and rejection paths.
+
 The `map` filter distinguishes a filter name from keyword-driven attribute
 lookup, forwards trailing filter arguments, applies `default` to missing
 attributes, and matches the reference's empty `None` result and type/count

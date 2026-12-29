@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
          7, 99, 65537, 1234567, 9876543, 0xBAD5EED, 0x5EED, 0xDEADBEEF]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01"]
@@ -206,6 +206,28 @@ def make_cases(seed):
             cases.append({"kind": kind, "rows": rows,
                           "attribute": rng.choice(["rank", "missing", None]),
                           "default": rng.choice([-4, 0, 6, 10])})
+        elif kind == "select-values":
+            values = [rng.choice([None, True, False, rng.randint(-5, 5),
+                                  rng.choice(NAMES)])
+                      for _ in range(rng.randint(0, 8))]
+            cases.append({"kind": kind, "numbers": values,
+                          "test": rng.choice(["boolean", "number", "integer",
+                                              "float", "string", "none", "true",
+                                              "false", "defined", "undefined",
+                                              "iterable", "sequence", "mapping"]),
+                          "reject": rng.choice([True, False])})
+        elif kind == "select-records":
+            rows = [{"name": rng.choice(NAMES + ["a", "A"]),
+                     "rank": rng.randint(-10, 10)}
+                    for _ in range(rng.randint(0, 8))]
+            attribute = rng.choice(["rank", "name", "missing"])
+            tests = (["odd", "even", "integer", "number", "defined", "undefined"]
+                     if attribute == "rank" else
+                     (["string", "lower", "upper", "defined", "undefined"]
+                      if attribute == "name" else ["defined", "undefined"]))
+            cases.append({"kind": kind, "rows": rows, "attribute": attribute,
+                          "test": rng.choice(tests),
+                          "argument": rng.randint(-3, 3)})
         else:
             cases.append({"kind": kind})
     return cases

@@ -1,0 +1,1 @@
+{{ [0, 1, 2, 3]|select('odd')|tojson }}|{{ [0, 1, 2, 3]|reject('even')|tojson }}|{{ rows|selectattr('rank', 'ge', 2)|tojson }}|{{ rows|rejectattr('name', 'equalto', 'A')|tojson }}

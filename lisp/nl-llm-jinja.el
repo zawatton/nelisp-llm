@@ -1001,6 +1001,149 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                  arguments))
    nil))
 
+(defun nl-llm-jinja--select-filter (value name arguments)
+  "Apply select or reject filter NAME with b13726 argument and test rules."
+  (let* ((attribute-filter (string-suffix-p "attr" name))
+         (reject (or (equal name "reject") (equal name "rejectattr")))
+         (test-position (if attribute-filter 1 0))
+         (attribute (and attribute-filter (car arguments)))
+         (test-name (nth test-position arguments))
+         (test-argument (if (> (length arguments) (1+ test-position))
+                            (nth (1+ test-position) arguments)
+                          nl-llm-jinja--missing))
+         (has-test (> (length arguments) test-position))
+         (sequence (append value nil)))
+    (when (and attribute-filter (null arguments))
+      (signal 'error
+              (list (format "Function '%s' expected between 2 and 999 arguments, got 1"
+                            name))))
+    (when (and attribute-filter (not (stringp attribute)))
+      (nl-llm-jinja--typed-argument-error
+       "St10shared_ptrIN5jinja14value_string_tEE" attribute name))
+    (when (and has-test (not (stringp test-name)))
+      (nl-llm-jinja--typed-argument-error
+       "St10shared_ptrIN5jinja14value_string_tEE" test-name name))
+    (when (and has-test
+               (not (member test-name
+                            '("boolean" "callable" "odd" "even" "false"
+                              "true" "divisibleby" "string" "integer"
+                              "float" "number" "iterable" "sequence"
+                              "mapping" "lower" "upper" "none" "defined"
+                              "undefined" "eq" "equalto" "ge" "gt"
+                              "greaterthan" "lt" "lessthan" "ne" "in" "sameas"
+                              "test"))))
+      (signal 'error
+              (list (format "%s: unknown test '%s'" name test-name))))
+    (when (and has-test
+               (member test-name '("divisibleby" "eq" "equalto" "ge" "gt"
+                                   "greaterthan" "lt" "lessthan" "ne" "in"
+                                   "sameas"))
+               (eq test-argument nl-llm-jinja--missing))
+      (signal 'error
+              (list (if (member test-name '("eq" "equalto" "ge" "gt"
+                                            "greaterthan" "lt" "lessthan" "ne"))
+                         "Function '' expected between 2 and 2 arguments, got 1"
+                       "Function '' expected between 2 and 999 arguments, got 1"))))
+    (vconcat
+     (cl-remove-if-not
+      (lambda (item)
+        (let* ((tested (if attribute-filter
+                           (nl-llm-jinja--member item attribute)
+                         item))
+               (selected
+                (if (not has-test)
+                    (nl-llm-jinja--truthy-p tested)
+                  (nl-llm-jinja--select-test-p test-name tested test-argument))))
+          (if reject (not selected) selected)))
+      sequence))))
+
+(defun nl-llm-jinja--select-test-p (name value argument)
+  "Apply built-in select test NAME to VALUE and ARGUMENT."
+  (pcase name
+    ("boolean" (or (eq value t) (eq value :false)))
+    ("callable" (functionp value))
+    ("odd"
+     (unless (integerp value)
+       (nl-llm-jinja--typed-argument-error
+        "St10shared_ptrIN5jinja11value_int_tEE" value))
+     (/= (% value 2) 0))
+    ("even"
+     (unless (integerp value)
+       (nl-llm-jinja--typed-argument-error
+        "St10shared_ptrIN5jinja11value_int_tEE" value))
+     (= (% value 2) 0))
+    ("false" (eq value :false))
+    ("true" (eq value t))
+    ("divisibleby"
+     (when (eq argument nl-llm-jinja--missing)
+       (signal 'error
+               (list "Function '' expected between 2 and 999 arguments, got 1")))
+     (unless (integerp argument)
+       (nl-llm-jinja--typed-argument-error
+        "St10shared_ptrIN5jinja11value_int_tEE" argument))
+     (when (= argument 0)
+       (signal 'error (list "divisibleby: division by zero")))
+     (unless (integerp value)
+       (nl-llm-jinja--typed-argument-error
+        "St10shared_ptrIN5jinja11value_int_tEE" value))
+     (or (= argument -1) (= (% value argument) 0)))
+    ("string" (stringp value))
+    ("integer" (integerp value))
+    ("float" (floatp value))
+    ("number" (or (integerp value) (floatp value)))
+    ((or "iterable" "sequence")
+     (or (stringp value) (vectorp value) (hash-table-p value)
+         (eq value nl-llm-jinja--missing)
+         (and (listp value) (not (null value)))))
+    ("mapping" (or (hash-table-p value)
+                    (and (consp value) (consp (car value)))))
+    ("lower"
+     (unless (stringp value)
+       (nl-llm-jinja--typed-argument-error
+        "St10shared_ptrIN5jinja14value_string_tEE" value))
+     (equal value (downcase value)))
+    ("upper"
+     (unless (stringp value)
+       (nl-llm-jinja--typed-argument-error
+        "St10shared_ptrIN5jinja14value_string_tEE" value))
+     (equal value (upcase value)))
+    ("none" (null value))
+    ("defined" (not (eq value nl-llm-jinja--missing)))
+    ("undefined" (eq value nl-llm-jinja--missing))
+    ((or "eq" "equalto") (nl-llm-jinja--select-equal-p value argument))
+    ("ne" (not (nl-llm-jinja--select-equal-p value argument)))
+    ("sameas" (nl-llm-jinja--sameas-p value argument))
+    ((or "ge" "gt" "greaterthan" "lt" "lessthan")
+     (let ((operator (pcase name
+                       ("ge" "ge")
+                       ((or "gt" "greaterthan") "gt")
+                       (_ "lt"))))
+       (nl-llm-jinja--truthy-p
+        (nl-llm-jinja--compare-test value argument operator))))
+    ("in"
+     (nl-llm-jinja--truthy-p
+      (nl-llm-jinja--eval
+       (list 'binary "in" (list 'literal value) (list 'literal argument)) nil)))
+    ("test" (and (stringp value) (member value
+                     '("boolean" "callable" "odd" "even" "false" "true"
+                       "divisibleby" "string" "integer" "float" "number"
+                       "iterable" "sequence" "mapping" "lower" "upper"
+                       "none" "defined" "undefined" "eq" "equalto" "ge"
+                       "gt" "greaterthan" "lt" "lessthan" "ne" "in"
+                       "sameas" "test"))))
+    (_ nil)))
+
+(defun nl-llm-jinja--select-equal-p (left right)
+  "Compare select test values LEFT and RIGHT with b13726 equality."
+  (cond ((and (numberp left) (numberp right))
+         (= (nl-llm-jinja--as-float left) (nl-llm-jinja--as-float right)))
+        ((and (stringp left) (or (stringp right) (numberp right)))
+         (equal left (nl-llm-jinja--string right)))
+        ((and (stringp right) (numberp left))
+         (equal (nl-llm-jinja--string left) right))
+        ((and (memq left '(t :false)) (memq right '(t :false))) (eq left right))
+        (t (nl-llm-jinja--value-equal-p left right))))
+
 (defun nl-llm-jinja--undefined-filter (name)
   "Return b13726 NAME's result when applied to an undefined value."
   (cond
@@ -1064,6 +1207,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter 'map' for type %s"
                           (nl-llm-jinja--value-type-name value)))))
+  (when (and (member name '("select" "reject" "selectattr" "rejectattr"))
+             (not (eq value nl-llm-jinja--missing))
+             (not (null value))
+             (not (or (and (vectorp value) (not (stringp value)))
+                      (and (consp value) (listp value)
+                           (not (consp (car value)))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter '%s' for type %s"
+                          name (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "safe")
              (or (vectorp value) (hash-table-p value)
                  (and (consp value) (consp (car value)))))
@@ -1084,6 +1236,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (let ((undefined-result
          (cond ((and (equal name "unique") (null value)) [])
                ((and (equal name "map") (null value)) [])
+               ((and (member name '("select" "reject" "selectattr" "rejectattr"))
+                     (null value)) [])
                ((eq value nl-llm-jinja--missing)
                 (nl-llm-jinja--undefined-filter name)))))
     (if (and undefined-result
@@ -1411,50 +1565,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                       (if (eq member nl-llm-jinja--missing) default member))))
                 sequence))))
     ((or "select" "reject" "selectattr" "rejectattr")
-     (let* ((sequence (cond ((vectorp value) (append value nil))
-                            ((listp value) value)
-                            (t (error "Jinja %s filter requires a sequence" name))))
-            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
-            (attribute-filter (string-suffix-p "attr" name))
-            (attribute (and attribute-filter (car positional)))
-            (test-name (nth (if attribute-filter 1 0) positional))
-            (test-argument (nth (if attribute-filter 2 1) positional))
-            (reject (or (equal name "reject") (equal name "rejectattr"))))
-       (when (and attribute-filter (not (stringp attribute)))
-         (error "Jinja %s requires an attribute name" name))
-       (vconcat
-        (cl-remove-if-not
-         (lambda (item)
-           (let* ((tested (if attribute
-                              (nl-llm-jinja--member item attribute) item))
-                  (selected
-                   (if (null test-name)
-                       (nl-llm-jinja--truthy-p tested)
-                     (pcase test-name
-                       ("odd" (and (integerp tested) (/= (% tested 2) 0)))
-                       ("even" (and (integerp tested) (= (% tested 2) 0)))
-                       ("defined" (not (eq tested nl-llm-jinja--missing)))
-                       ("undefined" (eq tested nl-llm-jinja--missing))
-                       ("none" (null tested))
-                       ("number" (numberp tested))
-                       ("integer" (integerp tested))
-                       ("float" (floatp tested))
-                       ("string" (stringp tested))
-                       ("true" (eq tested t))
-                       ("false" (eq tested :false))
-                       ("lower" (and (stringp tested)
-                                     (equal tested
-                                            (nl-llm-jinja--ascii-case tested nil))))
-                       ("upper" (and (stringp tested)
-                                     (equal tested
-                                            (nl-llm-jinja--ascii-case tested t))))
-                       ((or "equalto" "sameas") (equal tested test-argument))
-                       ("divisibleby"
-                        (and (integerp tested) (integerp test-argument)
-                             (/= test-argument 0) (= (% tested test-argument) 0)))
-                       (_ (error "Unknown Jinja test: %s" test-name))))))
-             (if reject (not selected) selected)))
-         sequence))))
+     (nl-llm-jinja--select-filter value name arguments))
     ("sum"
      (let* ((positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
