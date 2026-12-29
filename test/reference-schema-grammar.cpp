@@ -52,6 +52,7 @@ int main() {
         {"integer-minimum", R"({"type":"integer","minimum":1234})"},
         {"integer-maximum", R"({"type":"integer","maximum":-123})"},
         {"integer-fractional", R"({"type":"integer","minimum":2.3,"maximum":6.1})"},
+        {"integer-exclusive", R"({"type":"integer","exclusiveMinimum":10.4,"exclusiveMaximum":20.6})"},
         {"allof-integer-range", R"({"allOf":[{"type":"integer","minimum":10,"maximum":25},{"type":"integer","minimum":17,"maximum":20}]})"},
     };
     for (const auto & item : cases) {

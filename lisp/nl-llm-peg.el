@@ -798,7 +798,9 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
               (integer-bounds
                (and (equal type "integer")
                     (or (plist-member schema :minimum)
-                        (plist-member schema :maximum))))
+                        (plist-member schema :maximum)
+                        (plist-member schema :exclusiveMinimum)
+                        (plist-member schema :exclusiveMaximum))))
               (type-list
                (and (listp type)
                     (cl-every (lambda (item)
@@ -871,10 +873,14 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                  (nl-llm-peg--grammar-bounded-integer
                   (if (plist-member schema :minimum)
                       (ceiling (plist-get schema :minimum))
-                    -9223372036854775808)
+                    (if (plist-member schema :exclusiveMinimum)
+                        (1+ (floor (plist-get schema :exclusiveMinimum)))
+                      -9223372036854775808))
                   (if (plist-member schema :maximum)
                       (floor (plist-get schema :maximum))
-                    9223372036854775807)))
+                    (if (plist-member schema :exclusiveMaximum)
+                        (1- (ceiling (plist-get schema :exclusiveMaximum)))
+                      9223372036854775807))))
                 ((member type '("string" "number" "integer" "boolean" "null" "array"))
                  (when (equal type "integer")
                    (unless (member "integral-part" nl-llm-peg--grammar-seen)
