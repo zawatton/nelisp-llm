@@ -1035,7 +1035,11 @@ This exercises the save file protocol without pretending to contain KV data."
         (push (nl-llm-server--json-encode-normalize (cadr tail)) result)
         (setq tail (cddr tail)))
       (nreverse result)))
-   ((consp value) (mapcar #'nl-llm-server--json-encode-normalize value))
+   ;; Emacs treats a list whose members look like key/value pairs as an
+   ;; alist when encoding it.  JSON arrays can have arbitrary nested values,
+   ;; so make their array shape explicit before reaching `json-encode'.
+   ((consp value)
+    (vconcat (mapcar #'nl-llm-server--json-encode-normalize value)))
    ((vectorp value)
     (vconcat (mapcar #'nl-llm-server--json-encode-normalize (append value nil))))
    (t value)))
@@ -2459,7 +2463,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                                    (plist-get body :messages)))
                      ""))
          (prompt-id-lists
-          (if (equal path "/v1/completions")
+          (if (member path '("/completion" "/v1/completions"))
               (nl-llm-server--completion-prompt-ids prompt)
             (list (funcall (plist-get nl-llm-server-backend :tokenize) prompt))))
          (ids (car prompt-id-lists))
@@ -2847,21 +2851,23 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                  (nl-llm-server--json-array-p tools))
         (setq params
               (plist-put params :tools
-                         (mapcar
-                          (lambda (tool)
-                            (let ((converted
-                                   (list :type "function"
-                                         :function
-                                         (list :name (or (plist-get tool :name) "")
-                                               :description (or (plist-get tool :description) "")
-                                               :parameters (or (plist-get tool :input_schema)
-                                                               '(:json-object t))))))
-                              (when (plist-member tool :defer_loading)
-                                (setq converted
-                                      (plist-put converted :defer_loading
-                                                 (plist-get tool :defer_loading))))
-                              converted))
-                          tools)))))
+                         (delq nil
+                               (mapcar
+                                (lambda (tool)
+                                  (when (nl-llm-server--json-object-p tool)
+                                    (let ((converted
+                                           (list :type "function"
+                                                 :function
+                                                 (list :name (or (plist-get tool :name) "")
+                                                       :description (or (plist-get tool :description) "")
+                                                       :parameters (or (plist-get tool :input_schema)
+                                                                       '(:json-object t))))))
+                                      (when (plist-member tool :defer_loading)
+                                        (setq converted
+                                              (plist-put converted :defer_loading
+                                                         (plist-get tool :defer_loading))))
+                                      converted)))
+                                tools))))))
     (let ((choice (plist-get body :tool_choice)))
       (when (nl-llm-server--json-object-p choice)
         (pcase (plist-get choice :type)

@@ -3122,4 +3122,24 @@
     (should (equal calls '("POST" "/tools/tasks" "mode=fast"
                            (:task "run") (("X-Test" . "yes")))))))
 
+(ert-deftest nl-llm-server-json-encoder-preserves-nested-arrays ()
+  (should (equal (nl-llm-server--json '((1))) "[[1]]")))
+
+(ert-deftest nl-llm-server-legacy-completion-accepts-token-array-prompt ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/completion" '(:prompt (1) :n_predict 1) nil)))
+    (should (= (car route) 200))
+    (should (stringp (nl-llm-server--json (cadr route))))))
+
+(ert-deftest nl-llm-server-anthropic-messages-ignore-null-tool-item ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/messages"
+                 '(:json-object t :model "x"
+                   :messages ((:json-object t :role "user" :content "hi"))
+                   :max_tokens 1 :tools (:json-null)) nil)))
+    (should (= (car route) 200))
+    (should (stringp (nl-llm-server--json (cadr route))))))
+
 (ert-run-tests-batch-and-exit)
