@@ -107,14 +107,13 @@ the replay test compares converted messages and generation options across six
 input shapes. `test/differential-server-anthropic.py` creates ten distinct
 request shapes and compares 1,100 inputs across 11 printed seeds directly with
 the b13726 library; this run matched all cases.
-`/v1/responses` now matches the missing, null, and numeric `input` validation
-errors, and the reference error for arrays with unrecognized items; valid
-response generation remains scaffolding. Recognized input messages are rendered
-through the backend, and `max_output_tokens` and `tools` reach the generation
-callback. Response item errors cover input text/image/file and output text or
-refusal shapes captured from b13726. Function calls require string arguments,
-call IDs, and names; function call outputs require string call IDs plus string
-or array output values.
+`/v1/responses` matches the missing, null, and numeric `input` validation
+errors, and the reference error for arrays with unrecognized items. Recognized
+input messages are rendered through the backend, and `max_output_tokens` and
+`tools` reach the generation callback. Response item errors cover input
+text/image/file and output text or refusal shapes captured from b13726. Function
+calls require string arguments, call IDs, and names; function call outputs
+require string call IDs plus string or array output values.
 GET requests to all documented POST-only routes now return the captured
 reference 404 body, including detokenize, templates, messages, responses,
 infill, embeddings, rerank, and slot actions.
@@ -162,16 +161,20 @@ both Emacs and NeLisp return two responses (about 1 ms and 14 ms in the latest
 run). A second test keeps one request incomplete while a peer gets a health
 response, confirming the incomplete client does not stall accepts or peers.
 
-The endpoint payloads beyond health, props, model listing, and test-vocabulary
-tokenize/detokenize remain contract scaffolding. `/health` and `/v1/health`
-match reference status and JSON with an API key configured (health is public
-in b13726). `/props`, `/models`, and `/v1/models` match reference fixtures for
-the generated test model, including all captured metadata fields.
+Health, props, model listing, tokenization, aliases, token counting, completion,
+chat, Responses, Anthropic messages, stream lookup, and HTTP error routes are
+implemented. The table below records every route family registered by the
+b13726 server, including optional feature routes. Entries marked “backend hook
+wanted” have request handling and validation in Lisp but need the named model
+or feature callback for successful model-specific work.
+`/health` and `/v1/health` match reference status and JSON with an API key
+configured (health is public in b13726). `/props`, `/models`, and `/v1/models`
+match reference fixtures for the generated test model, including all captured
+metadata fields.
 `/tokenize` and `/detokenize` match the b13726 test vocabulary for the small
 captured cases and the random suite below. `/completion` matches the complete
 reference response for a zero-token request, including the normalized default
 generation settings and zero timing fields (`server-completion-zero.json`). A second exact zero-token
-fixture covers seed, stop, top-k, top-p, min-p, n_probs, and ignore_eos options. A second exact zero-token
 fixture covers seed, stop, top-k, top-p, min-p, n_probs, and ignore_eos options.
 The backend timing contract supplies the values for requests that generate
 tokens; no tolerance is used in this fixture comparison.
@@ -414,34 +417,128 @@ cases passed:
 - Custom CORS methods, headers, origin, and credentials match the captured b13726 preflight fixture
 
 The remaining Python tests were not run. Generation, sampling, streaming,
-embeddings, tools, audio, model props, router directory discovery and model
-process management, LoRA, metrics, real slot cache, and lifecycle tests need
-model state, assets, CLI controls, or service behavior that the test backend
-does not provide. The Python harness otherwise launches
+generation and ranking values, audio, tools, model directory discovery, LoRA,
+metrics, real slot cache, and lifecycle tests need model state, assets, CLI
+controls, or service behavior that the test backend does not provide. The
+Python harness otherwise launches
 an external `llama-server`, so the test launcher is needed to target this
 implementation. ERT remains the detailed protocol suite, including the 80
 HTTP header/path cases, 60 tokenizer option cases, and 1,000 seeded tokenizer
 cases above.
 
+## Reference route status
+
+| Route | Method | Status |
+| --- | --- | --- |
+| `/health` | GET | done |
+| `/v1/health` | GET | done |
+| `/metrics` | GET | done (`:metrics` backend hook) |
+| `/props` | GET | done (`:props` or `:model-info`) |
+| `/props` | POST | done (`:props-update` backend hook) |
+| `/models` | GET | done (`:router-model-list` or `:model-info`) |
+| `/v1/models` | GET | done (`:router-model-list` or `:model-info`) |
+| `/completion` | POST | done (`:generate`, async hooks supported) |
+| `/completions` | POST | done (alias of `/completion`) |
+| `/v1/completions` | POST | done (`:generate`, async hooks supported) |
+| `/chat/completions` | POST | done (alias of `/v1/chat/completions`) |
+| `/v1/chat/completions` | POST | done (`:render`, `:generate`) |
+| `/v1/chat/completions/control` | POST | backend hook wanted (`:control`) |
+| `/v1/responses` | POST | done (`:render`, `:generate`) |
+| `/responses` | POST | done (alias of `/v1/responses`) |
+| `/v1/audio/transcriptions` | POST | backend hook wanted (`:audio-transcriptions`) |
+| `/audio/transcriptions` | POST | backend hook wanted (alias of `:audio-transcriptions`) |
+| `/tts` | POST | backend hook wanted (`:tts`) |
+| `/v1/audio/speech` | POST | backend hook wanted (`:audio-speech`) |
+| `/audio/speech` | POST | backend hook wanted (alias of `:audio-speech`) |
+| `/v1/realtime` | WebSocket | backend hook wanted (WebSocket transport and audio model) |
+| `/v1/messages` | POST | done (`:render`, `:generate`) |
+| `/infill` | POST | done (`:infill` backend hook) |
+| `/embedding` | POST | done (legacy alias of `/embeddings`) |
+| `/embeddings` | POST | done (`:tokenize`, `:embed`; `:embeddings-enabled`) |
+| `/v1/embeddings` | POST | done (`:tokenize`, `:embed`; `:embeddings-enabled`) |
+| `/rerank` | POST | done (`:rerank` backend hook) |
+| `/reranking` | POST | done (alias of `/rerank`) |
+| `/v1/rerank` | POST | done (alias of `/rerank`) |
+| `/v1/reranking` | POST | done (alias of `/rerank`) |
+| `/v1/systemone` | POST | backend hook wanted (`:systemone`) |
+| `/tokenize` | POST | done (`:tokenize`, optional `:detokenize` pieces) |
+| `/detokenize` | POST | done (`:detokenize`) |
+| `/apply-template` | POST | done (`:render`) |
+| `/chat/completions/input_tokens` | POST | done (`:render`, `:tokenize`) |
+| `/v1/chat/completions/input_tokens` | POST | done (`:render`, `:tokenize`) |
+| `/responses/input_tokens` | POST | done (Responses conversion, `:render`, `:tokenize`) |
+| `/v1/responses/input_tokens` | POST | done (Responses conversion, `:render`, `:tokenize`) |
+| `/v1/messages/count_tokens` | POST | done (Anthropic conversion, `:render`, `:tokenize`) |
+| `/lora-adapters` | GET | done (`:lora-get` backend hook) |
+| `/lora-adapters` | POST | done (`:lora-set` backend hook) |
+| `/slots` | GET | done (`:slot-list`, FIFO scheduler status) |
+| `/slots/:id_slot` | POST | done (`:slot-action` backend hook) |
+| `/v1/stream` | GET | done (resumable SSE reader) |
+| `/v1/stream` | DELETE | done (delete session and cancel job) |
+| `/v1/streams/lookup` | POST | done (session metadata) |
+| `/models` | POST | backend hook wanted (`:router-model-add`) |
+| `/models/load` | POST | done (`:router-load`) |
+| `/models/unload` | POST | done (`:router-unload`) |
+| `/models/sse` | GET | backend hook wanted (`:router-model-events`) |
+| `/models` | DELETE | backend hook wanted (`:router-model-remove`) |
+| `/cors-proxy` | GET, POST | backend hook wanted (bounded URL fetch policy) |
+| `/storage/settings` | GET, POST | backend hook wanted (UI settings store) |
+| `/tools` | GET, POST | backend hook wanted (tool manager) |
+| `/tools/tasks/events` | GET | backend hook wanted (tool task event stream) |
+| `/tools/tasks/output` | GET | backend hook wanted (tool task output) |
+| `/tools/tasks` | POST, DELETE | backend hook wanted (tool task manager) |
+| `$AIP_HEALTH_ROUTE` | GET, when configured | backend hook wanted (GCP compatibility) |
+| `$AIP_PREDICT_ROUTE` | POST, when configured | backend hook wanted (GCP compatibility) |
+
+Backend callback contracts used by these rows:
+
+- `:rerank` receives one plist containing the request fields with normalized
+  integer `:top_n`; it returns a sequence of plists with integer `:index`,
+  numeric `:score`, and optional numeric `:tokens_evaluated`. The route formats
+  and sorts those rows. `nl-llm-server-rerank-formats-and-sorts-reference-ranks`
+  supplies a fake scorer.
+- `:embed` receives one prompt string and returns a numeric sequence. The route
+  batches inputs, returns float vectors or base64 according to
+  `:encoding_format`, and counts prompt tokens through `:tokenize`.
+  `nl-llm-server-embeddings-batches-and-token-prompts` checks the fake hook.
+- `:infill` receives the complete request plist and returns a response-body
+  plist. The route supplies HTTP 200 around that body;
+  `nl-llm-server-infill-hook-receives-request-plist` checks the handoff.
+- `:slot-action` receives `(ACTION SLOT-ID FILENAME SAVE-DIRECTORY)` where the
+  action is `"save"`, `"restore"`, or `"erase"`, the ID is an integer, and the
+  filename is nil only for erase. It returns `(STATUS BODY CONTENT-TYPE)`.
+  Empty-cache fake save/restore/erase responses are covered by
+  `nl-llm-server-test-slot-empty-cache-actions`; real KV bytes remain the
+  coordinator's model hook.
+- `:control` receives `(COMPLETION-ID "reasoning_end")` and returns a plist
+  with `:success` boolean and optional `:message` string. The route handles
+  missing IDs and unknown actions without invoking a model.
+- `:audio-transcriptions`, `:tts`, `:audio-speech`, and `:systemone` each
+  receive a request plist and return `(STATUS BODY CONTENT-TYPE)`. Realtime
+  needs a transport callback that owns the WebSocket session.
+- Router model management callbacks are `:router-model-add` (body plist),
+  `:router-model-remove` (query string), and `:router-model-events` (no
+  arguments); they return the ordinary route tuple.
+
 ## Hooks wanted
 
-- Connect async generation to the real model queue and bounded slots. The
-  backend contract supports `:generate-start`, `:generate-poll`, and
-  `:generate-cancel`; the server yields while polling, handles other socket
-  events, and cancels a job when its HTTP client disconnects. ERT covers normal
-  completion, FIFO saturation across three clients, queued disconnect removal,
-  and active disconnect cancellation. The named remaining case is model-side
-  cancellation latency with the real engine. Conversation replay buffers append token frames while
-  generation runs, and attached readers receive the live chunked response. The
-  backend must supply the scheduler and cancellation implementation.
+- Connect async generation and the implemented FIFO slot queue to the real
+  model workers. The backend contract supports `:generate-start`,
+  `:generate-poll`, and `:generate-cancel`; the server yields while polling,
+  handles other socket events, and cancels queued or active work when its HTTP
+  client disconnects. ERT covers normal completion, FIFO saturation across
+  three clients, queued disconnect removal, and active disconnect cancellation.
+  The remaining case is model-side cancellation latency with the real engine.
+  Conversation replay buffers append token frames while generation runs, and
+  attached readers receive the live chunked response.
 - Match non-empty completion generation and response behavior. The 63-case
   option table compares the b13726 `generation_settings` projection at
   `n_predict: 0`; it does not prove sampled token output.
 - Match every remaining request/response/error field and run its
   Python server tests with the deterministic backend where applicable.
 - Finish enabled `/rerank` score calculation and media handling. The route
-  validates 1245 b13726 cases and formats returned rank rows, but no model
-  ranker or media loader is present. The named unverified cases are scores for
+  validates 1245 b13726 cases, calls `:rerank`, and formats returned rank rows,
+  but no real model ranker or media loader is present. The named unverified cases are scores for
   valid document lists, successful remote image retrieval, and private-host,
   redirect, timeout, and over-size URL failures. These require the model
   backend plus a bounded media loader that implements b13726's URL policy.
@@ -454,11 +551,12 @@ cases above.
   in `test_rerank` and `test_rerank_tei_format` also need the model ranker.
 - Match the remaining OpenAI and Anthropic SSE fields byte-for-byte, including
   generated IDs, tool and stop metadata, and model-derived usage/timings.
-- Implement real KV cache serialization and live queue state in the model
-  backend's slot callbacks. The deterministic callback covers empty slots and
-  static status; query parsing, `fail_on_no_slot`, slot ID checks, action
-  checks, and safe filename checks match b13726. Missing, null, and non-string
-  filenames return their exact reference errors.
+- Implement real KV cache serialization in the model backend's slot callback.
+  The HTTP slot queue, fair request order, disconnect cancellation, and
+  `fail_on_no_slot` behavior are implemented. The deterministic callback covers
+  empty slots and static status; slot ID checks, action checks, and safe
+  filename checks match b13726. Missing, null, and non-string filenames return
+  their exact reference errors.
 - Connect `:lora-get` and `:lora-set` to loaded adapter metadata, global scale
   changes, and KV cache clearing.
 - Connect the metrics backend to actual KV cache, slot load, and disk-cache

@@ -3038,4 +3038,88 @@
         (when (process-live-p client) (delete-process client)))
       (nl-llm-server-stop))))
 
+(ert-deftest nl-llm-server-reference-route-aliases-and-input-token-counts ()
+  (let* ((backend (plist-put (nl-llm-server-test-backend) :embeddings-enabled t))
+         (backend (plist-put backend :rerank
+                             (lambda (_request)
+                               (list (list :index 0 :score 0.75)))))
+         (nl-llm-server-backend backend)
+         (messages '((:role "user" :content "hi")))
+         (chat-count (nl-llm-server--route
+                      "POST" "/chat/completions/input_tokens"
+                      (list :messages messages) nil))
+         (responses-count (nl-llm-server--route
+                           "POST" "/responses/input_tokens"
+                           '(:input "hi") nil))
+         (response (nl-llm-server--route "POST" "/responses"
+                                         '(:input "hi" :max_output_tokens 0) nil))
+         (legacy-embedding (nl-llm-server--route "POST" "/embedding"
+                                                 '(:input "hi") nil))
+         (reranking (nl-llm-server--route "POST" "/v1/reranking"
+                                          '(:query "q" :documents ["d"]) nil)))
+    (should (= (car chat-count) 200))
+    (should (equal (plist-get (cadr chat-count) :object) "response.input_tokens"))
+    (should (> (plist-get (cadr chat-count) :input_tokens) 0))
+    (should (= (car responses-count) 200))
+    (should (> (plist-get (cadr responses-count) :input_tokens) 0))
+    (should (= (car response) 200))
+    (should (equal (plist-get (cadr response) :object) "response"))
+    (should (= (car legacy-embedding) 200))
+    (should (plist-member (cadr legacy-embedding) :embedding))
+    (should (= (car reranking) 200))
+    (should (= (plist-get (aref (plist-get (cadr reranking) :results) 0)
+                          :relevance_score)
+               0.75))))
+
+(ert-deftest nl-llm-server-infill-hook-receives-request-plist ()
+  (let* ((seen nil)
+         (backend (plist-put (nl-llm-server-test-backend) :infill
+                             (lambda (body)
+                               (setq seen body)
+                               (list :content "filled"))))
+         (nl-llm-server-backend backend)
+         (request '(:input "middle" :prefix "before" :suffix "after"))
+         (route (nl-llm-server--route "POST" "/infill" request nil)))
+    (should (= (car route) 200))
+    (should (eq seen request))
+    (should (equal (plist-get (cadr route) :content) "filled"))))
+
+(ert-deftest nl-llm-server-control-validates-without-a-live-model-job ()
+  (let* ((seen nil)
+         (backend (plist-put (nl-llm-server-test-backend) :control
+                             (lambda (id action)
+                               (setq seen (list id action))
+                               (list :success t))))
+         (nl-llm-server-backend backend)
+         (missing (nl-llm-server--route "POST" "/v1/chat/completions/control"
+                                        nil nil))
+         (unknown (nl-llm-server--route "POST" "/v1/chat/completions/control"
+                                        '(:id "cmpl-1" :action "stop") nil))
+         (valid (nl-llm-server--route "POST" "/v1/chat/completions/control"
+                                      '(:id "cmpl-1" :action "reasoning_end") nil)))
+    (should (= (car missing) 400))
+    (should (equal (plist-get (plist-get (cadr missing) :error) :message)
+                   "missing completion id"))
+    (should (= (car unknown) 400))
+    (should (equal (plist-get (plist-get (cadr unknown) :error) :message)
+                   "unknown control action"))
+    (should (= (car valid) 200))
+    (should (equal seen '("cmpl-1" "reasoning_end")))
+    (should (equal (plist-get (cadr valid) :success) t))))
+
+(ert-deftest nl-llm-server-optional-feature-routes-use-explicit-hooks ()
+  (let* ((calls nil)
+         (backend (plist-put (nl-llm-server-test-backend) :tools
+                             (lambda (method path query body headers)
+                               (setq calls (list method path query body headers))
+                               (list 200 (list :accepted t) nil))))
+         (nl-llm-server-backend backend)
+         (request '(:task "run"))
+         (route (nl-llm-server--route "POST" "/tools/tasks?mode=fast"
+                                      request '(("X-Test" . "yes")))))
+    (should (= (car route) 200))
+    (should (equal (cadr route) '(:accepted t)))
+    (should (equal calls '("POST" "/tools/tasks" "mode=fast"
+                           (:task "run") (("X-Test" . "yes")))))))
+
 (ert-run-tests-batch-and-exit)

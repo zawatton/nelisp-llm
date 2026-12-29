@@ -863,6 +863,12 @@ The result is a cons of offset in the joined text and stop string."
                 messages)))
       (nreverse messages))))
 
+(defun nl-llm-server--input-token-count (messages)
+  "Return the rendered token count for chat MESSAGES using backend hooks."
+  (let* ((prompt (funcall (plist-get nl-llm-server-backend :render) messages))
+         (tokens (funcall (plist-get nl-llm-server-backend :tokenize) prompt)))
+    (length tokens)))
+
 (defun nl-llm-server--embedding-subprompt-valid-p (prompt)
   "Return non-nil when PROMPT matches b13726's input subprompt shapes."
   (cond
@@ -2520,6 +2526,7 @@ QUERY is the raw request query string."
                           "/v1/responses" "/responses"
                           "/v1/responses/input_tokens" "/responses/input_tokens"
                           "/v1/messages" "/v1/messages/count_tokens"
+                          "/v1/audio/transcriptions" "/tts" "/v1/audio/speech"
                           "/infill" "/tokenize" "/detokenize"
                           "/apply-template" "/embedding" "/embeddings"
                           "/v1/embeddings" "/rerank" "/reranking"
@@ -2602,6 +2609,17 @@ Lifecycle callbacks are responsible for starting and stopping child work."
                    "/__path_prefix_mismatch__")))
          (path (cond ((equal path "/completions") "/completion")
                      ((equal path "/chat/completions") "/v1/chat/completions")
+                     ((equal path "/responses") "/v1/responses")
+                     ((equal path "/embedding") "/embeddings")
+                     ((equal path "/reranking") "/rerank")
+                     ((member path '("/v1/rerank" "/v1/reranking")) "/rerank")
+                     ((equal path "/chat/completions/input_tokens")
+                      "/v1/chat/completions/input_tokens")
+                     ((equal path "/responses/input_tokens")
+                      "/v1/responses/input_tokens")
+                     ((equal path "/audio/transcriptions")
+                      "/v1/audio/transcriptions")
+                     ((equal path "/audio/speech") "/v1/audio/speech")
                      (t path)))
          (messages-error
           (and (equal method "POST")
@@ -2713,6 +2731,42 @@ Lifecycle callbacks are responsible for starting and stopping child work."
      ((and (equal method "POST") (equal path "/models/unload")
            (plist-get nl-llm-server-backend :router-unload))
       (funcall (plist-get nl-llm-server-backend :router-unload) body query))
+     ((and (equal method "POST") (equal path "/models"))
+      (let ((hook (plist-get nl-llm-server-backend :router-model-add)))
+        (if hook (funcall hook body)
+          (list 501 (cdr (nl-llm-server--error
+                          501 "Router model downloading is not configured"
+                          501 "not_supported_error")) nil))))
+     ((and (equal method "DELETE") (equal path "/models"))
+      (let ((hook (plist-get nl-llm-server-backend :router-model-remove)))
+        (if hook (funcall hook query)
+          (list 501 (cdr (nl-llm-server--error
+                          501 "Router model removal is not configured"
+                          501 "not_supported_error")) nil))))
+     ((and (equal method "GET") (equal path "/models/sse"))
+      (let ((hook (plist-get nl-llm-server-backend :router-model-events)))
+        (if hook (funcall hook)
+          (list 501 (cdr (nl-llm-server--error
+                          501 "Router model event streaming is not configured"
+                          501 "not_supported_error")) nil))))
+     ((and (equal method "POST")
+           (equal path "/v1/chat/completions/control"))
+      (let* ((completion-id (plist-get body :id))
+             (action (plist-get body :action))
+             (control (plist-get nl-llm-server-backend :control)))
+        (cond
+         ((or (not (stringp completion-id)) (string-empty-p completion-id))
+          (list 400 (cdr (nl-llm-server--error
+                          400 "missing completion id" 400
+                          "invalid_request_error")) nil))
+         ((not (equal action "reasoning_end"))
+          (list 400 (cdr (nl-llm-server--error
+                          400 "unknown control action" 400
+                          "invalid_request_error")) nil))
+         (control (list 200 (funcall control completion-id action) nil))
+         (t (list 501 (cdr (nl-llm-server--error
+                            501 "This backend does not implement completion control"
+                            501 "not_supported_error")) nil)))))
      ((or (equal path "/models") (equal path "/v1/models"))
       (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
              (id (plist-get info :id))
@@ -2738,10 +2792,14 @@ Lifecycle callbacks are responsible for starting and stopping child work."
      ((and (not (equal method "POST"))
            (member path '("/completion" "/v1/completions"
                           "/v1/chat/completions" "/v1/responses"
+                          "/v1/chat/completions/control"
+                          "/v1/chat/completions/input_tokens"
+                          "/v1/responses/input_tokens"
                           "/v1/messages" "/v1/messages/count_tokens"
+                          "/v1/audio/transcriptions" "/tts" "/v1/audio/speech"
                           "/infill" "/tokenize" "/detokenize"
                           "/apply-template" "/embeddings" "/v1/embeddings"
-                          "/rerank")))
+                          "/rerank" "/v1/systemone")))
       (list 404 (cdr (nl-llm-server--error 404 "File Not Found" 404 "not_found_error")) nil))
      ((and (not (equal method "POST"))
            (string-match-p "\\`/slots/[0-9]+\\'" path))
@@ -2900,6 +2958,37 @@ Lifecycle callbacks are responsible for starting and stopping child work."
       (if (nl-llm-server--json-true-p (plist-get body :stream))
           (list 200 (nl-llm-server--responses-stream body) "text/event-stream")
         (list 200 (nl-llm-server--responses-completion body) nil)))
+     ((and (equal method "POST")
+           (equal path "/v1/chat/completions/input_tokens"))
+      (let ((messages (plist-get body :messages)))
+        (cond
+         ((not (plist-member body :messages))
+          (list 400 (list :error (list :code 400
+                                       :message "'messages' is required"
+                                       :type "invalid_request_error")) nil))
+         ((nl-llm-server--messages-validation-error messages)
+          (nl-llm-server--messages-validation-error messages))
+         (t (list 200 (list :object "response.input_tokens"
+                            :input_tokens
+                            (nl-llm-server--input-token-count messages)) nil)))))
+     ((and (equal method "POST")
+           (equal path "/v1/responses/input_tokens"))
+      (let ((input (plist-get body :input)))
+        (cond
+         ((not (plist-member body :input))
+          (list 400 (list :error (list :code 400 :message "'input' is required"
+                                       :type "invalid_request_error")) nil))
+         ((not (or (stringp input)
+                   (and (listp input) (not (nl-llm-server--json-object-p input)))
+                   (and (vectorp input) (not (stringp input)))))
+          (list 400 (list :error
+                          (list :code 400
+                                :message "'input' must be a string or array of objects"
+                                :type "invalid_request_error")) nil))
+         (t (list 200 (list :object "response.input_tokens"
+                            :input_tokens
+                            (nl-llm-server--input-token-count
+                             (nl-llm-server--responses-messages input))) nil)))))
      ((and (equal method "POST") (equal path "/v1/messages/count_tokens")
            (not (plist-member body :messages)))
       (list 500 (list :error (list :code 500 :message "'messages' is required"
@@ -2933,6 +3022,24 @@ Lifecycle callbacks are responsible for starting and stopping child work."
                                              "suffix token is missing. "
                                              "middle token is missing. ")
                             :type "not_supported_error")) nil))))
+     ((and (equal method "POST")
+           (member path '("/v1/audio/transcriptions" "/tts" "/v1/audio/speech")))
+      (let* ((key (cond ((equal path "/v1/audio/transcriptions") :audio-transcriptions)
+                        ((equal path "/tts") :tts)
+                        (t :audio-speech)))
+             (hook (plist-get nl-llm-server-backend key)))
+        (if hook
+            (funcall hook body)
+          (list 501 (cdr (nl-llm-server--error
+                          501 (format "This backend does not implement %s" path)
+                          501 "not_supported_error")) nil))))
+     ((and (equal method "POST") (equal path "/v1/systemone"))
+      (let ((hook (plist-get nl-llm-server-backend :systemone)))
+        (if hook
+            (funcall hook body)
+          (list 501 (cdr (nl-llm-server--error
+                          501 "This backend does not implement decision inference"
+                          501 "not_supported_error")) nil))))
      ((and (equal method "POST") (equal path "/tokenize")
            (plist-member body :content)
            (let ((content (plist-get body :content)))
@@ -3222,6 +3329,30 @@ Lifecycle callbacks are responsible for starting and stopping child work."
          (t (list 501 (cdr (nl-llm-server--error
                             501 "This backend does not implement metrics"
                             501 "not_supported_error")) nil)))))
+     ((and (member method '("GET" "POST"))
+           (equal path "/cors-proxy"))
+      (let ((hook (plist-get nl-llm-server-backend :cors-proxy)))
+        (if hook (funcall hook method path query body headers)
+          (list 501 (cdr (nl-llm-server--error
+                          501 "CORS proxy is not configured" 501
+                          "not_supported_error")) nil))))
+     ((and (member method '("GET" "POST"))
+           (equal path "/storage/settings"))
+      (let ((hook (plist-get nl-llm-server-backend :storage-settings)))
+        (if hook (funcall hook method path query body headers)
+          (list 501 (cdr (nl-llm-server--error
+                          501 "UI settings storage is not configured" 501
+                          "not_supported_error")) nil))))
+     ((and (or (and (member method '("GET" "POST"))
+                    (member path '("/tools" "/tools/tasks/events"
+                                   "/tools/tasks/output")))
+               (and (equal method "POST") (equal path "/tools/tasks"))
+               (and (equal method "DELETE") (equal path "/tools/tasks"))))
+      (let ((hook (plist-get nl-llm-server-backend :tools)))
+        (if hook (funcall hook method path query body headers)
+          (list 501 (cdr (nl-llm-server--error
+                          501 "Server tools are not configured" 501
+                          "not_supported_error")) nil))))
      ((and nl-llm-server-static-directory (equal method "GET"))
       (let* ((name (if (equal path "/") "index.html" (substring path 1)))
              (file (expand-file-name name nl-llm-server-static-directory)))
