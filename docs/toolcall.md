@@ -148,6 +148,7 @@ than writing expected output by hand.
 | 98 | DeepSeek V4 DSML `tool_calls`, content, reasoning and parallel invokes (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder plus the non-thinking content path compare content, reasoning and typed arguments |
 | 99 | DeepSeek V4.1 leading-space `calls`/`invoke`/`parameter` tags (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments |
 | 100 | Gemma 4 `<|channel>thought` and `<|tool_call>` dictionary syntax (`common/parsers/gemma4.cpp`) | In progress | Emacs and NeLisp check thought plus one dictionary call locally. Oracle fixtures are still missing: nested/quoted keys, arrays, booleans/null, declared schema filtering, required/none choice, parallel calls and every-prefix deltas have not been compared to b13726 |
+| 101 | Functionary v3.2 `>>>recipient` content and JSON tool output (`test-chat.cpp`) | Pass | Two fixture cases are emitted by a b13726 PEG builder and compare normal content plus a schema constrained `special_function` call; invalid recipients, required/none choices, continuation, parallel calls, lazy trigger and every-prefix deltas remain untested |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

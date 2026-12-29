@@ -1335,6 +1335,43 @@
       (nl-llm-toolcall-test-check "Gemma 4 trigger and call grammar"
         (and (member "<|tool_call>" (nl-llm-toolcall-trigger-words gemma))
              (string-match-p "gemma4-dict" (nl-llm-toolcall-grammar gemma)))))
+    (let* ((functionary (nl-llm-toolcall-parser ">>>all >>>${recipient}"
+                                                  '(:tools ((:name "special_function")))))
+           (content (nl-llm-toolcall-parse functionary (concat "all" "\n" "Hello") nil))
+           (call (nl-llm-toolcall-parse functionary
+                                        (concat "special_function" "\n" "{\"arg1\":1}") nil)))
+      (nl-llm-toolcall-test-check "Functionary v3.2 content and recipient JSON call"
+        (and (eq 'functionary-v3-2 (nl-llm-toolcall-parser-format functionary))
+             (equal "Hello" (plist-get content :content))
+             (equal "special_function" (plist-get (car (plist-get call :tool-calls)) :name))
+             (equal '(:arg1 1) (plist-get (car (plist-get call :tool-calls)) :arguments)))))
+    (let ((functionary (nl-llm-toolcall-parser ">>>all >>>${recipient}"
+                                                 '(:tools ((:name "special_function")))))
+          (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-functionary-v3-2.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
+                 (actual (nl-llm-toolcall-parse functionary input nil))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (call (car (plist-get actual :tool-calls))))
+            (setq count (1+ count))
+            (unless (and (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (if (= (length fields) 4)
+                             (null (plist-get actual :tool-calls))
+                           (and (equal (nth 4 fields) (plist-get call :name))
+                                (equal (json-parse-string (nth 5 fields) :object-type 'plist)
+                                       (plist-get call :arguments)))))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Functionary v3.2 b13726 fixture (%d cases)" count)
+       (and (= count 2) (= mismatches 0))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
