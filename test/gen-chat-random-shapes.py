@@ -39,7 +39,7 @@ def json_value(rng, depth=0):
 def make_cases(seed):
     rng = random.Random(seed)
     cases = []
-    for _ in range(24):
+    for _ in range(64):
         kind = rng.choice(KINDS)
         if kind == "numeric":
             x = rng.randint(-10**6, 10**6)
