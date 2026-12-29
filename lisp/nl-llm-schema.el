@@ -269,7 +269,6 @@ Nil MINIMUM or MAXIMUM means the signed 64-bit limit is unbounded."
                                 (nl-llm-schema--get schema "const"))))
      ((nl-llm-schema--get schema "$ref")
       (let* ((reference (nl-llm-schema--get schema "$ref"))
-             (fragment (car (last (split-string reference "/"))))
              (ref-name (concat "ref-"
                                (replace-regexp-in-string "[^A-Za-z0-9-]+" "-"
                                                          (substring reference 2))))
