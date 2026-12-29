@@ -265,76 +265,77 @@ OPTIONAL accepts CONTENT at final input when no branch matches."
   "Match string content up to DELIMITER with JSON-style backslash escapes."
   (nl-llm-peg--parser 'string-content delimiter))
 (defun nl-llm-peg-json () "Match one JSON value." (nl-llm-peg--parser 'json nil))
-(defun nl-llm-peg-schema (parser name schema &optional raw root-schema)
+(defun nl-llm-peg-schema (parser name schema &optional raw root-schema schema-path)
   "Wrap PARSER with schema metadata NAME and SCHEMA.
 RAW records the reference builder's raw mode. Parsing delegates to PARSER,
 as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
   (unless (nl-llm-peg-parser-p parser)
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
   (nl-llm-peg--parser 'schema (list parser name schema raw
-                                    (or root-schema schema))))
+                                    (or root-schema schema)
+                                    (or schema-path "#"))))
 
-(defun nl-llm-peg--grammar-schema-ref-index (token length reference)
+(defun nl-llm-peg--grammar-schema-ref-index (token length reference &optional path)
   "Parse array selector TOKEN with b13726 `std::stoull' behavior."
   (let ((maximum-unsigned-long-long 18446744073709551615)
         (match (string-match "\\`[ \t\n\r\f\v]*\\([+-]?\\)\\([0-9]+\\)"
                              token)))
     (unless match
-      (error "JSON schema error at #: cannot resolve $ref %s, %s is out of range"
-             reference token))
+      (error "JSON schema error at %s: cannot resolve $ref %s, %s is out of range"
+             (or path "#") reference token))
     (let* ((negative (equal (match-string 1 token) "-"))
            (magnitude (string-to-number (match-string 2 token))))
       (when (> magnitude maximum-unsigned-long-long)
-        (error "JSON schema error at #: cannot resolve $ref %s, %s is out of range"
-               reference token))
+        (error "JSON schema error at %s: cannot resolve $ref %s, %s is out of range"
+               (or path "#") reference token))
       (let ((index (if negative
                        (mod (- magnitude) (1+ maximum-unsigned-long-long))
                      magnitude)))
         (when (>= index length)
-          (error "JSON schema error at #: cannot resolve $ref %s, %s is out of range"
-                 reference token))
+          (error "JSON schema error at %s: cannot resolve $ref %s, %s is out of range"
+                 (or path "#") reference token))
         index))))
 
-(defun nl-llm-peg--grammar-schema-ref-target (root reference)
+(defun nl-llm-peg--grammar-schema-ref-target (root reference &optional path)
   "Resolve local JSON Pointer REFERENCE from ROOT, like b13726."
   (unless (stringp reference)
-    (error "JSON schema error at #: $ref must be a string"))
+    (error "JSON schema error at %s: $ref must be a string" (or path "#")))
   (unless (string-prefix-p "#/" reference)
-    (error "JSON schema error at #: unsupported $ref %s, only references into the same document are supported"
-           reference))
+    (error "JSON schema error at %s: unsupported $ref %s, only references into the same document are supported"
+           (or path "#") reference))
   (let ((target root))
     (dolist (token (cdr (split-string (substring reference 1) "/" nil)))
       (cond
        ((and (listp target) (keywordp (car target)))
         (let ((key (intern (concat ":" token))))
           (unless (plist-member target key)
-            (error "JSON schema error at #: cannot resolve $ref %s, %s not found"
-                   reference token))
+            (error "JSON schema error at %s: cannot resolve $ref %s, %s not found"
+                   (or path "#") reference token))
           (setq target (plist-get target key))))
        ((or (listp target) (vectorp target))
         (let ((index (nl-llm-peg--grammar-schema-ref-index
-                      token (length target) reference)))
+                      token (length target) reference path)))
           (setq target (if (vectorp target) (aref target index) (nth index target)))))
-       (t (error "JSON schema error at #: cannot resolve $ref %s, %s not found"
-                 reference token))))
+       (t (error "JSON schema error at %s: cannot resolve $ref %s, %s not found"
+                 (or path "#") reference token))))
     target))
 
-(defun nl-llm-peg--grammar-schema-ref (child root reference)
+(defun nl-llm-peg--grammar-schema-ref (child root reference &optional path)
   "Return a grammar rule for local schema REFERENCE from ROOT."
   (unless (stringp reference)
-    (error "JSON schema error at #: $ref must be a string"))
+    (error "JSON schema error at %s: $ref must be a string" (or path "#")))
   (let* ((fragment (if (string-match "#" reference)
                        (substring reference (1+ (string-match "#" reference)))
                      reference))
          (name (concat "ref" (nl-llm-peg--grammar-rule-name fragment))))
     (unless (member name nl-llm-peg--grammar-ref-active)
       (unless (member name nl-llm-peg--grammar-seen)
-        (let* ((target (nl-llm-peg--grammar-schema-ref-target root reference))
+        (let* ((target (nl-llm-peg--grammar-schema-ref-target root reference path))
                (nl-llm-peg--grammar-ref-active
                 (cons name nl-llm-peg--grammar-ref-active))
                (expression
                 (nl-llm-peg--grammar-expression
-                 (nl-llm-peg-schema child name target nil root))))
+                 (nl-llm-peg-schema child name target nil root reference))))
           (unless (member name nl-llm-peg--grammar-seen)
             (push name nl-llm-peg--grammar-seen)
             (push (cons name (cons :raw expression))
@@ -495,7 +496,7 @@ Return the rule name."
         (push (cons name (cons :raw body)) nl-llm-peg--grammar-definitions))
       name)))
 
-(defun nl-llm-peg--grammar-schema-object (child name schema root-schema)
+(defun nl-llm-peg--grammar-schema-object (child name schema root-schema &optional path)
   "Build a JSON object rule for schema NAME using CHILD and SCHEMA."
   (cl-block nl-llm-peg--grammar-schema-object
    (let* ((properties (plist-get schema :properties))
@@ -524,7 +525,10 @@ Return the rule name."
     (dolist (pair pairs)
       (let* ((key (car pair))
              (value-name (nl-llm-peg--grammar-rule-name (concat name "-" key)))
-             (value-parser (nl-llm-peg-schema child value-name (cdr pair) nil root-schema))
+             (value-parser
+              (nl-llm-peg-schema
+               child value-name (cdr pair) nil root-schema
+               (concat (or path "#") "/properties/" key)))
              (value-rule (nl-llm-peg--grammar-expression value-parser))
              (kv-name (concat value-name "-kv"))
              (kv-expression
@@ -544,7 +548,8 @@ Return the rule name."
                   (nl-llm-peg--grammar-schema-add-primitive "value")
                 (nl-llm-peg--grammar-expression
                  (nl-llm-peg-schema child (concat sub-name "-value") additional
-                                    nil root-schema))))
+                                    nil root-schema
+                                    (concat (or path "#") "/additionalProperties")))))
              (key-name
               (if pairs
                   (nl-llm-peg--grammar-schema-not-strings
@@ -1049,17 +1054,18 @@ Return the rule name."
           (error "Invalid pattern %s" pattern))
          (t (concat "\"\\\"\" (" (car body) ") \"\\\"\"")))))))
 
-(defun nl-llm-peg--grammar-schema-count (schema key default)
+(defun nl-llm-peg--grammar-schema-count (schema key default &optional path)
   "Read non-negative integer schema count KEY, defaulting to DEFAULT."
   (if (not (plist-member schema key))
       default
     (let ((value (plist-get schema key)))
       (unless (and (integerp value) (>= value 0))
-        (error "JSON schema error at #: %s must be a non-negative integer"
+        (error "JSON schema error at %s: %s must be a non-negative integer"
+               (or path "#")
                (substring (symbol-name key) 1)))
       value)))
 
-(defun nl-llm-peg--grammar-schema-array (child name schema root-schema)
+(defun nl-llm-peg--grammar-schema-array (child name schema root-schema &optional path)
   "Build an array schema rule NAME from CHILD and SCHEMA."
   (let* ((items (if (plist-member schema :items)
                     (plist-get schema :items)
@@ -1075,7 +1081,10 @@ Return the rule name."
                               (nl-llm-peg--grammar-expression
                                (nl-llm-peg-schema
                                 child (format "%s-tuple-%d" name index) item
-                                nil root-schema))
+                                nil root-schema
+                                (format "%s/%s/%d" (or path "#")
+                                        (if (plist-member schema :items)
+                                            "items" "prefixItems") index)))
                               result))
                  result)))
           (concat "\"[\" space "
@@ -1083,9 +1092,13 @@ Return the rule name."
                   " space \"]\""))
       (let* ((item-name (concat name "-item"))
              (item-rule (nl-llm-peg--grammar-expression
-                         (nl-llm-peg-schema child item-name items nil root-schema)))
-             (minimum (nl-llm-peg--grammar-schema-count schema :minItems 0))
-             (maximum (nl-llm-peg--grammar-schema-count schema :maxItems -1)))
+                         (nl-llm-peg-schema
+                          child item-name items nil root-schema
+                          (concat (or path "#") "/"
+                                  (if (plist-member schema :items)
+                                      "items" "prefixItems")))))
+             (minimum (nl-llm-peg--grammar-schema-count schema :minItems 0 path))
+             (maximum (nl-llm-peg--grammar-schema-count schema :maxItems -1 path)))
         (concat "\"[\" space "
                 (nl-llm-peg--grammar-schema-repeat
                  item-rule minimum maximum
@@ -1191,6 +1204,7 @@ Return the rule name."
               (false-schema (eq raw-schema :false))
               (any-schema (or (null raw-schema) (eq raw-schema t)))
               (root-schema (or (nth 4 args) raw-schema))
+              (schema-path (or (nth 5 args) "#"))
               (ref-present (plist-member schema :$ref))
               (reference (plist-get schema :$ref))
               (type (plist-get schema :type))
@@ -1227,8 +1241,8 @@ Return the rule name."
                         (let ((index 0))
                           (dolist (item type-list)
                             (unless (stringp item)
-                              (error "JSON schema error at #/type/%d: type must be a string or an array of strings"
-                                     index))
+                              (error "JSON schema error at %s/type/%d: type must be a string or an array of strings"
+                                     schema-path index))
                             (setq index (1+ index)))
                           (mapcar (lambda (item)
                                     (plist-put (copy-sequence schema) :type item))
@@ -1341,9 +1355,14 @@ Return the rule name."
                       (not (or (eq additional t) (eq additional :false)
                                (listp additional))))))
               (array-schema
-               (and (or (equal type "array") (null type))
-                    (or (plist-member schema :items)
-                        (plist-member schema :prefixItems))))
+               (or (and (equal type "array")
+                        (or (plist-member schema :items)
+                            (plist-member schema :prefixItems)
+                            (plist-member schema :minItems)
+                            (plist-member schema :maxItems)))
+                   (and (null type)
+                        (or (plist-member schema :items)
+                            (plist-member schema :prefixItems)))))
               (min-length (or (plist-get schema :minLength) 0))
               (max-length (or (plist-get schema :maxLength) -1))
               (string-bounds
@@ -1395,12 +1414,14 @@ Return the rule name."
               (expression
                (cond
                 (false-schema
-                 (error "JSON schema error at #: false schema is not supported"))
+                 (error "JSON schema error at %s: false schema is not supported"
+                        schema-path))
                 (ref-present
                  (nl-llm-peg--grammar-schema-ref
-                  (car args) root-schema reference))
+                  (car args) root-schema reference schema-path))
                 (invalid-alternative
-                 (error "JSON schema error at #/%s: %s"
+                 (error "JSON schema error at %s/%s: %s"
+                        schema-path
                         (substring (symbol-name explicit-alternative-key) 1)
                         (if (eq invalid-alternative 'empty)
                             "must not be empty"
@@ -1413,14 +1434,20 @@ Return the rule name."
                                 (nl-llm-peg--grammar-expression
                                  (nl-llm-peg-schema
                                   (car args) (format "%s-%d" (cadr args) index) branch
-                                  nil root-schema))
+                                  nil root-schema
+                                  (format "%s/%s/%d" schema-path
+                                          (substring
+                                           (symbol-name explicit-alternative-key) 1)
+                                          index)))
                                 branch-names))
                    (mapconcat #'identity branch-names " | ")))
                 (empty-type-array
-                 (error "JSON schema error at #: type must not be empty"))
+                 (error "JSON schema error at %s: type must not be empty"
+                        schema-path))
                 (all-of-objects
                  (nl-llm-peg--grammar-schema-object
-                  (car args) name merged-all-of-object root-schema))
+                  (car args) name merged-all-of-object root-schema
+                  schema-path))
                 ((and all-of-enums merged-all-of-enum)
                  (concat "(" (mapconcat
                                (lambda (value)
@@ -1435,43 +1462,57 @@ Return the rule name."
                 (all-of-numbers
                  (nl-llm-peg--grammar-expression
                   (nl-llm-peg-schema (car args) name (car all-of)
-                                     nil root-schema)))
+                                     nil root-schema (concat schema-path "/allOf/0"))))
                 (all-of-generic "\"{\" space \"}\"")
                 (single-all-of
                  (nl-llm-peg--grammar-expression
                   (nl-llm-peg-schema (car args) name (car all-of)
-                                     nil root-schema)))
+                                     nil root-schema (concat schema-path "/allOf/0"))))
                 (constant
                  (nl-llm-peg--grammar-quote (json-serialize (plist-get schema :const))))
                 (invalid-enum
-                 (error "JSON schema error at #: enum must be a non-empty array"))
+                 (error "JSON schema error at %s: enum must be a non-empty array"
+                        schema-path))
                 (enum-present
                  (concat "(" (mapconcat
                               (lambda (value)
                                 (nl-llm-peg--grammar-quote (json-serialize value)))
                               enum " | ") ")"))
                 (invalid-type
-                 (error "JSON schema error at #: type must be a string or an array of strings"))
+                 (error "JSON schema error at %s: type must be a string or an array of strings"
+                        schema-path))
                 (invalid-properties
-                 (error "JSON schema error at #: properties must be an object"))
+                 (error "JSON schema error at %s: properties must be an object"
+                        schema-path))
                 (invalid-additional
-                 (error "JSON schema error at #: additionalProperties must be a boolean or a schema"))
+                 (error "JSON schema error at %s: additionalProperties must be a boolean or a schema"
+                        schema-path))
                 (invalid-pattern
-                 (error "JSON schema error at #: pattern must be a string"))
+                 (error "JSON schema error at %s: pattern must be a string"
+                        schema-path))
                 (invalid-format
-                 (error "JSON schema error at #: format must be a string"))
+                 (error "JSON schema error at %s: format must be a string"
+                        schema-path))
                 (invalid-string-count-key
-                 (error "JSON schema error at #: %s must be a non-negative integer"
+                 (error "JSON schema error at %s: %s must be a non-negative integer"
+                        schema-path
                         (substring (symbol-name invalid-string-count-key) 1)))
                 (type-list
                (mapconcat #'nl-llm-peg--grammar-schema-add-primitive
                           type-list " | "))
                 (object-schema
                  (nl-llm-peg--grammar-schema-object
-                  (car args) name schema root-schema))
+                  (car args) name schema root-schema schema-path))
                 (array-schema
-                 (nl-llm-peg--grammar-schema-array
-                  (car args) name schema root-schema))
+                 (if (or (plist-member schema :items)
+                         (plist-member schema :prefixItems))
+                     (nl-llm-peg--grammar-schema-array
+                      (car args) name schema root-schema schema-path)
+                   (nl-llm-peg--grammar-schema-count
+                    schema :minItems 0 schema-path)
+                   (nl-llm-peg--grammar-schema-count
+                    schema :maxItems -1 schema-path)
+                   (nl-llm-peg--grammar-schema-add-primitive "array")))
                 (pattern-present
                  (nl-llm-peg--grammar-schema-pattern
                   (plist-get schema :pattern) name))
