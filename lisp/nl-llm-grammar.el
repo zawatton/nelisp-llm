@@ -116,7 +116,6 @@
                      (/= (nl-llm-grammar--peek parser 1) ?\]))
                 (let ((high (progn (nl-llm-grammar--take parser)
                                    (nl-llm-grammar--parse-char parser))))
-                  (when (> low high) (error "Invalid character range"))
                   (push (cons low high) ranges))
               (push (cons low low) ranges))))))
     (when (null ranges) (error "Empty character class"))

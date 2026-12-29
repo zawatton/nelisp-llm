@@ -19,6 +19,17 @@
     (cdr (assoc-string key schema)))
    (t nil)))
 
+(defun nl-llm-schema--has-key-p (schema key)
+  "Return non-nil when object SCHEMA contains KEY, including null values."
+  (or (and (hash-table-p schema)
+           (not (eq (gethash key schema :nl-llm-missing) :nl-llm-missing)))
+      (and (listp schema) (assoc-string key schema))))
+
+(defun nl-llm-schema--sequence-list (value)
+  "Return a JSON array VALUE as a list."
+  (if (and (vectorp value) (not (stringp value)))
+      (append value nil) value))
+
 (defun nl-llm-schema--resolve-ref (reference)
   "Resolve local REFERENCE against `nl-llm-schema--root'."
   (unless (and (stringp reference) (string-prefix-p "#/" reference))
@@ -34,8 +45,8 @@
              ((and (listp target) (consp (car-safe target))
                    (or (symbolp (caar target)) (stringp (caar target))))
               (nl-llm-schema--get target part))
-             ((and (listp target) (string-match-p "\\`[0-9]+\\'" part))
-              (nth (string-to-number part) target))
+             ((and (vectorp target) (string-match-p "\\`[0-9]+\\'" part))
+              (aref target (string-to-number part)))
              (t nil))))
     (unless target (error "Unresolved JSON Schema reference: %s" reference))
     target))
@@ -246,6 +257,7 @@ Add the required `char' production to RULES."
     ("integer" . ("(\"-\"? integral-part)" "integral-part"))
     ("number" . ("(\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?"
                   "integral-part" "decimal-part"))
+    ("uuid" . ("\"\\\"\" [0-9a-fA-F]{8} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{12} \"\\\"\""))
     ("null" . ("\"null\""))
     ("array" . ("\"[\" space ( value (\",\" space value)* )? space \"]\"" "value"))
     ("object" . ("\"{\" space ( string \":\" space value (\",\" space string \":\" space value)* )? space \"}\"" "string" "value"))
@@ -254,9 +266,19 @@ Add the required `char' production to RULES."
     ("string" . ("\"\\\"\" char* \"\\\"\"" "char")))
   "Primitive productions used by the JSON Schema converter.")
 
+(defconst nl-llm-schema--string-format-rules
+  '(("date" . ("[0-9]{4} \"-\" ( \"0\" [1-9] | \"1\" [0-2] ) \"-\" ( \"0\" [1-9] | [1-2] [0-9] | \"3\" [0-1] )"))
+    ("time" . ("([01] [0-9] | \"2\" [0-3]) \":\" [0-5] [0-9] \":\" [0-5] [0-9] ( \".\" [0-9]{3} )? ( \"Z\" | ( \"+\" | \"-\" ) ( [01] [0-9] | \"2\" [0-3] ) \":\" [0-5] [0-9] )"))
+    ("date-time" . ("date \"T\" time" "date" "time"))
+    ("date-string" . ("\"\\\"\" date \"\\\"\"" "date"))
+    ("time-string" . ("\"\\\"\" time \"\\\"\"" "time"))
+    ("date-time-string" . ("\"\\\"\" date-time \"\\\"\"" "date-time")))
+  "Date and time productions supported by llama.cpp b13726.")
+
 (defun nl-llm-schema--add-rule (rules name value)
   "Add NAME with VALUE to RULES and return the final safe name."
-  (let ((safe (replace-regexp-in-string "[^A-Za-z0-9-]+" "-" name))
+  (let ((safe (replace-regexp-in-string "[^A-Za-z0-9-]+" "-"
+                                        (if (equal name "") "root" name)))
         (suffix 0))
     (while (and (gethash safe rules) (not (equal (gethash safe rules) value)))
       (setq safe (concat (replace-regexp-in-string "[0-9]+\\'" "" safe)
@@ -267,7 +289,8 @@ Add the required `char' production to RULES."
 
 (defun nl-llm-schema--add-primitive (rules name &optional rule-name)
   "Add primitive NAME under RULE-NAME and add dependencies to RULES."
-  (let ((definition (assoc-string name nl-llm-schema--primitive-rules))
+  (let ((definition (or (assoc-string name nl-llm-schema--primitive-rules)
+                        (assoc-string name nl-llm-schema--string-format-rules)))
         (rule-name (or rule-name name)))
     (unless definition (error "Unknown JSON Schema primitive: %s" name))
     (let ((parts (cdr definition)))
@@ -305,9 +328,97 @@ Add the required `char' production to RULES."
              (body (format "%s %s" item inner)))
         (if (= minimum 0) (concat "(" body ")?") body))))))
 
+(defun nl-llm-schema--object-optional-rest (keys first-optional kv-rules context rules)
+  "Return the b13726 optional suffix for KEYS."
+  (if (null keys)
+      ""
+    (let* ((key (car keys))
+           (kv-name (cdr (assoc key kv-rules)))
+           (comma-ref (concat "( \",\" space " kv-name " )"))
+           (body (if first-optional
+                     (concat comma-ref (if (equal key "*") "*" "?"))
+                   (concat kv-name
+                           (if (equal key "*")
+                               (concat " " comma-ref "*") ""))))
+           (tail (cdr keys)))
+      (when tail
+        (setq body
+              (concat body " "
+                      (nl-llm-schema--add-rule
+                       rules (concat context key "-rest")
+                       (nl-llm-schema--object-optional-rest
+                        tail t kv-rules context rules)))))
+      body)))
+
+(defun nl-llm-schema--build-object-rule (properties required name additional rules)
+  "Build an object production from PROPERTIES, REQUIRED and ADDITIONAL."
+  (let* ((context (if (member name '("" "root")) "" (concat name "-")))
+         (properties (copy-sequence properties))
+         (required-props nil) (optional-props nil) (kv-rules nil) (prop-names nil))
+    (dolist (property properties)
+      (let* ((key (if (symbolp (car property)) (symbol-name (car property))
+                    (car property)))
+             (prop-name (concat context key))
+             (prop-rule (nl-llm-schema--visit (cdr property) prop-name rules))
+             (kv-name (nl-llm-schema--add-rule
+                       rules (concat prop-name "-kv")
+                       (concat (nl-llm-schema--literal key)
+                               " space \":\" space " prop-rule))))
+        (push (cons key kv-name) kv-rules)
+        (push key prop-names)
+        (if (member key required)
+            (push key required-props)
+          (push key optional-props))))
+    (setq kv-rules (nreverse kv-rules)
+          prop-names (nreverse prop-names)
+          required-props (nreverse required-props)
+          optional-props (nreverse optional-props))
+    (when additional
+      (let* ((value-rule (if (eq additional t)
+                             (nl-llm-schema--add-primitive rules "value")
+                           (nl-llm-schema--visit
+                            additional (concat context "additional-value") rules)))
+             (key-rule (if prop-names
+                           (nl-llm-schema--add-rule
+                            rules (concat context "additional-k")
+                            (nl-llm-schema--not-strings prop-names rules))
+                         (nl-llm-schema--add-primitive rules "string")))
+             (kv-name (nl-llm-schema--add-rule
+                       rules (concat context "additional-kv")
+                       (concat key-rule " \":\" space " value-rule))))
+        (push (cons "*" kv-name) kv-rules)
+        (setq optional-props (append optional-props '("*")))))
+    (if (and (null required-props) (null optional-props))
+        "\"{\" space \"}\""
+      (let ((rule (concat "\"{\" space "
+                          (mapconcat (lambda (key) (cdr (assoc key kv-rules)))
+                                     required-props " \",\" space "))))
+        (when optional-props
+          (let ((suffixes
+                 (mapcar (lambda (key)
+                           (nl-llm-schema--object-optional-rest
+                            (memq key optional-props) nil kv-rules context rules))
+                         optional-props)))
+            (setq rule
+                  (concat rule " ("
+                          (if required-props " \",\" space ( " "")
+                          (mapconcat #'identity suffixes " | ")
+                          (if required-props " ) )? space \"}\""
+                            " )? space \"}\"")))))
+        (unless optional-props (setq rule (concat rule " space \"}\"")))
+        rule))))
+
 (defun nl-llm-schema--visit (schema name rules)
   "Convert supported SCHEMA to a production in RULES under NAME."
-  (let ((type (nl-llm-schema--get schema "type")))
+  (let* ((raw-name name)
+         (name (if (equal name "") "root"
+                 (if (member name '("boolean" "decimal-part" "integral-part"
+                                    "integer" "number" "null" "array" "object"
+                                    "value" "char" "string" "date" "time"
+                                    "date-time" "date-string" "time-string"
+                                    "date-time-string"))
+                     (concat name "-") name)))
+         (type (nl-llm-schema--get schema "type")))
     (cond
      ((and (listp schema) (assoc-string "const" schema))
       (nl-llm-schema--add-rule rules name
@@ -315,42 +426,36 @@ Add the required `char' production to RULES."
                                 (nl-llm-schema--get schema "const"))))
      ((nl-llm-schema--get schema "$ref")
       (let* ((reference (nl-llm-schema--get schema "$ref"))
-             (ref-name (concat "ref-"
+             (ref-name (concat "ref"
                                (replace-regexp-in-string "[^A-Za-z0-9-]+" "-"
-                                                         (substring reference 2))))
+                                                         (substring reference 1))))
              (target (nl-llm-schema--resolve-ref reference)))
-        (let ((target-type (nl-llm-schema--get target "type")))
-          (if (member target-type '("string" "number" "integer" "boolean" "null"))
-              (progn
-                (nl-llm-schema--add-primitive rules target-type)
-                (nl-llm-schema--add-rule rules name target-type))
-            (unless (gethash ref-name rules)
-              (nl-llm-schema--visit target ref-name rules))
-            (nl-llm-schema--add-rule rules name ref-name)))))
+        (let ((target-name
+               (if (gethash ref-name rules) ref-name
+                 (nl-llm-schema--visit target ref-name rules))))
+          (nl-llm-schema--add-rule rules name target-name))))
      ((nl-llm-schema--get schema "enum")
-      (let ((values (nl-llm-schema--get schema "enum")))
+      (let ((values (nl-llm-schema--sequence-list
+                     (nl-llm-schema--get schema "enum"))))
         (nl-llm-schema--add-rule
          rules name (concat "(" (mapconcat #'nl-llm-schema--literal values " | ") ")"))))
-     ((nl-llm-schema--get schema "anyOf")
-      (let ((alternatives (nl-llm-schema--get schema "anyOf")) (names nil) (index 0))
+     ((or (nl-llm-schema--get schema "oneOf")
+          (nl-llm-schema--get schema "anyOf"))
+      (let ((alternatives (nl-llm-schema--sequence-list
+                          (or (nl-llm-schema--get schema "oneOf")
+                              (nl-llm-schema--get schema "anyOf"))))
+            (names nil) (index 0))
         (dolist (alternative alternatives)
-          (let* ((alt-type (nl-llm-schema--get alternative "type"))
-                 (alt-name (if (member alt-type '("string" "number" "integer"
-                                                  "boolean" "null"))
-                               (progn (nl-llm-schema--add-primitive rules alt-type)
-                                      alt-type)
-                             (if (equal name "root")
-                                 (format "alternative-%d" index)
-                               (format "%s-%d" name index)))))
-            (unless (member alt-type '("string" "number" "integer"
-                                       "boolean" "null"))
-              (nl-llm-schema--visit alternative alt-name rules))
-            (push alt-name names)
+          (let ((alt-name (if (equal raw-name "")
+                              (format "alternative-%d" index)
+                            (format "%s-%d" raw-name index))))
+            (push (nl-llm-schema--visit alternative alt-name rules) names)
             (setq index (1+ index))))
         (nl-llm-schema--add-rule rules name
                                  (mapconcat #'identity (nreverse names) " | "))))
      ((nl-llm-schema--get schema "allOf")
-      (let* ((components (nl-llm-schema--get schema "allOf"))
+      (let* ((components (nl-llm-schema--sequence-list
+                          (nl-llm-schema--get schema "allOf")))
              (resolved (mapcar (lambda (component)
                                  (let ((reference (nl-llm-schema--get component "$ref")))
                                    (if reference
@@ -359,16 +464,17 @@ Add the required `char' production to RULES."
              (types (mapcar (lambda (component)
                               (nl-llm-schema--get component "type")) resolved)))
         (cond
-         ((and (= (length resolved) 1)
+          ((and (= (length resolved) 1)
                (not (nl-llm-schema--get (car resolved) "enum")))
-          (nl-llm-schema--visit (car resolved) name rules))
+          (nl-llm-schema--visit (car resolved) raw-name rules))
          ((or (cl-some (lambda (component)
                          (nl-llm-schema--get component "properties")) resolved)
               (cl-some (lambda (component)
                          (nl-llm-schema--get component "anyOf")) components))
           (let ((properties nil) (required nil))
             (dolist (component components)
-              (let ((alternatives (nl-llm-schema--get component "anyOf")))
+              (let ((alternatives (nl-llm-schema--sequence-list
+                                   (nl-llm-schema--get component "anyOf"))))
                 (if alternatives
                     (dolist (alternative alternatives)
                       (let* ((reference (nl-llm-schema--get alternative "$ref"))
@@ -425,30 +531,39 @@ Add the required `char' production to RULES."
             (nl-llm-schema--add-rule
              rules name (concat "(" (mapconcat #'identity (sort intersection #'string<) " | ") ")"))))
          (t (error "Unsupported JSON Schema allOf")))))
-     ((and (listp type) type)
+     ((and (vectorp type) (not (stringp type)) (> (length type) 0))
       (let ((names nil) (index 0))
-        (dolist (alternative type)
-          (let* ((alt-name (if (equal alternative "null") "null"
-                             (format "alternative-%d" index)))
+        (dolist (alternative (append type nil))
+          (let* ((alt-name (if (equal raw-name "")
+                              (format "alternative-%d" index)
+                            (format "%s-alternative-%d" raw-name index)))
                  (alt-schema (cons (cons "type" alternative)
                                    (cl-remove-if
                                     (lambda (entry) (equal (car entry) "type"))
                                     schema))))
-            (if (equal alternative "null")
-                (nl-llm-schema--add-primitive rules "null")
-              (nl-llm-schema--visit alt-schema alt-name rules))
-            (push alt-name names)
+            (push (if (equal alternative "null")
+                      (nl-llm-schema--add-primitive rules "null")
+                    (nl-llm-schema--visit alt-schema alt-name rules))
+                  names)
             (setq index (1+ index))))
         (nl-llm-schema--add-rule rules name
                                  (mapconcat #'identity (nreverse names) " | "))))
      ((equal type "integer")
-      (let ((minimum (nl-llm-schema--get schema "minimum"))
-            (maximum (nl-llm-schema--get schema "maximum")))
+      (let* ((minimum
+              (cond ((nl-llm-schema--has-key-p schema "minimum")
+                     (ceiling (nl-llm-schema--get schema "minimum")))
+                    ((nl-llm-schema--has-key-p schema "exclusiveMinimum")
+                     (1+ (floor (nl-llm-schema--get schema "exclusiveMinimum"))))))
+             (maximum
+              (cond ((nl-llm-schema--has-key-p schema "maximum")
+                     (floor (nl-llm-schema--get schema "maximum")))
+                    ((nl-llm-schema--has-key-p schema "exclusiveMaximum")
+                     (1- (ceiling (nl-llm-schema--get schema "exclusiveMaximum")))))))
         (when (and (null minimum) (null maximum))
           (setq minimum nil maximum nil))
         (if (and (null minimum) (null maximum))
             (nl-llm-schema--add-primitive
-             rules "integer" (if (equal name "root") "root" name))
+             rules "integer" (if (member name '("" "root")) "root" "integer"))
           (nl-llm-schema--add-rule
            rules name (concat "(" (nl-llm-schema--integer-range minimum maximum) ")")))))
      ((member type '("boolean" "null" "number"))
@@ -458,62 +573,47 @@ Add the required `char' production to RULES."
           (and (null type)
                (or (nl-llm-schema--get schema "items")
                    (nl-llm-schema--get schema "prefixItems"))))
-      (let* ((items (nl-llm-schema--get schema "items"))
-             (items-present (and (listp schema) (assoc-string "items" schema)))
+      (let* ((items-present (nl-llm-schema--has-key-p schema "items"))
+             (items (nl-llm-schema--get schema "items"))
              (prefix (nl-llm-schema--get schema "prefixItems"))
-             (tuple (and (listp prefix) (consp prefix)
-                         (consp (car-safe prefix))
-                         (consp (caar prefix)) prefix))
-             (item (or items prefix))
-             (item-name (nl-llm-schema--get item "type"))
+             (tuple (cond ((and items-present (vectorp items) (not (stringp items)))
+                           (append items nil))
+                          ((and (not items-present) (vectorp prefix)
+                                (not (stringp prefix)))
+                           (append prefix nil))))
+             (item (if items-present items prefix))
              (minimum (or (nl-llm-schema--get schema "minItems") 0))
-             (maximum (nl-llm-schema--get schema "maxItems")))
-        (if (and items-present (null (nl-llm-schema--get items "type")))
-            (progn
-              (nl-llm-schema--add-primitive rules "array")
-              (nl-llm-schema--add-rule rules name
-                                       "\"[\" space ( value (\",\" space value)* )? space \"]\""))
-          (if tuple
+             (maximum (nl-llm-schema--get schema "maxItems"))
+             (context (if (equal name "root") "" (concat name "-"))))
+        (if tuple
             (let ((parts nil) (index 0))
               (dolist (tuple-item tuple)
-                (let ((tuple-name (nl-llm-schema--get tuple-item "type")))
-                  (unless (member tuple-name
-                                  '("string" "boolean" "number" "integer" "null"))
-                    (error "Unsupported tuple item schema"))
-                  (nl-llm-schema--visit tuple-item tuple-name rules)
-                  (push (if (= index 0) tuple-name
-                          (concat "\",\" space " tuple-name)) parts)
+                (let ((tuple-rule
+                       (nl-llm-schema--visit
+                        tuple-item (concat context "tuple-" (number-to-string index))
+                        rules)))
+                  (push (if (= index 0) tuple-rule
+                          (concat "\",\" space " tuple-rule)) parts)
                   (setq index (1+ index))))
               (nl-llm-schema--add-rule
-               rules name (concat "\"[\" space " (mapconcat #'identity (nreverse parts) " ")
-                                   " space \"]\"")))
-          (unless (member item-name '("string" "boolean" "number" "integer" "null"))
-            (unless (and (listp item-name) item-name
-                         (cl-every (lambda (type)
-                                     (member type '("string" "boolean" "number"
-                                                    "integer" "null"))) item-name))
-              (setq item-name "value")))
-          (if (listp item-name)
-              (progn
-                (dolist (union-type item-name)
-                  (nl-llm-schema--add-primitive rules union-type))
-                (nl-llm-schema--add-rule
-                 rules "item" (mapconcat #'identity item-name " | "))
-                (setq item-name "item"))
-            (if (equal item-name "value")
-                (nl-llm-schema--add-primitive rules "value")
-              (let ((bounded (or (nl-llm-schema--get item "minimum")
-                                 (nl-llm-schema--get item "maximum"))))
-                (when bounded (setq item-name "item"))
-                (nl-llm-schema--visit item item-name rules))))
-          (nl-llm-schema--add-rule
-           rules name
-           (if (equal item-name "value")
-               "\"[\" space ( value (\",\" space value)* )? space \"]\""
-             (concat "\"[\" space "
-                     (nl-llm-schema--repetition
-                      item-name minimum maximum "\",\" space")
-                     " space \"]\"")))))))
+               rules name
+               (concat "\"[\" space " (mapconcat #'identity (nreverse parts) " ")
+                       " space \"]\"")))
+          (let* ((any-p (or (null item) (eq item t)
+                            (and (listp item) (null item))))
+                 (item-rule
+                  (if any-p "value"
+                    (nl-llm-schema--visit item (concat context "item") rules))))
+            (if (and any-p (= minimum 0) (null maximum))
+                (nl-llm-schema--add-primitive rules "array" name)
+              (when (equal item-rule "value")
+                (nl-llm-schema--add-primitive rules "value"))
+              (nl-llm-schema--add-rule
+               rules name
+               (concat "\"[\" space "
+                       (nl-llm-schema--repetition
+                        item-rule minimum maximum "\",\" space")
+                       " space \"]\"")))))))
      ((and (equal type "object")
            (eq (nl-llm-schema--get schema "additionalProperties") :false)
            (null (nl-llm-schema--get schema "properties")))
@@ -533,128 +633,20 @@ Add the required `char' production to RULES."
           (nl-llm-schema--add-rule rules name "object"))))
      ((or (equal type "object") (nl-llm-schema--get schema "properties"))
       (let* ((properties (nl-llm-schema--get schema "properties"))
-             (required (nl-llm-schema--get schema "required"))
-             (required (mapcar (lambda (key)
-                                 (if (symbolp key) (symbol-name key) key)) required))
-             (additional-present (and (listp schema)
-                                      (assoc-string "additionalProperties" schema)))
-             (additional (nl-llm-schema--get schema "additionalProperties"))
-             (additional-p (and additional-present (not (eq additional :false))))
-             (optional-one (and (null required) (= (length properties) 1)
-                                (not additional-p)))
-             (optional-many (> (+ (length properties) (if additional-p 1 0))
-                               (length required)))
-             (names nil) (required-rules nil))
-        (dolist (property properties)
-          (let* ((key (if (symbolp (car property))
-                          (symbol-name (car property)) (car property)))
-                 (property-schema (cdr property))
-                 (property-type (or (nl-llm-schema--get property-schema "type")
-                                    (and (or (nl-llm-schema--get property-schema "anyOf")
-                                             (nl-llm-schema--get property-schema "$ref"))
-                                         key)))
-                 (qualified (nl-llm-schema--qualified-name name key))
-                 (property-rule (cond
-                                 ((equal key "") "root")
-                                 ((equal property-type "object")
-                                  (if (member qualified
-                                              '("root" "string" "integer" "number"
-                                                "boolean" "null"))
-                                      (concat qualified "-") qualified))
-                                 ((or
-                                      (and (listp property-schema)
-                                           (assoc-string "const" property-schema))
-                                      (nl-llm-schema--get property-schema "enum")) key)
-                                 (t property-type)))
-                 (key-rule (concat qualified "-kv")))
-            (unless (and (or (member key required) optional-one optional-many) property-type
-                         (or (member property-type
-                                     '("string" "boolean" "number" "integer" "null" "object"))
-                             (equal property-type key)))
-              (error "Unsupported object property schema"))
-            (nl-llm-schema--visit property-schema property-rule rules)
-            (nl-llm-schema--add-rule
-             rules key-rule
-             (concat (nl-llm-schema--literal key) " space \":\" space " property-rule))
-            (if (member key required)
-                (push key-rule required-rules)
-              (push key-rule names))))
-        (setq names (nreverse names)
-              required-rules (nreverse required-rules))
-        (when additional-p
-          (let ((value-rule
-                 (if (and (listp additional) (consp (car-safe additional)))
-                     (let ((additional-type
-                            (nl-llm-schema--get additional "type")))
-                       (if (member additional-type
-                                   '("string" "boolean" "number" "integer" "null"))
-                           (progn
-                             (nl-llm-schema--visit additional additional-type rules)
-                             additional-type)
-                         (nl-llm-schema--visit additional "additional-value" rules)
-                         "additional-value"))
-                   (nl-llm-schema--add-primitive rules "value"))))
-            (if (or names required-rules)
-                (nl-llm-schema--add-rule
-                 rules "additional-k"
-                 (nl-llm-schema--not-strings
-                  (mapcar (lambda (rule)
-                            (substring rule 0 (string-match "-kv\\'" rule)))
-                          (append required-rules names)) rules))
-              (nl-llm-schema--add-primitive rules "string"))
-            (nl-llm-schema--add-rule
-             rules "additional-kv"
-             (concat (if (or names required-rules) "additional-k" "string")
-                     " \":\" space " value-rule))
-            (setq names (append names '("additional-kv")))))
-        (unless (or (= (+ (length names) (length required-rules))
-                       (length properties))
-                    optional-one optional-many)
-          (error "Optional object properties are unsupported"))
+             (required (nl-llm-schema--sequence-list
+                        (nl-llm-schema--get schema "required")))
+             (additional-present (nl-llm-schema--has-key-p
+                                  schema "additionalProperties"))
+             (additional (nl-llm-schema--get schema "additionalProperties")))
         (nl-llm-schema--add-rule
          rules name
-         (cond
-          (optional-one
-           (concat "\"{\" space  (" (car names) " )? space \"}\""))
-          (optional-many
-           (let ((suffixes nil))
-             (cl-labels
-                 ((add-rest (tail)
-                    (when (cdr tail)
-                      (let* ((current (car tail))
-                             (next (cadr tail))
-                             (rest (concat (replace-regexp-in-string "-kv\\'" "" current)
-                                           "-rest"))
-                             (next-rest (add-rest (cdr tail))))
-                        (nl-llm-schema--add-rule
-                         rules rest
-                         (concat (if (equal next "additional-kv")
-                                     (concat "( \",\" space " next " )*")
-                                   (concat "( \",\" space " next " )?"))
-                                 (if next-rest (concat " " next-rest) "")))
-                        rest))))
-               (let ((tail names))
-                 (while tail
-                   (push (if (equal (car tail) "additional-kv")
-                             "additional-kv ( \",\" space additional-kv )*"
-                           (concat (car tail)
-                                   (if (cdr tail)
-                                       (concat " " (add-rest tail)) ""))) suffixes)
-                   (setq tail (cdr tail)))))
-             (concat "\"{\" space "
-                     (if required-rules
-                         (concat (mapconcat #'identity required-rules " \",\" space ")
-                                 " ( \",\" space ( ")
-                       " (")
-                     (mapconcat #'identity (nreverse suffixes) " | ")
-                     (if required-rules " ) )? space \"}\""
-                       " )? space \"}\""))))
-          (t
-           (concat "\"{\" space "
-                   (mapconcat #'identity (append required-rules names) " \",\" space ")
-                   " space \"}\""))))))
+             (nl-llm-schema--build-object-rule
+          (or properties nil) required raw-name
+          (and additional-present (not (eq additional :false)) additional)
+          rules))))
      ((equal type "string")
       (let ((pattern (nl-llm-schema--get schema "pattern"))
+            (format-name (nl-llm-schema--get schema "format"))
             (minimum (or (nl-llm-schema--get schema "minLength") 0))
             (maximum (nl-llm-schema--get schema "maxLength")))
         (if pattern
@@ -665,6 +657,13 @@ Add the required `char' production to RULES."
                   (nl-llm-schema--add-rule rules name (car parsed)))
               (error (nl-llm-schema--add-primitive rules "string")
                      (nl-llm-schema--add-rule rules name "string")))
+          (if (equal format-name "uuid")
+              (nl-llm-schema--add-primitive
+               rules "uuid" (if (equal name "root") "root" "uuid"))
+            (if (member format-name '("date" "time" "date-time"))
+                (let ((prim-name (concat format-name "-string")))
+                  (nl-llm-schema--add-primitive rules prim-name)
+                  (nl-llm-schema--add-rule rules name prim-name))
           (if (or (> minimum 0) maximum)
             (let ((char-rule (nl-llm-schema--add-primitive rules "char")))
               (nl-llm-schema--add-rule
@@ -675,7 +674,7 @@ Add the required `char' production to RULES."
                          (nl-llm-schema--repetition char-rule minimum maximum)
                          " " quote slash quote quote))))
           (nl-llm-schema--add-primitive
-           rules "string" (if (equal name "root") "root" "string"))))))
+           rules "string" (if (equal name "root") "root" "string"))))))))
      (t
       (nl-llm-schema--add-primitive rules "value")
       (nl-llm-schema--add-rule rules name "value")))))
@@ -684,14 +683,15 @@ Add the required `char' production to RULES."
   "Convert supported JSON SCHEMA object or JSON string to GBNF."
   (when (stringp schema)
     (setq schema
-          (json-parse-string schema :object-type 'alist :array-type 'list
+          (json-parse-string schema :object-type 'alist :array-type 'array
                              :null-object nil :false-object :false)))
-  (unless (and (listp schema) (consp (car-safe schema)))
+  (unless (or (null schema)
+              (and (listp schema) (consp (car-safe schema))))
     (error "JSON schema must be an object"))
   (let ((rules (make-hash-table :test 'equal))
         (nl-llm-schema--root schema))
     (puthash "space" nl-llm-schema--space-rule rules)
-    (nl-llm-schema--visit schema "root" rules)
+    (nl-llm-schema--visit schema "" rules)
     (nl-llm-schema--format-rules rules)))
 
 (provide 'nl-llm-schema)

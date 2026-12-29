@@ -39,7 +39,9 @@
                                                'utf-8 t)))
             (condition-case nil
                 (princ (concat "OK\t" (base64-encode-string
-                                         (nl-llm-schema-to-grammar schema) t) "\n"))
+                                         (encode-coding-string
+                                          (nl-llm-schema-to-grammar schema)
+                                          'utf-8 t) t) "\n"))
               (error (princ "ERR\n")))))
          (t (error "Unknown fuzz mode: %s" mode)))))))
 
