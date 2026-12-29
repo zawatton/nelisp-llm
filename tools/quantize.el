@@ -98,8 +98,8 @@ OVERRIDES is the ordered list returned by the parse functions above."
       (error "Invalid scoring %S for --target-scoring" text))))
 
 (defun nl-llm-quantize--parse-c-number-prefix (text)
-  "Return (VALUE . END) for the C-locale floating prefix in TEXT.
-VALUE is a Lisp double and END is the character after that prefix.
+  "Return a plist for the C-locale floating prefix in TEXT.
+The plist contains :value, :end (the character after the prefix), and :token.
 Accept decimal and hexadecimal forms understood by strtod/strtof."
   (unless (stringp text) (error "Numeric option must be a string"))
   (let ((hex-pattern
@@ -133,7 +133,7 @@ Accept decimal and hexadecimal forms understood by strtod/strtof."
                                               (substring fraction i (1+ i)) 16)))))
                   (* sign number (expt 2.0 exponent)))
               (* sign (string-to-number unsigned)))))
-      (cons value end))))
+      (list :value value :end end :token token))))
 
 (defun nl-llm-quantize--round-f32 (value)
   "Round finite VALUE to IEEE binary32, returning a Lisp number."
@@ -153,16 +153,27 @@ Accept decimal and hexadecimal forms understood by strtod/strtof."
 (defun nl-llm-quantize-parse-target-bpw (text)
   "Parse b13726 `--target-bpw' TEXT and return its binary32 value."
   (let* ((parsed (nl-llm-quantize--parse-c-number-prefix text))
-         (value (nl-llm-quantize--round-f32 (car parsed))))
-    (unless (and (<= 0.0 value) (<= value 16.0))
+         (raw (plist-get parsed :value))
+         (token (plist-get parsed :token))
+         (hex (string-match-p "0[xX]" token))
+         (power (string-match (if hex "[pP]" "[eE]") token))
+         (mantissa (if power (substring token 0 power) token))
+         (digits (if hex (substring mantissa (+ (or (string-match "0[xX]" mantissa) 0) 2))
+                   mantissa))
+         (nonzero (string-match-p (if hex "[1-9a-fA-F]" "[1-9]") digits))
+         (value (nl-llm-quantize--round-f32 raw)))
+    (unless (and (<= 0.0 value) (<= value 16.0)
+                 (or (not nonzero)
+                     (>= (abs value) 1.1754943508222875e-38)
+                     (and (/= raw 0.0) (= raw value))))
       (error "Invalid target bits per weight %S" text))
     value))
 
 (defun nl-llm-quantize-parse-target-size (text)
   "Parse b13726 `--target-size' TEXT and return the integer byte count."
   (let* ((parsed (nl-llm-quantize--parse-c-number-prefix text))
-         (value (car parsed))
-         (suffix (downcase (substring text (cdr parsed))))
+         (value (plist-get parsed :value))
+         (suffix (downcase (substring text (plist-get parsed :end))))
          (multiplier (cond ((member suffix '("" "b")) 1)
                            ((member suffix '("k" "kib")) 1024)
                            ((member suffix '("m" "mib")) (* 1024 1024))

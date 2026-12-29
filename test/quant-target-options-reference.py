@@ -16,6 +16,7 @@ quantize = llama / "build/bin/llama-quantize"
 bpw_values = (
     "0", "16", "1.25", "+2.5", " 3.125", "1x", "0x1p2",
     "16.0000001", "16.0001", "-0.1", "nan", "inf", "", "foo", "1e99",
+    "1e-38", "1e-40", "1e-99", "1e-999", "0e-999", "0x1p-149",
 )
 size_values = (
     "0", "7", "1b", "1K", "1kib", "1.5mib", "1.25G", "2TiB",
@@ -62,7 +63,12 @@ with tempfile.TemporaryDirectory(prefix="nl-target-options-") as tmp:
         try:
             value, _end = prefix_number(text)
             expected = struct.unpack("<f", struct.pack("<f", value))[0]
-            computed = math.isfinite(expected) and 0.0 <= expected <= 16.0
+            match = number_re.match(text)
+            mantissa = re.split("[eEpP]", match.group(1), maxsplit=1)[0]
+            input_nonzero = any(char in "123456789abcdefABCDEF" for char in mantissa)
+            computed = (math.isfinite(expected) and 0.0 <= expected <= 16.0
+                        and (not input_nonzero or abs(expected) >= 2 ** -126
+                             or (value != 0.0 and value == expected)))
         except (OverflowError, ValueError, struct.error):
             computed = False
         if accepted != computed:
