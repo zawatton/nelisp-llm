@@ -94,7 +94,10 @@
                           ("number" . 3)))
                        ((equal case "computed-member")
                         '(("messages" . [( ("role" . "user"))
-                                            (("role" . "assistant"))])))
+                                            (("role" . "assistant"))])
+                          ("tool_calls" .
+                           [(("function" . (("name" . "first"))))
+                            (("function" . (("name" . "last"))))])))
                        ((equal case "loop-control")
                         '(("values" . [1 2 3]) ("empty" . [])))
                        ((equal case "for-filter-not-in")

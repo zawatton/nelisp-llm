@@ -184,7 +184,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (let ((object (string-trim (substring expression 0 (cdr position))))
             (member (string-trim (substring expression
                                              (1+ (cdr position))))))
-        (when (and (string-suffix-p "]" object)
+        (when (and (string-match-p "\\[" object)
                    (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*\\'" member))
           (cons object member))))))
 
