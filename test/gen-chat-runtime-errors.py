@@ -20,6 +20,8 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("split-empty", "empty separator"),
                       ("split-empty-before-maxsplit", "empty separator"),
                       ("split-maxsplit-none", "None is not an int value"),
+                      ("split-delimiter-kwarg", "KwArg is not a string value"),
+                      ("split-maxsplit-kwarg", "KwArg is not an int value"),
                       ("macro-depth", "macro calls are nested more than 128 levels deep"),
                       ("strftime-empty", "strftime_now: failed to format time"),
                       ("strftime-buffer", "strftime_now: failed to format time"),
