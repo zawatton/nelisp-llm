@@ -40,6 +40,7 @@ int main() {
         "<|im_start|>assistant<|channel_start|>analysis<|content|>consider<|channel_end|><|channel_start|>final<|content|>answer<|channel_end|><|channel_start|>tools<|content|><toolcalls><call id=\"c1\"><name>lookup</name><arguments>{\"q\":\"x\"}</arguments></call></toolcalls><|channel_end|>",
         "<|im_start|>assistant<|channel_start|>analysis<|content|>think<|channel_end|><|channel_start|>final<|content|><|channel_end|><|channel_start|>tools<|content|><toolcalls>\n    <call id=\"call_1\">\n        <name>lookup</name>\n        <arguments>{\"q\":\"x\"}</arguments>\n    </call>\n    <call id=\"call_2\">\n        <name>search</name>\n        <arguments>{\"q\":\"y\",\"count\":2}</arguments>\n    </call>\n</toolcalls><|channel_end|>",
         "<|im_start|>assistant<|channel_start|>analysis<|content|>consider<|channel_end|><|channel_start|>final<|content|>Call it like <toolcalls></toolcalls><|channel_end|>",
+        "<|im_start|>assistant<|channel_start|>analysis<|content|>I'm thinking<|channel_end|><|channel_start|>final<|content|>Hello, world!\nWhat's up?<|channel_end|>",
     };
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
