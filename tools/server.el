@@ -7,6 +7,8 @@
        (socket-path (getenv "LLM_SOCKET_PATH"))
        (timeout-text (getenv "LLM_CONNECTION_TIMEOUT"))
        (cors-origin (getenv "LLM_CORS_ORIGIN"))
+       (cors-origins (getenv "LLM_CORS_ORIGINS"))
+       (cors-credentials (getenv "LLM_CORS_CREDENTIALS"))
        (metrics-text (getenv "LLM_METRICS")))
   (setq nl-llm-server-api-key (getenv "LLM_API_KEY")
         nl-llm-server-path-prefix (or (getenv "LLM_PATH_PREFIX") "")
@@ -16,7 +18,13 @@
     (setq nl-llm-server-metrics-enabled
           (member (downcase metrics-text) '("1" "true" "yes" "on"))))
   (when cors-origin
-    (setq nl-llm-server-cors (unless (string-empty-p cors-origin) cors-origin)))
+    (setq nl-llm-server-cors (not (string-empty-p cors-origin))
+          nl-llm-server-cors-origins cors-origin))
+  (when cors-origins
+    (setq nl-llm-server-cors-origins cors-origins))
+  (when cors-credentials
+    (setq nl-llm-server-cors-credentials
+          (not (member (downcase cors-credentials) '("0" "false" "no" "off")))))
   (when timeout-text
     (setq nl-llm-server-connection-timeout (string-to-number timeout-text)))
   (nl-llm-server-start (if port-text (string-to-number port-text) 8080)

@@ -4,6 +4,8 @@ set -eu
 test_root=$(cd "$(dirname "$0")/.." && pwd)
 port=8080
 api_key=
+cors_origins=
+cors_credentials=
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --port)
@@ -13,6 +15,18 @@ while [ "$#" -gt 0 ]; do
         --api-key)
             api_key=$2
             shift 2
+            ;;
+        --cors-origins)
+            cors_origins=$2
+            shift 2
+            ;;
+        --cors-credentials)
+            cors_credentials=true
+            shift
+            ;;
+        --no-cors-credentials)
+            cors_credentials=false
+            shift
             ;;
         *)
             shift
@@ -26,6 +40,8 @@ if [ -n "$api_key" ]; then
 else
     unset LLM_API_KEY
 fi
+if [ -n "$cors_origins" ]; then export LLM_CORS_ORIGINS="$cors_origins"; fi
+if [ -n "$cors_credentials" ]; then export LLM_CORS_CREDENTIALS="$cors_credentials"; fi
 exec "${NELISP_BIN:-nelisp}" --batch -L "$test_root/lisp" \
     -l "$test_root/tools/server.el" \
     --eval '(while t (accept-process-output nil 0.25))'

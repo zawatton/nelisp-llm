@@ -15,7 +15,11 @@
 (defvar nl-llm-server-path-prefix "" "Prefix stripped from request paths.")
 (defvar nl-llm-server-api-key nil "Optional bearer API key.")
 (defvar nl-llm-server-metrics-enabled nil "Whether the metrics endpoint is enabled.")
-(defvar nl-llm-server-cors "*" "CORS allow-origin value, or nil.")
+(defvar nl-llm-server-cors t "Whether CORS response headers are enabled.")
+(defvar nl-llm-server-cors-origins "*" "Allowed CORS origins, comma separated, or `localhost'.")
+(defvar nl-llm-server-cors-credentials t "Whether CORS credentials are allowed.")
+(defvar nl-llm-server-cors-methods "GET, POST, DELETE, OPTIONS" "CORS allowed methods.")
+(defvar nl-llm-server-cors-headers "*" "CORS allowed request headers.")
 (defvar nl-llm-server-socket-path nil "Local socket path used by the listener, or nil.")
 (defvar nl-llm-server-connection-timeout 3600
   "Seconds before an idle or incomplete client connection is closed.")
@@ -1548,6 +1552,53 @@ This exercises the save file protocol without pretending to contain KV data."
      (t (list 404 (cdr (nl-llm-server--error
                         404 "File Not Found" 404 "not_found_error")) nil)))))
 
+(defun nl-llm-server--cors-origin (origin)
+  "Return the response allow-origin value for ORIGIN, or nil when disallowed."
+  (when (and nl-llm-server-cors origin (not (string-empty-p origin)))
+    (let ((allowed nl-llm-server-cors-origins))
+      (cond
+       ((equal allowed "*") (if nl-llm-server-cors-credentials origin "*"))
+       ((equal allowed "localhost") nil)
+       ((member origin (mapcar #'string-trim (split-string (or allowed "") "," t)))
+        origin)))))
+
+(defun nl-llm-server--cors-host-allowed (allowed host)
+  "Whether request HOST is valid for ALLOWED CORS origins."
+  (let ((host (downcase (or host ""))))
+    (or (string-match-p
+         "\\`\\(?:localhost\\|127\\(?:\\.[0-9]+\\)\\{1,3\\}\\|0\\.0\\.0\\.0\\|\\[::1\\]\\|\\[::\\]\\)\\(?::[0-9]+\\)?\\'"
+         host)
+        (and (not (equal allowed "localhost"))
+             (cl-some
+              (lambda (entry)
+                (let ((origin-host (cadr (split-string (string-trim entry) "://"))))
+                  (and origin-host (equal (downcase origin-host) host))))
+              (split-string (or allowed "") "," t))))))
+
+(defun nl-llm-server--cors-request-allowed-p (method path headers)
+  "Apply b13726 origin and DNS-rebinding checks to request HEADERS."
+  (let* ((allowed nl-llm-server-cors-origins)
+         (origin (nl-llm-http--header-value headers "origin"))
+         (host (nl-llm-http--header-value headers "host"))
+         (site (nl-llm-http--header-value headers "sec-fetch-site"))
+         (mode (nl-llm-http--header-value headers "sec-fetch-mode"))
+         (origin-host (and origin (cadr (split-string origin "://"))))
+         (frontend (and nl-llm-server-static-directory
+                        (member path '("/" "/index.html")))))
+    (or (not nl-llm-server-cors)
+        (equal allowed "*")
+        (equal method "OPTIONS")
+        (and (not (equal method "OPTIONS"))
+             (nl-llm-server--cors-host-allowed allowed host)
+             (if (and origin (not (string-empty-p origin)))
+                 (or (equal (downcase (or origin-host "")) (downcase (or host "")))
+                     (and (not (equal allowed "localhost"))
+                          (member origin
+                                  (mapcar #'string-trim
+                                          (split-string (or allowed "") "," t)))))
+               (or (not (member site '("cross-site" "same-site")))
+                   (and (equal method "GET") (equal mode "navigate") frontend)))))))
+
 (defun nl-llm-server--serve (process)
   "Process complete requests accumulated on PROCESS."
   (let ((buffer (or (process-get process 'nl-llm-buffer) "")) request)
@@ -1575,15 +1626,25 @@ This exercises the save file protocol without pretending to contain KV data."
                                     (list :code 400
                                           :message "Malformed JSON request body"
                                           :type "invalid_request_error")) nil)
-                      (nl-llm-server--route (nth 0 request) (nth 1 request)
-                                            body (nth 3 request))))
+                      (if (nl-llm-server--cors-request-allowed-p
+                           (nth 0 request) (nth 1 request) (nth 3 request))
+                          (nl-llm-server--route (nth 0 request) (nth 1 request)
+                                                body (nth 3 request))
+                        (list 403
+                              (list :error
+                                    (list :message "Cross-origin request not allowed (see --cors-origins)"
+                                          :type "permission_error" :code 403)) nil))))
              (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
              (origin (nl-llm-http--header-value (nth 3 request) "origin"))
-             (extra (and nl-llm-server-cors
-                         `(("Access-Control-Allow-Origin" . ,(or origin nl-llm-server-cors))
-                           ("Access-Control-Allow-Credentials" . "true")
-                           ("Access-Control-Allow-Headers" . "*")
-                           ("Access-Control-Allow-Methods" . "GET, POST, DELETE, OPTIONS")))))
+             (allow-origin (nl-llm-server--cors-origin origin))
+             (extra (when nl-llm-server-cors
+                      (append
+                       (when allow-origin
+                         `(("Access-Control-Allow-Origin" . ,allow-origin)))
+                       (when (equal (nth 0 request) "OPTIONS")
+                         `(("Access-Control-Allow-Credentials" . ,(if nl-llm-server-cors-credentials "true" "false"))
+                           ("Access-Control-Allow-Headers" . ,nl-llm-server-cors-headers)
+                           ("Access-Control-Allow-Methods" . ,nl-llm-server-cors-methods)))))))
         (process-send-string process (nl-llm-http-response (nth 0 route) encoded (nth 2 route) extra))
         (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
           (delete-process process))))

@@ -14,7 +14,8 @@ This is an initial transport and backend seam, not a claim of complete
 llama.cpp server compatibility.
 
 `tools/server.el` accepts `LLM_PORT`, `LLM_SOCKET_PATH`, `LLM_API_KEY`,
-`LLM_PATH_PREFIX`, `LLM_CORS_ORIGIN`, `LLM_CONNECTION_TIMEOUT`,
+`LLM_PATH_PREFIX`, `LLM_CORS_ORIGINS`, `LLM_CORS_CREDENTIALS`,
+`LLM_CONNECTION_TIMEOUT`,
 `LLM_STATIC_DIRECTORY`, and `LLM_SLOT_SAVE_DIRECTORY`. The entry point loaded
 these settings on Emacs and NeLisp in a port-zero smoke check.
 `--api-prefix /api` health routes match b13726, and an unmatched unprefixed
@@ -222,6 +223,15 @@ When metrics are disabled, `/metrics` returns the exact b13726 501 error. An
 enabled metrics response delegates to the backend `:metrics` hook; the real
 counter and gauge producer is still needed from the model backend.
 
+CORS preflight responses now follow b13726's wildcard, credentials, and
+comma-separated origin-list rules. Ordinary requests also apply the reference
+origin and DNS-rebinding checks; `localhost` permits only local Host values and
+same-origin requests, and cross-site fetches are blocked except navigation to
+configured static UI files. The reference's nine `test_cors_options` cases
+passed, along with the CORS origin, simple-request, and DNS-rebinding cases up
+to the router-tools implicit-localhost case. That remaining case depends on
+router/tool startup behavior that the deterministic launcher does not model.
+
 ## Python server test status
 
 The reference Python suite now runs through `test/nelisp-server-test-launcher`,
@@ -235,6 +245,7 @@ cases passed:
 - `unit/test_security.py::test_correct_api_key_anthropic_header` (`X-Api-Key`)
 - `unit/test_security.py::test_openai_library_correct_api_key` (legacy `/chat/completions` alias)
 - `unit/test_metrics.py::test_metrics_disabled` (disabled metrics error)
+- `unit/test_security.py::test_cors_options` (all nine preflight cases)
 
 The remaining Python tests were not run. Generation, sampling, streaming,
 embeddings, tools, audio, model props, router, LoRA, metrics, real slot cache,
