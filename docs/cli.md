@@ -227,6 +227,13 @@ this formatter from a live benchmark run. `test/random-cli-bench-md.py` compares
 the selected columns against reference `llama-bench` headers across 200 cases,
 eight seeds, and six input shapes over 22 option dimensions, including device
 and tensor-split normalization; Emacs and NeLisp both had zero mismatches.
+`nl-llm-cli-bench-parse-int-range` ports the source range parser, including
+negative first values for GPU layers, comma lists, additive and multiplicative
+steps, empty descending ranges, and non-progress errors. Its differential test
+extracts b13726's `parse_int_range` function into a C++ oracle and checks 1,000
+cases across eight seeds and eight input shapes on each runtime with zero
+mismatches. `nl-llm-cli-bench-matrix` expands these raw range strings before
+forming the Cartesian product.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,
