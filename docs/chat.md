@@ -22,14 +22,14 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | `abs`, integer conversion with base and defaults, float conversion with defaults and exponent strings, sequence `min`/`max` with `attribute` and `case_sensitive`, sequence `sort` with `reverse`, `case_sensitive`, and `attribute`, `unique` with `case_sensitive` and `attribute`, `list` and `items` on mappings, `map` with attribute extraction or a named filter, `select`/`reject` and `selectattr`/`rejectattr` with truthiness or the implemented named tests, and `sum` with `attribute` and `start`, `string`/`safe`, `upper`, `lower`, `capitalize`, `title`, `trim` with character arguments, `length`/`count` (including undefined values), undefined `wordcount`, `default` with positional or keyword `boolean`, `join` with `d` and `attribute`, `first`, `last`, sequence `reverse`, `replace` with count, the string `indent` filter with width/first/blank options, and `tojson` with `ensure_ascii`, `sort_keys`, `indent`, and positional or keyword `separators` work; remaining filters/tests/functions remain open; general function calls for `dict`, `namespace`, `raise_exception`, and `strftime_now` are implemented, along with macros with positional and keyword arguments, default values, and `*`/`**` argument expansion, plus single-filter blocks with arguments. Macro `{% call %}` caller blocks remain open. A reference probe of `macro f(a, b=a + 1)` aborts with an undefined-value error, so parameter-dependent defaults use the reference error behavior; global defaults are supported. The direct `raise_exception` CLI probe aborts, so its fixture generator captures the final reference diagnostic line. A b13726 direct CLI probe of `join(attribute="user.name")` aborts, so no fixture is available for nested join attributes. |
 | Chat API and built-in templates | Partial | `nl-llm-chat-apply` accepts plist/alist messages, tools, kwargs, BOS/EOS, and generation-prompt options; the 54 built-in names match, but built-in rendering and tool-call normalization remain open. Assistant prefill is passed through for continuation. |
 | Whitespace and JSON | Partial | Final newline normalization, `{{-`/`-}}` and `{%-`/`-%}` whitespace trimming, and `tojson` separators, key sorting, ASCII escaping, and indentation match; remaining whitespace options remain open. The direct b13726 CLI aborts with `Unexpected token: }}` for the tested `{{+ name +}}` form, so it cannot produce a fixture for `+` expression controls. |
-| Runtime parity and performance | Partial | 62 hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; 57 of 89 model templates still fail local compilation |
+| Runtime parity and performance | Partial | 62 hand cases, 1,000 seeded arithmetic cases, and 384 broad cases across 16 seeds pass on both runtimes; 56 of 89 model templates still fail local compilation |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
 The b13726 `generation`/`endgeneration` wrapper is ignored while its body is
 compiled and rendered. Inline `value if condition else fallback` expressions,
 including nested alternatives, follow the b13726 conditional-expression form.
-Together these changes made eight additional model templates compile.
+These changes have made nine additional model templates compile.
 Negated Jinja tests cover both bare tests and parameterized `divisibleby`,
 `equalto`, and `sameas`; `is not in` is normalized to the reference's
 membership operator form.
@@ -127,7 +127,7 @@ renders in the selected cloud environment.
 
 The b13726 reference direct-engine test ran 89 model templates with the default
 conversation and reported 6 failures. The Lisp compiler currently rejects
-57 at compile time. The table records each source file and its first
+56 at compile time. The table records each source file and its first
 local compile error. These are the concrete open cases for full model-template
 parity; templates not listed here compiled during this scan.
 
@@ -144,7 +144,6 @@ parity; templates not listed here compiled during this scan.
 | `GigaChat3-10B-A1.8B.jinja` | Invalid Jinja expression: render_role_message(         {             'role': 'function call',             'content': '{"name": "' ~ call['name'] ~ '", "arguments": ' ~ arguments ~ '}'         }     ) |
 | `GigaChat3.1-10B-A1.8B.jinja` | Invalid Jinja set statement: set type_str = json_schema_to_typescript(                 val,                  indent + "  "             ) |
 | `IFM-K2-Horizon.jinja` | Invalid Jinja expression: spec is sameas false |
-| `KRAFTON-Raon-1-mini-preview.jinja` | Invalid Jinja expression: not(content.startswith('<tool_response>') and content |
 | `Kimi-K3.jinja` | Invalid Jinja expression: render_content(message |
 | `LFM3.jinja` | Invalid Jinja expression: raise_exception("Tool call arguments must be a mapping, got a JSON-encoded string: parse arguments with json |
 | `MiMo-VL.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
@@ -159,12 +158,12 @@ parity; templates not listed here compiled during this scan.
 | `OVHaiLLM-Olala-v1.0-mini.jinja` | Jinja conditional expression has no else |
 | `Qwen-QwQ-32B.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
 | `Qwen-Qwen2.5-7B-Instruct.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
-| `Qwen-Qwen3-0.6B.jinja` | Invalid Jinja expression: not(message.content.startswith('<tool_response>') and message.content |
+| `Qwen-Qwen3-0.6B.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
 | `Qwen3-Coder.jinja` | Invalid Jinja for target: json_key in json_dict if json_key not |
-| `Qwen3.5-4B.jinja` | Invalid Jinja expression: not(content.startswith('<tool_response>') and content |
+| `Qwen3.5-4B.jinja` | Jinja conditional expression has no else |
 | `Qwen4-35B-A3B.jinja` | Invalid Jinja expression: raise_exception('Unexpected content part type ' ~ item |
 | `Reka-Edge.jinja` | Unsupported Jinja statement: break |
-| `StepFun3.5-Flash.jinja` | Invalid Jinja expression: render_content(message.content |
+| `StepFun3.5-Flash.jinja` | Jinja conditional expression has no else |
 | `Zyphra-ZONOS3-Mini-tts.jinja` | Invalid Jinja set statement: set ones = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",                 "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"] |
 | `deepseek-ai-DeepSeek-V3.1.jinja` | Invalid Jinja set statement: set ns.system_prompt = ns.system_prompt + ' ' + message['content'] |
 | `fireworks-ai-llama-3-firefunction-v2.jinja` | Invalid Jinja set statement: set system_prompt_suffix |
@@ -174,7 +173,7 @@ parity; templates not listed here compiled during this scan.
 | `ibm-granite-granite-3.3-2B-Instruct.jinja` | Invalid Jinja set statement: set system_message = system_message + " You are a helpful AI assistant. Respond to every user query in a comprehensive and detailed way. You can write down your thoughts and reasoning process before responding. In the thought process, engage in a comprehensive cycle of analysis, summarization, exploration, reassessment, reflection, backtracing, and iteration to develop well-considered thinking process. In the response section, based on various attempts, explorations, and reflections from the thoughts section, systematically present the final solution that you deem correct. The response should summarize the thought process. Write your thoughts between <think></think> and write your response between <response></response> for each user query." |
 | `ibm-granite-granite-4.0.jinja` | Invalid Jinja set statement: set ns = namespace(tools_system_message=tools_system_message_prefix,                        documents_system_message=documents_system_message_prefix,                        default_system_message=g4_default_system_message,                        system_message=''                        ) |
 | `ibm-granite-granite-4.1.jinja` | Invalid Jinja set statement: set ns = namespace(tools_system_message=tools_system_message_prefix,                        documents_system_message=documents_system_message_prefix,                        system_message=''                        ) |
-| `inclusionai-ling-3.0-flash.jinja` | Invalid Jinja expression: not(message.content.startswith('<tool_response>') and message.content |
+| `inclusionai-ling-3.0-flash.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
 | `meetkai-functionary-medium-v3.2.jinja` | Invalid Jinja expression: get_parameter_typescript(items_info.get('properties', {}), items_info |
 | `mistralai-Mistral-Nemo-Instruct-2407.jinja` | Unsupported Jinja expression: " |
 | `mistralai-NemoChonk.jinja` | Invalid Jinja index: messages[loop.index0 - 1].role |
