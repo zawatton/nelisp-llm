@@ -27,8 +27,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (cond ((eq character ?\\) (setq position (1+ position)))
                 ((eq character quote-char) (setq quote-char nil))))
          ((memq character '(39 34)) (setq quote-char character))
-         ((memq character '(?\( ?\[)) (setq depth (1+ depth)))
-         ((memq character '(?\) ?\])) (setq depth (1- depth)))
+         ((memq character '(?\( ?\[ ?\{)) (setq depth (1+ depth)))
+         ((memq character '(?\) ?\] ?\})) (setq depth (1- depth)))
          ((= depth 0)
           (dolist (operator operators)
             (let* ((op-length (length operator))
@@ -58,6 +58,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                  (and (= position (cdr found))
                                       (> op-length (length (car found)))))))
                 (when (and better (not unary-minus) (not slash-part)
+                           (not (and (equal operator " in ")
+                                     (string-suffix-p
+                                      " not" (substring expression 0 position))))
                            (<= end length)
                            before-ok after-ok
                            (equal (substring expression position end) operator))
@@ -221,7 +224,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (member (string-trim (substring expression
                                              (1+ (cdr position))))))
         (when (and (or (string-match-p "\\[" object)
-                       (string-suffix-p ")" object))
+                       (string-suffix-p ")" object)
+                       (string-suffix-p "}" object))
                    (string-match-p "\\`[[:alpha:]_][[:alnum:]_]*\\'" member))
           (cons object member))))))
 
@@ -265,8 +269,6 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (setq expression inside))))
     (unless match
       (setq match (nl-llm-jinja--find-operator expression '(" if ") :first)))
-    (when (string-match " not in " expression)
-      (setq match (cons "not in" (1+ (match-beginning 0)))))
     (dolist (operators groups)
       (unless match
         (setq match (nl-llm-jinja--find-operator expression operators))))
