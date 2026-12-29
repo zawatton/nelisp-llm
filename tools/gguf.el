@@ -1839,7 +1839,7 @@ supplies model config for Llama, Mistral, Qwen2/3, Gemma, and Phi families."
          (tensors nil)
          (records nil))
     (unless (member (gethash "model_type" base) '("llama" "mistral" "qwen2" "qwen2_moe"
-                                                    "qwen3" "qwen3_moe" "gemma" "gemma2" "gemma3"
+                                                    "qwen3" "qwen3_moe" "gemma" "gemma2" "gemma3" "gemma3n"
                                                     "phi3" "phi"))
       (error "gguf-lora: unsupported base architecture %s" (gethash "model_type" base)))
     (unless (memq output-type '(f32 f16 bf16 q8_0))

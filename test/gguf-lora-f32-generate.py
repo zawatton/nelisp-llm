@@ -195,6 +195,19 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
 
+gemma3n_base = root / "base-gemma3n"
+gemma3n_base.mkdir(exist_ok=True)
+gemma3n_config = dict(config, model_type="gemma3n",
+                      architectures=["Gemma3nForCausalLM"], head_dim=8,
+                      sliding_window=32, query_pre_attn_scalar=8)
+(gemma3n_base / "config.json").write_text(json.dumps(gemma3n_config))
+for output_type in ("f32", "f16", "bf16", "q8_0"):
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                    str(root / "lora-q"), "--base", str(gemma3n_base),
+                    "--outfile", str(root / f"reference-gemma3n-qonly-{output_type}.gguf"),
+                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
 adapter = root / "lora-embedding"
 adapter.mkdir(parents=True, exist_ok=True)
 (adapter / "adapter_config.json").write_text(json.dumps({
