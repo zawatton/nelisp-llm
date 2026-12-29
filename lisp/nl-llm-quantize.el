@@ -2652,7 +2652,7 @@ IMATRIX supplies per-value weights for Q2_K, Q3_K, Q4_K, Q5_K, and Q6_K."
                  (weighted (nl-llm-ggml--round-f32 (* wdiff difference))))
             (aset codes i q)
             (setq best (nl-llm-ggml--round-f32 (+ best weighted)))))
-        (dotimes (step 8)
+        (dotimes (step 9)
           (let* ((signed-step (- step 4))
                  (iscale-c (nl-llm-ggml--round-f32
                             (/ (nl-llm-ggml--round-f32
