@@ -29,6 +29,9 @@ static std::string grammar_for(const common_json & schema) {
 }
 
 static std::string relevant_rules(const std::string & grammar) {
+    if (grammar.rfind("ERROR:", 0) == 0) {
+        return grammar;
+    }
     std::string result;
     size_t start = 0;
     while (start < grammar.size()) {
