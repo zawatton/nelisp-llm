@@ -286,6 +286,7 @@ This exercises the save file protocol without pretending to contain KV data."
                                              "limit" "stop")
                             :prompt-n 0 :predicted-n (length ids)
                             :prompt-ms 0.0 :predicted-ms 0.0)))
+        :rerank #'nl-llm-server--test-rerank
         :embed (lambda (text) (vector (/ (float (length text)) 100.0) 0.0))
         :slot-action #'nl-llm-server-test--slot-action
         :slot-list
@@ -866,6 +867,33 @@ The result is a cons of offset in the joined text and stop string."
              (mapconcat #'identity value ""))
             (t ""))))
    (t "")))
+
+(defun nl-llm-server--test-rerank (body)
+  "Return deterministic lexical ranks for the protocol test backend BODY."
+  (let* ((documents (if (plist-member body :documents)
+                        (plist-get body :documents)
+                      (plist-get body :texts)))
+         (items (if (vectorp documents) (append documents nil) documents))
+         (query-words
+          (delete-dups
+           (split-string (downcase (nl-llm-server--rerank-item-text
+                                    (plist-get body :query)))
+                         "[^[:alnum:]]+" t))))
+    (cl-loop for item in items
+             for index from 0
+             for words = (delete-dups
+                          (split-string (downcase
+                                         (nl-llm-server--rerank-item-text item))
+                                        "[^[:alnum:]]+" t))
+             for overlap = (cl-count-if (lambda (word)
+                                          (member word words))
+                                        query-words)
+             collect (list :index index
+                           :score (if query-words
+                                      (/ (float overlap) (length query-words))
+                                    0.0)
+                           :tokens_evaluated (+ (length words)
+                                                (length query-words))))))
 
 (defun nl-llm-server--rerank-format-response (body model-name ranks documents)
   "Format raw rerank RANKS for BODY, using MODEL-NAME and DOCUMENTS.

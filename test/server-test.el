@@ -1464,7 +1464,8 @@
                    (nl-llm-server-test--canonical-json (plist-get fixture :body))))))
 
 (ert-deftest nl-llm-server-reference-disabled-model-endpoints ()
-  (let ((nl-llm-server-backend (nl-llm-server-test-backend))
+  (let ((nl-llm-server-backend
+         (plist-put (nl-llm-server-test-backend) :rerank nil))
         (nl-llm-server-api-key "fixture-key"))
     (dolist (name '("server-rerank-disabled.json" "server-embeddings-disabled.json"))
       (let* ((fixture-path (expand-file-name (concat "fixtures/" name)
@@ -1557,6 +1558,21 @@
                          :usage (list :prompt_tokens 7 :total_tokens 7)
                          :results [(:index 1 :relevance_score 0.9)
                                    (:index 0 :relevance_score 0.2)])))))
+
+(ert-deftest nl-llm-server-default-backend-rerank-protocol ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
+         (route (nl-llm-server--route
+                 "POST" "/rerank"
+                 '(:query "machine learning"
+                   :documents ["machine" "machine learning" "other"]
+                   :top_n 2)
+                 nil)))
+    (should (= (car route) 200))
+    (should (equal (cadr route)
+                   '(:model "test-model" :object "list"
+                     :usage (:prompt_tokens 10 :total_tokens 10)
+                     :results [(:index 1 :relevance_score 1.0)
+                               (:index 0 :relevance_score 0.5)])))))
 
 (ert-deftest nl-llm-server-reference-embeddings-validation ()
   (let* ((fixture-path (expand-file-name "fixtures/server-embeddings-validation.json"

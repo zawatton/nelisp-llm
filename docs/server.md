@@ -47,9 +47,10 @@ printed seeds. `top_n` now follows b13726 integer conversion, including boolean
 conversion, fractional truncation, signed 32-bit integer wrapping, out-of-range
 float conversion, and document-count fallback for nonnumeric types. Rerank
 scores and media decoding still require the model backend.
-The optional `:rerank` hook returns worker rank rows; the route sorts those
-rows, applies `top_n`, totals evaluated tokens, and formats both standard and
-TEI responses.
+The `:rerank` hook returns worker rank rows; the default test backend uses a
+deterministic lexical-overlap scorer, while the route sorts rows, applies
+`top_n`, totals evaluated tokens, and formats both standard and TEI responses.
+The test scorer does not claim model-score parity.
 Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.
