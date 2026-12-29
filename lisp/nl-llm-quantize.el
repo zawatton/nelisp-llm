@@ -2307,86 +2307,26 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
     (dotimes (i 15)
       (aset mid i (* 0.5 (+ (aref values i) (aref values (1+ i))))))
     (dotimes (block (/ count 32))
-      (let ((src (* block 32)) (dst (* block 18)) (maximum 0.0) (amax 0.0)
-            (quantized (make-vector 32 0)) (scale 0.0))
+      (let* ((src (* block 32)) (dst (* block 18))
+             (quantized (make-vector 32 0))
+             (scale (nl-llm-ggml--iq4-xs-fit-group
+                     floats src mid values))
+             (inverse (if (= scale 0.0) 0.0
+                        (nl-llm-ggml--round-f32 (/ 1.0 scale)))))
         (dotimes (j 32)
-          (let ((v (aref floats (+ src j))))
-            (when (> (abs v) amax) (setq amax (abs v) maximum v))))
-        (when (>= amax 1e-15)
-          (let ((inverse-scales (make-vector 16 0.0))
-                (sum-xq (make-vector 16 0.0))
-                (sum-q2 (make-vector 16 0.0)))
-            ;; b13726 uses 2*ntry+2 candidates, including the initial scale.
-            (let* ((d (nl-llm-ggml--round-f32 (/ (- maximum) -127.0))))
-              (aset inverse-scales 0 (nl-llm-ggml--round-f32 (/ 1.0 d))))
-            (dotimes (candidate 15)
-              (aset inverse-scales (1+ candidate)
-                    (nl-llm-ggml--round-f32
-                     (/ (+ candidate -134.0) maximum))))
-            (dotimes (j 32)
-              (let* ((x (aref floats (+ src j)))
-                     (scaled (nl-llm-ggml--round-f32
-                              (* (aref inverse-scales 0) x)))
-                     (index 15))
-                (dotimes (k 15)
-                  (when (< scaled (aref mid k)) (setq index (1- index))))
-                (aset quantized j index)))
-            (dotimes (j 32)
-              (let ((x (aref floats (+ src j)))
-                    (weight (nl-llm-ggml--round-f32
-                             (* (aref floats (+ src j))
-                                (aref floats (+ src j))))))
-                (dotimes (candidate 16)
-                  (let* ((scaled (nl-llm-ggml--round-f32
-                                  (* (aref inverse-scales candidate) x)))
-                         (index 15))
-                    (dotimes (k 15)
-                      (when (< scaled (aref mid k)) (setq index (1- index))))
-                    (let* ((q (aref values index))
-                           (wq (nl-llm-ggml--round-f32 (* weight q)))
-                           (wqx (nl-llm-ggml--round-f32 (* wq x)))
-                           (wqq (nl-llm-ggml--round-f32 (* wq q))))
-                      (aset sum-xq candidate
-                            (nl-llm-ggml--round-f32
-                             (+ (aref sum-xq candidate) wqx)))
-                      (aset sum-q2 candidate
-                            (nl-llm-ggml--round-f32
-                             (+ (aref sum-q2 candidate) wqq)))))))
-            (let* ((q2 (aref sum-q2 0))
-                   (qx (aref sum-xq 0))
-                   (best (if (> q2 0.0)
-                             (nl-llm-ggml--round-f32
-                              (* (nl-llm-ggml--round-f32 (/ qx q2)) qx))
-                           0.0)))
-              (setq scale (if (> q2 0.0)
-                              (nl-llm-ggml--round-f32 (/ qx q2)) 0.0))
-              (dotimes (candidate 15)
-                (let* ((index (1+ candidate))
-                       (candidate-qx (aref sum-xq index))
-                       (candidate-q2 (aref sum-q2 index))
-                       (lhs (nl-llm-ggml--round-f32
-                             (* candidate-qx candidate-qx)))
-                       (rhs (nl-llm-ggml--round-f32 (* best candidate-q2))))
-                  (when (and (> candidate-q2 0.0) (> lhs rhs))
-                    (setq scale (nl-llm-ggml--round-f32
-                                 (/ candidate-qx candidate-q2))
-                          best (nl-llm-ggml--round-f32 (* scale candidate-qx))))))
-              (let ((inverse (if (= scale 0.0) 0.0
-                               (nl-llm-ggml--round-f32 (/ 1.0 scale)))))
-                (dotimes (j 32)
-                  (let* ((scaled (nl-llm-ggml--round-f32
-                                  (* inverse (aref floats (+ src j)))))
-                         (index 15))
-                    (dotimes (k 15)
-                      (when (< scaled (aref mid k)) (setq index (1- index))))
-                    (aset quantized j index)))))))
+          (let* ((scaled (nl-llm-ggml--round-f32
+                          (* inverse (aref floats (+ src j)))))
+                 (index 15))
+            (dotimes (k 15)
+              (when (< scaled (aref mid k)) (setq index (1- index))))
+            (aset quantized j index)))
         (let ((half (nl-llm-ggml--f32-bits-to-half
                      (nl-llm-ggml--float-to-f32-bits scale))))
           (aset result dst (logand half 255))
           (aset result (1+ dst) (ash half -8)))
         (dotimes (j 16)
           (aset result (+ dst 2 j)
-                (logior (aref quantized j) (ash (aref quantized (+ j 16)) 4)))))))
+                (logior (aref quantized j) (ash (aref quantized (+ j 16)) 4))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--encode-q8-k-reference (floats)
