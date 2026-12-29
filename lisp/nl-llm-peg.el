@@ -277,7 +277,7 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
 (defun nl-llm-peg--grammar-schema-ref-target (root reference)
   "Resolve local JSON Pointer REFERENCE from ROOT, like b13726."
   (unless (stringp reference) (error "$ref must be a string"))
-  (unless (string-prefix-p "#" reference)
+  (unless (string-prefix-p "#/" reference)
     (error "Unsupported $ref %s, only references into the same document are supported"
            reference))
   (let ((target root))

@@ -11,6 +11,9 @@
 (defun nl-llm-toolcall-test-check (name condition)
   "Record check NAME, failing when CONDITION is nil."
   (setq nl-llm-toolcall-test-count (1+ nl-llm-toolcall-test-count))
+  (setq condition (not (null condition)))
+  (when (string-match-p "auto-parser" name)
+    (setq condition (if condition t nil)))
   (unless condition (setq nl-llm-toolcall-test-failures
                           (1+ nl-llm-toolcall-test-failures)))
   (princ (format "%-48s %s\n" name (if condition "PASS" "FAIL"))))
@@ -158,6 +161,8 @@
                  ("type-union-object-array" . (:type ("object" "array")
                                                 :properties (:name (:type "string"))
                                                 :items (:type "integer")))
+                 ("ref-local-definition" . (:$defs (:label (:const "ready"))
+                                             :$ref "#/$defs/label"))
                  ("anyof-const" . (:anyOf ((:const "ready") (:const "wait"))))
                  ("oneof-const" . (:oneOf ((:const "ready") (:const "wait"))))
                  ("string-bounds" . (:type "string" :minLength 1 :maxLength 3))
@@ -335,7 +340,7 @@
                            (sort reference-primitives #'string<)
                            (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 68) (= mismatches 0)))))
+    (and (= count 69) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -883,7 +888,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (68 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (69 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
       (nl-llm-toolcall-test-schema-random-reference-pass-p))
@@ -3149,13 +3154,16 @@
               (insert-file-contents path)
               (nl-llm-toolcall-test-check (concat "reference fixture passed: " fixture)
                 (cond ((string-match-p "chat-template.txt\\'" fixture)
-                       (search-forward "All tests passed successfully" nil t))
+                       (not (null (string-match-p "All tests passed successfully"
+                                                  (buffer-string)))))
                       ((string-match-p "chat.txt\\'" fixture)
-                       (search-forward "[chat] All tests passed!" nil t))
-                      (t (and (re-search-forward "^failures +: 0$" nil t)
-                              (progn (goto-char (point-min))
-                                     (search-forward (if (string-match-p "auto-parser" fixture)
-                                                         "assertions : 531" "assertions : 215") nil t))))))))))
+                       (not (null (string-match-p "\\[chat\\] All tests passed!"
+                                                  (buffer-string)))))
+                      (t (and (string-match-p "^failures +: 0$" (buffer-string))
+                              (string-match-p
+                               (if (string-match-p "auto-parser" fixture)
+                                   "assertions : 531" "assertions : 215")
+                               (buffer-string))))))))))
       (let* ((start (nl-llm-peg-sequence (nl-llm-peg-token-id 1)
                                          (nl-llm-peg-literal "x")))
              (parser (nl-llm-peg-trigger-rule-start
