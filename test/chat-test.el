@@ -42,7 +42,7 @@
   (dolist (case '("name" "missing" "path" "index" "upper" "length"
                   "if" "for" "range" "defined" "tests" "parity" "divisibleby" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "join" "tojson-ascii"
-                  "tojson-sort" "tojson-indent" "replace" "capitalize"
+                  "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "replace" "capitalize"
                   "title" "abs" "int" "float" "safe" "min" "max"
                   "reverse" "first" "last"
                   "first-empty" "last-empty"))
@@ -83,6 +83,10 @@
                        ((equal case "tojson-indent")
                         '(("data" . (("z" . [1 (("b" . "x"))])
                                      ("a" . [])))))
+                       ((equal case "tojson-separators")
+                        '(("data" . (("a" . 1) ("b" . 2)))))
+                       ((equal case "tojson-positional")
+                        '(("data" . (("z" . "✓") ("a" . 1)))))
                        ((equal case "replace") '(("value" . "red blue red")))
                        ((equal case "capitalize") '(("value" . "hELLO WORLD")))
                        ((equal case "title")
