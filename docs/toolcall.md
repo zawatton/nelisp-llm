@@ -238,8 +238,11 @@ token-ID set. Full
 scanning lazy generation still needs duplicate starts mapped to different rest
 rules. Multiple token-bearing rules, token sequences, and token-plus-literal
 suffixes are checked against b13726 fixtures.
-Gemma continuation cases in `test-chat.cpp` (`continue_final_message` for a
-prefilled content or reasoning message) need the prior assistant prompt and
-parser state. `nl-llm-toolcall-parse` accepts only the parser, output text and
-partial flag, so those two cases cannot be represented without a prefix/state
-input hook.
+The `continue_final_message` cases in `test-chat.cpp` for Gemma 4, Functionary
+v3.2, Olala, LLM-jp Harmony, and MiniMax M3 need a prior assistant content or
+reasoning message. The reference parser returns the prefilled text together
+with the newly generated suffix. `nl-llm-toolcall-parse` receives only the
+parser, output text, and partial flag; the parser constructor receives the
+template and tool options, but no prior assistant message. These named
+continuation cases therefore need a prefix/state input hook before their
+expected full-message results can be compared.
