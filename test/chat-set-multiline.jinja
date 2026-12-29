@@ -1,0 +1,4 @@
+{% set table = {
+  "zero": 0,
+  "one": 1
+} %}{{ table|tojson(sort_keys=true) }}

@@ -632,7 +632,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (setq index (1+ (nth 1 body-result)))) )
            ((equal tag "set")
             (if (string-match
-                 "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
+                 "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(\\(?:.\\|\n\\)+\\)\\'"
                  (cdr token))
                 (let ((target (match-string 1 (cdr token)))
                       (source (match-string 2 (cdr token))))
