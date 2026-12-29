@@ -16,7 +16,9 @@ llama.cpp server compatibility.
 ## Implemented here
 
 `nl-llm-http.el` parses HTTP/1.1 request lines and headers, content-length
-bodies, and chunked bodies, with 32 KiB header and 16 MiB body limits. The
+bodies, and chunked bodies, with 32 KiB header and 16 MiB body limits. Client connections have a
+configurable inactivity timeout (`nl-llm-server-connection-timeout`, 3600 seconds
+by default), including while a request is incomplete. The
 server uses `make-network-process`, reuses accepted connections, provides a
 path prefix, bearer key check, reflected-origin CORS preflight, optional static
 files, and a
@@ -101,7 +103,7 @@ hand-picked tokenizer option cases, and 1,000 seeded tokenizer cases above.
 ## Hooks wanted
 
 - Add async request scheduling, bounded slots, client disconnect cancellation,
-  and per-connection/request timers.
+  and per-request generation timers.
 - Match non-empty completion response settings and run llama.cpp b13726
   generation option cases; the current completion fixture covers only `n_predict: 0`.
 - Match every remaining request/response/error field and run its

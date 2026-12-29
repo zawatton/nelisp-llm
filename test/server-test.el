@@ -85,6 +85,24 @@
     (should (= (car route) 200))
     (should (equal (plist-get (aref (plist-get (cadr route) :choices) 0) :finish_reason) "stop"))))
 
+(ert-deftest nl-llm-server-idle-connection-timeout ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-connection-timeout 0.05)
+         (server (nl-llm-server-start 0))
+         (client (make-network-process :name "nl-llm-timeout-test-client"
+                                       :host "127.0.0.1"
+                                       :service (process-contact server :service)
+                                       :coding 'binary :noquery t)))
+    (unwind-protect
+        (progn
+          (process-send-string client "GET /health HTTP/1.1\r\nHost: local\r\n")
+          (let ((deadline (+ (float-time) 1)))
+            (while (and (< (float-time) deadline) (process-live-p client))
+              (accept-process-output client 0.02)))
+          (should-not (process-live-p client)))
+      (when (process-live-p client) (delete-process client))
+      (nl-llm-server-stop))))
+
 (ert-deftest nl-llm-server-local-socket ()
   (let* ((socket-path (make-temp-name
                        (expand-file-name "nl-llm-test-" temporary-file-directory)))

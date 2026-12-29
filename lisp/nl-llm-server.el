@@ -16,6 +16,8 @@
 (defvar nl-llm-server-api-key nil "Optional bearer API key.")
 (defvar nl-llm-server-cors "*" "CORS allow-origin value, or nil.")
 (defvar nl-llm-server-socket-path nil "Local socket path used by the listener, or nil.")
+(defvar nl-llm-server-connection-timeout 3600
+  "Seconds before an idle or incomplete client connection is closed.")
 (defvar nl-llm-server-static-directory nil "Optional directory for static GET files.")
 (defvar nl-llm-server-start-time (float-time))
 (defvar nl-llm-server-requests 0)
@@ -300,8 +302,26 @@
           (delete-process process))))
     (process-put process 'nl-llm-buffer buffer)))
 
+(defun nl-llm-server--timeout (process)
+  "Close idle PROCESS after its configured timeout."
+  (when (process-live-p process) (delete-process process)))
+
+(defun nl-llm-server--sentinel (process _event)
+  "Cancel PROCESS timers after its connection closes."
+  (let ((timer (process-get process 'nl-llm-timeout-timer)))
+    (when (timerp timer) (cancel-timer timer)))
+  (process-put process 'nl-llm-timeout-timer nil))
+
 (defun nl-llm-server--filter (process data)
   "Append DATA and serve complete requests on PROCESS."
+  (when (and (numberp nl-llm-server-connection-timeout)
+             (> nl-llm-server-connection-timeout 0))
+    (let ((timer (process-get process 'nl-llm-timeout-timer)))
+      (when (timerp timer) (cancel-timer timer)))
+    (process-put process 'nl-llm-timeout-timer
+                 (run-at-time nl-llm-server-connection-timeout nil
+                              #'nl-llm-server--timeout process))
+    (set-process-sentinel process #'nl-llm-server--sentinel))
   (process-put process 'nl-llm-buffer (concat (or (process-get process 'nl-llm-buffer) "") data))
   (nl-llm-server--serve process))
 
