@@ -47,6 +47,8 @@ The `callable` and `test` tests, including b13726's exact `filter` and `escaped`
 not-implemented diagnostics and the typed error for a non-string test name,
 have reference fixtures. Integer and string test type errors and
 `divisibleby` zero and type errors also match reference fixtures.
+The b13726 `sequence` test treats objects and undefined values as sequences;
+the reference fixture covers those type edges.
 Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.
