@@ -232,6 +232,20 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-no-rope.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+for family, no_rope in (("llama-no-rope-index", [1]),
+                       ("llama-no-rope-mask", [0, 1, 0])):
+    case = ROOT / family
+    case.mkdir(exist_ok=True)
+    for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+        (case / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+    case_config = json.loads((ROOT / "llama" / "config.json").read_text())
+    case_config.update({"num_hidden_layers": 3, "no_rope_layers": no_rope})
+    (case / "config.json").write_text(json.dumps(case_config))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                    str(case), "--vocab-only", "--model-name", "Test",
+                    "--outfile", str(ROOT / (family + ".reference.gguf"))], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 llama_bidirectional = ROOT / "llama-bidirectional"
 llama_bidirectional.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
@@ -279,4 +293,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated twenty-two reference metadata cases and one BPE reference verdict")
+print("generated twenty-four reference metadata cases and one BPE reference verdict")
