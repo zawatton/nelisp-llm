@@ -57,6 +57,13 @@
            (tensors (make-hash-table :test 'equal))
            (metadata (gethash "__metadata__" header))
            (ranges nil))
+      (unless (or (null metadata) (eq metadata :null) (hash-table-p metadata))
+        (error "nl-llm-gguf: safetensors metadata is not an object"))
+      (when (hash-table-p metadata)
+        (maphash (lambda (key value)
+                   (unless (and (stringp key) (stringp value))
+                     (error "nl-llm-gguf: safetensors metadata values must be strings")))
+                 metadata))
       (maphash
        (lambda (name entry)
          (unless (equal name "__metadata__")

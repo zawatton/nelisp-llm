@@ -29,6 +29,23 @@ def add(name, dtype, shape, start, end, payload):
     results.append({"name": name, "accepted": accepted})
 
 
+def add_metadata(name, metadata):
+    """Test safetensors metadata shape with the reference parser."""
+    path = root / f"{name}.safetensors"
+    header = json.dumps({"__metadata__": metadata,
+                         "x": {"dtype": "U8", "shape": [1],
+                               "data_offsets": [0, 1]}},
+                        separators=(",", ":")).encode("utf-8")
+    path.write_bytes(struct.pack("<Q", len(header)) + header + b"0")
+    try:
+        with safe_open(path, framework="np") as model:
+            list(model.keys())
+        accepted = True
+    except Exception:
+        accepted = False
+    results.append({"name": name, "accepted": accepted})
+
+
 for group, width in ((("BOOL", "U8", "I8", "F8_E5M2", "F8_E4M3", "F8_E8M0",
                        "F8_E4M3FNUZ", "F8_E5M2FNUZ"), 1),
                      (("I16", "U16", "F16", "BF16"), 2),
@@ -75,5 +92,9 @@ try:
 except Exception:
     accepted = False
 results.append({"name": "overlap", "accepted": accepted})
+for name, metadata in (("metadata-valid", {"format": "pt"}),
+                       ("metadata-null", None), ("metadata-array", ["pt"]),
+                       ("metadata-string", "pt"), ("metadata-number", {"format": 1})):
+    add_metadata(name, metadata)
 (root / "reference.json").write_text(json.dumps({"cases": results}, indent=2))
 print(f"generated {len(results)} safetensors cases from safetensors.safe_open")
