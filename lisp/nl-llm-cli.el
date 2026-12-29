@@ -1503,8 +1503,7 @@ name."
              (let* ((field (nl-llm-cli--bench-field-name key))
                     (width (nl-llm-cli--bench-md-width field))
                     (value (nl-llm-cli--bench-md-value row field key)))
-               (concat " " (nl-llm-cli--bench-md-pad
-                            value (if (equal field "t/s") (1+ width) width)) " |")))
+               (concat " " (nl-llm-cli--bench-md-pad value width) " |")))
            keys "")
           "\n"))
 

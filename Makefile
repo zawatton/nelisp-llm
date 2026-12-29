@@ -46,6 +46,7 @@ test-cli:
 	python3 test/random-cli-batched-bench.py --runner $(EMACS)
 	python3 test/random-cli-bench-instances.py --runner $(EMACS)
 	python3 test/random-cli-bench-format.py --runner $(EMACS)
+	python3 test/random-cli-bench-md-row.py --runner $(EMACS)
 	python3 test/cli-edge-cases.py
 
 test-cli-nelisp:
@@ -59,6 +60,7 @@ test-cli-nelisp:
 	python3 test/random-cli-batched-bench.py --runner $(NELISP)
 	python3 test/random-cli-bench-instances.py --runner $(NELISP)
 	python3 test/random-cli-bench-format.py --runner $(NELISP)
+	python3 test/random-cli-bench-md-row.py --runner $(NELISP)
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the
 # .el is newer and only warns about it.  A test run after an edit but before a

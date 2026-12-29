@@ -266,9 +266,12 @@ took about 35 seconds on Emacs; the NeLisp target took about 35 seconds.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,
-llama-perplexity's model-backed integration, and a source-derived full-row
-Markdown fixture across all header selections. CSV, JSON, JSONL, and SQL now
-have full 42-field randomized reference comparisons. The batched-bench
+and llama-perplexity's model-backed integration. CSV, JSON, JSONL, and SQL now
+have full 42-field randomized reference comparisons. Markdown header selection
+is compared against `llama-bench` over eight seeds, and a source-derived C++
+oracle now checks complete Markdown headers, separators, and randomized rows
+across all header selections (96 rows on each runtime, zero mismatches). This
+found and fixed the `t/s` column's UTF-8 padding discrepancy. The batched-bench
 workload planner and markdown/JSONL row formulas are ported, including prompt
 sharing, unified KV capacity, context filtering, and b13726 float32 arithmetic.
 Current benchmark generation calls :generate serially; the specified backend
