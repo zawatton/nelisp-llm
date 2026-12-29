@@ -841,6 +841,30 @@
                   (split-string text "\n" t)) #'string<))))
         (nl-llm-toolcall-test-check "PEG token-sequence scanner matches b13726 GBNF"
           (equal (funcall rule-lines expected) (funcall rule-lines actual))))
+      (let* ((first-start (nl-llm-peg-sequence (nl-llm-peg-token-id 1)
+                                               (nl-llm-peg-token-id 2)
+                                               (nl-llm-peg-token-id 3)))
+             (second-start (nl-llm-peg-sequence (nl-llm-peg-token-id 2)
+                                                (nl-llm-peg-token-id 5)))
+             (first-rule (nl-llm-peg-trigger-rule-start
+                          "first" first-start (nl-llm-peg-token-id 4)))
+             (second-rule (nl-llm-peg-trigger-rule-start
+                           "second" second-start (nl-llm-peg-token-id 3)))
+             (parser (nl-llm-peg-choice first-rule second-rule))
+             (path (expand-file-name "llama-b13726-token-failure-trigger.gbnf" fixture-dir))
+             (expected (with-temp-buffer
+                         (insert-file-contents path)
+                         (buffer-string)))
+             (actual (nl-llm-peg-grammar parser t))
+             (rule-lines
+              (lambda (text)
+                (sort
+                 (cl-remove-if-not
+                  (lambda (line)
+                    (string-match-p "\\`\\(?:root\\|first-rest\\|second-rest\\|trigger\\|trigger-[0-9]+\\) ::=" line))
+                  (split-string text "\n" t)) #'string<))))
+        (nl-llm-toolcall-test-check "PEG token failure links match b13726 GBNF"
+          (equal (funcall rule-lines expected) (funcall rule-lines actual))))
       (let ((path (expand-file-name "llama-b13726-peg-random.tsv" fixture-dir))
             (count 0) (mismatches 0) seed (examples nil))
         (when (file-readable-p path)

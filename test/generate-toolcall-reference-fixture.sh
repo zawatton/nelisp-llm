@@ -24,7 +24,8 @@ token_only_trigger=$(mktemp)
 token_long_trigger=$(mktemp)
 multi_token_trigger=$(mktemp)
 token_sequence_trigger=$(mktemp)
-trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$token_trigger" "$token_only_trigger" "$token_long_trigger" "$multi_token_trigger" "$token_sequence_trigger" "$random.json"' EXIT
+token_failure_trigger=$(mktemp)
+trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$token_trigger" "$token_only_trigger" "$token_long_trigger" "$multi_token_trigger" "$token_sequence_trigger" "$token_failure_trigger" "$random.json"' EXIT
 "$ref" >"$out"
 grep -q '^failures *: 0$' "$out"
 # The reference test prints wall-clock benchmark numbers; normalize only those
@@ -151,6 +152,16 @@ c++ -std=c++17 -O2 \
   /tmp/llama-ref/build/common/libllama-common-base.a \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$token_sequence_trigger"
 "$token_sequence_trigger" >"$token_sequence_trigger.gbnf"
+c++ -std=c++17 -O2 \
+  -I/tmp/llama-ref/src/common \
+  -I/tmp/llama-ref/src/vendor/nlohmann/.. \
+  -I/tmp/llama-ref/src/src/../include \
+  -I/tmp/llama-ref/src/ggml/src/../include \
+  test/reference-token-failure-trigger.cpp \
+  -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
+  /tmp/llama-ref/build/common/libllama-common-base.a \
+  -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$token_failure_trigger"
+"$token_failure_trigger" >"$token_failure_trigger.gbnf"
 mkdir -p test/fixtures
 cp "$out" test/fixtures/llama-b13726-chat-peg.txt
 cp "$auto" test/fixtures/llama-b13726-chat-auto-parser.txt
@@ -167,5 +178,6 @@ cp "$token_only_trigger.gbnf" test/fixtures/llama-b13726-token-only-trigger.gbnf
 cp "$token_long_trigger.gbnf" test/fixtures/llama-b13726-token-long-trigger.gbnf
 cp "$multi_token_trigger.gbnf" test/fixtures/llama-b13726-multi-token-trigger.gbnf
 cp "$token_sequence_trigger.gbnf" test/fixtures/llama-b13726-token-sequence-trigger.gbnf
+cp "$token_failure_trigger.gbnf" test/fixtures/llama-b13726-token-failure-trigger.gbnf
 head -1 "$random"
 wc -c test/fixtures/llama-b13726-chat-*.txt
