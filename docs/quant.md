@@ -57,6 +57,12 @@ that adapter.
   test extracts those exact C++ functions from the pinned source, links them
   against `libggml-base`, and compares all 37 GGML types at 16 first-dimension
   widths (592 cases) on Emacs and NeLisp.
+- User pin precedence is ported in `nl-llm-quantize-resolve-tensor-type`:
+  target sizing and non-quantizable tensors retain source type; token and
+  output pins beat named overrides; the `per_layer_token_embd.weight`
+  exception allows an explicit override; manual overrides beat the mix
+  callback; pure mode skips the callback; shape fallback runs last. Ten Lisp
+  cases pass on both runtimes alongside b13726 `type_flags` (20 assertions).
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -494,10 +500,11 @@ imatrix file handling, and llama-quantize execution are still open.
 | b13726 type names, all 144 target-exclude ordinals, list order/dedup/error cases, first regex override, and 40 ftype names/IDs, NeLisp | pass |
 | b13726 `test-quantize-target` baseline | pass, 32 test groups / 228 assertions |
 | Tensor assignment and file parsing against reference executable | not yet compared |
-| Quantization mix and tensor selection | not implemented |
+| Model-dependent automatic quantization mixes and full tensor category selection | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 12 no-weight quantizers with imatrix supplied, 72 varied cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
+| Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
 | Imatrix merge/statistics | not implemented |
 | Option parser timing | not measured |
 

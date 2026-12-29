@@ -147,6 +147,44 @@ Signal an error for types wider than 32 elements without a defined fallback."
             fallback
           'f16)))))
 
+(defconst nl-llm-quantize--quantized-types
+  '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
+    iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
+    mxfp4 nvfp4 ptq1_0)
+  "b13726 `ggml_is_quantized' types from ggml type traits.")
+
+(defun nl-llm-quantize-resolve-tensor-type
+    (tensor-name category source-type default-type overrides options &optional mix-function)
+  "Resolve b13726 user pins and pure-mode precedence for one tensor.
+CATEGORY is `token_embd', `output', or another category symbol. OVERRIDES
+is an ordered tensor type regex list. OPTIONS is a plist supporting
+:target-active, :allows-quantization, :pure, :token-embedding-type,
+:output-tensor-type, and :columns. MIX-FUNCTION receives default type,
+tensor name, and category when automatic mix adjustment is enabled."
+  (let* ((allows (if (plist-member options :allows-quantization)
+                     (plist-get options :allows-quantization) t))
+         (token-type (plist-get options :token-embedding-type))
+         (output-type (plist-get options :output-tensor-type))
+         (manual (nl-llm-quantize-tensor-type-override tensor-name overrides))
+         (named-layer (and (eq category 'token_embd)
+                           (string= tensor-name "per_layer_token_embd.weight")
+                           manual)))
+    (cond
+     ((or (plist-get options :target-active) (not allows)) source-type)
+     ((and (eq category 'token_embd) token-type (not named-layer)) token-type)
+     ((and (eq category 'output) output-type) output-type)
+     (t
+      (let* ((quantized (memq default-type nl-llm-quantize--quantized-types))
+             (chosen (cond
+                      ((and quantized manual) manual)
+                      ((and quantized (not (plist-get options :pure)) mix-function)
+                       (funcall mix-function default-type tensor-name category))
+                      (t default-type)))
+             (columns (plist-get options :columns)))
+        (if (and quantized columns)
+            (nl-llm-quantize-compatible-type-for chosen columns)
+          chosen))))))
+
 (provide 'nl-llm-quantize-options)
 
 ;;; quantize.el ends here
