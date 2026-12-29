@@ -217,3 +217,5 @@ None identified yet.
 | `unsloth-Apriel-1.5.jinja` | Unsupported Jinja expression: - bos_token |
 | `unsloth-mistral-Devstral-Small-2507.jinja` | Unsupported Jinja expression: - bos_token |
 | `upstage-Solar-Open-100B.jinja` | Unsupported Jinja expression: - "\n\n" |
+
+The `max` filter now has reference-generated `attribute` and `case_sensitive` fixtures, complementing the corresponding `min` option cases. Both Emacs and NeLisp suites pass these cases.

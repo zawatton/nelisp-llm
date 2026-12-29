@@ -43,7 +43,7 @@
                   "if" "for" "range" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "default-bool" "trim-chars" "join" "join-attribute" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
-                  "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "min" "max" "min-attribute" "min-case"
+                  "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
                   "reverse" "first" "last"
                   "first-empty" "last-empty"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
@@ -111,6 +111,10 @@
                         '(("rows" . [(("rank" . 5) ("name" . "five"))
                                      (("rank" . 2) ("name" . "two"))])))
                        ((equal case "min-case") '(("values" . ["a" "B"])))
+                       ((equal case "max-attribute")
+                        '(("rows" . [(("rank" . 5) ("name" . "five"))
+                                     (("rank" . 2) ("name" . "two"))])))
+                       ((equal case "max-case") '(("values" . ["a" "B"])))
                        ((equal case "reverse")
                         '(("items" . ["a" "b" "c"])))
                        ((or (equal case "first") (equal case "last"))
