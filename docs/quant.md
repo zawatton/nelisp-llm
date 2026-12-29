@@ -133,6 +133,9 @@ that adapter.
 - IQ3_S/IQ3_M attention-v, attention-output, and fused-QKV rules are ported
   with GQA, 70B, Falcon, and expert overrides; 2,948 source-rule cases pass
   on both runtimes.
+- IQ4_NL/IQ4_XS attention-v, FFN-down imatrix, and attention-output rules are
+  ported with GQA, Falcon, and expert conditions; 5,556 source-rule cases
+  pass on both runtimes.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -651,6 +654,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | IQ3_XS category adjustments and expert cases | exact results for 5,055 cases on Emacs and NeLisp |
 | IQ3_XXS category adjustments and imatrix cases | exact results for 3,988 cases on Emacs and NeLisp |
 | IQ3_S/IQ3_M category and model adjustments | exact results for 2,948 cases on Emacs and NeLisp |
+| IQ4_NL/IQ4_XS category adjustments and model conditions | exact results for 5,556 cases on Emacs and NeLisp |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |
 | Option parser timing | not measured |
