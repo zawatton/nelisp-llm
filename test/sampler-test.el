@@ -30,6 +30,18 @@
 
 (let ((s (nl-llm-sampler-make '(:samplers "greedy"))))
   (sampler-test-check "greedy ties choose lowest id" (= (nl-llm-sampler-sample s [2.0 2.0 1.0]) 0)))
+(let ((seen nil)
+      (sampler (nl-llm-sampler-make
+                '(:samplers "temp; greedy" :temperature 0.0
+                  :grammar-mask (lambda (id) (memq id '(1 2))))))
+      (prob-sampler (nl-llm-sampler-make
+                     '(:samplers "temp; dist" :temperature 1.0 :seed 3
+                       :grammar-mask (lambda (id) (memq id '(1 2)))))))
+  (sampler-test-check "grammar mask removes disallowed greedy winner"
+                      (= (nl-llm-sampler-sample sampler [9.0 1.0 2.0]) 2))
+  (setq seen (nl-llm-sampler-probs prob-sampler [9.0 1.0 2.0] 9))
+  (sampler-test-check "grammar mask limits reported candidates"
+                      (equal (mapcar #'cdr seen) '(2 1))))
 (sampler-test-check "b13726 compact sampling sequence aliases"
                     (equal (nl-llm-sampler--parse-seq "dkypsmtxiae" t)
                            '("dry" "top-k" "typical" "top-p" "top-n-sigma"

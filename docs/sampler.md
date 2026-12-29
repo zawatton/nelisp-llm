@@ -4,6 +4,8 @@
 Parameters are a plist using llama.cpp names as keywords. `:samplers` accepts
 name lists and delimited names; `:sampling-seq` accepts compact aliases.
 `:grammar-mask` is a predicate of candidate token ids.
+The grammar hook has direct tests proving it removes a higher-logit disallowed
+candidate from both greedy selection and `nl-llm-sampler-probs`.
 
 Implemented: greedy and distribution sampling, top-k, top-p, min-p, typical,
 temperature and dynamic temperature, top-n-sigma, XTC, adaptive-p, Mirostat 1
