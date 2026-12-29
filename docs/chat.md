@@ -81,77 +81,112 @@ tests and direct chat-template options. The generator writes each expected
 result with `test-chat-template --no-common`; the test compares the complete
 output string byte for byte.
 
-| Case | Result |
-| --- | --- |
-| Empty source | PASS |
-| Plain literal | PASS |
-| Leading spaces | PASS |
-| Literal newline | PASS |
-| Literal tab | PASS |
-| UTF-8 literal | PASS |
-| String variable | PASS |
-| Positive integer | PASS |
-| Zero integer | PASS |
-| Negative literal | PASS |
-| True literal | PASS |
-| False literal | PASS |
-| Missing variable | PASS |
-| Dotted member | PASS |
-| Missing dotted member | PASS |
-| Index zero | PASS |
-| Index one | PASS |
-| Index out of range | PASS |
-| Quoted key | PASS |
-| Nested index member | PASS |
-| Addition | PASS |
-| Multiplication precedence | PASS |
-| Parenthesized arithmetic | PASS |
-| Subtraction | PASS |
-| Negative operand | PASS |
-| Multiplication | PASS |
-| Division | PASS |
-| Floor division | PASS |
-| Modulo | PASS |
-| String concatenation | PASS |
-| Equal true | PASS |
-| Equal false | PASS |
-| Not equal | PASS |
-| Greater than | PASS |
-| Less than | PASS |
-| Greater or equal | PASS |
-| Less or equal | PASS |
-| String membership true | PASS |
-| String membership false | PASS |
-| Sequence membership | PASS |
-| And true | PASS |
-| And false | PASS |
-| Or fallback | PASS |
-| Not false | PASS |
-| Upper filter | PASS |
-| Lower filter | PASS |
-| Trim filter | PASS |
-| Strip alias | PASS |
-| String length | PASS |
-| Array length | PASS |
-| Count alias | PASS |
-| Tojson mapping | PASS |
-| Tojson sequence | PASS |
-| String filter | PASS |
-| If true | PASS |
-| If false else | PASS |
-| Nested if | PASS |
-| Sequence loop | PASS |
-| Empty loop | PASS |
-| String loop | PASS |
-| Truthy string | PASS |
-| Falsey zero | PASS |
+| Fixture | Hand case | Reference comparison |
+| --- | --- | --- |
+| `chat-hand-01` | empty source | Byte-identical |
+| `chat-hand-02` | plain literal | Byte-identical |
+| `chat-hand-03` | leading spaces | Byte-identical |
+| `chat-hand-04` | literal newline | Byte-identical |
+| `chat-hand-05` | literal tab | Byte-identical |
+| `chat-hand-06` | UTF-8 literal | Byte-identical |
+| `chat-hand-07` | string variable | Byte-identical |
+| `chat-hand-08` | positive integer | Byte-identical |
+| `chat-hand-09` | zero integer | Byte-identical |
+| `chat-hand-10` | negative literal | Byte-identical |
+| `chat-hand-11` | true literal | Byte-identical |
+| `chat-hand-12` | false literal | Byte-identical |
+| `chat-hand-13` | missing variable | Byte-identical |
+| `chat-hand-14` | dotted member | Byte-identical |
+| `chat-hand-15` | missing dotted member | Byte-identical |
+| `chat-hand-16` | index zero | Byte-identical |
+| `chat-hand-17` | index one | Byte-identical |
+| `chat-hand-18` | index out of range | Byte-identical |
+| `chat-hand-19` | quoted key | Byte-identical |
+| `chat-hand-20` | nested index member | Byte-identical |
+| `chat-hand-21` | addition | Byte-identical |
+| `chat-hand-22` | multiplication precedence | Byte-identical |
+| `chat-hand-23` | parenthesized arithmetic | Byte-identical |
+| `chat-hand-24` | subtraction | Byte-identical |
+| `chat-hand-25` | negative operand | Byte-identical |
+| `chat-hand-26` | multiplication | Byte-identical |
+| `chat-hand-27` | division | Byte-identical |
+| `chat-hand-28` | floor division | Byte-identical |
+| `chat-hand-29` | modulo | Byte-identical |
+| `chat-hand-30` | float modulo | Byte-identical |
+| `chat-hand-31` | division infinities and nan | Byte-identical |
+| `chat-hand-32` | float floor division infinities and nan | Byte-identical |
+| `chat-hand-33` | large integer multiplication | Byte-identical |
+| `chat-hand-34` | large integer subtraction | Byte-identical |
+| `chat-hand-35` | string concatenation | Byte-identical |
+| `chat-hand-36` | equal true | Byte-identical |
+| `chat-hand-37` | equal false | Byte-identical |
+| `chat-hand-38` | not equal | Byte-identical |
+| `chat-hand-39` | greater than | Byte-identical |
+| `chat-hand-40` | less than | Byte-identical |
+| `chat-hand-41` | greater or equal | Byte-identical |
+| `chat-hand-42` | less or equal | Byte-identical |
+| `chat-hand-43` | string comparisons | Byte-identical |
+| `chat-hand-44` | string repetition | Byte-identical |
+| `chat-hand-45` | chained comparison | Byte-identical |
+| `chat-hand-46` | chained comparison short circuit | Byte-identical |
+| `chat-hand-47` | string membership true | Byte-identical |
+| `chat-hand-48` | string membership false | Byte-identical |
+| `chat-hand-49` | sequence membership | Byte-identical |
+| `chat-hand-50` | object key membership | Byte-identical |
+| `chat-hand-51` | numeric boolean array equality | Byte-identical |
+| `chat-hand-52` | numeric boolean object equality | Byte-identical |
+| `chat-hand-53` | string and array are distinct | Byte-identical |
+| `chat-hand-54` | sameas boolean | Byte-identical |
+| `chat-hand-55` | sameas integer | Byte-identical |
+| `chat-hand-56` | sameas outside small integer cache | Byte-identical |
+| `chat-hand-57` | sameas object | Byte-identical |
+| `chat-hand-58` | sameas undefined | Byte-identical |
+| `chat-hand-59` | is ne on none | Byte-identical |
+| `chat-hand-60` | is ne on undefined | Byte-identical |
+| `chat-hand-61` | is eq on array | Byte-identical |
+| `chat-hand-62` | is ne on object | Byte-identical |
+| `chat-hand-63` | is ne on boolean | Byte-identical |
+| `chat-hand-64` | is lt and gt | Byte-identical |
+| `chat-hand-65` | undefined membership | Byte-identical |
+| `chat-hand-66` | and true | Byte-identical |
+| `chat-hand-67` | and false | Byte-identical |
+| `chat-hand-68` | or fallback | Byte-identical |
+| `chat-hand-69` | not false | Byte-identical |
+| `chat-hand-70` | upper filter | Byte-identical |
+| `chat-hand-71` | lower filter | Byte-identical |
+| `chat-hand-72` | trim filter | Byte-identical |
+| `chat-hand-73` | strip alias | Byte-identical |
+| `chat-hand-74` | string length | Byte-identical |
+| `chat-hand-75` | array length | Byte-identical |
+| `chat-hand-76` | count alias | Byte-identical |
+| `chat-hand-77` | tojson mapping | Byte-identical |
+| `chat-hand-78` | tojson sequence | Byte-identical |
+| `chat-hand-79` | tojson keyword positional ordering | Byte-identical |
+| `chat-hand-80` | tojson floats | Byte-identical |
+| `chat-hand-81` | tojson float exponent formatting | Byte-identical |
+| `chat-hand-82` | string filter | Byte-identical |
+| `chat-hand-83` | if true | Byte-identical |
+| `chat-hand-84` | if false else | Byte-identical |
+| `chat-hand-85` | nested if | Byte-identical |
+| `chat-hand-86` | sequence loop | Byte-identical |
+| `chat-hand-87` | empty loop | Byte-identical |
+| `chat-hand-88` | string loop | Byte-identical |
+| `chat-hand-89` | truthy string | Byte-identical |
+| `chat-hand-90` | falsey zero | Byte-identical |
+| `chat-hand-91` | array string coercion representation | Byte-identical |
+| `chat-hand-92` | mapping string coercion representation | Byte-identical |
+| `chat-hand-93` | mapping key iteration | Byte-identical |
+| `chat-hand-94` | parenthesized conditional expression | Byte-identical |
+| `chat-hand-95` | default keyword positional ordering | Byte-identical |
+| `chat-hand-96` | string methods used as filters | Byte-identical |
 
 The seeded arithmetic check uses seed `20260608` and compares 1,000 random
 integer additions against b13726. A second differential corpus covers 384 inputs
-across 16 printed seeds and nine shapes: numeric scalars, Unicode and whitespace
-text (including split, casing, format, and prefix/suffix methods), sequences,
-mappings (including object member access and `dictsort`), records, stepped
-slices, macros, caller closures, and undefined values. Its expected output is
+across 16 printed seeds and thirteen shapes: numeric scalars, Unicode and whitespace
+text and string-filter arguments (including split, casing, replace counts,
+format, and prefix/suffix methods), sequences, mappings (including object
+member access and `dictsort`), records, stepped slices, macros, caller closures,
+mixed-type equality, float boundaries, int64 arithmetic, and undefined values. Its expected output is
 rendered by b13726 and compared byte for byte on Emacs and NeLisp.
 
 ## Render timing
