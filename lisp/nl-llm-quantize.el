@@ -472,11 +472,14 @@ Decodes implemented scalar and block GGML types to a float vector."
                        (nl-llm-ggml--type-name type)))
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
-    (unless (string= name "q8_0")
+    (unless (member name '("q8_0" "q8_1"))
       (error "Encoder not implemented for GGML type %s" name))
     (unless (= (% count 32) 0)
       (error "Q8_0 input length must be a multiple of 32"))
-    (let ((result (make-string (* (/ count 32) 34) 0)) (src 0) (dst 0))
+    (let* ((q8-1 (string= name "q8_1"))
+           (stride (if q8-1 36 34))
+           (result (make-string (* (/ count 32) stride) 0))
+           (src 0) (dst 0))
       (while (< src count)
         (let ((amax 0.0) (j 0))
           (while (< j 32)
@@ -492,6 +495,7 @@ Decodes implemented scalar and block GGML types to a float vector."
             (aset result dst (logand half 255))
             (aset result (1+ dst) (ash half -8))
             (setq j 0)
+            (let ((sum 0))
             (while (< j 32)
               (let* ((q (nl-llm-ggml--ieee-to-float
                          (nl-llm-ggml--float-to-f32-bits
@@ -499,9 +503,19 @@ Decodes implemented scalar and block GGML types to a float vector."
                      (rounded (if (< q 0) (- (floor (+ (- q) 0.5)))
                                 (floor (+ q 0.5))))
                      (byte (logand rounded 255)))
-                (aset result (+ dst 2 j) byte))
-              (setq j (1+ j))))
-          (setq src (+ src 32) dst (+ dst 34))))
+                (aset result (+ dst (if q8-1 4 2) j) byte)
+                (when q8-1
+                  (setq sum (+ sum (if (>= byte 128) (- byte 256) byte)))))
+              (setq j (1+ j)))
+            (when q8-1
+              (let* ((sum-f32 (nl-llm-ggml--ieee-to-float
+                               (nl-llm-ggml--float-to-f32-bits (* sum scale))
+                               8 23 127))
+                     (sum-half (nl-llm-ggml--f32-bits-to-half
+                                (nl-llm-ggml--float-to-f32-bits sum-f32))))
+                (aset result (+ dst 2) (logand sum-half 255))
+                (aset result (+ dst 3) (ash sum-half -8))))))
+          (setq src (+ src 32) dst (+ dst stride))))
       (encode-coding-string result 'binary))))
 
 (defun nl-llm-ggml--half-to-f32-bits (bits)

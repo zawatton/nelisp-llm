@@ -19,7 +19,7 @@ that adapter.
 - TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
 - IQ4_NL lookup-table decoding.
 - IQ4_XS super-block decoding.
-- Q8_0 encoding without an importance matrix.
+- Q8_0 and Q8_1 encoding without an importance matrix.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q6_K super-block decoding.
