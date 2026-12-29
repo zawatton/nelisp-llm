@@ -1827,9 +1827,9 @@ the e4m3fn encoding used by safetensors F8_E4M3."
       (nl-llm-gguf-safetensors-string file name))))
 
 (defun nl-llm-gguf-cli-lora-write (directory base-directory output output-type)
-  "Convert supported Llama or Mistral attention/MLP LoRA pairs to OUTPUT.
+  "Convert supported PEFT LoRA tensors in DIRECTORY to OUTPUT.
 OUTPUT-TYPE is one of `f32', `f16', `bf16', or `q8_0'. BASE-DIRECTORY
-supplies model config."
+supplies model config for Llama, Mistral, Qwen2/3, Gemma, and Phi families."
   (let* ((adapter (nl-llm-gguf-cli--hf-json (expand-file-name "adapter_config.json" directory)))
          (base (nl-llm-gguf-cli--hf-json (expand-file-name "config.json" base-directory)))
          (file (nl-llm-gguf-cli--lora-safetensors-open directory))
@@ -1994,19 +1994,19 @@ supplies model config."
     (nl-llm-gguf-write-new output records tensors 3 32)))
 
 (defun nl-llm-gguf-cli-lora-f32 (directory base-directory output)
-  "Convert one supported Llama attention/MLP F32 LoRA pair to OUTPUT."
+  "Convert one supported LoRA adapter to F32 OUTPUT."
   (nl-llm-gguf-cli-lora-write directory base-directory output 'f32))
 
 (defun nl-llm-gguf-cli-lora-f16 (directory base-directory output)
-  "Convert one supported Llama attention/MLP LoRA pair to F16 OUTPUT."
+  "Convert one supported LoRA adapter to F16 OUTPUT."
   (nl-llm-gguf-cli-lora-write directory base-directory output 'f16))
 
 (defun nl-llm-gguf-cli-lora-bf16 (directory base-directory output)
-  "Convert one supported Llama attention/MLP LoRA pair to BF16 OUTPUT."
+  "Convert one supported LoRA adapter to BF16 OUTPUT."
   (nl-llm-gguf-cli-lora-write directory base-directory output 'bf16))
 
 (defun nl-llm-gguf-cli-lora-q8-0 (directory base-directory output)
-  "Convert one supported Llama/Mistral LoRA pair with Q8_0 policy to OUTPUT."
+  "Convert one supported LoRA adapter with Q8_0 policy to OUTPUT."
   (nl-llm-gguf-cli-lora-write directory base-directory output 'q8_0))
 
 (defun nl-llm-gguf-cli-main (&optional arguments)
