@@ -1055,16 +1055,22 @@ Return the rule name."
           (error "Invalid pattern %s" pattern))
          (t (concat "\"\\\"\" (" (car body) ") \"\\\"\"")))))))
 
+(defun nl-llm-peg--grammar-schema-int32 (value)
+  "Convert integer VALUE with the b13726 `get<int>' width behavior."
+  (let ((unsigned (mod value 4294967296)))
+    (if (>= unsigned 2147483648) (- unsigned 4294967296) unsigned)))
+
 (defun nl-llm-peg--grammar-schema-count (schema key default &optional path)
   "Read non-negative integer schema count KEY, defaulting to DEFAULT."
   (if (not (plist-member schema key))
       default
     (let ((value (plist-get schema key)))
-      (unless (and (integerp value) (>= value 0))
+      (unless (and (integerp value)
+                   (>= (nl-llm-peg--grammar-schema-int32 value) 0))
         (error "JSON schema error at %s: %s must be a non-negative integer"
                (or path "#")
                (substring (symbol-name key) 1)))
-      value)))
+      (nl-llm-peg--grammar-schema-int32 value))))
 
 (defun nl-llm-peg--grammar-schema-array (child name schema root-schema &optional path)
   "Build an array schema rule NAME from CHILD and SCHEMA."
@@ -1385,8 +1391,14 @@ Return the rule name."
                    (and (null type)
                         (or (plist-member schema :items)
                             (plist-member schema :prefixItems)))))
-              (min-length (or (plist-get schema :minLength) 0))
-              (max-length (or (plist-get schema :maxLength) -1))
+              (min-length
+               (if (integerp (plist-get schema :minLength))
+                   (nl-llm-peg--grammar-schema-int32
+                    (plist-get schema :minLength)) 0))
+              (max-length
+               (if (integerp (plist-get schema :maxLength))
+                   (nl-llm-peg--grammar-schema-int32
+                    (plist-get schema :maxLength)) -1))
               (string-bounds
                (and (or (equal type "string") (null type))
                     (or (plist-member schema :minLength)
@@ -1413,10 +1425,12 @@ Return the rule name."
                     (cond
                      ((and (plist-member schema :minLength)
                            (not (and (integerp (plist-get schema :minLength))
-                                     (>= (plist-get schema :minLength) 0)))) :minLength)
+                                     (>= (nl-llm-peg--grammar-schema-int32
+                                          (plist-get schema :minLength)) 0)))) :minLength)
                      ((and (plist-member schema :maxLength)
                            (not (and (integerp (plist-get schema :maxLength))
-                                     (>= (plist-get schema :maxLength) 0)))) :maxLength))))
+                                     (>= (nl-llm-peg--grammar-schema-int32
+                                          (plist-get schema :maxLength)) 0)))) :maxLength))))
               (invalid-integer-bound-key
                (and (equal type "integer")
                     (cond
