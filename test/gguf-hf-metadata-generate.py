@@ -64,6 +64,35 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-derived-rope-dim.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+qwen2_pooling = ROOT / "qwen2-pooling"
+qwen2_pooling.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (qwen2_pooling / filename).write_bytes((ROOT / "qwen2" / filename).read_bytes())
+qwen2_pooling_config = json.loads((ROOT / "qwen2" / "config.json").read_text())
+qwen2_pooling_config.update({"classifier_pooling": "cls", "classifier_activation": "gelu"})
+(qwen2_pooling / "config.json").write_text(json.dumps(qwen2_pooling_config))
+(qwen2_pooling / "modules.json").write_text(json.dumps([
+    {"idx": 0, "name": "0", "path": "0_Transformer", "type": "sentence_transformers.models.Transformer"},
+    {"idx": 1, "name": "1", "path": "1_Pooling", "type": "sentence_transformers.models.Pooling"}]))
+(qwen2_pooling / "1_Pooling").mkdir(exist_ok=True)
+(qwen2_pooling / "1_Pooling" / "config.json").write_text(json.dumps({
+    "pooling_mode_mean_tokens": True, "pooling_mode_cls_token": True,
+    "pooling_mode_max_tokens": False, "pooling_mode_lasttoken": False}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(qwen2_pooling), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "qwen2-pooling.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+qwen3_embedding = ROOT / "qwen3-embedding-config"
+qwen3_embedding.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json", "config.json"):
+    (qwen3_embedding / filename).write_bytes((ROOT / "qwen3" / filename).read_bytes())
+(qwen3_embedding / "embedding_config.json").write_text(json.dumps({"pooling": "last_token"}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(qwen3_embedding), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "qwen3-embedding-config.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 for variant, rope_type, nested in (("llama-yarn", "yarn", False),
                                   ("llama-yarn-nested", "yarn", True),
                                   ("llama-linear", "linear", False),
@@ -382,4 +411,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated thirty-two reference metadata cases and one BPE reference verdict")
+print("generated thirty-four reference metadata cases and one BPE reference verdict")

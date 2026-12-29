@@ -758,6 +758,38 @@ REPLACEMENTS is an alist of metadata key to string value."
         (json-parse-buffer :object-type 'hash-table :array-type 'list))
     (make-hash-table :test 'equal)))
 
+(defun nl-llm-gguf-cli--hf-pooling-type (directory)
+  "Return b13726 pooling enum for the first Pooling module in DIRECTORY."
+  (let* ((modules-file (expand-file-name "modules.json" directory))
+         (modules (when (file-exists-p modules-file)
+                    (with-temp-buffer
+                      (insert-file-contents modules-file)
+                      (json-parse-buffer :array-type 'list :object-type 'hash-table))))
+         (pooling-path nil))
+    (dolist (module modules)
+      (let ((type (and (hash-table-p module) (gethash "type" module))))
+        (when (and (null pooling-path) (stringp type)
+                   (string-suffix-p "Pooling" type))
+          (setq pooling-path (gethash "path" module)))))
+    (if pooling-path
+        (let* ((pooling (nl-llm-gguf-cli--hf-json
+                         (expand-file-name "config.json"
+                                           (expand-file-name pooling-path directory))))
+               (mode (gethash "pooling_mode" pooling)))
+          (cond ((eq (gethash "pooling_mode_mean_tokens" pooling) t) 1)
+                ((eq (gethash "pooling_mode_cls_token" pooling) t) 2)
+                ((eq (gethash "pooling_mode_lasttoken" pooling) t) 3)
+                ((equal mode "mean") 1)
+                ((equal mode "cls") 2)
+                ((equal mode "lasttoken") 3)
+                (t (error "gguf-hf: only MEAN, CLS, and LAST pooling types supported"))))
+      (let* ((file (expand-file-name "embedding_config.json" directory))
+             (pooling (and (file-exists-p file)
+                           (gethash "pooling" (nl-llm-gguf-cli--hf-json file)))))
+        (cond ((null pooling) nil)
+              ((equal pooling "last_token") 3)
+              (t (error "gguf-hf: unsupported embedding_config.json pooling %S" pooling)))))))
+
 (defun nl-llm-gguf-cli--hf-token-content (value)
   "Return the textual content of a Hugging Face special token VALUE."
   (cond ((stringp value) value)
@@ -1012,6 +1044,26 @@ config families with a SentencePiece tokenizer.model."
       (setq records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.key_length") 4 head-dim)
             records (nl-llm-gguf-cli--hf-add records (concat prefix ".attention.value_length") 4 head-dim)))
     (setq records (nl-llm-gguf-cli--hf-add records "general.file_type" 4 1))
+    (when (member family '("qwen2" "qwen3"))
+      (let ((pooling (nl-llm-gguf-cli--hf-pooling-type directory))
+            (classifier-pooling (gethash "classifier_pooling" config))
+            (classifier-activation (gethash "classifier_activation" config)))
+        (when pooling
+          (setq records
+                (nl-llm-gguf-cli--hf-add records (concat prefix ".pooling_type") 4 pooling)))
+        (when classifier-pooling
+          (let ((enum (cdr (assoc classifier-pooling '(("mean" . 1) ("cls" . 2))))))
+            (unless enum (error "gguf-hf: unsupported classifier_pooling: %s" classifier-pooling))
+            (setq records
+                  (nl-llm-gguf-cli--hf-add records
+                                           (concat prefix ".classifier.pooling_type") 4 enum))))
+        (when classifier-activation
+          (unless (member classifier-activation '("gelu" "silu" "tanh"))
+            (error "gguf-hf: unsupported classifier_activation: %s" classifier-activation))
+          (setq records
+                (nl-llm-gguf-cli--hf-add records
+                                         (concat prefix ".classifier.activation") 8
+                                         classifier-activation)))))
     (when (equal family "gemma")
       (setq records (nl-llm-gguf-cli--hf-add records "gemma.rope.freq_base" 6
                                              (or (gethash "rope_theta" config) 10000.0))))

@@ -22,7 +22,7 @@
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"
                    "llama-prefix-space-true" "llama-prefix-space-false"
                    "llama-rope-aliases"
-                   "mistral" "qwen2" "qwen3" "gemma" "gemma2" "gemma3"
+                   "mistral" "qwen2" "qwen2-pooling" "qwen3" "qwen3-embedding-config" "gemma" "gemma2" "gemma3"
                    "gemma3-defaults" "gemma3-rope-default" "qwen3-mrope"))
     (let* ((directory (expand-file-name family root))
            (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))
