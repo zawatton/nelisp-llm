@@ -377,6 +377,11 @@
            (string (nl-llm-jinja--string value)))
        (if (string-empty-p old) string
          (replace-regexp-in-string (regexp-quote old) new string t t))))
+    ("reverse"
+     (cond ((vectorp value) (vconcat (reverse (append value nil))))
+           ((and (listp value) value) (nreverse (copy-sequence value)))
+           ((null value) nil)
+           (t (error "Jinja reverse filter requires a sequence"))))
     ("first"
      (cond ((and (vectorp value) (> (length value) 0)) (aref value 0))
            ((and (listp value) value) (car value))
