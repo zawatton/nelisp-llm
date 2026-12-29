@@ -1526,8 +1526,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (let* ((params (nth 1 macro))
          (body (nth 2 macro))
          (captured (nth 3 macro))
-         (positionals (cl-remove-if #'consp arguments))
-         (keywords (cl-remove-if-not #'consp arguments))
+         (positionals (mapcar (lambda (argument)
+                                (when (eq (car argument) 'pos)
+                                  (cadr argument)))
+                              (cl-remove-if (lambda (argument)
+                                              (eq (car argument) 'kw))
+                                            arguments)))
+         (keywords (mapcar (lambda (argument)
+                             (cons (cadr argument) (nth 2 argument)))
+                           (cl-remove-if-not (lambda (argument)
+                                               (eq (car argument) 'kw))
+                                             arguments)))
          (vars captured)
          (index 0))
     (dolist (parameter params)
@@ -1546,6 +1555,30 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (> (length keywords) (length params)))
       (error "Jinja macro received too many arguments"))
     (nl-llm-jinja--render-nodes body vars)))
+
+(defun nl-llm-jinja--eval-macro-arguments (arguments vars)
+  "Evaluate macro ARGUMENTS in VARS while preserving keyword boundaries."
+  (let (result)
+    (dolist (argument arguments)
+      (pcase (car-safe argument)
+        ('kw
+         (push (list 'kw (cadr argument)
+                     (nl-llm-jinja--eval (nth 2 argument) vars)) result))
+        ('kw-unpack
+         (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
+           (dolist (pair (if (hash-table-p value)
+                             (let (pairs)
+                               (maphash (lambda (key item)
+                                          (push (cons key item) pairs)) value)
+                               (nreverse pairs))
+                           value))
+             (push (list 'kw (car pair) (cdr pair)) result))))
+        ('unpack
+         (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
+           (dolist (item (if (vectorp value) (append value nil) value))
+             (push (list 'pos item) result))))
+        (_ (push (list 'pos (nl-llm-jinja--eval argument vars)) result))))
+    (nreverse result)))
 
 (defun nl-llm-jinja--eval (expression vars)
   "Evaluate compiled EXPRESSION in VARS."
@@ -1629,12 +1662,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                      (if (vectorp value) (aref value index)
                                        (nth index value))) indices)))))))
     ('call
-     (let* ((arguments (nl-llm-jinja--eval-call-arguments
-                        (nth 2 expression) vars))
-            (callee (nl-llm-jinja--lookup (cadr expression) vars)))
+     (let ((callee (nl-llm-jinja--lookup (cadr expression) vars)))
        (if (and (consp callee) (eq (car callee) 'nl-llm-jinja-macro))
-           (nl-llm-jinja--apply-macro callee arguments)
-         (pcase (cadr expression)
+           (nl-llm-jinja--apply-macro
+            callee (nl-llm-jinja--eval-macro-arguments
+                    (nth 2 expression) vars))
+         (let ((arguments (nl-llm-jinja--eval-call-arguments
+                           (nth 2 expression) vars)))
+          (pcase (cadr expression)
          ("range"
           (unless (<= 1 (length arguments) 3)
             (error "Jinja range expects one to three arguments"))
@@ -1663,7 +1698,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (unless (stringp (car field))
                 (error "Jinja %s keys must be strings" (cadr expression))))
             fields))
-         (_ (error "Unknown Jinja function: %s" (cadr expression)))))))
+         (_ (error "Unknown Jinja function: %s" (cadr expression))))))))
     ('method
      (let* ((value (nl-llm-jinja--eval (nth 1 expression) vars))
             (name (nth 2 expression))

@@ -33,6 +33,8 @@ Slice bounds support nested computed indexes, and computed indexes can contain n
 Jinja comments, including `{{` and `{%` text inside comments and both whitespace trim markers, are ignored by the lexer. All 89 b13726 model templates compile locally.
 The `+` operator follows b13726 string concatenation and array concatenation
 behavior, and `dictsort` is available as both a mapping method and a filter.
+Macro calls now keep keyword arguments distinct from positional mapping values,
+including `*` and `**` expansions.
 Negated Jinja tests cover both bare tests and parameterized `divisibleby`,
 `equalto`, and `sameas`; `is not in` is normalized to the reference's
 membership operator form.
