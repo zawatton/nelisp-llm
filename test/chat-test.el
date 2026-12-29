@@ -39,7 +39,7 @@
              (directory-file-name
               (file-name-directory (or load-file-name buffer-file-name
                                        default-directory))))))
-  (dolist (case '("name" "missing" "path" "index" "upper" "length"
+  (dolist (case '("name" "missing" "path" "index" "upper" "length" "count"
                   "if" "for" "range" "defined" "tests" "string-tests" "parity" "divisibleby" "equality-tests" "type-tests" "membership" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "join" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
@@ -59,6 +59,7 @@
                         '(("items" . ["first" "second"])))
                        ((equal case "upper") '(("value" . "hello")))
                        ((equal case "length") '(("values" . [1 2 3])))
+                       ((equal case "count") '(("values" . ["a" "b" "c"])))
                        ((equal case "if") '(("enabled" . t)))
                        ((equal case "defined") '(("name" . "x")))
                        ((equal case "tests")
