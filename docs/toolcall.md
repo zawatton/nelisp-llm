@@ -142,6 +142,7 @@ than writing expected output by hand.
 | 92 | Inkling 1/2 header, thinking/text blocks, JSON calls, and parallel call blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning, names and arguments; required/none choices and every-prefix deltas are also checked |
 | 93 | Ministral 3 `[THINK]` ending at `[/THINK]` or `[TOOL_CALLS]` (`test-chat.cpp`) | Pass | Four outputs from a b13726 PEG builder compare open/closed reasoning and marked calls; every-prefix deltas match the final result |
 | 94 | K2 Horizon `<ifm|tool_calls>` XML/JSON and thinking blocks (`test-chat.cpp`) | Pass | Four outputs from a b13726 PEG builder compare content, reasoning, names and arguments; every-prefix deltas match |
+| 95 | Kimi K3 XTML response, implicit think body, typed argument and partial think (`test-chat.cpp`) | Pass | Three outputs from a b13726 PEG builder compare response content, reasoning and integer arguments |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

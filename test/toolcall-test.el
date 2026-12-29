@@ -1041,6 +1041,62 @@
             (and (equal content (plist-get final :content))
                  (equal reasoning (plist-get final :reasoning))
                  (equal arguments (json-serialize (plist-get call :arguments))))))))
+    (let* ((tools (list (list :function (list :name "special_function" :parameters
+                                             (list :type "object" :properties
+                                                   (list :arg1 (list :type "integer")))))))
+           (k3 (nl-llm-toolcall-parser "<|open|><|close|><|sep|><|end_of_msg|>"
+                                       (list :tools tools :reasoning-format 'auto)))
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-kimi-k3.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (nl-llm-toolcall-test-unhex (nth 0 fields)))
+                 (actual (nl-llm-toolcall-parse k3 input nil))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (call (car (plist-get actual :tool-calls))))
+            (setq count (1+ count))
+            (unless (and (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (if (> (length fields) 4)
+                             (and call (equal (nth 4 fields) (plist-get call :name))
+                                  (equal (json-parse-string (nth 5 fields)
+                                                            :object-type 'plist :array-type 'list)
+                                         (plist-get call :arguments)))
+                           (null call)))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Kimi K3 XTML matches b13726 (%d cases)" count)
+       (and (eq 'kimi-k3 (nl-llm-toolcall-parser-format k3)) (= count 3) (= mismatches 0)
+            (member "<|open|>tools<|sep|>" (nl-llm-toolcall-trigger-words k3))
+            (string-match-p "index=" (nl-llm-toolcall-grammar k3))))
+      (let* ((stream (concat "<|open|>message role=\"assistant\"<|sep|><|open|>think<|sep|>Plan"
+                             "<|close|>think<|sep|><|open|>response<|sep|>On it."
+                             "<|close|>response<|sep|><|open|>tools<|sep|>"
+                             "<|open|>call tool=\"special_function\" index=\"1\"<|sep|>"
+                             "<|open|>argument key=\"arg1\" type=\"number\"<|sep|>1"
+                             "<|close|>argument<|sep|><|close|>call<|sep|>"
+                             "<|close|>tools<|sep|><|close|>message<|sep|><|end_of_msg|>"))
+             (old (list :content "" :reasoning "" :tool-calls nil))
+             (content "") (reasoning "") (arguments "") (i 1))
+        (while (<= i (length stream))
+          (let* ((current (nl-llm-toolcall-parse k3 (substring stream 0 i) (< i (length stream))))
+                 (delta (nl-llm-toolcall-delta old current))
+                 (calls (plist-get delta :tool-calls)))
+            (setq content (concat content (plist-get delta :content))
+                  reasoning (concat reasoning (plist-get delta :reasoning)))
+            (when calls (setq arguments (concat arguments (plist-get (car calls) :arguments))))
+            (setq old current i (1+ i))))
+        (let* ((final (nl-llm-toolcall-parse k3 stream nil))
+               (call (car (plist-get final :tool-calls))))
+          (nl-llm-toolcall-test-check "Kimi K3 every-prefix deltas match final"
+            (and (equal content (plist-get final :content))
+                 (equal reasoning (plist-get final :reasoning))
+                 call (equal arguments (json-serialize (plist-get call :arguments))))))))
     (let* ((command7 (nl-llm-toolcall-parser "Command7" '(:format command7)))
            (result (nl-llm-toolcall-parse
                     command7
