@@ -53,6 +53,7 @@ int main() {
     const std::string prefix = "<|start_header_id|>assistant<|end_header_id|>\n\n>>>";
     std::vector<std::string> inputs = {
         prefix + "all\nHello, world!",
+        prefix + "all\nHello, world!\nWhat's up?",
         prefix + "special_function\n{\"arg1\": 1}",
         prefix + "special_function\n{\"arg1\": 1}special_function\n{\"arg1\": 2}",
         prefix + "not_declared\n{\"arg1\": 3}",

@@ -2099,7 +2099,40 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Functionary v3.2 b13726 random fixture [16 seeds; %d cases]" count)
-       (and (= count 1030) (= mismatches 0))))
+       (and (= count 1031) (= mismatches 0)))
+      (let* ((source-input
+              "<|start_header_id|>assistant<|end_header_id|>\n\n>>>all\nHello, world!\nWhat's up?")
+             (expected nil)
+             (continuation
+              (nl-llm-toolcall-parser
+               ">>>all >>>${recipient}"
+               '(:continue-final-message :content :continuation-content "Hello, "))))
+        (with-temp-buffer
+          (insert-file-contents "test/fixtures/llama-b13726-functionary-v3-2.tsv")
+          (goto-char (point-min))
+          (while (and (not (eobp)) (null expected))
+            (let* ((fields (split-string (buffer-substring-no-properties
+                                          (line-beginning-position) (line-end-position)) "\t"))
+                   (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8)))
+              (when (equal input source-input)
+                (setq expected (decode-coding-string
+                                (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)))
+              (forward-line 1))))
+        (let ((suffix "world!\nWhat's up?")
+              (old (list :content "" :reasoning "" :tool-calls nil))
+              (content "") (reasoning "") (index 0))
+          (while (<= index (length suffix))
+            (let* ((current (nl-llm-toolcall-parse continuation (substring suffix 0 index)
+                                                   (< index (length suffix))))
+                   (delta (nl-llm-toolcall-delta old current)))
+              (setq content (concat content (plist-get delta :content))
+                    reasoning (concat reasoning (plist-get delta :reasoning))
+                    old current
+                    index (1+ index))))
+          (nl-llm-toolcall-test-check "Functionary content continuation prefixes and deltas match b13726"
+            (and expected (equal expected content)
+                 (equal expected (plist-get old :content))
+                 (string-empty-p reasoning))))))
     (let ((functionary (nl-llm-toolcall-parser
                         ">>>all >>>${recipient}"
                         '(:tools ((:name "special_function")) :parallel-tool-calls nil)))
