@@ -147,6 +147,19 @@ Signal an error for types wider than 32 elements without a defined fallback."
             fallback
           'f16)))))
 
+(defun nl-llm-quantize-use-more-bits-p (layer layer-count)
+  "Return whether b13726's automatic mixes use more bits at LAYER.
+LAYER and LAYER-COUNT are nonnegative integers.  The first and last eighths
+are selected, along with every third position (offset two) in the middle."
+  (unless (and (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0))
+    (error "Layer and layer count must be nonnegative integers"))
+  (let ((first (/ layer-count 8))
+        (last (/ (* 7 layer-count) 8)))
+    (or (< layer first)
+        (>= layer last)
+        (= (% (- layer first) 3) 2))))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0

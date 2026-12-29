@@ -88,6 +88,11 @@ that adapter.
   exception allows an explicit override; manual overrides beat the mix
   callback; pure mode skips the callback; shape fallback runs last. Ten Lisp
   cases pass on both runtimes alongside b13726 `type_flags` (20 assertions).
+- The b13726 automatic-mix layer predicate is ported as
+  `nl-llm-quantize-use-more-bits-p`. A test extracts the exact lambda from
+  `llama-quant.cpp`, compiles it as a reference helper, and compares all
+  32,896 valid `(layer, layer-count)` pairs for counts 0 through 256 on both
+  Emacs and NeLisp.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
@@ -592,6 +597,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q6_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
+| Automatic-mix `use_more_bits` layer predicate | exact boolean results for 32,896 pairs on Emacs and NeLisp |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |
 | Option parser timing | not measured |
