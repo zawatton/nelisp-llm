@@ -255,6 +255,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                (match-string 2 expression))))
     (when (string-match "\\`not(\\(.*\\))\\'" expression)
       (setq expression (concat "not (" (match-string 1 expression) ")")))
+    (when (string-match
+           "\\`not[[:space:]]+\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|integer\\|float\\|boolean\\|string\\|mapping\\|sequence\\|iterable\\|true\\|false\\|odd\\|even\\|lower\\|upper\\)\\'"
+           expression)
+      (setq expression (concat "not (" (match-string 1 expression)
+                               " is " (match-string 2 expression) ")")))
     (let ((negative-test
            (when (and (not (nl-llm-jinja--find-operator
                             expression '(" and " " or ")))

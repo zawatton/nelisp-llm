@@ -68,14 +68,15 @@
                   "tojson-sort" "tojson-indent" "tojson-separators" "tojson-positional" "trim-markers" "replace" "capitalize"
                   "title" "abs" "int" "int-default" "int-base" "float" "float-default" "number-exponents" "safe" "indent" "sum" "sort" "sort-options" "unique" "unique-case" "map-attribute" "map-filter" "selectattr" "rejectattr" "select-odd" "reject-odd" "min" "max" "min-attribute" "min-case" "max-attribute" "max-case"
                   "reverse" "first" "last"
-                  "first-empty" "last-empty"))
+                  "first-empty" "last-empty" "not-defined"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
            (template (with-temp-buffer
                        (insert-file-contents template-file)
                        (buffer-string)))
-           (vars (cond ((equal case "name") '(("name" . "Ada")))
+           (vars (cond ((equal case "not-defined") '(("flag" . t)))
+                       ((equal case "name") '(("name" . "Ada")))
                        ((equal case "path")
                         '(("user" . (("name" . "Ada")))))
                        ((equal case "index")
