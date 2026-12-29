@@ -61,15 +61,30 @@
   (nl-llm-cli-test--check "bash completion output and parse"
                           (and (equal completion (nl-llm-args-bash-completion))
                                (equal (nl-llm-args-parse '("--completion-bash"))
-                                      '(:completion-bash t))))
+                                      '(:completion_bash t))))
   (nl-llm-cli-test--check "positional arguments survive"
                           (equal (nl-llm-args-parse '("prompt text"))
                                  '(:positionals ("prompt text"))))
   (nl-llm-cli-test--check "unknown option rejected"
                           (condition-case nil
                               (progn (nl-llm-args-parse '("--not-a-real-option")) nil)
-                            (user-error t))))
+                            (user-error t)))
+  (nl-llm-cli-test--check "integer value options"
+                          (and (equal (nl-llm-args-parse '("--threads" "4"))
+                                      '(:n_threads 4))
+                               (equal (nl-llm-args-parse '("--ctx-size=0"))
+                                      '(:n_ctx 0))))
+  (nl-llm-cli-test--check "boolean negation"
+                          (and (equal (nl-llm-args-parse '("--perf")) '(:perf t))
+                               (equal (nl-llm-args-parse '("--no-perf")) '(:perf nil))))
+  (nl-llm-cli-test--check "missing and invalid values rejected"
+                          (and (condition-case nil
+                                   (progn (nl-llm-args-parse '("--threads")) nil)
+                                 (user-error t))
+                               (condition-case nil
+                                   (progn (nl-llm-args-parse '("--threads" "nope")) nil)
+                                 (user-error t)))))
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=8 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=11 failures=%d\n" nl-llm-cli-test--failures))

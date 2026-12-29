@@ -9,9 +9,13 @@ help and completion fixtures are under 300 KB each.
 `lisp/nl-llm-args.el` contains the complete `llama-cli --help` output, the
 reference option rows, the exact version output, and the bash completion script.
 The option rows retain spellings, argument syntax, CLI identity, environment
-variable names, and help text (including defaults and allowed values where
-llama.cpp prints them). The parser currently handles `-h`, `--help`, `--usage`,
-`--version`, `--completion-bash`, positionals, and unknown-option rejection.
+variable names, help text, inferred value hints, negated aliases, and a
+parameter key. The parser handles aliases, `--`, positionals, `--name=value`,
+numeric values, boolean negations, and unknown-option rejection. Reference
+checks cover `--threads` and `--ctx-size`, including invalid and missing
+values. Parameter keys for options without explicit overrides are derived from
+the primary spelling; that does not prove they match every `common_params`
+member.
 
 `test/cli-args-test.el` checks the generated output, option inventory, aliases,
 and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
@@ -21,17 +25,18 @@ every output byte. Seed: `104729`.
 The option lookup comparison uses a hash table and runs in O(options) time. On
 this 351-spelling CLI table, the Emacs checks took under 0.2 seconds; the 1,000
 reference help calls took about 4 seconds on this runner. The NeLisp checks took
-under 0.1 seconds. These timings cover only the implemented help slice.
+under 0.1 seconds. These timings cover only the implemented argument slice.
 
 ## Remaining cases for item 1
 
-The option table is complete as an inventory, but parsing is not. Named failing
-cases are every value-taking option such as `--threads`, `--cpu-range`, and
-`--ctx-size`; negative aliases such as `--no-kv-offload`; environment precedence
-such as `LLAMA_ARG_THREADS`; value checks such as `--poll <0...100>`; mapping
-every option to its `common_params` plist key; the other `common/arg.cpp`
-program-specific option sets; preset selection and `.ini` loading. These are
-not reported as implemented.
+The option table is complete as an inventory, but parsing is not. Named
+remaining cases are `--cpu-range lo-hi`, `--no-kv-offload`, environment
+precedence such as `LLAMA_ARG_THREADS`, bounds such as `--poll <0...100>`,
+exact mapping of every option to its `common_params` plist key, the other
+`common/arg.cpp` program-specific option sets, preset selection, and `.ini`
+loading. Numeric validation currently recognizes common `N`, numeric range,
+and `<0|1>` syntax; enum/string validation and per-option constraints remain
+unimplemented.
 
 ## Chat and completion slices
 

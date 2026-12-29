@@ -12,6 +12,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REF = Path("/tmp/llama-ref/build/bin/llama-cli")
 FLAG = re.compile(r"(?<!\S)(--?[A-Za-z0-9][A-Za-z0-9-]*)")
+PARAMETER_OVERRIDES = {
+    "--threads": "n_threads",
+    "--threads-batch": "n_threads_batch",
+    "--ctx-size": "n_ctx",
+    "--predict": "n_predict",
+    "--batch-size": "n_batch",
+    "--ubatch-size": "n_ubatch",
+}
 
 
 def reference_output(program, argument):
@@ -86,8 +94,26 @@ def main():
         names_lisp = " ".join(lisp_string(name) for name in names)
         env_match = re.search(r"\(env: ([A-Z][A-Z0-9_]*)\)", description)
         environment = lisp_string(env_match.group(1)) if env_match else "nil"
+        positive = next((name for name in names
+                         if name.startswith("--") and not name.startswith("--no-")), None)
+        parameter = PARAMETER_OVERRIDES.get(
+            positive, (positive or next((name for name in names
+                                         if name.startswith("--no-")), names[0])
+                       ).lstrip("-").removeprefix("no-").replace("-", "_"))
+        value_hint = syntax
+        for name in sorted(names, key=len, reverse=True):
+            value_hint = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(name)
+                                + r"(?![A-Za-z0-9_-])", " ", value_hint)
+        value_hint = re.sub(r"[ ,]+", " ", value_hint).strip()
+        negated = [name for name in names
+                   if name.startswith("--no-") or
+                   (name.startswith("-n") and any(x.startswith("--no-") for x in names))]
+        negated_lisp = " ".join(lisp_string(name) for name in negated)
         rows.append(
-            f"   (:names ({names_lisp}) :syntax {lisp_string(syntax)} "
+            f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
+            f":parameter :{parameter} :syntax {lisp_string(syntax)} "
+            f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
+            f":takes-value {'t' if value_hint else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
             f":description {lisp_string(description)})")
     generated = "\n".join([
@@ -111,6 +137,13 @@ def main():
         *rows,
         "  )",
         '  "Option rows generated from the pinned reference program output.")',
+        "",
+        "(defconst nl-llm-args--option-index",
+        "  (let ((index (make-hash-table :test 'equal)))",
+        "    (dolist (row nl-llm-args-option-table index)",
+        "      (dolist (name (plist-get row :names))",
+        "        (puthash name row index))))",
+        '  "Option lookup index built once from the generated table.")',
         "",
         "(defconst nl-llm-args--option-names",
         "  '(" + " ".join(lisp_string(name) for name in all_names) + ")",
@@ -151,24 +184,40 @@ def main():
         "  nl-llm-args--reference-completion)",
         "",
         "(defun nl-llm-args-parse (arguments)",
-        '  "Parse the initial help-only CLI case from ARGUMENTS.',
+        '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
-        "The option table comes from the pinned reference's own help output.",
+        "Value options are converted when their reference hint is numeric.",
         '"',
-        "  (let ((remaining arguments) (result nil))",
+        "  (let ((remaining arguments) (result nil) positional-mode positionals)",
         "    (while remaining",
         "      (let ((arg (pop remaining)))",
-        '        (cond ((member arg \'("-h" "--help" "--usage"))',
-        "               (setq result (plist-put result :help t)))",
-        '              ((equal arg "--version")',
-        "               (setq result (plist-put result :version t)))",
-        '              ((equal arg "--completion-bash")',
-        "               (setq result (plist-put result :completion-bash t)))",
-        '              ((string-prefix-p "-" arg)',
-        '               (user-error "Unknown option: %s" arg))',
-        "              (t (setq result (plist-put result :positionals",
-        "                                     (append (plist-get result :positionals)",
-        "                                             (list arg))))))))",
+        "        (if (or positional-mode (equal arg \"--\"))",
+        "            (if (equal arg \"--\") (setq positional-mode t)",
+        "              (push arg positionals))",
+        "          (if (not (string-prefix-p \"-\" arg))",
+        "              (push arg positionals)",
+        "            (let* ((equal-pos (and (string-prefix-p \"--\" arg)",
+        "                                  (string-match \"=\" arg)))",
+        "                 (name (if equal-pos (substring arg 0 equal-pos) arg))",
+        "                 (inline (and equal-pos (substring arg (1+ equal-pos))))",
+        "                 (row (gethash name nl-llm-args--option-index)))",
+        "            (unless row (user-error \"Unknown option: %s\" name))",
+        "            (let ((parameter (plist-get row :parameter)))",
+        "              (if (plist-get row :takes-value)",
+        "                  (let ((value (or inline (pop remaining))))",
+        "                    (unless value (user-error \"Option requires a value: %s\" name))",
+        "                    (when (and (plist-get row :value-hint)",
+        "                               (or (string-match-p \"\\\\_<N\\\\_>\" (plist-get row :value-hint))",
+        "                                   (string-match-p \"[0-9]\\\\.\\\\.\\\\.\" (plist-get row :value-hint))",
+        "                                   (string-match-p \"<0|1>\" (plist-get row :value-hint))))",
+        "                      (unless (string-match-p \"\\\\`[+-]?[0-9]+\\\\(?:\\\\.[0-9]+\\\\)?\\\\'\" value)",
+        "                        (user-error \"Invalid numeric value for %s: %s\" name value))",
+        "                      (setq value (string-to-number value)))",
+        "                    (setq result (plist-put result parameter value)))",
+        "                (when inline (user-error \"Option does not take a value: %s\" name))",
+        "                (setq result (plist-put result parameter",
+        "                                       (not (member name (plist-get row :negated))))))))))))",
+        "    (when positionals (setq result (plist-put result :positionals (nreverse positionals))))",
         "    result))",
         "",
         "(provide 'nl-llm-args)",
