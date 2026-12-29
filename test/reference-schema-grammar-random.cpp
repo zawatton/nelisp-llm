@@ -51,8 +51,8 @@ int main() {
     };
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
-        for (int index = 0; index < 14; index++) {
-            const int shape = (index + static_cast<int>(rng() % 14)) % 14;
+        for (int index = 0; index < 15; index++) {
+            const int shape = (index + static_cast<int>(rng() % 15)) % 15;
             const int value = static_cast<int>(rng() % 90) + 10;
             const int min_len = static_cast<int>(rng() % 3);
             const int max_len = min_len + 1 + static_cast<int>(rng() % 4);
@@ -109,6 +109,13 @@ int main() {
                                   std::to_string(value) + "\":{\"const\":\"l\"}},\"required\":[\"left" +
                                   std::to_string(value) + "\"]},{\"type\":\"object\",\"properties\":{\"right" +
                                   std::to_string(value) + "\":{\"const\":2}}}]}";
+                    break;
+                case 13:
+                    schema_text = "{\"allOf\":[{\"enum\":[\"z" +
+                                  std::to_string(value) + "\",\"same" +
+                                  std::to_string(value) + "\"]},{\"enum\":[\"same" +
+                                  std::to_string(value) + "\",\"b" +
+                                  std::to_string(value) + "\"]}]}";
                     break;
                 default:
                     schema_text = "{\"allOf\":[{\"const\":\"merged" + std::to_string(value) + "\"}]}";
