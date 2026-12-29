@@ -257,6 +257,10 @@ CASES = [
      "{{ data|tojson(separators=[2.5, ':']) }}|"
      "{{ data|tojson(separators=[[1, 'x'], ':']) }}",
      {"data": {"a": 1, "b": 2}}),
+    ("tojson indent narrows to C int",
+     "{{ data|tojson(indent=2147483648) }}|"
+     "{{ data|tojson(indent=4294967297) }}",
+     {"data": {"a": {"b": 1}, "c": 2}}),
 ]
 
 

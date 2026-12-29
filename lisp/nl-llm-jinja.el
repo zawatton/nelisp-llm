@@ -1831,7 +1831,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                         arguments "separators" 2))
            (sort-keys (nl-llm-jinja--filter-argument
                        arguments "sort_keys" 3)))
-       (let* ((indent (if (integerp indent) indent -1))
+       (let* ((indent
+              (if (integerp indent)
+                  (let ((n (logand indent #xffffffff)))
+                    (if (>= n #x80000000) (- n #x100000000) n))
+                -1))
               (ensure-ascii (eq ensure-ascii t))
               (sort-keys (eq sort-keys t))
               (separator-list
