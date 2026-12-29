@@ -103,7 +103,7 @@ interactive chat loop."
      ((plist-get parsed :version)
       (funcall write-line (nl-llm-args-version))
       :version)
-     ((plist-get parsed :completion-bash)
+     ((plist-get parsed :completion_bash)
       (funcall write-line (nl-llm-args-bash-completion))
       :completion-bash)
      ((null backend) (user-error "A model backend is required for generation"))

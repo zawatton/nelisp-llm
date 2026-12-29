@@ -207,6 +207,13 @@
                                     :help)
                                 (equal output (nl-llm-args-help)))))
 
+(let ((output ""))
+  (nl-llm-cli-front--check "bash completion dispatch without a model"
+                           (and (eq (nl-llm-cli-main nil '("--completion-bash")
+                                                     (lambda (text) (setq output text)))
+                                    :completion-bash)
+                                (equal output (nl-llm-args-bash-completion)))))
+
 (let ((calls nil)
       (response '((choices . (((message . ((content . "ok"))))))
                   (usage . ((completion_tokens . 2)))))
@@ -234,4 +241,4 @@
                                 (numberp (plist-get result :tokens-per-second)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=23 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=24 failures=%d\n" nl-llm-cli-front--failures))
