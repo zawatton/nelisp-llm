@@ -1114,6 +1114,16 @@
         (push (substring text start i) out)))
     (nreverse out)))
 
+(defun nl-llm-vocab--laguna-chunks (text)
+  "Split TEXT with Laguna's newline-merged Qwen2 callbacks."
+  (let ((chunks (nl-llm-vocab--qwen-chunks text)) out)
+    (while chunks
+      (let ((chunk (pop chunks)))
+        (if (and chunks (string-match-p "[\r\n]" chunk))
+            (push (concat chunk (pop chunks)) out)
+          (push chunk out))))
+    (nreverse out)))
+
 (defun nl-llm-vocab--spark2-5-chunks (text)
   "Split TEXT with the b13726 Spark2.5 callbacks, including final num1."
   (let (out)
@@ -1778,6 +1788,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
                (nl-llm-vocab--spark2-5-chunks text))
               ((equal (nl-llm-vocab-pre v) "afmoe")
                (nl-llm-vocab--afmoe-chunks text))
+              ((equal (nl-llm-vocab-pre v) "laguna")
+               (nl-llm-vocab--laguna-chunks text))
               ((member (nl-llm-vocab-pre v)
                        '("poro-chat" "bloom" "gpt3-finnish"))
                (nl-llm-vocab--poro-chunks text))

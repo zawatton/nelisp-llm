@@ -175,7 +175,7 @@ setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
 split followed by right-aligned three-digit boundaries; 127 generated
 `superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
 latest full and filtered alias runs plus the SuperBPE and BailingMoE runs,
-8,930 distinct model cases were compared; 8,891 match. UFAKZEKA's
+9,057 distinct model cases were compared; 9,011 match. UFAKZEKA's
 contraction-free Qwen callback matches all 127 generated inputs in both
 runtimes. BailingMoE's case-insensitive contractions, one-digit numbers,
 punctuation linebreak tail, and newline-aware whitespace boundary now match
@@ -210,6 +210,10 @@ generated cases on both runtimes. Remaining failures are `edge-35`, `edge-40`,
 `random-7f00c0de-0039`, `random-4e454c495350-0040`,
 `random-00c0ffee-0042`, `random-5eed1234-0043`,
 `random-31415926-0045`, and `random-7f00c0de-0047`.
+Laguna's newline-merged Qwen2 path matches 120/127 generated cases on both
+runtimes. Remaining failures are `random-4e454c495350-0048`,
+`random-00b13726-0049`, `random-00c0ffee-0050`, `random-5eed1234-0051`,
+`random-0a11ce55-0052`, `random-31415926-0053`, and `random-deadbeef-0054`.
 Spark2.5 has three failures:
 `random-00b13726-0049`, `random-00c0ffee-0050`, and
 `random-deadbeef-0054`.
