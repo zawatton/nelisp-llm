@@ -3211,7 +3211,7 @@ block variance SIGMA2."
                          (q (max -4 (min 3
                                          (nl-llm-ggml--nearest-int-f32
                                           (nl-llm-ggml--round-f32 (/ v gd)))))))
-                    (aset lanes (+ (* group 16) i) (+ q 4))))))
+                    (aset lanes (+ (* group 16) i) (+ q 4)))))))
           (dotimes (i 12) (aset result (+ dst 96 i) (aref scales i)))
           (aset result (+ dst 108) (logand dh 255))
           (aset result (+ dst 109) (ash dh -8)))
@@ -3227,7 +3227,7 @@ block variance SIGMA2."
             (let* ((qindex (+ dst 32 (* chunk 32) lane))
                    (old (aref result qindex)))
               (aset result qindex
-                    (logior old (ash (logand code 3) (* plane 2)))))))))))
+                    (logior old (ash (logand code 3) (* plane 2))))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--make-qkx2-quants-k-reference
@@ -3692,7 +3692,7 @@ block variance SIGMA2."
                       (logior (aref scales (- group 8)) (ash (logand l 15) 4))))
               (aset scales (+ 8 (% group 4))
                     (logior (aref scales (+ 8 (% group 4)))
-                            (ash (ash l -4) (* 2 (/ group 4))))))
+                            (ash (ash l -4) (* 2 (/ group 4)))))))
           (dotimes (group 16)
             (let* ((packed (if (< group 8) (logand (aref scales group) 15)
                              (ash (aref scales (- group 8)) -4)))
@@ -3705,7 +3705,7 @@ block variance SIGMA2."
                   (let* ((x (aref floats (+ src (* group 16) i)))
                          (q (max -4 (min 3 (nl-llm-ggml--nearest-int-f32
                                             (nl-llm-ggml--round-f32 (/ x gd)))))))
-                    (aset lanes (+ (* group 16) i) (+ q 4))))))
+                    (aset lanes (+ (* group 16) i) (+ q 4)))))))
           (dotimes (i 12) (aset result (+ dst 96 i) (aref scales i)))
           (aset result (+ dst 108) (logand d-half 255))
           (aset result (+ dst 109) (ash d-half -8)))
@@ -3718,7 +3718,7 @@ block variance SIGMA2."
               (setq code (- code 4)))
             (let ((qindex (+ dst 32 (* chunk 32) lane)))
               (aset result qindex
-                    (logior (aref result qindex) (ash (logand code 3) (* plane 2))))))))))))
+                    (logior (aref result qindex) (ash (logand code 3) (* plane 2))))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--encode-q4-k-imatrix-reference (floats imatrix)

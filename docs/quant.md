@@ -179,13 +179,10 @@ that adapter.
   shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
   five weight patterns. It currently fails at seed 7851, three blocks, sparse
   values, random positive weights, byte 18 (got 10, expected 0), in the low-bit quant payload. The test is `test/quant-q6-imatrix-reference.py`.
-- Q3_K importance-matrix encoding and C reference support are ported. Its
-  shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
-  five weight patterns. It currently fails at seed 7851, one block, randomly
-  scaled uniform values, unit weights, byte 4 (got 255, expected 239), in the
-  high-bit mask. Scale bytes now match after fixing high-bit packing; lane
-  payload still differs. The test reports block heads and the scale trailer.
-  The test is
+- Q3_K importance-matrix encoding now passes its shared-raw-f32 reference test
+  on Emacs and NeLisp: six seeds, five row sizes, six value shapes, and five
+  weight patterns (30 cases per runtime). The pass followed fixes to scale-bit
+  packing and separation of scale and lane loops. See
   `test/quant-q3-imatrix-reference.py`.
 - Q5_K importance-matrix encoding now passes its shared-raw-f32 test on both
   runtimes: six seeds, five row sizes, six value shapes, and five weight
@@ -540,6 +537,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
+| Q3_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
