@@ -86,6 +86,12 @@
                   (nl-llm-jinja--parse-expression left)
                   (nl-llm-jinja--parse-expression right)))
         (if (string-match
+             "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+divisibleby(\\(.+\\))\\'"
+             expression)
+            (list 'test "divisibleby"
+                  (nl-llm-jinja--parse-expression (match-string 1 expression))
+                  (nl-llm-jinja--parse-expression (match-string 2 expression)))
+          (if (string-match
              "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+\\(defined\\|undefined\\|none\\|number\\|string\\|true\\|false\\|odd\\|even\\)\\'"
              expression)
             (list 'test (match-string 2 expression)
@@ -109,7 +115,7 @@
             (if (cdr parts)
                 (list 'filters node (mapcar #'nl-llm-jinja--parse-filter
                                             (cdr parts)))
-              node))))))))
+              node)))))))))
 
 (defun nl-llm-jinja--parse-filter (source)
   "Compile a filter SOURCE with optional simple positional arguments."
@@ -577,7 +583,11 @@
              ("true" (eq value t))
              ("false" (eq value :false))
              ("odd" (and (integerp value) (/= (% value 2) 0)))
-             ("even" (and (integerp value) (= (% value 2) 0))))
+             ("even" (and (integerp value) (= (% value 2) 0)))
+             ("divisibleby"
+              (let ((divisor (nl-llm-jinja--eval (nth 3 expression) vars)))
+                (and (integerp value) (integerp divisor) (/= divisor 0)
+                     (= (% value divisor) 0)))))
            t :false)))
     ('filters
      (let ((value (nl-llm-jinja--eval (nth 1 expression) vars)))
