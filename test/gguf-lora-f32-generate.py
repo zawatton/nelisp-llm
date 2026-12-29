@@ -114,23 +114,6 @@ for rank, projection in enumerate(("q", "k", "v", "o", "gate", "up", "down"), 1)
     multi[f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_A.weight"] = torch.randn(rank, input_size, dtype=torch.float64)
     multi[f"base_model.model.model.layers.0.{section}.{projection}_proj.lora_B.weight"] = torch.randn(output_size, rank, dtype=torch.float64)
 save_file(multi, str(adapter / "adapter_model.safetensors"))
-lm_head = root / "lora-lm-head"
-lm_head.mkdir(parents=True, exist_ok=True)
-(lm_head / "adapter_config.json").write_text(json.dumps({
-    "base_model_name_or_path": str(base), "r": 3, "lora_alpha": 4.25,
-    "target_modules": ["lm_head"], "peft_type": "LORA", "task_type": "CAUSAL_LM",
-}))
-torch.manual_seed(91726)
-save_file({
-    "base_model.model.lm_head.lora_A.weight": torch.randn(3, 16, dtype=torch.float64),
-    "base_model.model.lm_head.lora_B.weight": torch.randn(32, 3, dtype=torch.float64),
-}, str(lm_head / "adapter_model.safetensors"))
-for output_type in ("f32", "f16", "bf16", "q8_0"):
-    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
-                    str(lm_head), "--base", str(base),
-                    "--outfile", str(root / f"reference-lm-head-{output_type}.gguf"),
-                    "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL)
 sharded_adapter = root / "sharded" / "lora-multi"
 sharded_adapter.mkdir(parents=True, exist_ok=True)
 (sharded_adapter / "adapter_config.json").write_text(
@@ -169,11 +152,6 @@ for family, architecture in (("qwen2", "Qwen2ForCausalLM"),
         subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
                         str(adapter), "--base", str(family_base),
                         "--outfile", str(root / f"reference-{family}-{output_type}.gguf"),
-                        "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
-        subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
-                        str(lm_head), "--base", str(family_base),
-                        "--outfile", str(root / f"reference-{family}-lm-head-{output_type}.gguf"),
                         "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
 
@@ -531,5 +509,14 @@ for output_type in ("f32", "f16", "bf16", "q8_0"):
                     "--outfile", str(root / f"reference-lm-head-{output_type}.gguf"),
                     "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
+for family in ("qwen2", "qwen3", "gemma", "gemma2", "gemma3", "gemma3n",
+               "mistral", "qwen2-moe", "qwen3-moe"):
+    family_base = root / f"base-{family}"
+    for output_type in ("f32", "f16", "bf16", "q8_0"):
+        subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_lora_to_gguf.py",
+                        str(lm_head), "--base", str(family_base),
+                        "--outfile", str(root / f"reference-{family}-lm-head-{output_type}.gguf"),
+                        "--outtype", output_type], check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
 
 print("generated pinned Llama/Mistral/Qwen2/Qwen3/Gemma/Phi-2/Phi-3 LoRA, lm_head, embeddings, norms, sharded pairs, and F32/F16/BF16/Q8_0 outputs")
