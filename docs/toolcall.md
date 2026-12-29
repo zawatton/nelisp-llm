@@ -125,12 +125,14 @@ used as a passing oracle.
 Run `make test-toolcall` under Emacs and `make test-toolcall-nelisp` under
 NeLisp. Run `test/generate-toolcall-reference-fixture.sh` to regenerate the
 small (< 300 KB combined) outputs from the four b13726 reference test programs
-and the 1,000-case PEG differential fixture. The randomized probe uses seed
-`833697574`; the Lisp test runs each literal, input prefix/mismatch and partial
-flag against the expected status produced by the reference PEG library. A
-second fixture contains 17 complete and partial JSON cases generated directly
-from the b13726 PEG library, including malformed `{x` and ambiguous numeric
-prefixes.
+and the 3,000-case PEG differential fixture. The randomized probe uses four
+printed seeds with 750 cases each and 20 parser shapes spanning literals, sequences, choices,
+repetition, character classes, lookahead, `until`, `through`, tags, atomic
+parsers, quoted strings and JSON. For every case the Lisp test compares status,
+end offset, top-level nodes and recursive reachable AST node count with the
+reference library. A second fixture contains 17 complete and partial JSON cases
+generated directly from the b13726 PEG library, including malformed `{x` and
+ambiguous numeric prefixes.
 The test binary output was generated from the tag b13726 source archive. The
 initial CMake build needed `LLAMA_BUILD_SERVER=ON` for `test-chat`, which also
 built its `mtmd` dependency.

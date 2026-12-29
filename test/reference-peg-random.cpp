@@ -1,41 +1,106 @@
 // Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors
-// Test-only differential probe for the b13726 PEG literal parser.
-
+// Broad seeded PEG combinator oracle for b13726.
 #include "peg-parser.h"
-
+#include <array>
 #include <cstdint>
 #include <iostream>
 #include <random>
+#include <sstream>
 #include <string>
 
-int main() {
-    constexpr uint32_t seed = 0x31b13726;
-    constexpr int count = 1000;
-    std::mt19937 rng(seed);
-    std::uniform_int_distribution<int> length_dist(2, 24);
-    std::uniform_int_distribution<int> char_dist(0, 5);
-    const std::string alphabet = "abcxyz";
-    std::cout << "# seed=" << seed << " count=" << count << "\n";
-    for (int index = 0; index < count; ++index) {
-        const int length = length_dist(rng);
-        std::string literal;
-        for (int i = 0; i < length; ++i) literal.push_back(alphabet[char_dist(rng)]);
-        const int kind = index % 3;
-        const int cut = 1 + (rng() % (length - 1));
-        std::string input;
-        bool partial = false;
-        if (kind == 0) input = literal;
-        else if (kind == 1) { input = literal.substr(0, cut); partial = true; }
-        else { input = literal.substr(0, cut) + "!"; partial = true; }
+static const char * status_name(const common_peg_parse_result & result) {
+    return result.success() ? "success" : result.need_more_input() ? "need-more" : "fail";
+}
 
-        common_peg_parser_builder builder;
-        auto root = builder.literal(literal);
-        builder.set_root(root);
-        auto arena = builder.build();
-        common_peg_parse_context ctx(input, partial ? COMMON_PEG_PARSE_FLAG_LENIENT
-                                                    : COMMON_PEG_PARSE_FLAG_NONE);
-        const auto result = arena.parse(ctx);
-        const char * status = result.success() ? "success" : result.need_more_input() ? "need-more" : "fail";
-        std::cout << literal << '\t' << input << '\t' << (partial ? 1 : 0) << '\t' << status << '\n';
+static std::string hex_text(const std::string_view & text) {
+    static const char hex[] = "0123456789abcdef";
+    std::string out;
+    for (unsigned char byte : text) {
+        out.push_back(hex[byte >> 4]);
+        out.push_back(hex[byte & 15]);
+    }
+    return out;
+}
+
+int main() {
+    const std::array<uint32_t, 4> seeds = { 0x31b13726, 0x10203040, 0x5eed1234, 0x7f00aa55 };
+    const std::array<std::string, 12> words = { "a", "b", "ab", "ba", "x", "xy", "1", "12", " ", "<>", "abc", "z" };
+    const std::string alphabet = "abxyz12 <>";
+    std::cout << "# seeds=";
+    for (size_t i = 0; i < seeds.size(); ++i) std::cout << (i ? "," : "") << seeds[i];
+    std::cout << " cases-per-seed=750 shapes=20\n";
+    for (uint32_t seed : seeds) {
+        std::mt19937 rng(seed);
+        for (int i = 0; i < 750; ++i) {
+            const int shape = rng() % 20;
+            const std::string a = words[rng() % words.size()];
+            const std::string b = words[rng() % words.size()];
+            const int mode = rng() % 5;
+            std::string target, input;
+            bool partial = mode == 1 || mode == 2;
+            common_peg_parser_builder builder;
+            common_peg_parser root = builder.eps();
+            switch (shape) {
+                case 0: root = builder.literal(a); target = a; break;
+                case 1: root = builder.sequence({builder.literal(a), builder.literal(b)}); target = a + b; break;
+                case 2: root = builder.choice({builder.literal(a), builder.literal(b)}); target = a; break;
+                case 3: root = builder.optional(builder.literal(a)); target = (rng() % 2) ? a : ""; break;
+                case 4: {
+                    int count = rng() % 3;
+                    root = builder.repeat(builder.literal(a), 0, 2);
+                    while (count--) target += a;
+                    break;
+                }
+                case 5: {
+                    const std::string classes = "[abxyz]";
+                    root = builder.chars(classes, 1, 2);
+                    target = std::string(1, alphabet[rng() % 5]);
+                    break;
+                }
+                case 6: root = builder.any(); target = std::string(1, alphabet[rng() % alphabet.size()]); break;
+                case 7: root = builder.token({a, b}); target = (rng() % 2) ? a : b; break;
+                case 8: root = builder.peek(builder.literal(a)); target = a; break;
+                case 9: root = builder.negate(builder.literal(a)); target = b; break;
+                case 10: root = builder.until(a); target = b + a; break;
+                case 11: root = builder.through(builder.literal(b), builder.literal(a)); target = b + a; break;
+                case 12: root = builder.sequence({builder.start(), builder.literal(a)}); target = a; break;
+                case 13: root = builder.sequence({builder.literal(a), builder.end()}); target = a; break;
+                case 14: root = builder.space(); target = " "; break;
+                case 15: root = builder.chars("[^ab]", 1, 1); target = "x"; break;
+                case 16: root = builder.tag("sample", builder.literal(a)); target = a; break;
+                case 17: root = builder.atomic(builder.literal(a)); target = a; break;
+                case 18: root = builder.quoted_string(); target = "\"" + a + "\""; break;
+                default: {
+                    const std::array<std::string, 6> json_values = {
+                        "{\"a\":1}", "[true,null]", "\"x\"", "42", "false", "{\"k\":[1,2]}"
+                    };
+                    root = builder.json();
+                    target = json_values[rng() % json_values.size()];
+                    break;
+                }
+            }
+            if (mode == 0) input = target;
+            else if (mode == 1) input = target.empty() ? "" : target.substr(0, rng() % (target.size() + 1));
+            else if (mode == 2) input = target + "!";
+            else if (mode == 3) input = words[rng() % words.size()];
+            else input = target + words[rng() % words.size()];
+            builder.set_root(root);
+            auto arena = builder.build();
+            common_peg_parse_context ctx(input, partial ? COMMON_PEG_PARSE_FLAG_LENIENT : COMMON_PEG_PARSE_FLAG_NONE);
+            const auto result = arena.parse(ctx);
+            size_t reachable = 0;
+            std::ostringstream signature;
+            ctx.ast.visit(result, [&](const common_peg_ast_node & node) {
+                if (reachable++) signature << ';';
+                signature << (node.rule.empty() ? node.tag : node.rule) << '|'
+                          << node.start << '|' << node.end << '|'
+                          << (node.is_partial ? 1 : 0) << '|' << hex_text(node.text);
+            });
+            std::cout << seed << '\t' << shape << '\t' << a << '\t' << b << '\t'
+                      << input << '\t' << (partial ? 1 : 0) << '\t'
+                      << status_name(result) << '\t' << result.end << '\t'
+                      << result.nodes.size() << '\t' << reachable << '\t'
+                      << (signature.str().empty() ? "-" : signature.str()) << '\n';
+        }
     }
 }

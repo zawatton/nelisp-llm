@@ -20,6 +20,50 @@
   (cl-loop for node in nodes sum
            (1+ (nl-llm-toolcall-test-node-count (plist-get node :children)))))
 
+(defun nl-llm-toolcall-test-node-signature (nodes)
+  "Return a pre-order signature for NODES, including text and spans."
+  (let (items)
+    (cl-labels ((visit (node)
+                  (let ((bytes (encode-coding-string (or (plist-get node :text) "")
+                                                     'utf-8 t)))
+                    (push (format "%s|%d|%d|%d|%s"
+                                  (or (plist-get node :tag) "")
+                                  (plist-get node :start) (plist-get node :end)
+                                  (if (plist-get node :partial) 1 0)
+                                  (mapconcat (lambda (byte) (format "%02x" byte))
+                                             (string-to-list bytes) ""))
+                          items)
+                    (mapc #'visit (plist-get node :children)))))
+      (mapc #'visit nodes))
+    (mapconcat #'identity (nreverse items) ";")))
+
+(defun nl-llm-toolcall-test-random-parser (shape first second)
+  "Build reference parser SHAPE with FIRST and SECOND literal parameters."
+  (pcase (string-to-number shape)
+    (0 (nl-llm-peg-literal first))
+    (1 (nl-llm-peg-sequence (nl-llm-peg-literal first)
+                            (nl-llm-peg-literal second)))
+    (2 (nl-llm-peg-choice (nl-llm-peg-literal first)
+                          (nl-llm-peg-literal second)))
+    (3 (nl-llm-peg-optional (nl-llm-peg-literal first)))
+    (4 (nl-llm-peg-repeat (nl-llm-peg-literal first) 0 2))
+    (5 (nl-llm-peg-chars "abxyz" 1 2))
+    (6 (nl-llm-peg-any))
+    (7 (nl-llm-peg-token-set (list first second)))
+    (8 (nl-llm-peg-peek (nl-llm-peg-literal first)))
+    (9 (nl-llm-peg-negate (nl-llm-peg-literal first)))
+    (10 (nl-llm-peg-until first))
+    (11 (nl-llm-peg-through (nl-llm-peg-literal second)
+                            (nl-llm-peg-literal first)))
+    (12 (nl-llm-peg-sequence (nl-llm-peg-start) (nl-llm-peg-literal first)))
+    (13 (nl-llm-peg-sequence (nl-llm-peg-literal first) (nl-llm-peg-end)))
+    (14 (nl-llm-peg-space))
+    (15 (nl-llm-peg-chars "^ab" 1 1))
+    (16 (nl-llm-peg-tag "sample" (nl-llm-peg-literal first)))
+    (17 (nl-llm-peg-atomic (nl-llm-peg-literal first)))
+    (18 (nl-llm-peg-quoted-string))
+    (19 (nl-llm-peg-json))))
+
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
   (let* ((literal (nl-llm-peg-literal "abc"))
@@ -472,28 +516,59 @@
                                      (search-forward (if (string-match-p "auto-parser" fixture)
                                                          "assertions : 531" "assertions : 215") nil t))))))))))
       (let ((path (expand-file-name "llama-b13726-peg-random.tsv" fixture-dir))
-            (count 0) (mismatches 0) seed)
+            (count 0) (mismatches 0) seed (examples nil))
         (when (file-readable-p path)
           (with-temp-buffer
             (insert-file-contents path)
             (goto-char (point-min))
-            (when (looking-at "# seed=\\([0-9]+\\) count=\\([0-9]+\\)")
+            (when (looking-at "# seeds=\\([^ ]+\\)")
               (setq seed (match-string 1)))
             (forward-line 1)
             (while (not (eobp))
               (let ((fields (split-string (buffer-substring-no-properties
                                            (line-beginning-position) (line-end-position)) "\t")))
-                (when (= (length fields) 4)
-                  (let* ((parser (nl-llm-peg-literal (nth 0 fields)))
-                         (partial (equal (nth 2 fields) "1"))
-                         (actual (plist-get (nl-llm-peg-parse parser (nth 1 fields) partial) :status)))
+                (when (= (length fields) 11)
+                  (let* ((parser (nl-llm-toolcall-test-random-parser
+                                  (nth 1 fields) (nth 2 fields) (nth 3 fields)))
+                         (partial (equal (nth 5 fields) "1"))
+                         (actual (nl-llm-peg-parse parser (nth 4 fields) partial)))
                     (setq count (1+ count))
-                    (unless (equal (symbol-name actual) (nth 3 fields))
-                      (setq mismatches (1+ mismatches))))))
+                    (unless (and (equal (symbol-name (plist-get actual :status))
+                                        (nth 6 fields))
+                                 (= (plist-get actual :end)
+                                    (string-to-number (nth 7 fields)))
+                                 (= (length (plist-get actual :nodes))
+                                    (string-to-number (nth 8 fields)))
+                                 (= (nl-llm-toolcall-test-node-count
+                                     (plist-get actual :nodes))
+                                    (string-to-number (nth 9 fields)))
+                                 (equal (nl-llm-toolcall-test-node-signature
+                                         (plist-get actual :nodes))
+                                        (if (equal (nth 10 fields) "-") ""
+                                          (nth 10 fields))))
+                      (setq mismatches (1+ mismatches))
+                      (when (< (length examples) 8)
+                        (push (format "shape=%s a=%S b=%S input=%S partial=%s expected=%s/%s/n%s/t%s actual=%s/%s/n%s/t%s refnodes=%s localnodes=%s"
+                                      (nth 1 fields) (nth 2 fields) (nth 3 fields)
+                                      (nth 4 fields) (nth 5 fields) (nth 6 fields)
+                                      (nth 7 fields) (nth 8 fields) (nth 9 fields)
+                                      (plist-get actual :status) (plist-get actual :end)
+                                      (length (plist-get actual :nodes))
+                                      (nl-llm-toolcall-test-node-count
+                                       (plist-get actual :nodes))
+                                      (substring (nth 10 fields) 0
+                                                 (min 160 (length (nth 10 fields))))
+                                      (substring (nl-llm-toolcall-test-node-signature
+                                                  (plist-get actual :nodes)) 0
+                                                 (min 160 (length
+                                                           (nl-llm-toolcall-test-node-signature
+                                                            (plist-get actual :nodes))))))
+                              examples))))))
               (forward-line 1))))
+        (dolist (example (nreverse examples)) (princ (concat "  " example "\n")))
         (nl-llm-toolcall-test-check
          (format "reference randomized PEG cases seed %s (%d cases)" (or seed "missing") count)
-         (and (= count 1000) (= mismatches 0))))
+         (and (= count 3000) (= mismatches 0))))
       (let ((path (expand-file-name "llama-b13726-peg-json.tsv" fixture-dir))
             (count 0) (mismatches 0))
         (when (file-readable-p path)
