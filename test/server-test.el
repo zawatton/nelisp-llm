@@ -164,6 +164,12 @@
     (should (= (plist-get (car choices) :index) 0))
     (should (= (plist-get (cadr choices) :index) 1))
     (should (equal (plist-get (car choices) :text) "ok"))
+    (should (equal (plist-get payload :system_fingerprint) "b1-test"))
+    (should (plist-member payload :timings))
+    (should (= (plist-get (plist-get (plist-get payload :usage)
+                                     :prompt_tokens_details)
+                             :cached_tokens)
+               0))
     (should (= (plist-get (plist-get payload :usage) :completion_tokens) 4))))
 
 (ert-deftest nl-llm-server-openai-max-tokens-reaches-backend ()

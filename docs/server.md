@@ -94,6 +94,9 @@ stop sequences, logprobs, real usage accounting, tool execution, and resumable
 streams.
 OpenAI `max_tokens` now maps to the backend `n_predict` limit, covered by
 zero and one token deterministic cases.
+Non-streaming OpenAI responses also include reference-shaped fingerprint,
+timing, and prompt cache detail fields; the deterministic test checks their
+presence and zero cache count.
 `/v1/chat/completions` with `stream: true` now emits SSE role, token, finish,
 timing, and `[DONE]` frames in the b13726 event shape. A deterministic test
 checks frame order and decoded token data. IDs, fingerprints, timings, and

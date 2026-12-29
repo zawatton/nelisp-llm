@@ -187,7 +187,20 @@ This exercises the save file protocol without pretending to contain KV data."
       (let* ((text (cadar choices))
              (n (caddar choices))
              (usage (list :prompt_tokens (length ids) :completion_tokens total-tokens
-                          :total_tokens (+ (length ids) total-tokens))))
+                          :total_tokens (+ (length ids) total-tokens)
+                          :prompt_tokens_details (list :cached_tokens 0)))
+             (prompt-ms (or (plist-get result :prompt-ms) 0.0))
+             (predicted-ms (or (plist-get result :predicted-ms) 0.0))
+             (timings (list :cache_n 0 :prompt_n (length ids) :prompt_ms prompt-ms
+                            :prompt_per_token_ms (if (> (length ids) 0)
+                                                     (/ prompt-ms (length ids)) 0.0)
+                            :prompt_per_second (if (> prompt-ms 0)
+                                                   (/ (* 1000.0 (length ids)) prompt-ms) 0.0)
+                            :predicted_n total-tokens :predicted_ms predicted-ms
+                            :predicted_per_token_ms (if (> total-tokens 0)
+                                                        (/ predicted-ms total-tokens) 0.0)
+                            :predicted_per_second (if (> predicted-ms 0)
+                                                      (/ (* 1000.0 total-tokens) predicted-ms) 0.0))))
       (cond
        ((equal path "/completion")
         (let* ((info (funcall (plist-get nl-llm-server-backend :model-info)))
@@ -237,7 +250,8 @@ This exercises the save file protocol without pretending to contain KV data."
                                :predicted_per_token_ms (if (> n 0) (/ predicted-ms n) 0.0)
                                :predicted_per_second (if (> predicted-ms 0) (/ (* 1000.0 n) predicted-ms) 0.0)))))
        ((equal path "/v1/completions")
-        (list :id "cmpl-test" :object "text_completion" :created (floor (float-time))
+        (list :id "chatcmpl-test" :object "text_completion" :created (floor (float-time))
+              :system_fingerprint "b1-test"
               :model "test-model"
               :choices (vconcat (mapcar (lambda (choice)
                                           (list :text (cadr choice) :index (car choice)
@@ -245,9 +259,11 @@ This exercises the save file protocol without pretending to contain KV data."
                                                 :finish_reason (if (equal (plist-get result :stop-reason)
                                                                           "stop") "stop" "length")))
                                         choices))
+              :timings timings
               :usage usage))
        (t
         (list :id "chatcmpl-test" :object "chat.completion" :created (floor (float-time))
+              :system_fingerprint "b1-test"
               :model "test-model"
               :choices (vconcat (mapcar (lambda (choice)
                                           (list :index (car choice)
@@ -255,6 +271,7 @@ This exercises the save file protocol without pretending to contain KV data."
                                                 :finish_reason (if (equal (plist-get result :stop-reason)
                                                                           "stop") "stop" "length")))
                                         choices))
+              :timings timings
               :usage usage)))))))
 
 (defun nl-llm-server--messages (body)
