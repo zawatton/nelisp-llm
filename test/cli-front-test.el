@@ -266,6 +266,19 @@
                                        "again")
                                 (equal output "ready STOP"))))
 
+(let* ((session (nl-llm-cli-session-new (nl-llm-cli-front--backend)
+                                       '(:system-prompt "keep")))
+       output)
+  (setf (nl-llm-cli-session-pending-text session) "staged")
+  (nl-llm-cli--command session "/clear now" (lambda (text) (setq output text)))
+  (nl-llm-cli-front--check "clear removes staged text and keeps system prompt"
+                           (and (null (nl-llm-cli-session-pending-text session))
+                                (equal output "Conversation cleared.")
+                                (= (length (nl-llm-cli-session-messages session)) 1)
+                                (equal (plist-get
+                                        (car (nl-llm-cli-session-messages session)) :role)
+                                       "system"))))
+
 (let ((output ""))
   (nl-llm-cli-front--check "tool dispatch help without a model"
                            (and (eq (nl-llm-cli-main nil '("--help")
@@ -337,4 +350,4 @@
                                 (numberp (plist-get result :tokens-per-second)))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=30 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=31 failures=%d\n" nl-llm-cli-front--failures))

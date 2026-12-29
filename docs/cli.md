@@ -52,14 +52,12 @@ reasoning visibility, and terminal color gating. The plain completion path uses
 the same `:tokenize`, `:generate`, and `:detokenize` backend functions without
 chat rendering. A deterministic test backend covers these paths.
 
-Item 2 remains partial. Failing cases are multimodal file commands,
-model-specific reasoning tags, reverse-prompt
+Item 2 remains partial. Failing cases are llama.cpp `/glob`, multimodal file
+commands, model-specific reasoning tags, reverse-prompt
 interruption during generation (the current implementation clips after
 generation), session replay formats, and exact tty autodetection on NeLisp.
 `/read <file>` stages the reference `--- File: <file> ---` block into the next
-user message and reports missing-file errors. `/glob <pattern>` walks regular
-files and stages matching text with `*`, `**`, `?`, and bracket classes; the
-reference's 100-file cap is applied.
+user message and reports missing-file errors.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. Item 3 remains partial: the
 library completion call is
