@@ -1157,11 +1157,21 @@ Return the rule name."
               (root-schema (or (nth 4 args) schema))
               (ref-present (plist-member schema :$ref))
               (reference (plist-get schema :$ref))
+              (type (plist-get schema :type))
+              (type-list
+               (and (not (stringp type))
+                    (or (listp type) (vectorp type))
+                    (append type nil)))
               (alternatives
-               (and (not (plist-member schema :properties))
-                    (or (and (plist-member schema :oneOf)
-                             (plist-get schema :oneOf))
-                        (plist-get schema :anyOf))))
+               (or (and type-list
+                        (mapcar (lambda (item)
+                                  (plist-put (copy-sequence schema) :type item))
+                                type-list))
+                   (and (not type-list)
+                        (not (plist-member schema :properties))
+                        (or (and (plist-member schema :oneOf)
+                                 (plist-get schema :oneOf))
+                            (plist-get schema :anyOf)))))
               (all-of (plist-get schema :allOf))
               (single-all-of (and (listp all-of) (= (length all-of) 1)))
               (all-of-objects
@@ -1250,17 +1260,20 @@ Return the rule name."
               (constant (plist-member schema :const))
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
-              (type (plist-get schema :type))
               (object-schema (or (equal type "object")
-                                 (plist-member schema :properties)))
-              (array-schema (or (plist-member schema :items)
-                                (plist-member schema :prefixItems)))
+                                 (and (null type)
+                                      (or (plist-member schema :properties)
+                                          (and (plist-member schema :additionalProperties)
+                                               (not (eq (plist-get schema :additionalProperties)
+                                                        t)))))))
+              (array-schema
+               (and (or (equal type "array") (null type))
+                    (or (plist-member schema :items)
+                        (plist-member schema :prefixItems))))
               (min-length (or (plist-get schema :minLength) 0))
               (max-length (or (plist-get schema :maxLength) -1))
               (string-bounds
-               (and (or (equal type "string")
-                        (plist-member schema :minLength)
-                        (plist-member schema :maxLength))
+               (and (or (equal type "string") (null type))
                     (or (plist-member schema :minLength)
                         (plist-member schema :maxLength))))
               (integer-bounds
@@ -1279,13 +1292,6 @@ Return the rule name."
                     (stringp (plist-get schema :format))
                     (nl-llm-peg--grammar-schema-format
                      (plist-get schema :format))))
-              (type-list
-               (and (listp type)
-                    (cl-every (lambda (item)
-                                (member item '("string" "number" "boolean"
-                                               "null" "object" "array")))
-                              type)
-                    type))
               (expression
                (cond
                 (ref-present
