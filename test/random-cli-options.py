@@ -41,6 +41,34 @@ def cpu_range_value(randomizer):
     return randomizer.choice(["0x10-20", "01-0002", "-999-4", "4--0", "1-2z"])
 
 
+def cpu_mask_value(randomizer):
+    alphabet = "0123456789abcdefABCDEF"
+    shape = randomizer.randrange(9)
+    if shape == 0:
+        return ""
+    if shape == 1:
+        return "0x" + "".join(randomizer.choice(alphabet)
+                              for _ in range(randomizer.randrange(0, 140)))
+    if shape == 2:
+        return "".join(randomizer.choice(alphabet)
+                       for _ in range(randomizer.choice([1, 2, 31, 32, 127, 128, 129, 256])))
+    if shape == 3:
+        length = randomizer.choice([1, 8, 127, 128, 129, 140])
+        text = "".join(randomizer.choice(alphabet) for _ in range(length))
+        position = randomizer.randrange(min(length, 128))
+        return text[:position] + "z" + text[position + 1:]
+    if shape == 4:
+        return randomizer.choice(["0Xff", "0xg", "g", "0x-1", "0 x", "0x "])
+    if shape == 5:
+        return "".join(randomizer.choice(alphabet + "gZx, ")
+                       for _ in range(randomizer.randrange(0, 180)))
+    if shape == 6:
+        return "".join(randomizer.choice(alphabet) for _ in range(128)) + "!ignored"
+    if shape == 7:
+        return "0x" + "f" * 128 + "xignored"
+    return randomizer.choice(["0", "00", "deadbeef", "0xDEADBEEF", "x0x1"])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runner", required=True)
@@ -50,7 +78,7 @@ def main():
     randomizer = random.Random(args.seed)
     cases = []
     for _ in range(args.cases):
-        family = randomizer.randrange(9)
+        family = randomizer.randrange(10)
         if family == 0:
             value = randomizer.choice(["-1", "0", "1", "2", "8", "64", "bad"])
             argv = ["--threads", value]
@@ -83,7 +111,7 @@ def main():
                 ("--rope-scaling", "yarn"), ("--rope-scaling", "bad"),
                 ("--split-mode", "row"), ("--split-mode", "bad")])
             argv = [option, value]
-        else:
+        elif family == 8:
             option, value = randomizer.choice([
                 ("--color", "enabled"), ("--color", "yes"),
                 ("--color", "-1"), ("--reasoning", "disabled"),
@@ -91,6 +119,8 @@ def main():
                 ("--spec-draft-sampling", "probabilistic"),
                 ("--spec-draft-sampling", "random")])
             argv = [option, value]
+        else:
+            argv = ["--cpu-mask", cpu_mask_value(randomizer)]
         ref = subprocess.run([str(REFERENCE), *argv, "--help"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              check=False)

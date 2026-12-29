@@ -146,6 +146,40 @@
                                      "" "512-512" "x1-2" "3--4"
                                      "1-999999999999999999999999"))
                            '(t t t t t t t t t nil nil nil nil nil)))
+  (nl-llm-cli-test--check "CPU mask follows reference hex rules"
+                          (and (nl-llm-args--cpu-mask-valid-p "")
+                               (nl-llm-args--cpu-mask-valid-p "0x")
+                               (nl-llm-args--cpu-mask-valid-p "aF09")
+                               (nl-llm-args--cpu-mask-valid-p
+                                (concat (make-string 128 ?f) "x"))
+                               (not (nl-llm-args--cpu-mask-valid-p "0Xff"))
+                               (not (nl-llm-args--cpu-mask-valid-p "0xg"))
+                               (not (nl-llm-args--cpu-mask-valid-p
+                                     (concat (make-string 127 ?f) "z")))))
+  (nl-llm-cli-test--check "CPU mask validator reaches option families"
+                          (and
+                           (equal (nl-llm-args-parse '("--cpu-mask" "0x"))
+                                  '(:cpu_mask "0x"))
+                           (equal (nl-llm-args-parse
+                                   '("--cpu-mask-batch" "deadbeef"))
+                                  '(:cpu_mask_batch "deadbeef"))
+                           (condition-case nil
+                               (progn
+                                 (nl-llm-args-parse
+                                  '("--spec-draft-cpu-mask" "0xg"))
+                                 nil)
+                             (user-error t))))
+  (nl-llm-cli-test--check "CPU validators apply to preset values"
+                          (let ((preset (nl-llm-args-parse-ini
+                                         "[default]\ncpu-range=1x-2z\ncpu-mask=0xAf\n")))
+                            (and (equal (plist-get preset :cpu_range) "1x-2z")
+                                 (equal (plist-get preset :cpu_mask) "0xAf")
+                                 (condition-case nil
+                                     (progn
+                                       (nl-llm-args-parse-ini
+                                        "[default]\ncpu-mask=bag\n")
+                                       nil)
+                                   (user-error t)))))
   (nl-llm-cli-test--check "float values and reference range check"
                           (let ((values (nl-llm-args-parse
                                          '("--moe-cache-cpu-share" "0.5"
@@ -287,4 +321,4 @@
 
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=26 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=29 failures=%d\n" nl-llm-cli-test--failures))

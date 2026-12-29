@@ -45,7 +45,11 @@ Windows config paths and legacy config migration. `--cpu-range` follows
 `common.cpp` `parse_cpu_range`, including first-dash splitting, omitted
 endpoints, `stoull` numeric-prefix behavior, and the 512-thread bound. Random
 CLI/reference comparisons covered seeds `1`, `17`, `1729`, and `8675309` with
-1,000 mixed-shape cases per seed on each runtime. The INI parser supports
+1,000 mixed-shape cases per seed on each runtime. `--cpu-mask` and its batch
+and draft variants follow `parse_cpu_mask`: optional lowercase `0x`, hexadecimal
+digits, and the reference's 128-digit input cap. The same random cases include
+empty masks, prefixes, invalid bytes, and lengths on both sides of that cap.
+The INI parser supports
 global, default, and named preset sections;
 system defaults apply before environment values, then CLI arguments. Values
 from advertised environment variables seed the plist, with command-line values

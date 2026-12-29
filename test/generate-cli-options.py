@@ -159,6 +159,7 @@ def main():
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
             f":parameter :{parameter} :syntax {lisp_string(syntax)} "
             f":value-hint {lisp_string(value_hint) if value_hint else 'nil'} "
+            f":validator {lisp_string('cpu-mask') if any('cpu-mask' in name for name in names) else 'nil'} "
             f":positive-value {'nil' if inverted else 't'} "
             f":takes-value {'t' if value_hint else 'nil'} "
             f":program \"llama-cli\" :environment {environment} "
@@ -188,6 +189,12 @@ def main():
   (let ((allowed (plist-get row :allowed-values)))
     (when (and allowed (not (member value allowed)))
       (user-error "Invalid value for %s: %s" label value))
+    (when (and (equal (plist-get row :value-hint) "lo-hi")
+               (not (nl-llm-args--cpu-range-valid-p value)))
+      (user-error "Invalid CPU range for %s: %s" label value))
+    (when (and (equal (plist-get row :validator) "cpu-mask")
+               (not (nl-llm-args--cpu-mask-valid-p value)))
+      (user-error "Invalid CPU mask for %s: %s" label value))
     (if (and allowed (member "auto" allowed)
              (member "on" allowed) (member "off" allowed))
         (cond ((member value '("enabled" "true" "1")) "on")
@@ -422,6 +429,17 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '                     (nl-llm-args--cpu-range-endpoint (substring value (1+ dash))))))',
         '        (and start end t)))))',
         '',
+        '(defun nl-llm-args--cpu-mask-valid-p (value)',
+        '  "Return whether VALUE has the hex prefix and digit rules of parse_cpu_mask."',
+        '  (let* ((start (if (string-prefix-p "0x" value) 2 0))',
+        '         (end (+ start (min 128 (- (length value) start))))',
+        '         (valid t))',
+        '    (while (and valid (< start end))',
+        '      (unless (string-match-p "\\\\`[0-9A-Fa-f]\\\\\'" (substring value start (1+ start)))',
+        '        (setq valid nil))',
+        '      (setq start (1+ start)))',
+        '    valid))',
+        '',
         "(defun nl-llm-args-parse (arguments)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
@@ -451,9 +469,6 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                    (setq value (nl-llm-args--validate-value row value name))",
         "                    (when (nl-llm-args--numeric-row-p row)",
         "                      (setq value (nl-llm-args--number-value row value name)))",
-        '                    (when (and (equal (plist-get row :value-hint) "lo-hi")',
-        '                               (not (nl-llm-args--cpu-range-valid-p value)))',
-        '                      (user-error "Invalid CPU range: %s" value))',
         "                    (setq result (plist-put result parameter value)))",
         "                (when inline (user-error \"Option does not take a value: %s\" name))",
         "                (setq result (plist-put result parameter",
