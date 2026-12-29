@@ -1174,6 +1174,23 @@ Return the rule name."
               (ref-present (plist-member schema :$ref))
               (reference (plist-get schema :$ref))
               (type (plist-get schema :type))
+              (explicit-alternative-key
+               (and (not (plist-member schema :properties))
+                    (cond ((plist-member schema :oneOf) :oneOf)
+                          ((plist-member schema :anyOf) :anyOf))))
+              (explicit-alternative-value
+               (and explicit-alternative-key
+                    (plist-get schema explicit-alternative-key)))
+              (invalid-alternative
+               (and explicit-alternative-key
+                    (cond
+                     ((or (null explicit-alternative-value)
+                          (not (or (listp explicit-alternative-value)
+                                   (vectorp explicit-alternative-value))))
+                      'not-array)
+                     ((and (vectorp explicit-alternative-value)
+                           (= (length explicit-alternative-value) 0))
+                      'empty))))
               (type-list
                (and (not (stringp type))
                     (or (listp type) (vectorp type))
@@ -1183,10 +1200,9 @@ Return the rule name."
               (invalid-type
                (and type (not (or (stringp type) (listp type) (vectorp type)))))
               (alternatives
-               (or (and (not (plist-member schema :properties))
-                        (or (and (plist-member schema :oneOf)
-                                 (plist-get schema :oneOf))
-                            (plist-get schema :anyOf)))
+               (or (and explicit-alternative-key
+                        (not invalid-alternative)
+                        (append explicit-alternative-value nil))
                    (and type-list
                         (let ((index 0))
                           (dolist (item type-list)
@@ -1285,6 +1301,11 @@ Return the rule name."
               (constant (plist-member schema :const))
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
+              (invalid-enum
+               (and enum-present
+                    (or (null enum)
+                        (not (or (listp enum) (vectorp enum)))
+                        (and (vectorp enum) (= (length enum) 0)))))
               (object-schema (or (equal type "object")
                                  (and (null type)
                                       (or (plist-member schema :properties)
@@ -1324,6 +1345,12 @@ Return the rule name."
                 (ref-present
                  (nl-llm-peg--grammar-schema-ref
                   (car args) root-schema reference))
+                (invalid-alternative
+                 (error "JSON schema error at #/%s: %s"
+                        (substring (symbol-name explicit-alternative-key) 1)
+                        (if (eq invalid-alternative 'empty)
+                            "must not be empty"
+                          "must be an array of schemas")))
                 (alternatives
                  (let (branch-names)
                    (cl-loop for branch in (reverse alternatives)
@@ -1360,6 +1387,8 @@ Return the rule name."
                                      nil root-schema)))
                 (constant
                  (nl-llm-peg--grammar-quote (json-serialize (plist-get schema :const))))
+                (invalid-enum
+                 (error "JSON schema error at #: enum must be a non-empty array"))
                 (enum-present
                  (concat "(" (mapconcat
                               (lambda (value)
