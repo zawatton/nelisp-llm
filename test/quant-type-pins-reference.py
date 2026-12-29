@@ -53,7 +53,11 @@ for label, tensor, category, source, default, overrides, options, expected in ca
     forms.append(
         f"(unless (eq (nl-llm-quantize-resolve-tensor-type {tensor} '{category} '{source} '{default} "
         f"{overrides} {options} {mix}) '{expected}) (error \"{label}\"))")
-forms.append('(princ "tensor pin precedence PASS cases=13; reference type_flags=20 assertions\\n")')
+forms.extend([
+    "(unless (eq (nl-llm-quantize-resolve-tensor-type \"attn_q.weight\" 'attention 'f16 'q4_K nil '(:target-active t :ftype 7)) 'f16) (error \"target mode skips unused ftype\"))",
+    "(unless (eq (nl-llm-quantize-resolve-tensor-type \"attn_q.weight\" 'attention 'f16 'q4_K nil '(:pure t :ftype 7)) 'q4_K) (error \"pure mode skips unused ftype\"))",
+    '(princ "tensor pin precedence PASS cases=15; reference type_flags=20 assertions\\n")',
+])
 
 with tempfile.TemporaryDirectory(prefix="nl-quant-pins-") as directory:
     script = Path(directory) / "pins.el"

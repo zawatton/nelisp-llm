@@ -95,8 +95,11 @@ that adapter.
   target sizing and non-quantizable tensors retain source type; token and
   output pins beat named overrides; the `per_layer_token_embd.weight`
   exception allows an explicit override; manual overrides beat the mix
-  callback; pure mode skips the callback; shape fallback runs last. Ten Lisp
-  cases pass on both runtimes alongside b13726 `type_flags` (20 assertions).
+  callback; pure mode skips the callback; shape fallback runs last. Resolver
+  options `:ftype` and `:mix-context` construct the family callback, while an
+  explicitly supplied callback keeps precedence. Unused ftype metadata is
+  skipped in target and pure modes. Fifteen Lisp cases pass on both runtimes
+  alongside b13726 `type_flags` (20 assertions).
 - The b13726 automatic-mix layer predicate is ported as
   `nl-llm-quantize-use-more-bits-p`. A test extracts the exact lambda from
   `llama-quant.cpp`, compiles it as a reference helper, and compares all
@@ -749,12 +752,12 @@ imatrix file handling, and llama-quantize execution are still open.
 | Q2_K, Q4_K, Q5_K imatrix encoding, six seeds / 30 varied cases per type | exact bytes on Emacs and NeLisp |
 | Q6_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
-| Pin, override, pure, target-sizing, sentinel, and fallback precedence | 13 Lisp cases and b13726 `type_flags` pass |
+| Pin, override, pure, target-sizing, sentinel, ftype-option, and fallback precedence | 15 Lisp cases and b13726 `type_flags` pass |
 | Automatic-mix `use_more_bits` layer predicate | exact boolean results for 32,896 pairs on Emacs and NeLisp |
 | Tensor category precedence, expert predicate, and attention-v grouping | exact results for 1,034 names on Emacs and NeLisp |
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture rules plus resolver callback | exact direct results for 11,880 reference cases and exact resolver dispatch for quantized candidates on Emacs and NeLisp |
 | Expert-model layer parsing and decision-head handling | exact results for 816 inputs on Emacs and NeLisp |
-| Ftype-to-mix callback dispatcher | all 12 wired families matched their b13726 reference matrices through resolver on Emacs and NeLisp |
+| Ftype-to-mix callback dispatcher | all wired family matrices matched b13726 through resolver `:ftype`/`:mix-context` options on Emacs and NeLisp |
 | MXFP4_MOE expert tensor selection through resolver | matched the 592-case b13726 matrix for eligible quantized defaults on Emacs and NeLisp |
 | Unused K/V tensor name and layer cutoff | exact results for 3,672 names and cutoffs on Emacs and NeLisp |
 | IQ1/IQ2 low-bit category mix and resolver callback | exact results for 18,492 cases per path on Emacs and NeLisp |

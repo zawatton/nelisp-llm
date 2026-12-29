@@ -1195,15 +1195,16 @@ category when automatic mix adjustment is enabled."
          (output-type (plist-get options :output-tensor-type))
          (target-bpw (plist-get options :target-bpw))
          (target-size (plist-get options :target-size))
-         (ftype (plist-get options :ftype))
-         (mix-context (plist-get options :mix-context))
-         (effective-mix (or mix-function
-                            (and ftype
-                                 (nl-llm-quantize-mix-function-for-ftype
-                                  ftype mix-context))))
          (target-active (or (plist-get options :target-active)
                             (and (numberp target-bpw) (/= target-bpw -1.0))
                             (and (numberp target-size) (/= target-size -1))))
+         (ftype (plist-get options :ftype))
+         (mix-context (plist-get options :mix-context))
+         (effective-mix (or mix-function
+                            (and ftype (not target-active) allows
+                                 (not (plist-get options :pure))
+                                 (nl-llm-quantize-mix-function-for-ftype
+                                  ftype mix-context))))
          (manual (nl-llm-quantize-tensor-type-override tensor-name overrides))
          (named-layer (and (eq category 'token_embd)
                            (string= tensor-name "per_layer_token_embd.weight")

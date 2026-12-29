@@ -68,8 +68,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-mxfp4-moe-") as directory:
         if not moe or symbols[candidate] in quantized:
             forms.append(
                 f"(let* ((context (list :ftype '{mode})) "
-                f"(mix (nl-llm-quantize-mix-function-for-ftype '{mode} context)) "
-                f"(actual (nl-llm-quantize-resolve-tensor-type {json.dumps(name)} 'other 'f32 '{symbols[candidate]} nil nil mix))) "
+                f"(actual (nl-llm-quantize-resolve-tensor-type {json.dumps(name)} 'other 'f32 '{symbols[candidate]} nil (list :ftype '{mode} :mix-context context)))) "
                 f"(unless (= (car (rassq actual nl-llm-ggml--enum-names)) {int(out)}) "
                 f"(error \"MXFP4_MOE resolver candidate=%S mode=%S name=%s actual=%S want={int(out)}\" "
                 f"'{symbols[candidate]} '{mode} {json.dumps(name)} actual)))")
