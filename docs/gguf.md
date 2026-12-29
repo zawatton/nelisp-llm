@@ -53,7 +53,7 @@ and it is not a meaningful throughput benchmark.
 
 This implementation is not yet a complete port of b13726 `gguf.cpp`. The
 reader still needs broader references for tensor type sizes and float special
-values, and does not yet reproduce every C++ validation case. Markdown dump, array metadata edits, Hugging Face conversion for the four
+values, and does not yet reproduce every C++ validation case. array metadata edits, Hugging Face conversion for the four
 named families, and legacy converters remain unfinished. The writer supports primitive typed metadata arrays; duplicate-key overwrite
 behavior and unusual nested array encodings still need review.
 
@@ -145,8 +145,7 @@ own repeated-option handling remains the responsibility of the caller.
 
 ## Remaining scope
 
-Remaining unfinished scope: the `gguf_dump.py --markdown` output, array
-metadata edits, HF config and tokenizer conversion for
+Remaining unfinished scope: array metadata edits, HF config and tokenizer conversion for
 Llama/Qwen2/Qwen3/Mistral/Gemma, and llama2c/LoRA/PEFT legacy converters. Reader validation still misses some gguf.cpp error cases and
 not every tensor type has a reference fixture. Model-scale hashing/writer
 throughput is not measured.
@@ -197,4 +196,4 @@ files. Tiny two-shard tests pass in Emacs and NeLisp. The environment has no
 `safetensors`, `transformers`, or `sentencepiece` Python modules, so the b13726
 Hugging Face converter cannot currently run for conversion parity fixtures;
 this is an observed dependency limitation, not a converter implementation.
-The default plain-text `gguf_dump.py` output is now also implemented and compared exactly with b13726 on the metadata and tensor fixtures, both with and without tensor rows. The `--markdown` report remains unfinished.
+The default plain-text `gguf_dump.py` output is now also implemented and compared exactly with b13726 on the metadata and tensor fixtures, both with and without tensor rows. Markdown output is compared byte for byte against b13726 on metadata-only and tensor fixtures, with and without tensor rows, on Emacs and NeLisp.
