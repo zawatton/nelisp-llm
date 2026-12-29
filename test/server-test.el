@@ -75,6 +75,10 @@
     (should (equal (nth 0 request) "POST"))
     (should (equal (nth 4 request) "ok"))))
 
+(ert-deftest nl-llm-server-http-unsupported-status-phrase ()
+  (should (string-prefix-p "HTTP/1.1 501 Not Implemented\r\n"
+                           (nl-llm-http-response 501 "{}"))))
+
 (ert-deftest nl-llm-server-messages-generates-content-and-usage ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route

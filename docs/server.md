@@ -53,6 +53,10 @@ Authentication accepts the reference's raw key, `Bearer` key, and `X-Api-Key`
 forms. A wrong nonempty Authorization header takes precedence over a correct
 `X-Api-Key`, matching b13726.
 
+The HTTP response formatter now emits standard reason phrases for 501 and
+other supported error statuses; the disabled-feature path no longer says
+`501 OK`. Both runtime suites cover the 501 phrase.
+
 The chunked request decoder consumes both an empty trailer section and named
 trailers, then leaves any following keep-alive request at the correct byte
 offset. A b13726 HTTP probe with `X-Probe: yes` returned HTTP 200; parser tests
@@ -136,7 +140,7 @@ compared exactly. These fixture cases pass on both runtimes. Differential
 comparisons for other endpoints, 1,000 randomized cases, and the reference
 Python suite have not yet been run.
 
-`make test-server` and `make test-server-nelisp` run 43 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 44 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
