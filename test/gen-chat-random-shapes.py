@@ -23,7 +23,8 @@ def make_cases(seed):
             y = rng.choice([rng.randint(-1000, 1000), rng.uniform(-20, 20)])
             cases.append({"kind": kind, "x": x, "y": y})
         elif kind == "text":
-            cases.append({"kind": kind, "value": rng.choice(TEXTS)})
+            cases.append({"kind": kind, "value": rng.choice(TEXTS),
+                          "format": "{}|{}", "first": rng.choice(NAMES)})
         elif kind == "sequence":
             cases.append({"kind": kind, "numbers": [rng.randint(-50, 50)
                                                        for _ in range(rng.randint(1, 9))]})
