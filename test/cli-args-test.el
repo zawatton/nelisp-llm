@@ -217,6 +217,12 @@
                                         '("--moe-cache-cpu-share" "1.1"))
                                        nil)
                                    (user-error t)))))
+  (nl-llm-cli-test--check "numeric boolean hints retain handler conversion"
+                          (and (equal (nl-llm-args-parse '("--poll" "101"))
+                                      '(:poll 101))
+                               (equal (nl-llm-args-parse
+                                       '("--cpu-strict" "2tail"))
+                                      '(:cpu_strict 2))))
   (nl-llm-cli-test--check "priority handler range follows reference"
                           (and (equal (plist-get
                                        (gethash "--prio" nl-llm-args--option-index)
