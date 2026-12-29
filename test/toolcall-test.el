@@ -92,6 +92,20 @@
     (nl-llm-toolcall-test-check "PEG grammar serializes until delimiter"
       (string-match-p "^until-[a-f0-9]+ ::= "
                       (nl-llm-peg-grammar (nl-llm-peg-until "</x>"))))
+    (let* ((grammar (nl-llm-peg-grammar
+                     (nl-llm-peg-until-one-of '("END" "STOP"))))
+           (rules (mapcar #'car
+                          (delq nil
+                                (mapcar (lambda (line)
+                                          (when (string-match "^\\([^ ]+\\) ::=" line)
+                                            (cons (match-string 1 line) t)))
+                                        (split-string grammar "\n" t)))))
+           (root (car (split-string grammar "\n" t))))
+      (nl-llm-toolcall-test-check "PEG grammar serializes until-one-of delimiters"
+        (and (string-match-p "^root ::= until-[a-f0-9]+$" root)
+             (string-match-p "^until-[a-f0-9]+ ::= until-[a-f0-9]+-0$" grammar)
+             (= (length rules) (length (delete-dups (copy-sequence rules))))
+             (string-match-p "until-[a-f0-9]+-" grammar))))
     (nl-llm-toolcall-test-check "PEG grammar serializes through delimiter"
       (string-match-p "until-[a-f0-9]+-0"
                       (nl-llm-peg-grammar

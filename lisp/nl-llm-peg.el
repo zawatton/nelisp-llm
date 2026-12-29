@@ -182,12 +182,14 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
          (concat "(" (mapconcat #'nl-llm-peg--grammar-quote (car args) " | ") ")")))
       ('token-id (error "Token ID GBNF needs a reverse vocabulary map"))
       ('until
-       (unless (stringp args)
-         (error "GBNF until supports one literal delimiter"))
-       (let ((name (concat "until-" (substring (secure-hash 'sha1 args) 0 10))))
+       (let* ((delimiters (if (stringp args) (list args) args))
+              (key (mapconcat #'identity (sort (copy-sequence delimiters) #'string<) "|"))
+              (name (concat "until-" (substring (secure-hash 'sha1 key) 0 10))))
+         (unless (and delimiters (cl-every #'stringp delimiters))
+           (error "GBNF until requires literal delimiters"))
          (unless (member name nl-llm-peg--grammar-seen)
            (push name nl-llm-peg--grammar-seen)
-           (push (cons name (list :until args)) nl-llm-peg--grammar-definitions))
+           (push (cons name (list :until delimiters)) nl-llm-peg--grammar-definitions))
          name))
       ('through
        (let ((content (nl-llm-peg--grammar-expression (nth 0 args)))
@@ -255,43 +257,51 @@ When OPTIONAL is non-nil, an absent delimiter at final input is accepted."
     (_ (concat name " ::= " (nl-llm-peg--grammar-expression body) "\n"))))))
 
 (defun nl-llm-peg--grammar-until-definition (name delimiter)
-  "Return GBNF rules excluding DELIMITER as a substring."
-  (let* ((length (length delimiter))
-         (alphabet (delete-dups (string-to-list delimiter)))
-         (class (concat "[^" (apply #'string alphabet) "]"))
-         (rules nil))
-    (dotimes (state length)
-      (let* ((prefix (substring delimiter 0 state))
-             (target (aref delimiter state)) (by-target nil))
-        (dolist (char alphabet)
-          (unless (= char target)
-            (let* ((candidate (concat prefix (char-to-string char)))
-                   (next 0)
-                   (size (min (1- length) (length candidate))))
-              (while (and (> size 0) (= next 0))
-                (when (string= (substring candidate (- (length candidate) size))
-                               (substring delimiter 0 size))
-                  (setq next size))
-                (setq size (1- size)))
-              (push (cons char next) by-target))))
-        (push (concat name "-" (number-to-string state) " ::= \"\" | " class " " name "-0"
-                      (mapconcat
-                       (lambda (edge)
-                         (concat " | " (nl-llm-peg--grammar-quote
-                                         (char-to-string (car edge))) " " name "-"
-                                 (number-to-string (cdr edge))))
-                       by-target "")
-                      (if (< state (1- length))
-                          (concat " | " (nl-llm-peg--grammar-quote (char-to-string target))
-                                  " " name "-" (number-to-string (1+ state)))
-                        "") "\n") rules)))
-    (concat name " ::= " name "-0\n" (apply #'concat (nreverse rules)))))
+  "Return GBNF rules excluding DELIMITER or DELIMITERS as substrings."
+  (let* ((delimiters (if (stringp delimiter) (list delimiter) delimiter))
+         (prefixes (list "")) (alphabet nil) (rules nil))
+    (unless (and delimiters (cl-every (lambda (item) (and (stringp item) (> (length item) 0))) delimiters))
+      (error "GBNF until requires nonempty literal delimiters"))
+    (dolist (item delimiters)
+      (setq alphabet (append alphabet (string-to-list item)))
+      (cl-loop for size from 1 below (length item) do
+               (push (substring item 0 size) prefixes)))
+    (setq prefixes (delete-dups prefixes)
+          alphabet (delete-dups alphabet))
+    (when (cl-some (lambda (char) (memq char '(?\] ?\\ ?^ ?-))) alphabet)
+      (error "Until delimiter has a GBNF character-class metacharacter"))
+    (let ((class (concat "[^" (apply #'string alphabet) "]")))
+      (cl-loop for prefix in prefixes for state from 0 do
+               (let ((edges nil))
+                 (dolist (char alphabet)
+                   (let ((candidate (concat prefix (char-to-string char))))
+                     (unless (member candidate delimiters)
+                       (let ((next ""))
+                         (dolist (possible prefixes)
+                           (when (and (> (length possible) (length next))
+                                      (<= (length possible) (length candidate))
+                                      (string= possible
+                                               (substring candidate
+                                                          (- (length candidate)
+                                                             (length possible)))))
+                             (setq next possible)))
+                         (push (cons char (or (cl-position next prefixes :test #'equal) 0))
+                               edges)))))
+                 (push (concat name "-" (number-to-string state) " ::= \"\" | "
+                               class " " name "-0"
+                               (mapconcat
+                                (lambda (edge)
+                                  (concat " | " (nl-llm-peg--grammar-quote
+                                                  (char-to-string (car edge)))
+                                          " " name "-" (number-to-string (cdr edge))))
+                                (nreverse edges) "") "\n") rules)))
+    (concat name " ::= " name "-0\n" (apply #'concat (nreverse rules))))))
 
 (defun nl-llm-peg-grammar (parser)
   "Return GBNF for supported PARSER combinators.
-Tags and atomic nodes are erased. `until' accepts one literal delimiter.
-`through' serializes its content and delimiter. Lookahead and multi-delimiter
-`until' are rejected because plain GBNF cannot preserve those PEG behaviors."
+Tags and atomic nodes are erased. `until' accepts literal delimiters.
+`through' serializes its content and delimiter. Lookahead is rejected because
+plain GBNF cannot preserve that PEG behavior."
   (unless (nl-llm-peg-parser-p parser)
     (signal 'wrong-type-argument (list 'nl-llm-peg-parser-p parser)))
   (let* ((nl-llm-peg--grammar-definitions nil)
