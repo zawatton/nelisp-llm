@@ -725,11 +725,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (setq index (1+ (nth 1 body-result)))) )
            ((equal tag "set")
             (if (string-match
-                 "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(\\(?:.\\|\n\\)+\\)\\'"
+                 "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\(?:[[:space:]]*,[[:space:]]*[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(\\(?:.\\|\n\\)+\\)\\'"
                  (cdr token))
                 (let ((target (match-string 1 (cdr token)))
                       (source (match-string 2 (cdr token))))
-                  (push (list 'set (nl-llm-jinja--parse-path target)
+                  (push (list 'set
+                              (if (string-match-p "," target)
+                                  (cons 'unpack-target
+                                        (mapcar #'string-trim
+                                                (nl-llm-jinja--split-arguments
+                                                 target)))
+                                (nl-llm-jinja--parse-path target))
                               (nl-llm-jinja--expression source)) nodes)
                   (setq index (1+ index)))
               (if (string-match
@@ -2085,13 +2091,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        ('set
         (let* ((path (nth 1 node))
                (value (nl-llm-jinja--eval (nth 2 node) vars)))
-          (if (cdr path)
+          (if (eq (car-safe path) 'unpack-target)
+              (setq vars
+                    (nl-llm-jinja--bind-loop-target
+                     vars (cdr path) value))
+            (if (cdr path)
               (let ((root (nl-llm-jinja--lookup (car path) vars)))
                 (setq vars
                       (nl-llm-jinja--bind
                        vars (car path)
                        (nl-llm-jinja--set-member root (cdr path) value))))
-            (setq vars (nl-llm-jinja--bind vars (car path) value))))
+              (setq vars (nl-llm-jinja--bind vars (car path) value)))))
         "")
        ('set-block
         (let* ((path (nth 1 node))
