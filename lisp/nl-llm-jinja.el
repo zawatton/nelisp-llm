@@ -149,14 +149,17 @@
                                    (string-trim (substring base 1 -1)))
                             (mapcar
                              (lambda (part)
-                               (unless (string-match
-                                        "\\`[[:space:]]*\\([\"'][^\"']*[\"']\\)[[:space:]]*:[[:space:]]*\\(.+\\)\\'"
-                                        part)
+                               (let ((colon (nl-llm-jinja--find-operator
+                                             part '(":"))))
+                                 (unless colon
                                  (error "Unsupported Jinja mapping item: %s" part))
-                               (cons (nl-llm-jinja--parse-expression
-                                      (match-string 1 part))
-                                     (nl-llm-jinja--parse-expression
-                                      (match-string 2 part))))
+                                 (cons
+                                  (nl-llm-jinja--parse-expression
+                                   (string-trim
+                                    (substring part 0 (cdr colon))))
+                                  (nl-llm-jinja--parse-expression
+                                   (string-trim
+                                    (substring part (1+ (cdr colon))))))))
                              (nl-llm-jinja--split-arguments
                               (substring base 1 -1))))))
                    ((string-match "\\`\\(.+\\)\\[\\([^][]*:[^][]*\\)\\]\\'" base)
@@ -932,7 +935,8 @@
    ((hash-table-p value)
     (let (pairs)
       (maphash (lambda (key item)
-                 (push (cons key item) pairs)) value)
+                 (push (cons (if (stringp key) key (format "%s" key)) item)
+                       pairs)) value)
       (when sort-keys
         (setq pairs (sort pairs (lambda (a b) (string< (car a) (car b))))))
       (concat "{" (mapconcat
@@ -951,8 +955,10 @@
     (concat "{" (mapconcat
                  (lambda (pair)
                    (concat (nl-llm-jinja--json-string
-                            (if (symbolp (car pair)) (symbol-name (car pair))
-                              (car pair)) ensure-ascii) ": "
+                            (cond ((symbolp (car pair))
+                                   (symbol-name (car pair)))
+                                  ((stringp (car pair)) (car pair))
+                                  (t (format "%s" (car pair)))) ensure-ascii) ": "
                            (nl-llm-jinja--json (cdr pair) ensure-ascii sort-keys)))
                  pairs ", ") "}")))
    ((vectorp value)
