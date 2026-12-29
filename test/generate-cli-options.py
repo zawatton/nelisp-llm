@@ -1256,7 +1256,9 @@ def main():
                (string-match-p "Non-finite value" message)))
       "error: repeat-penalty must be finite and greater than 0")
      ((string-match "Cannot read file for .*: \\(.*\\)\\'" message)
-      (format "error: failed to open file '%s'" (match-string 1 message)))
+      (let ((path (match-string 1 message)))
+        (setq path (replace-regexp-in-string "\\`[‘’']+\\|[‘’']+\\'" "" path))
+        (format "error: failed to open file '%s'" path)))
      ((string-match "Invalid device list for .*: \\(.*\\)\\'" message)
       (let* ((items (split-string value "," nil))
              (device (or (cl-find-if-not
@@ -1756,7 +1758,9 @@ def main():
       (let ((missing (cl-find-if-not
                       (lambda (path) (and (file-regular-p path) (file-readable-p path)))
                       (nl-llm-args--csv-fields value))))
-        (when missing (user-error "error: failed to open file '%s'" missing))))
+        (when missing
+          (signal 'user-error
+                  (list (format "error: failed to open file '%s'" missing))))))
     (when (equal validator "json-file")
       (condition-case nil
           (with-temp-buffer
@@ -2191,9 +2195,10 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "            (nl-llm-args--number-value row validated name)",
         "          validated))",
         "    (error",
-        '     (user-error "error while handling argument \\\"%s\\\": %s"',
-        "                 name (nl-llm-args--reference-error-detail",
-        "                       row value (error-message-string err))))))",
+        "     (signal 'user-error",
+        '             (list (format "error while handling argument \\\"%s\\\": %s"',
+        "                           name (nl-llm-args--reference-error-detail",
+        "                                 row value (error-message-string err))))))))",
         "",
         "(defun nl-llm-args-parse (arguments &optional program)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',

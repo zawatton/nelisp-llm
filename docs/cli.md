@@ -68,7 +68,7 @@ remaining error-text differences:
 | `llama-cli` | 6 | JSON parser, non-UTF-8 parser, and tensor-buffer diagnostics |
 | `llama-completion` | 7 | JSON parser diagnostics, non-UTF-8 diagnostics |
 | `llama-perplexity` | 5 | JSON parser diagnostics |
-| `llama-imatrix` | 10 | JSON parser diagnostics, file quote style |
+| `llama-imatrix` | 6 | JSON parser and numeric parse diagnostics |
 | `llama-bench` | 549 | benchmark-specific option and range diagnostics |
 | `llama-gguf-split` | 364 | split-tool parser messages and size validation |
 | `llama-batched-bench` | 9 | JSON parser diagnostics and numeric handler diagnostics |
@@ -87,8 +87,9 @@ empty `--override-kv` diagnostic differences on both runtimes. The same seed
 set had zero `--seed` diagnostic differences. Other diagnostic families remain.
 The option table now carries direct literal handler errors and the exact
 `std::sto*` conversion name extracted from each source handler. Ten seeds of
-1,000 imatrix cases each had zero `--output-format` diagnostic differences on
-both runtimes. A separate
+1,000 imatrix cases each had zero `--output-format` and `--in-file` diagnostic
+differences on both runtimes. The common error wrapper signals a preformatted
+string to preserve b13726 ASCII quotes. A separate
 acceptance-only sweep for the code in `cfbb086` ran ten seeds of 1,000 argv
 cases for each of the seven tools on each runtime (70,000 cases per
 runtime). Emacs and NeLisp both had zero acceptance differences. This
