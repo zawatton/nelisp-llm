@@ -93,7 +93,7 @@ than writing expected output by hand.
 | 49 | Parallel `[TOOL_CALLS]` markers | Pass | Match for repeated marker sections |
 | 50 | `<arg_key>...</arg_key><arg_value>...</arg_value>` | Pass | Match |
 | 51 | XML `<invoke name=...>` tool syntax | Pass | Match for child-tag arguments |
-| 52 | XML typed arguments and arrays | Pass | Open: typed XML value coercion is not implemented |
+| 52 | XML typed arguments and arrays | Pass | Match for JSON scalar and array values inside parameter tags |
 | 53 | MiniMax `</mm:think>` reasoning close | Pass | Match for paired `<mm:think>` tags |
 | 54 | `<|START_THINKING|>...<|END_THINKING|>` | Pass | Match |
 | 55 | `<|START_TEXT|>...<|END_TEXT|>` | Pass | Match |
