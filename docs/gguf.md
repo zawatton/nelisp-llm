@@ -202,19 +202,22 @@ A safetensors reader now parses the 8-byte little-endian JSON header length,
 metadata, dtype/shape descriptors, and tensor byte ranges, and exposes bounded
 raw range reads. Hugging Face `weight_map` indexes lazily open and cache shard
 files. Tiny two-shard tests pass in Emacs and NeLisp.
-Hugging Face config/tokenizer conversion remains open: the reference
-`src/convert_hf_to_gguf.py --help` exits before argument parsing with
-`ModuleNotFoundError: No module named 'torch'`; `torch`, `transformers`,
-`sentencepiece`, and `safetensors` are absent from this environment. The LoRA/PEFT
-reference `src/convert_lora_to_gguf.py --help` also exits before argument
-parsing with `ModuleNotFoundError: No module named 'transformers'`. The
-llama2c reference implementation is present in
-`src/examples/convert-llama2c-to-ggml/convert-llama2c-to-ggml.cpp`; its CMake
-target builds successfully. That b13726 program writes the older GGML model
-format, not GGUF, so it cannot supply the requested llama2c-to-GGUF output
-parity. LoRA/PEFT remains blocked at reference import by the missing Python
-dependencies. These are the named blockers for conversion parity, not
-implemented converters.
+The LoRA CLI includes `--convert-lora-f32 ADAPTER BASE OUTPUT` for the first
+small supported case: one F32 Llama `q_proj` A/B pair. The reference uses
+`LlamaModel.permute` on the B tensor before writing; the Lisp path applies the
+same head-group row permutation. `make test-gguf-lora-f32` and
+`make test-gguf-lora-f32-nelisp` generate random rank-2 adapters and compare
+all metadata fields and both tensor byte strings to `convert_lora_to_gguf.py`.
+Both targets pass. Other Llama projections, non-Llama adapters, sharded adapter
+weights, F16/BF16/quantized output, and LoRA variants remain unimplemented.
+
+The b13726 llama2c implementation is
+`src/examples/convert-llama2c-to-ggml/convert-llama2c-to-ggml.cpp`. Its CLI
+offers only `--llama2c-output-model` and writes the older GGML model format;
+there is no llama2c-to-GGUF reference behavior in this tag. This is the named
+reason an exact-reference llama2c-to-GGUF converter cannot be tested against
+b13726. The separate GGML-to-GGUF converter does not accept llama2c files as
+input, so chaining those tools does not supply that missing reference path.
 The default plain-text `gguf_dump.py` output is now also implemented and compared exactly with b13726 on the metadata and tensor fixtures, both with and without tensor rows. Markdown output is compared byte for byte against b13726 on metadata-only and tensor fixtures, with and without tensor rows, on Emacs and NeLisp.
 ## 63 hand-picked header cases
 
@@ -308,8 +311,7 @@ This conversion slice currently covers SentencePiece tokenizers and the
 metadata exercised by these five family configs. Added-token vocabularies,
 tokenizer.json-only exports, other family-specific config variants, and
 converter remapping of weights remain open. Other task scope still includes
-the full safetensors shard-index and family conversion matrix, plus the
-llama2c and LoRA/PEFT legacy converters.
+the broader LoRA/PEFT cases described above and llama2c reference behavior.
 
 ## 63 hand-picked header cases
 

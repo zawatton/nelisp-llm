@@ -844,6 +844,61 @@ config families with a SentencePiece tokenizer.model."
       (setq records (nl-llm-gguf-cli--hf-add records "tokenizer.ggml.add_space_prefix" 7 nil)))
     (nl-llm-gguf-write-new output records nil 3 32)))
 
+(defun nl-llm-gguf-cli-lora-f32 (directory base-directory output)
+  "Convert the supported Llama q_proj F32 LoRA pair in DIRECTORY to OUTPUT.
+BASE-DIRECTORY supplies the Llama config used for architecture validation."
+  (let* ((adapter (nl-llm-gguf-cli--hf-json (expand-file-name "adapter_config.json" directory)))
+         (base (nl-llm-gguf-cli--hf-json (expand-file-name "config.json" base-directory)))
+         (file (nl-llm-gguf-safetensors-open (expand-file-name "adapter_model.safetensors" directory)))
+         (alpha (gethash "lora_alpha" adapter))
+         (heads (gethash "num_attention_heads" base))
+         (tensors nil)
+         (records nil))
+    (unless (equal (gethash "model_type" base) "llama")
+      (error "gguf-lora: supported base architecture is Llama"))
+    (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
+    (dolist (name (nl-llm-gguf-safetensors-keys file))
+      (unless (string-match
+               "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.self_attn\\.q_proj\\.lora_\\([AB]\\)\\.weight\\'"
+               name)
+        (error "gguf-lora: unsupported adapter tensor name %s" name))
+      (let* ((block (match-string 1 name))
+             (which (downcase (match-string 2 name)))
+             (destination (concat "blk." block ".attn_q.weight.lora_" which))
+             (source (nl-llm-gguf-safetensors-tensor file name))
+             (shape (plist-get source :shape)))
+        (unless (equal (plist-get source :dtype) "F32")
+          (error "gguf-lora: only F32 adapter tensors are supported"))
+        (when (/= (length shape) 2) (error "gguf-lora: adapter tensor must have rank two"))
+        (let ((data (nl-llm-gguf-safetensors-string file name)))
+          (when (string-suffix-p ".lora_b" destination)
+            (unless (and (integerp heads) (> heads 0) (= (% (aref shape 0) (* heads 2)) 0))
+              (error "gguf-lora: q_proj row count is incompatible with head count"))
+            (let ((rank (aref shape 1)) (chunk (/ (aref shape 0) (* heads 2))) (pieces nil))
+              (dotimes (head heads)
+                (dotimes (column chunk)
+                  (dotimes (half 2)
+                    (let ((row (+ (* (+ (* head 2) half) chunk) column)))
+                      (push (substring data (* row rank 4) (* (1+ row) rank 4)) pieces)))))
+              (setq data (apply #'concat (nreverse pieces)))))
+          (push (list :name destination :type 0 :dims (vector (aref shape 1) (aref shape 0))
+                      :data data) tensors))))
+    (setq tensors (sort tensors (lambda (a b) (string< (plist-get a :name) (plist-get b :name)))))
+    (unless (= (length tensors) 2) (error "gguf-lora: expected exactly one Llama q_proj A/B pair"))
+    (unless (and (string-suffix-p ".lora_a" (plist-get (nth 0 tensors) :name))
+                 (string-suffix-p ".lora_b" (plist-get (nth 1 tensors) :name))
+                 (equal (aref (plist-get (nth 0 tensors) :dims) 1)
+                        (aref (plist-get (nth 1 tensors) :dims) 0)))
+      (error "gguf-lora: A/B tensors do not form one compatible pair"))
+    (setq records
+          (list (list "general.architecture" 8 "llama")
+                (list "general.type" 8 "adapter")
+                (list "adapter.type" 8 "lora")
+                (list "general.name" 8 (capitalize (replace-regexp-in-string "[-_]" " " (file-name-nondirectory (directory-file-name directory)))))
+                (list "adapter.lora.alpha" 6 alpha)
+                (list "general.quantization_version" 4 2)))
+    (nl-llm-gguf-write-new output records tensors 3 32)))
+
 (defun nl-llm-gguf-cli-main (&optional arguments)
   "Run the GGUF split/merge command with ARGUMENTS."
   (catch 'finished
@@ -856,6 +911,7 @@ config families with a SentencePiece tokenizer.model."
         (force nil) (dry-set nil) (dump-json nil) (dump-array nil) (no-tensors nil)
         (dump-markdown nil)
         (hf-directory nil) (hf-output nil) (hf-model-name nil)
+        (lora-directory nil) (lora-base nil) (lora-output nil)
         (new-input nil) (new-output nil)
         (new-replacements nil) (new-removals nil) (chat-template nil)
         (chat-config nil) (chat-file nil) (specials nil) (special-ids nil)
@@ -896,6 +952,9 @@ config families with a SentencePiece tokenizer.model."
          ((equal option "--model-name")
           (unless args (error "gguf-hf: missing value for --model-name"))
           (setq hf-model-name (pop args)))
+         ((equal option "--convert-lora-f32")
+          (unless (>= (length args) 3) (error "gguf-lora: expected adapter directory, base directory, output"))
+          (setq lora-directory (pop args) lora-base (pop args) lora-output (pop args)))
          ((member option '("--general-name" "--general-description" "--pre-tokenizer"))
           (unless args (error "gguf-new-metadata: missing value for %s" option))
           (let ((key (cond ((equal option "--general-name") "general.name")
@@ -940,6 +999,9 @@ config families with a SentencePiece tokenizer.model."
          (t (error "gguf-split: unknown argument %s" option)))))
     (setq positional args)
     (cond
+     (lora-directory
+      (when positional (error "gguf-lora: unexpected positional arguments"))
+      (nl-llm-gguf-cli-lora-f32 lora-directory lora-base lora-output))
      (hf-directory
       (when positional (error "gguf-hf: unexpected positional arguments"))
       (nl-llm-gguf-cli-hf-metadata hf-directory hf-output hf-model-name))
@@ -1019,7 +1081,7 @@ config families with a SentencePiece tokenizer.model."
                      "--general-description" "--pre-tokenizer" "--remove-metadata" "--chat-template"
                      "--chat-template-file" "--chat-template-config"
                      "--special-token" "--special-token-by-id" "--convert-hf-metadata"
-                     "--model-name" "--force"
+                     "--convert-lora-f32" "--model-name" "--force"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 
