@@ -394,6 +394,26 @@
               (directory-file-name
                (file-name-directory (or load-file-name buffer-file-name
                                         default-directory)))))
+       (data-file (expand-file-name
+                   "test/fixtures/chat-random-messages-data.el" root))
+       (expected-file (expand-file-name
+                       "test/fixtures/chat-random-messages.expected" root))
+      (template "{% for message in messages %}{{ message|tojson }}
+{% endfor %}"))
+  (load data-file nil t)
+  (nl-llm-chat-test-check
+   "multi-seed random chat message shapes match b13726"
+   (nl-llm-chat-test-bytes-equal-p
+    (nl-llm-chat-apply
+     nl-llm-chat-random-messages `(:template ,template))
+    (with-temp-buffer
+      (insert-file-contents-literally expected-file)
+      (buffer-string)))))
+
+(let* ((root (file-name-directory
+              (directory-file-name
+               (file-name-directory (or load-file-name buffer-file-name
+                                        default-directory)))))
        (data-file (expand-file-name "test/fixtures/chat-random-data.el" root))
        (expected-file (expand-file-name
                        "test/fixtures/chat-random.expected" root)))

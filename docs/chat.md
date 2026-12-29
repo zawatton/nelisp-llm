@@ -22,7 +22,7 @@ program's output bytes rather than the terminal display.
 | Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; `strftime_now` now matches b13726's empty-argument, non-string, keyword-only, and normal formatting cases; `wordcount` matches its undefined result and unsupported String diagnostic; reference float formatting and `tojson` exponent, shortest-digit, and nonfinite spellings are covered; remaining option combinations and error behavior in b13726 `common/jinja/value.cpp` need broad differential coverage |
 | Chat API and built-in templates | Partial | Message plist/alist forms, tools, kwargs, BOS/EOS, thinking, prefill, and continuation are tested; `:add-generation-prompt` defaults to b13726's `true` and explicit nil disables it; all 54 built-in names match, but the required multi-shape render sweep is not complete |
 | Model template default rendering | Implemented for measured input | All 89 compile; 83 render successfully for the default two-message input and match b13726 byte for byte; six templates produce the same required-input exceptions in both engines |
-| Runtime parity and performance | Partial | 89 reference hand cases, 1,000 seeded arithmetic cases, 384 cases across 16 seeds and twelve random shapes, and a mixed message-shape conversation pass on both runtimes; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, and int64 arithmetic and float formatting have boundary-focused shapes; measured compiled 50-message rendering is under one millisecond |
+| Runtime parity and performance | Partial | 89 reference hand cases, 1,000 seeded arithmetic cases, 384 Jinja cases across 16 seeds and twelve random shapes, and 384 random chat messages across 16 seeds and sixteen message shapes pass on both runtimes; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, and int64 arithmetic and float formatting have boundary-focused shapes; measured compiled 50-message rendering is under one millisecond |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -168,9 +168,10 @@ templates that render successfully in the reference. Six additional templates
 raise the same input exceptions in both engines because their required
 structured input is absent.
 This sweep does not establish byte parity for tools, images, reasoning
-variants, or prefill inputs across all templates. A separate direct-engine API
-case now compares mixed plist/alist messages containing reasoning text, a
-tool call and result, an image placeholder, empty content, and assistant
+variants, or prefill inputs across all templates. Separate direct-engine API
+fixtures compare mixed plist/alist messages and a 384-message, 16-seed
+randomized corpus containing reasoning text, tool calls and results, image
+placeholders, empty and non-string content, missing fields, and assistant
 prefill against b13726's JSON input.
 
 ## Hooks wanted
