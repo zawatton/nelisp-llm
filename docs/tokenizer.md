@@ -206,10 +206,10 @@ The whitespace-only pre-tokenizer path is implemented but unverified: b13726's
 `llama-tokenize` aborts (SIGABRT) when the fixture generator changes the GPT-2
 vocab pre-type to `whitespace`, and `/tmp/llama-ref/src/models` has no
 `ggml-vocab-whitespace.gguf` to provide valid token pieces.
-Laguna's newline-merged Qwen2 path matches 120/127 generated cases on both
-runtimes. Remaining failures are `random-4e454c495350-0048`,
-`random-00b13726-0049`, `random-00c0ffee-0050`, `random-5eed1234-0051`,
-`random-0a11ce55-0052`, `random-31415926-0053`, and `random-deadbeef-0054`.
+Laguna's regex sequence first cuts newline-led line prefixes, then applies
+Qwen2 splitting to each resulting segment. This preserves boundaries between
+newline tokens and following Unicode whitespace. It matches all 127 generated
+cases on both runtimes.
 Zonos3's whole-text callback matches 119/127 generated cases on both
 runtimes. Remaining failures are `edge-44`, `random-4e454c495350-0000`,
 `random-00b13726-0001`, `random-00c0ffee-0002`,

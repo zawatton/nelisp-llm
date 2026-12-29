@@ -1137,13 +1137,32 @@
     (nreverse out)))
 
 (defun nl-llm-vocab--laguna-chunks (text)
-  "Split TEXT with Laguna's newline-merged Qwen2 callbacks."
-  (let ((chunks (nl-llm-vocab--qwen-chunks text)) out)
-    (while chunks
-      (let ((chunk (pop chunks)))
-        (if (and chunks (string-match-p "[\r\n]" chunk))
-            (push (concat chunk (pop chunks)) out)
-          (push chunk out))))
+  "Apply Laguna's line-prefix split, then Qwen2 rules to each segment."
+  (let ((i 0) (start 0) (n (length text)) out)
+    (while (< i n)
+      (if (or (= (aref text i) ?\n)
+              (and (= (aref text i) ?\r) (< (1+ i) n)
+                   (= (aref text (1+ i)) ?\n)))
+          (progn
+            (when (< start i)
+              (setq out (nconc (reverse (nl-llm-vocab--qwen-chunks
+                                         (substring text start i))) out)))
+            (let ((line-start i))
+              (while (or (and (< i n) (= (aref text i) ?\n))
+                         (and (< (1+ i) n) (= (aref text i) ?\r)
+                              (= (aref text (1+ i)) ?\n)))
+                (setq i (+ i (if (= (aref text i) ?\r) 2 1))))
+              (while (and (< i n) (/= (aref text i) ?\n)
+                          (not (and (= (aref text i) ?\r) (< (1+ i) n)
+                                    (= (aref text (1+ i)) ?\n))))
+                (setq i (1+ i)))
+              (setq out (nconc (reverse (nl-llm-vocab--qwen-chunks
+                                         (substring text line-start i))) out))
+              (setq start i)))
+        (setq i (1+ i))))
+    (when (< start n)
+      (setq out (nconc (reverse (nl-llm-vocab--qwen-chunks
+                                 (substring text start n))) out)))
     (nreverse out)))
 
 (defun nl-llm-vocab--zonos3-punct-p (c)
