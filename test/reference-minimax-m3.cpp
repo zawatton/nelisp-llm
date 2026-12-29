@@ -117,6 +117,12 @@ int main() {
         "]<]minimax[>[<city>Tokyo]<]minimax[>[</city>"
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>",
+        "<mm:think></mm:think>"
+        "]<]minimax[>[<tool_call>\n"
+        "]<]minimax[>[<invoke name=\"get_time\">"
+        "]<]minimax[>[<city>XYZCITY]<]minimax[>[</city>"
+        "]<]minimax[>[</invoke>\n"
+        "]<]minimax[>[</tool_call>",
         "<mm:think>Calling both</mm:think>"
         "]<]minimax[>[<tool_call>\n"
         "]<]minimax[>[<invoke name=\"get_time\">"
