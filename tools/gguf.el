@@ -1060,6 +1060,15 @@ config families with a SentencePiece tokenizer.model."
             (push (apply #'concat (nreverse packed)) blocks)))))
     (apply #'concat (nreverse blocks))))
 
+(defun nl-llm-gguf-cli--transpose-float-data (data rows columns element-bytes)
+  "Transpose row-major DATA with ROWS by COLUMNS and ELEMENT-BYTES bytes each."
+  (let (pieces)
+    (dotimes (column columns)
+      (dotimes (row rows)
+        (let ((offset (* (+ (* row columns) column) element-bytes)))
+          (push (substring data offset (+ offset element-bytes)) pieces))))
+    (apply #'concat (nreverse pieces))))
+
 (defun nl-llm-gguf-cli-lora-write (directory base-directory output output-type)
   "Convert supported Llama or Mistral attention/MLP LoRA pairs to OUTPUT.
 OUTPUT-TYPE is one of `f32', `f16', `bf16', or `q8_0'. BASE-DIRECTORY
@@ -1078,37 +1087,58 @@ supplies model config."
       (error "gguf-lora: output type must be f32, f16, bf16, or q8_0"))
     (unless (numberp alpha) (error "gguf-lora: adapter_config.json needs numeric lora_alpha"))
     (dolist (name (nl-llm-gguf-safetensors-keys file))
-      (unless (string-match
-               "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.\\(self_attn\\|mlp\\)\\.\\(q\\|k\\|v\\|o\\|gate\\|up\\|down\\)_proj\\.lora_\\([AB]\\)\\.weight\\'"
-               name)
-        (error "gguf-lora: unsupported adapter tensor name %s" name))
-      (let* ((block (match-string 1 name))
-             (section (match-string 2 name))
-             (projection (match-string 3 name))
-             (which (downcase (match-string 4 name)))
-             (target (if (equal section "mlp")
-                         (cdr (assoc projection '(("gate" . "ffn_gate")
-                                                  ("up" . "ffn_up")
-                                                  ("down" . "ffn_down"))))
-                       (if (equal projection "o") "attn_output" (concat "attn_" projection))))
-             (destination (concat "blk." block "." target ".weight.lora_" which))
+      (let* ((embedding (string-match
+                         "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?\\(?:model\\.\\)?embed_tokens\\.lora_embedding_\\([AB]\\)\\'"
+                         name))
+             (projection-match (and (not embedding)
+                                    (string-match
+                                     "\\`\\(?:base_model\\.\\)?\\(?:model\\.\\)?model\\.layers\\.\\([0-9]+\\)\\.\\(self_attn\\|mlp\\)\\.\\(q\\|k\\|v\\|o\\|gate\\|up\\|down\\)_proj\\.lora_\\([AB]\\)\\.weight\\'"
+                                     name)))
+             (block (and projection-match (match-string 1 name)))
+             (section (if embedding "embedding" (and projection-match (match-string 2 name))))
+             (projection (if embedding "embedding" (and projection-match (match-string 3 name))))
+             (which (downcase (if embedding (match-string 1 name)
+                               (and projection-match (match-string 4 name)))))
+             (target (if embedding "token_embd"
+                       (if (equal section "mlp")
+                           (cdr (assoc projection '(("gate" . "ffn_gate")
+                                                    ("up" . "ffn_up")
+                                                    ("down" . "ffn_down"))))
+                         (if (equal projection "o") "attn_output" (concat "attn_" projection)))))
+             (destination (concat (if embedding "" (concat "blk." block "."))
+                                  target ".weight.lora_" which))
              (source (nl-llm-gguf-safetensors-tensor file name))
              (shape (plist-get source :shape)))
+        (unless (or embedding projection-match)
+          (error "gguf-lora: unsupported adapter tensor name %s" name))
         (unless (member (plist-get source :dtype) '("F32" "F16" "BF16" "F64"))
           (error "gguf-lora: adapter tensors must be F32, F16, BF16, or F64"))
         (when (/= (length shape) 2) (error "gguf-lora: adapter tensor must have rank two"))
         (let* ((source-type (intern (downcase (plist-get source :dtype))))
                (raw (nl-llm-gguf-safetensors-string file name))
+               (q8-columns (if (and embedding (equal which "a"))
+                               (aref shape 0) (aref shape 1)))
                (tensor-output-type (if (and (eq output-type 'q8_0)
-                                            (= (% (aref shape 1) 32) 0))
+                                            (= (% q8-columns 32) 0))
                                          'q8_0 (if (eq output-type 'q8_0) 'f16 output-type)))
+               (element-bytes (if (eq tensor-output-type 'f32) 4 2))
                (data (if (eq tensor-output-type 'q8_0)
-                         (nl-llm-gguf-cli--quantize-q8-0
-                          (nl-llm-gguf-cli--convert-lora-float-data raw source-type 'f32)
-                          (aref shape 0) (aref shape 1))
-                       (nl-llm-gguf-cli--convert-lora-float-data
-                        raw source-type tensor-output-type)))
-               (element-bytes (if (eq tensor-output-type 'f32) 4 2)))
+                         (let ((f32 (nl-llm-gguf-cli--convert-lora-float-data raw source-type 'f32)))
+                           (if (and embedding (equal which "a"))
+                               (nl-llm-gguf-cli--quantize-q8-0
+                                (nl-llm-gguf-cli--transpose-float-data
+                                 f32 (aref shape 0) (aref shape 1) 4)
+                                (aref shape 1) (aref shape 0))
+                             (nl-llm-gguf-cli--quantize-q8-0 f32 (aref shape 0) (aref shape 1))))
+                       (let ((converted (nl-llm-gguf-cli--convert-lora-float-data
+                                         raw source-type tensor-output-type)))
+                         (if (and embedding (equal which "a"))
+                             (nl-llm-gguf-cli--transpose-float-data
+                              converted (aref shape 0) (aref shape 1) element-bytes)
+                           converted))))
+               (output-dims (if (and embedding (equal which "a"))
+                                (vector (aref shape 0) (aref shape 1))
+                              (vector (aref shape 1) (aref shape 0)))))
           (let ((permute-heads (and (member (gethash "model_type" base) '("llama" "mistral"))
                                     (equal section "self_attn")
                                     (cond ((equal projection "q") heads)
@@ -1130,7 +1160,7 @@ supplies model config."
           (push (list :name destination
                       :type (cdr (assq tensor-output-type
                                       '((f32 . 0) (f16 . 1) (bf16 . 30) (q8_0 . 8))))
-                      :dims (vector (aref shape 1) (aref shape 0))
+                      :dims output-dims
                       :data data) tensors)))))
     (setq tensors (nreverse tensors))
     (let ((pairs (make-hash-table :test 'equal)))
@@ -1148,8 +1178,11 @@ supplies model config."
        (lambda (key pair)
          (let ((a (plist-get pair :a)) (b (plist-get pair :b)))
            (unless (and a b
-                        (= (aref (plist-get a :dims) 1)
-                           (aref (plist-get b :dims) 0)))
+                        (if (equal key "token_embd.weight")
+                            (= (aref (plist-get a :dims) 0)
+                               (aref (plist-get b :dims) 0))
+                          (= (aref (plist-get a :dims) 1)
+                             (aref (plist-get b :dims) 0))))
              (error "gguf-lora: incomplete or incompatible A/B pair %s" key))))
        pairs))
     (setq records
