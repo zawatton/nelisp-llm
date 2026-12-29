@@ -3182,17 +3182,24 @@ When CALLER is non-nil, bind it as the macro's caller function."
     (pcase name
       ("append"
        (when (null positional)
-         (error "Jinja append expects one argument"))
+         (signal 'error
+                 (list "Function 'append' expected between 2 and 999 arguments, got 1")))
        (let ((updated (vconcat array (vector (car positional)))))
          (nl-llm-jinja--store-object-value vars object-expression updated)
          updated))
       ("pop"
        (when (> (length positional) 1)
-         (error "Jinja pop expects at most one index"))
-       (let* ((index (or (car positional) -1))
+         (signal 'error
+                 (list (format "Function 'pop' expected between 1 and 2 arguments, got %d"
+                               (1+ (length positional))))))
+       (let* ((index (if positional
+                         (nl-llm-jinja--as-int-argument (car positional))
+                       -1))
               (index (if (< index 0) (+ (length array) index) index)))
          (unless (and (integerp index) (>= index 0) (< index (length array)))
-           (error "Jinja pop index is out of range"))
+           (signal 'error
+                   (list (format "Index %d out of bounds for array of size %d"
+                                 index (length array)))))
          (let ((item (aref array index))
                (updated (vconcat (cl-subseq (append array nil) 0 index)
                                  (cl-subseq (append array nil) (1+ index)))))

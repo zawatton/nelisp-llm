@@ -112,7 +112,9 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "items-array" "object-join" "join-string" "join-none"
                 "join-number" "join-bad-item" "join-too-many"
                 "join-unknown-keyword" "join-undefined-keyword"
-                "join-undefined-too-many" "join-object-filter"))
+                "join-undefined-too-many" "join-object-filter"
+                "append-missing" "pop-too-many" "pop-type" "pop-oob"
+                "pop-negative-oob" "pop-empty-oob"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

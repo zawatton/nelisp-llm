@@ -331,3 +331,7 @@ Array `join` accepts only string and numeric values, validates its `d` and
 `attribute` options, and preserves b13726's receiver, argument-count, and
 unexpected-keyword errors. String and object method forms report their separate
 reference `NotImplemented` diagnostics.
+Array `append` uses the first value and ignores later positional values as the
+reference does. `pop` converts its index with b13726's `as_int` behavior and
+reports the normalized failing index and array size; missing arguments, excess
+arguments, string indexes, and empty-array bounds errors have direct fixtures.
