@@ -1055,6 +1055,28 @@ When VIKING is non-nil, apply its final single-digit callback too."
     (when (< start n) (push (substring text start n) out))
     (nreverse out)))
 
+(defun nl-llm-vocab--superbpe-chunks (text)
+  "Split TEXT with SuperBPE's right-aligned three-digit boundaries."
+  (let ((i 0) (start 0) (n (length text)) out)
+    (while (< i n)
+      (if (nl-llm-unicode-digit-p (aref text i))
+          (progn
+            (when (< start i) (push (substring text start i) out))
+            (let ((end i))
+              (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
+                (setq i (1+ i)))
+              (let* ((run-length (- i end)) (first (mod run-length 3)))
+                (when (= first 0) (setq first (min 3 run-length)))
+                (push (substring text end (+ end first)) out)
+                (setq end (+ end first))
+                (while (< end i)
+                  (push (substring text end (+ end 3)) out)
+                  (setq end (+ end 3))))
+              (setq start i)))
+        (setq i (1+ i))))
+    (when (< start n) (push (substring text start n) out))
+    (nreverse out)))
+
 (defun nl-llm-vocab--bpe (v text)
   "Apply ranked adjacent merges to TEXT and return ids."
   (let* ((bytes (nl-llm-vocab--bytes text))
@@ -1528,6 +1550,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
                        '("sarvam-moe" "domyn-small" "mmbert"
                          "granite-embed-multi-311m"))
                (nl-llm-vocab--newline-chunks text))
+              ((equal (nl-llm-vocab-pre v) "superbpe")
+               (nl-llm-vocab--superbpe-chunks text))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"

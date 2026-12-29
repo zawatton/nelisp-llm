@@ -55,7 +55,7 @@ when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
 every BPE pre-tokenizer. Remaining open cases include the Spark2.5 whitespace
 rows below and full parity for Flint/Kimi K2, YouTu, Raon, Tekken and
-Tekken-num3, GPT-4o, Tiny Aya, SuperBPE, BailingMoE, Seed Coder, UFAKZEKA,
+Tekken-num3, GPT-4o, Tiny Aya, BailingMoE, Seed Coder, UFAKZEKA,
 AFMOE, Laguna, ExaOne MoE, MiniCPM5, K2 Horizon, Soprano,
 Zonos3, whitespace, and custom tokenizers. The `deepseek-v3` path ports the source callback order for
 three-digit numbers, CJK runs, letters and marks, punctuation and symbols,
@@ -172,9 +172,11 @@ was generated under `/tmp` and removed after comparison.
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
 setup. All checked-in tokenizer fixtures total 298,954 bytes, below the
-300 KB task limit. Across the latest full and filtered alias runs, 6,263
-distinct model cases were compared; 6,260 match in both runtimes, with three
-`spark2_5` mismatches.
+300 KB task limit. SuperBPE's two source regexes are ported as a digit-run
+split followed by right-aligned three-digit boundaries; 127 generated
+`superbpe` cases match the b13726 output in both Emacs and NeLisp. Across the
+latest full and filtered alias runs plus this SuperBPE run, 6,390 distinct
+model cases were compared; 6,387 match, with three `spark2_5` mismatches.
 
 ## NeLisp notes
 
