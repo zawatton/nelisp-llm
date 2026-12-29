@@ -20,7 +20,9 @@ PLIST may provide :tools and :format.  Format is inferred from the template
 when omitted.  The returned parser is immutable and safe to reuse."
   (unless (stringp template-text) (signal 'wrong-type-argument (list 'stringp template-text)))
   (let ((format (or (plist-get plist :format)
-                    (cond ((string-match-p "<|START_ACTION|>" template-text) 'command7)
+                    (cond ((and (string-match-p "<|START_TEXT|>" template-text)
+                                (string-match-p "<|START_ACTION|>" template-text)) 'cohere2moe)
+                          ((string-match-p "<|START_ACTION|>" template-text) 'command7)
                           ((and (string-match-p ">>>all" template-text)
                                 (string-match-p (regexp-quote ">>>${recipient}") template-text))
                            'functionary-v3-2)
@@ -1363,6 +1365,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
   (let ((start nil)
         (open-regex (pcase format
                       ('command7 "<|START_ACTION|>")
+                      ('cohere2moe "<|START_ACTION|>")
                       ('functionary-v3-2 ">>>\\(?:all\\|[[:alnum:]_-]+\\)")
                       ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")
                       ('olala "<|channel_start|>tools<|content|><toolcalls>")
@@ -1644,6 +1647,9 @@ markers remain in content until their call can be parsed."
                  (raw (if (and (eq format 'minimax-m3)
                                (string-prefix-p "</mm:think>" raw))
                           (substring raw (length "</mm:think>")) raw))
+                 (raw (if (and (eq format 'cohere2moe)
+                               (not (string-prefix-p "<|START_THINKING|>" raw)))
+                          (concat "<|START_THINKING|>" raw) raw))
                  (raw (if (eq format 'llm-jp-harmony)
                           (replace-regexp-in-string "<|\\([^|]+\\)|> " "<|\\1|>" raw t)
                         (if (and (eq format 'functionary-v3-2)
@@ -1691,7 +1697,7 @@ markers remain in content until their call can be parsed."
                          (nl-llm-toolcall--scan-dsml text partial "calls" t))
                         ((memq format '(dsml deepseek-dsml))
                          (nl-llm-toolcall--scan-dsml text partial))
-                        ((eq format 'command7)
+                        ((memq format '(command7 cohere2moe))
                          (nl-llm-toolcall--scan-command7 text partial))
                         ((eq format 'cohere-markdown)
                          (nl-llm-toolcall--scan-cohere-markdown text))
@@ -1879,6 +1885,7 @@ markers remain in content until their call can be parsed."
     ('qwen3 '("<tool_call>"))
     ('qwen3-coder '("<tool_call>" "<function=" "<parameter="))
     ('command7 '("<|START_ACTION|>" "<|START_THINKING|>" "<|START_RESPONSE|>"))
+    ('cohere2moe '("<|START_THINKING|>" "<|START_TEXT|>" "<|START_ACTION|>"))
     ('functionary-v3-2 '(">>>all" ">>>"))
     ('olala '("<|channel_start|>analysis" "<|channel_start|>final"
               "<|channel_start|>tools" "<toolcalls>" "<call id=" "<arguments>"))
@@ -2246,7 +2253,7 @@ rule."
                                              (funcall quote "</｜DSML｜ calls>")))
                  ('gemma4 (concat (funcall quote "<|tool_call>call:") " name "
                                   " " gemma-argument-rule " " (funcall quote "<tool_call|>")))
-                 ('command7 (concat (funcall quote "<|START_ACTION|>")
+                 ((or 'command7 'cohere2moe) (concat (funcall quote "<|START_ACTION|>")
                                     " command7-array "
                                     (funcall quote "<|END_ACTION|>")))
                  ('functionary-v3-2 (concat (funcall quote ">>>") " name "
@@ -2387,7 +2394,7 @@ rule."
                             "identifier ::= [a-zA-Z_] [a-zA-Z0-9_.]*\n")
                   (if (eq format 'python)
                   "py-args ::= json-value*\nidentifier ::= [a-zA-Z_] [a-zA-Z0-9_]*\n"
-                (if (eq format 'command7)
+                (if (memq format '(command7 cohere2moe))
                     (concat "command7-array ::= \"[\" ws command7-call (ws \",\" ws command7-call)* ws \"]\"\n"
                             "command7-call ::= \"{\" ws \"\\\"tool_call_id\\\"\" ws \":\" ws string ws \",\" ws \"\\\"tool_name\\\"\" ws \":\" ws \"\\\"\" name \"\\\"\" ws \",\" ws \"\\\"parameters\\\"\" ws \":\" ws json-value ws \"}\"\n")
                   (if (eq format 'cohere-markdown)

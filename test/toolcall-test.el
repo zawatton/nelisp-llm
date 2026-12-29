@@ -789,6 +789,31 @@
                (equal (nth 4 fields) (plist-get call :id))
                (equal (nth 5 fields) (plist-get call :name))
                (equal expected-arguments actual-arguments)))))
+    (let* ((cohere2 (nl-llm-toolcall-parser "<|START_TEXT|><|START_ACTION|>" nil))
+           (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-cohere2moe.tsv")
+        (goto-char (point-min))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (decode-coding-string
+                         (nl-llm-toolcall-test-unhex (nth 0 fields)) 'utf-8))
+                 (actual (nl-llm-toolcall-parse cohere2 input nil)))
+            (setq count (1+ count))
+            (unless (and (equal (nth 1 fields) "success")
+                         (equal (decode-coding-string
+                                 (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)
+                                (plist-get actual :content))
+                         (equal (decode-coding-string
+                                 (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)
+                                (plist-get actual :reasoning)))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Cohere2 MoE content/reasoning matches b13726 (%d cases)" count)
+       (and (eq 'cohere2moe (nl-llm-toolcall-parser-format cohere2))
+            (= count 2) (= mismatches 0))))
     (let* ((tools (list
                    (list :function (list :name "empty_args" :parameters
                                          (list :type "object" :properties nil)))
