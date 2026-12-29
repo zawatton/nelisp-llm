@@ -52,11 +52,15 @@ int main() {
             return p.tool(p.tool_open(p.tool_name(p.literal(name)) + p.peek(p.literal("{"))) +
                           p.tool_args(p.ref("gemma4-dict")) + p.tool_close(p.token("<tool_call|>")));
         };
-        auto tool = p.choice({ make_tool("get_time"), make_tool("shape") });
+        auto tool = p.choice({ make_tool("get_time"), make_tool("get_weather"),
+                               make_tool("empty_args"), make_tool("special_function"),
+                               make_tool("amount"), make_tool("toggle"),
+                               make_tool("set_nullable"), make_tool("todo_list"),
+                               make_tool("set_config"), make_tool("shape") });
         auto call = tool_start + p.literal("call:") + tool;
         auto calls = call + p.zero_or_more(call);
         auto thought = p.optional(p.literal("<|channel>thought") +
-            p.reasoning(p.until_one_of({"<channel|>", "<|tool_call>"})) +
+            p.space() + p.reasoning(p.until_one_of({"<channel|>", "<|tool_call>"})) +
             p.optional(p.literal("<channel|>")));
         auto content = p.optional(p.content(p.until("<|tool_call>")));
         return thought + content + p.optional(calls) + p.end();
@@ -67,6 +71,30 @@ int main() {
         "<|tool_call>call:get_time{nested:{\"x\":[1,true,null]}, 'city':<|\"|>Tokyo<|\"|>}<tool_call|>",
         "<|tool_call>call:get_time{n:1}<tool_call|><|tool_call>call:get_time{n:2}<tool_call|>",
         "<|tool_call>call:shape{edits:[{newText:<|\"|>b<|\"|>,oldText:<|\"|>a<|\"|>}],path:<|\"|>f.c<|\"|>}<tool_call|>",
+        "Hello, world!",
+        "<|channel>thought\nI'm\nthinking<channel|>Hello, world!\nWhat's up?",
+        "<|channel>thought<channel|>Hello, world!\nWhat's up?",
+        "<|tool_call>call:get_time{city:<|\"|>London<|\"|>}<tool_call|>",
+        "<|tool_call>call:get_time{city:<|\"|>San Francisco<|\"|>}<tool_call|>",
+        "<|tool_call>call:empty_args{}<tool_call|>",
+        "Hello, world!\nWhat's up?<|tool_call>call:get_time{city:<|\"|>Paris<|\"|>}<tool_call|>",
+        "<|channel>thought\nI'm\nthinking<channel|><|tool_call>call:get_time{city:<|\"|>Paris<|\"|>}<tool_call|>",
+        "<|channel>thought\nI'm\nthinking<|tool_call>call:get_time{city:<|\"|>Paris<|\"|>}<tool_call|>",
+        "<|tool_call>call:get_time{city:<|\"|>London<|\"|>}<tool_call|><|tool_call>call:get_weather{city:<|\"|>Paris<|\"|>}<tool_call|>",
+        "<|tool_call>call:special_function{arg1:42}<tool_call|>",
+        "<|tool_call>call:special_function{arg1:-7}<tool_call|>",
+        "<|tool_call>call:amount{orig:3.14}<tool_call|>",
+        "<|tool_call>call:toggle{enabled:true}<tool_call|>",
+        "<|tool_call>call:toggle{enabled:false}<tool_call|>",
+        "<|tool_call>call:set_nullable{value:null}<tool_call|>",
+        "<|tool_call>call:todo_list{todos:[<|\"|>buy milk<|\"|>,<|\"|>walk dog<|\"|>]}<tool_call|>",
+        "<|tool_call>call:set_config{config:{theme:<|\"|>dark<|\"|>,count:3}}<tool_call|>",
+        "<|tool_call>call:todo_list{todos:[]}<tool_call|>",
+        "<|tool_call>call:set_config{config:{}}<tool_call|>",
+        "<|tool_call>call:amount{orig:1.5e10}<tool_call|>",
+        "<|tool_call>call:shape{edits:[{newText:<|\"|>b<|\"|>,oldText:<|\"|>a<|\"|>}],path:<|\"|>f.c<|\"|>}<tool_call|>",
+        "<|tool_call>call:shape{count:3,edits:[],headers:{<|\"|>accept:lang<|\"|>:<|\"|>en<|\"|>,'content-type':<|\"|>text<|\"|>},mode:<|\"|>fast<|\"|>,options:{b:1,a:[true]},path:<|\"|>f<|\"|>}<tool_call|>",
+        "<|tool_call>call:shape{edits:[],headers:{\"content-type\":<|\"|>text<|\"|>},path:<|\"|>f<|\"|>}<tool_call|>",
     };
     const uint32_t seeds[] = { 0x00000539, 0x000007e9, 0x5eed1234, 0xc0ffee11 };
     std::cerr << "Gemma 4 random seeds: 1337,2025,1592594996,3237998097\n";
@@ -104,6 +132,7 @@ int main() {
         for (unsigned char c : message.content) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
         std::cout << std::dec << '\t';
         for (unsigned char c : message.reasoning_content) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
+        std::cout << std::dec << '\t' << message.tool_calls.size();
         for (const auto & item : message.tool_calls) std::cout << '\t' << item.name << '\t' << item.arguments;
         std::cout << '\n';
     }

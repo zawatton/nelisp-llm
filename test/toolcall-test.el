@@ -1398,6 +1398,14 @@
            (gemma (nl-llm-toolcall-parser
                    "<|channel>thought<|tool_call>"
                    (list :tools (list (list :name "get_time")
+                                      (list :name "get_weather")
+                                      (list :name "empty_args")
+                                      (list :name "special_function")
+                                      (list :name "amount")
+                                      (list :name "toggle")
+                                      (list :name "set_nullable")
+                                      (list :name "todo_list")
+                                      (list :name "set_config")
                                       (list :name "shape" :parameters shape-schema)))))
            (shape-parser (nl-llm-toolcall-parser
                           "<|channel>thought<|tool_call>"
@@ -1677,7 +1685,7 @@
                  (actual (nl-llm-toolcall-parse gemma input nil))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
                  (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
-                 (expected-calls nil) (index 4))
+                 (expected-calls nil) (index 5))
             (while (< index (length fields))
               (push (cons (nth index fields)
                           (json-parse-string (nth (1+ index) fields) :object-type 'plist :array-type 'list
@@ -1687,6 +1695,7 @@
             (setq count (1+ count))
             (unless (and (equal content (plist-get actual :content))
                          (equal reasoning (plist-get actual :reasoning))
+                         (= (string-to-number (nth 4 fields)) (length expected-calls))
                          (= (length expected-calls) (length (plist-get actual :tool-calls)))
                          (cl-loop for expected in expected-calls
                                   for call in (plist-get actual :tool-calls)
@@ -1696,7 +1705,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Gemma 4 b13726 dictionary and random fixture (%d cases)" count)
-       (and (= count 1005) (= mismatches 0)))
+       (and (= count 1029) (= mismatches 0)))
       (let* ((bad-input
               "<|tool_call>call:shape{edits:[],path:<|\"|>f.c<|\"|>,other:true}<tool_call|>")
              (bad (nl-llm-toolcall-parse gemma bad-input nil)))
