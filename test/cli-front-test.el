@@ -465,9 +465,9 @@
                                                 (nl-llm-cli-bench-format rows 'md))
                                 (string-prefix-p "model,tokens\n"
                                                  (nl-llm-cli-bench-format rows 'csv))
-                                (string-prefix-p "[{\"model\":\"tiny\""
+                                (string-prefix-p "[\n  {\n    \"model\": \"tiny\""
                                                  (nl-llm-cli-bench-format rows 'json))
-                                (string-prefix-p "{\"model\":\"tiny\""
+                                (string-prefix-p "{\"model\": \"tiny\""
                                                  (nl-llm-cli-bench-format rows 'jsonl))
                                 (string-match-p "INSERT INTO benchmark"
                                                 (nl-llm-cli-bench-format rows 'sql)))))
@@ -477,6 +477,34 @@
  (equal (nl-llm-cli-bench-format
          '((:model "tiny" :tokens 2) (:model "wide" :tokens 3)) 'csv)
         (concat "model,tokens\n\"tiny\",\"2\"\n\"wide\",\"3\"\n")))
+
+(let ((row '((:model "tiny" :tokens 2 :samples-ns (10 20)
+              :samples-ts (4.0 5.0)))))
+  (nl-llm-cli-front--check
+   "benchmark JSON includes separate sample arrays"
+   (equal (nl-llm-cli-bench-format row 'json)
+          (concat "[\n  {\n    \"model\": \"tiny\",\n"
+                  "    \"tokens\": \"2\",\n"
+                  "    \"samples_ns\": [ 10, 20 ],\n"
+                  "    \"samples_ts\": [ 4.0, 5.0 ]\n  }\n]\n")))
+  (nl-llm-cli-front--check
+   "benchmark JSONL includes separate sample arrays"
+   (equal (nl-llm-cli-bench-format row 'jsonl)
+          (concat "{\"model\": \"tiny\", \"tokens\": \"2\", "
+                  "\"samples_ns\": [ 10, 20 ], "
+                  "\"samples_ts\": [ 4.0, 5.0 ]}\n"))))
+
+(nl-llm-cli-front--check
+ "benchmark JSON follows reference field types"
+ (equal (nl-llm-cli-bench-format
+         '((:build-number "5163" :cpu-strict "0" :avg-ts "7324.546977"
+            :cpu-info "CPU")) 'json)
+        (concat "[\n  {\n    \"build_number\": 5163,\n"
+                "    \"cpu_strict\": false,\n"
+                "    \"avg_ts\": 7324.546977,\n"
+                "    \"cpu_info\": \"CPU\",\n"
+                "    \"samples_ns\": [  ],\n"
+                "    \"samples_ts\": [  ]\n  }\n]\n")))
 
 (nl-llm-cli-front--check
  "llama-bench CSV header matches reference"

@@ -203,7 +203,10 @@ The CSV header field order is now checked against b13726 by
 `test/generate-cli-bench-csv.py`, which captures the `llama-bench` CSV output;
 the focused Emacs/NeLisp test compares all 42 header fields. CSV headers
 are unquoted and data cells use the reference's quoted escaping. The full
-benchmark row format and the other four output schemas remain open.
+benchmark markdown and SQL row schemas remain open. The JSON and JSONL
+printers now include separate `samples_ns` and `samples_ts` arrays, preserve
+the reference field typing, and use its indentation and comma layout. Their
+general output still lacks a full benchmark-row fixture.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
 task sampling, quantized base-log-prob KL path and summary statistics,

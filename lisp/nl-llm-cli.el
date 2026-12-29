@@ -942,9 +942,13 @@ DIMENSIONS is a plist from parameter keys to lists of values."
     rows))
 
 (defun nl-llm-cli--bench-keys (row)
-  "Return plist keys in ROW order."
+  "Return regular benchmark fields in ROW order, excluding sample arrays."
   (let ((rest row) keys)
-    (while rest (push (pop rest) keys) (pop rest))
+    (while rest
+      (let ((key (pop rest)))
+        (unless (memq key '(:samples-ns :samples-ts))
+          (push key keys)))
+      (pop rest))
     (nreverse keys)))
 
 (defun nl-llm-cli--json-quote (text)
@@ -982,6 +986,31 @@ DIMENSIONS is a plist from parameter keys to lists of values."
     "avg_ts" "stddev_ts")
   "Field order printed by b13726 `llama-bench --output csv`.")
 
+(defconst nl-llm-cli-bench-json-integer-fields
+  '("build_number" "n_batch" "n_ubatch" "n_threads" "poll" "model_size"
+    "model_n_params" "n_gpu_layers" "main_gpu" "n_prompt" "n_gen"
+    "n_depth" "avg_ns" "stddev_ns" "no_op_offload" "n_cpu_moe"
+    "fit_target" "fit_min_ctx" "flash_attn")
+  "Fields classified as integers by b13726 `llama-bench` JSON output.")
+
+(defconst nl-llm-cli-bench-json-boolean-fields
+  '("f16_kv" "no_kv_offload" "cpu_strict" "embeddings" "no_host" "repack")
+  "Fields classified as booleans by b13726 `llama-bench` JSON output.")
+
+(defconst nl-llm-cli-bench-json-float-fields '("avg_ts" "stddev_ts")
+  "Fields classified as floats by b13726 `llama-bench` JSON output.")
+
+(defun nl-llm-cli--bench-json-field-value (field value)
+  "Render benchmark FIELD's VALUE using b13726 field typing."
+  (cond ((member field nl-llm-cli-bench-json-boolean-fields)
+         (if (or (eq value t) (and (numberp value) (/= value 0))
+                 (and (stringp value) (not (equal value "0"))))
+             "true" "false"))
+        ((or (member field nl-llm-cli-bench-json-integer-fields)
+             (member field nl-llm-cli-bench-json-float-fields))
+         (if (numberp value) (number-to-string value) (format "%s" value)))
+        (t (nl-llm-cli--json-quote (format "%s" (or value ""))))))
+
 (defun nl-llm-cli-bench-csv-header (&optional fields)
   "Return a b13726 CSV header line for FIELDS.
 FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
@@ -989,15 +1018,44 @@ FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
                      (or fields nl-llm-cli-bench-csv-reference-fields) ",")
           "\n"))
 
-(defun nl-llm-cli--bench-json-row (row keys)
-  "Render ROW as one JSON object using KEYS."
+(defun nl-llm-cli--bench-json-array (values)
+  "Render VALUES as a b13726 benchmark JSON array."
+  (concat "[ " (mapconcat #'nl-llm-cli--json-value values ", ") " ]"))
+
+(defun nl-llm-cli--bench-field-name (key)
+  "Convert keyword KEY to the benchmark's underscore field spelling."
+  (replace-regexp-in-string "-" "_" (substring (symbol-name key) 1)))
+
+(defun nl-llm-cli--bench-json-object (row keys)
+  "Render ROW and its sample arrays in b13726 pretty JSON form."
+  (concat "  {\n"
+          (mapconcat
+           (lambda (key)
+             (format "    %s: %s,\n"
+                     (nl-llm-cli--json-quote (nl-llm-cli--bench-field-name key))
+                     (nl-llm-cli--bench-json-field-value
+                      (nl-llm-cli--bench-field-name key) (plist-get row key))))
+           keys "")
+          "    \"samples_ns\": "
+          (nl-llm-cli--bench-json-array (plist-get row :samples-ns)) ",\n"
+          "    \"samples_ts\": "
+          (nl-llm-cli--bench-json-array (plist-get row :samples-ts)) "\n"
+          "  }"))
+
+(defun nl-llm-cli--bench-jsonl-object (row keys)
+  "Render ROW and its sample arrays as one b13726 JSONL row."
   (concat "{"
-          (mapconcat (lambda (key)
-                       (concat (nl-llm-cli--json-quote
-                                (substring (symbol-name key) 1))
-                               ":" (nl-llm-cli--json-value (plist-get row key))))
-                     keys ",")
-          "}"))
+          (mapconcat
+           (lambda (key)
+             (concat (nl-llm-cli--json-quote (nl-llm-cli--bench-field-name key))
+                     ": " (nl-llm-cli--bench-json-field-value
+                           (nl-llm-cli--bench-field-name key) (plist-get row key))
+                     ", "))
+           keys "")
+          "\"samples_ns\": "
+          (nl-llm-cli--bench-json-array (plist-get row :samples-ns)) ", "
+          "\"samples_ts\": "
+          (nl-llm-cli--bench-json-array (plist-get row :samples-ts)) "}"))
 
 (defun nl-llm-cli--csv-cell (value)
   "Quote VALUE as a CSV string cell."
@@ -1015,11 +1073,16 @@ FIELDS defaults to `nl-llm-cli-bench-csv-reference-fields'."
   "Format benchmark ROWS as md, csv, json, jsonl, or sql."
   (unless rows (error "No benchmark rows"))
   (let* ((keys (nl-llm-cli--bench-keys (car rows)))
-         (names (mapcar (lambda (key) (substring (symbol-name key) 1)) keys))
-         (rendered (mapcar (lambda (row) (nl-llm-cli--bench-json-row row keys)) rows)))
+         (names (mapcar #'nl-llm-cli--bench-field-name keys)))
     (pcase format
-      ('json (concat "[" (mapconcat #'identity rendered ",") "]\n"))
-      ('jsonl (concat (mapconcat #'identity rendered "\n") "\n"))
+      ('json (concat "[\n"
+                     (mapconcat (lambda (row) (nl-llm-cli--bench-json-object row keys))
+                                rows ",\n")
+                     "\n]\n"))
+      ('jsonl (concat
+               (mapconcat (lambda (row)
+                            (nl-llm-cli--bench-jsonl-object row keys)) rows "\n")
+               "\n"))
       ('csv (concat (mapconcat #'identity names ",") "\n"
                     (mapconcat
                      (lambda (row)
