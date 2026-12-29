@@ -43,7 +43,7 @@
                   "if" "for" "tojson" "arithmetic" "compare" "concat"
                   "boolean" "default" "join" "tojson-ascii"
                   "tojson-sort" "tojson-indent" "replace" "capitalize"
-                  "title"))
+                  "title" "abs"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
@@ -75,6 +75,7 @@
                        ((equal case "capitalize") '(("value" . "hELLO WORLD")))
                        ((equal case "title")
                         '(("value" . "hELLO wORLD-test")))
+                       ((equal case "abs") '(("value" . -3.14)))
                        ((equal case "for") '(("items" . ["a" "b" "c"])))))
            (expected (with-temp-buffer
                        (insert-file-contents expected-file)

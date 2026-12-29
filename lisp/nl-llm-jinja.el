@@ -330,6 +330,8 @@
 (defun nl-llm-jinja--filter (value name arguments)
   "Apply filter NAME with evaluated ARGUMENTS to VALUE."
   (pcase name
+    ("abs" (if (numberp value) (abs value)
+              (error "Jinja abs filter requires a number")))
     ((or "upper" "lower" "trim" "strip")
      (let ((string (nl-llm-jinja--string value)))
        (pcase name
