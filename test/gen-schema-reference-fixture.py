@@ -41,6 +41,10 @@ def main():
                    r'R"""\((.*?)\)""",\s*R"""\((.*?)\)"""\s*\}\);')
         cases = [(name, schema) for _, name, schema, _ in
                  re.findall(pattern, source, re.S)]
+    escaped_close = '^' + '[^' + ('\\' * 3) + ']' + '\\' + '"]+$'
+    cases = list(cases) + [
+        ('escaped-close-in-class', json.dumps(
+            {'type': 'string', 'pattern': escaped_close}, ensure_ascii=False))]
     payload = ''.join(base64.b64encode(schema.encode()).decode() + '\n'
                       for _, schema in cases)
     process = subprocess.run([args.reference], input=payload, text=True,

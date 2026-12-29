@@ -88,7 +88,7 @@ def schema(depth):
             lambda: {'type': ['string', 'null']},
             lambda: {'type': 'string', 'pattern': random.choice([
                 '^a+b?$', '^[a-c]{2,4}$', '^(ab|cd)*x$', r'^\d{3}-\w+$',
-                '^a.c$', r'^[^\\"]+$'])},
+                '^a.c$', r'^[^\\"]+$', r'^[^\\\]\"]+$'])},
             lambda: {},
         ])()
     if value < .7:
