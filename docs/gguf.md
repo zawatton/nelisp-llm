@@ -522,3 +522,11 @@ unchanged reference code. Both output modes match on the tensor fixture under
 Emacs and NeLisp. Current aggregate hashing buffers all included tensor bytes
 in memory; large model streaming has not been measured and remains a speed and
 memory limitation.
+
+`gguf_set_metadata.py` scalar updates are exposed as `nl-llm-gguf-cli-set-metadata`
+and through `--set-metadata FILE KEY VALUE`, with `--force` and `--dry-run`.
+Integer and bool fields are supported, including reference-compatible bounds
+checks; Emacs and NeLisp output files match b13726 byte for byte on four typed
+fields. Float and array edits are intentionally rejected pending float encoding
+and array mutation support. A changed file is rebuilt through the clone writer,
+so tensor payload bytes are copied in bounded chunks while metadata is updated.

@@ -147,6 +147,50 @@
     (when (<= number 0) (error "gguf-split: size must be positive"))
     (* number (if (= unit ?M) 1000000 1000000000))))
 
+(defun nl-llm-gguf-cli-set-metadata (file key value &optional dry-run force)
+  "Set simple metadata KEY to VALUE in FILE, matching gguf_set_metadata.py.
+DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
+  (let* ((gguf (nl-llm-gguf-open file))
+         (type (gethash key (nl-llm-gguf-metadata-types gguf)))
+         (current (gethash key (nl-llm-gguf-metadata gguf)))
+         (new-value nil))
+    (unless (and type (<= type 12) (not (= type 9)))
+      (error "gguf-set-metadata: unsupported or missing key %s" key))
+    (setq new-value
+          (cond
+           ((= type 7)
+            (let ((lower (downcase value)))
+              (cond ((member lower '("true" "1")) t)
+                    ((member lower '("false" "0" "")) nil)
+                    (t (error "gguf-set-metadata: invalid boolean %s" value)))))
+           ((memq type '(0 1 2 3 4 5 10 11))
+            (unless (string-match-p "\\`[+-]?[0-9]+\\'" value)
+              (error "gguf-set-metadata: invalid integer %s" value))
+            (let* ((number (string-to-number value))
+                   (bits (aref [8 8 16 16 32 32 0 0 0 0 64 64 0] type))
+                   (signed (memq type '(1 3 5 11)))
+                   (min-value (if signed (- (ash 1 (1- bits))) 0))
+                   (max-value (if signed (1- (ash 1 (1- bits))) (1- (ash 1 bits)))))
+              (unless (and (>= number min-value) (<= number max-value))
+                (error "gguf-set-metadata: integer out of range for type %d" type))
+              number))
+           (t (error "gguf-set-metadata: floating-point and array fields unsupported"))))
+    (unless dry-run
+      (unless force
+        (unless (yes-or-no-p (format "Change %s from %S to %S? " key current new-value))
+          (error "gguf-set-metadata: cancelled")))
+      (let ((fields nil))
+        (dolist (name (nl-llm-gguf-keys gguf))
+          (push (if (equal name key)
+                    (nl-llm-gguf-write-field key type new-value)
+                  (gethash name (nl-llm-gguf-metadata-raw gguf))) fields))
+        (nl-llm-gguf-write-records
+         file (nl-llm-gguf-version gguf) (nl-llm-gguf-alignment gguf)
+         (nreverse fields)
+         (mapcar (lambda (name) (nl-llm-gguf-write--tensor-record gguf name))
+                 (nl-llm-gguf-tensor-order gguf))))
+    new-value))
+)
 (defun nl-llm-gguf-cli--uuid-from-sha1 (hex)
   "Render UUID v5 from SHA1 hex digest HEX, per gguf_hash.py."
   (let ((bytes (make-vector 16 0)))
@@ -199,7 +243,8 @@
                       (cdr command-line-args-left) command-line-args-left)))
         (operation nil) (max-tensors 128) (max-bytes nil)
         (max-tensors-set nil) (no-first nil) (dry-run nil)
-        (delete-splits nil) (report nil) (no-layer nil) (positional nil))
+        (delete-splits nil) (report nil) (no-layer nil) (set-metadata nil)
+        (force nil) (dry-set nil) (positional nil))
     (while (and args (string-prefix-p "--" (car args)))
       (let ((option (replace-regexp-in-string "_" "-" (pop args))))
         (cond
@@ -215,12 +260,15 @@
          ((equal option "--merge")
           (when (eq operation 'split) (error "gguf-split: --split and --merge conflict"))
           (setq operation 'merge))
-         ((equal option "--dry-run") (setq dry-run t))
+         ((equal option "--dry-run") (setq dry-set t dry-run t))
          ((equal option "--delete-splits") (setq delete-splits t))
          ((equal option "--data-offset") (setq report 'data-offset))
          ((equal option "--data-alignment") (setq report 'data-alignment))
          ((equal option "--hash") (setq report 'hash))
          ((equal option "--no-layer") (setq no-layer t))
+         ((equal option "--set-metadata") (setq set-metadata t))
+         ((equal option "--force") (setq force t))
+         ((equal option "--dry-run") (setq dry-set t dry-run t))
          ((equal option "--no-tensor-first-split") (setq no-first t))
          ((equal option "--split-max-tensors")
           (unless args (error "gguf-split: missing value for --split-max-tensors"))
@@ -237,7 +285,12 @@
           (setq max-bytes (nl-llm-gguf-cli--size (pop args))))
          (t (error "gguf-split: unknown argument %s" option)))))
     (setq positional args)
-    (if report
+    (if set-metadata
+        (progn
+          (unless (= (length positional) 3) (error "gguf-set-metadata: expected FILE KEY VALUE"))
+          (nl-llm-gguf-cli-set-metadata (nth 0 positional) (nth 1 positional)
+                                        (nth 2 positional) dry-set force))
+      (if report
         (progn
           (unless (= (length positional) 1)
             (error "gguf-dump: expected one input path"))
@@ -253,7 +306,7 @@
       (when (= max-tensors 0) (error "gguf-split: max tensor count must not be zero"))
       (nl-llm-gguf-cli-split (car positional) (cadr positional)
                              max-tensors max-bytes no-first dry-run)
-      nil)))))
+      nil))))))
 
 (provide 'nl-llm-gguf-cli)
 
@@ -263,6 +316,7 @@
                      "--split_max_tensors" "--split-max-size" "--split_max_size"
                      "--no-tensor-first-split" "--delete-splits"
                      "--data-offset" "--data-alignment" "--hash" "--no-layer"
+                     "--set-metadata" "--force"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 
