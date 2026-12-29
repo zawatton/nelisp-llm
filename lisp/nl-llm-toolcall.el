@@ -1891,6 +1891,40 @@ markers remain in content until their call can be parsed."
   "Quote TEXT as a GBNF string literal."
   (json-serialize text))
 
+(defun nl-llm-toolcall--minimax-grammar-rules (parser quote)
+  "Return recursive MiniMax XML argument rules for PARSER using QUOTE."
+  (let ((names
+         (cl-labels ((collect (schema)
+                       (when schema
+                         (let ((properties (plist-get schema :properties)))
+                           (append
+                            (cl-loop for (key child) on properties by #'cddr
+                                     append (cons (substring (symbol-name key) 1)
+                                                  (collect child)))
+                            (collect (plist-get schema :items)))))))
+           (delete-dups
+            (cl-loop for name in (nl-llm-toolcall--grammar-names parser)
+                     append (collect (nl-llm-toolcall--schema-for parser name)))))))
+    (setq names (or names (nl-llm-toolcall--grammar-parameter-names parser)))
+    (concat
+   "minimax-invoke ::= " (funcall quote "]<]minimax[>[<invoke name=\"")
+   " name " (funcall quote "\">") " ws minimax-args ws "
+   (funcall quote "]<]minimax[>[</invoke>") "\n"
+   "minimax-args ::= minimax-arg*\n"
+   "minimax-arg ::= "
+   (mapconcat (lambda (index) (format "minimax-param-%d" index))
+              (number-sequence 0 (1- (length names))) " | ") "\n"
+   (cl-loop for name in names for index from 0
+            concat (format "minimax-param-%d ::= %s minimax-value %s\n"
+                           index
+                           (funcall quote (concat "]<]minimax[>[<" name ">"))
+                           (funcall quote (concat "]<]minimax[>[</" name ">"))))
+   "minimax-value ::= minimax-text | minimax-object | minimax-array\n"
+   "minimax-text ::= [^\\]] minimax-text | \"]\" [^<] minimax-text | \"\"\n"
+   "minimax-object ::= minimax-arg*\n"
+   "minimax-array ::= (" (funcall quote "]<]minimax[>[<item>")
+   " minimax-value " (funcall quote "]<]minimax[>[</item>") ")*\n")))
+
 (defun nl-llm-toolcall-grammar (parser)
   "Return GBNF that requires one call in PARSER's format.
 Declared tools constrain the name rule.  Without declarations, TOOL is a
@@ -1926,8 +1960,8 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  ('olala (concat (funcall quote "<|channel_start|>tools<|content|><toolcalls>")
                                  " olala-call+ " (funcall quote "</toolcalls><|channel_end|>")))
                  ('minimax-m3 (concat (funcall quote "]<]minimax[>[<tool_call>") " ws "
-                                       (funcall quote "]<]minimax[>[<invoke name=\"") " name "
-                                       (funcall quote "\">") " object"))
+                                       "minimax-invoke+ ws "
+                                       (funcall quote "]<]minimax[>[</tool_call>")))
                  ('cohere-markdown (concat (funcall quote "Action:") " ws "
                                            (funcall quote "```json") " ws cohere-array ws "
                                            (funcall quote "```")))
@@ -2005,6 +2039,8 @@ placeholder name.  Parameter schemas are not yet embedded in the argument rule."
                  (_ nil))))
     (if (or (null root) (memq choice '(:none none))) ""
       (concat "root ::= " root "\nname ::= " name-rule "\n"
+              (if (eq format 'minimax-m3)
+                  (nl-llm-toolcall--minimax-grammar-rules parser quote) "")
               (if (eq format 'inkling)
                   (concat "inkling-call ::= name? " (funcall quote "<|content_invoke_tool_json|>")
                           " object " (funcall quote "<|end_message|>") "\n")

@@ -1597,6 +1597,27 @@
              (equal "Let me check the time" (plist-get result :reasoning))
              (equal "get_time" (plist-get call :name))
              (equal '(:city "Tokyo") (plist-get call :arguments)))))
+    (let* ((ns "]<]minimax[>[")
+           (schema '(:type "object" :properties
+                     (:city (:type "string")
+                      :location (:type "object" :properties (:zip (:type "integer"))))))
+           (parser (nl-llm-toolcall-parser
+                    (concat ns "<tool_call> <invoke name=")
+                    (list :tools (list (list :name "get_time" :parameters schema)))))
+           (grammar (nl-llm-toolcall-grammar parser)))
+      (nl-llm-toolcall-test-check "MiniMax M3 trigger and XML grammar force calls"
+        (and (member (concat ns "<tool_call>") (nl-llm-toolcall-trigger-words parser))
+             (string-match-p "minimax-invoke ::= " grammar)
+             (string-match-p "minimax-param-0 ::= " grammar)
+             (string-match-p "minimax-param-2 ::= " grammar)
+             (string-match-p "minimax-array ::= " grammar)
+             (string-match-p "minimax-text ::= " grammar)
+             (string-match-p (regexp-quote (concat ns "</tool_call>")) grammar)))
+      (nl-llm-toolcall-test-check "MiniMax M3 none choice emits no forced-call grammar"
+        (string-empty-p
+         (nl-llm-toolcall-grammar
+          (nl-llm-toolcall-parser (concat ns "<tool_call> <invoke name=")
+                                  '(:tools ((:name "get_time")) :tool-choice none))))))
     (let ((minimax (nl-llm-toolcall-parser (concat "]<]minimax[>[<tool_call> <invoke name=")
                                             '(:tools ((:name "get_time")))))
           (mismatches 0) (count 0))
