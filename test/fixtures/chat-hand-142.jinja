@@ -1,1 +1,1 @@
-{{ value|strip|tojson }}|{{ value|lstrip|tojson }}|{{ value|rstrip|tojson }}|{{ value.lstrip()|tojson }}|{{ value.rstrip()|tojson }}
+{{ 'a-b-c'.split(12)|tojson }}|{{ 'a-b-c'.split('-', true)|tojson }}|{{ 'a-b-c'.rsplit('-', false)|tojson }}|{{ 'a-b-c'.split(none)|tojson }}|{{ 'a-b-c'.rsplit('-', 2.9)|tojson }}

@@ -1,1 +1,1 @@
-{{ 'a-b-c'.split(12)|tojson }}|{{ 'a-b-c'.split('-', true)|tojson }}|{{ 'a-b-c'.rsplit('-', false)|tojson }}|{{ 'a-b-c'.split(none)|tojson }}|{{ 'a-b-c'.rsplit('-', 2.9)|tojson }}
+{{ 'ab'.replace('a', 'X', true) }}|{{ 'ab'.replace('a', 'Y', 1.9, 'ignored') }}|{{ 'ab'.replace('', '_', 2) }}

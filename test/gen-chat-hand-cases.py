@@ -270,6 +270,11 @@ CASES = [
      "{{ data|tojson(ensure_ascii='', sort_keys='') }}|"
      "{{ data|tojson(ensure_ascii='yes', sort_keys='yes') }}",
      {"data": {"z": 1, "é": 2}}),
+    ("replace coerces count and ignores extra arguments",
+     "{{ 'ab'.replace('a', 'X', true) }}|"
+     "{{ 'ab'.replace('a', 'Y', 1.9, 'ignored') }}|"
+     "{{ 'ab'.replace('', '_', 2) }}",
+     {}),
     ("split converts delimiter and maxsplit via value methods",
      "{{ 'a-b-c'.split(12)|tojson }}|"
      "{{ 'a-b-c'.split('-', true)|tojson }}|"

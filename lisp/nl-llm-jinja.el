@@ -1507,13 +1507,38 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                     (nl-llm-jinja--string separator)))))
     ("get" (nl-llm-jinja--mapping-method value "get" arguments))
     ("replace"
-     (let* ((old-text (nl-llm-jinja--string (or (car arguments) "")))
-            (new-text (nl-llm-jinja--string (or (cadr arguments) "")))
+     (unless (<= 3 (+ 1 (length arguments)) 999)
+       (signal 'error
+               (list (format "Function 'replace' expected between 3 and 999 arguments, got %d"
+                             (+ 1 (length arguments))))))
+     (let* ((old-value (car arguments))
+            (new-value (cadr arguments))
+            (count-value (nth 2 arguments))
+            (old-text
+             (progn
+               (unless (stringp old-value)
+                 (if (nl-llm-jinja--keyword-argument-p old-value)
+                     (error "Function 'replace' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")
+                   (nl-llm-jinja--typed-argument-error
+                    "St10shared_ptrIN5jinja14value_string_tEE" old-value "replace")))
+               old-value))
+            (new-text
+             (progn
+               (unless (stringp new-value)
+                 (if (nl-llm-jinja--keyword-argument-p new-value)
+                     (error "Function 'replace' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")
+                   (nl-llm-jinja--typed-argument-error
+                    "St10shared_ptrIN5jinja14value_string_tEE" new-value "replace")))
+               new-value))
             (text (nl-llm-jinja--string value))
             (old (encode-coding-string old-text 'utf-8 t))
             (new (encode-coding-string new-text 'utf-8 t))
             (bytes (encode-coding-string text 'utf-8 t))
-            (count (if (integerp (nth 2 arguments)) (nth 2 arguments) -1))
+            (count (if (nthcdr 2 arguments)
+                       (if (nl-llm-jinja--keyword-argument-p count-value)
+                           (error "KwArg is not an int value")
+                         (nl-llm-jinja--as-int-argument count-value))
+                     -1))
             (position 0) (parts nil))
        (if (or (= count 0) (equal old new))
            text
