@@ -272,11 +272,18 @@ IDs, timestamp, input token count, and generated text remain backend-specific.
 matches the reference idle response for the test backend. The
 `fail_on_no_slot` query returns the reference 503 object when every backend
 slot is busy; a reference fixture holds a generation open to capture that
-case. Backends can provide `:slot-list` for live slot state. POST slot actions
-return the exact b13726 501 error when no slot save path is configured.
-Enabled save/restore/erase and a live slot queue remain unimplemented.
-There is no queue, client-disconnect
-cancellation, timeout policy, unix socket, or router/preset management. Idle `/slots` entries now encode `speculative` and `is_processing` as JSON
+case. Backends can provide `:slot-list` for live slot state. The server also
+tracks active generation jobs against each backend's `:n-slots`. Requests that
+arrive when all model slots are occupied keep their parsed HTTP request and
+wait in arrival order; when a job finishes, its slot is granted to the oldest
+waiter. A disconnected queued request is removed by the HTTP process sentinel,
+and a disconnected active non-resumable request invokes `:generate-cancel`.
+The async fake-backend test drives three clients through one slot and checks
+start order and successful responses; separate tests check FIFO slot transfer,
+waiter cancellation, active-job cancellation, and the all-busy 503. POST slot
+actions return the exact b13726 501 error when no slot save path is configured.
+Enabled save/restore/erase remains backend-specific. There is no timeout policy,
+for real KV state. Idle `/slots` entries now encode `speculative` and `is_processing` as JSON
 `false`, matching b13726 instead of emitting `null`; the fixture test preserves
 boolean typing. The b13726 Python security checks for public health, API-key
 headers, and CORS options passed 14 cases. The metrics disabled/Prometheus
@@ -419,12 +426,12 @@ cases above.
 ## Hooks wanted
 
 - Connect async generation to the real model queue and bounded slots. The
-  backend contract now supports `:generate-start`, `:generate-poll`, and
+  backend contract supports `:generate-start`, `:generate-poll`, and
   `:generate-cancel`; the server yields while polling, handles other socket
   events, and cancels a job when its HTTP client disconnects. ERT covers normal
-  completion and disconnect cancellation. The named remaining cases are slot
-  saturation and queue fairness with a real backend, and model-side
-  cancellation latency. Conversation replay buffers append token frames while
+  completion, FIFO saturation across three clients, queued disconnect removal,
+  and active disconnect cancellation. The named remaining case is model-side
+  cancellation latency with the real engine. Conversation replay buffers append token frames while
   generation runs, and attached readers receive the live chunked response. The
   backend must supply the scheduler and cancellation implementation.
 - Match non-empty completion generation and response behavior. The 63-case

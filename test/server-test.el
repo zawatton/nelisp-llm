@@ -2582,6 +2582,54 @@
       (when (process-live-p client) (delete-process client))
       (nl-llm-server-stop))))
 
+(ert-deftest nl-llm-server-slot-queue-is-fifo-and-fair-after-release ()
+  (let* ((backend (nl-llm-server-test-backend))
+         (backend (plist-put backend :model-info
+                             (lambda () (list :id "queue" :n-slots 2))))
+         (nl-llm-server--slot-queues (make-hash-table :test #'eq))
+         (first (nl-llm-server--slot-enqueue backend))
+         (second (nl-llm-server--slot-enqueue backend))
+         (third (nl-llm-server--slot-enqueue backend))
+         (fourth (nl-llm-server--slot-enqueue backend))
+         (fifth (nl-llm-server--slot-enqueue backend)))
+    (should (eq (aref first 0) :active))
+    (should (eq (aref second 0) :active))
+    (should (equal (mapcar (lambda (ticket) (aref ticket 0))
+                           (plist-get (nl-llm-server--slot-state backend) :waiters))
+                   '(:queued :queued :queued)))
+    (nl-llm-server--slot-release first)
+    (should (eq (aref third 0) :active))
+    (should (eq (aref fourth 0) :queued))
+    (nl-llm-server--slot-release second)
+    (should (eq (aref fourth 0) :active))
+    (should (eq (aref fifth 0) :queued))
+    (nl-llm-server--slot-release third)
+    (should (eq (aref fifth 0) :active))
+    (nl-llm-server--slot-release fourth)
+    (nl-llm-server--slot-release fifth)
+    (should (= (plist-get (nl-llm-server--slot-state backend) :active) 0))))
+
+(ert-deftest nl-llm-server-slot-queue-cancels-a-disconnected-waiter ()
+  (let* ((backend (nl-llm-server-test-backend))
+         (backend (plist-put backend :model-info
+                             (lambda () (list :id "queue" :n-slots 1))))
+         (nl-llm-server--slot-queues (make-hash-table :test #'eq))
+         (blocker (nl-llm-server--slot-enqueue backend))
+         (client (make-network-process
+                  :name "nl-llm-server-dead-waiter" :server t
+                  :host "127.0.0.1" :service 0 :noquery t))
+         ticket)
+    (set-process-sentinel client #'nl-llm-server--sentinel)
+    (let ((nl-llm-server--active-process client))
+      (setq ticket (nl-llm-server--slot-enqueue backend)))
+    (process-put client 'nl-llm-slot-ticket ticket)
+    (delete-process client)
+    (should (eq (aref ticket 0) :cancelled))
+    (should (null (plist-get (nl-llm-server--slot-state backend) :waiters)))
+    (should (= (plist-get (nl-llm-server--slot-state backend) :active) 1))
+    (nl-llm-server--slot-release blocker)
+    (should (= (plist-get (nl-llm-server--slot-state backend) :active) 0))))
+
 (ert-deftest nl-llm-server-delete-cancels-resumable-generation ()
   (let* ((poll-count 0)
          (cancelled 0)
@@ -2921,6 +2969,73 @@
           (should (string-match-p "HTTP/1.1 200" reply-2)))
       (when (process-live-p client-1) (delete-process client-1))
       (when (process-live-p client-2) (delete-process client-2))
+      (nl-llm-server-stop))))
+
+(ert-deftest nl-llm-server-async-slot-queue-serves-waiters-in-arrival-order ()
+  (let* ((job-id 0)
+         (first-polls 0)
+         (starts nil)
+         (backend (plist-put (nl-llm-server-test-backend) :model-info
+                             (lambda () (list :id "one-slot" :n-slots 1))))
+         (backend (plist-put backend :generate-start
+                             (lambda (_ids _params callback)
+                               (setq job-id (1+ job-id)
+                                     starts (append starts (list job-id)))
+                               (vector job-id callback))))
+         (backend (plist-put backend :generate-poll
+                             (lambda (job)
+                               (if (and (= (aref job 0) 1)
+                                        (< (setq first-polls (1+ first-polls)) 4))
+                                   nil
+                                 (funcall (aref job 1) 120
+                                          (number-to-string (aref job 0)) nil)
+                                 (list :stop-reason "limit" :predicted-ms 0.0)))))
+         (server (nl-llm-server-start 0 backend))
+         (port (process-contact server :service))
+         (clients (list (make-network-process :name "nl-llm-server-slot-one"
+                                              :host "127.0.0.1" :service port
+                                              :coding 'binary :noquery t)
+                        (make-network-process :name "nl-llm-server-slot-two"
+                                              :host "127.0.0.1" :service port
+                                              :coding 'binary :noquery t)
+                        (make-network-process :name "nl-llm-server-slot-three"
+                                              :host "127.0.0.1" :service port
+                                              :coding 'binary :noquery t)))
+         (replies (make-vector 3 ""))
+         (timers nil))
+    (unwind-protect
+        (progn
+          (cl-loop for client in clients for index from 0 do
+                   (let ((slot index))
+                     (set-process-filter
+                      client (lambda (_process data)
+                               (aset replies slot
+                                     (concat (aref replies slot) data))))))
+          (let ((request (concat "POST /v1/completions HTTP/1.1\r\n"
+                                 (format "Host: 127.0.0.1:%s\r\n" port)
+                                 "Connection: close\r\n"
+                                 "Content-Type: application/json\r\n"
+                                 "Content-Length: 30\r\n\r\n"
+                                 "{\"prompt\":\"hi\",\"max_tokens\":1}")))
+            (process-send-string (nth 0 clients) request)
+            (push (run-at-time 0.02 nil #'process-send-string
+                               (nth 1 clients) request) timers)
+            (push (run-at-time 0.04 nil #'process-send-string
+                               (nth 2 clients) request) timers))
+          (let ((deadline (+ (float-time) 5)))
+            (while (and (< (float-time) deadline)
+                        (cl-some (lambda (reply)
+                                   (not (string-match-p "HTTP/1.1 200" reply)))
+                                 (append replies nil)))
+              (accept-process-output nil 0.02)))
+          (should (equal starts '(1 2 3)))
+          (should (cl-every (lambda (reply)
+                              (string-match-p "HTTP/1.1 200" reply))
+                            (append replies nil))))
+      (dolist (timer timers)
+        (when (timerp timer) (cancel-timer timer)))
+      (dolist (client clients)
+        (when (process-live-p client) (delete-process client)))
       (nl-llm-server-stop))))
 
 (ert-run-tests-batch-and-exit)

@@ -47,7 +47,10 @@
 (defvar nl-llm-server-start-time (float-time))
 (defvar nl-llm-server-requests 0)
 (defvar nl-llm-server-slots (make-hash-table :test #'equal))
-(defvar nl-llm-server-queue nil)
+(defvar nl-llm-server--slot-queues (make-hash-table :test #'eq)
+  "Per-backend FIFO slot scheduler state.")
+(defvar nl-llm-server--generation-jobs nil
+  "Active asynchronous backend jobs, in request start order.")
 
 (defun nl-llm-server--json-normalize (value)
   "Convert a parsed JSON VALUE into the service's plist representation."
@@ -509,43 +512,171 @@ The result is a cons of offset in the joined text and stop string."
                 best-sequence sequence))))
     (and best-position (cons best-position best-sequence))))
 
+(defun nl-llm-server--slot-state (backend)
+  "Return BACKEND's FIFO slot state, creating it when needed."
+  (or (gethash backend nl-llm-server--slot-queues)
+      (let* ((info (funcall (plist-get backend :model-info)))
+             (capacity (or (plist-get info :n-slots) 1))
+             (state (list :capacity (max 1 capacity) :active 0 :waiters nil)))
+        (puthash backend state nl-llm-server--slot-queues)
+        state)))
+
+(defun nl-llm-server--slot-enqueue (backend)
+  "Return a slot ticket for BACKEND, granting immediately or appending FIFO."
+  (let* ((state (nl-llm-server--slot-state backend))
+         (ticket (vector :queued backend nl-llm-server--active-process))
+         (waiters (plist-get state :waiters)))
+    (if (and (null waiters) (< (plist-get state :active)
+                               (plist-get state :capacity)))
+        (progn
+          (aset ticket 0 :active)
+          (plist-put state :active (1+ (plist-get state :active))))
+      (plist-put state :waiters (append waiters (list ticket))))
+    (puthash backend state nl-llm-server--slot-queues)
+    ticket))
+
+(defun nl-llm-server--slot-cancel (ticket)
+  "Cancel queued TICKET or release it if already active."
+  (when (and (vectorp ticket) (> (length ticket) 1))
+    (pcase (aref ticket 0)
+      (:queued
+       (let* ((backend (aref ticket 1))
+              (state (gethash backend nl-llm-server--slot-queues)))
+         (plist-put state :waiters (delq ticket (plist-get state :waiters)))
+         (aset ticket 0 :cancelled)
+         (puthash backend state nl-llm-server--slot-queues)))
+      (:active (nl-llm-server--slot-release ticket))))
+  nil)
+
+(defun nl-llm-server--slot-acquire (backend)
+  "Acquire one FIFO slot for BACKEND, returning its ticket or nil on cancel."
+  (let* ((process nl-llm-server--active-process)
+         (pending (and process (process-get process 'nl-llm-slot-ticket)))
+         (ticket (if (and (vectorp pending) (> (length pending) 1)
+                          (eq (aref pending 1) backend)
+                          (eq (aref pending 0) :active))
+                     (progn (process-put process 'nl-llm-slot-ticket nil) pending)
+                   (nl-llm-server--slot-enqueue backend))))
+    (when (and process (process-live-p process)
+               (eq (aref ticket 0) :queued))
+      (throw 'nl-llm-server-defer-generation (list :deferred ticket)))
+    (while (eq (aref ticket 0) :queued)
+      (nl-llm-server--generation-pump)
+      (when (and (eq (aref ticket 0) :queued)
+                 nl-llm-server--active-process
+                 (not (process-live-p nl-llm-server--active-process))
+                 (not nl-llm-server--active-stream-id))
+        (nl-llm-server--slot-cancel ticket))
+      (when (eq (aref ticket 0) :queued)
+        (accept-process-output nil 0.01)))
+    (if (eq (aref ticket 0) :active)
+        (if (and nl-llm-server--active-process
+                 (not (process-live-p nl-llm-server--active-process))
+                 (not nl-llm-server--active-stream-id))
+            (progn
+              (nl-llm-server--slot-release ticket)
+              nil)
+          ticket)
+      nil)))
+
+(defun nl-llm-server--slot-release (ticket)
+  "Release active slot TICKET and grant it to the oldest waiting request."
+  (when (and (vectorp ticket) (eq (aref ticket 0) :active))
+    (let* ((backend (aref ticket 1))
+           (state (gethash backend nl-llm-server--slot-queues))
+           (waiters (plist-get state :waiters))
+           (next (car waiters)))
+      (aset ticket 0 :released)
+      (if next
+          (progn
+            (aset next 0 :active)
+            (plist-put state :waiters (cdr waiters))
+            (when (aref next 2)
+              (run-at-time 0 nil #'nl-llm-server--resume-slot-ticket next)))
+        (plist-put state :active (max 0 (1- (plist-get state :active)))))
+      (puthash backend state nl-llm-server--slot-queues))))
+
+(defun nl-llm-server--resume-slot-ticket (ticket)
+  "Resume the HTTP request waiting on granted TICKET."
+  (let ((process (aref ticket 2)))
+    (if (not (and process (process-live-p process)))
+        (nl-llm-server--slot-release ticket)
+      (process-put process 'nl-llm-slot-ticket ticket)
+      (nl-llm-server--filter process ""))))
+
+(defun nl-llm-server--generation-pump ()
+  "Advance active jobs in request order and release slots on completion."
+  (dolist (state (copy-sequence nl-llm-server--generation-jobs))
+    (unless (aref state 9)
+      (let ((conversation-id (aref state 5))
+            (process (aref state 4))
+            (cancel (aref state 8)))
+        (cond
+         ((aref state 1)
+          (aset state 2 (list :stop-reason "cancelled" :predicted-n 0
+                             :prompt-ms 0.0 :predicted-ms 0.0))
+          (aset state 9 t))
+         ((and process (not conversation-id) (not (process-live-p process)))
+          (aset state 1 t)
+          (when cancel (funcall cancel (aref state 0)))
+          (aset state 2 (list :stop-reason "cancelled" :predicted-n 0
+                             :prompt-ms 0.0 :predicted-ms 0.0))
+          (aset state 9 t))
+         (t
+          (let ((result (funcall (aref state 7) (aref state 0))))
+            (when result
+              (aset state 2 result)
+              (aset state 9 t)))))
+        (when (aref state 9)
+          (nl-llm-server--slot-release (aref state 3))
+          (aset state 3 nil))))))
+
 (defun nl-llm-server--backend-generate (ids params callback)
   "Run generation with async backend hooks when the backend provides them."
-  (let ((start (plist-get nl-llm-server-backend :generate-start))
-        (poll (plist-get nl-llm-server-backend :generate-poll))
-        (cancel (plist-get nl-llm-server-backend :generate-cancel)))
-    (if (and start poll)
-        (let* ((job (funcall start ids params callback))
-               (state (vector job nil))
-               (conversation-id nl-llm-server--active-stream-id)
-               result)
-          (when conversation-id
-            (remhash conversation-id nl-llm-server-stream-cancelled)
-            (puthash conversation-id state nl-llm-server-stream-jobs)
-            (unless (gethash conversation-id nl-llm-server-stream-sessions)
-              (puthash conversation-id
-                       (list :data "" :dropped-prefix 0 :total-bytes 0
-                             :started-at (floor (float-time)) :completed-at nil)
-                       nl-llm-server-stream-sessions)))
-          (unwind-protect
-              (progn
-                (while (and (not result) (not (aref state 1))
-                            (or conversation-id
-                                (null nl-llm-server--active-process)
-                                (process-live-p nl-llm-server--active-process)))
-                  (setq result (funcall poll job))
-                  (unless result (accept-process-output nil 0.01)))
-                (if result
-                    result
-                  (unless (aref state 1)
-                    (when cancel (funcall cancel job)))
-                  (list :stop-reason "cancelled" :predicted-n 0
-                        :prompt-ms 0.0 :predicted-ms 0.0)))
-            (when (and conversation-id
-                       (eq (gethash conversation-id nl-llm-server-stream-jobs) state))
-              (remhash conversation-id nl-llm-server-stream-jobs))))
-      (funcall (plist-get nl-llm-server-backend :generate)
-               ids params callback))))
+  (let ((slot (nl-llm-server--slot-acquire nl-llm-server-backend)))
+    (if (null slot)
+        (list :stop-reason "cancelled" :predicted-n 0
+              :prompt-ms 0.0 :predicted-ms 0.0)
+      (unwind-protect
+          (let ((start (plist-get nl-llm-server-backend :generate-start))
+                (poll (plist-get nl-llm-server-backend :generate-poll))
+                (cancel (plist-get nl-llm-server-backend :generate-cancel)))
+            (if (and start poll)
+                (let* ((job (funcall start ids params callback))
+                       (state (vector job nil nil slot
+                                      nl-llm-server--active-process
+                                      nl-llm-server--active-stream-id
+                                      nl-llm-server-backend poll cancel nil))
+                       (conversation-id nl-llm-server--active-stream-id))
+                  (push state nl-llm-server--generation-jobs)
+                  (when conversation-id
+                    (remhash conversation-id nl-llm-server-stream-cancelled)
+                    (puthash conversation-id state nl-llm-server-stream-jobs)
+                    (unless (gethash conversation-id nl-llm-server-stream-sessions)
+                      (puthash conversation-id
+                               (list :data "" :dropped-prefix 0 :total-bytes 0
+                                     :started-at (floor (float-time)) :completed-at nil)
+                               nl-llm-server-stream-sessions)))
+                  (unwind-protect
+                      (progn
+                        (while (not (aref state 9))
+                          (nl-llm-server--generation-pump)
+                          (unless (aref state 9)
+                            (accept-process-output nil 0.01)))
+                        (aref state 2))
+                    (unless (aref state 9)
+                      (aset state 1 t)
+                      (when cancel (funcall cancel job))
+                      (nl-llm-server--slot-release (aref state 3)))
+                    (setq nl-llm-server--generation-jobs
+                          (delq state nl-llm-server--generation-jobs))
+                    (when (and conversation-id
+                               (eq (gethash conversation-id
+                                            nl-llm-server-stream-jobs) state))
+                      (remhash conversation-id nl-llm-server-stream-jobs))))
+              (funcall (plist-get nl-llm-server-backend :generate)
+                       ids params callback)))
+        (nl-llm-server--slot-release slot)))))
 
 (defun nl-llm-server--generate (ids params callback)
   "Call the backend generator, apply stop strings, and update metrics for IDS."
@@ -1443,6 +1574,27 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
        (not (string-match-p "\\.\\." filename))
        (not (string-match-p "[/\\\\:*?\"<>|[:cntrl:]]" filename))
        (not (string-match-p "\\`[ ]\\|[ .]\\'" filename))))
+
+(defun nl-llm-server--slot-list-with-active-requests (slots backend)
+  "Return SLOTS updated with busy state tracked for BACKEND requests."
+  (let* ((state (gethash backend nl-llm-server--slot-queues))
+         (desired (or (plist-get state :active) 0))
+         (busy (cl-count-if (lambda (slot)
+                              (nl-llm-server--json-true-p
+                               (plist-get slot :is_processing)))
+                            (append slots nil)))
+         (extra (max 0 (- desired busy))))
+    (if (= extra 0)
+        slots
+      (vconcat
+       (mapcar (lambda (slot)
+                 (if (or (nl-llm-server--json-true-p
+                          (plist-get slot :is_processing))
+                         (= extra 0))
+                     slot
+                   (setq extra (1- extra))
+                   (plist-put (copy-sequence slot) :is_processing t)))
+               (append slots nil))))))
 
 (defun nl-llm-server--parse-api-key-list (input)
   "Parse comma-separated API keys from INPUT like b13726's CSV parser."
@@ -2380,7 +2532,7 @@ QUERY is the raw request query string."
       (and (equal method "POST")
            (string-match-p "\\`/slots/[0-9]+\\'" path))))
 
-(defun nl-llm-server--router-proxy-route (method target path query body headers)
+(defun nl-llm-server--router-proxy-route (method target query body headers)
   "Dispatch a model-targeted request to a selected child backend.
 Router backend callbacks are `:router-model-state' (NAME -> plist with
 `:name' and `:status') and `:router-child-backend' (NAME -> backend plist).
@@ -2473,7 +2625,7 @@ Lifecycle callbacks are responsible for starting and stopping child work."
      ((and (not nl-llm-server--router-child-request)
            (plist-get nl-llm-server-backend :router-model-state)
            (nl-llm-server--router-model-path-p method path query))
-      (nl-llm-server--router-proxy-route method target path query body headers))
+      (nl-llm-server--router-proxy-route method target query body headers))
      ((and (equal method "GET") (equal path "/v1/stream"))
       (let* ((conversation-id (nl-llm-server--query-value query "conv_id"))
              (session (and conversation-id
@@ -3027,6 +3179,8 @@ Lifecycle callbacks are responsible for starting and stopping child work."
                                         collect (list :id id :n_ctx n-ctx
                                                       :speculative :json-false
                                                       :is_processing :json-false)))))
+             (slots (nl-llm-server--slot-list-with-active-requests
+                     slots nl-llm-server-backend))
              (fail-if-busy (nl-llm-server--query-value query "fail_on_no_slot")))
         (if (and fail-if-busy
                  (= 0 (cl-count-if (lambda (slot)
@@ -3140,8 +3294,9 @@ Lifecycle callbacks are responsible for starting and stopping child work."
 
 (defun nl-llm-server--serve (process)
   "Process complete requests accumulated on PROCESS."
-  (let ((buffer (or (process-get process 'nl-llm-buffer) "")) request)
-    (while (and (process-live-p process)
+  (let ((buffer (or (process-get process 'nl-llm-buffer) ""))
+        (request nil) (deferred nil))
+    (while (and (not deferred) (process-live-p process)
                 (setq request
                  (condition-case nil
                      (nl-llm-http-parse buffer)
@@ -3153,11 +3308,14 @@ Lifecycle callbacks are responsible for starting and stopping child work."
                              "Content-Length: 0\r\n\r\n"))
                     (delete-process process)
                     nil))))
-      (setq buffer (substring buffer (nth 5 request)))
-      (cl-incf nl-llm-server-requests)
-      (process-put process 'nl-llm-buffer buffer)
-      (process-put process 'nl-llm-busy t)
-      (unwind-protect
+      (let ((request-wire (substring buffer 0 (nth 5 request))))
+        (setq buffer (substring buffer (nth 5 request)))
+        (if (process-get process 'nl-llm-retry-request)
+            (process-put process 'nl-llm-retry-request nil)
+          (cl-incf nl-llm-server-requests))
+        (process-put process 'nl-llm-buffer buffer)
+        (process-put process 'nl-llm-busy t)
+        (unwind-protect
        (let* ((nl-llm-server--active-process process)
               (parse-failed nil)
              (body (if (string-empty-p (nth 4 request)) nil
@@ -3174,20 +3332,25 @@ Lifecycle callbacks are responsible for starting and stopping child work."
                   (unless (or (null id) (string-empty-p id))
                     (remhash id nl-llm-server-stream-cancelled)
                     id))))
-             (route (if parse-failed
-                        (list 400
-                              (list :error
-                                    (list :code 400
-                                          :message "Malformed JSON request body"
-                                          :type "invalid_request_error")) nil)
-                      (if (nl-llm-server--cors-request-allowed-p
-                           (nth 0 request) (nth 1 request) (nth 3 request) process)
-                          (nl-llm-server--route (nth 0 request) (nth 1 request)
-                                                body (nth 3 request))
-                        (list 403
-                              (list :error
-                                    (list :message "Cross-origin request not allowed (see --cors-origins)"
-                                          :type "permission_error" :code 403)) nil))))
+             (route-result
+              (catch 'nl-llm-server-defer-generation
+                (list :route
+                      (if parse-failed
+                          (list 400
+                                (list :error
+                                      (list :code 400
+                                            :message "Malformed JSON request body"
+                                            :type "invalid_request_error")) nil)
+                        (if (nl-llm-server--cors-request-allowed-p
+                             (nth 0 request) (nth 1 request) (nth 3 request) process)
+                            (nl-llm-server--route (nth 0 request) (nth 1 request)
+                                                  body (nth 3 request))
+                          (list 403
+                                (list :error
+                                      (list :message "Cross-origin request not allowed (see --cors-origins)"
+                                            :type "permission_error" :code 403)) nil))))))
+             (defer-p (eq (car route-result) :deferred))
+             (route (unless defer-p (cadr route-result)))
              (payload (nth 1 route)) (encoded (if (stringp payload) payload (nl-llm-server--json payload)))
              (origin (nl-llm-http--header-value (nth 3 request) "origin"))
              (allow-origin (nl-llm-server--cors-origin origin))
@@ -3200,8 +3363,13 @@ Lifecycle callbacks are responsible for starting and stopping child work."
                          `(("Access-Control-Allow-Credentials" . ,(if nl-llm-server-cors-credentials "true" "false"))
                            ("Access-Control-Allow-Headers" . ,nl-llm-server-cors-headers)
                            ("Access-Control-Allow-Methods" . ,nl-llm-server-cors-methods)))))
-                     (nth 3 route))))
-        (when (process-live-p process)
+                     (and route (nth 3 route)))))
+        (when defer-p
+          (setq deferred t
+                buffer (concat request-wire buffer))
+          (process-put process 'nl-llm-slot-ticket (cadr route-result))
+          (process-put process 'nl-llm-retry-request t))
+        (when (and route (process-live-p process))
           (let ((follow (nth 4 route)))
             (if follow
                 (nl-llm-server--stream-reader-open
@@ -3213,8 +3381,10 @@ Lifecycle callbacks are responsible for starting and stopping child work."
               (when (equal (nl-llm-http--header-value (nth 3 request) "connection") "close")
                 (delete-process process))))))
         (process-put process 'nl-llm-busy nil)
-        (setq buffer (or (process-get process 'nl-llm-buffer) ""))))
-    (process-put process 'nl-llm-buffer buffer)))
+        (if deferred
+            (process-put process 'nl-llm-buffer buffer)
+          (setq buffer (or (process-get process 'nl-llm-buffer) "")))))
+    (process-put process 'nl-llm-buffer buffer))))
 
 (defun nl-llm-server--timeout (process)
   "Close idle PROCESS after its configured timeout."
@@ -3224,6 +3394,10 @@ Lifecycle callbacks are responsible for starting and stopping child work."
   "Cancel PROCESS timers after its connection closes."
   (let ((timer (process-get process 'nl-llm-timeout-timer)))
     (when (timerp timer) (cancel-timer timer)))
+  (let ((ticket (process-get process 'nl-llm-slot-ticket)))
+    (when ticket
+      (nl-llm-server--slot-cancel ticket)
+      (process-put process 'nl-llm-slot-ticket nil)))
   (let* ((reader (process-get process 'nl-llm-stream-reader))
          (session (and reader
                        (gethash (aref reader 0)
@@ -3261,7 +3435,9 @@ When SOCKET-PATH is non-nil, listen on that local socket instead."
         nl-llm-server-prompt-cache-order nil
         nl-llm-server-stream-sessions (make-hash-table :test #'equal)
         nl-llm-server-stream-jobs (make-hash-table :test #'equal)
-        nl-llm-server-stream-cancelled (make-hash-table :test #'equal))
+        nl-llm-server-stream-cancelled (make-hash-table :test #'equal)
+        nl-llm-server--slot-queues (make-hash-table :test #'eq)
+        nl-llm-server--generation-jobs nil)
   (when (timerp nl-llm-server-stream-gc-timer)
     (cancel-timer nl-llm-server-stream-gc-timer))
   (setq nl-llm-server-stream-gc-timer
