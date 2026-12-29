@@ -164,4 +164,5 @@ python3 test/gen-chat-random-messages.py
   >/dev/null 2>&1
 python3 test/gen-chat-model-sweep.py
 python3 test/gen-chat-hand-cases.py
+python3 test/gen-chat-json-depth-error.py
 python3 test/gen-chat-builtin-names.py
