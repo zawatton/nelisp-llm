@@ -62,8 +62,9 @@
                            '("top-k" "top-k" "top-k" "typical" "typical" "typical"
                              "typical" "temp-ext" "temp-ext")))
 (let* ((sampler (nl-llm-sampler-make
-                 '(:samplers "typ-p" :typ-p 0.4 :temp 0.2
+                 '(:samplers "typ-p" :typ-p 0.4 :typical 0.4 :temp 0.2
                    :dynatemp-range 0.1 :dynatemp-exponent 1.5
+                   :dynatemp-exp 1.5 :mirostat-lr 0.2 :mirostat-ent 4.0
                    :penalty-last-n 3 :penalty-repeat 1.2
                    :penalty-freq 0.3 :penalty-present 0.4)))
        (params (nl-llm-sampler-params sampler)))
@@ -72,6 +73,8 @@
                            (= (plist-get params :temperature) 0.2)
                            (= (plist-get params :dynamic-temperature-range) 0.1)
                            (= (plist-get params :dynamic-temperature-exponent) 1.5)
+                           (= (plist-get params :mirostat-eta) 0.2)
+                           (= (plist-get params :mirostat-tau) 4.0)
                            (= (plist-get params :repeat-last-n) 3)
                            (= (plist-get params :repeat-penalty) 1.2)
                            (= (plist-get params :frequency-penalty) 0.3)

@@ -73,9 +73,13 @@
              (value (pop tail))
              (canonical (or (cdr (assq key
                                        '((:typ-p . :typical-p)
+                                         (:typical . :typical-p)
                                          (:temp . :temperature)
                                          (:dynatemp-range . :dynamic-temperature-range)
                                          (:dynatemp-exponent . :dynamic-temperature-exponent)
+                                         (:dynatemp-exp . :dynamic-temperature-exponent)
+                                         (:mirostat-lr . :mirostat-eta)
+                                         (:mirostat-ent . :mirostat-tau)
                                          (:penalty-last-n . :repeat-last-n)
                                          (:penalty-repeat . :repeat-penalty)
                                          (:penalty-freq . :frequency-penalty)
