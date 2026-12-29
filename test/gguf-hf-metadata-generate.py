@@ -93,6 +93,22 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "qwen3-embedding-config.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+qwen3_pooling_mode = ROOT / "qwen3-pooling-mode"
+qwen3_pooling_mode.mkdir(exist_ok=True)
+for filename in ("tokenizer.model", "tokenizer_config.json", "special_tokens_map.json"):
+    (qwen3_pooling_mode / filename).write_bytes((ROOT / "qwen3" / filename).read_bytes())
+qwen3_pooling_config = json.loads((ROOT / "qwen3" / "config.json").read_text())
+qwen3_pooling_config.update({"classifier_pooling": "mean", "classifier_activation": "silu"})
+(qwen3_pooling_mode / "config.json").write_text(json.dumps(qwen3_pooling_config))
+(qwen3_pooling_mode / "modules.json").write_text(json.dumps([
+    {"idx": 0, "name": "pool", "path": "pool", "type": "sentence_transformers.models.Pooling"}]))
+(qwen3_pooling_mode / "pool").mkdir(exist_ok=True)
+(qwen3_pooling_mode / "pool" / "config.json").write_text(json.dumps({"pooling_mode": "lasttoken"}))
+subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                str(qwen3_pooling_mode), "--vocab-only", "--model-name", "Test",
+                "--outfile", str(ROOT / "qwen3-pooling-mode.reference.gguf")], check=True,
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 for variant, rope_type, nested in (("llama-yarn", "yarn", False),
                                   ("llama-yarn-nested", "yarn", True),
                                   ("llama-linear", "linear", False),
@@ -411,4 +427,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated thirty-four reference metadata cases and one BPE reference verdict")
+print("generated thirty-five reference metadata cases and one BPE reference verdict")
