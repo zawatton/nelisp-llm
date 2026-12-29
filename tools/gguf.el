@@ -772,19 +772,21 @@ REPLACEMENTS is an alist of metadata key to string value."
          (modules (when (file-exists-p modules-file)
                     (with-temp-buffer
                       (insert-file-contents modules-file)
-                      (json-parse-buffer :array-type 'list :object-type 'hash-table))))
+                      (json-parse-buffer :array-type 'array :object-type 'hash-table))))
          (pooling-path nil) (pooling-found nil))
-    (dolist (module modules)
-      (let ((type (and (hash-table-p module) (gethash "type" module))))
-        (when (and (not pooling-found) (stringp type)
-                   (string-suffix-p "Pooling" type))
-          (setq pooling-found t
-                pooling-path (gethash "path" module :missing))
-          (when (eq pooling-path :missing)
-            (error "gguf-hf: pooling module is missing its path"))
-          (when (eq pooling-path :null)
-            (setq pooling-path nil)))))
-    (if pooling-path
+    (when (vectorp modules)
+      (dotimes (index (length modules))
+        (let* ((module (aref modules index))
+               (type (and (hash-table-p module) (gethash "type" module))))
+          (when (and (not pooling-found) (stringp type)
+                     (string-suffix-p "Pooling" type))
+            (setq pooling-found t
+                  pooling-path (gethash "path" module :missing))
+            (when (eq pooling-path :missing)
+              (error "gguf-hf: pooling module is missing its path"))
+            (when (eq pooling-path :null)
+              (setq pooling-path nil))))))
+    (if (not (null pooling-path))
         (let* ((pooling (nl-llm-gguf-cli--hf-json
                          (expand-file-name "config.json"
                                            (expand-file-name pooling-path directory))))

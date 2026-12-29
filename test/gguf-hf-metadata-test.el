@@ -22,7 +22,8 @@
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"
                    "llama-prefix-space-true" "llama-prefix-space-false"
                    "llama-rope-aliases"
-                   "mistral" "qwen2" "qwen2-pooling" "qwen2-pooling-null-path" "qwen3" "qwen3-embedding-config" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
+                   "mistral" "qwen2" "qwen2-pooling" "qwen2-pooling-null-path"
+                   "qwen3" "qwen3-embedding-config" "qwen3-pooling-mode" "gemma" "gemma2" "gemma3"
                    "gemma3-defaults" "gemma3-rope-default" "qwen3-mrope"))
     (let* ((directory (expand-file-name family root))
            (reference (nl-llm-gguf-open (expand-file-name (concat family ".reference.gguf") root)))
@@ -61,6 +62,21 @@
                      (error nil))))
     (unless (eq (if accepted t :false) (gethash "accepted" expected))
       (error "Qwen2 pooling missing-path acceptance differs from b13726")))
+  (dolist (kind '("false" "zero" "empty-string" "empty-array" "empty-object"))
+    (let* ((case-name (concat "qwen2-pooling-path-" kind))
+           (expected (with-temp-buffer
+                       (insert-file-contents
+                        (expand-file-name (concat case-name ".reference.json") root))
+                       (goto-char (point-min))
+                       (json-parse-buffer :object-type 'hash-table)))
+           (accepted (condition-case nil
+                         (progn (nl-llm-gguf-cli-hf-metadata
+                                 (expand-file-name case-name root)
+                                 (expand-file-name (concat case-name ".actual.gguf") root)
+                                 "Test") t)
+                       (error nil))))
+      (unless (eq (if accepted t :false) (gethash "accepted" expected))
+        (error "Qwen2 pooling %s path acceptance differs from b13726" kind))))
   (princ "GGUF HF metadata parity passed for 7 families and generated config variants\n"))
 
 ;;; gguf-hf-metadata-test.el ends here
