@@ -79,13 +79,14 @@
 (let ((count 0))
   (dolist (row nl-llm-grammar-lazy-reference-fixture)
     (let* ((state (nl-llm-grammar--make-lazy-state
-                   :patterns (list (nth 0 row)) :buffer (nth 1 row)))
+                   :patterns (list (nth 0 row))
+                   :buffer (encode-coding-string (nth 1 row) 'utf-8 t)))
            (position (nl-llm-grammar--lazy-trigger-start state))
            (actual (or position -1)))
       (nl-llm-grammar-test--check
        (format "reference lazy pattern %d" count) (= actual (nth 2 row)))
       (setq count (1+ count))))
-  (nl-llm-grammar-test--check "reference lazy pattern fixture count" (= count 6)))
+  (nl-llm-grammar-test--check "reference lazy pattern fixture count" (= count 7)))
 
 (let* ((grammar (nl-llm-grammar-parse "root ::= <[3,5-7]>\n"))
        (initial (nl-llm-grammar-start grammar))
@@ -127,6 +128,17 @@
                before 4 (string-make-unibyte "open"))))
   (nl-llm-grammar-test--check "lazy regexp capture starts constrained text"
                               (and (nl-llm-grammar-lazy-active-p after)
+                                   (nl-llm-grammar-done-p
+                                    (nl-llm-grammar--lazy-state-state after)))))
+
+(let* ((grammar (nl-llm-grammar-parse "root ::= \"日\"\n"))
+       (lazy (nl-llm-grammar-lazy-start grammar '("日") nil nil))
+       (after (nl-llm-grammar-lazy-accept
+               lazy 5 (encode-coding-string "prefix 日" 'utf-8 t)))
+       (reference-start (caddr (assoc "日" nl-llm-grammar-lazy-reference-fixture))))
+  (nl-llm-grammar-test--check "UTF-8 lazy word trigger uses reference byte offset"
+                              (and (= reference-start 7)
+                                   (nl-llm-grammar-lazy-active-p after)
                                    (nl-llm-grammar-done-p
                                     (nl-llm-grammar--lazy-state-state after)))))
 

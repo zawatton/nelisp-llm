@@ -15,6 +15,7 @@ CASES = [
     ("^tool:(.*)$", "prefix tool:open"),
     ("^tool:([a-z]+)$", "tool:open\n"),
     ("trigger", "prefix trigger suffix"),
+    ("日", "prefix 日 suffix"),
 ]
 
 

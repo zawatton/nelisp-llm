@@ -636,6 +636,12 @@ Each candidate is a cons of integer token ID and unibyte UTF-8 piece."
       (setq index (1+ index)))
     allowed))
 
+(defun nl-llm-grammar--utf8-bytes (string)
+  "Return STRING as unibyte UTF-8 for reference-compatible byte offsets."
+  (if (multibyte-string-p string)
+      (encode-coding-string string 'utf-8 t)
+    string))
+
 (defun nl-llm-grammar-lazy-start (grammar &optional trigger-words
                                           trigger-patterns trigger-tokens)
   "Create a lazy matcher for GRAMMAR.
@@ -651,7 +657,7 @@ included in the constrained grammar, as in llama.cpp b13726."
       (error "Invalid grammar trigger token ID")))
   (nl-llm-grammar--make-lazy-state
    :state (nl-llm-grammar-start grammar)
-   :words (copy-sequence trigger-words)
+   :words (mapcar #'nl-llm-grammar--utf8-bytes trigger-words)
    :patterns (copy-sequence trigger-patterns)
    :tokens (copy-sequence trigger-tokens)
    :buffer "" :buffered nil :active nil))
@@ -680,7 +686,9 @@ All candidates remain allowed while STATE awaits a trigger."
           (when (and position (or (null best) (< position best)))
             (setq best position)))))
     (dolist (pattern (nl-llm-grammar--lazy-state-patterns state))
-      (when (string-match (nl-llm-grammar--ecmascript-regexp pattern) buffer)
+      (when (string-match
+             (nl-llm-grammar--utf8-bytes
+              (nl-llm-grammar--ecmascript-regexp pattern)) buffer)
         (let* ((anchored (and (> (length pattern) 1)
                               (= (aref pattern 0) ?^)
                               (= (aref pattern (1- (length pattern))) ?$)))
@@ -701,7 +709,9 @@ All candidates remain allowed while STATE awaits a trigger."
 
 (defun nl-llm-grammar--ecmascript-regexp (pattern)
   "Translate common ECMAScript grouping in PATTERN to Emacs regexp syntax."
-  (let ((index 0) (in-class nil) (escaped nil) (result ""))
+  (let ((pattern (if (multibyte-string-p pattern) pattern
+                   (decode-coding-string pattern 'utf-8 t)))
+        (index 0) (in-class nil) (escaped nil) (result ""))
     (while (< index (length pattern))
       (let ((char (aref pattern index)))
         (cond
