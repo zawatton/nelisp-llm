@@ -386,23 +386,29 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
   "Scan Functionary v3.2 recipient lines and JSON argument objects in TEXT."
   (ignore partial)
   (let ((at 0) calls spans)
-    (while (string-match "\\(?:>>>\\)?\\([^\n\r ]+\\)[ \t]*\n" text at)
-      (let* ((start (match-beginning 0))
-             (name (match-string 1 text))
-             (body (match-end 0))
-             (object (string-match "[ \t\r\n]*{" text body)))
-        (if (and object (not (string= name "all")))
-            (let* ((begin (match-end 0))
-                   (json-start (1- begin))
-                   (end (nl-llm-toolcall--find-end text json-start ?{ ?}))
-                   (args (and end (nl-llm-toolcall--json-read (substring text json-start end)))))
-              (if (and end (listp args))
-                  (progn
-                    (push (nl-llm-toolcall--call nil name args) calls)
-                    (push (cons start end) spans)
-                    (setq at end))
-                (setq at (length text))))
-          (setq at (if (string= name "all") body (length text))))))
+    (while (< at (length text))
+      (let ((start (string-match "\\(?:>>>\\)?\\([^\n\r ]+\\)[ \t]*\n" text at)))
+        (if (not (and start (= start at)))
+            (setq at (length text))
+          (let* ((name (match-string 1 text))
+                 (body (match-end 0)))
+            (if (string= name "all")
+                (let ((trigger (string-match ">>>" text body)))
+                  (setq at (if trigger (+ trigger 3) (length text))))
+              (let* ((object (string-match "[ \t\r\n]*{" text body))
+                     (begin (and object (match-end 0)))
+                     (json-start (and begin (1- begin)))
+                     (end (and json-start
+                               (nl-llm-toolcall--find-end text json-start ?{ ?})))
+                     (args (and end
+                                (nl-llm-toolcall--json-read
+                                 (substring text json-start end)))))
+                (if (and end (listp args))
+                    (progn
+                      (push (nl-llm-toolcall--call nil name args) calls)
+                      (push (cons start end) spans)
+                      (setq at end))
+                  (setq at (length text)))))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--scan-olala (text)
@@ -1858,11 +1864,18 @@ markers remain in content until their call can be parsed."
                     (delq nil (mapcar #'nl-llm-toolcall--declared-name
                                       (nl-llm-toolcall-parser-tools parser)))))
          (specific-name (nl-llm-toolcall--selected-name tool-choice))
+         (functionary-invalid
+          (and (eq format 'functionary-v3-2)
+               (cl-some (lambda (call)
+                          (not (if specific-name
+                                   (equal specific-name (plist-get call :name))
+                                 (member (plist-get call :name) allowed))))
+                        (car scanned))))
          (call-spans
           (let ((pairs (cl-loop for call in (car scanned)
                                 for span in (cadr scanned) collect (cons call span))))
             (setq pairs
-                  (cond ((memq tool-choice '(:none none)) nil)
+                  (cond ((or functionary-invalid (memq tool-choice '(:none none))) nil)
                         (specific-name
                          (cl-remove-if-not
                           (lambda (pair) (equal specific-name
@@ -2025,7 +2038,9 @@ markers remain in content until their call can be parsed."
                            (cadr reason))
                    reason)))
     (ignore partial)
-    (list :content (car reason) :reasoning (cadr reason) :tool-calls calls
+    (list :content (if functionary-invalid "" (car reason))
+          :reasoning (if functionary-invalid "" (cadr reason))
+          :tool-calls (if functionary-invalid nil calls)
           :invalid-utf8 (nl-llm-peg--public-invalid-utf8 (cadr decoded)))))
 
 (defun nl-llm-toolcall-trigger-words (parser)

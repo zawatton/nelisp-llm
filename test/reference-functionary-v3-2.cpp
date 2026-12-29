@@ -53,6 +53,8 @@ int main() {
         prefix + "all\nHello, world!",
         prefix + "special_function\n{\"arg1\": 1}",
         prefix + "special_function\n{\"arg1\": 1}special_function\n{\"arg1\": 2}",
+        prefix + "not_declared\n{\"arg1\": 3}",
+        prefix + "all\ntext\n{\"arg1\": 4}",
     };
     const std::array<std::uint32_t, 16> seeds = {
         833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639, 610839776, 3735928559,
