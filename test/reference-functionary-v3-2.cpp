@@ -88,7 +88,12 @@ int main() {
         std::cout << std::dec << '\t' << (result.success() ? "success" : "fail") << '\t';
         for (unsigned char c : message.content) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
         std::cout << std::dec << '\t';
-        for (unsigned char c : message.reasoning_content) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
+        if (message.reasoning_content.empty()) {
+            std::cout << '-';
+        } else {
+            for (unsigned char c : message.reasoning_content)
+                std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
+        }
         for (const auto & item : message.tool_calls) std::cout << '\t' << item.name << '\t' << item.arguments;
         std::cout << '\n';
     }

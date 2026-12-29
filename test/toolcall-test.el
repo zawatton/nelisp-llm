@@ -1960,7 +1960,9 @@
                  (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
                  (actual (nl-llm-toolcall-parse functionary input nil))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
-                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (reasoning (if (equal "-" (nth 3 fields)) ""
+                              (decode-coding-string
+                               (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)))
                  (calls (plist-get actual :tool-calls))
                  (expected-calls
                   (cl-loop for (name arguments) on (nthcdr 4 fields) by #'cddr
