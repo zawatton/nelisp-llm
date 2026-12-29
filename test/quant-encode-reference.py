@@ -69,8 +69,9 @@ with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
             f"(actual (nl-llm-ggml-encode '{name} values)) (i 0)) "
             "(while (and (< i (length expected)) (= (aref actual i) (aref expected i))) "
             "(setq i (1+ i))) "
-            f"(unless (= i (length expected)) (princ (format \"seed={SEED} {name} block=%d byte=%d got=%d want=%d\\n\" "
-            f"(/ i {block_bytes}) (% i {block_bytes}) (aref actual i) (aref expected i))) "
+            f"(unless (= i (length expected)) (princ (format \"seed={SEED} {name} block=%d byte=%d got=%d want=%d actual-head=%S expected-head=%S\\n\" "
+            f"(/ i {block_bytes}) (% i {block_bytes}) (aref actual i) (aref expected i) "
+            f"(substring actual 0 (min 8 (length actual))) (substring expected 0 (min 8 (length expected))))) "
             "(kill-emacs 1)) "
             f"(princ \"{name} ENCODE PASS seed={SEED} blocks={blocks} values={len(values)}\\n\"))"
         )
