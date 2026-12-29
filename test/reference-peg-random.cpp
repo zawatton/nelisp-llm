@@ -70,10 +70,13 @@ int main() {
                 case 16: root = builder.tag("sample", builder.literal(a)); target = a; break;
                 case 17: root = builder.atomic(builder.literal(a)); target = a; break;
                 case 18: {
+                    const std::string quote = (rng() % 2) ? "\"" : "'";
+                    const std::string escaped_quote = quote == "\"" ? "\\\"" : "\\'";
                     const std::array<std::string, 8> quoted = {
-                        "\"" + a + "\"", "\"a\\\"b\"", "\"a\\\\b\"",
-                        "\"a\\/b\"", "\"a\\nb\"", "\"a\\u1234b\"",
-                        "\"a\\u12\"", "\"a\\qb\""
+                        quote + a + quote, quote + "a" + escaped_quote + "b" + quote,
+                        quote + "a\\\\b" + quote, quote + "a\\/b" + quote,
+                        quote + "a\\nb" + quote, quote + "a\\u1234b" + quote,
+                        quote + "a\\u12" + quote, quote + "a\\qb" + quote
                     };
                     root = builder.quoted_string();
                     target = quoted[rng() % quoted.size()];

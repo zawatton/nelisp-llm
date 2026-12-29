@@ -128,7 +128,8 @@ small (< 300 KB combined) outputs from the four b13726 reference test programs
 and the 3,000-case PEG differential fixture. The randomized probe uses four
 printed seeds with 750 cases each and 20 parser shapes spanning literals, sequences, choices,
 repetition, character classes, lookahead, `until`, `through`, tags, atomic
-parsers, quoted strings and JSON. For every case the Lisp test compares status,
+parsers, single/double quoted strings, valid and invalid escapes, incomplete
+Unicode escapes, and JSON. For every case the Lisp test compares status,
 end offset, top-level nodes and recursive reachable AST node count with the
 reference library. A second fixture contains 17 complete and partial JSON cases
 generated directly from the b13726 PEG library, including malformed `{x` and

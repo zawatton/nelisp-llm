@@ -27,16 +27,16 @@
 833697574	0	z	abc	x	0	fail	0	0	0	-
 833697574	4	x	abc		0	success	0	0	0	-
 833697574	0	abc	x	abc1	0	success	3	0	0	-
-833697574	18	b	a	"a\"b"a	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-833697574	9	<>	1	1!	1	success	0	0	0	-
-833697574	14	<>	<>	 	0	success	1	0	0	-
-833697574	15	 	1	x	0	success	1	0	0	-
-833697574	8	abc	z	abc1	0	success	0	0	0	-
-833697574	16	 	ab	 	0	success	1	1	1	sample|0|1|0|20
-833697574	9	<>	 		1	need-more	0	0	0	-
-833697574	18	abc	ba	"a	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-833697574	3	b	xy	b!	1	success	1	0	0	-
-833697574	12	abc	abc	a	1	need-more	1	0	0	-
+833697574	18	b	a	"b"xy	0	success	3	1	2	quoted-string|0|3|0|226222;double-quoted-string|0|3|0|226222
+833697574	13	1	abc	1<>	0	fail	1	0	0	-
+833697574	13	a	z	1	0	fail	0	0	0	-
+833697574	10	 	abc	abc !	1	success	3	0	0	-
+833697574	9	1	a	aab	0	success	0	0	0	-
+833697574	15	<>	<>	x	0	success	1	0	0	-
+833697574	11	 	ab	ab 	1	success	3	0	0	-
+833697574	1	1	1	b	0	fail	0	0	0	-
+833697574	9	xy	<>	<>!	1	success	0	0	0	-
+833697574	10	abc	z	zabc	0	success	1	0	0	-
 833697574	3	x	z	 	0	success	0	0	0	-
 833697574	0	ba	ba	a	0	fail	0	0	0	-
 833697574	8	abc	b	x	0	fail	0	0	0	-
@@ -49,10 +49,10 @@
 833697574	14	x	x		1	success	0	0	0	-
 833697574	15	b	<>	x	0	success	1	0	0	-
 833697574	16	z	<>	z 	0	success	1	1	1	sample|0|1|0|7a
-833697574	18	xy	b	z	0	fail	0	0	0	-
-833697574	8	1	ba	1!	1	success	0	0	0	-
-833697574	16	12	ab		1	need-more	0	1	1	sample|0|0|1|
-833697574	12	 	abc		1	need-more	0	0	0	-
+833697574	18	xy	b	a	0	fail	0	0	0	-
+833697574	14	ba	ab	 	1	success	1	0	0	-
+833697574	14	xy	<>	 !	1	success	1	0	0	-
+833697574	12	abc	12	abc	0	success	3	0	0	-
 833697574	4	a	x	x	0	success	0	0	0	-
 833697574	11	ba	<>	<	1	need-more	1	0	0	-
 833697574	5	ab	xy	x12	0	success	1	0	0	-
@@ -76,10 +76,10 @@
 833697574	1	a	1	z	0	fail	0	0	0	-
 833697574	11	b	12	z	0	fail	0	0	0	-
 833697574	12	abc	<>	abc!	1	success	3	0	0	-
-833697574	18	x	ba	xy	0	fail	0	0	0	-
-833697574	8	x	x	xxy	0	success	0	0	0	-
-833697574	18	12	a	"12"	1	success	4	1	2	quoted-string|0|4|0|22313222;double-quoted-string|0|4|0|22313222
-833697574	5	x	x		1	need-more	0	0	0	-
+833697574	18	x	ba	a	0	fail	0	0	0	-
+833697574	8	x	ab	x	0	success	0	0	0	-
+833697574	18	12	a	'	1	need-more	1	1	2	quoted-string|0|1|1|27;single-quoted-string|0|1|1|27
+833697574	0	x	12	x	0	success	1	0	0	-
 833697574	8	a	x	ab	0	success	0	0	0	-
 833697574	4	ab	a	 	0	success	0	0	0	-
 833697574	7	xy	xy	xyxy	0	success	2	0	0	-
@@ -94,9 +94,9 @@
 833697574	8	a	<>	aabc	0	success	0	0	0	-
 833697574	13	xy	<>	xy!	1	fail	2	0	0	-
 833697574	5	xy	ab	z!	1	success	1	0	0	-
-833697574	18	1	ba	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-833697574	19	1	1	[true,null]!	1	success	11	1	6	json-value|0|11|0|5b747275652c6e756c6c5d;json-array|0|11|0|5b747275652c6e756c6c5d;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|10|0|6e756c6c;json-null|6|10|0|6e756c6c
-833697574	5	1	a	a!	1	success	1	0	0	-
+833697574	18	1	ba	"a\qb"	0	fail	0	0	0	-
+833697574	10	1	a	a	1	need-more	1	0	0	-
+833697574	14	a	ba	 	0	success	1	0	0	-
 833697574	1	ab	b	ab	1	need-more	2	0	0	-
 833697574	15	abc	a	x!	1	success	1	0	0	-
 833697574	13	abc	a	abc!	1	fail	3	0	0	-
@@ -131,9 +131,9 @@
 833697574	12	ab	abc	a	1	need-more	1	0	0	-
 833697574	8	z	<>	z!	1	success	0	0	0	-
 833697574	0	x	ab	x	0	success	1	0	0	-
-833697574	18	x	ba	"a\qb"z	0	fail	0	0	0	-
-833697574	5	a	b	x12	0	success	1	0	0	-
-833697574	16	ab	12	1	0	fail	0	0	0	-
+833697574	18	x	ba	"a\/b"b	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
+833697574	16	b	a	b!	1	success	1	1	1	sample|0|1|0|62
+833697574	19	 	ab	1	0	success	1	1	2	json-value|0|1|0|31;json-number|0|1|0|31
 833697574	2	<>	x	<>	0	success	2	0	0	-
 833697574	8	ba	b	ba<>	0	success	0	0	0	-
 833697574	7	abc	b	xy	0	fail	0	0	0	-
@@ -163,10 +163,10 @@
 833697574	13	b	abc	b!	1	fail	1	0	0	-
 833697574	5	<>	<>	zxy	0	success	2	0	0	-
 833697574	12	b	1	babc	0	success	1	0	0	-
-833697574	18	 	ab	" "	0	success	3	1	2	quoted-string|0|3|0|222022;double-quoted-string|0|3|0|222022
-833697574	12	xy	ba	b	0	fail	0	0	0	-
-833697574	4	12	ba		0	success	0	0	0	-
-833697574	18	 	b	12	0	fail	0	0	0	-
+833697574	18	 	ab	'a\nb'	0	success	6	1	2	quoted-string|0|6|0|27615c6e6227;single-quoted-string|0|6|0|27615c6e6227
+833697574	9	ba	b	x	0	success	0	0	0	-
+833697574	15	ba	abc	x1	0	success	1	0	0	-
+833697574	8	b	 	12	0	fail	0	0	0	-
 833697574	5	ab	z	z	0	success	1	0	0	-
 833697574	5	12	z	1	0	fail	0	0	0	-
 833697574	11	b	1	1b	0	success	2	0	0	-
@@ -206,37 +206,35 @@
 833697574	9	a	12	b	0	success	0	0	0	-
 833697574	14	x	ab	 	0	success	1	0	0	-
 833697574	6	b	ab	<!	1	success	1	0	0	-
-833697574	18	1	z	"a\qb	1	fail	0	0	0	-
-833697574	11	a	12	12a	0	success	3	0	0	-
-833697574	3	z	a		1	success	0	0	0	-
-833697574	10	a	x	abc	0	success	0	0	0	-
-833697574	2	ba	12	ba	0	success	2	0	0	-
-833697574	15	ab	<>	x	0	success	1	0	0	-
-833697574	4	1	a		0	success	0	0	0	-
-833697574	15	<>	a	x	1	success	1	0	0	-
-833697574	0	z	x	z1	0	success	1	0	0	-
-833697574	5	abc	 	b!	1	success	1	0	0	-
-833697574	8	xy	<>		1	need-more	0	0	0	-
-833697574	11	abc	a	aabc!	1	success	4	0	0	-
-833697574	6	12	 	1!	1	success	1	0	0	-
-833697574	18	ab	ab	"a\u12"	1	fail	0	0	0	-
-833697574	14	abc	xy		1	success	0	0	0	-
-833697574	19	ab	<>	"x"	0	success	3	1	2	json-value|0|3|0|227822;json-string|0|3|0|227822
-833697574	5	12	 		1	need-more	0	0	0	-
+833697574	18	1	z	"1"	1	success	3	1	2	quoted-string|0|3|0|223122;double-quoted-string|0|3|0|223122
+833697574	4	12	ba	a	0	success	0	0	0	-
+833697574	1	ab	1		1	need-more	0	0	0	-
+833697574	18	abc	1	ba	0	fail	0	0	0	-
+833697574	18	<>	a	'a\nb'xy	0	success	6	1	2	quoted-string|0|6|0|27615c6e6227;single-quoted-string|0|6|0|27615c6e6227
+833697574	14	ba	<>		1	success	0	0	0	-
+833697574	11	x	z	zx	0	success	2	0	0	-
+833697574	9	1	<>	<> 	0	success	0	0	0	-
+833697574	12	x	x	<>	0	fail	0	0	0	-
+833697574	6	ba	ba	x!	1	success	1	0	0	-
+833697574	2	abc	12	abc!	1	success	3	0	0	-
+833697574	17	12	1	12!	1	success	2	0	0	-
+833697574	6	<>	abc		1	need-more	0	0	0	-
+833697574	17	12	abc	12ab	0	success	2	0	0	-
+833697574	9	 	ab	ab	0	success	0	0	0	-
+833697574	11	 	x	x abc	0	success	2	0	0	-
 833697574	0	xy	b	xy	0	success	2	0	0	-
 833697574	19	xy	1	a	0	fail	0	0	0	-
 833697574	3	xy	abc	xy!	1	success	2	0	0	-
 833697574	17	 	12	 !	1	success	1	0	0	-
 833697574	17	1	a	1	0	success	1	0	0	-
 833697574	2	 	1	 xy	0	success	1	0	0	-
-833697574	18	ab	ab	"a\nb"1	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-833697574	6	abc	b	y<>	0	success	1	0	0	-
-833697574	16	a	a	ba	0	fail	0	0	0	-
-833697574	13	abc	x	abc!	1	fail	3	0	0	-
-833697574	10	ba	<>	<>ba12	0	success	2	0	0	-
-833697574	2	x	x	xxy	0	success	1	0	0	-
-833697574	5	12	abc	x	0	success	1	0	0	-
-833697574	2	12	z	12!	1	success	2	0	0	-
+833697574	18	ab	ab	'a\\b'ab	0	success	6	1	2	quoted-string|0|6|0|27615c5c6227;single-quoted-string|0|6|0|27615c5c6227
+833697574	18	b	ab	a	0	fail	0	0	0	-
+833697574	4	ba	ba	x	0	success	0	0	0	-
+833697574	12	abc	ba	z	0	fail	0	0	0	-
+833697574	15	1	x	x 	0	success	1	0	0	-
+833697574	17	<>	12	a	0	fail	0	0	0	-
+833697574	18	x	ab	"a\/b"!	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
 833697574	7	12	 	12	0	success	2	0	0	-
 833697574	15	xy	a	x!	1	success	1	0	0	-
 833697574	14	1	z	 	0	success	1	0	0	-
@@ -248,14 +246,13 @@
 833697574	10	z	ab	abz	0	success	2	0	0	-
 833697574	17	<>	ab		1	need-more	0	0	0	-
 833697574	16	b	12	b!	1	success	1	1	1	sample|0|1|0|62
-833697574	18	ab	 	z	0	fail	0	0	0	-
-833697574	8	a	x	a!	1	success	0	0	0	-
-833697574	1	a	xy	axy!	1	success	3	0	0	-
-833697574	10	1	ba	ba1	0	success	2	0	0	-
-833697574	16	ba	 	baxy	0	success	2	1	1	sample|0|2|0|6261
-833697574	7	xy	<>	xy!	1	success	2	0	0	-
-833697574	10	1	z	z1	1	success	1	0	0	-
-833697574	16	ba	b	ba!	1	success	2	1	1	sample|0|2|0|6261
+833697574	18	ab	 	 	0	fail	0	0	0	-
+833697574	8	x	<>		1	need-more	0	0	0	-
+833697574	13	a	abc	aba	0	fail	1	0	0	-
+833697574	0	 	ba	 !	1	success	1	0	0	-
+833697574	14	xy	12	 <>	0	success	1	0	0	-
+833697574	2	b	1	z	0	fail	0	0	0	-
+833697574	6	ab	a	1ba	0	success	1	0	0	-
 833697574	5	ab	12	ab	0	success	2	0	0	-
 833697574	7	b	z	b	1	success	1	0	0	-
 833697574	10	ba	x	xbaab	0	success	1	0	0	-
@@ -294,18 +291,18 @@
 833697574	1	b	ba	bb	1	need-more	2	0	0	-
 833697574	17	abc	ab	1	0	fail	0	0	0	-
 833697574	15	abc	abc	xba	0	success	1	0	0	-
-833697574	18	<>	ba	a	0	fail	0	0	0	-
-833697574	4	z	<>	zb	0	success	1	0	0	-
-833697574	15	 	a		1	need-more	0	0	0	-
-833697574	3	ab	ba	ab!	1	success	2	0	0	-
+833697574	18	<>	ba	 	0	fail	0	0	0	-
+833697574	3	<>	a	z	0	success	0	0	0	-
+833697574	16	a	z	a	1	success	1	1	1	sample|0|1|0|61
+833697574	10	ba	ab	abba	0	success	2	0	0	-
 833697574	4	1	z	11!	1	success	2	0	0	-
 833697574	1	b	ab	1	0	fail	0	0	0	-
 833697574	7	xy	x	b	0	fail	0	0	0	-
 833697574	15	xy	ab	x	1	success	1	0	0	-
 833697574	0	 	x	 !	1	success	1	0	0	-
-833697574	18	a	a	"a\nb"ab	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-833697574	6	abc	1	y	1	success	1	0	0	-
-833697574	1	b	ba	bbax	0	success	3	0	0	-
+833697574	18	a	a	'a\u12'ab	0	fail	0	0	0	-
+833697574	6	1	12	xy	0	success	1	0	0	-
+833697574	17	ba	ba	ba	0	success	2	0	0	-
 833697574	9	1	12	 	0	success	0	0	0	-
 833697574	6	<>	x	>12	0	success	1	0	0	-
 833697574	3	ab	 		1	success	0	0	0	-
@@ -318,16 +315,15 @@
 833697574	0	abc	ab	abc!	1	success	3	0	0	-
 833697574	17	<>	b	z	0	fail	0	0	0	-
 833697574	14	x	abc		1	success	0	0	0	-
-833697574	18	 	 	"a\\b"!	1	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-833697574	12	ab	a	ab!	1	success	2	0	0	-
-833697574	13	z	abc	12	0	fail	0	0	0	-
-833697574	17	12	 		1	need-more	0	0	0	-
-833697574	14	b	ba	1	0	success	0	0	0	-
-833697574	18	a	b	"a\/b"!	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-833697574	7	<>	b		1	need-more	0	0	0	-
-833697574	11	12	 	 12abc	0	success	3	0	0	-
-833697574	8	abc	ab	abc	0	success	0	0	0	-
-833697574	11	abc	ba	baab	1	need-more	4	0	0	-
+833697574	18	 	 	' '!	1	success	3	1	2	quoted-string|0|3|0|272027;single-quoted-string|0|3|0|272027
+833697574	6	a	 	abc	0	success	1	0	0	-
+833697574	8	12	<>	12	1	success	0	0	0	-
+833697574	6	a	1	 	0	success	1	0	0	-
+833697574	18	1	ab	"a\u1234b"!	1	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
+833697574	7	ba	<>	<>	0	success	2	0	0	-
+833697574	3	<>	12	!	1	success	0	0	0	-
+833697574	14	abc	a		1	success	0	0	0	-
+833697574	5	z	abc	x	0	success	1	0	0	-
 833697574	14	z	1	12	0	success	0	0	0	-
 833697574	10	a	abc	abca	1	success	0	0	0	-
 833697574	10	ab	z	zabb	0	success	1	0	0	-
@@ -394,9 +390,9 @@
 833697574	17	<>	 	<>!	1	success	2	0	0	-
 833697574	13	abc	b	a	0	fail	0	0	0	-
 833697574	16	ab	12	ab	0	success	2	1	1	sample|0|2|0|6162
-833697574	18	ba	<>	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-833697574	8	1	abc	1	1	success	0	0	0	-
-833697574	8	xy	ab	xy	1	success	0	0	0	-
+833697574	18	ba	<>	"ba"	0	success	4	1	2	quoted-string|0|4|0|22626122;double-quoted-string|0|4|0|22626122
+833697574	2	abc	a	abca	0	success	3	0	0	-
+833697574	17	ab	<>	ab!	1	success	2	0	0	-
 833697574	10	z	1	1z	0	success	1	0	0	-
 833697574	6	<>	b	2	1	success	1	0	0	-
 833697574	6	z	x	x	0	success	1	0	0	-
@@ -440,15 +436,14 @@
 833697574	13	 	ab		1	need-more	0	0	0	-
 833697574	12	xy	z	x	1	need-more	1	0	0	-
 833697574	15	<>	<>	xabc	0	success	1	0	0	-
-833697574	18	b	abc	"a\	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-833697574	1	b	<>	b<>	0	success	3	0	0	-
-833697574	5	12	a	b!	1	success	1	0	0	-
-833697574	14	ba	1	 	1	success	1	0	0	-
-833697574	8	ba	x	ba!	1	success	0	0	0	-
-833697574	6	xy	b	12	0	success	1	0	0	-
-833697574	17	abc	12	abc!	1	success	3	0	0	-
-833697574	14	12	b	ba	0	success	0	0	0	-
-833697574	4	12	ab	12	0	success	2	0	0	-
+833697574	18	b	abc	'a\	1	need-more	2	1	2	quoted-string|0|2|1|2761;single-quoted-string|0|2|1|2761
+833697574	5	<>	 	b	0	success	1	0	0	-
+833697574	12	z	<>	zba	0	success	1	0	0	-
+833697574	10	xy	z	ba	0	success	2	0	0	-
+833697574	8	z	ab	z!	1	success	0	0	0	-
+833697574	13	z	z	z	1	success	1	0	0	-
+833697574	6	12	 	>b	0	success	1	0	0	-
+833697574	18	ba	a	'a\nb'abc	0	success	6	1	2	quoted-string|0|6|0|27615c6e6227;single-quoted-string|0|6|0|27615c6e6227
 833697574	14	ab	ab		1	success	0	0	0	-
 833697574	11	ab	ab	aba	1	need-more	3	0	0	-
 833697574	16	ba	abc	baz	0	success	2	1	1	sample|0|2|0|6261
@@ -490,56 +485,56 @@
 833697574	15	12	12	x	0	success	1	0	0	-
 833697574	8	xy	<>	xyabc	0	success	0	0	0	-
 833697574	6	ba	ba	x1	0	success	1	0	0	-
-833697574	18	a	xy	"a"!	1	success	3	1	2	quoted-string|0|3|0|226122;double-quoted-string|0|3|0|226122
-833697574	13	b	<>	x	0	fail	0	0	0	-
-833697574	0	 	1	 !	1	success	1	0	0	-
-833697574	9	abc	1	1	0	success	0	0	0	-
-833697574	17	xy	 	xy!	1	success	2	0	0	-
-833697574	18	z	12	ab	0	fail	0	0	0	-
-833697574	6	abc	<>	1	0	success	1	0	0	-
-833697574	14	1	x	 z	0	success	1	0	0	-
-833697574	8	abc	x	abc	0	success	0	0	0	-
-833697574	12	1	a	1	1	success	1	0	0	-
-833697574	3	abc	xy	<>	0	success	0	0	0	-
-833697574	17	12	1	 	0	fail	0	0	0	-
-833697574	1	a	 	a !	1	success	2	0	0	-
-833697574	13	ba	ba	ba	1	success	2	0	0	-
-833697574	14	<>	ab	b	0	success	0	0	0	-
-833697574	14	a	ab	 ba	0	success	1	0	0	-
-833697574	6	z	ba	abc	0	success	1	0	0	-
-833697574	9	 	1		1	need-more	0	0	0	-
-833697574	17	b	ba		1	need-more	0	0	0	-
-833697574	14	xy	<>		1	success	0	0	0	-
-833697574	4	ba	b	babab	0	success	4	0	0	-
-833697574	3	xy	abc	xyxy	0	success	2	0	0	-
+833697574	18	a	xy	'a\'b'!	1	success	6	1	2	quoted-string|0|6|0|27615c276227;single-quoted-string|0|6|0|27615c276227
+833697574	17	<>	<>	a	0	fail	0	0	0	-
+833697574	8	1	z	1abc	0	success	0	0	0	-
+833697574	14	1	b		1	success	0	0	0	-
+833697574	12	abc	z	abc	0	success	3	0	0	-
+833697574	3	a	ab		1	success	0	0	0	-
+833697574	5	xy	abc		1	need-more	0	0	0	-
+833697574	4	ab	z	x	0	success	0	0	0	-
+833697574	10	 	1	a	0	success	1	0	0	-
+833697574	15	12	abc	x	0	success	1	0	0	-
+833697574	9	x	<>	<>!	1	success	0	0	0	-
+833697574	19	1	a	a	0	fail	0	0	0	-
+833697574	4	 	b	!	1	success	0	0	0	-
+833697574	6	 	1	x	0	success	1	0	0	-
+833697574	3	b	ab	xy	0	success	0	0	0	-
+833697574	15	1	z	x	1	success	1	0	0	-
+833697574	16	abc	<>	ab	1	need-more	2	1	1	sample|0|2|1|6162
+833697574	1	 	<>	 <>ba	0	success	3	0	0	-
+833697574	1	1	ab	1ab!	1	success	3	0	0	-
+833697574	13	x	x	xba	0	fail	1	0	0	-
+833697574	9	<>	 	 12	0	success	0	0	0	-
+833697574	17	abc	b	a	1	need-more	1	0	0	-
 833697574	11	1	z	z1!	1	success	2	0	0	-
 833697574	14	<>	abc	 	0	success	1	0	0	-
 833697574	2	 	<>	 	0	success	1	0	0	-
 833697574	16	12	abc	1	0	fail	0	0	0	-
 833697574	10	xy	abc	xy	0	success	0	0	0	-
 833697574	4	z	ba	z	0	success	1	0	0	-
-833697574	18	z	 	"a\nb"	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-833697574	8	1	xy	1	1	success	0	0	0	-
-833697574	9	a	1		1	need-more	0	0	0	-
-833697574	15	<>	x	x	0	success	1	0	0	-
-833697574	12	a	ba	a 	0	success	1	0	0	-
-833697574	6	12	x	ba	0	success	1	0	0	-
-833697574	16	12	 	1212	0	success	2	1	1	sample|0|2|0|3132
-833697574	7	<>	<>	<>ba	0	success	2	0	0	-
-833697574	0	a	abc	z	0	fail	0	0	0	-
-833697574	0	ba	ab	ba<>	0	success	2	0	0	-
-833697574	4	z	xy	zz	0	success	2	0	0	-
-833697574	3	b	<>	!	1	success	0	0	0	-
+833697574	18	z	 	'z'	0	success	3	1	2	quoted-string|0|3|0|277a27;single-quoted-string|0|3|0|277a27
+833697574	18	xy	z	1	0	fail	0	0	0	-
+833697574	1	abc	z	abczx	0	success	4	0	0	-
+833697574	10	 	a	1	0	success	1	0	0	-
+833697574	4	1	12		0	success	0	0	0	-
+833697574	6	ba	a	2	0	success	1	0	0	-
+833697574	9	12	ba		1	need-more	0	0	0	-
+833697574	19	<>	ba	{"a":1}	0	success	7	1	5	json-value|0|7|0|7b2261223a317d;json-object|0|7|0|7b2261223a317d;json-string|1|4|0|226122;json-value|5|6|0|31;json-number|5|6|0|31
+833697574	10	 	z	z 	0	success	1	0	0	-
+833697574	3	ab	1		0	success	0	0	0	-
+833697574	19	xy	 	12	0	success	2	1	2	json-value|0|2|0|3132;json-number|0|2|0|3132
+833697574	17	<>	x	<>!	1	success	2	0	0	-
 833697574	19	ab	12	{"k":[1,2]}ab	0	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
 833697574	10	abc	ab	ababcz	0	success	2	0	0	-
 833697574	6	<>	x	1!	1	success	1	0	0	-
 833697574	5	1	abc	bba	0	success	2	0	0	-
 833697574	19	x	<>	[true,null]	0	success	11	1	6	json-value|0|11|0|5b747275652c6e756c6c5d;json-array|0|11|0|5b747275652c6e756c6c5d;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|10|0|6e756c6c;json-null|6|10|0|6e756c6c
 833697574	11	<>	ab	ab	1	need-more	2	0	0	-
-833697574	18	12	 	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-833697574	12	abc	abc	ab	1	need-more	2	0	0	-
-833697574	5	ab	a	x	0	success	1	0	0	-
-833697574	12	ab	a	ab<>	0	success	2	0	0	-
+833697574	18	12	 	"12"	0	success	4	1	2	quoted-string|0|4|0|22313222;double-quoted-string|0|4|0|22313222
+833697574	18	abc	ba	"a\u12"	0	fail	0	0	0	-
+833697574	16	z	b	z!	1	success	1	1	1	sample|0|1|0|7a
+833697574	14	a	12	 !	1	success	1	0	0	-
 833697574	7	abc	ba	12	0	fail	0	0	0	-
 833697574	13	ab	xy	ab	0	success	2	0	0	-
 833697574	17	x	b		1	need-more	0	0	0	-
@@ -626,10 +621,10 @@
 833697574	11	 	x	x 	1	success	2	0	0	-
 833697574	10	z	x	xz	0	success	1	0	0	-
 833697574	3	b	abc	abc	0	success	0	0	0	-
-833697574	18	xy	12	"a\u12"!	1	fail	0	0	0	-
-833697574	5	abc	1	zab	0	success	2	0	0	-
-833697574	18	x	abc	"a\u12"!	1	fail	0	0	0	-
-833697574	17	xy	z	ab	0	fail	0	0	0	-
+833697574	18	xy	12	'a\u1234b'!	1	success	10	1	2	quoted-string|0|10|0|27615c75313233346227;single-quoted-string|0|10|0|27615c75313233346227
+833697574	6	1	abc	21	0	success	1	0	0	-
+833697574	16	abc	a	<>	0	fail	0	0	0	-
+833697574	17	z	 	z!	1	success	1	0	0	-
 833697574	11	 	z	1	0	fail	0	0	0	-
 833697574	15	1	x		1	need-more	0	0	0	-
 833697574	6	1	z	y12	0	success	1	0	0	-
@@ -652,8 +647,8 @@
 833697574	7	ab	<>	ab	0	success	2	0	0	-
 833697574	9	z	ab	ab 	0	success	0	0	0	-
 833697574	18	 	z	"a\"b"!	1	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-833697574	17	a	ba	a!	1	success	1	0	0	-
-833697574	7	z	1	z12	0	success	1	0	0	-
+833697574	0	ba	z	ba!	1	success	2	0	0	-
+833697574	11	1	<>	<>112	0	success	3	0	0	-
 833697574	8	 	ba		1	need-more	0	0	0	-
 833697574	17	abc	a	b	0	fail	0	0	0	-
 833697574	7	 	z	 a	0	success	1	0	0	-
@@ -676,7 +671,7 @@
 833697574	16	z	ba	z	0	success	1	1	1	sample|0|1|0|7a
 833697574	11	z	xy		1	need-more	0	0	0	-
 833697574	18	ba	ba	xy	0	fail	0	0	0	-
-833697574	17	a	xy	aa	0	success	1	0	0	-
+833697574	8	xy	abc	xy!	1	success	0	0	0	-
 833697574	1	z	1	z1x	0	success	2	0	0	-
 833697574	4	<>	x	<><>	0	success	4	0	0	-
 833697574	7	abc	<>	<	1	need-more	1	0	0	-
@@ -685,11 +680,11 @@
 833697574	3	abc	z	a	1	need-more	1	0	0	-
 833697574	11	b	 	 b	0	success	2	0	0	-
 833697574	11	1	ba	ba	0	fail	2	0	0	-
-833697574	18	ba	z	"a\	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-833697574	19	<>	12	false!	1	success	5	1	2	json-value|0|5|0|66616c7365;json-bool|0|5|0|66616c7365
-833697574	7	xy	xy	x	1	need-more	1	0	0	-
-833697574	8	x	xy	x	0	success	0	0	0	-
-833697574	9	z	ba	ba	0	success	0	0	0	-
+833697574	18	ba	z	'a\	1	need-more	2	1	2	quoted-string|0|2|1|2761;single-quoted-string|0|2|1|2761
+833697574	1	12	1	121ba	0	success	3	0	0	-
+833697574	9	xy	<>	<>!	1	success	0	0	0	-
+833697574	17	 	x	 !	1	success	1	0	0	-
+833697574	15	b	z	xx	0	success	1	0	0	-
 833697574	16	1	z	1	1	success	1	1	1	sample|0|1|0|31
 833697574	6	xy	xy	a!	1	success	1	0	0	-
 833697574	16	ba	a		1	need-more	0	1	1	sample|0|0|1|
@@ -717,18 +712,17 @@
 833697574	13	ab	1	ab	0	success	2	0	0	-
 833697574	16	x	b	xz	0	success	1	1	1	sample|0|1|0|78
 833697574	4	<>	 	<><>	0	success	4	0	0	-
-833697574	18	12	a	"a\	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-833697574	17	b	x	ba	0	success	1	0	0	-
-833697574	8	12	b	12	0	success	0	0	0	-
-833697574	9	ba	x	x!	1	success	0	0	0	-
-833697574	5	x	ba	z	0	success	1	0	0	-
-833697574	9	z	abc	abc	0	success	0	0	0	-
-833697574	11	xy	xy	xyxy!	1	success	4	0	0	-
-833697574	17	a	ba	a!	1	success	1	0	0	-
-833697574	8	12	1	12	0	success	0	0	0	-
-833697574	9	ba	b	bab	0	fail	0	0	0	-
-833697574	2	 	a	  	0	success	1	0	0	-
-833697574	19	1	12	"x"ab	0	success	3	1	2	json-value|0|3|0|227822;json-string|0|3|0|227822
+833697574	18	12	a	"a\u12	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
+833697574	17	x	b	xx	0	success	1	0	0	-
+833697574	15	b	x	xba	0	success	1	0	0	-
+833697574	8	abc	b	ba	0	fail	0	0	0	-
+833697574	10	xy	b	bxy!	1	success	1	0	0	-
+833697574	18	x	ba	"	1	need-more	1	1	2	quoted-string|0|1|1|22;double-quoted-string|0|1|1|22
+833697574	12	ba	a	12	0	fail	0	0	0	-
+833697574	10	12	12	1212ba	0	success	0	0	0	-
+833697574	17	z	ab	z!	1	success	1	0	0	-
+833697574	8	a	z	az	0	success	0	0	0	-
+833697574	2	12	z	12	1	success	2	0	0	-
 833697574	8	<>	z	<>!	1	success	0	0	0	-
 833697574	19	x	xy	"x	1	need-more	2	1	2	json-value|0|2|1|2278;json-string|0|2|1|2278
 833697574	6	x	z	 	0	success	1	0	0	-
@@ -749,6 +743,12 @@
 833697574	7	abc	ab		1	need-more	0	0	0	-
 833697574	1	z	xy	zxy!	1	success	3	0	0	-
 833697574	7	a	x		1	need-more	0	0	0	-
+833697574	19	ab	ba	[true,null]z	0	success	11	1	6	json-value|0|11|0|5b747275652c6e756c6c5d;json-array|0|11|0|5b747275652c6e756c6c5d;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|10|0|6e756c6c;json-null|6|10|0|6e756c6c
+833697574	18	1	1	"a\qb"ab	0	fail	0	0	0	-
+833697574	7	<>	a	<>	0	success	2	0	0	-
+833697574	12	ab	<>	ab	1	success	2	0	0	-
+833697574	15	x	ba	x!	1	success	1	0	0	-
+833697574	7	<>	x	abc	0	fail	0	0	0	-
 270544960	0	ba	 	b	1	need-more	1	0	0	-
 270544960	1	x	xy	xxy	0	success	3	0	0	-
 270544960	4	ba	<>	baba	0	success	4	0	0	-
@@ -780,36 +780,35 @@
 270544960	10	<>	x	x<>	0	success	1	0	0	-
 270544960	11	a	 	a	0	fail	0	0	0	-
 270544960	6	z	abc	y	1	success	1	0	0	-
-270544960	18	ba	xy	"a	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-270544960	15	z	a	x!	1	success	1	0	0	-
-270544960	12	b	12	bba	0	success	1	0	0	-
-270544960	16	b	<>	b	0	success	1	1	1	sample|0|1|0|62
-270544960	9	b	abc	abc!	1	success	0	0	0	-
-270544960	7	abc	<>	abc	1	success	3	0	0	-
-270544960	15	ba	1	x!	1	success	1	0	0	-
-270544960	9	1	 	 <>	0	success	0	0	0	-
-270544960	10	x	<>	b	0	success	1	0	0	-
-270544960	19	xy	xy	[true,null]	1	success	11	1	6	json-value|0|11|0|5b747275652c6e756c6c5d;json-array|0|11|0|5b747275652c6e756c6c5d;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|10|0|6e756c6c;json-null|6|10|0|6e756c6c
-270544960	16	abc	b	abc	0	success	3	1	1	sample|0|3|0|616263
-270544960	3	ab	ab	abba	0	success	2	0	0	-
-270544960	5	abc	abc	bxy	0	success	2	0	0	-
-270544960	10	ab	ab	abab	0	success	0	0	0	-
-270544960	0	1	<>	1	0	success	1	0	0	-
-270544960	15	z	b	x!	1	success	1	0	0	-
-270544960	12	a	ba	a<>	0	success	1	0	0	-
-270544960	7	b	abc	abc!	1	success	3	0	0	-
-270544960	0	ab	12	b	0	fail	0	0	0	-
-270544960	1	 	 	  	0	success	2	0	0	-
-270544960	0	12	a	12!	1	success	2	0	0	-
+270544960	18	ba	xy	"a\u1234	1	need-more	8	1	2	quoted-string|0|8|1|22615c7531323334;double-quoted-string|0|8|1|22615c7531323334
+270544960	11	a	ab	aba!	1	success	3	0	0	-
+270544960	9	12	12	12a	0	fail	0	0	0	-
+270544960	5	<>	 	yabc	0	success	2	0	0	-
+270544960	17	12	abc	1	1	need-more	1	0	0	-
+270544960	5	ba	z	a	0	success	1	0	0	-
+270544960	12	b	1	ab	0	fail	0	0	0	-
+270544960	5	ab	x	y	0	success	1	0	0	-
+270544960	17	z	xy	zb	0	success	1	0	0	-
+270544960	5	z	a	a	0	success	1	0	0	-
+270544960	13	abc	12	abc!	1	fail	3	0	0	-
+270544960	18	b	z	"a\\b"!	1	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
+270544960	2	a	 	aabc	0	success	1	0	0	-
+270544960	2	ab	12	ab	0	success	2	0	0	-
+270544960	6	<>	ab	>	0	success	1	0	0	-
+270544960	5	x	 	z	0	success	1	0	0	-
+270544960	9	ba	b	b	1	need-more	0	0	0	-
+270544960	6	a	ab	y	0	success	1	0	0	-
+270544960	1	b	 	b !	1	success	2	0	0	-
+270544960	10	a	12	12	1	need-more	2	0	0	-
 270544960	14	xy	ab	ab	0	success	0	0	0	-
 270544960	17	ba	b	12	0	fail	0	0	0	-
 270544960	1	b	ab	bab	1	success	3	0	0	-
 270544960	13	z	ab	z!	1	fail	1	0	0	-
 270544960	2	abc	ba	abc!	1	success	3	0	0	-
-270544960	18	1	1	"a\qb"xy	0	fail	0	0	0	-
-270544960	4	z	b	zz!	1	success	2	0	0	-
-270544960	1	<>	12	xy	0	fail	0	0	0	-
-270544960	17	a	ba	a	1	success	1	0	0	-
+270544960	18	1	1	"a\u1234b"x	0	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
+270544960	19	b	xy	<>	0	fail	0	0	0	-
+270544960	11	xy	xy	xyxy!	1	success	4	0	0	-
+270544960	16	ba	b	ba	0	success	2	1	1	sample|0|2|0|6261
 270544960	16	12	<>	b	0	fail	0	0	0	-
 270544960	1	ba	xy	baxyba	0	success	4	0	0	-
 270544960	16	12	xy	12!	1	success	2	1	1	sample|0|2|0|3132
@@ -847,8 +846,8 @@
 270544960	3	1	abc	1!	1	success	1	0	0	-
 270544960	6	abc	1	b	0	success	1	0	0	-
 270544960	17	abc	a	abc	0	success	3	0	0	-
-270544960	18	x	x	"a\\b"	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-270544960	13	xy	abc	x	0	fail	0	0	0	-
+270544960	18	x	x	'a\u1234b'	0	success	10	1	2	quoted-string|0|10|0|27615c75313233346227;single-quoted-string|0|10|0|27615c75313233346227
+270544960	17	abc	ba	abc!	1	success	3	0	0	-
 270544960	5	ab	1	a	0	success	1	0	0	-
 270544960	5	xy	z	y	0	success	1	0	0	-
 270544960	11	x	ab	abx 	0	success	3	0	0	-
@@ -954,9 +953,9 @@
 270544960	14	b	a	 x	0	success	1	0	0	-
 270544960	11	b	a	ab	0	success	2	0	0	-
 270544960	13	ab	z	<>	0	fail	0	0	0	-
-270544960	18	a	x	"a\u12"	0	fail	0	0	0	-
-270544960	14	<>	ab		1	success	0	0	0	-
-270544960	7	12	x		1	need-more	0	0	0	-
+270544960	18	a	x	'a\u12'	0	fail	0	0	0	-
+270544960	17	ab	 		1	need-more	0	0	0	-
+270544960	19	x	12	"x"!	1	success	3	1	2	json-value|0|3|0|227822;json-string|0|3|0|227822
 270544960	4	 	12	  	0	success	2	0	0	-
 270544960	3	1	z	ba	0	success	0	0	0	-
 270544960	16	z	ba	z	1	success	1	1	1	sample|0|1|0|7a
@@ -983,11 +982,11 @@
 270544960	6	xy	<>	<	0	success	1	0	0	-
 270544960	11	ab	abc	abcabz	0	success	5	0	0	-
 270544960	12	1	<>		1	need-more	0	0	0	-
-270544960	18	ab	abc	ab	0	fail	0	0	0	-
-270544960	8	b	<>	xy	0	fail	0	0	0	-
-270544960	9	abc	b	ba	0	success	0	0	0	-
-270544960	15	12	x	x	1	success	1	0	0	-
-270544960	1	12	ab	12	1	need-more	2	0	0	-
+270544960	18	ab	abc	a	0	fail	0	0	0	-
+270544960	5	<>	ba	abc	0	success	2	0	0	-
+270544960	9	12	ba	ba	0	success	0	0	0	-
+270544960	11	x	ba	b	1	need-more	1	0	0	-
+270544960	15	ab	<>	x!	1	success	1	0	0	-
 270544960	1	1	abc	1abc	0	success	4	0	0	-
 270544960	5	z	ba	a!	1	success	1	0	0	-
 270544960	6	<>	ab	 	0	success	1	0	0	-
@@ -995,11 +994,10 @@
 270544960	11	abc	 	 abc	0	success	4	0	0	-
 270544960	19	b	x	{"a":1}xy	0	success	7	1	5	json-value|0|7|0|7b2261223a317d;json-object|0|7|0|7b2261223a317d;json-string|1|4|0|226122;json-value|5|6|0|31;json-number|5|6|0|31
 270544960	11	abc	a	aabc!	1	success	4	0	0	-
-270544960	18	xy	a	"a\u12"x	0	fail	0	0	0	-
-270544960	2	 	x	 !	1	success	1	0	0	-
-270544960	16	12	1	12!	1	success	2	1	1	sample|0|2|0|3132
-270544960	8	x	ba	x	0	success	0	0	0	-
-270544960	17	abc	12	abc	0	success	3	0	0	-
+270544960	18	xy	a	'xy'abc	0	success	4	1	2	quoted-string|0|4|0|27787927;single-quoted-string|0|4|0|27787927
+270544960	16	x	xy	x	1	success	1	1	1	sample|0|1|0|78
+270544960	10	abc	 	ba	0	success	1	0	0	-
+270544960	5	b	abc	a!	1	success	1	0	0	-
 270544960	7	x	1	1!	1	success	1	0	0	-
 270544960	4	ba	x	!	1	success	0	0	0	-
 270544960	15	<>	a	x	0	success	1	0	0	-
@@ -1020,8 +1018,8 @@
 270544960	3	x	ab	x	1	success	1	0	0	-
 270544960	2	a	1	a	0	success	1	0	0	-
 270544960	3	<>	z		0	success	0	0	0	-
-270544960	18	ba	1	abc	0	fail	0	0	0	-
-270544960	13	a	ba	1	0	fail	0	0	0	-
+270544960	18	ba	1	b	0	fail	0	0	0	-
+270544960	8	ba	12	ba	0	success	0	0	0	-
 270544960	11	abc	abc	abcabc	0	success	6	0	0	-
 270544960	2	 	1	 !	1	success	1	0	0	-
 270544960	5	xy	x	z	0	success	1	0	0	-
@@ -1033,8 +1031,8 @@
 270544960	7	ab	a	a	0	success	1	0	0	-
 270544960	0	x	<>		1	need-more	0	0	0	-
 270544960	10	ab	 	 ab 	0	success	1	0	0	-
-270544960	18	 	z	ab	0	fail	0	0	0	-
-270544960	12	abc	xy	xy	0	fail	0	0	0	-
+270544960	18	 	z	 	0	fail	0	0	0	-
+270544960	14	xy	b	 	0	success	1	0	0	-
 270544960	12	z	<>	1	0	fail	0	0	0	-
 270544960	6	1	12	<	1	success	1	0	0	-
 270544960	17	xy	ba	xyba	0	success	2	0	0	-
@@ -1095,8 +1093,8 @@
 270544960	0	x	b	1	0	fail	0	0	0	-
 270544960	8	x	12		1	need-more	0	0	0	-
 270544960	4	abc	x	abcabc	0	success	6	0	0	-
-270544960	18	abc	abc	 	0	fail	0	0	0	-
-270544960	15	x	1	xz	0	success	1	0	0	-
+270544960	18	abc	abc	12	0	fail	0	0	0	-
+270544960	16	1	<>	1!	1	success	1	1	1	sample|0|1|0|31
 270544960	8	ba	 		1	need-more	0	0	0	-
 270544960	14	b	ab	 b	0	success	1	0	0	-
 270544960	12	abc	<>	abc	1	success	3	0	0	-
@@ -1143,13 +1141,13 @@
 270544960	15	<>	ba	ba	0	fail	0	0	0	-
 270544960	16	<>	 	<>	1	success	2	1	1	sample|0|2|0|3c3e
 270544960	5	ba	b	ba	0	success	2	0	0	-
-270544960	18	1	b	z	0	fail	0	0	0	-
-270544960	17	ab	b		1	need-more	0	0	0	-
-270544960	8	<>	a	<>	0	success	0	0	0	-
-270544960	19	ba	x	ba	0	fail	0	0	0	-
-270544960	5	ba	abc		1	need-more	0	0	0	-
-270544960	19	 	<>	"x"z	0	success	3	1	2	json-value|0|3|0|227822;json-string|0|3|0|227822
-270544960	6	x	x	z<>	0	success	1	0	0	-
+270544960	18	1	b	<>	0	fail	0	0	0	-
+270544960	2	b	b		1	need-more	0	0	0	-
+270544960	5	a	12	zx	0	success	2	0	0	-
+270544960	3	z	ba	z	0	success	1	0	0	-
+270544960	2	a	<>	a	1	success	1	0	0	-
+270544960	4	<>	<>	<><>ab	0	success	4	0	0	-
+270544960	12	x	a	x<>	0	success	1	0	0	-
 270544960	11	 	 	  xy	0	success	2	0	0	-
 270544960	5	ba	ba	y!	1	success	1	0	0	-
 270544960	4	b	a	bb	0	success	2	0	0	-
@@ -1168,12 +1166,12 @@
 270544960	17	ba	a	ba<>	0	success	2	0	0	-
 270544960	14	12	ab	 12	0	success	1	0	0	-
 270544960	17	abc	ab	abc!	1	success	3	0	0	-
-270544960	18	z	ba	"a\u12"	0	fail	0	0	0	-
-270544960	11	a	 	12	0	fail	0	0	0	-
-270544960	15	b	x	x	0	success	1	0	0	-
-270544960	9	ba	12	1	0	success	0	0	0	-
-270544960	5	1	b	x	0	success	1	0	0	-
-270544960	2	<>	z		1	need-more	0	0	0	-
+270544960	18	z	ba	'a\/b'	0	success	6	1	2	quoted-string|0|6|0|27615c2f6227;single-quoted-string|0|6|0|27615c2f6227
+270544960	4	 	ab	b	0	success	0	0	0	-
+270544960	12	1	x	1ba	0	success	1	0	0	-
+270544960	3	x	1		0	success	0	0	0	-
+270544960	1	<>	abc		1	need-more	0	0	0	-
+270544960	1	z	ab	zab	0	success	3	0	0	-
 270544960	4	ab	x	abab	0	success	4	0	0	-
 270544960	13	abc	b	abc	0	success	3	0	0	-
 270544960	3	z	<>	<>	0	success	0	0	0	-
@@ -1258,24 +1256,23 @@
 270544960	2	1	a	1!	1	success	1	0	0	-
 270544960	13	b	x	abc	0	fail	0	0	0	-
 270544960	15	<>	12	x	0	success	1	0	0	-
-270544960	18	xy	xy	"a\\b	1	need-more	5	1	2	quoted-string|0|5|1|22615c5c62;double-quoted-string|0|5|1|22615c5c62
-270544960	3	x	1	x	0	success	1	0	0	-
-270544960	4	ab	x	aba	1	need-more	3	0	0	-
-270544960	9	b	1	1	0	success	0	0	0	-
-270544960	12	<>	 	<>!	1	success	2	0	0	-
-270544960	13	<>	z	<>ab	0	fail	2	0	0	-
-270544960	10	xy	a	axy!	1	success	1	0	0	-
-270544960	6	ab	 	z!	1	success	1	0	0	-
-270544960	12	ba	xy	ba	0	success	2	0	0	-
-270544960	18	z	1	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-270544960	9	 	ab	ab	0	success	0	0	0	-
-270544960	17	ba	ab	x	0	fail	0	0	0	-
-270544960	15	b	z	xab	0	success	1	0	0	-
-270544960	6	ab	ba	a	0	success	1	0	0	-
-270544960	12	xy	x	1	0	fail	0	0	0	-
-270544960	4	<>	x	<><	1	need-more	3	0	0	-
-270544960	6	 	b	x!	1	success	1	0	0	-
-270544960	0	x	abc	1	0	fail	0	0	0	-
+270544960	18	xy	xy	'a\\b'	1	success	6	1	2	quoted-string|0|6|0|27615c5c6227;single-quoted-string|0|6|0|27615c5c6227
+270544960	4	1	1	ab	0	success	0	0	0	-
+270544960	16	ab	z	xy	0	fail	0	0	0	-
+270544960	17	1	1	1!	1	success	1	0	0	-
+270544960	13	 	xy	<>	0	fail	0	0	0	-
+270544960	15	ab	ab	x	0	success	1	0	0	-
+270544960	5	a	1		1	need-more	0	0	0	-
+270544960	7	abc	 	ab	1	need-more	2	0	0	-
+270544960	18	z	1	"a\u1234b"	0	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
+270544960	8	ab	1	ab!	1	success	0	0	0	-
+270544960	3	ab	ba	b	0	success	0	0	0	-
+270544960	11	1	ab	ab	1	need-more	2	0	0	-
+270544960	7	xy	abc	xy!	1	success	2	0	0	-
+270544960	16	abc	1	abc<>	0	success	3	1	1	sample|0|3|0|616263
+270544960	0	b	ab	abc	0	fail	0	0	0	-
+270544960	4	b	a	!	1	success	0	0	0	-
+270544960	16	abc	ba	abc	0	success	3	1	1	sample|0|3|0|616263
 270544960	5	 	a	b<>	0	success	1	0	0	-
 270544960	19	1	1	42	1	need-more	2	1	2	json-value|0|2|1|3432;json-number|0|2|1|3432
 270544960	3	b	<>		0	success	0	0	0	-
@@ -1287,24 +1284,24 @@
 270544960	8	xy	a	abc	0	fail	0	0	0	-
 270544960	3	1	x	!	1	success	0	0	0	-
 270544960	11	ab	 	 	1	need-more	1	0	0	-
-270544960	18	a	ab	"a\"b"!	1	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-270544960	8	12	xy	12!	1	success	0	0	0	-
-270544960	5	b	<>	a!	1	success	1	0	0	-
+270544960	18	a	ab	"a\nb"!	1	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
+270544960	15	xy	12	x	0	success	1	0	0	-
+270544960	9	<>	b	b	0	success	0	0	0	-
 270544960	17	<>	1	1	0	fail	0	0	0	-
 270544960	16	x	1	ba	0	fail	0	0	0	-
 270544960	9	xy	b	b!	1	success	0	0	0	-
 270544960	5	b	12	ab	0	success	2	0	0	-
 270544960	11	ab	<>	<>ab	0	success	4	0	0	-
 270544960	17	x	ab	b	0	fail	0	0	0	-
-270544960	18	a	12	"a	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-270544960	19	abc	x	"x"	0	success	3	1	2	json-value|0|3|0|227822;json-string|0|3|0|227822
-270544960	13	1	abc	1!	1	fail	1	0	0	-
-270544960	18	 	b	" "<>	0	success	3	1	2	quoted-string|0|3|0|222022;double-quoted-string|0|3|0|222022
-270544960	1	a	 	a 	0	success	2	0	0	-
-270544960	17	 	abc	 !	1	success	1	0	0	-
-270544960	15	xy	x		1	need-more	0	0	0	-
-270544960	19	xy	z	4	1	need-more	1	1	2	json-value|0|1|1|34;json-number|0|1|1|34
-270544960	14	abc	ba	 !	1	success	1	0	0	-
+270544960	18	a	12	'a\	1	need-more	2	1	2	quoted-string|0|2|1|2761;single-quoted-string|0|2|1|2761
+270544960	10	x	<>	<	1	need-more	1	0	0	-
+270544960	2	abc	ab	 	0	fail	0	0	0	-
+270544960	9	 	x	x	1	success	0	0	0	-
+270544960	16	 	a	 !	1	success	1	1	1	sample|0|1|0|20
+270544960	0	abc	z	abc	0	success	3	0	0	-
+270544960	17	x	a	ba	0	fail	0	0	0	-
+270544960	9	z	1	1	0	success	0	0	0	-
+270544960	8	1	abc	ba	0	fail	0	0	0	-
 270544960	7	b	ab	z	0	fail	0	0	0	-
 270544960	19	a	12	{"a":1}!	1	success	7	1	5	json-value|0|7|0|7b2261223a317d;json-object|0|7|0|7b2261223a317d;json-string|1|4|0|226122;json-value|5|6|0|31;json-number|5|6|0|31
 270544960	2	x	abc	x<>	0	success	1	0	0	-
@@ -1350,21 +1347,21 @@
 270544960	6	abc	b	2	0	success	1	0	0	-
 270544960	19	b	1	falsex	0	success	5	1	2	json-value|0|5|0|66616c7365;json-bool|0|5|0|66616c7365
 270544960	5	abc	 	xy	0	success	2	0	0	-
-270544960	18	z	<>	"z" 	0	success	3	1	2	quoted-string|0|3|0|227a22;double-quoted-string|0|3|0|227a22
-270544960	2	12	b	12<>	0	success	2	0	0	-
-270544960	3	ab	xy		0	success	0	0	0	-
-270544960	16	12	z	12!	1	success	2	1	1	sample|0|2|0|3132
-270544960	10	x	 	 xab	0	success	1	0	0	-
-270544960	5	b	ab		1	need-more	0	0	0	-
+270544960	18	z	<>	'a\nb'1	0	success	6	1	2	quoted-string|0|6|0|27615c6e6227;single-quoted-string|0|6|0|27615c6e6227
+270544960	15	b	ab	x	1	success	1	0	0	-
+270544960	14	xy	<>		1	success	0	0	0	-
+270544960	7	z	xy	xy	0	success	2	0	0	-
+270544960	0	12	ab	12	0	success	2	0	0	-
+270544960	17	ab	1	a	1	need-more	1	0	0	-
 270544960	14	ba	x	 	1	success	1	0	0	-
 270544960	16	z	<>	z!	1	success	1	1	1	sample|0|1|0|7a
 270544960	14	1	a	 	1	success	1	0	0	-
 270544960	15	z	a	x	0	success	1	0	0	-
 270544960	0	12	abc	12	0	success	2	0	0	-
-270544960	18	a	12	"a" 	0	success	3	1	2	quoted-string|0|3|0|226122;double-quoted-string|0|3|0|226122
-270544960	0	a	b	a	0	success	1	0	0	-
-270544960	4	x	a	x<>	0	success	1	0	0	-
-270544960	5	b	abc	a	0	success	1	0	0	-
+270544960	18	a	12	'a\nb'x	0	success	6	1	2	quoted-string|0|6|0|27615c6e6227;single-quoted-string|0|6|0|27615c6e6227
+270544960	16	b	z	bx	0	success	1	1	1	sample|0|1|0|62
+270544960	0	b	b	b<>	0	success	1	0	0	-
+270544960	1	abc	ab	abcab	0	success	5	0	0	-
 270544960	3	abc	ab	!	1	success	0	0	0	-
 270544960	5	b	x	x 	0	success	1	0	0	-
 270544960	10	a	12	x	0	success	1	0	0	-
@@ -1377,8 +1374,8 @@
 270544960	9	ba	a		1	need-more	0	0	0	-
 270544960	15	b	x	x	0	success	1	0	0	-
 270544960	9	 	z	12	0	success	0	0	0	-
-270544960	18	xy	1	abc	0	fail	0	0	0	-
-270544960	15	b	1	ba	0	fail	0	0	0	-
+270544960	18	xy	1	ba	0	fail	0	0	0	-
+270544960	1	1	x	1x	0	success	2	0	0	-
 270544960	14	b	abc	 !	1	success	1	0	0	-
 270544960	3	x	 		1	success	0	0	0	-
 270544960	5	<>	z	x!	1	success	1	0	0	-
@@ -1387,27 +1384,25 @@
 270544960	11	ba	z		1	need-more	0	0	0	-
 270544960	7	12	<>	ba	0	fail	0	0	0	-
 270544960	19	ab	ba	[true,null]	0	success	11	1	6	json-value|0|11|0|5b747275652c6e756c6c5d;json-array|0|11|0|5b747275652c6e756c6c5d;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|10|0|6e756c6c;json-null|6|10|0|6e756c6c
-270544960	18	<>	x	"a\u1234b"	0	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
-270544960	7	x	abc	xz	0	success	1	0	0	-
-270544960	2	ba	abc	ba!	1	success	2	0	0	-
-270544960	13	xy	z	x	1	need-more	1	0	0	-
-270544960	14	x	a	b	0	success	0	0	0	-
-270544960	8	12	ba	12	0	success	0	0	0	-
-270544960	5	z	x	a	0	success	1	0	0	-
+270544960	18	<>	x	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
+270544960	4	abc	a	abcabcabc	0	success	6	0	0	-
+270544960	11	abc	1	xy	0	fail	0	0	0	-
+270544960	3	b	12	a	0	success	0	0	0	-
+270544960	18	b	 	"a\n	1	need-more	4	1	2	quoted-string|0|4|1|22615c6e;double-quoted-string|0|4|1|22615c6e
+270544960	15	x	<>	a	0	fail	0	0	0	-
 270544960	18	a	1	"a\/b"!	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-270544960	11	z	<>	<>z!	1	success	3	0	0	-
-270544960	15	ab	ba	x	1	success	1	0	0	-
-270544960	3	a	ba	a!	1	success	1	0	0	-
-270544960	4	xy	xy	ba	0	success	0	0	0	-
-270544960	10	ab	xy	xya	1	success	2	0	0	-
-270544960	15	b	a	x	0	success	1	0	0	-
-270544960	3	12	z	1	1	need-more	1	0	0	-
-270544960	13	1	1	1!	1	fail	1	0	0	-
-270544960	10	b	12	12b1	0	success	2	0	0	-
-270544960	8	ba	xy	<>	0	fail	0	0	0	-
-270544960	5	12	ba	xab	0	success	2	0	0	-
-270544960	6	1	1	<!	1	success	1	0	0	-
-270544960	13	ab	1	ab	0	success	2	0	0	-
+270544960	7	<>	b	b	0	success	1	0	0	-
+270544960	19	b	xy	ba	0	fail	0	0	0	-
+270544960	17	<>	 	<>xy	0	success	2	0	0	-
+270544960	13	a	ba	a	0	success	1	0	0	-
+270544960	10	xy	ba	z	0	success	1	0	0	-
+270544960	5	a	a	z	0	success	1	0	0	-
+270544960	16	b	b	1	0	fail	0	0	0	-
+270544960	10	1	ab	ab112	0	success	2	0	0	-
+270544960	19	1	 	{"k":[1,2]}ba	0	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
+270544960	1	b	12	b1	1	need-more	2	0	0	-
+270544960	17	ab	1	1	0	fail	0	0	0	-
+270544960	7	a	xy	x	1	need-more	1	0	0	-
 270544960	8	1	x	1	1	success	0	0	0	-
 270544960	6	ab	ab	b	0	success	1	0	0	-
 270544960	19	b	<>	"	1	need-more	1	1	2	json-value|0|1|1|22;json-string|0|1|1|22
@@ -1422,10 +1417,10 @@
 270544960	4	 	z	 	0	success	1	0	0	-
 270544960	13	ba	z	ba!	1	fail	2	0	0	-
 270544960	13	1	abc	abc	0	fail	0	0	0	-
-270544960	18	xy	a	"a\nb"	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-270544960	2	 	abc	 !	1	success	1	0	0	-
-270544960	14	b	 		1	success	0	0	0	-
-270544960	3	<>	 	a	0	success	0	0	0	-
+270544960	18	xy	a	'a\\b'	0	success	6	1	2	quoted-string|0|6|0|27615c5c6227;single-quoted-string|0|6|0|27615c5c6227
+270544960	16	abc	z	abcb	0	success	3	1	1	sample|0|3|0|616263
+270544960	0	1	1	<>	0	fail	0	0	0	-
+270544960	12	1	a	1	0	success	1	0	0	-
 270544960	19	abc	b	{"k":[1,2]}!	1	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
 270544960	3	b	ab	ba	0	success	1	0	0	-
 270544960	17	z	b	zxy	0	success	1	0	0	-
@@ -1474,10 +1469,9 @@
 270544960	16	ba	ab	bax	0	success	2	1	1	sample|0|2|0|6261
 270544960	16	1	<>	1ba	0	success	1	1	1	sample|0|1|0|31
 270544960	3	ba	 	ba!	1	success	2	0	0	-
-270544960	18	ba	a	"a\/b"1	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-270544960	9	ab	12	12!	1	success	0	0	0	-
-270544960	14	z	ab	 	0	success	1	0	0	-
-270544960	0	b	1	b	0	success	1	0	0	-
+270544960	18	ba	a	"a\u12"b	0	fail	0	0	0	-
+270544960	10	12	1	112z	0	success	1	0	0	-
+270544960	6	12	 		1	need-more	0	0	0	-
 270544960	11	abc	1	1abc	0	success	4	0	0	-
 270544960	10	xy	a	axy	0	success	1	0	0	-
 270544960	7	ab	x		1	need-more	0	0	0	-
@@ -1499,15 +1493,21 @@
 270544960	5	z	abc	xy	0	success	2	0	0	-
 270544960	7	a	12	12	0	success	2	0	0	-
 270544960	2	b	a	babc	0	success	1	0	0	-
+270544960	15	12	x	x!	1	success	1	0	0	-
+270544960	0	b	ba		1	need-more	0	0	0	-
+270544960	0	z	z	zab	0	success	1	0	0	-
+270544960	2	<>	xy	<>!	1	success	2	0	0	-
+270544960	12	abc	xy	xy	0	fail	0	0	0	-
+270544960	14	ab	ab	 !	1	success	1	0	0	-
 1592594996	7	 	abc	 	1	success	1	0	0	-
 1592594996	6	xy	a	<>	0	success	1	0	0	-
 1592594996	19	a	12	42z	0	success	2	1	2	json-value|0|2|0|3432;json-number|0|2|0|3432
 1592594996	4	xy	z	ab	0	success	0	0	0	-
 1592594996	10	<>	ba	ba<>!	1	success	2	0	0	-
 1592594996	12	<>	 	<>!	1	success	2	0	0	-
-1592594996	18	12	a	"1	1	need-more	2	1	2	quoted-string|0|2|1|2231;double-quoted-string|0|2|1|2231
-1592594996	2	 	 	1	0	fail	0	0	0	-
-1592594996	2	ab	a	ab	0	success	2	0	0	-
+1592594996	18	12	a	'a\u12	1	need-more	2	1	2	quoted-string|0|2|1|2761;single-quoted-string|0|2|1|2761
+1592594996	8	 	z	 abc	0	success	0	0	0	-
+1592594996	10	a	x	xa!	1	success	1	0	0	-
 1592594996	0	abc	ba	abc	1	success	3	0	0	-
 1592594996	17	ba	ab	baabc	0	success	2	0	0	-
 1592594996	5	ba	ba	z!	1	success	1	0	0	-
@@ -1518,25 +1518,25 @@
 1592594996	7	1	ab	1	0	success	1	0	0	-
 1592594996	14	ab	ba	 	1	success	1	0	0	-
 1592594996	4	b	xy	x	0	success	0	0	0	-
-1592594996	18	 	1	"a\u12"!	1	fail	0	0	0	-
-1592594996	2	a	1	aab	0	success	1	0	0	-
-1592594996	7	xy	ab	xy	0	success	2	0	0	-
-1592594996	1	 	a	 ab	0	success	2	0	0	-
-1592594996	4	z	<>	zz	1	success	2	0	0	-
-1592594996	18	z	12	x	0	fail	0	0	0	-
-1592594996	15	abc	abc	x	0	success	1	0	0	-
-1592594996	1	1	abc	1abc<>	0	success	4	0	0	-
-1592594996	11	12	xy	xy12!	1	success	4	0	0	-
-1592594996	0	ba	ab	x	0	fail	0	0	0	-
-1592594996	18	a	1	<>	0	fail	0	0	0	-
-1592594996	12	<>	z	<>	0	success	2	0	0	-
-1592594996	3	xy	12	ab	0	success	0	0	0	-
-1592594996	8	 	x	xy	0	fail	0	0	0	-
-1592594996	13	x	x	x	0	success	1	0	0	-
-1592594996	12	 	b		1	need-more	0	0	0	-
-1592594996	3	1	z		1	success	0	0	0	-
-1592594996	13	<>	12	<>	1	success	2	0	0	-
-1592594996	5	a	ba	yx	0	success	2	0	0	-
+1592594996	18	 	1	'a\\b'!	1	success	6	1	2	quoted-string|0|6|0|27615c5c6227;single-quoted-string|0|6|0|27615c5c6227
+1592594996	12	1	a	1	1	success	1	0	0	-
+1592594996	5	ab	xy	b 	0	success	1	0	0	-
+1592594996	8	12	b	12z	0	success	0	0	0	-
+1592594996	9	abc	xy	xy	0	success	0	0	0	-
+1592594996	18	z	12	z	0	fail	0	0	0	-
+1592594996	6	abc	x		1	need-more	0	0	0	-
+1592594996	14	<>	12	 xy	0	success	1	0	0	-
+1592594996	7	x	ba	ba	0	success	2	0	0	-
+1592594996	4	abc	a	abcabc	0	success	6	0	0	-
+1592594996	10	<>	x	x<>	0	success	1	0	0	-
+1592594996	7	12	ba	12	0	success	2	0	0	-
+1592594996	14	x	ab	 	0	success	1	0	0	-
+1592594996	12	xy	xy	x	0	fail	0	0	0	-
+1592594996	12	x	 	x	1	success	1	0	0	-
+1592594996	6	x	12	1!	1	success	1	0	0	-
+1592594996	11	12	1	<>	0	fail	0	0	0	-
+1592594996	11	12	 	 12	0	success	3	0	0	-
+1592594996	16	ba	1	x	0	fail	0	0	0	-
 1592594996	6	xy	z	 	0	success	1	0	0	-
 1592594996	11	ab	xy	xya	1	need-more	3	0	0	-
 1592594996	0	 	ba	 x	0	success	1	0	0	-
@@ -1549,9 +1549,9 @@
 1592594996	13	ba	a	x	0	fail	0	0	0	-
 1592594996	16	x	ba	xba	0	success	1	1	1	sample|0|1|0|78
 1592594996	16	abc	z	abc1	0	success	3	1	1	sample|0|3|0|616263
-1592594996	18	ba	<>	"a\\b"1	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-1592594996	6	12	b	z	0	success	1	0	0	-
-1592594996	7	 	12	12	0	success	2	0	0	-
+1592594996	18	ba	<>	'a\u12'abc	0	fail	0	0	0	-
+1592594996	3	b	 	bz	0	success	1	0	0	-
+1592594996	0	12	x	12	0	success	2	0	0	-
 1592594996	12	1	a	xy	0	fail	0	0	0	-
 1592594996	5	 	b	1	0	fail	0	0	0	-
 1592594996	11	a	z	za!	1	success	2	0	0	-
@@ -1561,9 +1561,9 @@
 1592594996	12	abc	<>	abc	0	success	3	0	0	-
 1592594996	15	a	a	xy	0	success	1	0	0	-
 1592594996	8	abc	abc	abc	0	success	0	0	0	-
-1592594996	18	b	<>	"a\nb"<>	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-1592594996	13	a	a	a	0	success	1	0	0	-
-1592594996	5	b	xy	z 	0	success	1	0	0	-
+1592594996	18	b	<>	'a\'b'<>	0	success	6	1	2	quoted-string|0|6|0|27615c276227;single-quoted-string|0|6|0|27615c276227
+1592594996	4	a	a	a	0	success	1	0	0	-
+1592594996	17	1	1	1!	1	success	1	0	0	-
 1592594996	1	a	1	a1!	1	success	2	0	0	-
 1592594996	10	abc	x	xabc	1	success	1	0	0	-
 1592594996	11	ba	ba	baba	0	success	4	0	0	-
@@ -1571,20 +1571,19 @@
 1592594996	15	a	abc		1	need-more	0	0	0	-
 1592594996	19	ab	xy	b	0	fail	0	0	0	-
 1592594996	2	ba	<>	ba!	1	success	2	0	0	-
-1592594996	18	ba	12	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-1592594996	1	 	x	 x!	1	success	2	0	0	-
-1592594996	17	 	x	 !	1	success	1	0	0	-
-1592594996	5	abc	 	b!	1	success	1	0	0	-
-1592594996	8	b	ab		1	need-more	0	0	0	-
-1592594996	1	z	<>	z<><>	0	success	3	0	0	-
-1592594996	11	ab	ba	baababc	0	success	4	0	0	-
-1592594996	13	 	ba	 	0	success	1	0	0	-
-1592594996	7	x	z	x!	1	success	1	0	0	-
-1592594996	15	<>	a	x	0	success	1	0	0	-
+1592594996	18	ba	12	"a\u1234b"	0	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
+1592594996	8	x	<>	x!	1	success	0	0	0	-
+1592594996	16	x	ab	x	0	success	1	1	1	sample|0|1|0|78
+1592594996	6	 	b	<	1	success	1	0	0	-
+1592594996	2	ab	abc	ab	1	success	2	0	0	-
+1592594996	1	 	<>	 <	1	need-more	2	0	0	-
+1592594996	11	 	abc	 	0	fail	0	0	0	-
+1592594996	7	 	12	 	0	success	1	0	0	-
+1592594996	7	<>	12		1	need-more	0	0	0	-
 1592594996	0	1	 	1!	1	success	1	0	0	-
 1592594996	15	abc	ba	x	0	success	1	0	0	-
-1592594996	18	a	b	"a\qb"	0	fail	0	0	0	-
-1592594996	14	12	b	 xy	0	success	1	0	0	-
+1592594996	18	a	b	"a\u12"	0	fail	0	0	0	-
+1592594996	15	b	12	x	0	success	1	0	0	-
 1592594996	16	<>	xy	<>!	1	success	2	1	1	sample|0|2|0|3c3e
 1592594996	4	ba	 	z	0	success	0	0	0	-
 1592594996	17	z	<>	z!	1	success	1	0	0	-
@@ -1610,12 +1609,12 @@
 1592594996	2	abc	abc	abc	0	success	3	0	0	-
 1592594996	15	b	abc	x	0	success	1	0	0	-
 1592594996	13	abc	x	a	1	need-more	1	0	0	-
-1592594996	18	ab	xy	"a\"b"	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-1592594996	10	abc	1	1abc	0	success	1	0	0	-
-1592594996	5	ab	xy		1	need-more	0	0	0	-
-1592594996	5	1	12	z!	1	success	1	0	0	-
-1592594996	12	ab	ba	ab<>	0	success	2	0	0	-
-1592594996	16	 	abc	 	0	success	1	1	1	sample|0|1|0|20
+1592594996	18	ab	xy	"a\\b"	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
+1592594996	2	1	b	1	0	success	1	0	0	-
+1592594996	14	xy	b	 !	1	success	1	0	0	-
+1592594996	0	<>	1	<>a	0	success	2	0	0	-
+1592594996	9	a	ab	ab!	1	fail	0	0	0	-
+1592594996	19	<>	x	false<>	0	success	5	1	2	json-value|0|5|0|66616c7365;json-bool|0|5|0|66616c7365
 1592594996	11	ab	<>	<>	1	need-more	2	0	0	-
 1592594996	13	12	abc	12	0	success	2	0	0	-
 1592594996	7	1	z	zabc	0	success	1	0	0	-
@@ -1662,41 +1661,39 @@
 1592594996	17	b	ba	babc	0	success	1	0	0	-
 1592594996	3	xy	ba	xy	0	success	2	0	0	-
 1592594996	16	1	ab	 	0	fail	0	0	0	-
-1592594996	18	z	xy	"z"!	1	success	3	1	2	quoted-string|0|3|0|227a22;double-quoted-string|0|3|0|227a22
-1592594996	3	ba	x		0	success	0	0	0	-
-1592594996	9	<>	ba	ba!	1	success	0	0	0	-
-1592594996	15	b	z	x	0	success	1	0	0	-
-1592594996	14	b	<>	a	0	success	0	0	0	-
-1592594996	19	xy	 	[true,null]	0	success	11	1	6	json-value|0|11|0|5b747275652c6e756c6c5d;json-array|0|11|0|5b747275652c6e756c6c5d;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|10|0|6e756c6c;json-null|6|10|0|6e756c6c
-1592594996	13	a	x	a 	0	fail	1	0	0	-
-1592594996	16	abc	 	ab	0	fail	0	0	0	-
-1592594996	13	ab	a	ab	1	success	2	0	0	-
-1592594996	10	b	 	 bab	0	success	1	0	0	-
-1592594996	15	 	 	xab	0	success	1	0	0	-
-1592594996	12	ab	1	ab	0	success	2	0	0	-
-1592594996	1	z	<>	z<	1	need-more	2	0	0	-
-1592594996	19	x	ab	{"k":[1,2]}	0	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
-1592594996	10	12	1	112!	1	success	1	0	0	-
-1592594996	18	x	abc	"a\u12"!	1	fail	0	0	0	-
-1592594996	10	z	abc	abcz!	1	success	3	0	0	-
-1592594996	3	a	<>	a	0	success	1	0	0	-
-1592594996	9	ab	12	 	0	success	0	0	0	-
+1592594996	18	z	xy	'a\qb'!	1	fail	0	0	0	-
+1592594996	11	x	a	ax	1	success	2	0	0	-
+1592594996	13	ba	x	ba	0	success	2	0	0	-
+1592594996	1	z	xy	zxyb	0	success	3	0	0	-
+1592594996	1	abc	a	abcaxy	0	success	4	0	0	-
+1592594996	4	 	b	x	0	success	0	0	0	-
+1592594996	14	 	a	  	0	success	2	0	0	-
+1592594996	3	ab	xy		0	success	0	0	0	-
+1592594996	1	xy	abc	xyabc!	1	success	5	0	0	-
+1592594996	12	x	ab	x	0	success	1	0	0	-
+1592594996	16	 	<>	 a	0	success	1	1	1	sample|0|1|0|20
+1592594996	2	1	 	1	1	success	1	0	0	-
+1592594996	9	1	abc	abcx	0	success	0	0	0	-
+1592594996	14	z	xy	 	0	success	1	0	0	-
+1592594996	3	1	12	abc	0	success	0	0	0	-
+1592594996	12	1	abc		1	need-more	0	0	0	-
+1592594996	7	12	a	a	0	success	1	0	0	-
+1592594996	7	b	ab	 	0	fail	0	0	0	-
 1592594996	9	<>	b	b!	1	success	0	0	0	-
 1592594996	5	b	ba		1	need-more	0	0	0	-
-1592594996	18	12	1	"a\u12"ba	0	fail	0	0	0	-
-1592594996	9	b	z	z	1	success	0	0	0	-
-1592594996	18	b	12	"a\qb"!	1	fail	0	0	0	-
-1592594996	6	<>	abc		1	need-more	0	0	0	-
-1592594996	18	b	ba	"a\nb"abc	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-1592594996	12	 	<>	 !	1	success	1	0	0	-
-1592594996	19	abc	1	"x"!	1	success	3	1	2	json-value|0|3|0|227822;json-string|0|3|0|227822
-1592594996	15	12	<>	x	0	success	1	0	0	-
-1592594996	6	a	a	babc	0	success	1	0	0	-
-1592594996	10	xy	ab	a	1	need-more	1	0	0	-
-1592594996	8	 	 		1	need-more	0	0	0	-
-1592594996	16	1	 	1z	0	success	1	1	1	sample|0|1|0|31
-1592594996	8	z	z	1	0	fail	0	0	0	-
-1592594996	13	a	b	a	0	success	1	0	0	-
+1592594996	18	12	1	'a\qb'b	0	fail	0	0	0	-
+1592594996	1	z	b	zb	0	success	2	0	0	-
+1592594996	18	b	12	"a\u12"!	1	fail	0	0	0	-
+1592594996	1	abc	ab	x	0	fail	0	0	0	-
+1592594996	18	b	ba	'a\u12' 	0	fail	0	0	0	-
+1592594996	16	<>	ab	<>abc	0	success	2	1	1	sample|0|2|0|3c3e
+1592594996	18	x	 	"a\u1234b"	0	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
+1592594996	15	ab	a		1	need-more	0	0	0	-
+1592594996	1	abc	ab	abcab!	1	success	5	0	0	-
+1592594996	18	ab	<>	ab	0	fail	0	0	0	-
+1592594996	12	a	1	a	1	success	1	0	0	-
+1592594996	15	a	z	abc	0	fail	0	0	0	-
+1592594996	10	<>	a	a<	1	success	1	0	0	-
 1592594996	9	 	a	a!	1	success	0	0	0	-
 1592594996	12	ba	a	ba!	1	success	2	0	0	-
 1592594996	15	a	1	xxy	0	success	1	0	0	-
@@ -1731,15 +1728,14 @@
 1592594996	15	a	ba	x	1	success	1	0	0	-
 1592594996	11	b	a	ab!	1	success	2	0	0	-
 1592594996	17	abc	1	abc12	0	success	3	0	0	-
-1592594996	18	abc	b	"a\u12"!	1	fail	0	0	0	-
-1592594996	15	12	abc	x!	1	success	1	0	0	-
-1592594996	17	ab	ba	ab	0	success	2	0	0	-
-1592594996	19	12	 	{"a":1}	0	success	7	1	5	json-value|0|7|0|7b2261223a317d;json-object|0|7|0|7b2261223a317d;json-string|1|4|0|226122;json-value|5|6|0|31;json-number|5|6|0|31
-1592594996	2	abc	ab	ba	0	fail	0	0	0	-
-1592594996	12	xy	xy	xy!	1	success	2	0	0	-
-1592594996	16	b	1	b!	1	success	1	1	1	sample|0|1|0|62
-1592594996	0	1	x	b	0	fail	0	0	0	-
-1592594996	3	ab	z		1	success	0	0	0	-
+1592594996	18	abc	b	'a\/b'!	1	success	6	1	2	quoted-string|0|6|0|27615c2f6227;single-quoted-string|0|6|0|27615c2f6227
+1592594996	15	abc	xy	x!	1	success	1	0	0	-
+1592594996	2	ba	x	ba12	0	success	2	0	0	-
+1592594996	0	xy	1	xy!	1	success	2	0	0	-
+1592594996	14	ab	ba	x	0	success	0	0	0	-
+1592594996	17	xy	abc	x	1	need-more	1	0	0	-
+1592594996	6	abc	 	21	0	success	1	0	0	-
+1592594996	5	z	ab	1	0	fail	0	0	0	-
 1592594996	13	ab	a	ab	0	success	2	0	0	-
 1592594996	3	x	x	x	1	success	1	0	0	-
 1592594996	11	1	12	121ba	0	success	3	0	0	-
@@ -1751,17 +1747,17 @@
 1592594996	1	z	1	ba	0	fail	0	0	0	-
 1592594996	0	z	xy	z!	1	success	1	0	0	-
 1592594996	6	ba	 	x!	1	success	1	0	0	-
-1592594996	18	ba	abc	"a\\b"!	1	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-1592594996	1	a	 	a 	0	success	2	0	0	-
-1592594996	9	xy	1	1!	1	success	0	0	0	-
-1592594996	6	a	xy	>!	1	success	1	0	0	-
-1592594996	6	<>	abc		1	need-more	0	0	0	-
-1592594996	5	a	abc	b	1	success	1	0	0	-
-1592594996	18	1	b	"a\nb"!	1	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-1592594996	15	z	 	x	1	success	1	0	0	-
-1592594996	2	x	z	x!	1	success	1	0	0	-
-1592594996	18	ab	ab	"a\qb"1	0	fail	0	0	0	-
-1592594996	7	xy	x	x!	1	success	1	0	0	-
+1592594996	18	ba	abc	'a\u1234b'!	1	success	10	1	2	quoted-string|0|10|0|27615c75313233346227;single-quoted-string|0|10|0|27615c75313233346227
+1592594996	12	 	12	 xy	0	success	1	0	0	-
+1592594996	2	abc	abc	abcxy	0	success	3	0	0	-
+1592594996	2	xy	1	x	1	need-more	1	0	0	-
+1592594996	6	a	a	<	0	success	1	0	0	-
+1592594996	2	abc	abc	abcab	0	success	3	0	0	-
+1592594996	6	b	1	1	0	success	1	0	0	-
+1592594996	3	 	a		1	success	0	0	0	-
+1592594996	16	z	z	ab	0	fail	0	0	0	-
+1592594996	6	x	ba	 !	1	success	1	0	0	-
+1592594996	9	x	x	x	0	fail	0	0	0	-
 1592594996	4	abc	1	abc!	1	success	3	0	0	-
 1592594996	19	xy	z	{"a":1}	0	success	7	1	5	json-value|0|7|0|7b2261223a317d;json-object|0|7|0|7b2261223a317d;json-string|1|4|0|226122;json-value|5|6|0|31;json-number|5|6|0|31
 1592594996	0	x	x	<>	0	fail	0	0	0	-
@@ -1804,9 +1800,9 @@
 1592594996	7	12	z	12!	1	success	2	0	0	-
 1592594996	11	a	 	xy	0	fail	0	0	0	-
 1592594996	17	ab	z	ababc	0	success	2	0	0	-
-1592594996	18	ba	ab	"a\"b"z	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-1592594996	3	ba	 	!	1	success	0	0	0	-
-1592594996	8	ab	z	ba	0	fail	0	0	0	-
+1592594996	18	ba	ab	"a\qb"z	0	fail	0	0	0	-
+1592594996	15	 	12	xx	0	success	1	0	0	-
+1592594996	10	z	b	bz!	1	success	1	0	0	-
 1592594996	2	1	 	1!	1	success	1	0	0	-
 1592594996	13	1	ab	1!	1	fail	1	0	0	-
 1592594996	13	ba	ab	ba	0	success	2	0	0	-
@@ -1815,9 +1811,9 @@
 1592594996	12	xy	ba	xy	1	success	2	0	0	-
 1592594996	11	b	1	1b	0	success	2	0	0	-
 1592594996	16	z	ba	z!	1	success	1	1	1	sample|0|1|0|7a
-1592594996	18	ab	a	"	1	need-more	1	1	2	quoted-string|0|1|1|22;double-quoted-string|0|1|1|22
-1592594996	5	b	a	ab	0	success	2	0	0	-
-1592594996	4	xy	ba	xy	0	success	2	0	0	-
+1592594996	18	ab	a	'a\'b	1	need-more	5	1	2	quoted-string|0|5|1|27615c2762;single-quoted-string|0|5|1|27615c2762
+1592594996	5	a	a	 	0	fail	0	0	0	-
+1592594996	1	ba	b	xy	0	fail	0	0	0	-
 1592594996	13	ab	b	12	0	fail	0	0	0	-
 1592594996	0	1	 	xy	0	fail	0	0	0	-
 1592594996	5	abc	z	xabc	0	success	2	0	0	-
@@ -1827,9 +1823,9 @@
 1592594996	7	a	ba	a	0	success	1	0	0	-
 1592594996	12	abc	xy	xy	0	fail	0	0	0	-
 1592594996	7	12	1	1	0	success	1	0	0	-
-1592594996	18	z	z	"a	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-1592594996	0	1	ba		1	need-more	0	0	0	-
-1592594996	6	b	z	a	0	success	1	0	0	-
+1592594996	18	z	z		1	need-more	0	1	2	quoted-string|0|0|1|;double-quoted-string|0|0|1|
+1592594996	10	ba	xy	xyba1	0	success	2	0	0	-
+1592594996	9	z	x	x	0	success	0	0	0	-
 1592594996	2	abc	1	abcxy	0	success	3	0	0	-
 1592594996	12	b	 	 	0	fail	0	0	0	-
 1592594996	1	abc	z	abcz	0	success	4	0	0	-
@@ -1840,15 +1836,14 @@
 1592594996	6	<>	ba	xb	0	success	1	0	0	-
 1592594996	9	12	1	1	0	success	0	0	0	-
 1592594996	12	a	a	a!	1	success	1	0	0	-
-1592594996	18	abc	b	"a\qb"ba	0	fail	0	0	0	-
-1592594996	9	xy	z	z	0	success	0	0	0	-
-1592594996	8	 	12	 	0	success	0	0	0	-
-1592594996	8	b	ba	z	0	fail	0	0	0	-
-1592594996	15	ab	12	b	0	fail	0	0	0	-
-1592594996	7	 	z	z	0	success	1	0	0	-
-1592594996	16	ba	xy	ba	1	success	2	1	1	sample|0|2|0|6261
-1592594996	9	b	x	xabc	0	success	0	0	0	-
-1592594996	18	b	x	"a\	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
+1592594996	18	abc	b	"a\/b"<>	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
+1592594996	9	z	 	 	0	success	0	0	0	-
+1592594996	15	z	a	x	1	success	1	0	0	-
+1592594996	8	z	ba	z	1	success	0	0	0	-
+1592594996	3	b	12	b!	1	success	1	0	0	-
+1592594996	5	ab	x	x	0	success	1	0	0	-
+1592594996	0	b	b	a	0	fail	0	0	0	-
+1592594996	18	ab	b	abc	0	fail	0	0	0	-
 1592594996	17	1	xy	1!	1	success	1	0	0	-
 1592594996	19	ba	ba	falsexy	0	success	5	1	2	json-value|0|5|0|66616c7365;json-bool|0|5|0|66616c7365
 1592594996	17	 	<>	 	0	success	1	0	0	-
@@ -1891,29 +1886,29 @@
 1592594996	17	12	x	12!	1	success	2	0	0	-
 1592594996	6	ba	12	<	0	success	1	0	0	-
 1592594996	1	ab	xy	abx	1	need-more	3	0	0	-
-1592594996	18	b	ba	"b"!	1	success	3	1	2	quoted-string|0|3|0|226222;double-quoted-string|0|3|0|226222
-1592594996	5	12	abc	ba	0	success	2	0	0	-
-1592594996	13	a	xy	xy	0	fail	0	0	0	-
-1592594996	17	abc	ab	abc	0	success	3	0	0	-
-1592594996	1	x	<>	x<>b	0	success	3	0	0	-
-1592594996	6	abc	abc	z	0	success	1	0	0	-
-1592594996	2	xy	ab	xyba	0	success	2	0	0	-
-1592594996	8	abc	b	a	1	need-more	0	0	0	-
-1592594996	5	ab	ab	b	0	success	1	0	0	-
-1592594996	17	abc	 	abc!	1	success	3	0	0	-
-1592594996	7	ab	12	ab<>	0	success	2	0	0	-
-1592594996	10	x	a	ax	0	success	1	0	0	-
-1592594996	18	abc	1	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-1592594996	14	12	x	 x	0	success	1	0	0	-
-1592594996	5	z	1	a	0	success	1	0	0	-
-1592594996	10	b	12		1	need-more	0	0	0	-
-1592594996	14	1	xy	 	0	success	1	0	0	-
-1592594996	12	12	1		1	need-more	0	0	0	-
-1592594996	0	1	x	1	0	success	1	0	0	-
-1592594996	15	a	12	1	0	success	1	0	0	-
-1592594996	19	abc	x	12	0	success	2	1	2	json-value|0|2|0|3132;json-number|0|2|0|3132
-1592594996	0	abc	 		1	need-more	0	0	0	-
-1592594996	18	a	ba	"a\	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
+1592594996	18	b	ba	'a\u1234b'!	1	success	10	1	2	quoted-string|0|10|0|27615c75313233346227;single-quoted-string|0|10|0|27615c75313233346227
+1592594996	3	abc	ab	abc<>	0	success	3	0	0	-
+1592594996	16	xy	z	b	0	fail	0	0	0	-
+1592594996	2	ab	 	a	1	need-more	1	0	0	-
+1592594996	17	xy	b	x	1	need-more	1	0	0	-
+1592594996	6	ab	ab	 !	1	success	1	0	0	-
+1592594996	6	 	ba	b	0	success	1	0	0	-
+1592594996	11	<>	b	b<>	0	success	3	0	0	-
+1592594996	6	xy	abc	<!	1	success	1	0	0	-
+1592594996	12	xy	ba	12	0	fail	0	0	0	-
+1592594996	14	xy	<>	 	0	success	1	0	0	-
+1592594996	12	a	z	abc	0	success	1	0	0	-
+1592594996	18	1	z	"1"12	0	success	3	1	2	quoted-string|0|3|0|223122;double-quoted-string|0|3|0|223122
+1592594996	12	<>	z	<>	0	success	2	0	0	-
+1592594996	5	 	ab	x	0	success	1	0	0	-
+1592594996	1	a	abc	aabc!	1	success	4	0	0	-
+1592594996	5	z	 	y!	1	success	1	0	0	-
+1592594996	18	ba	ba	'ba'	0	success	4	1	2	quoted-string|0|4|0|27626127;single-quoted-string|0|4|0|27626127
+1592594996	10	12	a	a12	0	success	1	0	0	-
+1592594996	3	1	12		1	success	0	0	0	-
+1592594996	13	a	12	a	0	success	1	0	0	-
+1592594996	2	 	1		1	need-more	0	0	0	-
+1592594996	12	ba	 	ba	1	success	2	0	0	-
 1592594996	11	abc	abc	ab	1	need-more	2	0	0	-
 1592594996	9	1	ba	ba	0	success	0	0	0	-
 1592594996	13	b	<>	bb	0	fail	1	0	0	-
@@ -1940,37 +1935,35 @@
 1592594996	5	z	z	a	0	success	1	0	0	-
 1592594996	4	12	xy	1212!	1	success	4	0	0	-
 1592594996	0	1	abc	1	0	success	1	0	0	-
-1592594996	18	ba	abc	"a\\b"	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-1592594996	15	1	<>	x!	1	success	1	0	0	-
-1592594996	0	z	1	z	1	success	1	0	0	-
-1592594996	6	b	1	2	0	success	1	0	0	-
-1592594996	4	12	x	ba	0	success	0	0	0	-
-1592594996	17	a	ab	a	0	success	1	0	0	-
-1592594996	3	b	ba	ba	0	success	1	0	0	-
-1592594996	2	a	12	a!	1	success	1	0	0	-
-1592594996	2	12	a	12	1	success	2	0	0	-
-1592594996	13	a	ba	x	0	fail	0	0	0	-
-1592594996	5	<>	x	b!	1	success	1	0	0	-
-1592594996	10	xy	xy	xyxy!	1	success	0	0	0	-
-1592594996	14	b	a	 	0	success	1	0	0	-
-1592594996	10	ab	1	1ab	0	success	1	0	0	-
-1592594996	11	ab	a	a	1	need-more	1	0	0	-
+1592594996	18	ba	abc	'a\qb'	0	fail	0	0	0	-
+1592594996	18	<>	 	"a\\b"	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
+1592594996	16	b	1	b!	1	success	1	1	1	sample|0|1|0|62
+1592594996	6	 	abc	bx	0	success	1	0	0	-
+1592594996	18	x	ba	'a\\b'!	1	success	6	1	2	quoted-string|0|6|0|27615c5c6227;single-quoted-string|0|6|0|27615c5c6227
+1592594996	0	z	b	z	0	success	1	0	0	-
+1592594996	14	<>	a	 !	1	success	1	0	0	-
+1592594996	4	12	xy	12!	1	success	2	0	0	-
+1592594996	0	b	z	a	0	fail	0	0	0	-
+1592594996	11	<>	x	x<>	0	success	3	0	0	-
+1592594996	17	x	x		1	need-more	0	0	0	-
+1592594996	5	xy	xy	aa	0	success	2	0	0	-
+1592594996	5	abc	ab	az	0	success	2	0	0	-
+1592594996	14	a	ba	 	0	success	1	0	0	-
 1592594996	15	12	<>	x!	1	success	1	0	0	-
-1592594996	18	1	abc	"a\"b"	1	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-1592594996	8	 	ba	 !	1	success	0	0	0	-
-1592594996	18	a	ab	"a\"b"	1	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-1592594996	14	ba	12	  	0	success	2	0	0	-
-1592594996	4	ab	1	1	0	success	0	0	0	-
-1592594996	2	<>	ab	<>	1	success	2	0	0	-
-1592594996	0	z	b	z!	1	success	1	0	0	-
-1592594996	18	<>	<>	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-1592594996	4	a	z	xy	0	success	0	0	0	-
-1592594996	3	1	z	1	1	success	1	0	0	-
-1592594996	7	b	abc	abc	0	success	3	0	0	-
-1592594996	8	a	1	a	0	success	0	0	0	-
-1592594996	3	x	x	x	0	success	1	0	0	-
-1592594996	1	z	a	b	0	fail	0	0	0	-
-1592594996	8	1	ba		1	need-more	0	0	0	-
+1592594996	18	1	abc		1	need-more	0	1	2	quoted-string|0|0|1|;double-quoted-string|0|0|1|
+1592594996	8	ba	b	a	0	fail	0	0	0	-
+1592594996	18	b	xy	'a\q	1	fail	0	0	0	-
+1592594996	19	 	 	{	1	need-more	1	1	2	json-value|0|1|1|7b;json-object|0|1|1|7b
+1592594996	0	1	1		1	need-more	0	0	0	-
+1592594996	16	xy	x	b	0	fail	0	0	0	-
+1592594996	2	ab	<>	ab	0	success	2	0	0	-
+1592594996	0	z	a	zz	0	success	1	0	0	-
+1592594996	19	a	xy	z	0	fail	0	0	0	-
+1592594996	1	b	z	bz!	1	success	2	0	0	-
+1592594996	13	abc	x		1	need-more	0	0	0	-
+1592594996	0	1	12	x	0	fail	0	0	0	-
+1592594996	4	b	b		1	success	0	0	0	-
+1592594996	18	b	x		1	need-more	0	1	2	quoted-string|0|0|1|;double-quoted-string|0|0|1|
 1592594996	7	1	abc	abcab	0	success	3	0	0	-
 1592594996	14	xy	x	a	0	success	0	0	0	-
 1592594996	0	xy	1	12	0	fail	0	0	0	-
@@ -2008,13 +2001,13 @@
 1592594996	19	b	ba	{"a":1}a	0	success	7	1	5	json-value|0|7|0|7b2261223a317d;json-object|0|7|0|7b2261223a317d;json-string|1|4|0|226122;json-value|5|6|0|31;json-number|5|6|0|31
 1592594996	12	ab	b	xy	0	fail	0	0	0	-
 1592594996	6	12	ba		1	need-more	0	0	0	-
-1592594996	18	abc	b	"a\nb"xy	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-1592594996	14	ab	a		1	success	0	0	0	-
-1592594996	1	b	 	b a	0	success	2	0	0	-
-1592594996	11	z	a	x	0	fail	0	0	0	-
-1592594996	19	<>	 	4212	0	success	4	1	2	json-value|0|4|0|34323132;json-number|0|4|0|34323132
-1592594996	5	b	z	ya	0	success	2	0	0	-
-1592594996	6	z	z	<	1	success	1	0	0	-
+1592594996	18	abc	b	'a\'b'abc	0	success	6	1	2	quoted-string|0|6|0|27615c276227;single-quoted-string|0|6|0|27615c276227
+1592594996	18	a	<>	"a\u12	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
+1592594996	9	a	z		1	need-more	0	0	0	-
+1592594996	8	x	z	x!	1	success	0	0	0	-
+1592594996	4	b	<>	bb	0	success	2	0	0	-
+1592594996	11	 	abc	ab	0	fail	0	0	0	-
+1592594996	11	z	ba	<>	0	fail	0	0	0	-
 1592594996	9	abc	b	b!	1	success	0	0	0	-
 1592594996	8	ba	<>	b	1	need-more	0	0	0	-
 1592594996	1	z	xy	1	0	fail	0	0	0	-
@@ -2033,19 +2026,19 @@
 1592594996	5	x	z	y	0	success	1	0	0	-
 1592594996	4	xy	z	xy	0	success	2	0	0	-
 1592594996	1	<>	abc	z	0	fail	0	0	0	-
-1592594996	18	1	ba	"a\u12"12	0	fail	0	0	0	-
-1592594996	16	abc	b	abc!	1	success	3	1	1	sample|0|3|0|616263
-1592594996	16	x	b	x	1	success	1	1	1	sample|0|1|0|78
-1592594996	11	ab	 	 abb	0	success	3	0	0	-
-1592594996	4	z	ab		1	success	0	0	0	-
-1592594996	18	<>	b	"a\\b"	1	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-1592594996	2	ab	a		1	need-more	0	0	0	-
-1592594996	5	b	12	y!	1	success	1	0	0	-
-1592594996	17	xy	abc		1	need-more	0	0	0	-
-1592594996	18	ba	12	ab	0	fail	0	0	0	-
-1592594996	18	z	 		1	need-more	0	1	2	quoted-string|0|0|1|;double-quoted-string|0|0|1|
-1592594996	3	<>	xy	1	0	success	0	0	0	-
-1592594996	3	x	1	a	0	success	0	0	0	-
+1592594996	18	1	ba	'a\/b'a	0	success	6	1	2	quoted-string|0|6|0|27615c2f6227;single-quoted-string|0|6|0|27615c2f6227
+1592594996	18	b	a	'a	1	need-more	2	1	2	quoted-string|0|2|1|2761;single-quoted-string|0|2|1|2761
+1592594996	11	ba	ab	 	0	fail	0	0	0	-
+1592594996	9	x	z	z!	1	success	0	0	0	-
+1592594996	16	abc	x	<>	0	fail	0	0	0	-
+1592594996	13	b	ab	1	0	fail	0	0	0	-
+1592594996	6	a	xy	1	0	success	1	0	0	-
+1592594996	1	12	z	xy	0	fail	0	0	0	-
+1592594996	1	abc	ba	abcbaab	0	success	5	0	0	-
+1592594996	15	12	a		1	need-more	0	0	0	-
+1592594996	18	z	 	'z'	1	success	3	1	2	quoted-string|0|3|0|277a27;single-quoted-string|0|3|0|277a27
+1592594996	1	xy	 	xy !	1	success	3	0	0	-
+1592594996	18	z	x	a	0	fail	0	0	0	-
 1592594996	1	xy	x	xyx 	0	success	3	0	0	-
 1592594996	13	<>	 	<>	1	success	2	0	0	-
 1592594996	17	 	1	 !	1	success	1	0	0	-
@@ -2060,40 +2053,40 @@
 1592594996	12	<>	ba		1	need-more	0	0	0	-
 1592594996	6	 	z	 1	0	success	1	0	0	-
 1592594996	6	a	a	 	0	success	1	0	0	-
-1592594996	18	<>	ba	"a\"b"	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-1592594996	14	xy	12	 !	1	success	1	0	0	-
-1592594996	13	a	<>	1	0	fail	0	0	0	-
-1592594996	17	z	12	zz	0	success	1	0	0	-
-1592594996	8	<>	ba	a	0	fail	0	0	0	-
-1592594996	5	1	xy	z!	1	success	1	0	0	-
-1592594996	9	 	ba		1	need-more	0	0	0	-
-1592594996	6	xy	<>	xx	0	success	1	0	0	-
-1592594996	11	a	abc		1	need-more	0	0	0	-
-1592594996	11	b	abc	abcb	0	success	4	0	0	-
-1592594996	19	abc	x	[true,null]	0	success	11	1	6	json-value|0|11|0|5b747275652c6e756c6c5d;json-array|0|11|0|5b747275652c6e756c6c5d;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|10|0|6e756c6c;json-null|6|10|0|6e756c6c
-1592594996	6	z	1	x	0	success	1	0	0	-
-1592594996	5	x	b		1	need-more	0	0	0	-
-1592594996	14	b	b	 	0	success	1	0	0	-
-1592594996	7	z	x	zz	0	success	1	0	0	-
-1592594996	19	xy	abc	ab	0	fail	0	0	0	-
-1592594996	0	abc	1	abc!	1	success	3	0	0	-
-1592594996	11	 	12		1	need-more	0	0	0	-
-1592594996	13	z	ab		1	need-more	0	0	0	-
-1592594996	1	ab	x	abx	0	success	3	0	0	-
-1592594996	14	12	<>	 !	1	success	1	0	0	-
+1592594996	18	<>	ba	"a\u12"	0	fail	0	0	0	-
+1592594996	5	12	b	<>	0	fail	0	0	0	-
+1592594996	8	1	<>	12	0	success	0	0	0	-
+1592594996	4	z	 		0	success	0	0	0	-
+1592594996	8	a	<>	a	1	success	0	0	0	-
+1592594996	12	z	b	z	0	success	1	0	0	-
+1592594996	7	 	ba	 	1	success	1	0	0	-
+1592594996	9	 	x		1	need-more	0	0	0	-
+1592594996	14	 	xy	 	1	success	1	0	0	-
+1592594996	10	ba	12	1	1	need-more	1	0	0	-
+1592594996	15	b	abc	x!	1	success	1	0	0	-
+1592594996	14	abc	b	 	1	success	1	0	0	-
+1592594996	0	b	 	b	0	success	1	0	0	-
+1592594996	16	ab	b	ab	0	success	2	1	1	sample|0|2|0|6162
+1592594996	5	ba	z	z	0	success	1	0	0	-
+1592594996	5	z	12	z	0	success	1	0	0	-
+1592594996	2	ab	x	ab	0	success	2	0	0	-
+1592594996	10	a	12	12a	1	success	2	0	0	-
+1592594996	6	a	<>	a!	1	success	1	0	0	-
+1592594996	1	ab	b	abbx	0	success	3	0	0	-
+1592594996	5	ab	12	x!	1	success	1	0	0	-
 1592594996	7	1	x	1!	1	success	1	0	0	-
 1592594996	8	x	x	x!	1	success	0	0	0	-
 1592594996	19	x	b	abc	0	fail	0	0	0	-
 1592594996	10	12	x		1	need-more	0	0	0	-
 1592594996	0	ba	abc	ba1	0	success	2	0	0	-
 1592594996	18	<>	b	"a\/b"!	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-1592594996	7	a	12	12!	1	success	2	0	0	-
-1592594996	15	a	ab	<>	0	success	1	0	0	-
-1592594996	13	ba	a	ba	1	success	2	0	0	-
-1592594996	2	1	x		1	need-more	0	0	0	-
-1592594996	9	 	ba	ba<>	0	success	0	0	0	-
-1592594996	7	a	x	ax	0	success	1	0	0	-
-1592594996	3	12	a	12	0	success	2	0	0	-
+1592594996	8	12	ba	ba	0	fail	0	0	0	-
+1592594996	4	ab	a	abab	1	success	4	0	0	-
+1592594996	4	ba	xy	!	1	success	0	0	0	-
+1592594996	8	z	 	z 	0	success	0	0	0	-
+1592594996	7	ab	<>	<>!	1	success	2	0	0	-
+1592594996	0	1	12	1z	0	success	1	0	0	-
+1592594996	15	a	abc	x	0	success	1	0	0	-
 1592594996	17	x	12	x	0	success	1	0	0	-
 1592594996	4	a	xy	a!	1	success	1	0	0	-
 1592594996	16	a	x	a!	1	success	1	1	1	sample|0|1|0|61
@@ -2135,14 +2128,13 @@
 1592594996	5	x	 	z	0	success	1	0	0	-
 1592594996	14	x	a	 	0	success	1	0	0	-
 1592594996	7	z	1	1	0	success	1	0	0	-
-1592594996	18	b	1	"a\u	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-1592594996	1	xy	b	12	0	fail	0	0	0	-
-1592594996	15	x	12	xx	0	success	1	0	0	-
-1592594996	13	<>	abc	<	1	need-more	1	0	0	-
-1592594996	0	b	 	b!	1	success	1	0	0	-
-1592594996	10	ba	z	zba!	1	success	1	0	0	-
-1592594996	9	ab	<>	<>!	1	success	0	0	0	-
-1592594996	12	1	ba	1	0	success	1	0	0	-
+1592594996	18	b	1	"	1	need-more	1	1	2	quoted-string|0|1|1|22;double-quoted-string|0|1|1|22
+1592594996	1	b	12	ba	0	fail	1	0	0	-
+1592594996	0	12	<>	12xy	0	success	2	0	0	-
+1592594996	13	abc	xy	a	0	fail	0	0	0	-
+1592594996	13	 	x	 	0	success	1	0	0	-
+1592594996	7	z	 	 <>	0	success	1	0	0	-
+1592594996	7	x	1	x	0	success	1	0	0	-
 1592594996	14	x	ab	<>	0	success	0	0	0	-
 1592594996	7	ba	ab	baa	0	success	2	0	0	-
 1592594996	17	ba	12	ba	0	success	2	0	0	-
@@ -2159,8 +2151,8 @@
 1592594996	7	b	 	z	0	fail	0	0	0	-
 1592594996	2	a	a	a	0	success	1	0	0	-
 1592594996	5	1	abc	 	0	fail	0	0	0	-
-1592594996	18	ab	a	"a\"b"	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-1592594996	6	b	ba	 !	1	success	1	0	0	-
+1592594996	18	ab	a	"a\\b"	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
+1592594996	17	ba	b	ba!	1	success	2	0	0	-
 1592594996	19	<>	ba	42!	1	success	2	1	2	json-value|0|2|0|3432;json-number|0|2|0|3432
 1592594996	1	12	12	1212!	1	success	4	0	0	-
 1592594996	13	abc	ba	abc	0	success	3	0	0	-
@@ -2178,17 +2170,16 @@
 1592594996	6	1	ab	<a	0	success	1	0	0	-
 1592594996	7	 	abc	z	0	fail	0	0	0	-
 1592594996	9	x	abc	a	1	success	0	0	0	-
-1592594996	18	z	12	"z"	0	success	3	1	2	quoted-string|0|3|0|227a22;double-quoted-string|0|3|0|227a22
-1592594996	1	z	ab	zab	1	success	3	0	0	-
-1592594996	16	z	xy	z!	1	success	1	1	1	sample|0|1|0|7a
-1592594996	18	ab	abc	"a\/b"!	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-1592594996	4	12	a	1212!	1	success	4	0	0	-
-1592594996	12	b	z		1	need-more	0	0	0	-
-1592594996	6	1	x	b!	1	success	1	0	0	-
-1592594996	13	ba	<>	ba	0	success	2	0	0	-
-1592594996	6	<>	a		1	need-more	0	0	0	-
-1592594996	13	1	abc	ba	0	fail	0	0	0	-
-1592594996	1	xy	abc	ba	0	fail	0	0	0	-
+1592594996	18	z	12	'a\'b'	0	success	6	1	2	quoted-string|0|6|0|27615c276227;single-quoted-string|0|6|0|27615c276227
+1592594996	11	ab	ab	ababx	0	success	4	0	0	-
+1592594996	3	xy	 	abc	0	success	0	0	0	-
+1592594996	12	ba	x		1	need-more	0	0	0	-
+1592594996	7	xy	a	z	0	fail	0	0	0	-
+1592594996	10	abc	1	ba	0	success	1	0	0	-
+1592594996	11	xy	ba	baxy!	1	success	4	0	0	-
+1592594996	5	ab	<>	x	0	success	1	0	0	-
+1592594996	4	xy	1	!	1	success	0	0	0	-
+1592594996	7	b	xy	xyba	0	success	2	0	0	-
 1592594996	0	ba	abc	ba12	0	success	2	0	0	-
 1592594996	15	ab	12	x	0	success	1	0	0	-
 1592594996	19	ba	z	[true	1	need-more	5	1	4	json-value|0|5|1|5b74727565;json-array|0|5|1|5b74727565;json-value|1|5|0|74727565;json-bool|1|5|0|74727565
@@ -2211,65 +2202,73 @@
 1592594996	19	12	xy	{"k":[1,2]}a	0	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
 1592594996	17	xy	a	abc	0	fail	0	0	0	-
 1592594996	5	x	z	x	0	success	1	0	0	-
-1592594996	18	ba	<>	"a\"b"x	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-1592594996	5	12	xy	ab	0	success	2	0	0	-
-1592594996	7	x	ab	xba	0	success	1	0	0	-
+1592594996	18	ba	<>	"a\nb"b	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
+1592594996	3	xy	ba	z	0	success	0	0	0	-
+1592594996	12	ab	xy		1	need-more	0	0	0	-
 1592594996	8	<>	abc	<>	0	success	0	0	0	-
 1592594996	15	b	abc	xabc	0	success	1	0	0	-
-1592594996	18	x	 	"a\u1234b"ba	0	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
-1592594996	17	<>	x	<>1	0	success	2	0	0	-
-1592594996	5	12	x	z	0	success	1	0	0	-
-1592594996	11	1	x	x1	0	success	2	0	0	-
-1592594996	0	abc	b	<>	0	fail	0	0	0	-
-1592594996	7	 	xy	xy!	1	success	2	0	0	-
-1592594996	12	a	 		1	need-more	0	0	0	-
+1592594996	18	x	 	"a\qb"<>	0	fail	0	0	0	-
+1592594996	13	x	<>	<>	0	fail	0	0	0	-
+1592594996	19	x	<>	{"k":[1,2]}1	0	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
+1592594996	0	z	x	z!	1	success	1	0	0	-
+1592594996	1	abc	<>	abc<>!	1	success	5	0	0	-
+1592594996	4	xy	xy	xyxy	0	success	4	0	0	-
+1592594996	12	 	ba	 	0	success	1	0	0	-
 1592594996	8	ba	a	ba	0	success	0	0	0	-
-1592594996	18	<>	12	b	0	fail	0	0	0	-
+1592594996	18	<>	12	a	0	fail	0	0	0	-
+1592594996	14	 	ba	 	0	success	1	0	0	-
 1592594996	12	abc	 	abc	0	success	3	0	0	-
-1592594996	10	a	abc	a	0	success	0	0	0	-
-1592594996	14	12	ab	 	0	success	1	0	0	-
-1592594996	10	abc	z	zabc!	1	success	1	0	0	-
-1592594996	0	z	a	z	0	success	1	0	0	-
-1592594996	2	ab	 	1	0	fail	0	0	0	-
-1592594996	2	ab	ba	ab	0	success	2	0	0	-
-1592594996	14	xy	a	 	0	success	1	0	0	-
-1592594996	2	 	12	 	0	success	1	0	0	-
-1592594996	15	abc	a	x1	0	success	1	0	0	-
-1592594996	12	12	12	ba	0	fail	0	0	0	-
-1592594996	0	1	z	1	0	success	1	0	0	-
-1592594996	8	b	a	z	0	fail	0	0	0	-
-1592594996	19	a	12	12	0	success	2	1	2	json-value|0|2|0|3132;json-number|0|2|0|3132
-1592594996	18	<>	a	12	0	fail	0	0	0	-
-1592594996	13	ab	ba	ab	0	success	2	0	0	-
-1592594996	18	b	xy	"a\"b"!	1	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-1592594996	8	ba	1	ba	0	success	0	0	0	-
-1592594996	6	abc	z	xy	0	success	1	0	0	-
-1592594996	8	12	a	xy	0	fail	0	0	0	-
-1592594996	11	abc	z	a	0	fail	0	0	0	-
-1592594996	7	abc	ba	ba!	1	success	2	0	0	-
-1592594996	15	z	a	x	0	success	1	0	0	-
-1592594996	7	12	12	12<>	0	success	2	0	0	-
+1592594996	11	ab	b	bab	0	success	3	0	0	-
+1592594996	10	z	ab	abz	0	success	2	0	0	-
+1592594996	3	a	 	!	1	success	0	0	0	-
+1592594996	12	ba	1	ba!	1	success	2	0	0	-
+1592594996	14	ba	xy	 xy	0	success	1	0	0	-
+1592594996	12	z	1	z	1	success	1	0	0	-
+1592594996	0	12	abc	12!	1	success	2	0	0	-
+1592594996	14	1	x	 	0	success	1	0	0	-
+1592594996	19	 	ba	{"a":1}	0	success	7	1	5	json-value|0|7|0|7b2261223a317d;json-object|0|7|0|7b2261223a317d;json-string|1|4|0|226122;json-value|5|6|0|31;json-number|5|6|0|31
+1592594996	11	abc	x	x	1	need-more	1	0	0	-
+1592594996	13	z	z	12	0	fail	0	0	0	-
+1592594996	8	xy	12	<>	0	fail	0	0	0	-
+1592594996	4	b	x		1	success	0	0	0	-
+1592594996	7	z	abc	12	0	fail	0	0	0	-
+1592594996	13	x	ba	x!	1	fail	1	0	0	-
+1592594996	5	abc	abc	y!	1	success	1	0	0	-
+1592594996	16	xy	a	xy!	1	success	2	1	1	sample|0|2|0|7879
+1592594996	12	z	xy		1	need-more	0	0	0	-
+1592594996	7	a	a	a!	1	success	1	0	0	-
+1592594996	7	12	 	12	0	success	2	0	0	-
+1592594996	0	<>	12	<>!	1	success	2	0	0	-
+1592594996	7	z	<>	z!	1	success	1	0	0	-
+1592594996	16	ab	abc	abxy	0	success	2	1	1	sample|0|2|0|6162
+1592594996	5	z	 	babc	0	success	2	0	0	-
+1592594996	3	12	1	12	0	success	2	0	0	-
+1592594996	14	<>	xy	abc	0	success	0	0	0	-
+1592594996	9	1	1	1	1	fail	0	0	0	-
+1592594996	0	1	 	1	1	success	1	0	0	-
+1592594996	12	z	x	z	1	success	1	0	0	-
+1592594996	0	x	1	x	0	success	1	0	0	-
+1592594996	4	1	12	xy	0	success	0	0	0	-
 2130750037	6	xy	b	a!	1	success	1	0	0	-
 2130750037	4	x	1		0	success	0	0	0	-
-2130750037	18	a	12	<>	0	fail	0	0	0	-
-2130750037	7	 	12	 	1	success	1	0	0	-
+2130750037	18	a	12	ba	0	fail	0	0	0	-
+2130750037	12	12	z	1212	0	success	2	0	0	-
 2130750037	5	12	12	y	1	success	1	0	0	-
 2130750037	11	ab	abc	abcab	0	success	5	0	0	-
 2130750037	14	<>	b	 b	0	success	1	0	0	-
 2130750037	14	ba	x	 	1	success	1	0	0	-
-2130750037	18	x	a	1	0	fail	0	0	0	-
-2130750037	8	z	abc	z	0	success	0	0	0	-
-2130750037	2	ba	a	ba	0	success	2	0	0	-
-2130750037	17	a	xy	a 	0	success	1	0	0	-
-2130750037	13	a	ab	ax	0	fail	1	0	0	-
-2130750037	13	ba	abc	ba	1	success	2	0	0	-
-2130750037	14	1	<>	12	0	success	0	0	0	-
-2130750037	16	 	b	 !	1	success	1	1	1	sample|0|1|0|20
-2130750037	19	x	z	{"k":[1,2]}a	0	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
-2130750037	1	abc	z	a	1	need-more	1	0	0	-
-2130750037	12	abc	12	abc	0	success	3	0	0	-
-2130750037	11	b	b	bbabc	0	success	2	0	0	-
-2130750037	9	abc	a		1	need-more	0	0	0	-
+2130750037	18	x	a	a	0	fail	0	0	0	-
+2130750037	11	abc	ab	ababc!	1	success	5	0	0	-
+2130750037	11	a	xy	xya!	1	success	3	0	0	-
+2130750037	0	xy	a	b	0	fail	0	0	0	-
+2130750037	8	ab	xy	xy	0	fail	0	0	0	-
+2130750037	3	abc	x		0	success	0	0	0	-
+2130750037	6	<>	a	2	0	success	1	0	0	-
+2130750037	8	b	12	bx	0	success	0	0	0	-
+2130750037	3	z	z	z	0	success	1	0	0	-
+2130750037	18	z	1	'	1	need-more	1	1	2	quoted-string|0|1|1|27;single-quoted-string|0|1|1|27
+2130750037	15	ba	b	x 	0	success	1	0	0	-
+2130750037	6	b	abc		1	need-more	0	0	0	-
 2130750037	6	1	xy	y!	1	success	1	0	0	-
 2130750037	2	 	x	 	1	success	1	0	0	-
 2130750037	8	abc	abc	abcabc	0	success	0	0	0	-
@@ -2289,28 +2288,27 @@
 2130750037	17	abc	xy	ba	0	fail	0	0	0	-
 2130750037	2	ab	x	ab!	1	success	2	0	0	-
 2130750037	8	xy	<>	ba	0	fail	0	0	0	-
-2130750037	18	xy	b	"a\"b"12	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-2130750037	11	1	x	x1	0	success	2	0	0	-
-2130750037	1	xy	abc	xyabc!	1	success	5	0	0	-
-2130750037	18	a	ab	abc	0	fail	0	0	0	-
-2130750037	11	1	b	b1	0	success	2	0	0	-
-2130750037	11	 	a	a 	0	success	2	0	0	-
-2130750037	7	ab	abc	ab	0	success	2	0	0	-
-2130750037	16	<>	abc	<	1	need-more	1	1	1	sample|0|1|1|3c
-2130750037	4	 	1	!	1	success	0	0	0	-
-2130750037	17	ab	xy	ababc	0	success	2	0	0	-
-2130750037	19	1	b		1	need-more	0	1	2	json-value|0|0|1|;json-object|0|0|1|
+2130750037	18	xy	b	"a\qb"z	0	fail	0	0	0	-
+2130750037	6	x	<>		1	need-more	0	0	0	-
+2130750037	12	1	a	1!	1	success	1	0	0	-
+2130750037	3	abc	abc		1	success	0	0	0	-
+2130750037	17	1	z	1!	1	success	1	0	0	-
+2130750037	4	xy	z	z	0	success	0	0	0	-
+2130750037	9	a	<>	<>!	1	success	0	0	0	-
+2130750037	16	12	 	12!	1	success	2	1	1	sample|0|2|0|3132
+2130750037	18	1	1	'a\'b'!	1	success	6	1	2	quoted-string|0|6|0|27615c276227;single-quoted-string|0|6|0|27615c276227
+2130750037	9	abc	ba	ba!	1	success	0	0	0	-
+2130750037	13	abc	ba	abc	0	success	3	0	0	-
 2130750037	5	 	12	z!	1	success	1	0	0	-
 2130750037	3	 	 	 	0	success	1	0	0	-
 2130750037	3	1	ab		0	success	0	0	0	-
-2130750037	18	b	abc	"a\\b"	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-2130750037	10	z	12	12z!	1	success	2	0	0	-
-2130750037	2	ba	abc	ba!	1	success	2	0	0	-
-2130750037	10	z	a	a	1	need-more	1	0	0	-
-2130750037	9	abc	12	12	1	success	0	0	0	-
-2130750037	18	 	<>	"a\\b"	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-2130750037	4	x	12	xx!	1	success	2	0	0	-
-2130750037	0	abc	x	abc!	1	success	3	0	0	-
+2130750037	18	b	abc	'a\u12'	0	fail	0	0	0	-
+2130750037	15	12	z	x!	1	success	1	0	0	-
+2130750037	15	abc	<>	x	0	success	1	0	0	-
+2130750037	19	a	 	abc	0	fail	0	0	0	-
+2130750037	11	12	xy	 	0	fail	0	0	0	-
+2130750037	5	z	1	b12	0	success	1	0	0	-
+2130750037	7	z	x		1	need-more	0	0	0	-
 2130750037	1	xy	b	xyb	0	success	3	0	0	-
 2130750037	17	abc	xy	abc	0	success	3	0	0	-
 2130750037	16	xy	a	a	0	fail	0	0	0	-
@@ -2344,14 +2342,14 @@
 2130750037	12	abc	1	abc	0	success	3	0	0	-
 2130750037	19	z	a	{"k":[1,2]}!	1	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
 2130750037	4	<>	ab	!	1	success	0	0	0	-
-2130750037	18	12	ab	"a\u12"!	1	fail	0	0	0	-
-2130750037	11	ba	ba		1	need-more	0	0	0	-
-2130750037	5	z	abc	b	0	success	1	0	0	-
-2130750037	9	x	ba	baab	0	success	0	0	0	-
-2130750037	16	xy	a	xy	1	success	2	1	1	sample|0|2|0|7879
-2130750037	10	z	1	1z!	1	success	1	0	0	-
-2130750037	12	 	12	 !	1	success	1	0	0	-
-2130750037	6	xy	a	bz	0	success	1	0	0	-
+2130750037	18	12	ab	'a\qb'!	1	fail	0	0	0	-
+2130750037	3	ba	ab	ba	0	success	2	0	0	-
+2130750037	11	abc	a	aabc	1	success	4	0	0	-
+2130750037	4	ba	ab	ba	1	success	2	0	0	-
+2130750037	8	ab	xy	ab	0	success	0	0	0	-
+2130750037	11	1	a	a1!	1	success	2	0	0	-
+2130750037	12	12	 	12	1	success	2	0	0	-
+2130750037	16	xy	z	xy	0	success	2	1	1	sample|0|2|0|7879
 2130750037	2	<>	x	<>1	0	success	2	0	0	-
 2130750037	6	a	a	 	0	success	1	0	0	-
 2130750037	12	a	b	a!	1	success	1	0	0	-
@@ -2380,8 +2378,8 @@
 2130750037	15	12	<>	 	0	success	1	0	0	-
 2130750037	11	ab	z	zab	0	success	3	0	0	-
 2130750037	10	abc	1		1	need-more	0	0	0	-
-2130750037	18	ab	<>	"a\/b"	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-2130750037	11	b	abc	ab	0	fail	0	0	0	-
+2130750037	18	ab	<>	"	1	need-more	1	1	2	quoted-string|0|1|1|22;double-quoted-string|0|1|1|22
+2130750037	17	abc	 	abc!	1	success	3	0	0	-
 2130750037	11	xy	xy	xyxy	0	success	4	0	0	-
 2130750037	13	ba	ba	ba!	1	fail	2	0	0	-
 2130750037	7	 	 	 	1	success	1	0	0	-
@@ -2405,29 +2403,30 @@
 2130750037	10	xy	<>	<>xy	0	success	2	0	0	-
 2130750037	12	<>	ab	a	0	fail	0	0	0	-
 2130750037	9	ba	b	<>	0	success	0	0	0	-
-2130750037	18	a	 	"a\\b"!	1	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-2130750037	11	12	<>	<>	0	fail	2	0	0	-
-2130750037	1	ab	 	ab z	0	success	3	0	0	-
-2130750037	12	ab	1	abxy	0	success	2	0	0	-
-2130750037	10	<>	ba	ba<>!	1	success	2	0	0	-
-2130750037	2	a	z	axy	0	success	1	0	0	-
-2130750037	7	ab	x	abba	0	success	2	0	0	-
-2130750037	5	abc	ab	xa	0	success	2	0	0	-
-2130750037	7	a	<>	<>xy	0	success	2	0	0	-
-2130750037	4	x	x	x!	1	success	1	0	0	-
-2130750037	7	1	12	 	0	fail	0	0	0	-
-2130750037	16	b	<>	b	0	success	1	1	1	sample|0|1|0|62
-2130750037	1	1	a	1a!	1	success	2	0	0	-
-2130750037	6	z	<>	b	0	success	1	0	0	-
-2130750037	15	b	12	abc	0	fail	0	0	0	-
-2130750037	7	ab	 	ab!	1	success	2	0	0	-
-2130750037	7	xy	ab	1	0	fail	0	0	0	-
-2130750037	1	a	a	aaabc	0	success	2	0	0	-
-2130750037	1	 	ba	 baa	0	success	3	0	0	-
-2130750037	9	b	abc	a	1	success	0	0	0	-
-2130750037	18	abc	 	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-2130750037	9	b	ba	ba1	0	fail	0	0	0	-
-2130750037	5	ba	<>	x	0	success	1	0	0	-
+2130750037	18	a	 	'a\/b'!	1	success	6	1	2	quoted-string|0|6|0|27615c2f6227;single-quoted-string|0|6|0|27615c2f6227
+2130750037	7	<>	ba	<>ab	0	success	2	0	0	-
+2130750037	4	b	z	bb!	1	success	2	0	0	-
+2130750037	18	xy	xy	"a\qb"	0	fail	0	0	0	-
+2130750037	2	abc	a	abc!	1	success	3	0	0	-
+2130750037	9	xy	ba	b	1	success	0	0	0	-
+2130750037	9	z	ba	ba	0	success	0	0	0	-
+2130750037	14	ab	abc	 !	1	success	1	0	0	-
+2130750037	0	z	a	x	0	fail	0	0	0	-
+2130750037	10	xy	a	axyx	0	success	1	0	0	-
+2130750037	17	x	12	12	0	fail	0	0	0	-
+2130750037	13	abc	 	a	1	need-more	1	0	0	-
+2130750037	17	ab	b		1	need-more	0	0	0	-
+2130750037	12	1	z	a	0	fail	0	0	0	-
+2130750037	1	12	b	12bx	0	success	3	0	0	-
+2130750037	10	ba	ab	abba<>	0	success	2	0	0	-
+2130750037	5	12	xy	y	0	success	1	0	0	-
+2130750037	1	1	<>	a	0	fail	0	0	0	-
+2130750037	9	abc	<>		1	need-more	0	0	0	-
+2130750037	14	a	<>	abc	0	success	0	0	0	-
+2130750037	1	<>	abc	<>abc	0	success	5	0	0	-
+2130750037	12	a	12	ab	0	success	1	0	0	-
+2130750037	15	abc	1	x	0	success	1	0	0	-
+2130750037	7	<>	b	b!	1	success	1	0	0	-
 2130750037	2	ab	b	ab 	0	success	2	0	0	-
 2130750037	15	b	abc	xa	0	success	1	0	0	-
 2130750037	13	ba	1	baab	0	fail	2	0	0	-
@@ -2437,10 +2436,10 @@
 2130750037	3	b	xy	z	0	success	0	0	0	-
 2130750037	3	ba	x	ba	1	success	2	0	0	-
 2130750037	1	 	a	 aba	0	success	2	0	0	-
-2130750037	18	ab	a	a	0	fail	0	0	0	-
-2130750037	18	ba	ab	"ba"	0	success	4	1	2	quoted-string|0|4|0|22626122;double-quoted-string|0|4|0|22626122
-2130750037	18	12	z	"a\u1234b"!	1	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
-2130750037	2	<>	x		1	need-more	0	0	0	-
+2130750037	18	ab	a	abc	0	fail	0	0	0	-
+2130750037	3	ab	<>	!	1	success	0	0	0	-
+2130750037	3	z	x	!	1	success	0	0	0	-
+2130750037	17	x	xy	x!	1	success	1	0	0	-
 2130750037	6	ba	ba	bxy	0	success	1	0	0	-
 2130750037	12	a	12	a!	1	success	1	0	0	-
 2130750037	17	1	ba	1!	1	success	1	0	0	-
@@ -2462,14 +2461,14 @@
 2130750037	2	b	ba	bx	0	success	1	0	0	-
 2130750037	12	abc	a	1	0	fail	0	0	0	-
 2130750037	4	<>	ab	<	1	need-more	1	0	0	-
-2130750037	18	 	<>	"a\/b"!	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-2130750037	6	ab	a	>12	0	success	1	0	0	-
+2130750037	18	 	<>	"a\\b"!	1	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
+2130750037	14	a	12	 12	0	success	1	0	0	-
 2130750037	11	<>	x	x	1	need-more	1	0	0	-
 2130750037	12	ba	abc	z	0	fail	0	0	0	-
 2130750037	17	<>	ab	<>12	0	success	2	0	0	-
-2130750037	18	<>	b	"<>"xy	0	success	4	1	2	quoted-string|0|4|0|223c3e22;double-quoted-string|0|4|0|223c3e22
-2130750037	3	1	ab	!	1	success	0	0	0	-
-2130750037	7	 	z	z	1	success	1	0	0	-
+2130750037	18	<>	b	'a\u1234b'12	0	success	10	1	2	quoted-string|0|10|0|27615c75313233346227;single-quoted-string|0|10|0|27615c75313233346227
+2130750037	2	ab	1	z	0	fail	0	0	0	-
+2130750037	0	z	1	ba	0	fail	0	0	0	-
 2130750037	8	ab	b	ab	0	success	0	0	0	-
 2130750037	10	x	1	1x!	1	success	1	0	0	-
 2130750037	0	b	ab	abc	0	fail	0	0	0	-
@@ -2480,22 +2479,21 @@
 2130750037	1	ba	x	bax<>	0	success	3	0	0	-
 2130750037	1	ba	xy	baxy!	1	success	4	0	0	-
 2130750037	19	ab	x	[true,n	1	need-more	7	1	6	json-value|0|7|1|5b747275652c6e;json-array|0|7|1|5b747275652c6e;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|7|1|6e;json-null|6|7|1|6e
-2130750037	18	<>	ba	"a\"b"	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-2130750037	10	a	abc	abca!	1	success	0	0	0	-
-2130750037	3	ba	z	!	1	success	0	0	0	-
-2130750037	8	xy	12	xy	1	success	0	0	0	-
-2130750037	6	xy	<>	<!	1	success	1	0	0	-
-2130750037	8	 	a	 	0	success	0	0	0	-
-2130750037	18	12	z	"a\/b"a	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-2130750037	2	ba	 	 	0	success	1	0	0	-
-2130750037	19	ab	<>	[true,null]12	0	success	11	1	6	json-value|0|11|0|5b747275652c6e756c6c5d;json-array|0|11|0|5b747275652c6e756c6c5d;json-value|1|5|0|74727565;json-bool|1|5|0|74727565;json-value|6|10|0|6e756c6c;json-null|6|10|0|6e756c6c
-2130750037	9	a	z	z	0	success	0	0	0	-
-2130750037	15	ba	abc	x!	1	success	1	0	0	-
-2130750037	15	xy	ba	1	0	success	1	0	0	-
-2130750037	10	a	x	xa	0	success	1	0	0	-
-2130750037	5	1	 	12	0	fail	0	0	0	-
-2130750037	1	 	b	 b	0	success	2	0	0	-
-2130750037	16	abc	ba	x	0	fail	0	0	0	-
+2130750037	18	<>	ba	"a\u12"	0	fail	0	0	0	-
+2130750037	12	abc	b	ba	0	fail	0	0	0	-
+2130750037	3	b	1	12	0	success	0	0	0	-
+2130750037	6	ab	abc	b!	1	success	1	0	0	-
+2130750037	2	a	 	a!	1	success	1	0	0	-
+2130750037	8	b	ab	b	0	success	0	0	0	-
+2130750037	11	x	z		1	need-more	0	0	0	-
+2130750037	19	 	abc	42	1	need-more	2	1	2	json-value|0|2|1|3432;json-number|0|2|1|3432
+2130750037	5	 	b	z!	1	success	1	0	0	-
+2130750037	4	z	xy		0	success	0	0	0	-
+2130750037	6	x	z	 <>	0	success	1	0	0	-
+2130750037	10	1	a	a1	0	success	1	0	0	-
+2130750037	15	b	1	x	1	success	1	0	0	-
+2130750037	0	12	b	1	1	need-more	1	0	0	-
+2130750037	5	 	abc	yx	0	success	2	0	0	-
 2130750037	3	1	z		0	success	0	0	0	-
 2130750037	13	a	xy	a!	1	fail	1	0	0	-
 2130750037	4	12	<>	!	1	success	0	0	0	-
@@ -2552,11 +2550,11 @@
 2130750037	1	a	z	azb	0	success	2	0	0	-
 2130750037	13	xy	ba	xy	1	success	2	0	0	-
 2130750037	5	<>	b	a	1	success	1	0	0	-
-2130750037	18	b	a	"a\\b"	0	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-2130750037	11	x	abc	xy	0	fail	0	0	0	-
-2130750037	12	 	x	 	0	success	1	0	0	-
-2130750037	10	z	<>		1	need-more	0	0	0	-
-2130750037	2	ba	 	abc	0	fail	0	0	0	-
+2130750037	18	b	a	'a\/b'	0	success	6	1	2	quoted-string|0|6|0|27615c2f6227;single-quoted-string|0|6|0|27615c2f6227
+2130750037	12	abc	xy		1	need-more	0	0	0	-
+2130750037	4	x	a	xx	0	success	2	0	0	-
+2130750037	17	1	x	1!	1	success	1	0	0	-
+2130750037	15	 	abc	x	0	success	1	0	0	-
 2130750037	14	<>	xy		1	success	0	0	0	-
 2130750037	11	abc	12	1	0	fail	0	0	0	-
 2130750037	6	12	abc	ba	0	success	1	0	0	-
@@ -2575,9 +2573,9 @@
 2130750037	4	b	1	b	0	success	1	0	0	-
 2130750037	15	b	<>	z	0	success	1	0	0	-
 2130750037	4	1	12	1 	0	success	1	0	0	-
-2130750037	18	z	abc	"a\qb"!	1	fail	0	0	0	-
-2130750037	2	 	a	  	0	success	1	0	0	-
-2130750037	19	 	 	b	0	fail	0	0	0	-
+2130750037	18	z	abc	"a\u12"!	1	fail	0	0	0	-
+2130750037	16	a	b	z	0	fail	0	0	0	-
+2130750037	0	 	12	b	0	fail	0	0	0	-
 2130750037	19	x	 	42	1	need-more	2	1	2	json-value|0|2|1|3432;json-number|0|2|1|3432
 2130750037	16	12	 	1	0	fail	0	0	0	-
 2130750037	13	xy	12	xy!	1	fail	2	0	0	-
@@ -2592,10 +2590,10 @@
 2130750037	17	12	a		1	need-more	0	0	0	-
 2130750037	1	b	a	abc	0	fail	0	0	0	-
 2130750037	14	1	1	abc	0	success	0	0	0	-
-2130750037	18	abc	<>	"a	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-2130750037	19	ab	12	fal	1	need-more	3	1	2	json-value|0|3|1|66616c;json-bool|0|3|1|66616c
-2130750037	18	b	ba	"a\\b"!	1	success	6	1	2	quoted-string|0|6|0|22615c5c6222;double-quoted-string|0|6|0|22615c5c6222
-2130750037	4	12	abc	z	0	success	0	0	0	-
+2130750037	18	abc	<>	"a\/	1	need-more	4	1	2	quoted-string|0|4|1|22615c2f;double-quoted-string|0|4|1|22615c2f
+2130750037	2	12	x		1	need-more	0	0	0	-
+2130750037	18	b	ba	'b'!	1	success	3	1	2	quoted-string|0|3|0|276227;single-quoted-string|0|3|0|276227
+2130750037	15	abc	ab	z	0	success	1	0	0	-
 2130750037	8	b	<>	bxy	0	success	0	0	0	-
 2130750037	12	b	 	b	0	success	1	0	0	-
 2130750037	11	xy	a	ab	0	fail	1	0	0	-
@@ -2616,17 +2614,17 @@
 2130750037	13	z	 	z!	1	fail	1	0	0	-
 2130750037	3	1	a		0	success	0	0	0	-
 2130750037	19	a	ab	{"k":[1,2]	1	need-more	10	1	9	json-value|0|10|1|7b226b223a5b312c325d;json-object|0|10|1|7b226b223a5b312c325d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
-2130750037	18	a	ab	"a\"b"x	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-2130750037	6	 	z		1	need-more	0	0	0	-
+2130750037	18	a	ab	"a\nb"abc	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
+2130750037	4	z	a		0	success	0	0	0	-
 2130750037	15	xy	abc		1	need-more	0	0	0	-
 2130750037	17	z	xy	zba	0	success	1	0	0	-
 2130750037	12	12	 	1212	0	success	2	0	0	-
 2130750037	19	ba	 	{"a":1}abc	0	success	7	1	5	json-value|0|7|0|7b2261223a317d;json-object|0|7|0|7b2261223a317d;json-string|1|4|0|226122;json-value|5|6|0|31;json-number|5|6|0|31
 2130750037	18	 	b	"a	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-2130750037	15	1	<>	x!	1	success	1	0	0	-
-2130750037	4	ba	ab	b	1	need-more	1	0	0	-
-2130750037	18	b	xy	"a\nb"!	1	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-2130750037	18	ab	1	"a\nb"	1	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
+2130750037	2	<>	z	<>ba	0	success	2	0	0	-
+2130750037	2	<>	x	<>	0	success	2	0	0	-
+2130750037	18	b	xy	'a\u12'!	1	fail	0	0	0	-
+2130750037	2	1	12	1a	0	success	1	0	0	-
 2130750037	7	xy	x	xy	0	success	2	0	0	-
 2130750037	2	z	1	z	0	success	1	0	0	-
 2130750037	1	x	xy	xxy!	1	success	3	0	0	-
@@ -2643,8 +2641,8 @@
 2130750037	19	x	xy	{"k":[1,2]}!	1	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
 2130750037	3	a	x		0	success	0	0	0	-
 2130750037	1	12	<>	12<>z	0	success	4	0	0	-
-2130750037	18	z	ba	<>	0	fail	0	0	0	-
-2130750037	8	12	b	12 	0	success	0	0	0	-
+2130750037	18	z	ba	x	0	fail	0	0	0	-
+2130750037	11	b	abc	abcb	0	success	4	0	0	-
 2130750037	13	ab	ba	ab	0	success	2	0	0	-
 2130750037	14	 	ab	 !	1	success	1	0	0	-
 2130750037	6	z	a	11	0	success	1	0	0	-
@@ -2653,26 +2651,25 @@
 2130750037	10	12	abc	b	0	success	1	0	0	-
 2130750037	11	ab	z	zab	0	success	3	0	0	-
 2130750037	19	ab	ba	{"k":[1,2]}abc	0	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
-2130750037	18	a	12	"a\/b	1	need-more	5	1	2	quoted-string|0|5|1|22615c2f62;double-quoted-string|0|5|1|22615c2f62
-2130750037	4	a	<>	aa	0	success	2	0	0	-
-2130750037	17	12	a	12!	1	success	2	0	0	-
-2130750037	18	1	 	"a\qb"	0	fail	0	0	0	-
-2130750037	0	12	ba	12 	0	success	2	0	0	-
-2130750037	17	xy	x	xyz	0	success	2	0	0	-
-2130750037	12	12	1		1	need-more	0	0	0	-
-2130750037	4	xy	12	xyxy	0	success	4	0	0	-
-2130750037	5	xy	x	y!	1	success	1	0	0	-
-2130750037	16	 	 	 abc	0	success	1	1	1	sample|0|1|0|20
-2130750037	2	ba	ab	a	0	fail	0	0	0	-
-2130750037	18	z	ba	b	0	fail	0	0	0	-
-2130750037	11	1	a	a1!	1	success	2	0	0	-
-2130750037	12	x	x	x<>	0	success	1	0	0	-
-2130750037	9	1	abc	abc!	1	success	0	0	0	-
-2130750037	6	b	xy	y	0	success	1	0	0	-
-2130750037	1	xy	ab	xyabxy	0	success	4	0	0	-
-2130750037	5	abc	b	ba	0	success	2	0	0	-
-2130750037	19	z	x	[tru	1	need-more	4	1	4	json-value|0|4|1|5b747275;json-array|0|4|1|5b747275;json-value|1|4|1|747275;json-bool|1|4|1|747275
-2130750037	10	z	xy	xyz	0	success	2	0	0	-
+2130750037	18	a	12		1	need-more	0	1	2	quoted-string|0|0|1|;double-quoted-string|0|0|1|
+2130750037	12	<>	a	b	0	fail	0	0	0	-
+2130750037	7	a	ba	 	0	fail	0	0	0	-
+2130750037	10	z	a	az!	1	success	1	0	0	-
+2130750037	7	ab	 	ab!	1	success	2	0	0	-
+2130750037	8	xy	z	xy!	1	success	0	0	0	-
+2130750037	19	1	12	xy	0	fail	0	0	0	-
+2130750037	7	ab	z	ab	0	success	2	0	0	-
+2130750037	8	ba	abc	ba	1	success	0	0	0	-
+2130750037	4	xy	abc	!	1	success	0	0	0	-
+2130750037	6	<>	a	ba	0	success	1	0	0	-
+2130750037	3	b	b		1	success	0	0	0	-
+2130750037	0	 	x	 	0	success	1	0	0	-
+2130750037	16	z	<>	z1	0	success	1	1	1	sample|0|1|0|7a
+2130750037	6	 	ab	ba	0	success	1	0	0	-
+2130750037	3	b	xy	b!	1	success	1	0	0	-
+2130750037	17	<>	abc		1	need-more	0	0	0	-
+2130750037	18	ba	ba	b	0	fail	0	0	0	-
+2130750037	8	ab	z	abxy	0	success	0	0	0	-
 2130750037	13	x	1	x!	1	fail	1	0	0	-
 2130750037	17	b	<>	x	0	fail	0	0	0	-
 2130750037	12	<>	abc	<	1	need-more	1	0	0	-
@@ -2687,8 +2684,8 @@
 2130750037	1	 	x	a	0	fail	0	0	0	-
 2130750037	0	 	 	 !	1	success	1	0	0	-
 2130750037	5	ba	abc	x	0	success	1	0	0	-
-2130750037	18	ab	xy	"a\	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-2130750037	5	ba	 	x	1	success	1	0	0	-
+2130750037	18	ab	xy	"a\qb"	1	fail	0	0	0	-
+2130750037	3	 	1	 !	1	success	1	0	0	-
 2130750037	2	abc	<>	abc	0	success	3	0	0	-
 2130750037	6	xy	b	y	1	success	1	0	0	-
 2130750037	14	z	<>	 <>	0	success	1	0	0	-
@@ -2725,66 +2722,65 @@
 2130750037	16	x	x	xb	0	success	1	1	1	sample|0|1|0|78
 2130750037	14	1	z	 12	0	success	1	0	0	-
 2130750037	1	x	z	xz!	1	success	2	0	0	-
-2130750037	18	1	x	"1"	0	success	3	1	2	quoted-string|0|3|0|223122;double-quoted-string|0|3|0|223122
-2130750037	5	z	x	12	0	fail	0	0	0	-
-2130750037	16	1	xy		1	need-more	0	1	1	sample|0|0|1|
-2130750037	7	b	b	abc	0	fail	0	0	0	-
-2130750037	2	ab	12	abba	0	success	2	0	0	-
-2130750037	10	xy	<>	z	0	success	1	0	0	-
-2130750037	4	x	1	xx!	1	success	2	0	0	-
-2130750037	7	 	ba	 xy	0	success	1	0	0	-
-2130750037	18	b	ab	xy	0	fail	0	0	0	-
-2130750037	14	xy	b	a	0	success	0	0	0	-
-2130750037	16	b	a	bb	0	success	1	1	1	sample|0|1|0|62
+2130750037	18	1	x	'a\u1234b'	0	success	10	1	2	quoted-string|0|10|0|27615c75313233346227;single-quoted-string|0|10|0|27615c75313233346227
+2130750037	11	x	z	zx!	1	success	2	0	0	-
+2130750037	11	 	1	1 	1	success	2	0	0	-
+2130750037	8	12	b	12	0	success	0	0	0	-
+2130750037	13	abc	ab	abc!	1	fail	3	0	0	-
+2130750037	7	b	ba	b	0	success	1	0	0	-
+2130750037	5	z	z	b1	0	success	1	0	0	-
+2130750037	7	z	z	z!	1	success	1	0	0	-
+2130750037	9	ba	xy	b	0	success	0	0	0	-
+2130750037	6	abc	abc	z!	1	success	1	0	0	-
+2130750037	5	b	 	b	0	success	1	0	0	-
+2130750037	9	a	x	x!	1	success	0	0	0	-
 2130750037	16	ab	ab	z	0	fail	0	0	0	-
 2130750037	19	z	abc	b	0	fail	0	0	0	-
 2130750037	14	b	12	 abc	0	success	1	0	0	-
-2130750037	18	12	12	"a\n	1	need-more	4	1	2	quoted-string|0|4|1|22615c6e;double-quoted-string|0|4|1|22615c6e
-2130750037	2	z	b	z	0	success	1	0	0	-
-2130750037	11	 	12	12 12	0	success	3	0	0	-
-2130750037	9	abc	ba	ba	1	success	0	0	0	-
-2130750037	14	z	xy		1	success	0	0	0	-
-2130750037	7	xy	ba	xy!	1	success	2	0	0	-
-2130750037	13	b	12		1	need-more	0	0	0	-
-2130750037	13	ab	x	ab	0	success	2	0	0	-
-2130750037	13	z	z	z!	1	fail	1	0	0	-
-2130750037	11	ba	ab	abba!	1	success	4	0	0	-
-2130750037	11	x	12	1	1	need-more	1	0	0	-
-2130750037	16	abc	ba	abc	0	success	3	1	1	sample|0|3|0|616263
+2130750037	18	12	12	'a\\b'	1	success	6	1	2	quoted-string|0|6|0|27615c5c6227;single-quoted-string|0|6|0|27615c5c6227
+2130750037	3	b	abc		1	success	0	0	0	-
+2130750037	15	x	12	xabc	0	success	1	0	0	-
+2130750037	19	x	 	{"k":[1,2]}xy	0	success	11	1	9	json-value|0|11|0|7b226b223a5b312c325d7d;json-object|0|11|0|7b226b223a5b312c325d7d;json-string|1|4|0|226b22;json-value|5|10|0|5b312c325d;json-array|5|10|0|5b312c325d;json-value|6|7|0|31;json-number|6|7|0|31;json-value|8|9|0|32;json-number|8|9|0|32
+2130750037	16	 	ba	 ba	0	success	1	1	1	sample|0|1|0|20
+2130750037	12	<>	<>	<>!	1	success	2	0	0	-
+2130750037	11	<>	ab	ab	0	fail	2	0	0	-
+2130750037	0	abc	<>	abcz	0	success	3	0	0	-
+2130750037	2	ba	ba	ba	0	success	2	0	0	-
+2130750037	12	z	x	z	0	success	1	0	0	-
+2130750037	13	 	abc	x	0	fail	0	0	0	-
 2130750037	2	ba	 	ba1	0	success	2	0	0	-
-2130750037	18	xy	xy	"a\u12"	0	fail	0	0	0	-
-2130750037	16	1	z	1	1	success	1	1	1	sample|0|1|0|31
-2130750037	15	ba	z		1	need-more	0	0	0	-
-2130750037	15	z	x	1	0	success	1	0	0	-
-2130750037	14	12	 	ba	0	success	0	0	0	-
-2130750037	8	xy	1	xy!	1	success	0	0	0	-
-2130750037	6	b	1	ba	0	success	1	0	0	-
-2130750037	13	ab	z	ab<>	0	fail	2	0	0	-
-2130750037	10	ba	x	xba	1	success	1	0	0	-
-2130750037	1	ab	 	ab 	0	success	3	0	0	-
-2130750037	14	xy	12	 	0	success	1	0	0	-
-2130750037	2	1	z	1!	1	success	1	0	0	-
-2130750037	15	a	12	x!	1	success	1	0	0	-
+2130750037	18	xy	xy	'a\nb'	0	success	6	1	2	quoted-string|0|6|0|27615c6e6227;single-quoted-string|0|6|0|27615c6e6227
+2130750037	6	z	a	1!	1	success	1	0	0	-
+2130750037	7	z	x	z	0	success	1	0	0	-
+2130750037	8	12	1	1212	0	success	0	0	0	-
+2130750037	16	z	ba	xy	0	fail	0	0	0	-
+2130750037	6	1	1	za	0	success	1	0	0	-
+2130750037	10	ba	<>	z	0	success	1	0	0	-
+2130750037	9	<>	1	x	0	success	0	0	0	-
+2130750037	16	z	<>	z!	1	success	1	1	1	sample|0|1|0|7a
+2130750037	12	1	abc	1	0	success	1	0	0	-
+2130750037	11	z	ab	z	0	fail	0	0	0	-
+2130750037	7	ba	a	ba	0	success	2	0	0	-
 2130750037	2	a	abc	ab	0	success	1	0	0	-
 2130750037	16	 	z	 	0	success	1	1	1	sample|0|1|0|20
 2130750037	19	a	<>	"x"x	0	success	3	1	2	json-value|0|3|0|227822;json-string|0|3|0|227822
 2130750037	12	z	xy	z	0	success	1	0	0	-
 2130750037	16	abc	x	abc 	0	success	3	1	1	sample|0|3|0|616263
-2130750037	18	ab	b	"ab"	0	success	4	1	2	quoted-string|0|4|0|22616222;double-quoted-string|0|4|0|22616222
-2130750037	15	ba	1	x!	1	success	1	0	0	-
-2130750037	2	x	a	x!	1	success	1	0	0	-
-2130750037	7	ba	1	ba	0	success	2	0	0	-
-2130750037	15	1	 	<>	0	success	1	0	0	-
-2130750037	17	a	b	1	0	fail	0	0	0	-
-2130750037	0	a	b	a	0	success	1	0	0	-
-2130750037	18	b	1	"b"!	1	success	3	1	2	quoted-string|0|3|0|226222;double-quoted-string|0|3|0|226222
-2130750037	3	abc	12	ba	0	success	0	0	0	-
-2130750037	10	xy	xy	xy	0	success	0	0	0	-
-2130750037	18	abc	a	"a\u12"!	1	fail	0	0	0	-
-2130750037	12	ab	z	abb	0	success	2	0	0	-
-2130750037	0	 	 	 12	0	success	1	0	0	-
-2130750037	18	abc	b	"a\nb"	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-2130750037	4	<>	b	<>b	0	success	2	0	0	-
+2130750037	18	ab	b	'a\/b'	0	success	6	1	2	quoted-string|0|6|0|27615c2f6227;single-quoted-string|0|6|0|27615c2f6227
+2130750037	15	1	 	x!	1	success	1	0	0	-
+2130750037	4	a	 	!	1	success	0	0	0	-
+2130750037	18	xy	ba	'xy'	0	success	4	1	2	quoted-string|0|4|0|27787927;single-quoted-string|0|4|0|27787927
+2130750037	13	<>	xy	<>	0	success	2	0	0	-
+2130750037	1	z	1	z1	0	success	2	0	0	-
+2130750037	16	b	xy	b	0	success	1	1	1	sample|0|1|0|62
+2130750037	2	ba	a	abc	0	success	1	0	0	-
+2130750037	15	a	x		1	need-more	0	0	0	-
+2130750037	13	xy	ab	xy	1	success	2	0	0	-
+2130750037	2	a	x	a	0	success	1	0	0	-
+2130750037	2	z	x	x	0	success	1	0	0	-
+2130750037	0	 	b	 	0	success	1	0	0	-
+2130750037	18	abc	b	'a\nb'	0	success	6	1	2	quoted-string|0|6|0|27615c6e6227;single-quoted-string|0|6|0|27615c6e6227
+2130750037	13	b	b	bb	0	fail	1	0	0	-
 2130750037	4	12	b		0	success	0	0	0	-
 2130750037	9	x	 	 !	1	success	0	0	0	-
 2130750037	16	ab	12	ab!	1	success	2	1	1	sample|0|2|0|6162
@@ -2800,8 +2796,8 @@
 2130750037	0	xy	1	xy	0	success	2	0	0	-
 2130750037	10	a	abc	abc	1	success	0	0	0	-
 2130750037	7	1	z	x	0	fail	0	0	0	-
-2130750037	18	a	z	"a\/b"!	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-2130750037	9	12	b	ba	0	success	0	0	0	-
+2130750037	18	a	z	"a\u1234b"!	1	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
+2130750037	11	b	abc	abcb!	1	success	4	0	0	-
 2130750037	1	ab	abc	z	0	fail	0	0	0	-
 2130750037	13	a	abc		1	need-more	0	0	0	-
 2130750037	15	b	 	xba	0	success	1	0	0	-
@@ -2829,8 +2825,8 @@
 2130750037	13	z	 	abc	0	fail	0	0	0	-
 2130750037	3	ab	b	!	1	success	0	0	0	-
 2130750037	17	a	abc	a!	1	success	1	0	0	-
-2130750037	18	z	b	"z"a	0	success	3	1	2	quoted-string|0|3|0|227a22;double-quoted-string|0|3|0|227a22
-2130750037	17	<>	x	ab	0	fail	0	0	0	-
+2130750037	18	z	b	'a\nb'xy	0	success	6	1	2	quoted-string|0|6|0|27615c6e6227;single-quoted-string|0|6|0|27615c6e6227
+2130750037	17	x	x	x!	1	success	1	0	0	-
 2130750037	2	abc	1	abc!	1	success	3	0	0	-
 2130750037	4	ba	abc	a	0	success	0	0	0	-
 2130750037	2	 	z	 a	0	success	1	0	0	-
@@ -2841,8 +2837,8 @@
 2130750037	12	1	1	1	0	success	1	0	0	-
 2130750037	17	xy	x	ba	0	fail	0	0	0	-
 2130750037	16	ab	<>	ab!	1	success	2	1	1	sample|0|2|0|6162
-2130750037	18	ab	x	12	0	fail	0	0	0	-
-2130750037	6	<>	b	212	0	success	1	0	0	-
+2130750037	18	ab	x	ab	0	fail	0	0	0	-
+2130750037	13	b	12	b	1	success	1	0	0	-
 2130750037	16	x	b	x1	0	success	1	1	1	sample|0|1|0|78
 2130750037	4	b	ba	b	0	success	1	0	0	-
 2130750037	10	12	<>	<	1	need-more	1	0	0	-
@@ -2880,32 +2876,32 @@
 2130750037	17	1	 	1	0	success	1	0	0	-
 2130750037	2	b	b	bz	0	success	1	0	0	-
 2130750037	4	 	12		0	success	0	0	0	-
-2130750037	18	1	ab	"a	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
-2130750037	7	ba	xy	bab	0	success	2	0	0	-
+2130750037	18	1	ab	'a\'	1	need-more	4	1	2	quoted-string|0|4|1|27615c27;single-quoted-string|0|4|1|27615c27
+2130750037	7	xy	z	xy!	1	success	2	0	0	-
 2130750037	1	 	 	1	0	fail	0	0	0	-
 2130750037	16	<>	x	xy	0	fail	0	0	0	-
 2130750037	11	a	xy	xya	0	success	3	0	0	-
 2130750037	10	ab	12	12abz	0	success	2	0	0	-
-2130750037	18	xy	b	"a\u1234b"xy	0	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
-2130750037	7	12	x	12	1	success	2	0	0	-
-2130750037	14	abc	<>	 	0	success	1	0	0	-
-2130750037	15	ab	a	x!	1	success	1	0	0	-
-2130750037	14	 	ab	 	1	success	1	0	0	-
-2130750037	5	12	 	abc	0	success	2	0	0	-
-2130750037	15	1	ba	x	0	success	1	0	0	-
-2130750037	6	abc	a		1	need-more	0	0	0	-
-2130750037	6	z	a	z	0	success	1	0	0	-
-2130750037	9	1	<>	<>12	0	success	0	0	0	-
-2130750037	17	12	abc	12	0	success	2	0	0	-
-2130750037	14	z	xy	 abc	0	success	1	0	0	-
-2130750037	14	a	b	 !	1	success	1	0	0	-
-2130750037	17	x	<>	xabc	0	success	1	0	0	-
-2130750037	12	b	12	b	1	success	1	0	0	-
-2130750037	17	x	ba	x12	0	success	1	0	0	-
-2130750037	18	12	xy	xy	0	fail	0	0	0	-
-2130750037	4	ab	 	abab!	1	success	4	0	0	-
-2130750037	7	 	a	a!	1	success	1	0	0	-
-2130750037	7	abc	<>	abcabc	0	success	3	0	0	-
+2130750037	18	xy	b	"a\u1234b"z	0	success	10	1	2	quoted-string|0|10|0|22615c75313233346222;double-quoted-string|0|10|0|22615c75313233346222
+2130750037	3	x	ab	abc	0	success	0	0	0	-
+2130750037	18	<>	ab	'<>'	0	success	4	1	2	quoted-string|0|4|0|273c3e27;single-quoted-string|0|4|0|273c3e27
+2130750037	12	abc	 	abc!	1	success	3	0	0	-
+2130750037	11	z	<>	 	0	fail	0	0	0	-
+2130750037	8	 	abc	 	0	success	0	0	0	-
+2130750037	14	ba	 		1	success	0	0	0	-
+2130750037	4	z	12	z	1	success	1	0	0	-
+2130750037	8	a	<>	xy	0	fail	0	0	0	-
+2130750037	18	<>	abc	"a\qb"!	1	fail	0	0	0	-
+2130750037	18	12	1	"a\/b"!	1	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
+2130750037	10	abc	a	aabc	0	success	1	0	0	-
+2130750037	12	<>	x	<>	1	success	2	0	0	-
+2130750037	10	a	b	ba!	1	success	1	0	0	-
+2130750037	1	ba	b	babba	0	success	3	0	0	-
+2130750037	9	12	1	1!	1	success	0	0	0	-
+2130750037	13	ba	b		1	need-more	0	0	0	-
+2130750037	2	 	b	ba	0	success	1	0	0	-
+2130750037	8	a	12	ba	0	fail	0	0	0	-
+2130750037	10	<>	xy	abc	0	success	3	0	0	-
 2130750037	16	12	 	12!	1	success	2	1	1	sample|0|2|0|3132
 2130750037	8	xy	abc	b	0	fail	0	0	0	-
 2130750037	5	xy	z	xy	0	success	2	0	0	-
@@ -2920,35 +2916,36 @@
 2130750037	16	abc	x	abc!	1	success	3	1	1	sample|0|3|0|616263
 2130750037	1	b	abc	babc 	0	success	4	0	0	-
 2130750037	16	ba	z	ba!	1	success	2	1	1	sample|0|2|0|6261
-2130750037	18	b	12	"a\nb"xy	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-2130750037	9	1	a	a	0	success	0	0	0	-
-2130750037	15	a	b	x!	1	success	1	0	0	-
-2130750037	4	 	z	12	0	success	0	0	0	-
-2130750037	9	b	xy	xy!	1	success	0	0	0	-
-2130750037	14	z	<>	  	0	success	2	0	0	-
-2130750037	8	abc	x	abc!	1	success	0	0	0	-
-2130750037	4	ba	12	1	0	success	0	0	0	-
-2130750037	0	z	abc	z 	0	success	1	0	0	-
-2130750037	4	xy	12		0	success	0	0	0	-
-2130750037	10	xy	1		1	need-more	0	0	0	-
-2130750037	0	a	abc	a!	1	success	1	0	0	-
-2130750037	3	<>	ab	<>a	0	success	2	0	0	-
-2130750037	19	<>	xy	z	0	fail	0	0	0	-
-2130750037	17	1	abc	z	0	fail	0	0	0	-
-2130750037	6	x	1	1	0	success	1	0	0	-
-2130750037	3	xy	ab	1	0	success	0	0	0	-
-2130750037	7	ab	z	a	1	need-more	1	0	0	-
-2130750037	3	12	abc	12z	0	success	2	0	0	-
-2130750037	9	12	x	x!	1	success	0	0	0	-
-2130750037	2	<>	12		1	need-more	0	0	0	-
+2130750037	18	b	12	'a\u1234b'<>	0	success	10	1	2	quoted-string|0|10|0|27615c75313233346227;single-quoted-string|0|10|0|27615c75313233346227
+2130750037	14	a	b	 	0	success	1	0	0	-
+2130750037	8	b	12	b 	0	success	0	0	0	-
+2130750037	15	b	 	x	1	success	1	0	0	-
+2130750037	9	xy	ab	abz	0	success	0	0	0	-
+2130750037	13	12	 	abc	0	fail	0	0	0	-
+2130750037	12	12	 	1212	0	success	2	0	0	-
+2130750037	8	b	1	b	0	success	0	0	0	-
+2130750037	19	abc	12	"x"xy	0	success	3	1	2	json-value|0|3|0|227822;json-string|0|3|0|227822
+2130750037	3	<>	ba	<>	0	success	2	0	0	-
+2130750037	2	ab	a	ab	0	success	2	0	0	-
+2130750037	4	abc	z	ab	0	success	0	0	0	-
+2130750037	14	xy	a	 <>	0	success	1	0	0	-
+2130750037	5	xy	12	x!	1	success	1	0	0	-
+2130750037	14	abc	abc	ab	0	success	0	0	0	-
+2130750037	4	1	abc		0	success	0	0	0	-
+2130750037	9	ab	1	1!	1	success	0	0	0	-
+2130750037	10	z	ab	abz	0	success	2	0	0	-
+2130750037	1	b	b	12	0	fail	0	0	0	-
+2130750037	2	a	b	a	1	success	1	0	0	-
+2130750037	11	x	 	 x!	1	success	2	0	0	-
+2130750037	17	12	<>	12	0	success	2	0	0	-
 2130750037	9	 	1	<>	0	success	0	0	0	-
 2130750037	10	ba	b	bba	0	success	1	0	0	-
 2130750037	0	abc	ab	abca	0	success	3	0	0	-
 2130750037	6	ab	xy	z	1	success	1	0	0	-
 2130750037	4	xy	ab	x	1	need-more	1	0	0	-
 2130750037	6	x	b	 !	1	success	1	0	0	-
-2130750037	18	xy	<>	"a\u1234	1	need-more	8	1	2	quoted-string|0|8|1|22615c7531323334;double-quoted-string|0|8|1|22615c7531323334
-2130750037	16	b	 	b	1	success	1	1	1	sample|0|1|0|62
+2130750037	18	xy	<>	"a\	1	need-more	2	1	2	quoted-string|0|2|1|2261;double-quoted-string|0|2|1|2261
+2130750037	13	 	1	 !	1	fail	1	0	0	-
 2130750037	4	ba	z	!	1	success	0	0	0	-
 2130750037	13	<>	a	12	0	fail	0	0	0	-
 2130750037	13	12	xy	12	0	success	2	0	0	-
@@ -2958,14 +2955,14 @@
 2130750037	12	<>	ab	<><>	0	success	2	0	0	-
 2130750037	12	x	x	x	0	success	1	0	0	-
 2130750037	1	b	 	b ba	0	success	2	0	0	-
-2130750037	18	xy	xy	"a\"b"	0	success	6	1	2	quoted-string|0|6|0|22615c226222;double-quoted-string|0|6|0|22615c226222
-2130750037	4	<>	12	 	0	success	0	0	0	-
+2130750037	18	xy	xy	"a\nb"	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
+2130750037	17	12	xy	12	1	success	2	0	0	-
 2130750037	1	1	ab	<>	0	fail	0	0	0	-
 2130750037	13	a	 	a	1	success	1	0	0	-
-2130750037	18	b	b	12	0	fail	0	0	0	-
-2130750037	10	ba	b	12	0	success	2	0	0	-
-2130750037	14	z	x		1	success	0	0	0	-
-2130750037	1	abc	xy	abcxyb	0	success	5	0	0	-
+2130750037	18	b	b	1	0	fail	0	0	0	-
+2130750037	15	b	ab	xabc	0	success	1	0	0	-
+2130750037	11	x	a	axb	0	success	2	0	0	-
+2130750037	2	xy	abc	xy	0	success	2	0	0	-
 2130750037	15	<>	ab	x	1	success	1	0	0	-
 2130750037	19	ab	 		1	need-more	0	1	2	json-value|0|0|1|;json-object|0|0|1|
 2130750037	2	b	12		1	need-more	0	0	0	-
@@ -2975,15 +2972,15 @@
 2130750037	12	 	12	 z	0	success	1	0	0	-
 2130750037	14	z	<>	 !	1	success	1	0	0	-
 2130750037	14	12	b	 	0	success	1	0	0	-
-2130750037	18	ba	abc	b	0	fail	0	0	0	-
-2130750037	18	x	a	"a\nb"ba	0	success	6	1	2	quoted-string|0|6|0|22615c6e6222;double-quoted-string|0|6|0|22615c6e6222
-2130750037	18	b	<>	"a\/b"	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-2130750037	11	 	12	12 	0	success	3	0	0	-
-2130750037	18	1	abc	"a\/b"z	0	success	6	1	2	quoted-string|0|6|0|22615c2f6222;double-quoted-string|0|6|0|22615c2f6222
-2130750037	14	x	<>	x	0	success	0	0	0	-
-2130750037	12	xy	abc	xy	0	success	2	0	0	-
-2130750037	18	z	x	"a\\	1	need-more	4	1	2	quoted-string|0|4|1|22615c5c;double-quoted-string|0|4|1|22615c5c
-2130750037	16	b	<>	b	1	success	1	1	1	sample|0|1|0|62
+2130750037	18	ba	abc	1	0	fail	0	0	0	-
+2130750037	8	a	1	aba	0	success	0	0	0	-
+2130750037	18	b	<>	"a\qb"	0	fail	0	0	0	-
+2130750037	16	12	b	1	0	fail	0	0	0	-
+2130750037	6	abc	ba	zx	0	success	1	0	0	-
+2130750037	17	1	x	1!	1	success	1	0	0	-
+2130750037	13	abc	b	z	0	fail	0	0	0	-
+2130750037	16	ab	abc	a	0	fail	0	0	0	-
+2130750037	1	<>	ab	<>ab	0	success	4	0	0	-
 2130750037	4	x	x	x!	1	success	1	0	0	-
 2130750037	7	a	b	xy	0	fail	0	0	0	-
 2130750037	16	z	xy	ab	0	fail	0	0	0	-
@@ -2999,3 +2996,6 @@
 2130750037	1	1	12	112!	1	success	3	0	0	-
 2130750037	17	abc	z	abc	0	success	3	0	0	-
 2130750037	4	b	12	bb	0	success	2	0	0	-
+2130750037	10	ba	abc	12	0	success	2	0	0	-
+2130750037	0	xy	<>	xy	0	success	2	0	0	-
+2130750037	14	b	<>	 <>	0	success	1	0	0	-
