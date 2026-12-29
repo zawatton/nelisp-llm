@@ -471,11 +471,49 @@ When NORMALIZE is non-nil, select by mean log likelihood per token."
 
 (defun nl-llm-cli-winogrande-score-task (backend task)
   "Score one parsed WinoGrande TASK with BACKEND."
-  (nl-llm-cli-winogrande
-   backend (plist-get task :prefix)
-   (mapcar (lambda (choice) (concat choice (plist-get task :suffix)))
-           (plist-get task :choices))
-   (plist-get task :answer)))
+  (let* ((prefix (plist-get task :prefix))
+         (suffix (plist-get task :suffix))
+         (choices (plist-get task :choices))
+         (sequences
+          (mapcar (lambda (choice)
+                    (nl-llm-cli--call backend :tokenize
+                                      (concat prefix choice suffix)))
+                  choices))
+         (first-ids (car sequences))
+         (second-ids (cadr sequences))
+         (common 0) scores)
+    (while (and (< common (length first-ids))
+                (< common (length second-ids))
+                (= (nth common first-ids) (nth common second-ids)))
+      (setq common (1+ common)))
+    (dolist (choice (list (car choices) (cadr choices)))
+      (let* ((ids (pop sequences))
+             (base (length (nl-llm-cli--call backend :tokenize
+                                             (concat prefix choice))))
+             (skip-choice (and (> (- (length first-ids) common) 3)
+                               (> (- (length second-ids) common) 3)))
+             (start (if skip-choice base common))
+             (last (if (> (- (length ids) start) 1) 1 0))
+             (rows (nl-llm-cli--call backend :logits (vconcat ids)))
+             (rows (if (vectorp rows) rows (vconcat rows)))
+             (end (- (length ids) last))
+             (score 0.0)
+             (count (max 0 (- end start))))
+        (dotimes (offset count)
+          (let* ((target (+ start offset))
+                 (position (1- target)))
+            (setq score (+ score (nl-llm-cli-log-softmax
+                                  (aref rows position) (nth target ids))))))
+        (push (list :log-likelihood score :tokens count
+                    :selection-score (if (> count 0) (/ score count) 0.0))
+              scores)))
+    (setq scores (nreverse scores))
+    (let* ((first-score (plist-get (car scores) :selection-score))
+           (second-score (plist-get (cadr scores) :selection-score))
+           (selected (if (> first-score second-score) 0 1))
+           (answer (plist-get task :answer)))
+      (list :task 'winogrande :selected selected :correct (equal selected answer)
+            :scores scores :common-prefix common))))
 
 (defun nl-llm-cli-read-hellaswag (text)
   "Read reference six-line HellaSwag records from TEXT."

@@ -153,7 +153,11 @@ the reference final estimate line and both chunk output types.
 `test/generate-perplexity-chunk-report.py` extract those formulas from
 `tools/perplexity/perplexity.cpp` and write their fixtures.
 Compact reference-layout readers now parse HellaSwag six-line records and
-WinoGrande CSV rows.
+WinoGrande CSV rows. WinoGrande task scoring tokenizes each complete
+`prefix + choice + suffix` sequence, computes the shared token prefix, and
+follows b13726's three trailing-context rule for deciding whether to score the
+choice span or the whole divergent sequence. It omits the final token when the
+reference does and normalizes by the scored token count.
 The WinoGrande CSV scanner follows the `parse_csv_row` state machine from
 `common/arg.cpp` (including quotes in unquoted fields and unterminated quotes).
 `test/random-csv-reference.py` extracts that source function into a small C++
@@ -164,8 +168,7 @@ serialize generic result plists as md, csv, json, jsonl, or sql. These paths hav
 deterministic numeric tests; they do not yet match all reference output lines.
 
 Item 4 remains partial. Failing cases are full reference dataset coverage and
-task sampling, WinoGrande context-prefix token handling in scoring,
-quantized base-log-prob KL path and summary statistics, llama-perplexity's
+task sampling, quantized base-log-prob KL path and summary statistics, llama-perplexity's
 strided chunk iteration and model-backed integration, llama-bench's full
 parameter matrix and exact formatter schemas, and
 batched-bench's concurrent sequence execution. Current benchmark generation

@@ -343,6 +343,37 @@
                                 (= (length (plist-get hella-score :scores)) 4)
                                 (= (length (plist-get wino-score :scores)) 2))))
 
+(let* ((seen nil)
+       (backend (list :tokenize (lambda (text)
+                                  (push text seen)
+                                  (string-to-list text))
+                      :logits (lambda (ids)
+                                (vconcat (mapcar (lambda (_id)
+                                                   (make-vector 128 0.0))
+                                                 ids)))))
+      score)
+  (setq score
+        (nl-llm-cli-winogrande-score-task
+         backend '(:prefix "A " :suffix " end" :choices ("x" "yz") :answer 0)))
+  (nl-llm-cli-front--check
+   "WinoGrande tokenizes full choice and trailing context"
+   (and (equal (nreverse seen) '("A x end" "A yz end" "A x" "A yz"))
+        (equal (mapcar (lambda (entry) (plist-get entry :tokens))
+                       (plist-get score :scores))
+               '(3 3)))))
+
+(let* ((backend (list :tokenize #'string-to-list
+                     :logits (lambda (ids)
+                               (vconcat (mapcar (lambda (_id)
+                                                  (make-vector 128 0.0))
+                                                ids)))))
+       (score (nl-llm-cli-winogrande-score-task
+               backend '(:prefix "A " :suffix "!" :choices ("x" "yz") :answer 1))))
+  (nl-llm-cli-front--check "WinoGrande short context scores choice tokens"
+                           (equal (mapcar (lambda (entry) (plist-get entry :tokens))
+                                          (plist-get score :scores))
+                                  '(1 2))))
+
 (nl-llm-cli-front--check "reference CSV quote state machine"
                           (and
                            (equal (nl-llm-cli--csv-fields
@@ -675,4 +706,4 @@
     (delete-directory directory t)))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=53 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=55 failures=%d\n" nl-llm-cli-front--failures))
