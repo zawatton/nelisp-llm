@@ -851,6 +851,12 @@ The result is a cons of offset in the joined text and stop string."
       (if (<= -2147483648 converted 2147483647) converted -2147483648)))
    (t (signal 'wrong-type-argument (list 'numberp value)))))
 
+(defun nl-llm-server--json-int32-or-default (value default)
+  "Convert JSON number VALUE to int32, or return DEFAULT for other types."
+  (if (or (numberp value) (memq value '(t :json-false)))
+      (nl-llm-server--json-int32 value)
+    default))
+
 (defun nl-llm-server--choice-count (body)
   "Return the validated OpenAI choice count from BODY."
   (let ((value (plist-get body :n)))
@@ -945,8 +951,21 @@ The result is a cons of offset in the joined text and stop string."
   "Return normalized generation parameters for BODY and completion PATH."
   (let ((params (nl-llm-server--n-predict-parameters body)))
     (if (equal path "/v1/chat/completions")
-        params
+        (plist-put params :n_probs (nl-llm-server--chat-n-probs body))
       (nl-llm-server--n-probs-parameters params))))
+
+(defun nl-llm-server--chat-n-probs (body)
+  "Return b13726's chat n_probs conversion for BODY."
+  (let ((logprobs (plist-get body :logprobs))
+        (direct (nl-llm-server--n-probs-field body)))
+    (cond
+     ((eq logprobs t)
+      (nl-llm-server--json-int32-or-default
+       (plist-get body :top_logprobs) 20))
+     ((and direct (eq (car direct) :n_probs))
+      (nl-llm-server--json-int32 (cdr direct)))
+     ((numberp logprobs) (nl-llm-server--json-int32 logprobs))
+     (t 0))))
 
 (defun nl-llm-server--rerank-documents (body)
   "Return the selected documents value from rerank BODY.
@@ -1471,12 +1490,11 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                          (nl-llm-server--choice-count body)))
          (want-probabilities
           (if (equal path "/v1/chat/completions")
-              (nl-llm-server--json-true-p (plist-get body :logprobs))
+              (> (or (plist-get params :n_probs) 0) 0)
             (> (or (plist-get params :n_probs) 0) 0)))
          (top-count
           (if (equal path "/v1/chat/completions")
-              (let ((value (plist-get body :top_logprobs)))
-                (if (numberp value) (truncate value) 20))
+              (plist-get params :n_probs)
             (plist-get params :n_probs))))
     (let (choices result total-tokens (choice-index 0))
       (dolist (prompt-ids prompt-id-lists)
@@ -2084,12 +2102,12 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                           (plist-get body :messages)))
          (ids (funcall (plist-get nl-llm-server-backend :tokenize) prompt))
          (info (funcall (plist-get nl-llm-server-backend :model-info)))
-         (params (nl-llm-server--n-predict-parameters body))
+         (params (nl-llm-server--completion-parameters
+                  body "/v1/chat/completions"))
          (id "chatcmpl-test") (created (floor (float-time)))
          (count (nl-llm-server--choice-count body))
-         (want-logprobs (nl-llm-server--json-true-p (plist-get body :logprobs)))
-         (top-count (let ((value (plist-get body :top_logprobs)))
-                      (if (numberp value) (truncate value) value)))
+         (want-logprobs (> (or (plist-get params :n_probs) 0) 0))
+         (top-count (plist-get params :n_probs))
          (choices nil) frames)
     (dotimes (index count)
       (let ((pieces nil) (logprobs nil) (n 0) result)
@@ -2342,20 +2360,21 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
      ((and (equal method "POST") (equal path "/v1/chat/completions")
            (plist-member body :top_logprobs)
            (not (eq (plist-get body :top_logprobs) :json-null))
-           (not (nl-llm-server--json-true-p (plist-get body :logprobs))))
+           (not (eq (plist-get body :logprobs) t)))
       (list 400 (list :error
                       (list :code 400
                             :message "top_logprobs requires logprobs to be set to true"
                             :type "invalid_request_error")) nil))
      ((and (equal method "POST") (equal path "/v1/chat/completions")
-           (nl-llm-server--json-true-p (plist-get body :logprobs))
-           (nl-llm-server--json-true-p (plist-get body :stream))
+           (eq (plist-get body :logprobs) t)
+           (eq (plist-get body :stream) t)
            (plist-get body :tools))
       (list 400 (list :error
                       (list :code 400
                             :message "logprobs is not supported with tools + stream"
                             :type "invalid_request_error")) nil))
-     ((and (equal method "POST") (equal path "/v1/completions")
+     ((and (equal method "POST")
+           (member path '("/v1/completions" "/v1/chat/completions"))
            (plist-member body :logprobs)
            (not (numberp (plist-get body :logprobs)))
            (not (memq (plist-get body :logprobs) '(t :json-false :json-null))))

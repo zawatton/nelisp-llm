@@ -64,6 +64,10 @@ errors.
 The completion `n_probs` field follows its alias order `n_probs` > `logprobs`,
 including null fallthrough and `int32_t` conversion; the 16-case
 `server-n-probs-schema.json` fixture compares settings and type errors.
+Chat `top_logprobs` follows b13726 `json_value` fallback (20 for null or
+unconvertible shapes), and only literal `logprobs: true` selects that field.
+`server-chat-logprobs.json` compares 23 captured cases, including numeric
+`logprobs`, top-count truncation, wrong-type fallbacks, and tools with streams.
 Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.

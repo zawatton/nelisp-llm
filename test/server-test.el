@@ -1594,6 +1594,47 @@
                           (nth (plist-get case :expected_id)
                                (plist-get fixture :expected))))))))))
 
+(ert-deftest nl-llm-server-reference-chat-logprobs-fixture ()
+  "Compare chat logprobs JSON conversion with b13726 captures."
+  (let* ((fixture-path (expand-file-name "fixtures/server-chat-logprobs.json"
+                                         nl-llm-server-test--directory))
+         (fixture (nl-llm-server--parse-json
+                   (with-temp-buffer
+                     (insert-file-contents fixture-path)
+                     (buffer-string))))
+         (backend (plist-put (nl-llm-server-test-backend) :generate
+                             (lambda (_ids _params callback)
+                               (funcall callback
+                                        120 "x"
+                                        (list :prob 0.5
+                                              :top
+                                              (vconcat
+                                               (cl-loop for id below 8
+                                                        collect
+                                                        (list :id id
+                                                              :piece (number-to-string id)
+                                                              :prob 0.1)))))
+                               (list :stop-reason "limit" :predicted-ms 0.0))))
+         (nl-llm-server-backend backend))
+    (dolist (case (plist-get fixture :cases))
+      (let ((route (nl-llm-server--route
+                    "POST" "/v1/chat/completions"
+                    (plist-get case :request) nil)))
+        (should (= (car route) (plist-get case :status)))
+        (if (= (car route) 200)
+            (let* ((choices (plist-get (cadr route) :choices))
+                   (logs (and (> (length choices) 0)
+                              (plist-get (aref choices 0) :logprobs)))
+                   (content (if logs (plist-get logs :content) []))
+                   (counts (cl-loop for item across content
+                                    collect (length
+                                             (plist-get item :top_logprobs)))))
+              (should (equal counts (plist-get case :top_counts))))
+          (should (equal (nl-llm-server-test--reference-json (cadr route))
+                         (nl-llm-server-test--reference-json
+                          (nth (plist-get case :expected_id)
+                               (plist-get fixture :expected))))))))))
+
 (ert-deftest nl-llm-server-rerank-formats-and-sorts-reference-ranks ()
   (let* ((backend (plist-put (nl-llm-server-test-backend) :rerank
                              (lambda (_body)
