@@ -487,6 +487,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | --- | --- |
 | b13726 type names, all 144 target-exclude ordinals, list order/dedup/error cases, first regex override, and 40 ftype names/IDs, Emacs | pass |
 | b13726 type names, all 144 target-exclude ordinals, list order/dedup/error cases, first regex override, and 40 ftype names/IDs, NeLisp | pass |
+| b13726 `test-quantize-target` baseline | pass, 32 test groups / 228 assertions |
 | Tensor assignment and file parsing against reference executable | not yet compared |
 | Quantization mix and tensor selection | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
