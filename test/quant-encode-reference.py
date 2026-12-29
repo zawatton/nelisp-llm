@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="nl-q8-encode-") as temp:
              f"(expected (base64-decode-string \"{base64.b64encode(expected).decode()}\")))"]
     forms += ["(let ((actual (nl-llm-ggml-encode 'q8_0 values)) (i 0))",
               "(while (and (< i (length expected)) (= (aref actual i) (aref expected i))) (setq i (1+ i)))",
-              f"(unless (= i (length expected)) (princ (format \"seed={SEED} q8_0 encoded byte=%d got=%d want=%d\\n\" i (aref actual i) (aref expected i))) (kill-emacs 1)))",
+              f"(unless (= i (length expected)) (princ (format \"seed={SEED} q8_0 encoded byte=%d got=%d want=%d input=%S scale=%S ref-scale=%S\\n\" i (aref actual i) (aref expected i) (aref values (+ (* (/ i 34) 32) (max 0 (- i (* (/ i 34) 34) 2)))) (nl-llm-ggml--ieee-to-float (+ (aref actual (* (/ i 34) 34)) (* 256 (aref actual (1+ (* (/ i 34) 34))))) 5 10 15) (nl-llm-ggml--ieee-to-float (+ (aref expected (* (/ i 34) 34)) (* 256 (aref expected (1+ (* (/ i 34) 34))))) 5 10 15))) (kill-emacs 1)))",
               f"(princ \"Q8_0 ENCODE PASS seed={SEED} values=4096\\n\"))"]
     script = Path(temp) / "encode.el"
     script.write_text("\n".join(forms) + "\n")

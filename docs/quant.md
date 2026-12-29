@@ -19,6 +19,7 @@ that adapter.
 - TQ1_0, TQ2_0, and PTQ1_0 ternary block decoding.
 - IQ4_NL lookup-table decoding.
 - IQ4_XS super-block decoding.
+- Q8_0 encoding without an importance matrix.
 - Q2_K super-block decoding.
 - Q3_K super-block decoding.
 - Q6_K super-block decoding.
@@ -33,9 +34,6 @@ that adapter.
 
 ## Open items
 
-- Q8_0 encoding is implemented, but `test/quant-encode-reference.py` still
-  finds a one-unit difference at seed `657520`, encoded byte `59` (`216`
-  versus reference `215`). The comparison remains exact.
 - Decoding remains unimplemented for IQ2_XXS,
   IQ2_XS, IQ3_XXS, IQ1_S, IQ3_S, IQ2_S, IQ1_M, F64, and
   the integer storage types.

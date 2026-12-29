@@ -482,14 +482,13 @@ Decodes implemented scalar and block GGML types to a float vector."
           (while (< j 32)
             (setq amax (max amax (abs (aref floats (+ src j))))
                   j (1+ j)))
-          (let* ((scale (/ amax 127.0))
-                 (bits (nl-llm-ggml--float-to-f32-bits scale))
+          (let* ((bits (nl-llm-ggml--float-to-f32-bits (/ amax 127.0)))
+                 (scale (nl-llm-ggml--ieee-to-float bits 8 23 127))
                  (half (nl-llm-ggml--f32-bits-to-half bits))
-                 (decoded-scale (nl-llm-ggml--ieee-to-float half 5 10 15))
-                 (inverse (if (= decoded-scale 0.0) 0.0
+                 (inverse (if (= scale 0.0) 0.0
                             (nl-llm-ggml--ieee-to-float
                              (nl-llm-ggml--float-to-f32-bits
-                              (/ 1.0 decoded-scale)) 8 23 127))))
+                              (/ 1.0 scale)) 8 23 127))))
             (aset result dst (logand half 255))
             (aset result (1+ dst) (ash half -8))
             (setq j 0)
