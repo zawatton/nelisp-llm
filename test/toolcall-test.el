@@ -84,7 +84,13 @@
                (list (nl-llm-peg-literal "?") (nl-llm-peg-literal first)))
          t))
     (24 (let ((rule (nl-llm-peg-rule-ref "sample-rule")))
-          (nl-llm-peg-define-rule rule (nl-llm-peg-literal first))))))
+          (nl-llm-peg-define-rule rule (nl-llm-peg-literal first))))
+    (25 (let ((rule (nl-llm-peg-rule-ref "recursive-rule")))
+          (nl-llm-peg-define-rule
+           rule (nl-llm-peg-choice
+                 (nl-llm-peg-sequence (nl-llm-peg-literal first) rule)
+                 (nl-llm-peg-literal first)))
+          rule))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
