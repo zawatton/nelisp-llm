@@ -87,8 +87,9 @@ METADATA is a list of (KEY TYPE VALUE) records; array VALUE is
   "Return LENGTH zero bytes."
   (make-string length 0))
 
-(defun nl-llm-gguf-write--header-records (version alignment fields tensors)
-  "Build GGUF header VERSION with raw metadata FIELDS and TENSORS."
+(defun nl-llm-gguf-write--header-records (version alignment fields tensors &optional pad-header)
+  "Build GGUF header VERSION with raw metadata FIELDS and TENSORS.
+PAD-HEADER requests normal data alignment padding."
   (let ((header (encode-coding-string "GGUF" 'binary t))
         (offset 0))
     (setq header (concat header (nl-llm-gguf-write--uint version 4)
@@ -110,9 +111,10 @@ METADATA is a list of (KEY TYPE VALUE) records; array VALUE is
                              (nl-llm-gguf-write--uint offset 8)))
         (let ((bytes (plist-get tensor :bytes)))
           (setq offset (* alignment (/ (+ offset bytes alignment -1) alignment))))))
-    (setq header (concat header
-                         (nl-llm-gguf-write--padding
-                          (mod (- alignment (mod (length header) alignment)) alignment))))
+    (when pad-header
+      (setq header (concat header
+                           (nl-llm-gguf-write--padding
+                            (mod (- alignment (mod (length header) alignment)) alignment)))))
     header))
 
 (defun nl-llm-gguf-write--append (path bytes)
@@ -133,7 +135,7 @@ METADATA is a list of (KEY TYPE VALUE) records; array VALUE is
          destination (nl-llm-gguf--read source at (- next at)))
         (setq at next)))))
 
-(defun nl-llm-gguf-write-records (path version alignment fields tensors)
+(defun nl-llm-gguf-write-records (path version alignment fields tensors &optional pad-header)
   "Write a GGUF file at PATH from raw metadata FIELDS and TENSORS.
 Each tensor plist has :name, :type, :dims, :bytes, :file, and :source-at."
   (let* ((directory (or (file-name-directory path) default-directory))
@@ -150,7 +152,8 @@ Each tensor plist has :name, :type, :dims, :bytes, :file, and :source-at."
         (progn
           (nl-llm-gguf-write--append temporary
                                      (nl-llm-gguf-write--header-records
-                                      version alignment fields ordered))
+                                      version alignment fields ordered
+                                      (not (eq pad-header 'no-pad))))
           (dolist (tensor ordered)
             (let ((source (plist-get tensor :file))
                   (source-at (plist-get tensor :source-at))

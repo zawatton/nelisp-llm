@@ -530,3 +530,12 @@ checks; Emacs and NeLisp output files match b13726 byte for byte on four typed
 fields. Float and array edits are intentionally rejected pending float encoding
 and array mutation support. A changed file is rebuilt through the clone writer,
 so tensor payload bytes are copied in bounded chunks while metadata is updated.
+
+`nl-llm-gguf-cli-new-metadata` and `--new-metadata INPUT OUTPUT` now copy a GGUF
+file while replacing general name/description or tokenizer pre-tokenizer
+strings and removing selected keys. The implementation writes architecture
+first, suppresses `GGUF.*` virtual fields, preserves other raw metadata records,
+and copies tensors unchanged. A b13726 generated metadata-only model with one
+replacement and one removal matches byte for byte on both runtimes. Chat
+templates and special-token options from `gguf_new_metadata.py` are not covered
+yet.

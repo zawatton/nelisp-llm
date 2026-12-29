@@ -191,6 +191,34 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
                  (nl-llm-gguf-tensor-order gguf))))
     new-value))
 )
+(defun nl-llm-gguf-cli-new-metadata (input output replacements removals)
+  "Copy INPUT to OUTPUT with string REPLACEMENTS and removed REMOVALS.
+REPLACEMENTS is an alist of metadata key to string value."
+  (when (equal (expand-file-name input) (expand-file-name output))
+    (error "gguf-new-metadata: input and output must differ"))
+  (when (file-exists-p output) (error "gguf-new-metadata: output exists"))
+  (let* ((gguf (nl-llm-gguf-open input))
+         (architecture (nl-llm-gguf-get gguf "general.architecture"))
+         (remaining (copy-tree replacements))
+         (fields (list (nl-llm-gguf-write-field "general.architecture" 8 architecture))))
+    (dolist (key (nl-llm-gguf-keys gguf))
+      (unless (or (equal key "general.architecture")
+                  (string-prefix-p "GGUF." key)
+                  (member key removals))
+        (let ((replacement (assoc key remaining)))
+          (if replacement
+              (progn
+                (setq fields (append fields (list (nl-llm-gguf-write-field key 8 (cdr replacement)))))
+                (setq remaining (delq replacement remaining)))
+            (setq fields (append fields (list (gethash key (nl-llm-gguf-metadata-raw gguf)))))))))
+    (dolist (replacement remaining)
+      (setq fields (append fields (list (nl-llm-gguf-write-field (car replacement) 8 (cdr replacement))))))
+    (nl-llm-gguf-write-records
+     output (nl-llm-gguf-version gguf) (nl-llm-gguf-alignment gguf) fields
+     (mapcar (lambda (name) (nl-llm-gguf-write--tensor-record gguf name))
+             (nl-llm-gguf-tensor-order gguf))
+     (if (nl-llm-gguf-tensor-order gguf) t 'no-pad))))
+
 (defun nl-llm-gguf-cli--uuid-from-sha1 (hex)
   "Render UUID v5 from SHA1 hex digest HEX, per gguf_hash.py."
   (let ((bytes (make-vector 16 0)))
@@ -244,7 +272,8 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
         (operation nil) (max-tensors 128) (max-bytes nil)
         (max-tensors-set nil) (no-first nil) (dry-run nil)
         (delete-splits nil) (report nil) (no-layer nil) (set-metadata nil)
-        (force nil) (dry-set nil) (positional nil))
+        (force nil) (dry-set nil) (new-input nil) (new-output nil)
+        (new-replacements nil) (new-removals nil) (positional nil))
     (while (and args (string-prefix-p "--" (car args)))
       (let ((option (replace-regexp-in-string "_" "-" (pop args))))
         (cond
@@ -267,6 +296,19 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
          ((equal option "--hash") (setq report 'hash))
          ((equal option "--no-layer") (setq no-layer t))
          ((equal option "--set-metadata") (setq set-metadata t))
+         ((equal option "--new-metadata")
+          (unless (>= (length args) 2) (error "gguf-new-metadata: expected input and output"))
+          (setq new-input (pop args) new-output (pop args)))
+         ((member option '("--general-name" "--general-description" "--pre-tokenizer"))
+          (unless args (error "gguf-new-metadata: missing value for %s" option))
+          (let ((key (cond ((equal option "--general-name") "general.name")
+                           ((equal option "--general-description") "general.description")
+                           (t "tokenizer.ggml.pre"))))
+            (setq new-replacements (assq-delete-all key new-replacements))
+            (setq new-replacements (append new-replacements (list (cons key (pop args)))))))
+         ((equal option "--remove-metadata")
+          (unless args (error "gguf-new-metadata: missing key for --remove-metadata"))
+          (push (pop args) new-removals))
          ((equal option "--force") (setq force t))
          ((equal option "--dry-run") (setq dry-set t dry-run t))
          ((equal option "--no-tensor-first-split") (setq no-first t))
@@ -285,7 +327,11 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
           (setq max-bytes (nl-llm-gguf-cli--size (pop args))))
          (t (error "gguf-split: unknown argument %s" option)))))
     (setq positional args)
-    (if set-metadata
+    (if new-input
+        (progn
+          (when positional (error "gguf-new-metadata: unexpected positional arguments"))
+          (nl-llm-gguf-cli-new-metadata new-input new-output new-replacements (nreverse new-removals)))
+      (if set-metadata
         (progn
           (unless (= (length positional) 3) (error "gguf-set-metadata: expected FILE KEY VALUE"))
           (nl-llm-gguf-cli-set-metadata (nth 0 positional) (nth 1 positional)
@@ -306,7 +352,7 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
       (when (= max-tensors 0) (error "gguf-split: max tensor count must not be zero"))
       (nl-llm-gguf-cli-split (car positional) (cadr positional)
                              max-tensors max-bytes no-first dry-run)
-      nil))))))
+      nil)))))))
 
 (provide 'nl-llm-gguf-cli)
 
@@ -316,7 +362,8 @@ DRY-RUN avoids writing; FORCE bypasses the reference confirmation prompt."
                      "--split_max_tensors" "--split-max-size" "--split_max_size"
                      "--no-tensor-first-split" "--delete-splits"
                      "--data-offset" "--data-alignment" "--hash" "--no-layer"
-                     "--set-metadata" "--force"
+                     "--set-metadata" "--new-metadata" "--general-name"
+                     "--general-description" "--pre-tokenizer" "--remove-metadata" "--force"
                      "--dry-run" "--help" "--version")))
   (nl-llm-gguf-cli-main))
 

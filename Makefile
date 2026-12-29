@@ -714,4 +714,7 @@ test-gguf-hash: tools/gguf.elc test/fixtures/gguf-tensors.gguf
 test-gguf-set-metadata: tools/gguf.elc test/fixtures/gguf-metadata.gguf
 	python3 test/gguf-set-metadata-test.py
 
-.PHONY: test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-new-writer
+test-gguf-new-metadata: tools/gguf.elc lisp/nl-llm-gguf-write.elc
+	python3 test/gguf-new-metadata-test.py
+
+.PHONY: test-gguf-new-metadata test-gguf-set-metadata test-gguf-hash test-gguf-report test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-new-writer
