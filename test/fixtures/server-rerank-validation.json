@@ -1,0 +1,367 @@
+{
+  "cases": [
+    {
+      "name": "missing-query",
+      "request": {
+        "documents": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"query\" must be provided",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "query-null",
+      "request": {
+        "query": null,
+        "documents": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "query-number",
+      "request": {
+        "query": 1,
+        "documents": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "query-array",
+      "request": {
+        "query": [],
+        "documents": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "query-video",
+      "request": {
+        "query": {
+          "video": "x"
+        },
+        "documents": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "query-text-number",
+      "request": {
+        "query": {
+          "text": 1
+        },
+        "documents": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "query-text-array-item",
+      "request": {
+        "query": {
+          "text": [
+            "a",
+            1
+          ]
+        },
+        "documents": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "query-image-number",
+      "request": {
+        "query": {
+          "image": 1
+        },
+        "documents": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "missing-documents",
+      "request": {
+        "query": "q"
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-empty",
+      "request": {
+        "query": "q",
+        "documents": []
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-object",
+      "request": {
+        "query": "q",
+        "documents": {
+          "text": "d"
+        }
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-number-item",
+      "request": {
+        "query": "q",
+        "documents": [
+          1
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-video",
+      "request": {
+        "query": "q",
+        "documents": [
+          {
+            "video": "x"
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "video/fps/max_frames are not supported for rerank input",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-text-number",
+      "request": {
+        "query": "q",
+        "documents": [
+          {
+            "text": 1
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-text-array-item",
+      "request": {
+        "query": "q",
+        "documents": [
+          {
+            "text": [
+              "d",
+              1
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"text\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-image-number",
+      "request": {
+        "query": "q",
+        "documents": [
+          {
+            "image": 1
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" must be a string or an array of strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-image-array-item",
+      "request": {
+        "query": "q",
+        "documents": [
+          {
+            "image": [
+              1,
+              "u"
+            ]
+          }
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"image\" array elements must be strings",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "negative-top-n",
+      "request": {
+        "query": "q",
+        "documents": [
+          "d"
+        ],
+        "top_n": -1
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"top_n\" must be >= 0",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "documents-precedes-texts",
+      "request": {
+        "query": "q",
+        "documents": [],
+        "texts": [
+          "d"
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "\"documents\" must be a non-empty array of strings or objects",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "texts-fallback-bad-item",
+      "request": {
+        "query": "q",
+        "texts": [
+          1
+        ]
+      },
+      "status": 400,
+      "expected": {
+        "error": {
+          "code": 400,
+          "message": "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}",
+          "type": "invalid_request_error"
+        }
+      }
+    }
+  ]
+}

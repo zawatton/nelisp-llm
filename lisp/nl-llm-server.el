@@ -758,6 +758,59 @@ The result is a cons of offset in the joined text and stop string."
         (setq offset (+ offset 4))))
     (base64-encode-string bytes t)))
 
+(defun nl-llm-server--rerank-item-error (item)
+  "Return b13726's validation message for one rerank ITEM, or nil."
+  (if (stringp item)
+      nil
+    (if (not (nl-llm-server--json-object-p item))
+        "rerank input must be a string or an object of the form {\"text\": ..., \"image\": ...}"
+      (cond
+       ((or (plist-member item :video) (plist-member item :fps)
+            (plist-member item :max_frames))
+        "video/fps/max_frames are not supported for rerank input")
+       ((let ((text (plist-get item :text)))
+          (and (not (memq text '(nil :json-null)))
+               (not (stringp text))
+               (not (and (nl-llm-server--json-array-p text)
+                         (cl-every #'stringp
+                                   (if (vectorp text) (append text nil) text))))))
+        (let ((text (plist-get item :text)))
+          (if (nl-llm-server--json-array-p text)
+              "\"text\" array elements must be strings"
+            "\"text\" must be a string or an array of strings")))
+       ((let ((image (plist-get item :image)))
+          (and (not (memq image '(nil :json-null)))
+               (not (stringp image))
+               (not (and (nl-llm-server--json-array-p image)
+                         (cl-every #'stringp
+                                   (if (vectorp image) (append image nil) image))))))
+        (let ((image (plist-get item :image)))
+          (if (nl-llm-server--json-array-p image)
+              "\"image\" array elements must be strings"
+            "\"image\" must be a string or an array of strings")))))))
+
+(defun nl-llm-server--rerank-input-error (body)
+  "Return a b13726-compatible HTTP error route for invalid rerank BODY."
+  (let* ((documents (cond
+                     ((plist-member body :documents) (plist-get body :documents))
+                     ((plist-member body :texts) (plist-get body :texts))
+                     (t [])))
+         (items (if (vectorp documents) (append documents nil) documents))
+         (message
+          (cond
+           ((not (plist-member body :query)) "\"query\" must be provided")
+           ((nl-llm-server--rerank-item-error (plist-get body :query)))
+           ((or (not (nl-llm-server--json-array-p documents)) (null items))
+            "\"documents\" must be a non-empty array of strings or objects")
+           ((cl-some #'nl-llm-server--rerank-item-error items)
+            (cl-some #'nl-llm-server--rerank-item-error items))
+           ((and (numberp (plist-get body :top_n))
+                 (< (truncate (plist-get body :top_n)) 0))
+            "\"top_n\" must be >= 0"))))
+    (when message
+      (list 400 (cdr (nl-llm-server--error
+                      400 message 400 "invalid_request_error")) nil))))
+
 (defun nl-llm-server--responses-event (event value)
   "Format one Responses SSE EVENT carrying VALUE."
   (concat "event: " event "\ndata: " (nl-llm-server--json value) "\n\n"))
@@ -2394,10 +2447,13 @@ The result is a cons of offset in the joined text and stop string."
                                          :total_tokens prompt-tokens))) nil))))
      ((equal path "/rerank")
       (let ((rerank (plist-get nl-llm-server-backend :rerank)))
-        (if rerank (list 200 (funcall rerank body) nil)
+        (cond
+         ((null rerank)
           (list 501 (list :error (list :code 501
                                        :message "This server does not support reranking. Start it with `--reranking`"
-                                       :type "not_supported_error")) nil))))
+                                       :type "not_supported_error")) nil))
+         ((nl-llm-server--rerank-input-error body))
+         (t (list 200 (funcall rerank body) nil)))))
      ((and (equal method "POST")
            (string-match-p "\\`/slots/[0-9]+\\'" path))
       (let* ((slot (string-to-number (substring path (length "/slots/"))))

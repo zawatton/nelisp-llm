@@ -40,7 +40,10 @@ for GET requests. Missing required completion, chat, template, count-token, Mess
 selected token utility type errors return exact reference
 400 errors. `/detokenize` also returns the reference's 500 range-check object
 for negative and out-of-vocabulary token IDs. The disabled `/props` update and
-`/rerank` errors match the reference. Enabled embedding requests validate
+Disabled `/rerank` responses match the reference, and enabled rerank requests
+validate query and document string/object/array shapes before calling the
+backend; `server-rerank-validation.json` captures 20 b13726 cases. Rerank
+scores and media decoding still require the model backend. Enabled embedding requests validate
 required content, encoding format, empty input cases, and prompt shapes against
 b13726 with mean pooling. The fixture has nine varied cases.
 OpenAI chat SSE honors `n` with independently generated indexed choices and
