@@ -122,6 +122,10 @@ that adapter.
   source-precision exceptions are ported in source order. 11,880 tests span
   every GGML candidate and original type for RAON cases, all GGML types for
   each architecture branch, and seeded cross-branch combinations.
+- The exact b13726 `tensor_allows_quantization` name and rank predicate is
+  ported, including all architecture-specific exclusion lists, output-weight
+  control, and caller-supplied `LLM_TN` positional/token names. 5,576 cases
+  compare against the extracted C++ function on both runtimes.
 - Q4_K_M's attention-v and FFN-down layer adjustments are ported, including
   the Falcon first-sixteenth rule and eight-expert attention-K override.
   Source-extracted predicate and branch checks cover 35,788 boundary and
@@ -670,6 +674,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | RAON1 Mini quantization floor | exact results for 19,317 cases on Emacs and NeLisp |
 | Attention-output ftype mix | exact results for 8,216 cases on Emacs and NeLisp |
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
+| Tensor quantization eligibility | exact results for 5,576 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down layer adjustments | exact results for 35,788 cases on Emacs and NeLisp |
 | Q5_K_M attention-v and FFN-down layer adjustments | exact results for 14,104 cases on Emacs and NeLisp |
 | Q4_K_S attention-v and FFN-down layer adjustments | exact results for 32,096 cases on Emacs and NeLisp |

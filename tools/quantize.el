@@ -190,6 +190,110 @@ Matching is case-sensitive and follows `tensor_get_category' precedence."
      ((string-match-p (regexp-quote "ffn_down") tensor-name) 'ffn_down)
      (t 'other))))
 
+(defun nl-llm-quantize--name-contains-any-p (name substrings)
+  "Return non-nil when NAME contains any case-sensitive SUBSTRINGS."
+  (let ((case-fold-search nil))
+    (cl-some (lambda (part) (string-match-p (regexp-quote part) name)) substrings)))
+
+(defun nl-llm-quantize-tensor-allows-quantization
+    (tensor-name dimensions architecture only-copy quantize-output
+                 &optional position-embedding-name token-types-name)
+  "Return b13726 tensor_allows_quantization for one tensor.
+TENSOR-NAME, DIMENSIONS, ARCHITECTURE, ONLY-COPY, and QUANTIZE-OUTPUT map to
+the corresponding llama parameters. The two optional names are the
+architecture-resolved POS_EMBD and TOKEN_TYPES names used by `LLM_TN'."
+  (unless (and (stringp tensor-name) (integerp dimensions) (>= dimensions 0)
+               (or (symbolp architecture) (stringp architecture))
+               (or (null position-embedding-name) (stringp position-embedding-name))
+               (or (null token-types-name) (stringp token-types-name)))
+    (error "Invalid tensor quantization eligibility arguments"))
+  (let* ((arch (downcase (if (symbolp architecture)
+                             (symbol-name architecture) architecture)))
+         (quantize (and (not only-copy) (>= dimensions 2)
+                        (string-suffix-p "weight" tensor-name)
+                        (not (nl-llm-quantize--name-contains-any-p
+                              tensor-name
+                              '("_norm.weight" "ffn_gate_inp.weight"
+                                "ffn_gate_tid2eid.weight" "engram_gate.weight"
+                                "altup" "laurel" "per_layer_model_proj"
+                                "ssm_conv1d" "shortconv.conv.weight"
+                                "attn_rel_b.weight" ".position_embd" "sam.pos_embd"
+                                "sam.neck." "sam.net_" ".rel_pos" ".patch_embd"
+                                ".patch_merger" "a.rvq.codebook" "mm.a.code_embd"
+                                "time_mix_first.weight" "time_mix_w0.weight" "time_mix_w1.weight"
+                                "time_mix_w2.weight" "time_mix_v0.weight" "time_mix_v1.weight"
+                                "time_mix_v2.weight" "time_mix_a0.weight" "time_mix_a1.weight"
+                                "time_mix_a2.weight" "time_mix_g1.weight" "time_mix_g2.weight"
+                                "time_mix_decay_w1.weight" "time_mix_decay_w2.weight"
+                                "time_mix_lerp_fused.weight" "conv2d_spatial.weight" "conv_dw"
+                                "indexer.k_proj.weight" "indexer.q_proj.weight"
+                                "indexer.k_proj.weight" "indexer.q_proj.weight"))))))
+    (when (and quantize (not quantize-output) (string= tensor-name "output.weight"))
+      (setq quantize nil))
+    (when (and quantize
+               (or (and position-embedding-name
+                        (string= tensor-name position-embedding-name))
+                   (and token-types-name (string= tensor-name token-types-name))))
+      (setq quantize nil))
+    (when (and quantize
+               (member arch '("hy_v4_flash")))
+      (when (nl-llm-quantize--name-contains-any-p
+             tensor-name '("engram_kv_b.weight" "engram_hc_scale.weight"
+                           "indexer_compressor_ape.weight"))
+        (setq quantize nil)))
+    (when (and quantize (member arch '("limite")))
+      (when (nl-llm-quantize--name-contains-any-p
+             tensor-name '("attn_gate.weight" "attn_ve_gate.weight" "mudd_"))
+        (setq quantize nil)))
+    (when (and quantize (string= arch "glm_loop")
+               (string-prefix-p "loop_gate_" tensor-name))
+      (setq quantize nil))
+    (when (and quantize (member arch '("inkling2" "inkling2_loop"))
+               (nl-llm-quantize--name-contains-any-p
+                tensor-name '("_conv.weight" "_clip.weight" "_res_query.weight"
+                              "attn_rel_bias.weight" ".loop_")))
+      (setq quantize nil))
+    (when (and quantize (string= arch "quark")
+               (string-match-p (regexp-quote "attn_value_res_") tensor-name))
+      (setq quantize nil))
+    (when (and quantize (string= arch "zaya1")
+               (nl-llm-quantize--name-contains-any-p tensor-name '("ffn_router_" "cca_conv_grp")))
+      (setq quantize nil))
+    (when (and quantize
+               (or (string-prefix-p "a.conv1d." tensor-name)
+                   (string-prefix-p "a.gen.wav.quant." tensor-name)))
+      (setq quantize nil))
+    (when (and quantize (string= arch "metis16")
+               (or (string-prefix-p "depth_mem_" tensor-name)
+                   (string-prefix-p "cont_" tensor-name)
+                   (nl-llm-quantize--name-contains-any-p
+                    tensor-name '("stream_embd" "attn_pass_lora" "ffn_exp_embd" "hc_"))))
+      (setq quantize nil))
+    (when (and quantize (string= arch "kimi_k31")
+               (nl-llm-quantize--name-contains-any-p
+                tensor-name '("indexer.attn_q_b" "indexer.attn_k" "indexer.proj")))
+      (setq quantize nil))
+    (when (and quantize (string= arch "glm5_next")
+               (nl-llm-quantize--name-contains-any-p
+                tensor-name '("hc_" "indexer.attn_q_b" "indexer.attn_k" "indexer.proj"
+                              "indexer_compressor_gate" "indexer_compressor_ape"
+                              "ssm_f_a.weight" "ssm_f_b.weight" "ssm_g_a.weight"
+                              "ssm_g_b.weight" "ssm_beta.weight" "attn_kv_a_mqa.weight"
+                              "attn_k_b.weight" "attn_v_b.weight")))
+      (setq quantize nil))
+    (when (and quantize (string= arch "xing4_0")
+               (string-match-p (regexp-quote "hc_") tensor-name))
+      (setq quantize nil))
+    (when (and quantize (string= arch "raon1_mini")
+               (nl-llm-quantize--name-contains-any-p
+                tensor-name '("hc_" "ssm_f_a.weight" "ssm_f_b.weight"
+                              "ssm_beta.weight" "ssm_rda.weight")))
+      (setq quantize nil))
+    (when (and quantize (string= arch "vllm_decision2")
+               (string-prefix-p "decision." tensor-name))
+      (setq quantize nil))
+    quantize))
+
 (defun nl-llm-quantize-tensor-expert-p (tensor-name)
   "Return non-nil if b13726 treats TENSOR-NAME as an expert tensor."
   (unless (stringp tensor-name) (error "Tensor name must be a string"))
