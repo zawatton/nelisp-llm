@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate safetensors validation cases and record safetensors.safe_open results."""
 import json
+import random
 import struct
 import sys
 from pathlib import Path
@@ -96,5 +97,43 @@ for name, metadata in (("metadata-valid", {"format": "pt"}),
                        ("metadata-null", None), ("metadata-array", ["pt"]),
                        ("metadata-string", "pt"), ("metadata-number", {"format": 1})):
     add_metadata(name, metadata)
+seed = 0x5AFE2026
+rng = random.Random(seed)
+sizes = {dtype: width for width, group in (
+    (8, ("BOOL", "U8", "I8", "F8_E5M2", "F8_E4M3", "F8_E8M0",
+         "F8_E4M3FNUZ", "F8_E5M2FNUZ")),
+    (16, ("I16", "U16", "F16", "BF16")),
+    (32, ("I32", "U32", "F32")),
+    (64, ("I64", "U64", "F64", "C64")),
+    (4, ("F4",)), (6, ("F6_E2M3", "F6_E3M2"))
+) for dtype in group}
+shape_values = (0, 1, 2, 3, 4, 7, 16)
+for case_index in range(1000):
+    dtype = rng.choice(tuple(sizes))
+    shape = [rng.choice(shape_values) for _ in range(rng.randrange(5))]
+    elements = 1
+    for dimension in shape:
+        elements *= dimension
+    bits = sizes[dtype]
+    logical_bits = elements * bits
+    aligned = logical_bits % 8 == 0
+    exact_size = logical_bits // 8 if aligned else logical_bits // 8 + 1
+    mode = rng.choice(("valid", "valid", "size-short", "size-long", "gap"))
+    if not aligned:
+        mode = "valid"  # reference rejects a partial packed element count
+    if mode == "size-short":
+        start, end = 0, max(0, exact_size - 1)
+        payload = bytes(end)
+    elif mode == "size-long":
+        start, end = 0, exact_size + 1
+        payload = bytes(end)
+    elif mode == "gap":
+        start, end = 1, exact_size + 1
+        payload = bytes(end)
+    else:
+        start, end = 0, exact_size
+        payload = bytes(exact_size)
+    name = f"random-{case_index:04d}"
+    add(name, dtype, shape, start, end, payload)
 (root / "reference.json").write_text(json.dumps({"cases": results}, indent=2))
-print(f"generated {len(results)} safetensors cases from safetensors.safe_open")
+print(f"generated {len(results)} safetensors cases from safetensors.safe_open; random seed {seed}")
