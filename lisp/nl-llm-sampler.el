@@ -823,7 +823,8 @@
                  (nl-llm-sampler--mirostat-sample sampler logits)
                (if adaptive
                  (nl-llm-sampler--adaptive-sample sampler pairs)
-               (if (or (<= temp 0) (null (member "dist" (plist-get (nl-llm-sampler-params sampler) :samplers))))
+               (if (null (member "dist"
+                                 (plist-get (nl-llm-sampler-params sampler) :samplers)))
                  (cdr (car (nl-llm-sampler--top-k pairs 1)))
                (let* ((ps (nl-llm-sampler--probabilities pairs))
                       (r (nl-llm-sampler--uniform sampler)) (acc 0.0) (found (cdar ps)))
