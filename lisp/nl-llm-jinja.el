@@ -1059,12 +1059,13 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              ((eq value t) 1)
              ((or (null value) (eq value :false)) 0)
              ((stringp value)
-              (if base
-                  (or (nl-llm-jinja--parse-integer value base) default)
-                (if (string-match
-                     "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?\\(?:[eE][-+]?[0-9]+\\)?[[:space:]]*\\'"
-                     value)
-                    (truncate (string-to-number (match-string 0 value))) default)))
+              (if (integerp base)
+                  (or (nl-llm-jinja--parse-integer value base)
+                      (nl-llm-jinja--parse-int-float value default)
+                      default)
+                (or (nl-llm-jinja--parse-integer value 10)
+                    (nl-llm-jinja--parse-int-float value default)
+                    default)))
              (t default))))
     ("float"
      (let* ((keyword-default (assoc-string "default" arguments))
@@ -1493,21 +1494,25 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 (defun nl-llm-jinja--parse-integer (string base)
   "Parse STRING as an integer using Jinja integer BASE semantics."
   (unless (and (integerp base) (or (= base 0) (<= 2 base 36)))
-    (error "Jinja int base must be 0 or between 2 and 36"))
+    (error "int() base must be 0 or between 2 and 36"))
   (let* ((string (string-trim string))
          (sign (if (and (> (length string) 0)
                         (memq (aref string 0) '(?+ ?-)))
                    (prog1 (if (= (aref string 0) ?-) -1 1)
                      (setq string (substring string 1)))
                  1))
-         (radix base))
+         (radix base)
+         (prefix-base (and (> (length string) 2)
+                           (= (aref string 0) ?0)
+                           (pcase (downcase (substring string 1 2))
+                             ("x" 16) ("o" 8) ("b" 2)))))
     (when (= radix 0)
-      (setq radix 10)
-      (when (and (> (length string) 2) (= (aref string 0) ?0))
-        (pcase (downcase (substring string 1 2))
-          ("x" (setq radix 16 string (substring string 2)))
-          ("o" (setq radix 8 string (substring string 2)))
-          ("b" (setq radix 2 string (substring string 2))))))
+      (setq radix 10))
+    (when (and prefix-base (or (= base 0) (= base prefix-base))
+               (or (= prefix-base 16)
+                   (string-match-p "[[:alnum:]]" (substring string 2 3))))
+      (setq radix prefix-base
+            string (substring string 2)))
     (when (and (> (length string) 0) (<= 2 radix 36))
       (let ((position 0) (number 0) (valid t))
         (while (and valid (< position (length string)))
@@ -1522,7 +1527,24 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                 (setq number (+ (* number radix) digit))
               (setq valid nil)))
           (setq position (1+ position)))
-        (when valid (* sign number))))))
+        (when (and valid (<= -9223372036854775808
+                             (* sign number)
+                             9223372036854775807))
+          (* sign number))))))
+
+(defun nl-llm-jinja--parse-int-float (string default)
+  "Parse floating numeric STRING for int conversion, otherwise DEFAULT."
+  (let ((value-string (string-trim string)))
+    (when (and (not (string-match-p "[xX]" value-string))
+               (string-match-p
+                "\\`\\(?:[-+]?[0-9]+\\(?:\\.[0-9]*\\)?\\|[-+]?\\.[0-9]+\\)\\(?:[eE][-+]?[0-9]+\\)?\\'"
+                value-string)
+               (string-match-p "[0-9]" value-string))
+      (let ((number (string-to-number value-string)))
+        (if (and (>= number -9223372036854775808.0)
+                 (< number 9223372036854775808.0))
+            (nl-llm-jinja--float-to-int (float number))
+          default)))))
 
 (defun nl-llm-jinja--json-string (string &optional ensure-ascii)
   "Return STRING as a quoted JSON string, optionally escaping non-ASCII."

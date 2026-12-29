@@ -146,6 +146,9 @@ CASES = [
      "separators=[',', ': '], sort_keys=true) }}",
      {"data": {"z": [1, "😀"], "a": {"é": False, "x": None}}}),
     ("tojson empty object", "{{ data|tojson }}", {"data": {}}),
+    ("int radix prefixes and float fallback",
+     "{{ '0xff'|int(base=16) }}|{{ '+0b101'|int(base=0) }}|"
+     "{{ '.5'|int }}|{{ '1e3'|int }}|{{ '1.'|int }}", {}),
 ]
 
 
