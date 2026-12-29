@@ -624,7 +624,7 @@
       (setq start (1+ start)))
     out))
 
-(defun nl-llm-vocab--qwen-chunks (text &optional marks)
+(defun nl-llm-vocab--qwen-chunks (text &optional marks no-contractions)
   "Split Qwen input with the b13726 Unicode callback rules."
   (let ((i 0) (n (length text)) (start 0) out)
     (cl-labels ((letter (c) (or (nl-llm-unicode-letter-p c)
@@ -637,10 +637,10 @@
       (while (< i n)
         (let* ((c (aref text i)) (next (and (< (1+ i) n) (aref text (1+ i)))))
           (cond
-           ((and (= c ?') next
+           ((and (not no-contractions) (= c ?') next
                  (member (downcase (char-to-string next)) '("s" "t" "m" "d")))
             (setq i (+ i 2)) (emit i))
-           ((and (= c ?') (< (+ i 2) n)
+           ((and (not no-contractions) (= c ?') (< (+ i 2) n)
                  (member (downcase (substring text (1+ i) (+ i 3))) '("re" "ve" "ll")))
             (setq i (+ i 3)) (emit i))
            ((and (/= c ?\n) (/= c ?\r) (not (number c))
@@ -1563,6 +1563,8 @@ When VIKING is non-nil, apply its final single-digit callback too."
               ((member (nl-llm-vocab-pre v)
                        '("bailingmoe" "bailingmoe2" "llada-moe"))
                (nl-llm-vocab--gpt2-chunks text nil t))
+              ((equal (nl-llm-vocab-pre v) "ufakzeka")
+               (nl-llm-vocab--qwen-chunks text nil t))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-2" "phi-2" "jina-es" "jina-de" "gigachat"
                          "jina-v2-es" "jina-v2-de" "a.x-4.0" "mellum"
