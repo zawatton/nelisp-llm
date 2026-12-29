@@ -69,7 +69,8 @@
                 "range-type" "range-bound" "raise-count" "raise-type"
                 "default-no-arg" "undefined-comparison" "null-arithmetic"
                 "mixed-comparison" "array-subtraction" "integer-div-zero"
-                "integer-mod-zero"))
+                "integer-mod-zero" "strftime-zero" "strftime-nonstring"
+                "strftime-keyword"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))

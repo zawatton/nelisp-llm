@@ -1836,8 +1836,16 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (error "Jinja Exception: %s" message)))
          ("strftime_now"
           (let ((positional (cl-remove-if #'consp arguments)))
+            (unless arguments
+              (signal 'error
+                      (list "Function 'strftime_now' expected between 1 and 999 arguments, got 0")))
+            (unless positional
+              (signal 'error
+                      (list "Function 'strftime_now' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")))
             (unless (stringp (car positional))
-              (error "Jinja strftime_now requires a format string"))
+              (nl-llm-jinja--typed-argument-error
+               "St10shared_ptrIN5jinja14value_string_tEE"
+               (car positional) "strftime_now"))
             (format-time-string (car positional))))
          ((or "dict" "namespace")
           (let* ((keywords (cl-remove-if-not
