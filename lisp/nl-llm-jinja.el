@@ -1949,7 +1949,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
                     "join" "map" "select" "reject" "selectattr"
                     "rejectattr")
                 (nl-llm-jinja--filter value name arguments))
-               (_ (error "Unknown Jinja sequence method: %s" name))))
+               (_ (signal 'error
+                          (list (format
+                                 "Callee is not a function: got Undefined (hint: '%s')"
+                                 name))))))
             (t (error "Jinja method %s requires a string or sequence" name)))
          (pcase name
          ("length" (string-bytes value))

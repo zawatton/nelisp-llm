@@ -41,6 +41,20 @@ SCENARIOS = {
         "bos_token": "<s>", "eos_token": "</s>",
         "add_generation_prompt": True,
     },
+    "multimodal-reasoning-prefill": {
+        "messages": [
+            {"role": "system", "content": "short"},
+            {"role": "user", "content": [
+                {"type": "text", "text": "describe this"},
+                {"type": "image_url", "image_url": {"url": "<image>"}}]},
+            {"role": "assistant", "content": "A small red shape.",
+             "reasoning_content": "I should inspect the image first."},
+            {"role": "user", "content": ""},
+            {"role": "assistant", "content": "Prefill"},
+        ],
+        "tools": [], "bos_token": "<s>", "eos_token": "</s>",
+        "add_generation_prompt": True,
+    },
 }
 
 
