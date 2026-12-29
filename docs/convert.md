@@ -93,6 +93,10 @@ The Arctic `added_tokens_decoder` loop matches 1,159 reference-generated
 overlays covering token types, unknown-token scores, truthy and false special
 flags, out-of-range IDs, negative indexing, duplicate index spellings, and
 missing required fields.
+The new `nl-llm-convert-arctic` vocabulary builder combines the pinned
+SentencePiece ModelProto reader with these overlays and matches the complete
+b13726 `ArcticModel.set_vocab` token, score, and type arrays on 96 generated
+model/config combinations, including padded vocabularies.
 
 ## Not implemented yet
 

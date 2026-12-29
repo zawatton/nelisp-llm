@@ -515,7 +515,8 @@ HPARAMS supplies vocab_size, hidden_size, and num_attention_heads."
   "Read KEY from JSON OBJECT represented by a hash table or association list."
   (if (hash-table-p object)
       (gethash key object default)
-    (let ((entry (assoc key object)))
+    (let* ((entries (reverse object))
+           (entry (or (assoc key entries) (assoc (intern key) entries))))
       (if entry (cdr entry) default))))
 
 (defun nl-llm-convert-arctic-added-token-overlays (decoder config vocab-size)
@@ -527,6 +528,7 @@ Python's last-write behavior when differently-spelled integer keys collide."
   (let ((by-index (make-hash-table :test 'eql))
         (missing (make-symbol "missing")))
     (cl-labels ((process (id-text token-json)
+       (when (symbolp id-text) (setq id-text (symbol-name id-text)))
        (let* ((ascii-id (nl-llm-convert--python-int-text id-text))
               (id (and ascii-id (string-to-number ascii-id))))
          (unless id

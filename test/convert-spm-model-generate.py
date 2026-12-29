@@ -190,3 +190,92 @@ Path(sys.argv[1] + ".writer.json").write_text(
     json.dumps({"model_dir": str(writer_dir), "reference": str(expected_gguf),
                 "vocab_size": len(writer_tokens)}), encoding="utf-8")
 print(f"generated b13726 SentencePiece GGUF writer comparison: {expected_gguf}")
+
+# Execute the b13726 ArcticModel.set_vocab method around the same pinned
+# SentencePiece data to prove its custom added_tokens_decoder semantics.
+from types import SimpleNamespace
+
+arctic_source = Path("/tmp/llama-ref/src/conversion/arctic.py")
+arctic_tree = ast.parse(arctic_source.read_text(encoding="utf-8"))
+arctic_class = next(node for node in arctic_tree.body
+                    if isinstance(node, ast.ClassDef) and node.name == "ArcticModel")
+arctic_method = next(node for node in arctic_class.body
+                     if isinstance(node, ast.FunctionDef) and node.name == "set_vocab")
+arctic_method.body = [node for node in arctic_method.body if not (
+    isinstance(node, ast.ImportFrom) and node.module == "sentencepiece")]
+arctic_method.decorator_list = []
+
+class ArcticWriter:
+    def __init__(self):
+        self.calls = []
+    def __getattr__(self, name):
+        return lambda *args: self.calls.append([name, *args])
+
+class ArcticSpecialVocab:
+    def __init__(self, *_args, **_kwargs):
+        pass
+    def add_to_gguf(self, _writer):
+        pass
+
+arctic_logger = type("Logger", (), {
+    key: staticmethod(lambda *args, **kwargs: None)
+    for key in ("debug", "info", "warning", "error")})()
+arctic_globals = {
+    "json": json,
+    "sys": sys,
+    "SentencePieceProcessor": SentencePieceProcessor,
+    "SentencePieceTokenTypes": ref_globals["SentencePieceTokenTypes"],
+    "gguf": SimpleNamespace(SpecialVocab=ArcticSpecialVocab),
+    "logger": arctic_logger,
+}
+arctic_module = ast.fix_missing_locations(ast.Module(body=[arctic_method], type_ignores=[]))
+exec(compile(arctic_module, str(arctic_source), "exec"), arctic_globals)
+arctic_set_vocab = arctic_globals["set_vocab"]
+
+arctic_cases = []
+for seed in range(32):
+    rng = random.Random(10000 + seed)
+    ids = sorted(rng.sample(range(len(pieces)), rng.choice([16, 32, 64, 96, 128])))
+    token_list = [str(pieces[i]) for i in ids]
+    score_list = [float(scores[i]) for i in ids]
+    type_list = [int(types[i]) for i in ids]
+    model_data = (token_list, score_list, type_list)
+    model_dir = OUT / f"arctic-seed-{seed}"
+    model_dir.mkdir(exist_ok=True)
+    (model_dir / "tokenizer.model").write_bytes(model_proto(ids))
+    sizes = [None, len(ids), len(ids) + rng.randrange(1, 8)]
+    for variant, requested in enumerate(sizes):
+        case_dir = model_dir / f"case-{variant}"
+        case_dir.mkdir(exist_ok=True)
+        (case_dir / "tokenizer.model").write_bytes(model_proto(ids))
+        vocab_size = len(ids) if requested is None else requested
+        unknown = token_list[0]
+        decoder = {
+            "0": {"content": unknown if variant == 0 else f"role-{seed}",
+                  "special": variant != 1},
+            str(len(ids) - 1): {"content": f"tail-{seed}", "special": False},
+            str(vocab_size + 1): {"content": "ignored", "special": True},
+            "-1": {"content": f"negative-tail-{seed}", "special": False},
+        }
+        config = {"unk_token": unknown, "added_tokens_decoder": decoder}
+        (case_dir / "tokenizer_config.json").write_text(
+            json.dumps(config, ensure_ascii=False), encoding="utf-8")
+        SentencePieceProcessor.data = model_data
+        model = type("Model", (), {})()
+        model.dir_model = case_dir
+        model.hparams = {} if requested is None else {"vocab_size": requested}
+        model.gguf_writer = ArcticWriter()
+        arctic_set_vocab(model)
+        calls = model.gguf_writer.calls
+        arctic_cases.append({
+            "name": f"seed-{seed}-{variant}",
+            "model_dir": str(case_dir),
+            "hparams": model.hparams,
+            "tokens": [token.decode("utf-8") for token in calls[2][1]],
+            "scores": calls[3][1],
+            "types": calls[4][1],
+        })
+
+Path(sys.argv[1] + ".arctic.json").write_text(
+    json.dumps(arctic_cases, ensure_ascii=False), encoding="utf-8")
+print(f"generated {len(arctic_cases)} Arctic vocabulary cases from b13726 set_vocab")
