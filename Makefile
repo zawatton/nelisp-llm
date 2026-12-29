@@ -32,6 +32,7 @@ lisp-elc: $(LLM_ELC)
 # Reference-generated common option names and exact help output.
 test-cli:
 	python3 test/generate-cli-options.py
+	python3 test/generate-cli-bench-json-arrays.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-args.el
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-cli.el
 	$(EMACS) -Q --batch -L lisp -L tools -f batch-byte-compile tools/llm.el
@@ -43,6 +44,7 @@ test-cli:
 	python3 test/cli-edge-cases.py
 
 test-cli-nelisp:
+	python3 test/generate-cli-bench-json-arrays.py
 	$(NELISP) --load test/cli-args-test.el
 	$(NELISP) --load test/cli-front-test.el
 	python3 test/random-cli-options.py --runner $(NELISP)

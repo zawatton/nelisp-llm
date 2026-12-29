@@ -209,7 +209,10 @@ INSERT field order and quoted values follow the source printer. The full
 benchmark markdown row schema remains open. The JSON and JSONL
 printers now include separate `samples_ns` and `samples_ts` arrays, preserve
 the reference field typing, and use its indentation and comma layout. Their
-general output still lacks a full benchmark-row fixture.
+sample arrays use the six-significant-digit formatting copied from the
+reference `join` stream operator; `test/generate-cli-bench-json-arrays.py`
+compiles that formatter and writes the expected fixture. Their general output
+still lacks a full benchmark-row fixture.
 Markdown column widths, alignment, abbreviations, and the default CPU header
 now match a reference-captured two-line fixture. The source-derived model size,
 parameter count, task label, and throughput value render from reference-shaped
