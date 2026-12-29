@@ -5286,7 +5286,9 @@ CODE/PACKED are the requested and candidate 2-bit grids."
                   (let ((imin 0) (minimum nil))
                     (dotimes (j 8)
                       (let* ((i (+ (* sub 8) j)) (x (aref floats (+ src (* group 32) i)))
-                             (ax (* (aref weight i) x x)))
+                             (ax (nl-llm-ggml--round-f32
+                                  (* (nl-llm-ggml--round-f32
+                                      (* (aref weight i) x)) x))))
                         (when (or (null minimum) (< ax minimum)) (setq minimum ax imin j))))
                     (aset xval (+ (* sub 8) imin) (- (aref xval (+ (* sub 8) imin))))
                     (setq sgn (logxor sgn (ash 1 imin)))))
@@ -5469,7 +5471,9 @@ CODE/PACKED are the requested and candidate 2-bit grids."
                   (let ((imin 0) (minimum nil))
                     (dotimes (j 8)
                       (let* ((i (+ (* sub 8) j)) (x (aref floats (+ src (* group 16) i)))
-                             (ax (* (aref weight i) x x)))
+                             (ax (nl-llm-ggml--round-f32
+                                  (* (nl-llm-ggml--round-f32
+                                      (* (aref weight i) x)) x))))
                         (when (or (null minimum) (< ax minimum)) (setq minimum ax imin j))))
                     (aset xval (+ (* sub 8) imin) (- (aref xval (+ (* sub 8) imin))))
                     (setq sgn (logxor sgn (ash 1 imin)))))

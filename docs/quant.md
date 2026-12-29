@@ -788,9 +788,10 @@ test/quant-iq2-xxs-imatrix-reference.py` fails under Emacs at seed 7851,
 two blocks, byte 88 (`got=126`, `want=0`). The current code includes the
 reference's nearest-two-distance-band neighbor restriction and final grid
 projection/refit. The grid candidate error now rounds each multiply and sum
-through float32 like the C loop; a repeat still fails at the same byte, so
-the remaining mismatch is elsewhere in candidate fitting. IQ2_XXS remains
-open with the named seed and byte above.
+through float32 like the C loop, and weighted sign-flip comparison uses the
+same float32 multiply chain. A repeat still fails at the same byte, so the
+remaining mismatch is elsewhere in candidate fitting. IQ2_XXS remains open
+with the named seed and byte above.
 
 ### IQ2_XS encoder status
 
