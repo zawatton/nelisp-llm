@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Compare Q4_K_M layer adjustments with the b13726 mix rules."""
+import os
+from pathlib import Path
+import random
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref")) / "src/src/llama-quant.cpp"
+source = SOURCE.read_text()
+match = re.search(
+    r"auto use_more_bits = \[\]\(const int i_layer, const int n_layers\) -> bool \{(.*?)\n    \};",
+    source,
+    re.S,
+)
+if not match:
+    raise SystemExit("could not extract b13726 use_more_bits lambda")
+lambda_body = match.group(1)
+attn_rule = re.search(
+    r"else if \(\(ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M \|\| ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M\) &&\s*"
+    r"use_more_bits\(qs\.i_attention_wv, qs\.n_attention_wv\)\) \{ new_type = GGML_TYPE_Q6_K; \}",
+    source,
+)
+down_rule = re.search(
+    r"else if \(ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M\) \{\s*"
+    r"if \(arch == LLM_ARCH_FALCON\) \{\s*"
+    r"new_type = i_layer < n_layer / 16 \? GGML_TYPE_Q6_K : use_more_bits\(i_layer, n_layer\) \? GGML_TYPE_Q5_K : GGML_TYPE_Q4_K;\s*"
+    r"\} else if \(use_more_bits\(i_layer, n_layer\)\) \{ new_type = GGML_TYPE_Q6_K; \}\s*\}",
+    source,
+)
+if not attn_rule or not down_rule:
+    raise SystemExit("could not locate exact b13726 Q4_K_M mix branches")
+
+categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "other")
+cases = []
+for count in range(257):
+    boundary_layers = {
+        0, count // 16 - 1, count // 16, count // 8 - 1, count // 8,
+        count // 2, 7 * count // 8 - 1, 7 * count // 8,
+        count - 1, count, count + 1,
+    }
+    for layer in sorted(layer for layer in boundary_layers if layer >= 0):
+        for falcon in (0, 1):
+            for cat in categories:
+                cases.append((cat, layer, count, falcon))
+rng = random.Random(701288)
+for _ in range(3000):
+    count = rng.randrange(0, 1000)
+    layer = rng.randrange(0, count + 4)
+    cases.append((rng.choice(categories), layer, count, rng.randrange(2)))
+with tempfile.TemporaryDirectory(prefix="nl-quant-q4km-") as directory:
+    temp = Path(directory)
+    cpp = temp / "reference.cpp"
+    exe = temp / "reference"
+    cpp.write_text(
+        "#include <iostream>\n"
+        "enum Category { attention_v, attention_qkv, attention_kv_b, ffn_down, other };\n"
+        "enum Type { Q4_K, Q5_K, Q6_K };\n"
+        "static bool use_more_bits(int i_layer, int n_layers) {\n"
+        + lambda_body + "\n}\n"
+        "static bool category_is_attn_v(Category cat) { return cat == attention_v || "
+        "cat == attention_qkv || cat == attention_kv_b; }\n"
+        "static Type select(Category category, int i_layer, int n_layer, bool falcon) {\n"
+        "  Type new_type = Q4_K;\n"
+        "  if (category_is_attn_v(category)) {\n"
+        "    if (use_more_bits(i_layer, n_layer)) new_type = Q6_K;\n"
+        "  } else if (category == ffn_down) {\n"
+        "    if (falcon) new_type = i_layer < n_layer / 16 ? Q6_K : "
+        "use_more_bits(i_layer, n_layer) ? Q5_K : Q4_K;\n"
+        "    else if (use_more_bits(i_layer, n_layer)) new_type = Q6_K;\n"
+        "  }\n"
+        "  return new_type;\n}\n"
+        "int main() { int cat, layer, count, falcon; "
+        "while (std::cin >> cat >> layer >> count >> falcon) "
+        "std::cout << select((Category)cat, layer, count, falcon) << '\\n'; }\n"
+    )
+    subprocess.run(
+        [os.environ.get("CXX", "c++"), "-std=c++17", "-O2", str(cpp), "-o", str(exe)],
+        check=True,
+    )
+    request = "".join(f"{categories.index(cat)} {layer} {count} {falcon}\n"
+                     for cat, layer, count, falcon in cases)
+    expected = subprocess.run(
+        [str(exe)], input=request, text=True, capture_output=True, check=True
+    ).stdout.splitlines()
+    if len(expected) != len(cases):
+        raise SystemExit("reference returned the wrong number of Q4_K_M results")
+
+    symbols = ("q4_K", "q5_K", "q6_K")
+    rows = " ".join(
+        f"({categories.index(cat)} {layer} {count} {falcon} {symbols[int(type_id)]})"
+        for (cat, layer, count, falcon), type_id in zip(cases, expected)
+    )
+    script = temp / "test.el"
+    script.write_text(
+        ";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize-options)\n"
+        f"(dolist (case '({rows}))\n"
+        "  (let* ((category (nth (nth 0 case) "
+        "'(attention_v attention_qkv attention_kv_b ffn_down other)))\n"
+        "         (actual (nl-llm-quantize-q4-k-m-layer-adjustment\n"
+        "                  category (nth 1 case) (nth 2 case) (= (nth 3 case) 1))))\n"
+        "    (unless (eq actual (nth 4 case))\n"
+        "      (error \"Q4_K_M layer mismatch: %S got=%S\" case actual))))\n"
+        f'(princ "Q4_K_M mix PASS cases={len(cases)}\\n")\n'
+    )
+    for runtime in (
+        [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"),
+         "-L", str(ROOT / "lisp"), "-l", str(ROOT / "tools/quantize.el")],
+        [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
+         "-Q", "--batch", "-L", str(ROOT / "tools"), "-L", str(ROOT / "lisp"),
+         "-l", str(ROOT / "tools/quantize.el")],
+    ):
+        subprocess.run(runtime + ["-l", str(script)], check=True)

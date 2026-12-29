@@ -233,6 +233,27 @@ This matches b13726 `tensor_name_match_unused_kv' exactly."
                "\\`blk\\.\\([0-9]+\\)\\.attn_[kv]\\.weight\\'" tensor-name)
               (>= (string-to-number (match-string 1 tensor-name)) unused-from)))))
 
+(defun nl-llm-quantize-q4-k-m-layer-adjustment (category layer layer-count &optional falcon)
+  "Return b13726 Q4_K_M layer adjustment for CATEGORY.
+For attention-v-like categories, selected `use_more_bits' positions become
+`q6_K'. FFN-down positions become `q6_K' at selected positions; Falcon uses
+`q6_K' in its first sixteenth and `q5_K' at the remaining selected positions.
+The default result is `q4_K'."
+  (unless (and (memq category nl-llm-quantize--tensor-categories)
+               (integerp layer) (>= layer 0)
+               (integerp layer-count) (>= layer-count 0))
+    (error "Invalid Q4_K_M layer adjustment arguments"))
+  (cond
+   ((nl-llm-quantize-attention-v-category-p category)
+    (if (nl-llm-quantize-use-more-bits-p layer layer-count) 'q6_K 'q4_K))
+   ((eq category 'ffn_down)
+    (cond
+     ((and falcon (< layer (/ layer-count 16))) 'q6_K)
+     ((nl-llm-quantize-use-more-bits-p layer layer-count)
+      (if falcon 'q5_K 'q6_K))
+     (t 'q4_K)))
+   (t 'q4_K)))
+
 (defconst nl-llm-quantize--quantized-types
   '(q1_0 q2_0 q4_0 q4_1 q5_0 q5_1 q8_0 q8_1 q2_K q3_K q4_K q5_K q6_K q8_K
     iq2_xxs iq2_xs iq3_xxs iq1_s iq4_nl iq3_s iq2_s iq4_xs iq1_m tq1_0 tq2_0
