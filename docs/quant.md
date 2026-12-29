@@ -55,6 +55,10 @@ that adapter.
 - The `ggml_quantize_requires_imatrix` predicate is ported: IQ2_XXS, IQ2_XS,
   and IQ1_S require a matrix; all other 34 type descriptors do not. The test
   compares all 37 b13726 type descriptors on Emacs and NeLisp.
+- IQ4_NL and IQ4_XS imatrix encoders apply the b13726 block variance and
+  variance-adjusted weights before the shared IQ4 scale search. Their
+  differential test compares 48 shared-raw-f32 cases across six seeds and
+  four block shapes on both runtimes.
 - Tensor compatibility fallbacks from b13726 `fallback_type_for` and
   `compatible_type_for` are ported in `tools/quantize.el`. The differential
   test extracts those exact C++ functions from the pinned source, links them
@@ -183,7 +187,7 @@ that adapter.
   runtimes: six seeds, five row sizes, six value shapes, and five weight
   patterns. This pass followed the float32 arithmetic correction in the shared
   weighted fitting helper.
-- Encoders for remaining IQ kinds and other importance matrix paths remain open,
+- Encoders for remaining IQ1/IQ2/IQ3 kinds and other importance matrix paths remain open,
   along with quantize tensor mixes, command-line overrides, and imatrix
   parsing/merge/statistics.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
@@ -518,7 +522,8 @@ imatrix file handling, and llama-quantize execution are still open.
 | Tensor assignment and file parsing against reference executable | not yet compared |
 | Model-dependent automatic quantization mixes and full tensor category selection | not implemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
-| 12 no-weight quantizers with imatrix supplied, 72 varied cases | exact bytes on Emacs and NeLisp |
+| 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
+| IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
 | Imatrix merge/statistics | not implemented |

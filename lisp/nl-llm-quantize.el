@@ -1484,14 +1484,14 @@ IQ2_XS, and IQ1_S only."
 
 (cl-defun nl-llm-ggml-encode (type floats &optional imatrix)
   "Encode FLOATS using GGML TYPE.
-IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
+IMATRIX supplies per-value weights to supported weighted quantizers."
   (let* ((name (nl-llm-ggml--type-name type))
          (count (length floats)))
   (when (and imatrix
              (not (member name
                           '("f16" "bf16" "q1_0" "q2_0" "q4_0" "q4_1"
                             "q5_0" "q5_1" "q8_0" "q8_1" "f8_e4m3"
-                            "q8_K"
+                            "q8_K" "iq4_nl" "iq4_xs"
                             "mxfp4" "nvfp4" "tq1_0" "tq2_0" "ptq1_0"
                             "q2_K" "q3_K" "q4_K" "q5_K" "q6_K"))))
       (error "IMATRIX encoding is not implemented for %s" name))
@@ -1541,10 +1541,10 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
         (nl-llm-ggml--encode-ptq1-0-reference floats)))
     (when (string= name "iq4_xs")
       (cl-return-from nl-llm-ggml-encode
-        (nl-llm-ggml--encode-iq4-xs-reference floats)))
+        (nl-llm-ggml--encode-iq4-xs-reference floats imatrix)))
     (when (string= name "iq4_nl")
       (cl-return-from nl-llm-ggml-encode
-        (nl-llm-ggml--encode-iq4-nl-reference floats)))
+        (nl-llm-ggml--encode-iq4-nl-reference floats imatrix)))
     (when (string= name "q8_K")
       (cl-return-from nl-llm-ggml-encode
         (nl-llm-ggml--encode-q8-k-reference floats)))
@@ -2205,14 +2205,34 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
     (dotimes (k 15) (when (< value (aref mid k)) (setq index (1- index))))
     index))
 
-(defun nl-llm-ggml--iq4-xs-fit-group (floats start mid values)
-  "Fit one IQ4_XS 32-value group according to b13726."
+(defun nl-llm-ggml--iq4-sigma2 (floats start size)
+  "Return b13726 IQ4 block variance for SIZE floats at START."
+  (let ((sum 0.0))
+    (dotimes (i size)
+      (let ((x (aref floats (+ start i))))
+        (setq sum (nl-llm-ggml--round-f32
+                   (+ sum (nl-llm-ggml--round-f32 (* x x)))))))
+    (nl-llm-ggml--round-f32
+     (* sum (nl-llm-ggml--round-f32 (/ 2.0 size))))))
+
+(defun nl-llm-ggml--iq4-xs-fit-group (floats start mid values
+                                         &optional imatrix sigma2)
+  "Fit one IQ4 32-value group according to b13726.
+When IMATRIX is non-nil, apply the b13726 variance-adjusted weights using
+block variance SIGMA2."
   (let ((maximum 0.0) (amax 0.0) (weights (make-vector 32 0.0))
         (ids (make-vector 16 0.0)) (sum-xq (make-vector 16 0.0))
         (sum-q2 (make-vector 16 0.0)))
     (dotimes (j 32)
       (let* ((x (aref floats (+ start j))) (ax (abs x)))
-        (aset weights j (nl-llm-ggml--round-f32 (* x x)))
+        (let ((square (nl-llm-ggml--round-f32 (* x x))))
+          (aset weights j
+                (if imatrix
+                    (nl-llm-ggml--round-f32
+                     (* (aref imatrix (+ start j))
+                        (nl-llm-ggml--round-f32
+                         (sqrt (nl-llm-ggml--round-f32 (+ sigma2 square))))))
+                  square)))
         (when (> ax amax) (setq maximum x amax ax))))
     (if (< amax 1e-15) 0.0
       (let* ((d0 (nl-llm-ggml--round-f32 (/ (- maximum) (aref values 0))))
@@ -2247,22 +2267,25 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
                     best (nl-llm-ggml--round-f32 (* d (aref sum-xq ix)))))))
         d))))
 
-(defun nl-llm-ggml--encode-iq4-xs-reference (floats)
+(defun nl-llm-ggml--encode-iq4-xs-reference (floats &optional imatrix)
   "Encode FLOATS as IQ4_XS blocks following llama.cpp b13726."
   (let* ((count (length floats)) (result (make-string (* (/ count 256) 136) 0))
          (mid (make-vector 15 0.0)) (values nl-llm-ggml--iq4-nl-values))
     (unless (= (% count 256) 0)
       (error "IQ4_XS input length must be a multiple of 256"))
+    (when (and imatrix (/= (length imatrix) count))
+      (error "IQ4_XS imatrix length must match input length"))
     (dotimes (k 15)
       (aset mid k (nl-llm-ggml--round-f32
                    (* 0.5 (+ (aref values k) (aref values (1+ k)))))))
     (dotimes (block (/ count 256))
       (let* ((src (* block 256)) (dst (* block 136))
+             (sigma2 (nl-llm-ggml--iq4-sigma2 floats src 256))
              (scales (make-vector 8 0.0)) (lanes (make-vector 256 0))
              (max-scale 0.0) (amax-scale 0.0))
         (dotimes (group 8)
           (let ((scale (nl-llm-ggml--iq4-xs-fit-group
-                        floats (+ src (* group 32)) mid values)))
+                        floats (+ src (* group 32)) mid values imatrix sigma2)))
             (aset scales group scale)
             (when (> (abs scale) amax-scale)
               (setq amax-scale (abs scale) max-scale scale))))
@@ -2303,7 +2326,7 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
               (aset result (+ dst 8 i) (logior lo (ash hi 4)))))))))
     (encode-coding-string result 'binary)))
 
-(defun nl-llm-ggml--encode-iq4-nl-reference (floats)
+(defun nl-llm-ggml--encode-iq4-nl-reference (floats &optional imatrix)
   "Encode FLOATS as IQ4_NL blocks following llama.cpp b13726."
   (let* ((count (length floats))
          (result (make-string (* (/ count 32) 18) 0))
@@ -2311,13 +2334,16 @@ IMATRIX supplies per-value weights for Q4_0 and the K-quant formats."
          (values nl-llm-ggml--iq4-nl-values))
     (unless (= (% count 32) 0)
       (error "IQ4_NL input length must be a multiple of 32"))
+    (when (and imatrix (/= (length imatrix) count))
+      (error "IQ4_NL imatrix length must match input length"))
     (dotimes (i 15)
       (aset mid i (* 0.5 (+ (aref values i) (aref values (1+ i))))))
     (dotimes (block (/ count 32))
       (let* ((src (* block 32)) (dst (* block 18))
              (quantized (make-vector 32 0))
+             (sigma2 (nl-llm-ggml--iq4-sigma2 floats src 32))
              (scale (nl-llm-ggml--iq4-xs-fit-group
-                     floats src mid values))
+                     floats src mid values imatrix sigma2))
              (inverse (if (= scale 0.0) 0.0
                         (nl-llm-ggml--round-f32 (/ 1.0 scale)))))
         (dotimes (j 32)
