@@ -155,6 +155,15 @@ CASES = [
      "{{ '2e+'|float|string }}", {}),
     ("int nonfinite as_int default",
      "{{ 'oops'|int(default=1.0 / 0.0) }}", {}),
+    ("sum integer start and mixed numbers",
+     "{{ [1, 2, 3]|sum }}|{{ [1, 2, 3]|sum(start=10) }}|"
+     "{{ [1.5, 2, -0.5]|sum(start=4) }}", {}),
+    ("sum mapping attribute positional and keyword",
+     "{{ rows|sum('price', 10) }}|{{ rows|sum(attribute='price') }}|"
+     "{{ rows|sum(start=2, attribute='price') }}",
+     {"rows": [{"price": 3}, {"price": 7}]}),
+    ("sum empty and zero start types",
+     "{{ []|sum }}|{{ []|sum(start=2.5)|string }}", {}),
 ]
 
 

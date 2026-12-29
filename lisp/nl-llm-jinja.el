@@ -1022,6 +1022,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (signal 'error
             (list (format "Unknown (built-in) filter '%s' for type String"
                           name))))
+  (when (and (equal name "sum")
+             (not (eq value nl-llm-jinja--missing))
+             (not (or (and (vectorp value) (not (stringp value)))
+                      (and (consp value) (listp value)
+                           (not (consp (car value)))))))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'sum' for type %s"
+                          (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "safe")
              (or (vectorp value) (hash-table-p value)
                  (and (consp value) (consp (car value)))))
@@ -1348,25 +1356,61 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (if reject (not selected) selected)))
          sequence))))
     ("sum"
-     (let* ((sequence (cond ((vectorp value) (append value nil))
-                            ((listp value) value)
-                            (t (error "Jinja sum filter requires a sequence"))))
-            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
+     (let* ((positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (start-keyword (assoc-string "start" arguments))
+            (attribute-present (or attribute-keyword positional))
             (attribute (if attribute-keyword (cdr attribute-keyword)
-                         (car positional)))
+                         (if positional (car positional)
+                           nl-llm-jinja--missing)))
             (start (if start-keyword (cdr start-keyword)
-                     (or (cadr positional) 0)))
-            (total start))
-       (dolist (item sequence)
-         (let ((number (if attribute
-                           (nl-llm-jinja--member item attribute)
-                         item)))
-           (unless (numberp number)
-             (error "Jinja sum filter requires numeric values"))
-           (setq total (+ total number))))
-       total))
+                     (if (cdr positional) (cadr positional) 0))))
+       (dolist (argument arguments)
+         (when (and (nl-llm-jinja--keyword-argument-p argument)
+                    (not (member (car argument) '("attribute" "start"))))
+           (signal 'error
+                   (list (format "Function 'sum' got an unexpected keyword argument '%s'"
+                                 (car argument))))))
+       (when (> (length arguments) 2)
+         (signal 'error
+                 (list (format "Function 'sum' expected between 1 and 3 arguments, got %d"
+                               (1+ (length arguments))))))
+       (let ((sequence (cond ((and (vectorp value) (not (stringp value)))
+                              (append value nil))
+                             ((and (consp value) (listp value)
+                                   (not (consp (car value)))) value)
+                             (t (signal 'error
+                                        (list (format "Function 'sum' expected value of type N4jinja11value_arrayE, got %s"
+                                                      (nl-llm-jinja--value-type-name value)))))))
+             (is-float (floatp start))
+             (total (nl-llm-jinja--as-float-argument start)))
+         (dolist (item sequence)
+           (let ((number (if attribute-present
+                             (if (and (hash-table-p item)
+                                      (not (or (stringp attribute)
+                                               (numberp attribute))))
+                                 nl-llm-jinja--missing
+                               (nl-llm-jinja--member item attribute))
+                           item)))
+             (when (eq number nl-llm-jinja--missing)
+               (signal 'error
+                       (list (format "sum: %s has no attribute '%s'"
+                                     (nl-llm-jinja--value-type-name item)
+                                     (cond ((stringp attribute) attribute)
+                                           ((null attribute) "None")
+                                           ((eq attribute t) "True")
+                                           ((eq attribute :false) "False")
+                                           ((numberp attribute)
+                                            (nl-llm-jinja--string attribute))
+                                           (t (error "%s is not a string value"
+                                                     (nl-llm-jinja--value-type-name attribute))))))))
+             (unless (or (integerp number) (floatp number))
+               (signal 'error
+                       (list (format "sum: unsupported operand type %s"
+                                     (nl-llm-jinja--value-type-name number)))))
+             (setq is-float (or is-float (floatp number))
+                   total (+ total (nl-llm-jinja--as-float number)))))
+         (if is-float total (nl-llm-jinja--float-to-int total)))))
     ("dictsort" (nl-llm-jinja--mapping-method value "dictsort" arguments))
     ("first"
      (cond ((and (vectorp value) (> (length value) 0)) (aref value 0))

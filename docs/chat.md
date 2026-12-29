@@ -233,3 +233,11 @@ parity are recorded in `chat-model-sweep-data.el`; additional image payload
 representations and separate reasoning field variants remain open.
 
 The `max` filter now has reference-generated `attribute` and `case_sensitive` fixtures, complementing the corresponding `min` option cases. Both Emacs and NeLisp suites pass these cases.
+
+The `sum` filter follows b13726's argument order and validation: `attribute`
+may be positional or named, `start` is converted through `as_float`, array
+members must be Integer or Float values, and mixed numeric inputs return a
+Float. Coverage includes integer and float starts, record attributes, empty
+arrays, invalid starts, missing attributes, unexpected keywords, and Boolean
+members. The 16-seed shape generator also varies numeric arrays, record arrays,
+and integer or float starts; all outputs come from the b13726 reference.

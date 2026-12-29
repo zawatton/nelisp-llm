@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
          7, 99, 65537, 1234567, 9876543, 0xBAD5EED, 0x5EED, 0xDEADBEEF]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01"]
@@ -144,6 +144,14 @@ def make_cases(seed):
                                                "0x1p2000"]),
                           "default": rng.choice([-1.5, 0, 0.0, 7.0, 2,
                                                  True, False])})
+        elif kind == "sum":
+            values = [rng.choice([-9, -2, 0, 1, 3, 8, -1.5, 0.25, 2.5])
+                      for _ in range(rng.randint(0, 8))]
+            rows = [{"rank": rng.choice([-9, -2, 0, 1, 3, 8, -1.5, 0.25, 2.5])}
+                    for _ in range(rng.randint(0, 6))]
+            cases.append({"kind": kind, "numbers": values, "rows": rows,
+                          "start": rng.choice([-7, 0, 4, -1.5, 0.25, 2.5]),
+                          "row_start": rng.choice([-3, 0, 5, -0.5, 1.25])})
         else:
             cases.append({"kind": kind})
     return cases
