@@ -500,3 +500,11 @@ The expected column comes from the b13726 `llama-gguf FILE r 1` reader. The Emac
 | alignment-type-int32 | reject | reject | reject |
 | alignment-high-bit | accept | accept | accept |
 | typed-empty-array | accept | accept | accept |
+
+The writer now also creates new metadata-only or tensor-bearing files from typed
+records through `nl-llm-gguf-write-new`. Emacs and NeLisp output matches the
+b13726 Python writer byte for byte for an architecture string, unsigned 16-bit,
+bool, and UTF-8 string fixture. Tensor payloads are supplied as unibyte strings.
+The new constructor does not yet encode floating-point metadata or infer tensor
+payload sizes from GGML types; these cases remain open and must be added before
+claiming general writer parity.

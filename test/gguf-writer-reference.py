@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Create new-writer golden bytes using the b13726 GGUFWriter."""
+import sys
+from pathlib import Path
+sys.path.insert(0, "/tmp/llama-ref/src/gguf-py")
+from gguf import GGUFWriter  # noqa: E402
+path = Path("test/fixtures/gguf-writer-reference.gguf")
+writer = GGUFWriter(path, "test")
+writer.add_uint16("sample.u16", 513)
+writer.add_bool("sample.flag", True)
+writer.add_string("sample.text", "reference λ")
+writer.write_header_to_file()
+writer.write_kv_data_to_file()
+writer.write_tensors_to_file()
+writer.close()
+if path.stat().st_size >= 300 * 1024:
+    raise SystemExit("writer fixture too large")
+print(f"reference wrote {path.stat().st_size} bytes")

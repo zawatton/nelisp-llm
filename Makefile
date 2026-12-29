@@ -663,6 +663,9 @@ test/fixtures/gguf-metadata.gguf: test/fixtures/gguf-metadata.json
 test/fixtures/gguf-tensors.gguf: test/fixtures/gguf-metadata.json
 	@test -f $@
 
+test/fixtures/gguf-writer-reference.gguf:
+	python3 test/gguf-writer-reference.py
+
 test-gguf: lisp/nl-llm-gguf.elc test/fixtures/gguf-metadata.gguf test/fixtures/gguf-tensors.gguf
 	$(EMACS) -Q --batch -L lisp -l test/gguf-test.el
 
@@ -698,4 +701,8 @@ test-gguf-override: lisp/nl-llm-gguf.elc test/fixtures/gguf-override-reference.j
 	$(EMACS) -Q --batch -L lisp -l test/gguf-override-test.el
 	$(NELISP) -L lisp --load test/gguf-override-test.el
 
-.PHONY: test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override
+test-gguf-new-writer: lisp/nl-llm-gguf-write.elc test/fixtures/gguf-writer-reference.gguf
+	$(EMACS) -Q --batch -L lisp -l test/gguf-new-writer-test.el
+	$(NELISP) -L lisp --load test/gguf-new-writer-test.el
+
+.PHONY: test-gguf-new-writer test-gguf test-gguf-nelisp test-gguf-edge test-gguf-random test-gguf-write test-gguf-split test-gguf-override test-gguf-new-writer

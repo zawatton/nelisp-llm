@@ -24,6 +24,53 @@
   (let ((bytes (encode-coding-string value 'utf-8 t)))
     (concat (nl-llm-gguf-write--uint (length bytes) 8) bytes)))
 
+(defun nl-llm-gguf-write--value (type value)
+  "Encode metadata VALUE of GGUF TYPE (numeric GGUFValueType)."
+  (if (= type 8)
+      (nl-llm-gguf-write--string value)
+    (let ((width (aref [1 1 2 2 4 4 4 1 8 0 8 8 8] type)))
+      (if (= type 9)
+          (let* ((subtype (car value)) (items (cdr value)))
+            (concat (nl-llm-gguf-write--uint subtype 4)
+                    (nl-llm-gguf-write--uint (length items) 8)
+                    (mapconcat (lambda (item) (nl-llm-gguf-write--value subtype item)) items "")))
+        (nl-llm-gguf-write--uint (if (= type 7) (if value 1 0) value) width)))))
+
+(defun nl-llm-gguf-write-field (key type value)
+  "Encode metadata KEY, TYPE and VALUE as one GGUF record.
+For arrays, VALUE is (ELEMENT-TYPE . ITEMS)."
+  (concat (nl-llm-gguf-write--string key)
+          (nl-llm-gguf-write--uint type 4)
+          (nl-llm-gguf-write--value type value)))
+
+(defun nl-llm-gguf-write-new (path metadata &optional tensors version alignment)
+  "Write a new GGUF file at PATH from METADATA and TENSORS.
+METADATA is a list of (KEY TYPE VALUE) records; array VALUE is
+(ELEMENT-TYPE . ITEMS). TENSORS are plists with :name, :type, :dims and
+:data as an unibyte string. VERSION defaults to 3 and ALIGNMENT to 32."
+  (let ((fields (mapcar (lambda (item)
+                          (nl-llm-gguf-write-field (nth 0 item) (nth 1 item) (nth 2 item)))
+                        metadata))
+        (records nil))
+    (dolist (item tensors)
+      (let ((data (plist-get item :data)))
+        (push (list :name (plist-get item :name) :type (plist-get item :type)
+                    :dims (plist-get item :dims) :bytes (length data)
+                    :file path :source-at 0 :full-dims (plist-get item :full-dims)) records)))
+    (setq records (nreverse records))
+    (if records
+        (let ((temporary (make-temp-file (expand-file-name ".gguf-data-" (or (file-name-directory path) default-directory)))))
+          (unwind-protect
+              (progn
+                (with-temp-buffer
+                  (set-buffer-multibyte nil)
+                  (dolist (item tensors) (insert (plist-get item :data)))
+                  (let ((coding-system-for-write 'binary)) (write-region (point-min) (point-max) temporary nil 'silent)))
+                (dolist (record records) (plist-put record :file temporary))
+                (nl-llm-gguf-write-records path (or version 3) (or alignment 32) fields records))
+            (when (file-exists-p temporary) (delete-file temporary))))
+      (nl-llm-gguf-write-records path (or version 3) (or alignment 32) fields nil))))
+
 (defun nl-llm-gguf-write-u16-field (key value)
   "Encode KEY and unsigned 16-bit VALUE as a raw GGUF metadata field."
   (concat (nl-llm-gguf-write--string key)
