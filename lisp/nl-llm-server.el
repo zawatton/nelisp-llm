@@ -144,9 +144,14 @@ This exercises the save file protocol without pretending to contain KV data."
 
 (defun nl-llm-server--auth-p (headers)
   "Return non-nil when HEADERS satisfy the configured API key."
-  (or (null nl-llm-server-api-key)
-      (equal (nl-llm-http--header-value headers "authorization")
-             (concat "Bearer " nl-llm-server-api-key))))
+  (let* ((authorization (nl-llm-http--header-value headers "authorization"))
+         (provided (if (and authorization (not (string-empty-p authorization)))
+                       authorization
+                     (nl-llm-http--header-value headers "x-api-key")))
+         (provided (if (and provided (string-prefix-p "Bearer " provided))
+                       (substring provided 7) provided)))
+    (or (null nl-llm-server-api-key)
+        (equal provided nl-llm-server-api-key))))
 
 (defun nl-llm-server--completion (body path)
   "Create a non-streaming completion response for BODY and PATH."

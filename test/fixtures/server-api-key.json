@@ -1,0 +1,86 @@
+{
+  "cases": [
+    {
+      "name": "missing",
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": []
+      },
+      "headers": {},
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Invalid API Key",
+          "type": "authentication_error",
+          "code": 401
+        }
+      }
+    },
+    {
+      "name": "raw authorization",
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": []
+      },
+      "headers": {
+        "Authorization": "fixture-key"
+      },
+      "status": 200,
+      "body": {
+        "content": ""
+      }
+    },
+    {
+      "name": "bearer authorization",
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": []
+      },
+      "headers": {
+        "Authorization": "Bearer fixture-key"
+      },
+      "status": 200,
+      "body": {
+        "content": ""
+      }
+    },
+    {
+      "name": "anthropic header",
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": []
+      },
+      "headers": {
+        "X-Api-Key": "fixture-key"
+      },
+      "status": 200,
+      "body": {
+        "content": ""
+      }
+    },
+    {
+      "name": "wrong authorization takes precedence",
+      "method": "POST",
+      "path": "/detokenize",
+      "request": {
+        "tokens": []
+      },
+      "headers": {
+        "Authorization": "wrong",
+        "X-Api-Key": "fixture-key"
+      },
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Invalid API Key",
+          "type": "authentication_error",
+          "code": 401
+        }
+      }
+    }
+  ]
+}

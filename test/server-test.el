@@ -244,6 +244,27 @@
         (should (equal (nl-llm-server-test--canonical-json (cadr route))
                        (nl-llm-server-test--canonical-json expected)))))))
 
+(ert-deftest nl-llm-server-reference-api-key-headers ()
+  (let* ((fixture-path (expand-file-name "fixtures/server-api-key.json"
+                                         nl-llm-server-test--directory))
+         (fixture (json-parse-string (with-temp-buffer
+                                       (insert-file-contents fixture-path)
+                                       (buffer-string))
+                                     :object-type 'plist :array-type 'list))
+         (nl-llm-server-backend (nl-llm-server-test-backend))
+         (nl-llm-server-api-key "fixture-key"))
+    (dolist (case (plist-get fixture :cases))
+      (let* ((fixture-headers (plist-get case :headers))
+             (headers (cl-loop for tail on fixture-headers by #'cddr
+                               collect (cons (downcase (substring (symbol-name (car tail)) 1))
+                                             (cadr tail))))
+             (route (nl-llm-server--route (plist-get case :method)
+                                          (plist-get case :path)
+                                          (plist-get case :request) headers)))
+        (should (= (car route) (plist-get case :status)))
+        (should (equal (nl-llm-server-test--canonical-json (cadr route))
+                       (nl-llm-server-test--canonical-json (plist-get case :body))))))))
+
 (ert-deftest nl-llm-server-reference-slot-action-disabled-fixture ()
   (let* ((fixture-path (expand-file-name "fixtures/server-slot-action-disabled.json"
                                          nl-llm-server-test--directory))
