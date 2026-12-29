@@ -1189,6 +1189,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (format " (hint: '%s')"
                                       nl-llm-jinja--undefined-hint)
                             "")))))
+  (when (and (equal name "abs") (not (numberp value)))
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'abs' for type %s%s"
+                          (nl-llm-jinja--value-type-name value)
+                          (if (and (eq value nl-llm-jinja--missing)
+                                   nl-llm-jinja--undefined-hint)
+                              (format " (hint: '%s')"
+                                      nl-llm-jinja--undefined-hint)
+                            "")))))
   (when (and (equal name "sum")
              (not (eq value nl-llm-jinja--missing))
              (not (or (and (vectorp value) (not (stringp value)))

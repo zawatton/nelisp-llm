@@ -342,3 +342,6 @@ optional positional fallback, and matches the reference count and key-type
 diagnostics.
 The `dictsort` filter now rejects non-object receivers with b13726's typed
 unknown-filter diagnostic, including the undefined variable hint.
+The `abs` filter likewise uses the source's Integer and Float receiver table;
+other types report the typed unknown-filter error instead of a generic numeric
+conversion error.
