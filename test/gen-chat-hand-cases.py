@@ -40,6 +40,7 @@ CASES = [
     ("floor division", "{{ 7 // 2 }}", {}),
     ("modulo", "{{ 7 % 3 }}", {}),
     ("float modulo", "{{ 7.5 % 2 }},{{ c % 2 }},{{ 7.5 % b }},{{ c % 3 }},{{ 6.0 % b }}", {"b": -2, "c": -7.5}),
+    ("division infinities and nan", "{{ 1 / 0 }},{{ 1.0 / 0.0 }},{{ 0.0 / 0.0 }}", {}),
     ("string concatenation", "{{ 'a' ~ 'b' }}", {}),
     ("equal true", "{{ role == 'user' }}", {"role": "user"}),
     ("equal false", "{{ role == 'assistant' }}", {"role": "user"}),

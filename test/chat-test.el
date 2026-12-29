@@ -68,7 +68,8 @@
                 "divisibleby" "bad-divisor" "range-zero" "range-count"
                 "range-type" "range-bound" "raise-count" "raise-type"
                 "default-no-arg" "undefined-comparison" "null-arithmetic"
-                "mixed-comparison" "array-subtraction"))
+                "mixed-comparison" "array-subtraction" "integer-div-zero"
+                "integer-mod-zero"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))
