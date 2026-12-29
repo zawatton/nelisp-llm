@@ -8,6 +8,33 @@
 (require 'nl-llm-gguf)
 (require 'nl-llm-convert-tensor-data)
 
+(defun nl-llm-convert-split-size-bytes (split-size)
+  "Convert b13726 SPLIT-SIZE syntax to a byte count.
+
+Decimal K, M, and G suffixes use powers of 1000, as in
+`convert_hf_to_gguf.py'."
+  (unless (stringp split-size)
+    (error "Invalid split size: %s, must be a number, optionally followed by K, M, or G"
+           split-size))
+  (let* ((length (length split-size))
+         (suffix (and (> length 0) (aref split-size (1- length))))
+         (multiplier (pcase suffix (?K 1000) (?M 1000000) (?G 1000000000)
+                       (_ 1)))
+         (digits (if (> multiplier 1) (substring split-size 0 -1) split-size))
+         (numeric (if (> multiplier 1)
+                      (string-match-p "\\`[-+]?[0-9]+[ \t\n\r]*\\'" digits)
+                    (string-match-p "\\`[0-9]+\\'" digits))))
+    (unless numeric
+      (if (> multiplier 1)
+          (error "invalid literal for int() with base 10: %s%s%s"
+                 (string 39) digits (string 39))
+        (error "Invalid split size: %s, must be a number, optionally followed by K, M, or G"
+               split-size)))
+    (let ((number (string-to-number digits)))
+      (when (< number 0)
+        (error "Invalid split size: %s, must be positive" split-size))
+      (* number multiplier))))
+
 (defun nl-llm-convert--nested-architecture (config)
   "Return architecture selection from CONFIG, or nil when it is absent.
 
