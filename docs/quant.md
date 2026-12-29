@@ -689,7 +689,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
 | Tensor quantization eligibility | exact results for 5,576 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 35,788 cases per path on Emacs and NeLisp |
-| Q5_K_M attention-v and FFN-down layer adjustments | exact results for 14,104 cases on Emacs and NeLisp |
+| Q5_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 14,104 cases per path on Emacs and NeLisp |
 | Q4_K_S attention-v and FFN-down layer adjustments | exact results for 32,096 cases on Emacs and NeLisp |
 | Q3_K_M category adjustments and model overrides | exact results for 12,823 cases on Emacs and NeLisp |
 | Q3_K_L category adjustments and model overrides | exact results for 1,056 cases on Emacs and NeLisp |

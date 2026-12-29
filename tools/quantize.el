@@ -517,6 +517,23 @@ retain `q5_K'."
     'q6_K)
    (t 'q5_K)))
 
+(defun nl-llm-quantize-q5-k-m-mix-function (context)
+  "Return a resolver MIX-FUNCTION for b13726 Q5_K_M using CONTEXT.
+CONTEXT may contain :attention-index and :attention-count for attention-v
+categories, :ffn-down-index and :ffn-down-count for FFN-down, and
+:expert-count. The callback applies the appropriate mix counter per category."
+  (let ((experts (or (plist-get context :expert-count) 1))
+        (attention-index (or (plist-get context :attention-index) 0))
+        (attention-count (or (plist-get context :attention-count) 0))
+        (down-index (or (plist-get context :ffn-down-index) 0))
+        (down-count (or (plist-get context :ffn-down-count) 0)))
+    (lambda (_default _tensor-name category)
+      (if (nl-llm-quantize-attention-v-category-p category)
+          (nl-llm-quantize-q5-k-m-layer-adjustment
+           category attention-index attention-count experts)
+        (nl-llm-quantize-q5-k-m-layer-adjustment
+         category down-index down-count experts)))))
+
 (defun nl-llm-quantize-q4-k-s-layer-adjustment
     (category layer layer-count &optional falcon expert-count)
   "Return b13726 Q4_K_S layer adjustment for CATEGORY.
