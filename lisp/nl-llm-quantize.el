@@ -1418,6 +1418,83 @@ The b13726 `ggml_quantize_requires_imatrix' predicate is true for IQ2_XXS,
 IQ2_XS, and IQ1_S only."
   (member (nl-llm-ggml--type-name type) '("iq2_xxs" "iq2_xs" "iq1_s")))
 
+(defun nl-llm-quantize--legacy-i32 (raw offset)
+  "Read a signed little-endian int32 from RAW at OFFSET."
+  (when (> (+ offset 4) (length raw))
+    (error "Truncated legacy imatrix at byte %d" offset))
+  (let ((value (nl-llm-ggml--read-u32le raw offset)))
+    (if (>= value #x80000000) (- value #x100000000) value)))
+
+(defun nl-llm-quantize--legacy-tail (raw offset size)
+  "Read the optional legacy chunk count and dataset tail from RAW."
+  (let* ((has-chunk (>= (- size offset) 4))
+         (chunk-count (if has-chunk
+                          (nl-llm-quantize--legacy-i32 raw offset)
+                        0))
+         (offset (+ offset (if has-chunk 4 0)))
+         (has-length (>= (- size offset) 4))
+         (dataset-length (if has-length
+                             (nl-llm-quantize--legacy-i32 raw offset)
+                           0))
+         (offset (+ offset (if has-length 4 0)))
+         (datasets
+          (if (and (> dataset-length 0)
+                   (<= dataset-length (- size offset)))
+              (let* ((bytes (substring raw offset (+ offset dataset-length)))
+                     (end (or (cl-position 0 bytes) dataset-length)))
+                (list (decode-coding-string (substring bytes 0 end) 'utf-8)))
+            nil)))
+    (list chunk-count datasets)))
+
+(defun nl-llm-quantize-read-imatrix-legacy (file)
+  "Read llama.cpp b13726 legacy imatrix FILE without external programs.
+Return a plist with :format `legacy', :entries, :datasets, and :chunk-count.
+Each entry is (NAME . PLIST), with :counts and :sums vectors."
+  (let* ((raw (with-temp-buffer
+                (set-buffer-multibyte nil)
+                (insert-file-contents-literally file)
+                (buffer-string)))
+         (size (length raw))
+         (offset 4)
+         (n-entries (nl-llm-quantize--legacy-i32 raw 0))
+         (entries nil)
+         (datasets nil)
+         (chunk-count 0)
+         (index 0))
+    (unless (> n-entries 0)
+      (error "No data in legacy imatrix %s" file))
+    (while (< index n-entries)
+      (let ((name-length (nl-llm-quantize--legacy-i32 raw offset)))
+        (setq offset (+ offset 4))
+        (unless (and (>= name-length 0) (<= name-length (- size offset)))
+          (error "Invalid legacy imatrix tensor name length %d" name-length))
+        (let* ((name-bytes (substring raw offset (+ offset name-length)))
+               (name-end (or (cl-position 0 name-bytes) name-length))
+               (name (decode-coding-string (substring name-bytes 0 name-end) 'utf-8)))
+          (setq offset (+ offset name-length))
+          (let ((calls (nl-llm-quantize--legacy-i32 raw offset)))
+            (setq offset (+ offset 4))
+            (let ((n-values (nl-llm-quantize--legacy-i32 raw offset)))
+              (setq offset (+ offset 4))
+              (unless (> n-values 0)
+                (error "Invalid legacy imatrix value count %d" n-values))
+              (when (> (+ offset (* n-values 4)) size)
+                (error "Truncated legacy imatrix at byte %d" offset))
+              (let ((sums (nl-llm-ggml-decode
+                           'f32 (substring raw offset (+ offset (* n-values 4))) n-values)))
+                (setq offset (+ offset (* n-values 4)))
+                (setq entries
+                      (cons (cons name (list :counts (vector calls)
+                                             :sums sums :activations [] :stats []))
+                            (cl-remove name entries :key #'car :test #'string=))))))))
+      (setq index (1+ index)))
+    ;; The legacy tail is optional: chunk count followed by an optional dataset.
+    (let ((tail (nl-llm-quantize--legacy-tail raw offset size)))
+      (setq chunk-count (car tail) datasets (cadr tail)))
+    (list :format 'legacy
+          :entries (sort entries (lambda (a b) (string< (car a) (car b))))
+          :datasets datasets :chunk-count chunk-count)))
+
 (defun nl-llm-ggml-decode-to-f32-string (type string n)
   "Return N decoded TYPE values as a little-endian f32 unibyte STRING."
   (let ((name (nl-llm-ggml--type-name type)))
