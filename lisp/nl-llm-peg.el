@@ -450,6 +450,10 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
               (enum-present (plist-member schema :enum))
               (enum (plist-get schema :enum))
               (type (plist-get schema :type))
+              (min-length (or (plist-get schema :minLength) 0))
+              (max-length (or (plist-get schema :maxLength) -1))
+              (string-bounds (and (equal type "string")
+                                  (or (> min-length 0) (>= max-length 0))))
               (type-list
                (and (listp type)
                     (cl-every (lambda (item)
@@ -483,12 +487,29 @@ as it does in llama.cpp; grammar generation may use SCHEMA to constrain output."
                      (push (cons "null" (cons :raw "\"null\""))
                            nl-llm-peg--grammar-definitions)))
                  (mapconcat #'identity type-list " | "))
+                (string-bounds
+                 (unless (member "char" nl-llm-peg--grammar-seen)
+                   (push "char" nl-llm-peg--grammar-seen)
+                   (push (cons "char"
+                               (cons :raw
+                                     "[^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})"))
+                         nl-llm-peg--grammar-definitions))
+                 (let ((repeat (cond
+                                ((and (= min-length 0) (= max-length 1)) "char?")
+                                ((and (= min-length 1) (< max-length 0)) "char+")
+                                ((and (= min-length 0) (< max-length 0)) "char*")
+                                ((= max-length 0) "\"\"")
+                                (t (format "char{%d,%s}" min-length
+                                           (if (< max-length 0) "" max-length))))))
+                   (concat (nl-llm-peg--grammar-quote "\"") " " repeat " "
+                           (nl-llm-peg--grammar-quote "\""))))
                 ((member type '("string" "number" "boolean" "null" "array"))
                  type)
                 ((equal type "object") "object")
                 (t child))))
          (cond
-          ((or alternatives constant enum-present type-list (equal type "object"))
+          ((or alternatives constant enum-present type-list string-bounds
+               (equal type "object"))
            (unless (member name nl-llm-peg--grammar-seen)
              (push name nl-llm-peg--grammar-seen)
              (push (cons name (cons :raw expression))
