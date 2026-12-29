@@ -337,6 +337,21 @@ subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
                 "--outfile", str(ROOT / "llama-added-token-collision.reference.gguf")], check=True,
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+for label, special in (("true", True), ("false", False), ("null", None)):
+    added_special = ROOT / f"llama-added-special-{label}"
+    added_special.mkdir(exist_ok=True)
+    for filename in ("tokenizer.model", "tokenizer_config.json",
+                     "special_tokens_map.json", "config.json"):
+        (added_special / filename).write_bytes((ROOT / "llama" / filename).read_bytes())
+    added_config = json.loads((added_special / "tokenizer_config.json").read_text())
+    added_config["added_tokens_decoder"] = {
+        "4": {"content": "▁custom", "special": special, "normalized": True}}
+    (added_special / "tokenizer_config.json").write_text(json.dumps(added_config))
+    subprocess.run([sys.executable, "/tmp/llama-ref/src/convert_hf_to_gguf.py",
+                    str(added_special), "--vocab-only", "--model-name", "Test",
+                    "--outfile", str(ROOT / f"llama-added-special-{label}.reference.gguf")],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 chat = ROOT / "llama-template-list"
 chat.mkdir(exist_ok=True)
 for filename in ("tokenizer.model", "special_tokens_map.json", "config.json"):
@@ -597,4 +612,4 @@ bpe_reference.write_text(json.dumps({
     "accepted": result.returncode == 0,
     "error": result.stderr.splitlines()[-1] if result.stderr else "",
 }))
-print("generated forty-eight reference metadata cases and eight reference verdicts")
+print("generated fifty-one reference metadata cases and eight reference verdicts")

@@ -20,6 +20,8 @@
                    "llama-linear" "llama-longrope" "llama-norms"
                    "llama-special-flags" "llama-special-flags-nonbool" "llama-special-ids"
                    "llama-added-token-collision"
+                   "llama-added-special-true" "llama-added-special-false"
+                   "llama-added-special-null"
                    "llama-template-list" "llama-template-string" "llama-jinja" "llama-json-template"
                    "llama-prefix-space-true" "llama-prefix-space-false"
                    "llama-prefix-space-null" "llama-prefix-space-zero" "llama-prefix-space-empty-array"
