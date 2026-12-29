@@ -342,6 +342,16 @@
                  value)
                 (truncate (string-to-number (match-string 0 value))) 0))
            (t 0)))
+    ("float"
+     (cond ((numberp value) (float value))
+           ((eq value t) 1.0)
+           ((or (null value) (eq value :false)) 0.0)
+           ((stringp value)
+            (if (string-match
+                 "\\`[[:space:]]*[-+]?[0-9]+\\(?:\\.[0-9]*\\)?"
+                 value)
+                (float (string-to-number (match-string 0 value))) 0.0))
+           (t 0.0)))
     ((or "upper" "lower" "trim" "strip")
      (let ((string (nl-llm-jinja--string value)))
        (pcase name
