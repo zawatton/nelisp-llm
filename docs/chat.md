@@ -41,7 +41,8 @@ so assignments made after a macro declaration remain visible inside the macro.
 `call` blocks bind their caller closure into macros and preserve that closure
 when it is saved in a namespace and invoked after the enclosing macro returns.
 `dict` and `namespace` construct mappings from a positional mapping or iterable
-of pairs as well as keyword fields, matching the b13726 global builtins.
+of pairs as well as keyword fields, with later duplicate keys replacing prior
+values as in the b13726 global builtins.
 Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.

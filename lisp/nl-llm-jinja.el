@@ -1622,6 +1622,20 @@ When CALLER is non-nil, bind it as the macro's caller function."
              (setq vars (nl-llm-jinja--bind vars name value)))
     (nl-llm-jinja--render-nodes body vars)))
 
+(defun nl-llm-jinja--merge-object-fields (fields)
+  "Return ordered object FIELDS with later duplicate keys replacing values."
+  (let ((seen (make-hash-table :test 'equal))
+        (values (make-hash-table :test 'equal))
+        (keys nil))
+    (dolist (field fields)
+      (let ((key (car field)))
+        (unless (gethash key seen)
+          (puthash key t seen)
+          (push key keys))
+        (puthash key (cdr field) values)))
+    (mapcar (lambda (key) (cons key (gethash key values)))
+            (nreverse keys))))
+
 (defun nl-llm-jinja--eval-macro-arguments (arguments vars)
   "Evaluate macro ARGUMENTS in VARS while preserving keyword boundaries."
   (let (result)
@@ -1805,7 +1819,9 @@ When CALLER is non-nil, bind it as the macro's caller function."
               (error "Jinja %s positional argument must be a mapping or pairs"
                      (cadr expression))))
             (when reverse-fields (setq fields (nreverse fields)))
-            (setq fields (nconc fields keywords))
+            (setq fields
+                  (nl-llm-jinja--merge-object-fields
+                   (nconc fields keywords)))
             (if (or (equal (cadr expression) "namespace")
                     (null fields))
                 (let ((table (make-hash-table :test 'equal)))

@@ -1,1 +1,1 @@
-{{ dict(name="Ada", count=3)|tojson }}|{{ dict()|tojson }}|{{ dict([])|tojson }}|{{ dict([("a", 1), ("b", 2)])|tojson }}|{{ dict([("a", 1)], b=2)|tojson }}|{{ dict(data)|tojson }}|{{ dict(data, e=5)|tojson }}|{% set ns = namespace([("x", 3)], y=4) %}{{ ns.x }},{{ ns.y }}
+{{ dict(name="Ada", count=3)|tojson }}|{{ dict()|tojson }}|{{ dict([])|tojson }}|{{ dict([("a", 1)], a=2)|tojson }}|{{ dict([("a", 1), ("b", 2)])|tojson }}|{{ dict([("a", 1)], b=2)|tojson }}|{{ dict(data)|tojson }}|{{ dict(data, e=5)|tojson }}|{% set ns = namespace([("x", 3)], y=4) %}{{ ns.x }},{{ ns.y }}
