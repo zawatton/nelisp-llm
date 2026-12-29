@@ -7,7 +7,8 @@
 
 (cl-defstruct (nl-llm-sampler (:constructor nl-llm-sampler--create))
   params history rng xtc-rng adaptive-rng mirostat-rng
-  adaptive-weighted adaptive-total adaptive-pending-id adaptive-pending-index adaptive-original-probs)
+  adaptive-weighted adaptive-total adaptive-pending-id adaptive-pending-index adaptive-original-probs
+  mirostat-mu)
 
 (defconst nl-llm-sampler--defaults
   '(:seed #xffffffff :top-k 40 :top-p 0.95 :min-p 0.05 :typical-p 1.0
@@ -18,7 +19,8 @@
     :sampling-seq nil :dynamic-temperature-range 0.0
     :dynamic-temperature-exponent 1.0 :top-n-sigma -1.0
     :xtc-probability 0.0 :xtc-threshold 0.1
-    :adaptive-target -1.0 :adaptive-decay 0.9))
+    :adaptive-target -1.0 :adaptive-decay 0.9
+    :mirostat 0 :mirostat-tau 5.0 :mirostat-eta 0.1 :mirostat-m 100))
 
 (defun nl-llm-sampler--parse-seq (sequence &optional chars)
   "Parse llama.cpp SEQUENCE names or compact sampler CHARS."
@@ -68,7 +70,8 @@
                               :adaptive-weighted (/ (plist-get p :adaptive-target)
                                                     (- 1.0 (plist-get p :adaptive-decay)))
                               :adaptive-total (/ 1.0 (- 1.0 (plist-get p :adaptive-decay)))
-                              :adaptive-pending-id nil :adaptive-pending-index nil))))
+                              :adaptive-pending-id nil :adaptive-pending-index nil
+                              :mirostat-mu (* 2.0 (plist-get p :mirostat-tau))))))
 
 (defun nl-llm-sampler--logits (logits)
   "Decode LOGITS as vector or little-endian float32 unibyte string."
@@ -94,6 +97,44 @@
     (cond ((= exponent 255) (if (= mantissa 0) (* sign 1.0e+INF) 0.0))
           ((= exponent 0) (* sign mantissa (expt 2.0 -149)))
           (t (* sign (+ 1.0 (/ mantissa 8388608.0)) (expt 2.0 (- exponent 127)))))))
+
+(defun nl-llm-sampler--f32-round (number)
+  "Round NUMBER to IEEE-754 binary32 and return it as an Elisp float."
+  (if (= number 0.0) 0.0
+    (let* ((negative (< number 0.0)) (x (abs number))
+           (exponent (floor (/ (log x) (log 2.0))))
+           (scale (expt 2.0 exponent))
+           (mantissa (round (* (- (/ x scale) 1.0) 8388608.0))))
+      (when (>= mantissa 8388608)
+        (setq mantissa 0 exponent (1+ exponent)))
+      (when (< exponent -126)
+        (setq mantissa (round (/ x (expt 2.0 -149))) exponent -127))
+      (if (> exponent 127) (if negative -3.4028234663852886e+38 3.4028234663852886e+38)
+        (let ((bits (if (< exponent -126)
+                        (logand mantissa #x7fffff)
+                      (logior (ash (+ exponent 127) 23) (logand mantissa #x7fffff)))))
+          (nl-llm-sampler--f32 (if negative (logior bits #x80000000) bits)))))))
+
+(defun nl-llm-sampler--softmax-f32 (pairs)
+  "Compute b13726 softmax probabilities with float32 intermediate rounding."
+  (when pairs
+    (let ((maximum (apply #'max (mapcar #'car pairs))) (sum 0.0) (weights nil))
+      (dolist (x pairs)
+        (let ((weight (nl-llm-sampler--f32-round (exp (nl-llm-sampler--f32-round (- (car x) maximum))))))
+          (push (cons weight (cdr x)) weights)
+          (setq sum (nl-llm-sampler--f32-round (+ sum weight)))))
+      (setq weights (nreverse weights))
+      (mapcar (lambda (x) (cons (nl-llm-sampler--f32-round (/ (car x) sum)) (cdr x))) weights))))
+
+(defun nl-llm-sampler--discrete-index (weights state)
+  "Draw from WEIGHTS with std::discrete_distribution using MT STATE."
+  (let* ((random (nl-llm-sampler--uniform-from-state state))
+         (total (apply #'+ (mapcar #'car weights)))
+         (target (* random total)) (sum 0.0) (index 0))
+    (while (and (< index (1- (length weights)))
+                (<= (setq sum (+ sum (car (nth index weights)))) target))
+      (setq index (1+ index)))
+    index))
 
 (defun nl-llm-sampler--better (a b)
   (or (> (car a) (car b)) (and (= (car a) (car b)) (< (cdr a) (cdr b)))))
@@ -336,15 +377,20 @@
 ;;;###autoload
 (defun nl-llm-sampler-sample (sampler logits)
   "Sample one token id from SAMPLER and LOGITS."
-  (let* ((pairs (nl-llm-sampler--prepare sampler logits)) (temp (plist-get (nl-llm-sampler-params sampler) :temperature))
+  (let* ((params (nl-llm-sampler-params sampler))
+         (mirostat (plist-get params :mirostat))
+         (pairs (unless (> mirostat 0) (nl-llm-sampler--prepare sampler logits)))
+         (temp (plist-get params :temperature))
          (adaptive (member "adaptive-p" (plist-get (nl-llm-sampler-params sampler) :samplers)))
-         (id (if adaptive
+         (id (if (> mirostat 0)
+                 (nl-llm-sampler--mirostat-sample sampler logits)
+               (if adaptive
                  (nl-llm-sampler--adaptive-sample sampler pairs)
                (if (or (<= temp 0) (null (member "dist" (plist-get (nl-llm-sampler-params sampler) :samplers))))
                  (cdr (car (nl-llm-sampler--top-k pairs 1)))
                (let* ((ps (nl-llm-sampler--probabilities pairs))
                       (r (nl-llm-sampler--uniform sampler)) (acc 0.0) (found (cdar ps)))
-                 (while (and ps (< acc r)) (setq found (cdar ps) acc (+ acc (caar ps)) ps (cdr ps))) found)))))
+                 (while (and ps (< acc r)) (setq found (cdar ps) acc (+ acc (caar ps)) ps (cdr ps))) found))))))
     (unless id (error "Sampler has no allowed candidates"))
     id))
 
@@ -380,6 +426,54 @@
         (setf (nl-llm-sampler-adaptive-pending-id sampler) nil
               (nl-llm-sampler-adaptive-pending-index sampler) nil))
       selected-id)))
+
+(defun nl-llm-sampler--mirostat-sample (sampler logits)
+  "Sample and update Mirostat version 1 or 2 from LOGITS."
+  (let* ((p (nl-llm-sampler-params sampler))
+         (version (plist-get p :mirostat))
+         (tau (plist-get p :mirostat-tau))
+         (eta (plist-get p :mirostat-eta))
+         (temp (plist-get p :temperature))
+         (values (nl-llm-sampler--logits logits))
+         (pairs (cl-loop for value across values for id from 0
+                         collect (cons (if (> temp 0.0)
+                                           (nl-llm-sampler--f32-round (/ value temp)) value) id)))
+         (pairs (append (nl-llm-sampler--std-partial-sort pairs (length pairs)) nil))
+         (probs (nl-llm-sampler--softmax-f32 pairs))
+         (mu (nl-llm-sampler-mirostat-mu sampler)))
+    (when (= version 1)
+      (let ((sum-tibi 0.0) (sum-ti2 0.0) (m (plist-get p :mirostat-m)) (i 0))
+        (while (and (< i (1- m)) (< i (1- (length probs))))
+          (let* ((ti (log (/ (+ i 2.0) (+ i 1.0))))
+                 (bi (log (/ (car (nth i probs)) (car (nth (1+ i) probs))))))
+            (setq sum-tibi (+ sum-tibi (* ti bi))
+                  sum-ti2 (+ sum-ti2 (* ti ti))))
+          (setq i (1+ i)))
+        (let* ((s-hat (if (= sum-ti2 0.0) 1.0 (/ sum-tibi sum-ti2)))
+               (epsilon (- s-hat 1.0))
+               (base (/ (* epsilon (expt 2.0 mu))
+                        (- 1.0 (expt (float (max 1 (length (nl-llm-sampler--logits logits)))) (- epsilon)))))
+               (k (if (and (> s-hat 0.0) (> base 0.0))
+                      (truncate (expt base (/ 1.0 s-hat))) 1)))
+          (setq pairs (append (nl-llm-sampler--std-partial-sort pairs (max k 1)) nil)
+                probs (nl-llm-sampler--softmax-f32 pairs)))))
+    (when (= version 2)
+      (let ((kept nil) (ps probs) (candidate-pairs pairs))
+        (while (and ps candidate-pairs
+                    (<= (nl-llm-sampler--f32-round
+                         (/ (- (log (max (caar ps) 1.0e-300))) (log 2.0))) mu))
+          (push (car candidate-pairs) kept)
+          (setq ps (cdr ps) candidate-pairs (cdr candidate-pairs)))
+        (setq pairs (or (nreverse kept) (list (car pairs)))
+              probs (nl-llm-sampler--softmax-f32 pairs))))
+    (let* ((i (nl-llm-sampler--discrete-index probs (nl-llm-sampler-mirostat-rng sampler)))
+           (id (cdr (nth i pairs)))
+           (prob (car (nth i probs)))
+           (surprise (nl-llm-sampler--f32-round
+                      (/ (- (log (max prob 1.0e-300))) (log 2.0)))))
+        (setf (nl-llm-sampler-mirostat-mu sampler)
+              (nl-llm-sampler--f32-round (- mu (* eta (- surprise tau)))))
+        id)))
 
 ;;;###autoload
 (defun nl-llm-sampler-accept (sampler id)
@@ -417,7 +511,9 @@
         (/ 1.0 (- 1.0 (plist-get (nl-llm-sampler-params sampler) :adaptive-decay)))
         (nl-llm-sampler-adaptive-pending-id sampler) nil
         (nl-llm-sampler-adaptive-pending-index sampler) nil
-        (nl-llm-sampler-adaptive-original-probs sampler) nil)
+        (nl-llm-sampler-adaptive-original-probs sampler) nil
+        (nl-llm-sampler-mirostat-mu sampler)
+        (* 2.0 (plist-get (nl-llm-sampler-params sampler) :mirostat-tau)))
   sampler)
 
 ;;;###autoload
@@ -433,7 +529,8 @@
                           :adaptive-total (nl-llm-sampler-adaptive-total sampler)
                           :adaptive-pending-id (nl-llm-sampler-adaptive-pending-id sampler)
                           :adaptive-pending-index (nl-llm-sampler-adaptive-pending-index sampler)
-                          :adaptive-original-probs (copy-sequence (nl-llm-sampler-adaptive-original-probs sampler))))
+                          :adaptive-original-probs (copy-sequence (nl-llm-sampler-adaptive-original-probs sampler))
+                          :mirostat-mu (nl-llm-sampler-mirostat-mu sampler)))
 
 (provide 'nl-llm-sampler)
 ;;; nl-llm-sampler.el ends here
