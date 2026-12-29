@@ -310,8 +310,10 @@ CASES = [
     ("macro and filter arguments accept unpacking",
      "{% macro add(a, b, c=0) %}{{ a + b + c }}{% endmacro %}"
      "{{ add(*[1, 2]) }},{{ add(1, **{'b': 2, 'c': 3}) }},"
-     "{{ add(*xs, **kw) }}|{{ 'a-b'|replace(*['-', '+']) }}",
-     {"xs": [1, 2], "kw": {"c": 5}}),
+     "{{ add(*xs, **kw) }}|{{ 'a-b'|replace(*['-', '+']) }}|"
+     "{{ data|tojson(**json_options) }}",
+     {"xs": [1, 2], "kw": {"c": 5}, "data": {"z": 2, "a": 1},
+      "json_options": {"indent": 1, "sort_keys": True}}),
 ]
 
 
