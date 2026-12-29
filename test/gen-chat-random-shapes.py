@@ -27,7 +27,7 @@ def make_cases(seed):
                           "format": "{}|{}", "first": rng.choice(NAMES)})
         elif kind == "sequence":
             cases.append({"kind": kind, "numbers": [rng.randint(-50, 50)
-                                                       for _ in range(rng.randint(1, 9))]})
+                                                       for _ in range(rng.randint(0, 9))]})
         elif kind == "mapping":
             keys = rng.sample(["a", "b", "c", "x", "z"], rng.randint(1, 4))
             cases.append({"kind": kind,

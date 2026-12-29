@@ -416,13 +416,21 @@
               (let* ((name (match-string 1 header))
                      (expression (match-string 2 header))
                      (body-result (nl-llm-jinja--parse-sequence
-                                   tokens (1+ index) '("endfor"))))
-                (unless (equal (nth 2 body-result) "endfor")
+                                   tokens (1+ index) '("else" "endfor")))
+                     (body (car body-result))
+                     (else-body nil)
+                     (end-result body-result))
+                (when (equal (nth 2 body-result) "else")
+                  (setq end-result
+                        (nl-llm-jinja--parse-sequence
+                         tokens (1+ (nth 1 body-result)) '("endfor"))
+                        else-body (car end-result)))
+                (unless (equal (nth 2 end-result) "endfor")
                   (error "Jinja for block has no endfor"))
                 (push (list 'for name (nl-llm-jinja--expression expression)
-                            (car body-result))
+                            body else-body)
                       nodes)
-                (setq index (1+ (nth 1 body-result))))))
+                (setq index (1+ (nth 1 end-result))))))
            ((equal tag "filter")
             (let* ((filter-source (string-trim (substring (cdr token) (length "filter"))))
                    (filter-spec (nl-llm-jinja--parse-filter filter-source))
@@ -1675,10 +1683,12 @@
                                ((listp items) items)
                                ((vectorp items) (append items nil))
                                (t nil))))
-          (let ((length (length sequence)))
-            (mapconcat
-             #'identity
-             (cl-loop for item in sequence
+          (if (null sequence)
+              (nl-llm-jinja--render-nodes (nth 4 node) vars)
+            (let ((length (length sequence)))
+              (mapconcat
+               #'identity
+               (cl-loop for item in sequence
                       for index from 0
                       collect
                       (let* ((loop-info
@@ -1698,7 +1708,7 @@
                              (local (nl-llm-jinja--bind vars (nth 1 node) item)))
                         (nl-llm-jinja--render-nodes
                          (nth 3 node) (nl-llm-jinja--bind local "loop" loop-info))))
-             ""))))
+               "")))))
        (_ (error "Invalid compiled Jinja node"))))
    nodes ""))
 
