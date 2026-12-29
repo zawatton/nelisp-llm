@@ -197,6 +197,24 @@
       (setq weights (nreverse weights))
       (mapcar (lambda (x) (cons (nl-llm-sampler--f32-round (/ (car x) sum)) (cdr x))) weights))))
 
+(defun nl-llm-sampler--dist-index (pairs state)
+  "Sample PAIRS like b13726's dedicated dist sampler and advance STATE."
+  (let* ((random (nl-llm-sampler--uniform-from-state state))
+         (maximum (apply #'max (mapcar #'car pairs)))
+         (weights (mapcar (lambda (pair)
+                            (nl-llm-sampler--f32-round
+                             (exp (nl-llm-sampler--f32-round
+                                   (- (car pair) maximum)))))
+                          pairs))
+         (total (apply #'+ weights))
+         (target (* total random))
+         (sum 0.0) (index 0) (found nil))
+    (while (and (< index (length pairs)) (not found))
+      (setq sum (+ sum (nth index weights)))
+      (when (>= sum target) (setq found t))
+      (unless found (setq index (1+ index))))
+    (if found index (1- (length pairs)))))
+
 (defun nl-llm-sampler--discrete-index (weights state)
   "Draw from WEIGHTS with libstdc++ std::discrete_distribution and MT STATE."
   (if (<= (length weights) 1)
@@ -849,9 +867,9 @@
                (if (null (member "dist"
                                  (plist-get (nl-llm-sampler-params sampler) :samplers)))
                  (cdr (car (nl-llm-sampler--top-k pairs 1)))
-               (let* ((ps (nl-llm-sampler--probabilities pairs))
-                      (r (nl-llm-sampler--uniform sampler)) (acc 0.0) (found (cdar ps)))
-                 (while (and ps (< acc r)) (setq found (cdar ps) acc (+ acc (caar ps)) ps (cdr ps))) found)))))))
+               (let ((index (nl-llm-sampler--dist-index
+                             pairs (nl-llm-sampler-rng sampler))))
+                 (cdr (nth index pairs)))))))))
     (unless id (error "Sampler has no allowed candidates"))
     id))
 
