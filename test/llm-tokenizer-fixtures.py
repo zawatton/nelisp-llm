@@ -59,7 +59,7 @@ def main():
     records = []
     for name, text in cases:
         run = subprocess.run([str(binary), "-m", str(model), "--stdin",
-                              "--ids", "--no-bos"], check=True,
+                              "--ids", "--no-bos", "--no-escape"], check=True,
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                              input=text.encode("utf-8"))
         stdout_text = run.stdout.decode("utf-8", "replace")

@@ -57,7 +57,7 @@ def main():
         write_vocab(Path(filename), model)
         for i, text in enumerate(edge):
             result = subprocess.run(
-                [str(binary), "-m", str(Path(filename).resolve()), "--stdin", "--ids", "--no-bos"],
+                [str(binary), "-m", str(Path(filename).resolve()), "--stdin", "--ids", "--no-bos", "--no-escape"],
                 input=text.encode("utf-8"), stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, check=True)
             matches = re.findall(r"\[(.*?)\]", result.stdout.decode("utf-8", "replace"), re.S)

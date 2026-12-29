@@ -60,7 +60,7 @@ llama3-no-contractions. The 63-row edge table below is the GPT-2 reference
 table; it does not claim coverage of every pre-type.
 
 The SPM score-queue path is implemented and tested against the shared 127-case
-broad corpus using `ggml-vocab-llama-spm.gguf`; 22 vectors differ, as listed
+broad corpus using `ggml-vocab-llama-spm.gguf`; 15 vectors differ, as listed
 below. Eight reference-generated special-token cases verify default BOS and
 SEP handling and the SPM EOG default.
 
@@ -81,36 +81,31 @@ PLaMo2/PLaMo3 score segmentation are implemented.
 On the latest tokenizer test run, encoding 100 KB of repeated ASCII text with
 the GPT-2 vocabulary took 0.96 seconds in GNU Emacs 31.1 and 1.66 seconds in
 NeLisp. These are single-run measurements. The current fixture set totals
-238,013 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
+238,089 bytes. Vocabularies beyond the 19 shipped GGUF files and pretokenizer
 types without a corresponding reference vocab fixture still need additional
 parity probes.
 
-The expanded GPT-2 corpus matches 120 of 127 fixture inputs. Seven generated
-backslash runs differ from the reference: `random-4e454c495350-0007`,
-`random-00b13726-0007`, `random-00c0ffee-0007`, `random-5eed1234-0007`,
-`random-0a11ce55-0007`, `random-deadbeef-0007`, and
-`random-7f00c0de-0007`. The reference emits `[59]` for two backslashes while
-the implementation emits `[6852]`.
-The SPM tokenizer differs on 22 of the same 127 inputs. The test reports
+The expanded GPT-2 corpus matches all 127 fixture inputs. The SPM tokenizer
+differs on 15 of the same 127 inputs. The test reports
 `random-4e454c495350-0000`, `random-4e454c495350-0006`,
-`random-4e454c495350-0007`, `random-00b13726-0000`,
-`random-00b13726-0006`, `random-00b13726-0007`, `random-00c0ffee-0000`,
-`random-00c0ffee-0006`, `random-00c0ffee-0007`, `random-5eed1234-0000`,
-`random-5eed1234-0006`, `random-5eed1234-0007`, `random-0a11ce55-0000`,
-`random-0a11ce55-0006`, `random-0a11ce55-0007`, `random-31415926-0006`,
-`random-deadbeef-0000`, `random-deadbeef-0006`, `random-deadbeef-0007`,
-`random-7f00c0de-0000`, `random-7f00c0de-0006`, and
-`random-7f00c0de-0007`. These cover free-form Unicode/control mixtures,
-whitespace runs, and repeated backslashes. `make test-tokenizer` and
+`random-00b13726-0000`, `random-00b13726-0006`,
+`random-00c0ffee-0000`, `random-00c0ffee-0006`,
+`random-5eed1234-0000`, `random-5eed1234-0006`,
+`random-0a11ce55-0000`, `random-0a11ce55-0006`,
+`random-31415926-0006`, `random-deadbeef-0000`,
+`random-deadbeef-0006`, `random-7f00c0de-0000`,
+`random-7f00c0de-0006`. These cover free-form Unicode/control mixtures,
+whitespace runs, combining marks, and contractions. `make test-tokenizer` and
 `make test-tokenizer-nelisp` currently exit nonzero on the SPM parity check.
 
 For the required larger random probe, the generator accepts a fourth argument
 for the random case count. I ran 1,000 cases across the eight seeds listed in
 the generated fixture header and all eight input shapes, for 1,063 total
-cases including the 63 hand cases. Both runtimes report 117 GPT-2 differences;
-these cases all come from backslash runs or punctuation strings containing a
-backslash. The compact checked-in fixtures remain below 300 KB; the 1,000-case
-probe fixture was generated under `/tmp` and removed after comparison.
+cases including the 63 hand cases. Both runtimes report zero GPT-2 differences.
+Fixture generators pass `--no-escape` so the CLI tests the original input
+bytes instead of interpreting backslash escapes before tokenization. The
+compact checked-in fixtures remain below 300 KB; the 1,000-case probe fixture
+was generated under `/tmp` and removed after comparison.
 
 ## Test commands
 
@@ -121,7 +116,7 @@ probe fixture was generated under `/tmp` and removed after comparison.
 `test/llm-tokenizer-plamo-fixtures.py` call the b13726 `llama-tokenize`
 executable; the GPT-2 generator prints the random seed.  `make test-tokenizer-nelisp` runs the same fixtures in NeLisp.  Reference
 tools and vocab-only GGUFs are expected under `/tmp/llama-ref` in the cloud
-setup. All checked-in tokenizer fixtures total 238,013 bytes, below the
+setup. All checked-in tokenizer fixtures total 238,089 bytes, below the
 300 KB task limit.
 
 ## NeLisp notes
@@ -143,7 +138,7 @@ were produced by GNU Emacs 31.1.
 
 | Case | Input code points | Reference IDs | Lisp IDs | Match |
 |---|---|---|---|---|
-| edge-00 | `` | `[]` | `[]` | yes |
+| edge-00 | `—` | `[]` | `[]` | yes |
 | edge-01 | `U+0061` | `[64]` | `[64]` | yes |
 | edge-02 | `U+0041` | `[32]` | `[32]` | yes |
 | edge-03 | `U+0030` | `[15]` | `[15]` | yes |

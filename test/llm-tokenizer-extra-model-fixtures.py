@@ -56,7 +56,7 @@ def main():
     for model in MODELS:
         for i, text in enumerate(edge):
             run = subprocess.run(
-                [str(binary), "-m", str(models_dir / model), "--stdin", "--ids", "--no-bos"],
+                [str(binary), "-m", str(models_dir / model), "--stdin", "--ids", "--no-bos", "--no-escape"],
                 input=text.encode("utf-8"), stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, check=True)
             matches = re.findall(r"\[(.*?)\]", run.stdout.decode("utf-8", "replace"), re.S)
@@ -70,7 +70,7 @@ def main():
     write_gemma4_without_byte_tokens(synthetic)
     text = "🙂"
     run = subprocess.run(
-        [str(binary), "-m", str(synthetic.resolve()), "--stdin", "--ids", "--no-bos"],
+        [str(binary), "-m", str(synthetic.resolve()), "--stdin", "--ids", "--no-bos", "--no-escape"],
         input=text.encode("utf-8"), stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, check=True)
     matches = re.findall(r"\[(.*?)\]", run.stdout.decode("utf-8", "replace"), re.S)

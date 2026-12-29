@@ -19,7 +19,7 @@ def main():
              ("spm-special", spm, "<s>hello", True, False)]
     records = []
     for name, model, text, no_bos, no_parse in cases:
-        args = [str(binary), "-m", str(model), "--stdin", "--ids"]
+        args = [str(binary), "-m", str(model), "--stdin", "--ids", "--no-escape"]
         if no_bos:
             args.append("--no-bos")
         if no_parse:

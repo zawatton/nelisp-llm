@@ -25,7 +25,7 @@ def main():
             prompt = raw[:-1] if raw.endswith("\n") else raw
             if prompt.endswith("\r"):
                 prompt = prompt[:-1]
-            run = subprocess.run([str(binary), "-m", str(model), "--stdin", "--ids", "--no-bos"],
+            run = subprocess.run([str(binary), "-m", str(model), "--stdin", "--ids", "--no-bos", "--no-escape"],
                                  input=prompt.encode("utf-8"), stdout=subprocess.PIPE,
                                  stderr=subprocess.DEVNULL, check=True)
             vectors = re.findall(r"\[(.*?)\]", run.stdout.decode("utf-8", "replace"), re.S)

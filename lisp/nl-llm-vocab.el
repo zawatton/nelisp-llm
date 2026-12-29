@@ -327,7 +327,7 @@
       (let* ((start i) (c (aref text i))
              (contraction
               (and (not no-contractions) (= c ?') (< (1+ i) n)
-                   (let ((rest (downcase (substring text (1+ i)))) found)
+                   (let ((rest (substring text (1+ i))) found)
                      (dolist (suffix '("re" "ve" "ll" "s" "t" "m" "d"))
                        (when (and (null found) (string-prefix-p suffix rest))
                          (setq found suffix)))
