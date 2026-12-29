@@ -4331,7 +4331,7 @@ block variance SIGMA2."
               (aset group-scales group scale)
               (when (> absolute max-abs) (setq max-abs absolute max-scale scale))
               (dotimes (i 16)
-                (aset lanes (+ (* group 16) i) (aref (aref solution 1) i)))))
+                (aset lanes (+ (* group 16) i) (aref (aref solution 1) i))))))
         (unless (< max-abs 1e-15)
           (let* ((iscale (nl-llm-ggml--round-f32 (/ -128.0 max-scale)))
                  (d (nl-llm-ggml--round-f32 (/ 1.0 iscale)))
@@ -4367,7 +4367,7 @@ block variance SIGMA2."
                                    (ash (ash q3 -4) 4) (ash (ash q4 -4) 6))))
                   (aset result (+ dst (* chunk 64) j) ql0)
                   (aset result (+ dst (* chunk 64) 32 j) ql1)
-                  (aset result (+ dst 128 (* chunk 32) j) qh))))))))))
+                  (aset result (+ dst 128 (* chunk 32) j) qh)))))))))
     (encode-coding-string result 'binary)))
 
 (defun nl-llm-ggml--encode-q6-k-reference (floats)

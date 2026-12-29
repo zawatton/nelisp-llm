@@ -175,10 +175,11 @@ that adapter.
   (1.62 s / 0.60 MiB/s Emacs; 15.38 s / 0.06 MiB/s NeLisp). IQ4_XS passed the
   same 1,000-block input (14.91 s / 0.07 MiB/s Emacs; 118.25 s / 0.01 MiB/s
   NeLisp), including startup and byte comparison.
-- Q6_K importance-matrix encoding and C reference support are ported. Its
-  shared-raw-f32 test covers six seeds, five row sizes, six value shapes, and
-  five weight patterns. It currently fails at seed 7851, three blocks, sparse
-  values, random positive weights, byte 18 (got 10, expected 0), in the low-bit quant payload. The test is `test/quant-q6-imatrix-reference.py`.
+- Q6_K importance-matrix encoding now passes its shared-raw-f32 reference test
+  on Emacs and NeLisp: six seeds, five row sizes, six value shapes, and five
+  weight patterns (30 cases per runtime). The sparse mismatch came from scale
+  quantization running inside the group fitting loop before all 16 group
+  scales were ready.
 - Q3_K importance-matrix encoding now passes its shared-raw-f32 reference test
   on Emacs and NeLisp: six seeds, five row sizes, six value shapes, and five
   weight patterns (30 cases per runtime). The pass followed fixes to scale-bit
@@ -540,7 +541,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
 | Q3_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | Q2_K, Q4_K, Q5_K imatrix encoding, six seeds / 30 varied cases per type | exact bytes on Emacs and NeLisp |
-| Q6_K imatrix encoding, six seeds / 30 varied cases | mismatch remains documented by seed, shape, and byte |
+| Q6_K imatrix encoding, six seeds / 30 varied cases | exact bytes on Emacs and NeLisp |
 | GGML tensor compatibility fallback, 37 types × 16 widths | exact type IDs on Emacs and NeLisp |
 | Pin, override, pure, and fallback precedence | 10 Lisp cases and b13726 `type_flags` pass |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
