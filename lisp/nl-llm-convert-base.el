@@ -1828,6 +1828,38 @@ Return mapped raw NVFP4 bytes, the A4 tag call, and optional scale writes."
           (or (nl-llm-convert-scale-tensor-write-plan input-name input-values)
               :null))))
 
+(defun nl-llm-convert-nvfp4-flush-expert-plan
+    (tensor-map bid projection source-name expert-blocks scales input-scales)
+  "Return the b13726 `_flush_nvfp4_experts' writes for one expert group.
+
+Each input is a sequence of (EXPERT-ID DATA) pairs.  Sort each sequence by
+expert id, stack the raw blocks, and plan the merged scale writes."
+  (let* ((ordered-blocks (sort (copy-sequence expert-blocks)
+                               (lambda (left right) (< (car left) (car right)))))
+         (ordered-scales (sort (copy-sequence scales)
+                               (lambda (left right) (< (car left) (car right)))))
+         (ordered-inputs (sort (copy-sequence input-scales)
+                               (lambda (left right) (< (car left) (car right)))))
+         (merged-name (format "model.layers.%d.mlp.experts.%s.weight"
+                              bid projection))
+         (new-name (nl-llm-convert-map-tensor-name tensor-map merged-name))
+         (scale-name (replace-regexp-in-string (regexp-quote ".weight") ".scale"
+                                               new-name t t))
+         (input-name (replace-regexp-in-string
+                      (regexp-quote ".weight") ".input_scale" new-name t t))
+         (scale-values (mapcar (lambda (entry)
+                                 (nl-llm-convert--float32 (cadr entry)))
+                               ordered-scales))
+         (input-values (mapcar (lambda (entry)
+                                 (nl-llm-convert--float32 (cadr entry)))
+                               ordered-inputs)))
+    (list (list new-name (mapcar #'cadr ordered-blocks) "NVFP4")
+          (list source-name new-name)
+          (or (nl-llm-convert-scales-tensor-write-plan scale-name scale-values)
+              :null)
+          (or (nl-llm-convert-scales-tensor-write-plan input-name input-values)
+              :null))))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name

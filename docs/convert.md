@@ -556,3 +556,10 @@ The b13726 `_repack_nvfp4` step now combines tensor-name mapping, NVFP4 byte
 packing, the A4 tagging call, and the scale and input-scale write decisions.
 Its source-method oracle checks 4 named cases and 128 seeded tensor/map/scale
 combinations on both runtimes.
+
+`ModelBase._flush_nvfp4_experts` now sorts each expert block and its scale
+records by expert id, stacks the raw NVFP4 blocks, maps and tags the merged
+A4 tensor, and writes scale vectors after float32 conversion. Its source
+oracle covers four named states and 128 seeded expert counts, row/block
+shapes, projections, layers, arrival orders, and scale values. All 132 cases
+pass on Emacs and NeLisp. End-to-end NVFP4 tensor generation remains open.
