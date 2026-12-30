@@ -357,4 +357,6 @@ exceptions, and expert-bias suffix rewriting. The VL text writer's rope
 section validation and padded output match 69 source cases, including
 missing configuration, valid short lists, and mismatched dimensions. The VL
 vision writer's projector type, GELU flag, merge size, and text-config norm
-epsilon match 67 source executions.
+epsilon match 67 source executions. Its vision tensor filter matches 71
+source cases for projector renaming, visual tensor prefixes, skipped language
+head tensors, and malformed projector names.

@@ -1290,6 +1290,22 @@ Return the rewritten name, or nil when the method drops the tensor."
                             (gethash "rms_norm_eps" text-config 1e-6)
                           1e-6))))))
 
+(defun nl-llm-convert-bailingmoe3vl-vision-filter-name (name)
+  "Apply b13726 BailingMoeV3VLVisionModel.filter_tensors to NAME."
+  (cond
+   ((string-prefix-p "lm_head." name) nil)
+   ((string-prefix-p "linear_proj" name)
+    (let ((parts (split-string name "\\.")))
+      (unless (= (length parts) 3)
+        (error "ValueError: Unexpected linear_proj tensor: %s" name))
+      (unless (string-match-p "\\`[0-9]+\\'" (nth 1 parts))
+        (error "ValueError: invalid literal for int() with base 10: '%s'" (nth 1 parts)))
+      (format "mm.%d.%s" (string-to-number (nth 1 parts)) (nth 2 parts))))
+   ((string-prefix-p "model.visual." name)
+    (concat "visual." (substring name (length "model.visual."))))
+   ((not (string-prefix-p "visual." name)) nil)
+   (t name)))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
