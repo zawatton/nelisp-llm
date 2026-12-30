@@ -188,3 +188,8 @@ BERT causal-attention and pooling metadata calls.
 RoBERTa `set_vocab` now matches 1,285 executions of the b13726 method. The
 cases cover tokenizer.json present or absent, default and explicit token type
 counts, and null, boolean, numeric, and string count values.
+
+RoBERTa `modify_tensors` now matches 1,294 reference-generated tensor/name/
+position-offset cases. It slices the leading position embedding rows when the
+name is `embeddings.position_embeddings.weight`, including negative Python
+slice offsets, and delegates all names and resulting tensors to the parent.

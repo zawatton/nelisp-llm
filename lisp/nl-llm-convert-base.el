@@ -324,6 +324,22 @@ passed through exactly when explicitly supplied; otherwise the method uses 1."
                   (if type-vocab-size-p type-vocab-size 1)))
     (list (list 'parent_set_vocab))))
 
+(defun nl-llm-convert-roberta-modify-tensor-step (name tensor position-offset
+                                                      parent-transform)
+  "Apply b13726 RobertaModel.modify_tensors to one NAME and TENSOR.
+Slice position embeddings by POSITION-OFFSET when it is set, then pass the
+result through PARENT-TRANSFORM as the inherited BertModel method does."
+  (when (and (equal name "embeddings.position_embeddings.weight")
+             (not (or (null position-offset) (eq position-offset :null))))
+    (unless (integerp position-offset)
+      (error "RobertaModel position offset must be an integer"))
+    (let* ((length (length tensor))
+           (start (if (< position-offset 0)
+                      (max 0 (+ length position-offset))
+                    (min position-offset length))))
+      (setq tensor (nthcdr start tensor))))
+  (funcall parent-transform name tensor nil))
+
 (defun nl-llm-convert-bert-modify-tensor-step (name data block-id labels
                                                     parent-transform)
   "Apply BertModel.modify_tensors' classifier rename and parent delegation.
