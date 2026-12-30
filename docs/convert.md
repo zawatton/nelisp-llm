@@ -581,6 +581,6 @@ on both runtimes.
 The ModelBase NVFP4 generation loop is now ported through its dense repack,
 expert buffering and threshold flush, fallback flush, consumed tensor removal,
 and leftover KV-scale cleanup paths. Its source-executed oracle checks 7 named
-scenarios and 128 seeded combinations of dense/expert/mixed/skip shapes and
-arrival orders; all 135 pass on both runtimes. The comparison treats packed
+scenarios and 384 cases across three independent seeds, varying dense/expert/
+mixed/skip shapes and arrival orders. All 391 cases pass on both runtimes. The comparison treats packed
 NVFP4 bytes as opaque here because the packer is checked separately.

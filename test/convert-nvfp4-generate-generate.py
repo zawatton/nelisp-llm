@@ -181,31 +181,33 @@ add('missing-second-scale', [
     ('model.layers.4.mlp.down_proj.weight', 'uint8', [[1] * 32]),
     ('model.layers.4.mlp.down_proj.weight_scale', 'uint8', [[128] * 4])], 0)
 
-rng = random.Random(773502)
-for index in range(128):
-    layer = rng.randrange(0, 48)
-    rows = rng.randrange(1, 4)
-    records = []
-    kind = rng.choice(['dense', 'experts', 'mixed', 'skip'])
-    if kind in ('dense', 'mixed'):
-        name = f'model.layers.{layer}.mlp.{rng.choice(["gate_proj", "up_proj", "down_proj"])}.weight'
-        records += weight_records(name, index + 40, rows, scale2=rng.choice([0.125, 0.5, 1.5]),
-                                  input_scale=rng.choice([0.25, 0.75, 1.0, 1.0000005]))
-    if kind in ('experts', 'mixed'):
-        proj = rng.choice(['gate_proj', 'up_proj', 'down_proj', 'w1', 'w2', 'w3'])
-        count = rng.randrange(1, 5)
-        ids = list(range(count)); rng.shuffle(ids)
-        for expert in ids:
-            name = f'model.layers.{layer}.mlp.experts.{expert}.{proj}.weight'
-            records += weight_records(name, index * 10 + expert, rows,
-                                      scale2=rng.choice([0.25, 0.5, 2.0]),
-                                      input_scale=rng.choice([0.25, 1.0, 1.0000005]))
-    if kind == 'skip':
-        name = f'model.layers.{layer}.mlp.proj.weight'
-        records.append((name, rng.choice(['float16', 'bfloat16']), [[1] * 32]))
-    records += [(f'model.layers.{layer}.mlp.experts.{index}.gate_proj.bias', 'float32', [1.0]),
-                (f'aux.{index}.k_scale', 'float32', [1.0])]
-    add(f'seed-{index}', records, rng.choice([0, 1, 2, 3, 5]))
+for master_seed in [773502, 110038, 202612]:
+    rng = random.Random(master_seed)
+    for index in range(128):
+        layer = rng.randrange(0, 48)
+        rows = rng.randrange(1, 4)
+        records = []
+        kind = rng.choice(['dense', 'experts', 'mixed', 'skip'])
+        if kind in ('dense', 'mixed'):
+            name = f'model.layers.{layer}.mlp.{rng.choice(["gate_proj", "up_proj", "down_proj"])}.weight'
+            records += weight_records(name, master_seed + index + 40, rows,
+                                      scale2=rng.choice([0.125, 0.5, 1.5]),
+                                      input_scale=rng.choice([0.25, 0.75, 1.0, 1.0000005]))
+        if kind in ('experts', 'mixed'):
+            proj = rng.choice(['gate_proj', 'up_proj', 'down_proj', 'w1', 'w2', 'w3'])
+            count = rng.randrange(1, 5)
+            ids = list(range(count)); rng.shuffle(ids)
+            for expert in ids:
+                name = f'model.layers.{layer}.mlp.experts.{expert}.{proj}.weight'
+                records += weight_records(name, master_seed + index * 10 + expert, rows,
+                                          scale2=rng.choice([0.25, 0.5, 2.0]),
+                                          input_scale=rng.choice([0.25, 1.0, 1.0000005]))
+        if kind == 'skip':
+            name = f'model.layers.{layer}.mlp.proj.weight'
+            records.append((name, rng.choice(['float16', 'bfloat16']), [[1] * 32]))
+        records += [(f'model.layers.{layer}.mlp.experts.{index}.gate_proj.bias', 'float32', [1.0]),
+                    (f'aux.{index}.k_scale', 'float32', [1.0])]
+        add(f'seed-{master_seed}-{index}', records, rng.choice([0, 1, 2, 3, 5]))
 
 Path(sys.argv[1]).write_text(json.dumps(cases, separators=(',', ':')), encoding='utf-8')
 print(f'generated {len(cases)} NVFP4 generation cases through b13726 source')
