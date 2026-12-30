@@ -256,6 +256,9 @@ prompt entries.
 The XLM-RoBERTa LoRA writer setup matches 67 source cases for adapter names,
 output filename prefixes, GGUF architecture names, endianess, temporary-file,
 and dry-run settings.
+XLM-RoBERTa `modify_tensors` matches 70 reference cases across LoRA A/B,
+embedding transpose, token-type suffix swap, position slicing (including
+negative offsets), pooler drops, mismatched adapter counts, and ordinary tensors.
 
 JinaBertV2 `set_vocab` now matches 1,287 source-executed cases across
 BertTokenizer delegation, RobertaTokenizer whitespace/GPT-2 dispatch, missing

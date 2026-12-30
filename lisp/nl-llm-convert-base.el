@@ -479,6 +479,45 @@ ARCH-NAMES maps model architecture identifiers to GGUF architecture strings."
                       architecture endianess use-temp-file dry-run))
               lora-names))))
 
+(defun nl-llm-convert-xlmr-modify-tensor-step
+    (name data block-id position-offset lora-names map-tensor-name add-lora-tensor
+          parent-transform)
+  "Apply b13726 XLMRobertaModel.modify_tensors to nested array DATA.
+MAP-TENSOR-NAME maps base tensor names; ADD-LORA-TENSOR receives adapter
+name, mapped name, 2-D values, and the raw dtype label.  PARENT-TRANSFORM
+handles ordinary tensors after position slicing."
+  (when (and (equal name "embeddings.position_embeddings.weight")
+             (not (or (null position-offset) (eq position-offset :null))))
+    (unless (integerp position-offset)
+      (error "slice indices must be integers or None or have an __index__ method"))
+    (let* ((length (length data))
+           (start (if (< position-offset 0)
+                      (max 0 (+ length position-offset))
+                    (min position-offset length))))
+      (setq data (nthcdr start data))))
+  (if (or (string-suffix-p ".0.lora_A" name)
+          (string-suffix-p ".0.lora_B" name))
+      (unless (string-prefix-p "pooler.dense" name)
+        (unless (= (length data) (length lora-names))
+          (error "AssertionError"))
+        (let ((base-name (substring name 0 -9))
+              (suffix (downcase (substring name -7))))
+          (dotimes (index (length lora-names))
+            (let* ((lora-name (nth index lora-names))
+                   (new-name (concat (funcall map-tensor-name base-name) suffix))
+                   (matrix (nth index data)))
+              (when (equal new-name "token_embd.weight.lora_b")
+                (setq matrix
+                      (if (vectorp matrix)
+                          (apply #'cl-mapcar #'vector (append matrix nil))
+                        (apply #'cl-mapcar #'list matrix))))
+              (when (string-prefix-p "token_types.weight." new-name)
+                (setq new-name
+                      (concat (substring new-name 0 -1)
+                              (if (string-suffix-p "b" new-name) "a" "b"))))
+              (funcall add-lora-tensor lora-name new-name matrix "F32")))))
+    (funcall parent-transform name data block-id)))
+
 (defun nl-llm-convert-jina-bert-v2-vocab-dispatch (tokenizer-class
                                                   tokenizer-json-present
                                                   pre-tokenizer-type)
