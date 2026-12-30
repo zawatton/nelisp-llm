@@ -408,3 +408,7 @@ The BailingMoeV3VL vision tensor method now handles its two direct projector
 branches and merger norm rename, and routes remaining tensors through an
 explicit parent callback. Its 69 cases compare these branches with the b13726
 method; the inherited Qwen3VL tensor rewrites still need their own port.
+The b13726 Qwen3VL vision tensor method is now ported for deepstack merger
+renames, merger FC/norm renames, temporal patch splitting, patch bias, and the
+ordinary MMPROJ tensor-name mapping path. Its 77 varied reference cases pass on
+both runtimes.
