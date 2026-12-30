@@ -3419,7 +3419,11 @@ Return the grammar rules under NAME, falling back to a string rule."
                                  (funcall quote "\"") repeat (funcall quote "\"")))))
       )
      ((equal type "string") (setq value "string"))
-     ((and (equal type "object") properties)
+     ((and (equal type "object")
+           (or properties
+               (plist-member schema :properties)
+               (and (plist-member schema :additionalProperties)
+                    (not (eq (plist-get schema :additionalProperties) t)))))
       (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
                      schema name quote)))
         (setq value name rules (car nested) types (append (cdr nested) types))))
@@ -3812,7 +3816,12 @@ Return the grammar rules under NAME, falling back to a string rule."
                                           ((equal branch-type "boolean") "boolean")
                                           ((equal branch-type "null") "null")
                                           ((equal branch-type "string") "string")
-                                          ((and (equal branch-type "object") branch-properties)
+                                          ((and (equal branch-type "object")
+                                                (or branch-properties
+                                                    (plist-member branch :properties)
+                                                    (and (plist-member branch :additionalProperties)
+                                                         (not (eq (plist-get branch :additionalProperties)
+                                                                  t)))))
                                            (let ((nested
                                                   (nl-llm-toolcall--harmony-xml-object-schema-rules
                                                    branch branch-name quote)))
@@ -4072,7 +4081,11 @@ Return the grammar rules under NAME, falling back to a string rule."
               (cond (value-ref-name (concat sub-name "-value"))
                     ((or value-const-p value-enum value-union)
                      (concat sub-name "-value"))
-                    ((and (equal value-schema "object") value-properties)
+                    ((and (equal value-schema "object")
+                          (or value-properties
+                              (plist-member additional :properties)
+                              (and (plist-member additional :additionalProperties)
+                                   (not (eq (plist-get additional :additionalProperties) t)))))
                      (concat sub-name "-value"))
                     ((and (equal value-schema "array") value-items)
                      (concat sub-name "-value"))
@@ -4175,7 +4188,11 @@ Return the grammar rules under NAME, falling back to a string rule."
                          (or value-minimum (- (expt 2 63)))
                          (or value-maximum (1- (expt 2 63)))))
                 rules))
-        (when (and (equal value-schema "object") value-properties)
+        (when (and (equal value-schema "object")
+                   (or value-properties
+                       (plist-member additional :properties)
+                       (and (plist-member additional :additionalProperties)
+                            (not (eq (plist-get additional :additionalProperties) t)))))
           (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
                          additional value-name quote)))
             (dolist (line (car nested)) (push line rules))
