@@ -322,6 +322,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (setq position (1+ position)))
     (> depth 0)))
 
+(defun nl-llm-jinja--unclosed-string-p (expression)
+  "Return non-nil when EXPRESSION ends inside a quoted string."
+  (let ((position 0) (quote-char nil) (escaped nil))
+    (while (< position (length expression))
+      (let ((character (aref expression position)))
+        (cond
+         (quote-char
+          (cond (escaped (setq escaped nil))
+                ((eq character ?\\) (setq escaped t))
+                ((eq character quote-char) (setq quote-char nil))))
+         ((memq character '(39 34)) (setq quote-char character)))
+        (setq position (1+ position))))
+    (and quote-char (not escaped))))
+
 (defun nl-llm-jinja--adjacent-atom (expression)
   "Return the second token in the two adjacent atoms in EXPRESSION."
   (when (string-match
@@ -755,6 +769,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                ((string-empty-p
                  (string-trim (substring template content-start)))
                 (error "parser: Parser Error: Unexpected EOF"))
+               ((and (not statement)
+                     (nl-llm-jinja--unclosed-string-p
+                      (substring template content-start)))
+                (error "lexer: unexpected end of input during consume_while"))
                (t
                 ;; The reference parser checks the expression before it asks
                 ;; for the closing delimiter.  Let the same expression parser
