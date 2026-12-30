@@ -1421,7 +1421,8 @@ int main() {
                 case 5:
                     schema = json{{"type", "array"},
                                   {"minItems", seed == 1337 ? 4294967296LL : bound % 3},
-                                  {"maxItems", seed == 1337 ? 4294967298LL : bound + 1},
+                                  {"maxItems", seed == 1337 ? 4294967298LL
+                                                           : (seed == 2025 ? 2147483647LL : bound + 1)},
                                   {"items", json{{"type", "integer"},
                                       {"minimum", bound + 3}, {"maximum", bound + 8}}}};
                     break;
