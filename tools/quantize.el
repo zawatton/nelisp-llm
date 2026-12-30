@@ -471,6 +471,7 @@ The default result is `q4_K'."
                (integerp layer-count) (>= layer-count 0))
     (error "Invalid Q4_K_M layer adjustment arguments"))
   (cond
+   ((and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8)) 'q8_0)
    ((and (eq category 'attention_k) (eql expert-count 8)) 'q8_0)
    ((nl-llm-quantize-attention-v-category-p category)
     (if (nl-llm-quantize-use-more-bits-p layer layer-count) 'q6_K 'q4_K))
@@ -510,6 +511,7 @@ retain `q5_K'."
                (integerp layer-count) (>= layer-count 0))
     (error "Invalid Q5_K_M layer adjustment arguments"))
   (cond
+   ((and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8)) 'q8_0)
    ((and (eq category 'attention_k) (eql expert-count 8)) 'q8_0)
    ((and (or (nl-llm-quantize-attention-v-category-p category)
                (eq category 'ffn_down))
@@ -544,6 +546,7 @@ the first eighth become `q5_K' except on Falcon; all others remain `q4_K'."
                (integerp layer-count) (>= layer-count 0))
     (error "Invalid Q4_K_S layer adjustment arguments"))
   (cond
+   ((and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8)) 'q8_0)
    ((and (eq category 'attention_k) (eql expert-count 8)) 'q8_0)
    ((and (nl-llm-quantize-attention-v-category-p category) (< layer 4)) 'q5_K)
    ((and (eq category 'ffn_down) (not falcon) (< layer (/ layer-count 8))) 'q5_K)
@@ -962,6 +965,7 @@ or Q5_1 respectively. Other tensors and later layers retain TYPE."
                (integerp layer-count) (>= layer-count 0))
     (error "Invalid Q4_0/Q5_0 imatrix adjustment arguments"))
   (cond
+   ((and (nl-llm-quantize-attention-v-category-p category) (= expert-count 8)) 'q8_0)
    ((and (eq category 'attention_k) (eql expert-count 8)) 'q8_0)
    ((and has-imatrix (eq category 'ffn_down) (< layer (/ layer-count 8)))
     (if (eq type 'q4_0) 'q4_1 'q5_1))

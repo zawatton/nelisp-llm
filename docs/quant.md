@@ -144,7 +144,7 @@ that adapter.
   control, and caller-supplied `LLM_TN` positional/token names. 5,576 cases
   compare against the extracted C++ function on both runtimes.
 - Q4_K_M's attention-v and FFN-down layer adjustments are ported, including
-  the Falcon first-sixteenth rule and eight-expert attention-K override.
+  the Falcon first-sixteenth rule and eight-expert attention-v/K overrides.
   For expert models, the resolver now parses `blk.N.` and `dec.blk.N.` from
   FFN-down tensor names before applying the family mix, matching b13726's
   `layer_info` call. The Q4_K_M resolver test checks `blk.5`, `blk.6`, and
@@ -153,15 +153,16 @@ that adapter.
   placeholder names are not valid layer names.
 - `nl-llm-quantize-resolve-tensor-list` now assembles attention-v and FFN-down
   counters in tensor order for an already loaded metadata list. A source-checked
-  16-tensor sequence covers dense and expert FFN-down names, attention-v
-  ordering, Falcon selection, and unrelated categories on both runtimes.
+  1,461-tensor sequence covers dense and expert FFN-down names, attention-v
+  ordering, Falcon selection, eight-expert attention-v/K, and unrelated
+  categories on both runtimes.
   Source-extracted predicate and branch checks cover 35,788 boundary and
   seeded varied cases on both runtimes.
 - Q5_K_M's attention-v and FFN-down layer adjustments are ported against the
-  matching b13726 branches, including eight-expert attention-K; 14,104
+  matching b13726 branches, including eight-expert attention-v/K; 14,104
   boundary and seeded varied cases pass on both runtimes.
 - Q4_K_S's first-four attention-v and first-eighth FFN-down adjustments are
-  ported, with Falcon's FFN-down exception; 32,096 boundary and seeded varied
+  ported, with Falcon's FFN-down exception and eight-expert attention-v/K; 32,096 boundary and seeded varied
   cases pass on both runtimes.
 - Q3_K_M attention-v, FFN-down, attention-output, and fused-QKV adjustment
   branches are ported, including the 70B and eight-expert attention-v and
@@ -172,14 +173,14 @@ that adapter.
   1,056 source-rule cases pass on both runtimes.
 - Q2_K and Q2_K_S attention-v, FFN-down, and attention-output adjustments are
   ported with GQA, Falcon, and expert-count conditions, including the
-  eight-expert attention-K override; 6,121 source-rule boundary and seeded
+  eight-expert attention-v/K override; 6,121 source-rule boundary and seeded
   cases pass on both runtimes.
 - The Q4_0/Q5_0 imatrix safeguard on the first eighth of FFN-down layers is
-  ported with the eight-expert attention-K override; 8,080 boundary and
+  ported with the eight-expert attention-v/K override; 8,080 boundary and
   seeded cases match on both runtimes.
 - IQ3_XS attention K/Q, attention-v, middle FFN-up/gate, and eight-expert
-  attention-output adjustments are ported, including the attention-K expert
-  override; 5,055 source-rule boundary and seeded cases pass on both runtimes.
+  attention-output adjustments are ported, including the attention-v and
+  attention-K expert overrides; 5,055 source-rule boundary and seeded cases pass on both runtimes.
 - IQ3_XXS attention-v, attention K/Q, FFN-down, and attention-output rules are
   ported with imatrix and expert conditions; 3,988 source-rule boundary and
   seeded cases pass on both runtimes.
@@ -783,7 +784,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
 | Tensor quantization eligibility | exact results for 5,576 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 35,788 cases per path on Emacs and NeLisp |
-| Ordered tensor-list resolver context assembly | exact b13726 Q4_K_M results for 16 tensors across dense and expert sequences on Emacs and NeLisp |
+| Ordered tensor-list resolver context assembly | exact b13726 Q4_K_M results for 1,461 tensors across dense, expert, Falcon, and eight-expert sequences on Emacs and NeLisp |
 | Q5_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 14,104 cases per path on Emacs and NeLisp |
 | Q4_K_S attention-v and FFN-down adjustments plus resolver callback | exact results for 32,096 cases per path on Emacs and NeLisp |
 | Q3_K_M category adjustments and resolver callback | exact results for 12,823 cases per path on Emacs and NeLisp |

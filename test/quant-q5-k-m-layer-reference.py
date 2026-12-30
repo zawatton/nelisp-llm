@@ -25,7 +25,8 @@ down = re.search(
     r"\{ new_type = GGML_TYPE_Q6_K; \}",
     source,
 )
-if not predicate or not attention or not down:
+if (not predicate or not attention or not down or
+        "if (qs.model.hparams.n_expert == 8) {" not in source):
     raise SystemExit("could not locate exact b13726 Q5_K_M mix rules")
 
 categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "attention_k", "other")
@@ -62,6 +63,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q5km-") as directory:
         "  } else if (category == ffn_down && use_more_bits(layer, count)) {\n"
         "    new_type = Q6_K;\n"
         "  }\n"
+        "  if (category_is_attn_v(category) && experts == 8) new_type = Q8_0;\n"
         "  return new_type;\n}\n"
         "int main() { int cat, layer, count, experts; while (std::cin >> cat >> layer >> count >> experts) "
         "std::cout << select((Category)cat, layer, count, experts) << '\\n'; }\n"

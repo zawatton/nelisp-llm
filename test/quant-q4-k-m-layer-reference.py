@@ -30,7 +30,7 @@ down_rule = re.search(
     r"\} else if \(use_more_bits\(i_layer, n_layer\)\) \{ new_type = GGML_TYPE_Q6_K; \}\s*\}",
     source,
 )
-if not attn_rule or not down_rule:
+if not attn_rule or not down_rule or "if (qs.model.hparams.n_expert == 8) {" not in source:
     raise SystemExit("could not locate exact b13726 Q4_K_M mix branches")
 
 categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "attention_k", "other")
@@ -74,6 +74,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q4km-") as directory:
         "use_more_bits(i_layer, n_layer) ? Q5_K : Q4_K;\n"
         "    else if (use_more_bits(i_layer, n_layer)) new_type = Q6_K;\n"
         "  }\n"
+        "  if (category_is_attn_v(category) && experts == 8) new_type = Q8_0;\n"
         "  return new_type;\n}\n"
         "int main() { int cat, layer, count, falcon, experts; "
         "while (std::cin >> cat >> layer >> count >> falcon >> experts) "

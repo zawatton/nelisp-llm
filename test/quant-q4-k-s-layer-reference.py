@@ -12,7 +12,8 @@ SOURCE = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref")) / "src/src/llama-qu
 source = SOURCE.read_text()
 attention = "else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_S && qs.i_attention_wv < 4) { new_type = GGML_TYPE_Q5_K; }"
 down = "else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_S && arch != LLM_ARCH_FALCON && i_layer < n_layer/8) { new_type = GGML_TYPE_Q5_K; }"
-if attention not in source or down not in source:
+if (attention not in source or down not in source or
+        "if (qs.model.hparams.n_expert == 8) {" not in source):
     raise SystemExit("could not locate exact b13726 Q4_K_S adjustment rules")
 
 categories = ("attention_v", "attention_qkv", "attention_kv_b", "ffn_down", "attention_k", "other")
@@ -46,6 +47,8 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q4ks-") as directory:
         "    new_type = Q5_K;\n"
         "  else if (category == ffn_down && !falcon && layer < count / 8)\n"
         "    new_type = Q5_K;\n"
+        "  if ((category == attention_v || category == attention_qkv || category == attention_kv_b) && experts == 8)\n"
+        "    new_type = Q8_0;\n"
         "  return new_type;\n}\n"
         "int main() { int cat, layer, count, falcon, experts; while (std::cin >> cat >> layer >> count >> falcon >> experts) "
         "std::cout << select((Category)cat, layer, count, falcon, experts) << '\\n'; }\n"

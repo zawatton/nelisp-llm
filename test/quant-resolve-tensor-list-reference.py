@@ -2,6 +2,7 @@
 """Compare ordered mix-context assembly with the b13726 Q4_K_M rules."""
 import os
 from pathlib import Path
+import random
 import re
 import subprocess
 import tempfile
@@ -49,6 +50,37 @@ scenarios = [
         ("blk.3.attn_k.weight", "attention_k", 0),
     ]),
 ]
+RANDOM_SEED = 973148
+rng = random.Random(RANDOM_SEED)
+random_categories = ("attention_v", "attention_q", "attention_k", "ffn_down", "other")
+for _ in range(64):
+    count = rng.randrange(1, 65)
+    experts = rng.choice((1, 2, 8))
+    falcon = bool(rng.randrange(2))
+    items = []
+    attention_index = 0
+    down_index = 0
+    for ordinal in range(rng.randrange(12, 36)):
+        category = rng.choice(random_categories)
+        if category == "attention_v":
+            name = f"blk.{rng.randrange(count)}.attn_v.weight"
+            index = attention_index
+            attention_index += 1
+        elif category == "ffn_down":
+            layer = rng.randrange(count) if experts > 1 else down_index
+            suffix = "ffn_down_exps" if experts > 1 else "ffn_down"
+            name = f"blk.{layer}.{suffix}.weight"
+            index = down_index
+            down_index += 1
+        elif category == "attention_q":
+            name, index = f"blk.{rng.randrange(count)}.attn_q.weight", 0
+        elif category == "attention_k":
+            name, index = f"blk.{rng.randrange(count)}.attn_k.weight", 0
+        else:
+            name, index = f"misc.{ordinal}.weight", 0
+        items.append((name, category, index))
+    scenarios.append((experts, count, falcon, items))
+
 tensors = []
 expected_rows = []
 with tempfile.TemporaryDirectory(prefix="nl-quant-resolve-list-") as directory:
@@ -58,24 +90,21 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-resolve-list-") as directory:
     cpp.write_text(
         "#include <iostream>\n"
         "enum Category { attention_v, attention_q, ffn_down, attention_k, other };\n"
-        "enum Type { Q4_K, Q6_K, Q8_0 };\n"
+        "enum Type { Q4_K, Q6_K, Q8_0, Q5_K };\n"
         "static bool use_more_bits(int i_layer, int n_layers) {\n"
         + lambda_body + "\n}\n"
-        "static Type select(Category category, int layer, int count, bool falcon) {\n"
+        "static Type select(Category category, int layer, int count, bool falcon, int experts) {\n"
         "  Type type = Q4_K;\n"
-        "  if (category == attention_v) { if (use_more_bits(layer, count)) type = Q6_K; }\n"
+        "  if (category == attention_v) { if (experts == 8) type = Q8_0; else if (use_more_bits(layer, count)) type = Q6_K; }\n"
         "  else if (category == ffn_down) {\n"
         "    if (falcon) type = layer < count/16 ? Q6_K : use_more_bits(layer, count) ? Q5_K : Q4_K;\n"
         "    else if (use_more_bits(layer, count)) type = Q6_K;\n"
-        "  } else if (category == attention_k && false) type = Q8_0;\n"
+        "  } else if (category == attention_k && experts == 8) type = Q8_0;\n"
         "  return type;\n}\n"
-        "int main() { int category, layer, count, falcon;\n"
-        "  while (std::cin >> category >> layer >> count >> falcon)\n"
-        "    std::cout << select((Category)category, layer, count, falcon) << '\\n';\n}\n"
+        "int main() { int category, layer, count, falcon, experts;\n"
+        "  while (std::cin >> category >> layer >> count >> falcon >> experts)\n"
+        "    std::cout << select((Category)category, layer, count, falcon, experts) << '\\n';\n}\n"
     )
-    # Q4_K_M's non-Falcon branches use only Q4_K/Q6_K; strip the unreachable
-    # Q5_K enum arm from the source-derived helper above.
-    cpp.write_text(cpp.read_text().replace("enum Type { Q4_K, Q6_K, Q8_0 };", "enum Type { Q4_K, Q6_K, Q8_0, Q5_K };"))
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2", str(cpp), "-o", str(exe)], check=True)
     request = []
     for experts, count, falcon, items in scenarios:
@@ -86,7 +115,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-resolve-list-") as directory:
             # tested names are valid model names, so this is the reference i_layer.
             layer = int(re.match(r"(?:dec\.)?blk\.(\d+)\.", name).group(1)) if category == "ffn_down" and experts > 1 else index
             rule_count = attention_count if category == "attention_v" else count
-            request.append(f"{categories[category]} {layer} {rule_count} {int(falcon)}\n")
+            request.append(f"{categories[category]} {layer} {rule_count} {int(falcon)} {experts}\n")
     got = subprocess.run([str(exe)], input="".join(request), text=True,
                          capture_output=True, check=True).stdout.splitlines()
     types = ("q4_K", "q6_K", "q8_0", "q5_K")
@@ -128,7 +157,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-resolve-list-") as directory:
             "                   (eq (plist-get got :type) (nth 2 want)))\n"
             "        (error \"ordered mix context mismatch: wanted=%S got=%S\" want got)))))"
         )
-    forms.append(f'(princ "ordered tensor-list mix PASS cases={len(tensors)} each\\n")')
+    forms.append(f'(princ "ordered tensor-list mix PASS seed={RANDOM_SEED} cases={len(tensors)} each\\n")')
     script.write_text("\n".join(forms) + "\n")
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "tools"),

@@ -13,7 +13,8 @@ rules = (
     "else if ((ftype == LLAMA_FTYPE_MOSTLY_Q4_0 || ftype == LLAMA_FTYPE_MOSTLY_Q5_0) && qs.has_imatrix && i_layer < n_layer / 8) {",
     "new_type = ftype == LLAMA_FTYPE_MOSTLY_Q4_0 ? GGML_TYPE_Q4_1 : GGML_TYPE_Q5_1;",
 )
-if any(rule not in source for rule in rules):
+if (any(rule not in source for rule in rules) or
+        "if (qs.model.hparams.n_expert == 8) {" not in source):
     raise SystemExit("could not locate exact b13726 Q4_0/Q5_0 safeguard")
 
 categories = ("ffn_down", "attention_q", "attention_v", "attention_k", "other")
@@ -46,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q450-imatrix-") as directory:
         "enum Type { Q4_0, Q5_0, Q4_1, Q5_1, Q8_0 };\n"
         "enum Category { ffn_down, attention_q, attention_v, attention_k, other };\n"
         "static Type select(Type type, Category cat, int layer, int count, bool has_imatrix, int experts) {\n"
-        "  if (cat == attention_k && experts == 8) return Q8_0;\n"
+        "  if ((cat == attention_v || cat == attention_k) && experts == 8) return Q8_0;\n"
         "  if (cat == ffn_down && has_imatrix && layer < count/8)\n"
         "    return type == Q4_0 ? Q4_1 : Q5_1;\n"
         "  return type;\n}\n"
