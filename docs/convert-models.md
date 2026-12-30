@@ -104,7 +104,7 @@ The source currently registers 376 unique names (the task brief says
 | done | `Gemma2ForCausalLM` | `Gemma2Model` | `conversion/gemma.py (text:gemma)` | `test/convert-gemma2-test.el`<br>`test/convert-gemma2-vocab-test.el`<br>`test/convert-gemma-filter-test.el`<br>`test/convert-gemma-modify-test.el` |
 | done | `Gemma3ForCausalLM` | `Gemma3Model` | `conversion/gemma.py (text:gemma)` | `test/convert-gemma3-parameters-test.el`<br>`test/convert-gemma3-vocab-test.el`<br>`test/convert-gemma3-modify-test.el` |
 | not done | `Gemma3ForConditionalGeneration` | `Gemma3VisionModel` | `conversion/gemma.py (mmproj:gemma)` | — |
-| not done | `Gemma3TextModel` | `EmbeddingGemma` | `conversion/gemma.py (text:gemma)` | — |
+| done | `Gemma3TextModel` | `EmbeddingGemma` | `conversion/gemma.py (text:gemma)` | `test/convert-embedding-gemma-init-test.el`<br>`test/convert-embedding-gemma-test.el`<br>`test/convert-embedding-gemma-prefix-test.el`<br>`test/convert-embedding-gemma-tensors-test.el`<br>`test/convert-gemma3-vocab-test.el`<br>`test/convert-gemma3-modify-test.el` |
 | not done | `Gemma3nForCausalLM` | `Gemma3NModel` | `conversion/gemma.py (text:gemma)` | — |
 | not done | `Gemma3nForConditionalGeneration` | `Gemma3NModel` | `conversion/gemma.py (mmproj:gemma)` | — |
 | not done | `Gemma4AssistantForCausalLM` | `Gemma4AssistantModel` | `conversion/gemma.py (text:gemma)` | — |

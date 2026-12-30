@@ -34,6 +34,14 @@
     "test/convert-gemma3-vocab-test.el",
     "test/convert-gemma3-modify-test.el"
   ],
+  "Gemma3TextModel": [
+    "test/convert-embedding-gemma-init-test.el",
+    "test/convert-embedding-gemma-test.el",
+    "test/convert-embedding-gemma-prefix-test.el",
+    "test/convert-embedding-gemma-tensors-test.el",
+    "test/convert-gemma3-vocab-test.el",
+    "test/convert-gemma3-modify-test.el"
+  ],
   "JanusForConditionalGeneration": [
     "test/convert-januspro-filter-test.el",
     "test/convert-januspro-vision-test.el",
