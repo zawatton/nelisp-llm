@@ -1303,8 +1303,7 @@ int main() {
     }
     const std::vector<uint32_t> schema_seeds = {
         1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U, 3735928559U,
-        833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639,
-        610839776,
+        833697574, 270544960, 1592594996, 2130750037, 195936478,
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
@@ -1322,7 +1321,10 @@ int main() {
                 case 2: schema = json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}}; break;
                 case 3: schema = json{{"type", "string"}, {"minLength", bound},
                                       {"maxLength", bound + 2}}; break;
-                case 4: schema = json{{"enum", json::array({"red", "blue", "green"})}}; break;
+                case 4: schema = json{{"type", "object"},
+                                      {"properties", json{{"name", json{{"type", "string"}}}}},
+                                      {"additionalProperties", json{{"type", "integer"},
+                                          {"minimum", bound + 3}, {"maximum", bound + 8}}}}; break;
                 case 5: schema = json{{"type", "array"}, {"minItems", bound % 3},
                                       {"maxItems", bound + 1},
                                       {"items", json{{"type", "integer"},

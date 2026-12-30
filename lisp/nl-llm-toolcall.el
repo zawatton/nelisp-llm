@@ -3443,6 +3443,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (let* ((sub-name (concat name "-additional"))
              (key-name (concat sub-name "-k"))
              (value-schema (and (listp additional) (plist-get additional :type)))
+             (value-minimum (and (listp additional) (plist-get additional :minimum)))
+             (value-maximum (and (listp additional) (plist-get additional :maximum)))
              (value-properties (and (listp additional)
                                     (plist-get additional :properties)))
              (value-items (and (listp additional) (plist-get additional :items)))
@@ -3497,7 +3499,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                     ((and (equal value-schema "string")
                           (member value-format '("date" "time" "date-time")))
                      (concat sub-name "-value"))
-                    ((equal value-schema "integer") "integer")
+                    ((equal value-schema "integer")
+                     (if (or (plist-member additional :minimum)
+                             (plist-member additional :maximum))
+                         (concat sub-name "-value")
+                       "integer"))
                     ((equal value-schema "number") "number")
                     ((equal value-schema "boolean") "boolean")
                     ((equal value-schema "null") "null")
@@ -3559,6 +3565,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                           (if has-maximum (number-to-string maximum) ""))))))
             (push (format "%s ::= %s %s %s\n" value-name
                           (funcall quote "\"") repeat (funcall quote "\"")) rules)))
+        (when (and (equal value-schema "integer")
+                   (or (plist-member additional :minimum)
+                       (plist-member additional :maximum)))
+          (push (format "%s ::= (%s)\n" value-name
+                        (nl-llm-toolcall--harmony-xml-integer-range
+                         (or value-minimum (- (expt 2 63)))
+                         (or value-maximum (1- (expt 2 63)))))
+                rules))
         (when (and (equal value-schema "object") value-properties)
           (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
                          additional value-name quote)))
