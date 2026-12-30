@@ -843,3 +843,7 @@ key-presence precedence for the embedding and width scales, and initializes the
 maximum ALiBi bias. The source-AST oracle checks the required-key and assertion
 branches plus 1,280 seeded hparam variants; all 1,291 cases pass on Emacs and
 NeLisp.
+
+Jais `prepare_tensors` now emits the source's `add_max_alibi_bias` call after
+parent preparation. Five hand values and 1,280 seeded biases pass against the
+source method on Emacs and NeLisp.

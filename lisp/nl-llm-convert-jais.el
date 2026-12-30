@@ -51,6 +51,10 @@ Drop attention bias buffers; normalize other names through ModelBase."
     (list :embeddings-scale embeddings-scale :width-scale width-scale
           :max-alibi-bias 8.0)))
 
+(defun nl-llm-convert-jais-prepare-operations (max-alibi-bias)
+  "Return JaisModel.prepare_tensors writer calls for MAX-ALIBI-BIAS."
+  (list (list 'add_max_alibi_bias max-alibi-bias)))
+
 (defun nl-llm-convert-jais-gguf-operations (hparams block-count file-type)
   "Return JaisModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--jais-required hparams "n_positions"))
