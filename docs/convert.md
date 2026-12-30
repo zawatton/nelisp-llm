@@ -213,3 +213,7 @@ interval and expert-used-count metadata.
 NomicBERT's `_is_tokenizer_xlmroberta` decision matches 1,287 source-executed
 JSON cases. `Unigram` selects the XLM-RoBERTa path, `WordPiece` selects BERT,
 and unknown or missing model types preserve the reference errors.
+
+NomicBERT `set_vocab` branch selection matches 1,282 source-executed cases,
+choosing `_xlmroberta_set_vocab` for Unigram tokenizers and the inherited
+BERT vocabulary method for WordPiece tokenizers.

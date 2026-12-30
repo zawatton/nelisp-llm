@@ -355,6 +355,11 @@ Append MoE interval and expert-used metadata when MOE-P is true."
                                            ((eq tokenizer-type t) "True")
                                            (t (format "%s" tokenizer-type)))))))))))
 
+(defun nl-llm-convert-nomicbert-vocab-dispatch (xlmroberta-p)
+  "Return b13726 NomicBertModel.set_vocab's selected implementation call."
+  (list (if (nl-llm-convert--python-truthy-p xlmroberta-p)
+            'xlmroberta-set-vocab 'parent-set-vocab)))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)
