@@ -2978,6 +2978,20 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
            (t (insert "integer"))))
         (buffer-string)))))
 
+(defun nl-llm-toolcall--harmony-xml-ref-schema-rules (schema quote)
+  "Return the rule and dependencies for resolved reference SCHEMA."
+  (let* ((name (plist-get schema :nl-llm-toolcall-ref-name))
+         (target (plist-get schema :nl-llm-toolcall-ref-schema))
+         (result (and target
+                      (nl-llm-toolcall--harmony-xml-union-branch target name quote)))
+         (rules (and result (cadr result))))
+    (when (and result
+               (not (cl-some (lambda (line)
+                               (string-prefix-p (concat name " ::= ") line))
+                             rules)))
+      (push (format "%s ::= %s\n" name (car result)) rules))
+    (list name rules (and result (nth 2 result)))))
+
 (defun nl-llm-toolcall--harmony-xml-union-branch (schema name quote)
   "Return the value, rules, and type markers for union branch SCHEMA at NAME."
   (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
@@ -2996,6 +3010,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
          (integer-max (plist-get schema :maximum))
          (rules nil) (types (and type (list type))) (value nil))
     (cond
+     ((plist-get schema :nl-llm-toolcall-ref-name)
+      (let ((reference (nl-llm-toolcall--harmony-xml-ref-schema-rules schema quote)))
+        (setq value name rules (cadr reference)
+              types (append (nth 2 reference) types))
+        (unless (equal name (car reference))
+          (push (format "%s ::= %s\n" name (car reference)) rules))))
      (const-p
       (setq value name
             rules (list (format "%s ::= %s\n" name
@@ -3219,6 +3239,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
     (cl-loop for (key child) on properties by #'cddr do
              (let* ((key-name (substring (symbol-name key) 1))
                     (child (nl-llm-toolcall--harmony-xml-unwrapping-allof child))
+                    (child-ref-name (plist-get child :nl-llm-toolcall-ref-name))
                     (child-type (plist-get child :type))
                     (child-union (nl-llm-toolcall--harmony-xml-schema-union child))
                     (child-properties (plist-get child :properties))
@@ -3249,7 +3270,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                      (nl-llm-toolcall--harmony-xml-schema-union
                                       child-items)))
                     (child-value
-                     (cond (child-union (format "%s-%s" name key-name))
+                     (cond (child-ref-name (format "%s-%s" name key-name))
+                           (child-union (format "%s-%s" name key-name))
                            ((and (equal child-type "object") child-properties)
                             (format "%s-%s" name key-name))
                            ((and (equal child-type "array") child-items)
@@ -3275,6 +3297,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                            ((equal child-type "array") "json-value")
                            (t "json-value"))))
                (when child-type (push child-type types))
+               (when child-ref-name
+                 (let ((reference
+                        (nl-llm-toolcall--harmony-xml-ref-schema-rules child quote)))
+                   (dolist (line (cadr reference)) (push line rules))
+                   (push (format "%s ::= %s\n" child-value (car reference)) rules)
+                   (setq types (append (nth 2 reference) types))))
                (when (and (equal child-type "integer")
                           (or (plist-member child :minimum)
                               (plist-member child :maximum)))
@@ -3867,6 +3895,59 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
               rules)))
     (cons (sort (nreverse rules) #'string<) (delete-dups types))))
 
+(defun nl-llm-toolcall--harmony-xml-expand-local-refs (schema root &optional visited)
+  "Expand acyclic local JSON Schema references in SCHEMA against ROOT."
+  (cl-labels
+      ((walk-list (items scope seen)
+         (if (vectorp items)
+             (vconcat (mapcar (lambda (item) (walk item scope seen))
+                              (append items nil)))
+           (mapcar (lambda (item) (walk item scope seen)) items)))
+       (walk (node scope seen)
+         (if (not (and (listp node) (keywordp (car node))))
+             node
+           (let* ((scope (if (or (plist-member node :$defs)
+                                (plist-member node :definitions))
+                            node scope))
+                  (ref (plist-get node :$ref))
+                  (target (and (stringp ref) (not (member ref seen))
+                               (or (nl-llm-toolcall--minimax-schema-pointer scope ref)
+                                   (nl-llm-toolcall--minimax-schema-pointer node ref)))))
+             (if (stringp ref)
+                 (let* ((fragment (if (string-match "#" ref)
+                                      (substring ref (1+ (match-beginning 0))) ref))
+                        (rule-name (concat "ref"
+                                           (replace-regexp-in-string
+                                            "[^A-Za-z0-9-]+" "-" fragment))))
+                   (list :nl-llm-toolcall-ref-name rule-name
+                         :nl-llm-toolcall-ref-schema
+                         (and target (walk target scope (cons ref seen)))))
+               (let (result)
+                 (cl-loop for tail on node by #'cddr
+                          for key = (car tail)
+                          for value = (cadr tail)
+                          do (setq result
+                                   (append result
+                                           (list key
+                                                 (cond
+                                                  ((eq key :properties)
+                                                   (cl-loop for props on value by #'cddr
+                                                            append
+                                                            (list (car props)
+                                                                  (walk (cadr props) scope seen))))
+                                                  ((memq key '(:items :additionalProperties))
+                                                   (if (and (eq key :items)
+                                                            (or (vectorp value)
+                                                                (and (listp value)
+                                                                     (not (keywordp (car value))))))
+                                                       (walk-list value scope seen)
+                                                     (walk value scope seen)))
+                                                  ((memq key '(:allOf :anyOf :oneOf :prefixItems))
+                                                   (walk-list value scope seen))
+                                                  (t value))))))
+                 result))))))
+    (walk schema root visited)))
+
 (defun nl-llm-toolcall--harmony-xml-parameter-rules (parser quote)
   "Build typed Harmony XML parameter rules for PARSER with QUOTE."
   (let* ((selected (nl-llm-toolcall--selected-name
@@ -3875,9 +3956,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
           (cl-loop for tool in (nl-llm-toolcall-parser-tools parser)
                    when (or (null selected)
                             (equal selected (nl-llm-toolcall--declared-name tool)))
-                   append (let* ((schema (nl-llm-toolcall--harmony-xml-unwrapping-allof
-                                          (nl-llm-toolcall--schema-for
-                                           parser (nl-llm-toolcall--declared-name tool))))
+                   append (let* ((schema (nl-llm-toolcall--schema-for
+                                          parser (nl-llm-toolcall--declared-name tool)))
+                                 (schema (nl-llm-toolcall--harmony-xml-expand-local-refs
+                                          schema schema))
+                                 (schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
                                  (properties (and (listp schema)
                                                   (plist-get schema :properties))))
                             (cl-loop for (key child) on properties by #'cddr

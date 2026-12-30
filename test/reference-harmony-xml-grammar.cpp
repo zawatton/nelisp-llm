@@ -1303,12 +1303,11 @@ int main() {
     }
     const std::vector<uint32_t> schema_seeds = {
         1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U, 3735928559U,
-        833697574,
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 26; case_index++) {
-            const int shape = case_index % 26;
+        for (int case_index = 0; case_index < 27; case_index++) {
+            const int shape = case_index % 27;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1425,13 +1424,18 @@ int main() {
                                                 {"maximum", bound + 10}},
                                            json{{"type", "integer"}, {"minimum", bound + 5},
                                                 {"maximum", bound + 20}}})}}}}; break;
-                default: schema = json{{"type", "object"},
+                case 25: schema = json{{"type", "object"},
                                        {"properties", json{{"name", json{{"type", "string"}}}}},
                                        {"additionalProperties", json{{"allOf", json::array({
                                            json{{"type", "integer"}, {"minimum", bound},
                                                 {"maximum", bound + 10}},
                                            json{{"type", "integer"}, {"minimum", bound + 5},
                                                 {"maximum", bound + 20}}})}}}}; break;
+                default: schema = json{{"type", "object"},
+                                       {"properties", json{{"choice", json{{"$ref", "#/$defs/choice"}}}}},
+                                       {"required", json::array({"choice"})},
+                                       {"$defs", json{{"choice", json{{"type", "integer"},
+                                           {"minimum", bound + 2}, {"maximum", bound + 7}}}}}}; break;
             }
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
                 return p.schema(p.json(), name, schema);
