@@ -162,7 +162,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `JAISLMHeadModel` | `JaisModel` | `conversion/jais.py (text:jais)` | — |
 | not done | `Jais2ForCausalLM` | `Jais2Model` | `conversion/jais.py (text:jais)` | — |
 | done | `JambaForCausalLM` | `JambaModel` | `conversion/jamba.py (text:jamba)` | `test/convert-jamba-test.el`<br>`test/convert-jamba-vocab-test.el`<br>`test/convert-jamba-prepare-test.el`<br>`test/convert-jamba-modify-test.el` |
-| not done | `JanusForConditionalGeneration` | `JanusProVisionModel` | `conversion/januspro.py (mmproj:januspro)` | — |
+| done | `JanusForConditionalGeneration` | `JanusProVisionModel` | `conversion/januspro.py (mmproj:januspro)` | `test/convert-januspro-filter-test.el`<br>`test/convert-januspro-vision-test.el`<br>`test/convert-januspro-init-test.el`<br>`test/convert-januspro-aligner-test.el`<br>`test/convert-januspro-vision-filter-test.el`<br>`test/convert-januspro-modify-test.el` |
 | not done | `JinaBertForMaskedLM` | `JinaBertV2Model` | `conversion/bert.py (text:bert)` | — |
 | not done | `JinaBertModel` | `JinaBertV2Model` | `conversion/bert.py (text:bert)` | — |
 | not done | `JinaEmbeddingsV5Model` | `EuroBertModel` | `conversion/bert.py (text:bert)` | — |

@@ -4,5 +4,13 @@
     "test/convert-jamba-vocab-test.el",
     "test/convert-jamba-prepare-test.el",
     "test/convert-jamba-modify-test.el"
+  ],
+  "JanusForConditionalGeneration": [
+    "test/convert-januspro-filter-test.el",
+    "test/convert-januspro-vision-test.el",
+    "test/convert-januspro-init-test.el",
+    "test/convert-januspro-aligner-test.el",
+    "test/convert-januspro-vision-filter-test.el",
+    "test/convert-januspro-modify-test.el"
   ]
 }

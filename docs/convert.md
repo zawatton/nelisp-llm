@@ -826,4 +826,7 @@ The model registry generator now reads `test/convert-model-coverage.json` for
 completed registrations and emits their proof-test paths in
 `docs/convert-models.md`. Jamba is the first registration marked done after its
 parameter, vocabulary, prepare, and modify methods each gained source-AST
-parity tests; the other source registrations remain explicitly not done.
+parity tests. Janus-Pro is also marked done after its text and vision filters,
+vision initialization, GGUF parameters, aligner mapping, and tensor modification
+passed their source-driven Emacs and NeLisp tests; the other registrations
+remain explicitly not done.
