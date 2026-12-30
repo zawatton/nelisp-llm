@@ -75,7 +75,10 @@ loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.
 Equality follows b13726's numeric equivalence for booleans and integers, including nested arrays and object keys; object literals replace an earlier key when Jinja considers a later key equivalent.
 The `sameas` test follows b13726 identity rules for undefined values, booleans, cached small integers, and shared object references.
-The `eq`, `ne`, `ge`, `gt`, `greaterthan`, `lt`, and `lessthan` parameterized test aliases use b13726's type-aware comparison rules and have reference cases.
+The `eq`, `ne`, `ge`, `gt`, `greaterthan`, `lt`, and `lessthan` parameterized
+test aliases use b13726's type-aware comparison rules and have reference cases.
+Their equality aliases compare mixed numeric and string values through
+b13726's string conversion, while numeric pairs retain numeric comparison.
 Mapping `get` and membership match string keys against alists whose keys are
 symbols, as produced by Emacs JSON parsing. Global `test_is_in` uses b13726
 array, string, mapping, and undefined cases plus the reference diagnostics for

@@ -3846,8 +3846,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                   (error "divisibleby: division by zero"))
                 (or (= divisor -1) (= (% value divisor) 0))))
              ("equalto"
-              (nl-llm-jinja--value-equal-p
-               value (nl-llm-jinja--eval (nth 3 expression) vars)))
+              (nl-llm-jinja--compare-test
+               value (nl-llm-jinja--eval (nth 3 expression) vars) "eq"))
              ("sameas"
               (nl-llm-jinja--sameas-p
                value (nl-llm-jinja--eval (nth 3 expression) vars)))
@@ -4190,11 +4190,16 @@ When CALLER is non-nil, bind it as the macro's caller function."
 
 (defun nl-llm-jinja--compare-test (left right operator)
   "Apply b13726 comparison test OPERATOR to LEFT and RIGHT."
-  (let ((left-string (nl-llm-jinja--string left))
-        (right-string (nl-llm-jinja--string right)))
+  (let* ((string-number-p
+          (or (and (stringp left) (numberp right))
+              (and (numberp left) (stringp right))))
+         (left-string (nl-llm-jinja--string left))
+         (right-string (nl-llm-jinja--string right)))
     (cond
-     ((member operator '("eq" "ne"))
-      (let ((equal-p (nl-llm-jinja--value-equal-p left right)))
+     ((member operator '("eq" "equalto" "ne"))
+      (let ((equal-p (if string-number-p
+                         (equal left-string right-string)
+                       (nl-llm-jinja--value-equal-p left right))))
         (if (equal operator "eq") equal-p (not equal-p))))
      ((and (numberp left) (numberp right))
       (cond ((equal operator "ge") (>= left right))
