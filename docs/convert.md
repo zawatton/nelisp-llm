@@ -897,3 +897,9 @@ added-token count, norm weights receive the `Gemma3RMSNorm` shift, and names the
 flow through `ModelBase.modify_tensors`. The source-executed oracle covers both
 tokenizer branches, mapping failures, and 1,280 seeded tensor shapes; all 1,285
 cases pass on Emacs and NeLisp.
+
+Gemma3 parameter setup calls `TextModel.set_gguf_parameters` first, then writes
+its Gemma3 defaults and overrides in source order. The source-executed oracle
+covers missing and explicit fields, removed attention softcapping, final
+softcap truthiness, nested rope parameters, and 1,920 seeded parameter shapes;
+all 1,930 cases pass on Emacs and NeLisp.

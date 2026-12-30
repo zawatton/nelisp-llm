@@ -46,6 +46,49 @@
   "Return Gemma3RMSNorm's b13726 shift for tensor NAME."
   (if (string-suffix-p "norm.weight" name) 1.0 0.0))
 
+(defun nl-llm-convert-gemma3-gguf-operations
+    (hparams block-count rope-parameters file-type)
+  "Return Gemma3Model.set_gguf_parameters calls from b13726."
+  (let* ((operations
+          (nl-llm-convert-text-gguf-operations
+           hparams block-count rope-parameters file-type))
+         (missing (make-symbol "missing"))
+         (attn-softcap (gethash "attn_logit_softcapping" hparams :null))
+         (final-softcap (gethash "final_logit_softcapping" hparams missing))
+         (window-pattern (gethash "sliding_window_pattern" hparams missing))
+         (full-rope (gethash "full_attention" rope-parameters rope-parameters))
+         (rope-theta (gethash "rope_theta" full-rope missing)))
+    (unless (or (null attn-softcap) (eq attn-softcap :null))
+      (error "AssertionError: "))
+    (setq operations
+          (append
+           operations
+           (list (list 'add_context_length
+                       (gethash "max_position_embeddings" hparams 131072))
+                 (list 'add_head_count
+                       (gethash "num_attention_heads" hparams 8))
+                 (list 'add_layer_norm_rms_eps
+                       (gethash "rms_norm_eps" hparams 1e-6))
+                 (list 'add_key_length (gethash "head_dim" hparams 256))
+                 (list 'add_value_length (gethash "head_dim" hparams 256))
+                 (list 'add_rope_freq_base
+                       (if (eq rope-theta missing) 1000000.0 rope-theta)))))
+    (unless (eq final-softcap missing)
+      (when (nl-llm-convert--python-truthy-p final-softcap)
+        (setq operations
+              (append operations
+                      (list (list 'add_final_logit_softcapping final-softcap))))))
+    (unless (or (eq window-pattern t)
+                (and (numberp window-pattern) (= window-pattern 1)))
+      (let ((window (gethash "sliding_window" hparams missing)))
+        (when (eq window missing)
+          (error "KeyError: %ssliding_window%s" (string 39) (string 39)))
+        (setq operations
+              (append operations (list (list 'add_sliding_window window))))))
+    (append operations
+            (list (list 'add_head_count_kv
+                        (gethash "num_key_value_heads" hparams 4))))))
+
 (defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
   "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
   (when (string-match-p "embed_tokens.weight" name)
