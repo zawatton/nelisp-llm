@@ -1842,6 +1842,18 @@ VALUES are the float32 tensor values after scalar validation."
   (nl-llm-convert--float32 (car values)))
 
 ;; Constructor behavior ported from llama.cpp b13726, MIT, Copyright (c) 2023-2026 The ggml authors.
+(defun nl-llm-convert-modelbase-filter-tensor-name (name)
+  "Apply b13726 ModelBase.filter_tensors name rewrites to NAME.
+
+This is the base-class rewrite; architecture-specific filters run before or
+after it in subclasses as in the reference class hierarchy."
+  (when (string-suffix-p "e_score_correction_bias" name)
+    (setq name
+          (replace-regexp-in-string
+           (regexp-quote "e_score_correction_bias")
+           "e_score_correction.bias" name t t)))
+  (replace-regexp-in-string (regexp-quote "language_model.") "" name t t))
+
 (defun nl-llm-convert-modelbase-initial-state (options tensor-specs)
   "Return b13726 ModelBase constructor state for OPTIONS and TENSOR-SPECS.
 
