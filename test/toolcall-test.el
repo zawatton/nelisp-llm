@@ -2750,7 +2750,10 @@
                                                         :items (:type "object"
                                                                 :properties (:label (:type "string"))
                                                                 :required ("label")
-                                                                :additionalProperties (:type "integer"))))))
+                                                                :additionalProperties (:type "integer")))
+                                :additional-enum (:type "object"
+                                                   :properties (:name (:type "string"))
+                                                   :additionalProperties (:enum ("red" "blue"))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

@@ -2816,8 +2816,17 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (let* ((sub-name (concat name "-additional"))
              (key-name (concat sub-name "-k"))
              (value-schema (and (listp additional) (plist-get additional :type)))
+             (value-const-p (and (listp additional)
+                                 (plist-member additional :const)))
+             (value-const (and (listp additional) (plist-get additional :const)))
+             (value-enum (and (listp additional) (plist-get additional :enum)))
+             (value-union (and (listp additional)
+                               (or (plist-get additional :anyOf)
+                                   (plist-get additional :oneOf))))
              (value-name
-              (cond ((equal value-schema "integer") "integer")
+              (cond ((or value-const-p value-enum value-union)
+                     (concat sub-name "-value"))
+                    ((equal value-schema "integer") "integer")
                     ((equal value-schema "number") "number")
                     ((equal value-schema "boolean") "boolean")
                     ((equal value-schema "null") "null")
@@ -2835,7 +2844,35 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
           (setq value-name "string"))
         (push (cons "*" value-name) kv-rules)
         (setq optional-keys (append optional-keys (list "*")))
-        (when value-schema (push value-schema types))))
+        (when value-schema (push value-schema types))
+        (when value-const-p
+          (push (format "%s ::= %s\n" value-name
+                        (funcall quote
+                                 (nl-llm-toolcall--json-serialize-value value-const)))
+                rules))
+        (when value-enum
+          (push (format "%s ::= (%s)\n" value-name
+                        (mapconcat (lambda (item)
+                                     (funcall quote
+                                              (nl-llm-toolcall--json-serialize-value item)))
+                                   value-enum " | "))
+                rules))
+        (when value-union
+          (push (format "%s ::= %s\n" value-name
+                        (mapconcat
+                         (lambda (branch)
+                           (let ((branch-type (plist-get branch :type)))
+                             (cond ((equal branch-type "integer") "integer")
+                                   ((equal branch-type "number") "number")
+                                   ((equal branch-type "boolean") "boolean")
+                                   ((equal branch-type "null") "null")
+                                   ((equal branch-type "string") "string")
+                                   (t "json-value"))))
+                         value-union " | "))
+                rules)
+          (dolist (branch value-union)
+            (when (plist-get branch :type)
+              (push (plist-get branch :type) types))))))
     (cl-labels
         ((kv-name (key)
            (if (equal key "*")
