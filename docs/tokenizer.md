@@ -172,6 +172,10 @@ has no byte fallback. The canonical 53-case Nomic sample, the separate
 one-model 53-case sweep, and all cross-vocabulary seeded vectors match in both
 runtimes.
 
+All UTF-8 conversions in `nl-llm-vocab.el` use `utf-8-unix`, avoiding Emacs'
+newline guessing on lone CR bytes. The tokenizer test now checks encode/decode and
+streaming round trips for CR, CRLF, LF/CR, and mixed CR/LF text. Both runtimes
+pass all four cases; the full tokenizer suites report zero fixture differences.
 The latest harness measured 0.479 seconds in GNU Emacs 31.1 and 0.324 seconds
 in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. A
 100 KB alternating `ab` input measured 0.514 seconds in Emacs and 0.342

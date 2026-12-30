@@ -138,7 +138,7 @@ IDS maps token spellings to IDs."
 (defun nl-llm-vocab--bytes (s)
   "Return the UTF-8 bytes of S as an unibyte string."
   (if (multibyte-string-p s)
-      (encode-coding-string s 'utf-8 t)
+      (encode-coding-string s 'utf-8-unix t)
     s))
 
 (defun nl-llm-vocab--build-trie (pieces)
@@ -316,7 +316,7 @@ IDS maps token spellings to IDs."
             (when (< end (length map))
               (cons (decode-coding-string
                      (apply #'unibyte-string
-                            (append (cl-subseq map start end) nil)) 'utf-8 t)
+                            (append (cl-subseq map start end) nil)) 'utf-8-unix t)
                     best-length))))))))
 
 (defun nl-llm-vocab--build-plamo-trie (pieces attrs)
@@ -2318,7 +2318,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                      (user-end (substring input char-pos user-end))
                      (mapped (car mapped))
                      (t
-                      (decode-coding-string (substring bytes i (+ i count)) 'utf-8 t)))))
+                      (decode-coding-string (substring bytes i (+ i count)) 'utf-8-unix t)))))
         (push piece mapped-parts)
         (setq char-pos
               (+ char-pos (cond (invalid-byte 2) (escaped-marker 2)
@@ -2328,7 +2328,7 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                                        1
                                      (length (decode-coding-string
                                               (substring bytes i (+ i count))
-                                              'utf-8 t)))))))
+                                              'utf-8-unix t)))))))
         (setq i (+ i count))))
     (let* ((mapped-text (apply #'concat (nreverse mapped-parts)))
            (space (if (nl-llm-vocab-ugm-escape-spaces v) "▁" " "))
@@ -2783,7 +2783,7 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
 
 (defun nl-llm-vocab--decode-text-bytes (v text)
   "Apply b13726 llama_decode_text to UTF-8 TEXT."
-  (let ((decoded (decode-coding-string (nl-llm-vocab--bytes text) 'utf-8 t))
+  (let ((decoded (decode-coding-string (nl-llm-vocab--bytes text) 'utf-8-unix t))
         (out (unibyte-string)))
     (dotimes (i (length decoded))
       (let* ((cpt (aref decoded i))
@@ -2829,7 +2829,7 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
 (defun nl-llm-vocab--clean-spaces-bytes (bytes)
   "Apply llama.cpp clean_spaces passes to BYTES."
   (let* ((bytes (nl-llm-vocab--bytes bytes))
-         (n (length bytes)) (first (encode-coding-string (make-string n 0) 'utf-8 t))
+         (n (length bytes)) (first (encode-coding-string (make-string n 0) 'utf-8-unix t))
          (length1 0) (i 0))
     (while (< i n)
       (let ((byte (aref bytes i)))
@@ -2839,7 +2839,7 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
         (aset first length1 byte)
         (setq length1 (1+ length1) i (1+ i))))
     (setq n length1)
-    (let ((second (encode-coding-string (make-string n 0) 'utf-8 t)) (length2 0))
+    (let ((second (encode-coding-string (make-string n 0) 'utf-8-unix t)) (length2 0))
       (setq i 0)
       (while (< i n)
         (if (and (< (+ i 2) n) (= (aref first i) 32)
@@ -2847,7 +2847,7 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
             (progn (aset second length2 39) (setq length2 (1+ length2) i (+ i 3)))
           (aset second length2 (aref first i))
           (setq length2 (1+ length2) i (1+ i))))
-      (let ((third (encode-coding-string (make-string length2 0) 'utf-8 t)) (length3 0))
+      (let ((third (encode-coding-string (make-string length2 0) 'utf-8-unix t)) (length3 0))
         (setq i 0)
         (while (< i length2)
           (when (and (< (1+ i) length2) (= (aref second i) 32)
@@ -2868,7 +2868,7 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
 (defun nl-llm-vocab-decode (v ids &optional remove-special unparse-special)
   "Decode vector IDS using V.  REMOVE-SPECIAL and UNPARSE-SPECIAL follow b13726."
   (decode-coding-string
-   (nl-llm-vocab--detokenize-bytes v ids remove-special unparse-special) 'utf-8 t))
+   (nl-llm-vocab--detokenize-bytes v ids remove-special unparse-special) 'utf-8-unix t))
 
 ;;;###autoload
 (defun nl-llm-vocab-stream (v)
@@ -2879,7 +2879,7 @@ Call it with an id vector; call with nil once at end to flush pending bytes."
       (let* ((bytes (concat pending (if ids (nl-llm-vocab--detokenize-bytes v ids nil nil) "")))
              (n (length bytes)))
         (if (null ids)
-            (prog1 (decode-coding-string bytes 'utf-8 t)
+            (prog1 (decode-coding-string bytes 'utf-8-unix t)
               (setq pending (unibyte-string)))
           (let ((cut n) (i (1- n)))
             (while (and (>= i (max 0 (- n 4))) (> cut 0)
@@ -2894,7 +2894,7 @@ Call it with an id vector; call with nil once at end to flush pending bytes."
                     (setq cut (1- cut))
                   (setq cut n))))
             (setq pending (substring bytes cut))
-            (decode-coding-string (substring bytes 0 cut) 'utf-8 t)))))))
+            (decode-coding-string (substring bytes 0 cut) 'utf-8-unix t)))))))
 
 (provide 'nl-llm-vocab)
 ;;; nl-llm-vocab.el ends here
