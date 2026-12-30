@@ -8,7 +8,7 @@ The source currently registers 376 unique names (the task brief says
 
 | Status | Registered name | Model class | Source / kind | Proof test |
 | --- | --- | --- | --- | --- |
-| not done | `AfmoeForCausalLM` | `AfmoeModel` | `conversion/afmoe.py (text:afmoe)` | — |
+| not done | `AfmoeForCausalLM` | `AfmoeModel` | `conversion/afmoe.py (text:afmoe)` | `test/convert-afmoe-test.el`<br>`test/convert-afmoe-filter-test.el`<br>`test/convert-afmoe-modify-test.el` |
 | not done | `AionInstructForCausalLM` | `AionModel` | `conversion/aion.py (text:aion)` | `test/convert-aion-test.el` |
 | not done | `Apertus1p5ForConditionalGeneration` | `Apertus1p5Model` | `conversion/apertus.py (text:apertus)` | `test/convert-apertus1p5-test.el`<br>`test/convert-apertus1p5-vocab-test.el` |
 | not done | `Apertus1p5TextForCausalLM` | `Apertus1p5Model` | `conversion/apertus.py (text:apertus)` | `test/convert-apertus1p5-test.el`<br>`test/convert-apertus1p5-vocab-test.el` |

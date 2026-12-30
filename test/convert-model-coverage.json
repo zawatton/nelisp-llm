@@ -95,6 +95,14 @@
       "test/convert-apertus1p5-vocab-test.el"
     ]
   },
+  "AfmoeForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-afmoe-test.el",
+      "test/convert-afmoe-filter-test.el",
+      "test/convert-afmoe-modify-test.el"
+    ]
+  },
   "RuGPT3XLForCausalLM": {
     "status": "not done",
     "tests": [
