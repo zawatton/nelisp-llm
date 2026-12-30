@@ -2737,7 +2737,10 @@
                                 :date-string-list (:type "array"
                                                    :items (:type "string" :format "date"))
                                 :uuid-string-list (:type "array"
-                                                   :items (:type "string" :format "uuid")))))
+                                                   :items (:type "string" :format "uuid"))
+                                :enum-list (:type "array" :items (:enum ("red" "blue")))
+                                :union-list (:type "array"
+                                             :items (:anyOf ((:type "string") (:type "integer")))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2755,7 +2758,7 @@
            "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
           (setq pattern-expected (split-string (buffer-string) "\n" t)))
         (nl-llm-toolcall-test-check "Harmony XML scalar parameter grammar matches b13726"
-          (and (cl-every (lambda (line) (string-match-p (regexp-quote line) grammar)) expected)
+          (and (cl-every (lambda (line) (member line (split-string grammar "\n" t))) expected)
                (string-match-p "harmony-xml-parameter-0.*integer" grammar)
                (string-match-p "harmony-xml-parameter-1.*boolean" grammar)
                (string-match-p "harmony-xml-parameter-2.*null" grammar)

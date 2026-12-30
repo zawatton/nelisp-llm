@@ -2923,12 +2923,15 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                    union " | ")) rules))
         (when (and (equal type "array") items)
           (let* ((item-type (plist-get items :type))
+                 (item-enum (plist-get items :enum))
+                 (item-union (or (plist-get items :anyOf) (plist-get items :oneOf)))
                  (item-properties (plist-get items :properties))
                  (item-pattern (plist-get items :pattern))
                  (item-format (plist-get items :format))
                  (item-min-length (or (plist-get items :minLength) 0))
                  (item-max-length (or (plist-get items :maxLength) 2147483647))
-                 (item-value (cond ((and (equal item-type "object") item-properties)
+                 (item-value (cond ((or item-enum item-union
+                                        (and (equal item-type "object") item-properties))
                                     (format "%s-item" value))
                                    ((and (equal item-type "string")
                                          (or item-pattern
@@ -2966,6 +2969,27 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                  (concat " " repeat)))))
                              (if (= min-items 0) (concat "(" body ")?") body))))))
             (when item-type (push item-type types))
+            (when item-enum
+              (push (format "%s ::= (%s)\n" item-value
+                            (mapconcat (lambda (item)
+                                         (funcall quote
+                                                  (nl-llm-toolcall--json-serialize-value item)))
+                                       item-enum " | ")) rules))
+            (when item-union
+              (push (format "%s ::= %s\n" item-value
+                            (mapconcat (lambda (branch)
+                                         (let ((branch-type (plist-get branch :type)))
+                                           (cond ((equal branch-type "integer") "integer")
+                                                 ((equal branch-type "number") "number")
+                                                 ((equal branch-type "boolean") "boolean")
+                                                 ((equal branch-type "null") "null")
+                                                 ((equal branch-type "string") "string")
+                                                 ((equal branch-type "object") "object")
+                                                 (t "json-value"))))
+                                       item-union " | ")) rules)
+              (dolist (branch item-union)
+                (when (plist-get branch :type)
+                  (push (plist-get branch :type) types))))
             (when (and (equal item-type "object") item-properties)
               (let ((item-rules
                      (nl-llm-toolcall--harmony-xml-object-schema-rules

@@ -69,3 +69,7 @@ harmony-xml-parameter-value-29 ::= "[" space (harmony-xml-parameter-value-29-ite
 harmony-xml-parameter-value-29-item ::= date-string
 harmony-xml-parameter-value-30 ::= "[" space (uuid ("," space uuid)*)? space "]"
 uuid ::= "\"" [0-9a-fA-F]{8} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{12} "\""
+harmony-xml-parameter-value-31 ::= "[" space (harmony-xml-parameter-value-31-item ("," space harmony-xml-parameter-value-31-item)*)? space "]"
+harmony-xml-parameter-value-31-item ::= ("\"red\"" | "\"blue\"")
+harmony-xml-parameter-value-32 ::= "[" space (harmony-xml-parameter-value-32-item ("," space harmony-xml-parameter-value-32-item)*)? space "]"
+harmony-xml-parameter-value-32-item ::= string | integer
