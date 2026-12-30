@@ -95,6 +95,14 @@ language-model prefix removal, and multimodal tensor drops.
 Beam's shape assertions for attention gate tensors, expert correction bias,
 and per-head Q/K normalization plus its dense-layer expert rejection match
 1,546 reference-generated cases.
+Beam's expert accumulator matches the extracted b13726 `modify_tensors` path
+on 1,289 event streams. The cases include shuffled expert arrival, multiple
+projection buckets, incomplete streams, duplicate tensors, invalid projection
+names and IDs, and out-of-range IDs that make the reference's final stack
+raise a missing-key error. It returns the same `(name, tensor)` pair as the
+base method only when the expert bucket reaches `num_experts`; final
+model-level incomplete-bucket reporting in `prepare_tensors` is not covered
+by this slice.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.

@@ -593,6 +593,45 @@ ValueError message when they fail."
       (error "Beam: expert tensor %s in a dense layer" name))
     nil))
 
+(defun nl-llm-convert-beam-expert-step (name data block-id expert-count state)
+  "Process one Beam expert tensor using b13726 modify_tensors state rules.
+STATE is a mutable hash table keyed by (BLOCK-ID . PROJECTION).  Return nil
+while a bucket is incomplete, or the base modify_tensors pair
+(MERGED-NAME DATA) when it fills."
+  (when (string-match-p "\\.mlp\\.experts\\." name)
+    (unless block-id (error "Beam: expert tensor requires a block id"))
+    (let* ((parts (split-string name "\\."))
+           (expert-pos (cl-position "experts" parts :test #'equal))
+           (expert-text (and expert-pos (nth (1+ expert-pos) parts)))
+           (projection (and expert-pos (nth (+ expert-pos 2) parts)))
+           (expert-ascii (and expert-text
+                              (nl-llm-convert--python-int-text expert-text)))
+           (expert-id (and expert-ascii (string-to-number expert-ascii))))
+      (unless expert-id
+        (error "invalid literal for int() with base 10: %s"
+               (nl-llm-convert--python-repr (or expert-text ""))))
+      (unless (member projection '("gate_proj" "up_proj" "down_proj"))
+        (error "Beam: unexpected expert tensor %s" name))
+      (let* ((key (cons block-id projection))
+             (bucket (or (gethash key state)
+                         (let ((table (make-hash-table :test 'eql)))
+                           (puthash key table state)
+                           table))))
+        (unless (eq (gethash expert-id bucket :missing) :missing)
+          (error "Beam: duplicate expert tensor %s" name))
+        (puthash expert-id data bucket)
+        (when (>= (hash-table-count bucket) expert-count)
+          (let (stacked)
+            (dotimes (id expert-count)
+              (let ((value (gethash id bucket :missing)))
+                (when (eq value :missing)
+                  (error "%d" id))
+                (push value stacked)))
+            (remhash key state)
+            (list (format "model.layers.%d.mlp.experts.%s.weight"
+                          block-id projection)
+                  (vconcat (nreverse stacked)))))))))
+
 (defun nl-llm-convert--object-get (object key &optional default)
   "Read KEY from JSON OBJECT represented by a hash table or association list."
   (if (hash-table-p object)
