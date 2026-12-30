@@ -312,8 +312,9 @@ Builtin-alias cases assign functions to variables and exercise dynamic and
 parenthesized calls for `range`, `tojson`, `dict`, `namespace`, and test
 functions. A reference error fixture covers calling an aliased
 `raise_exception` function. Spread cases vary positional and keyword expansion
-in function, macro, and method calls. Their invalid operand and key types use
-the reference's exact diagnostics, including undefined hints.
+in function, macro, and method calls, including duplicate keyword precedence.
+Their invalid operand and key types use the reference's exact diagnostics,
+including undefined hints.
 The int-string shape also includes Python-compatible Unicode whitespace;
 tuple shapes test empty and nonempty tuple identity against arrays and the
 sequence filters that preserve or discard that identity.
