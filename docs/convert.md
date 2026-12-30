@@ -428,3 +428,8 @@ The Qwen3VL vision tensor filter now drops text and MTP tensors, normalizes
 parent filter behavior. Its generator executes the b13726 method with parent
 filters over 13 named inputs and 512 seeded name shapes; all 525 cases pass on
 Emacs and NeLisp.
+The shared `MmprojModel.set_gguf_parameters` path now emits file type, vision
+and audio dimensions, encoder counts, heads, and image normalization values
+from the source hparam aliases and preprocessor config. Its source-executed
+writer test covers vision-only, audio-only, dual-encoder and invalid cases plus
+512 seeded hparam/config shapes; 516 cases pass on Emacs and NeLisp.

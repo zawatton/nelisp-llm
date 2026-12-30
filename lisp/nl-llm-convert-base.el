@@ -1485,6 +1485,80 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
                                         "e_score_correction.bias" name t t)
             name)))))))
 
+(defun nl-llm-convert--mmproj-find-param (hparams keys optional)
+  "Apply b13726 `MmprojModel._find_param' to HPARAMS and KEYS."
+  (unless (hash-table-p hparams)
+    (error "AssertionError"))
+  (let* ((missing (make-symbol "missing")) (found missing))
+    (dolist (key keys)
+      (when (and (eq found missing) (not (eq (gethash key hparams missing) missing)))
+        (setq found (gethash key hparams))))
+    (if (eq found missing)
+        (if optional :null
+          (error "KeyError: could not find any of: %s"
+                 (concat "[" (mapconcat #'nl-llm-convert--python-repr keys ", ") "]")))
+      found)))
+
+(defun nl-llm-convert-mmproj-gguf-operations
+    (ftype has-vision has-audio vision-hparams audio-hparams n-embd-text
+           n-block-keys is-mistral preprocessor-config mistral-image-mean mistral-image-std)
+  "Return b13726 `MmprojModel.set_gguf_parameters' writer calls."
+  (let ((operations (list (list 'add_file_type ftype))))
+    (when (nl-llm-convert--python-truthy-p has-vision)
+      (unless (hash-table-p vision-hparams) (error "AssertionError"))
+      (setq operations
+            (append operations
+                    (list (list 'add_clip_has_vision_encoder t)
+                          (list 'add_vision_projection_dim n-embd-text))))
+      (let ((image-size (nl-llm-convert--mmproj-find-param vision-hparams '("image_size") nil)))
+        (setq operations
+              (append operations
+                      (list (list 'add_vision_image_size image-size)
+                            (list 'add_vision_patch_size
+                                  (nl-llm-convert--mmproj-find-param vision-hparams '("patch_size") nil))
+                            (list 'add_vision_embedding_length
+                                  (nl-llm-convert--mmproj-find-param
+                                   vision-hparams '("hidden_size" "width" "vt_hidden_size") nil))
+                            (list 'add_vision_feed_forward_length
+                                  (nl-llm-convert--mmproj-find-param
+                                   vision-hparams '("intermediate_size" "vt_intermediate_size") nil))
+                            (list 'add_vision_block_count
+                                  (nl-llm-convert--mmproj-find-param vision-hparams n-block-keys nil))
+                            (list 'add_vision_head_count
+                                  (nl-llm-convert--mmproj-find-param
+                                   vision-hparams '("num_attention_heads" "num_heads" "heads"
+                                                    "vt_num_attention_heads") nil))
+                            (list 'add_vision_image_mean
+                                  (if (nl-llm-convert--python-truthy-p is-mistral)
+                                      mistral-image-mean
+                                    (let ((value (gethash "image_mean" preprocessor-config :missing)))
+                                      (if (eq value :missing)
+                                          (error "KeyError: 'image_mean'") value))))
+                            (list 'add_vision_image_std
+                                  (if (nl-llm-convert--python-truthy-p is-mistral)
+                                      mistral-image-std
+                                    (let ((value (gethash "image_std" preprocessor-config :missing)))
+                                      (if (eq value :missing)
+                                          (error "KeyError: 'image_std'") value)))))))))
+    (when (nl-llm-convert--python-truthy-p has-audio)
+      (unless (hash-table-p audio-hparams) (error "AssertionError"))
+      (setq operations
+            (append operations
+                    (list (list 'add_clip_has_audio_encoder t)
+                          (list 'add_audio_projection_dim n-embd-text)
+                          (list 'add_audio_embedding_length
+                                (nl-llm-convert--mmproj-find-param audio-hparams '("hidden_size") nil))
+                          (list 'add_audio_feed_forward_length
+                                (nl-llm-convert--mmproj-find-param audio-hparams '("intermediate_size") nil))
+                          (list 'add_audio_block_count
+                                (nl-llm-convert--mmproj-find-param audio-hparams n-block-keys nil))
+                          (list 'add_audio_head_count
+                                (nl-llm-convert--mmproj-find-param audio-hparams '("num_attention_heads") nil))))))
+    (unless (or (nl-llm-convert--python-truthy-p has-vision)
+                (nl-llm-convert--python-truthy-p has-audio))
+      (error "ValueError: MmprojModel must have either vision or audio encoder"))
+    operations))
+
 (defun nl-llm-convert-bailingmoe3-block-count (hparams no-mtp)
   "Return b13726 BailingMoeV3Model.__init__ block count."
   (+ (gethash "num_hidden_layers" hparams)
