@@ -1474,6 +1474,13 @@ The first element is the class's `_main_layers' value; the second is the
 result returned by the parent index operation for REMOTE-HF-MODEL-ID."
   (list (gethash "num_hidden_layers" hparams) parent-result))
 
+(defun nl-llm-convert-bailingmoe3vl-text-filter-name (name main-layers no-mtp mtp-only)
+  "Apply b13726 BailingMoeV3VLModel.filter_tensors text-side behavior.
+Drop top-level `linear_proj' tensors, then delegate all other names to the
+BailingMoeV3 parent filter."
+  (unless (string-prefix-p "linear_proj" name)
+    (nl-llm-convert-bailingmoe3-filter-name name main-layers no-mtp mtp-only)))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

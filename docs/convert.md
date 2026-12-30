@@ -395,3 +395,6 @@ BailingMoeV3's `index_tensors` override records `num_hidden_layers` as the
 main-layer boundary before returning the delegated parent index result. This
 ordering and result match 80 source-executed cases with varied layer counts and
 optional remote model IDs in both runtimes.
+The BailingMoeV3VL text filter now drops top-level `linear_proj` entries before
+running the BailingMoeV3 MTP and expert-bias filter. This composed method
+matches 80 reference cases on both runtimes.
