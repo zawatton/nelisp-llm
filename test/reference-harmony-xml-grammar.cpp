@@ -1392,9 +1392,8 @@ int main() {
                 default: schema = json{{"type", "object"},
                                        {"properties", json{{"name", json{{"type", "string"}}}}},
                                        {"additionalProperties", json{{"type", "array"},
-                                           {"items", json{{"anyOf", json::array({
-                                               json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}},
-                                               json{{"type", "integer"}}})}}}}}}; break;
+                                           {"items", json{{"type", "integer"},
+                                               {"minimum", bound + 3}, {"maximum", bound + 8}}}}}}; break;
             }
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
                 return p.schema(p.json(), name, schema);

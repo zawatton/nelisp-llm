@@ -3469,6 +3469,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                              (plist-get value-items :minLength)) 0))
              (value-item-max-length (or (and (listp value-items)
                                              (plist-get value-items :maxLength)) 2147483647))
+             (value-item-minimum (and (listp value-items)
+                                      (plist-get value-items :minimum)))
+             (value-item-maximum (and (listp value-items)
+                                      (plist-get value-items :maximum)))
              (value-pattern (and (listp additional) (plist-get additional :pattern)))
              (value-format (and (listp additional) (plist-get additional :format)))
              (value-min-length (or (and (listp additional)
@@ -3581,6 +3585,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (when (and (equal value-schema "array") value-items)
           (let* ((item-value
                   (if (or value-item-const-p value-item-enum value-item-union
+                          (and (equal value-item-type "integer")
+                               (or (plist-member value-items :minimum)
+                                   (plist-member value-items :maximum)))
                           (and (equal value-item-type "object") value-item-properties)
                           (and (equal value-item-type "string")
                                (or value-item-pattern (> value-item-min-length 0)
@@ -3591,7 +3598,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                       (concat value-name "-item")
                     (cond ((and (equal value-item-type "object") value-item-properties)
                            (concat value-name "-item"))
-                          ((equal value-item-type "integer") "integer")
+                          ((equal value-item-type "integer")
+                           (if (or (plist-member value-items :minimum)
+                                   (plist-member value-items :maximum))
+                               (concat value-name "-item")
+                             "integer"))
                           ((equal value-item-type "number") "number")
                           ((equal value-item-type "boolean") "boolean")
                           ((equal value-item-type "null") "null")
@@ -3652,6 +3663,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                               (mapconcat #'identity (nreverse alternatives) " | "))
                       rules)
                 (dolist (line branch-rules) (push line rules))))
+            (when (and (equal value-item-type "integer")
+                       (or (plist-member value-items :minimum)
+                           (plist-member value-items :maximum)))
+              (push (format "%s ::= (%s)\n" item-value
+                            (nl-llm-toolcall--harmony-xml-integer-range
+                             (or value-item-minimum (- (expt 2 63)))
+                             (or value-item-maximum (1- (expt 2 63)))))
+                    rules))
             (when (and (equal value-item-type "string") value-item-pattern)
               (push (or (nl-llm-toolcall--harmony-xml-simple-pattern-rule
                          value-item-pattern item-value quote)
