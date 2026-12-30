@@ -837,3 +837,9 @@ the exact `ModelBase.filter_tensors` rewrites. Its source-AST oracle covers
 
 Jais vocabulary setup delegates to the shared GPT-2 vocabulary path, matching
 the source method's single call on Emacs and NeLisp.
+
+Jais initialization now validates SwigLU and ALiBi configuration, preserves
+key-presence precedence for the embedding and width scales, and initializes the
+maximum ALiBi bias. The source-AST oracle checks the required-key and assertion
+branches plus 1,280 seeded hparam variants; all 1,291 cases pass on Emacs and
+NeLisp.

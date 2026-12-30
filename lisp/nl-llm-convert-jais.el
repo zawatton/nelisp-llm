@@ -23,6 +23,34 @@ Drop attention bias buffers; normalize other names through ModelBase."
   "Return JaisModel.set_vocab calls from b13726."
   (list (list 'set_vocab_gpt2)))
 
+(defun nl-llm-convert-jais-init-state (hparams)
+  "Apply JaisModel.__init__ hparam checks and scales to HPARAMS."
+  (unless (equal (nl-llm-convert--jais-required hparams "activation_function")
+                 "swiglu")
+    (signal 'error (list "AssertionError: ")))
+  (unless (equal (nl-llm-convert--jais-required hparams "position_embedding_type")
+                 "alibi")
+    (signal 'error (list "AssertionError: ")))
+  (let* ((missing (make-symbol "missing"))
+         (mup-embed (gethash "mup_embeddings_scale" hparams missing))
+         (embed (gethash "embeddings_scale" hparams missing))
+         (embeddings-scale
+          (cond ((not (eq mup-embed missing)) mup-embed)
+                ((not (eq embed missing)) embed)
+                (t (signal 'error (list "AssertionError: ")))))
+         (mup-alpha (gethash "mup_output_alpha" hparams missing))
+         (width (gethash "width_scale" hparams missing))
+         (mup-width (gethash "mup_width_scale" hparams missing))
+         (width-scale
+          (cond ((not (eq mup-alpha missing))
+                 (if (eq mup-width missing)
+                     (signal 'error (list "AssertionError: "))
+                   (* mup-alpha mup-width)))
+                ((not (eq width missing)) width)
+                (t (signal 'error (list "AssertionError: "))))))
+    (list :embeddings-scale embeddings-scale :width-scale width-scale
+          :max-alibi-bias 8.0)))
+
 (defun nl-llm-convert-jais-gguf-operations (hparams block-count file-type)
   "Return JaisModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--jais-required hparams "n_positions"))
