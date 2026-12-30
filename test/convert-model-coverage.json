@@ -17,6 +17,12 @@
   "Jais2ForCausalLM": [
     "test/convert-jais2-test.el"
   ],
+  "GemmaForCausalLM": [
+    "test/convert-gemma-test.el",
+    "test/convert-gemma-filter-test.el",
+    "test/convert-gemma-vocab-test.el",
+    "test/convert-gemma-modify-test.el"
+  ],
   "JanusForConditionalGeneration": [
     "test/convert-januspro-filter-test.el",
     "test/convert-januspro-vision-test.el",

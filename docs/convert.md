@@ -765,6 +765,11 @@ by zero. The source-AST oracle executes the actual TextModel/Jais2 inheritance
 chain and checks those details plus 1,280 seeded hparam combinations on Emacs
 and NeLisp (1,290 cases total).
 
+Gemma's complete class-specific method set now has proof tests for parameters,
+SentencePiece and special-token vocabulary setup, tensor filtering, and norm
+weight modification. The new filter and modify source suites pass 1,291 and
+1,285 cases respectively on Emacs and NeLisp.
+
 Gemma filtering now skips exactly `lm_head.weight` and otherwise uses the
 ModelBase name normalization. Its source-AST oracle checks exact and near-match
 names plus 1,280 seeded names on Emacs and NeLisp.

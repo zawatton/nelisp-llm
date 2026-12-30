@@ -113,7 +113,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `Gemma4ForConditionalGeneration` | `Gemma4VisionAudioModel` | `conversion/gemma.py (mmproj:gemma)` | — |
 | not done | `Gemma4UnifiedAssistantForCausalLM` | `Gemma4AssistantModel` | `conversion/gemma.py (text:gemma)` | — |
 | not done | `Gemma4UnifiedForConditionalGeneration` | `Gemma4UnifiedVisionAudioModel` | `conversion/gemma.py (mmproj:gemma)` | — |
-| not done | `GemmaForCausalLM` | `GemmaModel` | `conversion/gemma.py (text:gemma)` | — |
+| done | `GemmaForCausalLM` | `GemmaModel` | `conversion/gemma.py (text:gemma)` | `test/convert-gemma-test.el`<br>`test/convert-gemma-filter-test.el`<br>`test/convert-gemma-vocab-test.el`<br>`test/convert-gemma-modify-test.el` |
 | not done | `Glm4ForCausalLM` | `Glm4Model` | `conversion/glm.py (text:glm)` | — |
 | not done | `Glm4MoeForCausalLM` | `Glm4MoeModel` | `conversion/glm.py (text:glm)` | — |
 | not done | `Glm4MoeLiteForCausalLM` | `Glm4MoeLiteModel` | `conversion/glm.py (text:glm)` | — |
