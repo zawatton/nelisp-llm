@@ -864,6 +864,19 @@ This covers the DSpark method body after inherited DFlash metadata calls."
               :data (append (make-list rotated 1.0)
                             (make-list (- (truncate (/ head-dim 2)) rotated) 1e30))))))))
 
+(defun nl-llm-convert-gemma4-dspark-vocab-mask-operation (hparams dflash-config)
+  "Return Gemma4DSparkModel.set_vocab's post-parent mask-token writer call."
+  (let* ((missing (make-symbol "missing"))
+         (mask-id (nl-llm-convert--gemma4-dspark-map-get
+                   dflash-config "mask_token_id"
+                   (gethash "mask_token_id" hparams)))
+         (present (and (hash-table-p dflash-config)
+                       (not (eq (gethash "mask_token_id" dflash-config missing)
+                                missing)))))
+    (when (or (null mask-id) (eq mask-id :null))
+      (error "ValueError: Gemma4 DSpark requires mask_token_id"))
+    (unless present (list (list 'add_mask_token_id mask-id)))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

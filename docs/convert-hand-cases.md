@@ -148,3 +148,15 @@ These hand inputs are taken from the Gemma3n and Gemma4 method fixtures. Expecte
 | 142 | Gemma4 DSpark extra tensor: invalid-string-factor | `{"block_count":null,"hparams":{"global_head_dim":64},"rope":{"partial_rotary_factor":"0...` | `error: "ValueError: Gemma4 DSpark partial_rotary_factor must be numeric"` | match |
 | 143 | Gemma4 DSpark extra tensor: boolean-factor-true | `{"block_count":null,"hparams":{"global_head_dim":32},"rope":{"partial_rotary_factor":tr...` | `[["rope_freqs",[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0]]]` | match |
 | 144 | Gemma4 DSpark extra tensor: boolean-factor-false | `{"block_count":null,"hparams":{"global_head_dim":32},"rope":{"partial_rotary_factor":fa...` | `error: "ValueError: Gemma4 DSpark rotary dimension count must be positive and even"` | match |
+| 145 | Gemma4 DSpark vocabulary: target-config-mask-id | `{"block_count":null,"hparams":{"mask_token_id":3},"rope":null}` | `[]` | match |
+| 146 | Gemma4 DSpark vocabulary: hparam-mask-fallback | `{"block_count":null,"hparams":{"mask_token_id":23},"rope":null}` | `["add_mask_token_id"]` | match |
+| 147 | Gemma4 DSpark vocabulary: missing-mask-id | `{"block_count":null,"hparams":{},"rope":null}` | `error: "ValueError: Gemma4 DSpark requires mask_token_id"` | match |
+| 148 | Gemma4 DSpark vocabulary: explicit-null-overrides-hparam | `{"block_count":null,"hparams":{"mask_token_id":12},"rope":null}` | `error: "ValueError: Gemma4 DSpark requires mask_token_id"` | match |
+| 149 | Gemma4 DSpark vocabulary: zero-config-id | `{"block_count":null,"hparams":{},"rope":null}` | `[]` | match |
+| 150 | Gemma4 DSpark vocabulary: false-config-id | `{"block_count":null,"hparams":{},"rope":null}` | `[]` | match |
+| 151 | Gemma4 DSpark vocabulary: string-config-id | `{"block_count":null,"hparams":{},"rope":null}` | `[]` | match |
+| 152 | Gemma4 DSpark vocabulary: random-0-0 | `{"block_count":null,"hparams":{"mask_token_id":false},"rope":null}` | `["add_mask_token_id"]` | match |
+| 153 | Gemma4 DSpark vocabulary: random-0-1 | `{"block_count":null,"hparams":{"mask_token_id":0},"rope":null}` | `[]` | match |
+| 154 | Gemma4 DSpark vocabulary: random-0-2 | `{"block_count":null,"hparams":{"mask_token_id":false},"rope":null}` | `["add_mask_token_id"]` | match |
+| 155 | Gemma4 DSpark vocabulary: random-0-3 | `{"block_count":null,"hparams":{"mask_token_id":false},"rope":null}` | `["add_mask_token_id"]` | match |
+| 156 | Gemma4 DSpark vocabulary: random-0-4 | `{"block_count":null,"hparams":{"mask_token_id":false},"rope":null}` | `[]` | match |

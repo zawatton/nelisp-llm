@@ -27,6 +27,7 @@ SOURCES = [
     ('Gemma4 DSpark initialization', 'convert-gemma4-dspark-init-cases.json', 16),
     ('Gemma4 DSpark parameters', 'convert-gemma4-dspark-parameters-cases.json', 12),
     ('Gemma4 DSpark extra tensor', 'convert-gemma4-dspark-extra-cases.json', 12),
+    ('Gemma4 DSpark vocabulary', 'convert-gemma4-dspark-vocab-cases.json', 12),
 ]
 
 def compact(value, limit=90):
