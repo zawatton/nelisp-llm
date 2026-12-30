@@ -2124,6 +2124,24 @@ Each path component ending in `experts', including named variants such as
                 (substring weight-name start))
       weight-name)))
 
+(defconst nl-llm-convert--fp8-scale-model-types
+  '("ATTN_Q" "ATTN_K" "ATTN_V" "ATTN_OUT" "ATTN_QKV" "ATTN_GATE"
+    "FFN_GATE" "FFN_UP" "FFN_DOWN" "FFN_GATE_SHEXP" "FFN_UP_SHEXP"
+    "FFN_DOWN_SHEXP" "FFN_GATE_EXP" "FFN_UP_EXP" "FFN_DOWN_EXP"
+    "SSM_IN" "SSM_OUT" "SSM_ALPHA" "SSM_BETA" "NEXTN_EH_PROJ"
+    "NEXTN_SHARED_HEAD_HEAD" "OUTPUT")
+  "Model tensor types accepted by b13726's FP8 scale-preservation pass.")
+
+(defun nl-llm-convert-fp8-scale-target-types-supported-p (type-names)
+  "Return whether every mapped TYPE-NAMES entry is in b13726's FP8 allowlist.
+
+TYPE-NAMES contains GGUF model-tensor enum names or nil for an unmapped
+tensor. An unmapped or unsupported type makes the result nil."
+  (and type-names
+       (cl-every (lambda (type)
+                   (member type nl-llm-convert--fp8-scale-model-types))
+                 type-names)))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name

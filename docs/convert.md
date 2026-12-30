@@ -608,3 +608,8 @@ substitution globally, removing IDs after arbitrary expert path components.
 Its source-regex oracle covers 9 named cases plus 512 seeded names with
 multiple, malformed, and suffixed expert components; all 521 pass on both
 runtimes.
+
+The FP8 preservation target-type allowlist now follows the b13726
+`scale_types` set. Its source-extracted data oracle covers all 22 permitted
+GGUF model tensor types, empty and unmapped lists, unknown types, and 512
+seeded mixed sets; all 539 cases pass on Emacs and NeLisp.
