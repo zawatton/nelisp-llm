@@ -13,8 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = Path(os.environ["LLAMA_REF"])
 SOURCE = REFERENCE / "tools/gguf-split/gguf-split.cpp"
-SEEDS = (15485863, 32452843, 49979687, 67867967, 86028121,
-         104395301, 122949829, 141650939, 160481183, 179424673)
+SEEDS = (552743, 655817, 823123, 991073, 1234567,
+         2345671, 3456787, 4567891, 5678903, 6789019)
 
 
 def compile_reference(directory):

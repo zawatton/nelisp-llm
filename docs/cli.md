@@ -133,8 +133,8 @@ compiles a probe against the pinned b13726 libraries and compares accepted
 state plus every extracted handler field. Its argv corpus includes individual
 options, aliases, random two-to-four-option combinations, repeats, positionals,
 `--name=value`, whitespace, suffixes, signed values, overflow, and malformed
-values. Ten new seeds (`1047291`, `1047591`, `1047611`, `1047731`, `1047791`,
-`739391`, `999983`, `31415927`, `42424243`, `20260713`) ran 1,000 cases each
+values. Ten fresh seeds (`552743`, `655817`, `823123`, `991073`, `1234567`,
+`2345671`, `3456787`, `4567891`, `5678903`, `6789019`) ran 1,000 cases each
 with zero mismatches on Emacs and NeLisp (10,000 cases per runtime). Both
 `make test-cli` and `make test-cli-nelisp` run this oracle.
 The probe omits `--docker-repo` because
@@ -145,12 +145,20 @@ Since this C++ probe calls `common_params_parse` rather than the CLI wrapper's
 options and excludes acceptance mismatches caused by final chat-template
 validation; executable-based CLI tests cover those final checks.
 Tool-local handlers and non-CLI program contexts remain outside this common
-handler parameter matrix.
+handler parameter matrix. The same ten fresh seeds now drive the full seven-tool
+acceptance/diagnostic sweep and the common, llama-bench, batched-bench, and
+GGUF-split parameter oracles. Emacs and NeLisp each matched all 70,000
+acceptance/first-error cases and all 70,000 resulting-parameter cases with no
+differences. This corpus samples every generated option row along with
+multi-option permutations, valid values, boundary values, malformed values,
+duplicates, inline values, missing values, and positional forms.
 
 ## Remaining cases for item 1
 
-The option table is complete as an inventory, but parsing is not. The common
-parser follows the reference argument loop: each token must name an option,
+The common parser's generated random acceptance and error-text corpus has zero
+mismatches. The option table is complete as an inventory, but some parameter
+metadata and program-local handlers remain open. The common parser follows the
+reference argument loop: each token must name an option,
 long-option underscores normalize to hyphens, and positional tokens, `--`, and
 `--name=value` are rejected. `llama-gguf-split` separately ports its
 option-only prefix and two positional input/output arguments, with a

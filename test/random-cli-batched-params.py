@@ -12,8 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = Path("/tmp/llama-ref")
-SEEDS = (17, 1729, 104729, 104743, 8675309,
-         3, 29, 65537, 31415927, 20260713)
+SEEDS = (552743, 655817, 823123, 991073, 1234567,
+         2345671, 3456787, 4567891, 5678903, 6789019)
 PROGRAM = "llama-batched-bench"
 
 

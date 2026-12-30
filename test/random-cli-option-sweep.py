@@ -11,8 +11,8 @@ PROGRAMS = (
     "llama-cli", "llama-completion", "llama-perplexity", "llama-imatrix",
     "llama-bench", "llama-gguf-split", "llama-batched-bench",
 )
-SEEDS = (1047291, 1047591, 1047611, 1047731, 1047791,
-         739391, 999983, 31415927, 42424243, 20260713)
+SEEDS = (552743, 655817, 823123, 991073, 1234567,
+         2345671, 3456787, 4567891, 5678903, 6789019)
 SCRIPT = Path(__file__).with_name("random-cli-options.py")
 
 
