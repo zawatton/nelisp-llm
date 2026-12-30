@@ -1,0 +1,1 @@
+{% macro greet(name) %}Hi {{ name }}{% endmacro %}{% set ns = namespace(f=greet) %}{{ (ns["f"])(name="Ada") }}

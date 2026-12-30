@@ -476,8 +476,9 @@ undefined receivers compare their exact b13726 callee diagnostics.
 ### Computed call expressions
 
 The Jinja parser accepts a computed expression as a call target, including an
-indexed namespace value. For example, `ns["f"]("Ada")` calls a macro stored
-in the namespace. Calling undefined properties and indexes preserves the property hint
+indexed namespace value. For example, `ns["f"]("Ada")` and
+`(ns["f"])(name="Ada")` call a macro stored in the namespace, covering both
+positional and keyword binding. Calling undefined properties and indexes preserves the property hint
 (`m.missing_key()` and `m["missing_key"]()` report `Callee is not a function: got
 Undefined (hint: 'missing_key')` for object, array, string, and integer
 receivers). Calling other non-callable values reports their reference

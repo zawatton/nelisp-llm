@@ -215,7 +215,7 @@ Preserve an omitted tools field as undefined, as the reference does."
                   "first-empty" "last-empty" "not-defined"
                   "comment-whitespace" "global-defined" "python-literals"
                   "test-tests" "test-registry" "chain"
-                  "call-block" "call-computed"))
+                  "call-block" "call-computed" "call-computed-kwargs"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
