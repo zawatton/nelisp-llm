@@ -1286,6 +1286,55 @@ by `nl-llm-cli-eval-state-get-case'."
         (setf (nl-llm-cli-eval-state-correct state) correct)))
     state))
 
+(defun nl-llm-cli-eval-state-all-tasks-report (state)
+  "Return the reference `EvalState.print_all_tasks' report for STATE."
+  (let* ((tasks (or (nl-llm-cli-eval-state-all-tasks state)
+                    (nl-llm-cli-eval-state-tasks state)))
+         (cases (nl-llm-cli-eval-state-cases state))
+         (prefix (concat "\nTasks:\n"
+                         "  Task ID             Dataset  Prompt (first 40 chars)                        Expected    Answer       Tokens  T/s     Gen s  Status\n"))
+         output)
+    (dolist (task tasks)
+      (let* ((index (car task))
+             (task-id (cdr task))
+             (case (gethash task-id cases))
+             (case (or case nil))
+             (case-plist (or case nil))
+             (case-data (nl-llm-cli-eval-state-get-case state index))
+             (question (car case-data))
+             (expected (nth 2 case-data))
+             (status (or (plist-get case-plist :status) "pending"))
+             (answer (if (equal status "ok")
+                         (let ((value (plist-get case-plist :answer)))
+                           (if (and value (not (equal value ""))) value "N/A"))
+                       "N/A"))
+             (tokens (plist-get case-plist :tokens))
+             (tps (plist-get case-plist :tps_gen))
+             (t-gen (plist-get case-plist :t_gen_ms))
+             (server (or (plist-get case-plist :server_name) ""))
+             (correct (and (equal status "ok") (plist-get case-plist :correct)))
+             (symbol (if correct "✓ " (if (equal status "ok") "✗ " "")))
+             (newline (string-match "\n" question))
+             (first-line (if newline (substring question 0 newline) question))
+             (short (substring first-line 0 (min 43 (length first-line))))
+             (question-text
+              (concat short (if (> (length first-line) 43) "..."
+                              (concat (make-string (- 43 (length short)) ? ) "...")))))
+        (push
+         (format "  %s %s   %s    %s %s %s %s %s %s%s  %s\n"
+                 (nl-llm-cli--eval-left-pad task-id 20)
+                 (upcase (nl-llm-cli-eval-state-dataset-type state))
+                 (nl-llm-cli--eval-left-pad question-text 40)
+                 (nl-llm-cli--eval-left-pad expected 10)
+                 (nl-llm-cli--eval-left-pad answer 10)
+                 (nl-llm-cli--eval-left-pad (if tokens (number-to-string tokens) "N/A") 6)
+                 (nl-llm-cli--eval-left-pad (if tps (format "%.1f" tps) "N/A") 6)
+                 (nl-llm-cli--eval-left-pad
+                  (if t-gen (format "%.1f" (/ t-gen 1000.0)) "N/A") 8)
+                 symbol status server)
+         output)))
+    (concat prefix (apply #'concat (nreverse output)) "\n")))
+
 (cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
   words index)
 

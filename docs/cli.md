@@ -678,6 +678,11 @@ and the full saved task-state object through an injected dataset-loader hook.
 method, loads it through the reference `load` and Lisp loader, and compared
 10,000 varied files on each runtime, including duplicate tasks, null and false
 values, empty objects, and fallback totals, with zero differences.
+`nl-llm-cli-eval-state-all-tasks-report` ports `EvalState.print_all_tasks`.
+Its source-method oracle compares 10,000 generated tables on each runtime,
+including empty task sets, Unicode, long and multiline values, all status
+classes, missing fields, and varying generation metrics, with zero
+mismatches.
 `nl-llm-cli-eval-state-dump-data` ports the reference dump's
 JSON-ready state contents, including pending-case materialization, existing
 rows, totals, and Wilson bounds. Its source-extracted oracle calls the actual
