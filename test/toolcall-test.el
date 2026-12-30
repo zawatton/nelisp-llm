@@ -2753,7 +2753,12 @@
                                                                 :additionalProperties (:type "integer")))
                                 :additional-enum (:type "object"
                                                    :properties (:name (:type "string"))
-                                                   :additionalProperties (:enum ("red" "blue"))))))
+                                                   :additionalProperties (:enum ("red" "blue")))
+                                :additional-union (:type "object"
+                                                    :properties (:name (:type "string"))
+                                                    :additionalProperties
+                                                    (:anyOf ((:type "string")
+                                                             (:type "integer")))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
