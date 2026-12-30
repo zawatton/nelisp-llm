@@ -2867,6 +2867,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                      (concat sub-name "-value"))
                     ((and (equal value-schema "array") value-items)
                      (concat sub-name "-value"))
+                    ((equal value-schema "array") "array")
                     ((and (equal value-schema "string")
                           (or value-pattern (> value-min-length 0)
                               (/= value-max-length 2147483647)))
@@ -3067,6 +3068,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
             (push (format "%s ::= %s space %s space %s\n"
                           value-name (funcall quote "[") items-rule (funcall quote "]"))
                   rules)))
+        (when (and (equal value-schema "array") (null value-items))
+          (dolist (type '("object" "array" "string" "number" "boolean" "null"))
+            (push type types))
+          (push "object ::= \"{\" space ( string \":\" space value (\",\" space string \":\" space value)* )? space \"}\"\n" rules)
+          (push "array ::= \"[\" space ( value (\",\" space value)* )? space \"]\"\n" rules)
+          (push "value ::= object | array | string | number | boolean | null\n" rules))
         (when value-const-p
           (push (format "%s ::= %s\n" value-name
                         (funcall quote

@@ -2829,7 +2829,11 @@
                                                                  :additionalProperties
                                                                  (:type "array"
                                                                   :items (:type "string"
-                                                                           :format "date"))))))
+                                                                           :format "date")))
+                                :generic-array-additional (:type "object"
+                                                               :properties (:name (:type "string"))
+                                                               :additionalProperties
+                                                               (:type "array")))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
