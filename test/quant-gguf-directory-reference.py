@@ -386,6 +386,8 @@ int main() {
           requantized_input = directory / f"{replacement_runtime_label}.requantized-input.gguf"
           requantized_output = directory / f"{replacement_runtime_label}.requantized-output.gguf"
           replacement_script = directory / "replace-tensor.el"
+          slab_one_output = directory / f"{replacement_runtime_label}.slab-one.gguf"
+          slab_two_output = directory / f"{replacement_runtime_label}.slab-two.gguf"
           replacement_script.write_text(f''';;; -*- lexical-binding: t; -*-
 (require 'nl-llm-quantize-options)
 (defun quant-test-read-bytes (file)
@@ -396,6 +398,16 @@ int main() {
 (let* ((directory (nl-llm-quantize-read-gguf-directory {json.dumps(str(model))}))
        (tensor (car (plist-get directory :tensors)))
        (bytes (nl-llm-quantize-convert-gguf-tensor directory tensor 'q4_0))
+       (slab-one
+        (progn
+          (nl-llm-quantize-convert-gguf-tensor-to-file
+           directory tensor 'q4_0 {json.dumps(str(slab_one_output))} nil 146)
+          (quant-test-read-bytes {json.dumps(str(slab_one_output))})) )
+       (slab-two
+        (progn
+          (nl-llm-quantize-convert-gguf-tensor-to-file
+           directory tensor 'q4_0 {json.dumps(str(slab_two_output))} nil 292)
+          (quant-test-read-bytes {json.dumps(str(slab_two_output))})) )
        (expected (with-temp-buffer (set-buffer-multibyte nil)
                    (insert-file-contents-literally {json.dumps(str(expected_quant))})
                    (buffer-string)))
@@ -405,6 +417,11 @@ int main() {
        (weights (nl-llm-ggml-decode 'f32 weights-raw 32)))
   (unless (string= bytes expected)
     (error "GGUF writer fixture encoder mismatch"))
+  (unless (and (string= slab-one expected) (string= slab-two expected)
+               (= (nl-llm-quantize--gguf-rows-per-slab 2 145 146) 1)
+               (= (nl-llm-quantize--gguf-rows-per-slab 2 146 146) 1)
+               (= (nl-llm-quantize--gguf-rows-per-slab 2 292 146) 2))
+    (error "GGUF row slab conversion mismatch"))
   (let ((result (nl-llm-quantize-write-gguf
                  directory {json.dumps(str(replacement_output))}
                  (list (cons (plist-get tensor :name)

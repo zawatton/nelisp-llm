@@ -4353,10 +4353,21 @@ source and target types match, return the original payload bytes."
               (insert encoded)))
           (buffer-substring-no-properties (point-min) (point-max)))))))
 
+(defun nl-llm-quantize--gguf-rows-per-slab
+    (nrows max-buffer-size bytes-per-row)
+  "Return b13726's slab row count for NROWS and the given byte sizes."
+  (unless (and (integerp nrows) (> nrows 0)
+               (integerp max-buffer-size) (> max-buffer-size 0)
+               (integerp bytes-per-row) (> bytes-per-row 0))
+    (error "Invalid GGUF slab dimensions"))
+  (max 1 (min nrows (/ max-buffer-size bytes-per-row))))
+
 (defun nl-llm-quantize-convert-gguf-tensor-to-file
-    (directory tensor target-type file &optional imatrix)
-  "Convert TENSOR in DIRECTORY to TARGET-TYPE and append it to FILE by row.
-This keeps only one decoded and encoded row resident while writing a model."
+    (directory tensor target-type file &optional imatrix max-buffer-size)
+  "Convert TENSOR in DIRECTORY to TARGET-TYPE and append it to FILE by slabs.
+MAX-BUFFER-SIZE is the b13726 byte cap; when omitted, use its 8192 MiB
+default.  Each slab contains as many whole rows as fit the source, target,
+and optional decode buffer sizes."
   (let* ((source-name (plist-get tensor :type))
          (source (nl-llm-ggml-type source-name))
          (target (nl-llm-ggml-type target-type))
@@ -4375,6 +4386,7 @@ This keeps only one decoded and encoded row resident while writing a model."
                    (member (plist-get tensor :name)
                            '("token_embd.weight" "per_layer_token_embd.weight")))
               nil imatrix))
+         (max-buffer-size (or max-buffer-size (* 8192 1024 1024)))
          (rows (/ elements row-elements)))
     (unless (and (integerp elements) (> elements 0)
                  (= (% elements row-elements) 0)
@@ -4384,39 +4396,65 @@ This keeps only one decoded and encoded row resident while writing a model."
       (error "Invalid GGUF tensor conversion arguments for %s"
              (plist-get tensor :name)))
     (if (eq source-symbol target-symbol)
-        (let ((position 0) (total (plist-get tensor :byte-size)))
-          (while (< position total)
-            (let ((count (min 1048576 (- total position))))
+        (let* ((row-size (* (/ row-elements (plist-get source :block))
+                            (plist-get source :bytes)))
+               (rows-per-slab
+                (nl-llm-quantize--gguf-rows-per-slab
+                 rows max-buffer-size row-size))
+               (total (plist-get tensor :byte-size))
+               (row 0))
+          (while (< row rows)
+            (let* ((count-rows (min rows-per-slab (- rows row)))
+                   (count (* count-rows row-size)))
               (nl-llm-quantize--gguf-write-bytes
                file (nl-llm-quantize-read-gguf-tensor-range
-                     directory tensor position count) t)
-              (setq position (+ position count))))
+                     directory tensor (* row row-size) count) t)
+              (setq row (+ row count-rows))))
           total)
       (let* ((source-block (plist-get source :block))
              (source-bytes (plist-get source :bytes))
              (target-block (plist-get target :block))
              (target-bytes (plist-get target :bytes))
-             (output-size (* (/ elements target-block) target-bytes)))
+             (source-row-size (* (/ row-elements source-block) source-bytes))
+             (target-row-size (* (/ row-elements target-block) target-bytes))
+             (bytes-per-row (+ source-row-size target-row-size
+                               (if (eq source-symbol 'f32) 0
+                                 (* row-elements 4))))
+             (rows-per-slab
+              (nl-llm-quantize--gguf-rows-per-slab
+               rows max-buffer-size bytes-per-row))
+             (output-size (* (/ elements target-block) target-bytes))
+             (row 0))
         (unless (and (= (% row-elements source-block) 0)
                      (= (% row-elements target-block) 0))
           (error "GGUF row width is not aligned for %s -> %s"
                  source-symbol target-symbol))
-        (dotimes (row rows)
-          (let* ((input-size (* (/ row-elements source-block) source-bytes))
+        (while (< row rows)
+          (let* ((count-rows (min rows-per-slab (- rows row)))
+                 (count-elements (* count-rows row-elements))
                  (raw (nl-llm-quantize-read-gguf-tensor-range
-                       directory tensor (* row input-size) input-size))
-                 (values (nl-llm-ggml-decode source-symbol raw row-elements))
-                 (weight-offset (and imatrix
-                                     (* (/ row rows-per-expert) row-elements)))
-                 (weights (and weight-offset
-                               (cl-subseq imatrix weight-offset
-                                          (+ weight-offset row-elements))))
-                 (encoded (nl-llm-ggml-encode target-symbol values weights))
-                 (expected-size (* (/ row-elements target-block) target-bytes)))
-            (unless (= (length encoded) expected-size)
-              (error "GGUF encoder returned the wrong row size for %s"
-                     (plist-get tensor :name)))
-            (nl-llm-quantize--gguf-write-bytes file encoded t)))
+                       directory tensor (* row source-row-size)
+                       (* count-rows source-row-size)))
+                 (values (nl-llm-ggml-decode source-symbol raw count-elements)))
+            (dotimes (slab-row count-rows)
+              (let* ((global-row (+ row slab-row))
+                     (row-values (if (= count-rows 1) values
+                                   (cl-subseq values
+                                              (* slab-row row-elements)
+                                              (* (1+ slab-row) row-elements))))
+                     (weight-offset
+                      (and imatrix
+                           (* (/ global-row rows-per-expert) row-elements)))
+                     (weights (and weight-offset
+                                   (cl-subseq imatrix weight-offset
+                                              (+ weight-offset row-elements))))
+                     (encoded (nl-llm-ggml-encode
+                               target-symbol row-values weights)))
+                (unless (= (length encoded) target-row-size)
+                  (error "GGUF encoder returned the wrong row size for %s"
+                         (plist-get tensor :name)))
+                (nl-llm-quantize--gguf-write-bytes file encoded t)))
+            (setq row (+ row count-rows))))
         output-size))))
 
 (defun nl-llm-quantize--gguf-pack-uint (value width)
@@ -5017,11 +5055,13 @@ directory with :resolved-types attached."
                     (streamer
                      (let ((stream-tensor tensor)
                            (stream-target-type target-type)
-                           (stream-weights weights))
+                           (stream-weights weights)
+                           (stream-max-buffer-size
+                            (plist-get options :max-buffer-size)))
                        (lambda (file)
                          (nl-llm-quantize-convert-gguf-tensor-to-file
                           directory stream-tensor stream-target-type file
-                          stream-weights)))))
+                          stream-weights stream-max-buffer-size)))))
                (when (and (> (plist-get (nl-llm-ggml-type source-type) :block) 1)
                           (not (plist-get options :allow-requantize)))
                  (error "Requantizing from type %s is disabled"
