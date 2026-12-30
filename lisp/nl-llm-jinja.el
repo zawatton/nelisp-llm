@@ -1512,7 +1512,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                        "iterable" "sequence" "mapping" "lower" "upper"
                        "none" "defined" "undefined" "eq" "equalto" "ge"
                        "gt" "greaterthan" "lt" "lessthan" "ne" "in"
-                       "sameas" "test"))))
+                       "sameas" "test" "escaped" "filter"))))
     ("escaped" (error "NotImplemented: escaped test not implemented"))
     ("filter" (error "NotImplemented: filter test not implemented"))
     (_ nil)))

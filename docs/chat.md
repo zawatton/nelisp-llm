@@ -51,8 +51,9 @@ values as in the b13726 global builtins. Their argument validation preserves
 source order: a keyword before the positional mapping and a second positional
 mapping produce the same reference diagnostic.
 The `callable` and `test` tests, including b13726's exact `filter` and `escaped`
-not-implemented diagnostics and the typed error for a non-string test name,
-have reference fixtures. Integer and string test type errors and
+not-implemented diagnostics, recognition of those two registered test names,
+and the typed error for a non-string test name, have reference fixtures.
+Integer and string test type errors and
 `divisibleby` zero and type errors also match reference fixtures.
 The b13726 `sequence` test treats objects and undefined values as sequences;
 the reference fixture covers those type edges. `range` argument-count and
