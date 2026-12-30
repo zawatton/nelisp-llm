@@ -405,7 +405,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                             (error nil)))))
         (if (or (null close) (null parsed) (> (cadr parsed) close))
             (progn
-              (when (and close header (not partial))
+              (when (not partial)
                 (setq invalid t))
               (setq at (length text)))
           (push (nl-llm-toolcall--call nil name (car parsed)) calls)
