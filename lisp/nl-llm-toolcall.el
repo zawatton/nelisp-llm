@@ -2345,6 +2345,7 @@ markers remain in content until their call can be parsed."
                           ((equal type "number") "number")
                           ((equal type "boolean") "boolean")
                           ((equal type "null") "null")
+                          ((equal type "string") "string")
                           ((member type '("object" "array")) "json-value")
                           (t "( json-value | [^<]+ )"))))
         (push (format "harmony-xml-parameter-%d" index) names)
@@ -2369,6 +2370,11 @@ markers remain in content until their call can be parsed."
                      "integral-part ::= [0] | [1-9] [0-9]{0,15}\n")
                    "decimal-part ::= [0-9]{1,16}\n"
                    "number ::= (\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?\n")
+                "")
+              (if (cl-some (lambda (parameter) (equal "string" (cdr parameter))) parameters)
+                  (concat
+                   "char ::= [^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})\n"
+                   "string ::= \"\\\"\" char* \"\\\"\"\n")
                 "")))))
 
 (defun nl-llm-toolcall--json-grammar ()
