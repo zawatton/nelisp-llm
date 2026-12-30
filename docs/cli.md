@@ -212,7 +212,8 @@ ten-seed, 1,000-case parameter runs for CLI, completion, perplexity, imatrix,
 and server matched all 50,000 C++ handler results on both Emacs and NeLisp,
 with zero mismatches on each runtime. The earlier multi-seed parameter harness
 reused its temporary working-directory names; seed-scoped directories now let
-every seed run independently.
+every seed run independently. A fresh ten-seed, 1,000-case server environment
+matrix also matched on NeLisp with zero differences, including `LLAMA_API_KEY`.
 The new `random-cli-bench-params.py` oracle compares `llama-bench` model and
 HF-file string vectors, scalar repetitions, integer-range vectors, CSV enum
 vectors for cache types, split mode, load mode, and lazy mode, and repeated
