@@ -647,8 +647,14 @@ The request client accepts per-prompt `:session-ids` and sends each one as
 `:task-ids` generates a fresh `<task-id>-<uuid4 hex>` value per prompt, as in
 `new_session_id`. Tests check supplied IDs, generated UUID shape, and distinct
 task routing.
-The full `llama-eval` dataset/task harness, progress lines, and state/report
-output are not implemented. The client accepts `:threads` and dispatches prompt
+`nl-llm-cli-eval-state-add-result`, server-error counting, and the accuracy
+interval port `EvalState.add_result`, `n_server_errors`, and `accuracy_ci`.
+`test/random-cli-eval-state.py` extracts those methods and `wilson_interval`
+from the b13726 Python source; 1,000 generated state updates across ten seeds
+matched exactly on Emacs and NeLisp, including duplicate task IDs, non-`ok`
+statuses, and server errors. Dataset loading/sampling, progress lines, state
+serialization/resume, and final report output remain unimplemented. The client
+accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`
 and `thread-join`; NeLisp currently lacks those functions and uses serial
 requests. The fake request test checks request count, stable result order,

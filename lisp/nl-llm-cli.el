@@ -993,6 +993,63 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
                       denominator)))
       (list (- center margin) (+ center margin)))))
 
+(cl-defstruct (nl-llm-cli-eval-state
+               (:constructor nl-llm-cli--eval-state-create))
+  dataset-type sampling-config model-name cases correct)
+
+(defun nl-llm-cli-eval-state-new (dataset-type &optional sampling-config model-name)
+  "Create evaluation state for DATASET-TYPE with optional configuration.
+
+This state layer does not load datasets or issue model requests."
+  (nl-llm-cli--eval-state-create
+   :dataset-type dataset-type :sampling-config sampling-config
+   :model-name model-name :cases (make-hash-table :test 'equal) :correct 0))
+
+(defun nl-llm-cli-eval-state-add-result
+    (state task-id prompt expected response answer grader-log correct status
+           &optional tokens tps-gen t-gen-ms reasoning-content server-name
+           chunk-idx problem-idx)
+  "Store one llama-eval result in STATE and recompute its correct count.
+
+The argument order and stored fields follow `EvalState.add_result' in
+`examples/llama-eval/llama-eval.py'. Repeated TASK-ID values replace the
+previous row, as Python dictionary assignment does."
+  (let* ((cases (nl-llm-cli-eval-state-cases state))
+         (result (list :task_id task-id :prompt prompt :expected expected
+                       :response response :answer answer :grader_log grader-log
+                       :correct correct :status status :tokens tokens
+                       :tps_gen tps-gen :t_gen_ms t-gen-ms
+                       :reasoning_content reasoning-content
+                       :server_name server-name :chunk_idx (or chunk-idx 0)
+                       :problem_idx (or problem-idx 0))))
+    (puthash task-id result cases)
+    (let ((count 0))
+      (maphash (lambda (_id row)
+                 (when (plist-get row :correct) (setq count (1+ count))))
+               cases)
+      (setf (nl-llm-cli-eval-state-correct state) count))
+    result))
+
+(defun nl-llm-cli-eval-state-n-server-errors (state)
+  "Return the number of `server_error' cases recorded in STATE."
+  (let ((count 0))
+    (maphash (lambda (_id row)
+               (when (equal (plist-get row :status) "server_error")
+                 (setq count (1+ count))))
+             (nl-llm-cli-eval-state-cases state))
+    count))
+
+(defun nl-llm-cli-eval-state-accuracy-ci (state)
+  "Return STATE's Wilson interval over rows whose status is `ok'."
+  (let ((correct 0) (total 0))
+    (maphash (lambda (_id row)
+               (when (equal (plist-get row :status) "ok")
+                 (setq total (1+ total))
+                 (when (plist-get row :correct)
+                   (setq correct (1+ correct)))))
+             (nl-llm-cli-eval-state-cases state))
+    (nl-llm-cli-wilson-interval correct total)))
+
 (defconst nl-llm-cli--float32-powers-of-two
   (let ((powers (make-vector 277 0.0)))
     (let ((index 0))
