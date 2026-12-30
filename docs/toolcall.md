@@ -319,8 +319,4 @@ literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
-cases. The 121-case schema fixture and full suite pass in Emacs and NeLisp.
-A prior full `make test-toolcall` run measured 6.438 s in Emacs and 55.179 s in
-NeLisp in this Cloud environment (245 checks each, including the 3,008-case
-PEG, 1,024-case JSON, and 400-case schema differentials). The current suite
-contains 253 checks and passes on both runtimes, including the 384-case pattern differential over seeds 1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322, and 3735928559.
+cases. The full 264-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 768-case pattern differential, and the 264-case seeded Harmony XML schema differential. The schema fixture is 286,714 bytes, under the 300 KB task limit.
