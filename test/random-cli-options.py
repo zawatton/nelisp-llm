@@ -277,16 +277,23 @@ def main():
         shutil.rmtree(reference_cwd)
         os.mkdir(reference_cwd)
         ref = subprocess.run([str(reference), *argv] + ([] if skip_help else ["--help"]),
-                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              check=False, cwd=reference_cwd)
-        diagnostic_lines = [line.strip() for line in ref.stderr.splitlines()
+        reference_output = ref.stderr + b"\n" + ref.stdout
+        diagnostic_lines = [line.strip() for line in reference_output.splitlines()
                             if line.strip()
-                            and not re.match(rb"^[0-9:.]+ E ", line.strip())]
+                            and not re.match(rb"^[0-9:.]+ E cmn ", line.strip())]
         if ref.returncode and diagnostic_lines:
+            error_line = next((line for line in diagnostic_lines
+                               if b"error while handling argument " in line),
+                              diagnostic_lines[0])
+            first_error = re.sub(
+                rb"^[0-9:.]+ (?:E )?(?=error while handling argument )", b"",
+                error_line)
             try:
-                diagnostic = diagnostic_lines[0].decode("utf-8")
+                diagnostic = first_error.decode("utf-8")
             except UnicodeDecodeError:
-                diagnostic = "<non-UTF8 diagnostic bytes: " + diagnostic_lines[0].hex() + ">"
+                diagnostic = "<non-UTF8 diagnostic bytes: " + first_error.hex() + ">"
         else:
             diagnostic = ""
         cases.append((argv, ref.returncode == 0, not skip_help, diagnostic))

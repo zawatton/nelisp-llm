@@ -207,6 +207,19 @@ The random parameter oracle checks those defaults against a compiled reference."
                                              '("--ignore-eos" "--grammar" "root ::= x")) nil)
                                    (user-error (error-message-string error-data)))
                                  "error: --ignore-eos is not supported with --grammar or --json-schema\n"))
+  (nl-llm-cli-test--check "help skips empty model requirement"
+                          (let ((parsed (nl-llm-args-parse
+                                         '("--model" "" "--help"))))
+                            (and (plist-get parsed :usage)
+                                 (equal (plist-get parsed :model_path) ""))))
+  (nl-llm-cli-test--check "speculative type reports first invalid list item"
+                          (condition-case err
+                              (progn (nl-llm-args-parse
+                                      '("--spec-type" "1,2,3" "--help"))
+                                     nil)
+                            (user-error
+                             (equal (error-message-string err)
+                                    "error while handling argument \"--spec-type\": unknown speculative type: 1"))))
   (nl-llm-cli-test--check "invalid model URL final diagnostic matches reference"
                           (equal (condition-case error-data
                                      (progn (nl-llm-cli-test--parse

@@ -1600,8 +1600,11 @@ def main():
                     (split-string (plist-get row :description) "\n" t))
                    " ")))
      ((member "--spec-type" names)
-      (if (string-empty-p value) "unknown speculative type:"
-        (format "unknown speculative type: %s" value)))
+      (let ((bad (cl-find-if-not (lambda (item) (member item (plist-get row :allowed-values)))
+                                 (split-string value "," nil))))
+        (if (or (string-empty-p value) (null bad) (string-empty-p bad))
+            "unknown speculative type:"
+          (format "unknown speculative type: %s" bad))))
      ((member "--spec-draft-sampling" names)
       "invalid value, must be one of: greedy, probabilistic")
      ((member "--spec-ngram-map-k-min-hits" names)
@@ -2114,6 +2117,7 @@ def main():
               (json-read-from-string (buffer-string))))
         (error (user-error "Invalid JSON file for %s: %s" label value))))
     (when (and (equal validator "csv-enum")
+               (not (equal (plist-get row :value-transform) "spec-types"))
                (not (and (not (string-empty-p value))
                          (cl-every
                           (lambda (item) (member item allowed))
@@ -2574,7 +2578,10 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "          (setq result (plist-put result batch value))))))",
         '  (when (and (plist-member result :model_path)',
         '             (string-empty-p (or (plist-get result :model_path) ""))',
-        '             (not (plist-get result :model_hf_repo)))',
+        '             (not (plist-get result :model_hf_repo))',
+        '             (not (or (plist-get result :usage)',
+        '                      (plist-get result :completion)',
+        '                      (not (string-empty-p (or (plist-get result :server_base) ""))))))',
         '    (user-error "error: --model or -hf is required"))',
         '  (let ((template (plist-get result :chat_template)))',
         '    (when (and (stringp template) (not (string-empty-p template))',

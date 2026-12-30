@@ -88,7 +88,16 @@ distinguish malformed entries from unknown buffer types. The parser preserves
 raw non-UTF-8 diagnostic bytes in its error payload, and the differential
 harness compares those bytes as hexadecimal. The split tool now ports its
 option-only prefix, positional input/output checks, unknown-option text, and
-size-unit errors. The ten-seed diagnostic matrix has zero mismatches across
+size-unit errors. The new `test/random-cli-option-sweep.py` runs every generated option table
+through all seven program parsers on ten independent seeds (1,000 argv
+cases per tool and seed), comparing acceptance and the exact first parser
+error on both Emacs and NeLisp. The sweep totals 70,000 cases per runtime
+with zero differences. It caught and corrected two source-order details:
+help/completion/server mode bypasses the empty-model check, and
+`--spec-type` reports the first invalid comma-separated type. The harness
+removes only reference logger records and timestamp prefixes before
+comparing diagnostic text.
+The ten-seed diagnostic matrix has zero mismatches across
 all seven tools on both runtimes. The benchmark's custom parser now
 matches invalid-parameter, integer, float, boolean, device, and range
 diagnostics. Its 1,000-case diagnostic corpus ran on eleven seeds on both
@@ -148,7 +157,9 @@ option-only prefix and two positional input/output arguments. Handler field
 paths, including nested
 `common_params` assignments, are flattened into plist keys by the generator.
 `test/random-cli-option-mapping.py` checks all 351 spellings against those
-source-derived handler fields and each tool's own help inventory. Remaining cases are full metadata and parser
+source-derived handler fields and each tool's own help inventory. The all-tool
+sweep checks parser acceptance and diagnostics; random resulting-parameter parity
+currently uses the CLI common-parameter oracle. Remaining cases are full metadata and parser
 behavior for other program-specific options. Windows startup config discovery and
 legacy user-config migration now follow `common_params_apply_system_config`:
 PROGRAMDATA's `llama.cpp` then `llama` files, followed by APPDATA user config;
