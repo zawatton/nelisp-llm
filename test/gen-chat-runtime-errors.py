@@ -122,6 +122,8 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("indent-number", "Unknown (built-in) filter 'indent' for type Integer"),
                       ("indent-undefined", "Unknown (built-in) filter 'indent' for type Undefined (hint: 'absent')"),
                       ("indent-negative-width", "basic_string::_M_replace_aux"),
+                      ("indent-too-many",
+                       "Function 'indent' expected between 1 and 4 arguments, got 5"),
                       ("if-eof", "Unexpected token type"),
                       ("for-eof", "Unexpected token type"),
                       ("filter-eof", "Unexpected token type"),

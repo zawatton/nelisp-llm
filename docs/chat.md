@@ -301,6 +301,8 @@ and NeLisp.
 
 The reference CLI aborts with `basic_string::_M_replace_aux` when `indent` is
 given a negative integer width; the Lisp runtimes signal that same diagnostic.
+Its maximum argument count, including keyword arguments, also matches the
+reference.
 
 ## Render timing
 

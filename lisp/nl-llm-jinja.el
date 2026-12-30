@@ -2268,6 +2268,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (vector (car pair) (cdr pair))
                             (cdr pair))) pairs)))))
     ("indent"
+     (when (> (length arguments) 3)
+       (signal 'error
+               (list (format "Function 'indent' expected between 1 and 4 arguments, got %d"
+                             (1+ (length arguments))))))
      (let* ((width-arg (nl-llm-jinja--filter-argument arguments "width" 0))
             (first-arg (nl-llm-jinja--filter-argument arguments "first" 1))
             (blank-arg (nl-llm-jinja--filter-argument arguments "blank" 2))
