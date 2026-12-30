@@ -2728,7 +2728,10 @@
                                                                      :count (:type "integer"))
                                                         :required ("flag"))
                                                :minItems 1 :maxItems 3)
-                                :empty-details (:type "object"))))
+                                :empty-details (:type "object")
+                                :patterned-list (:type "array"
+                                                 :items (:type "string" :pattern "^[A-Z]{2}$")
+                                                 :minItems 1 :maxItems 2))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

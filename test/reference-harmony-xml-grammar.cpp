@@ -170,6 +170,20 @@ int main() {
         if (line.rfind("harmony-xml-parameter-value-24", 0) == 0 &&
             emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto patterned_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-27",
+                        json{{"type", "array"},
+                             {"items", json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}}},
+                             {"minItems", 1}, {"maxItems", 2}});
+    });
+    const auto patterned_array_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        patterned_array_parser.build_grammar(builder);
+    });
+    std::istringstream patterned_array_lines(patterned_array_grammar);
+    for (std::string line; std::getline(patterned_array_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-27", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
     auto empty_object_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-26",
                         json{{"type", "object"}});

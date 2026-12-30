@@ -58,3 +58,6 @@ harmony-xml-parameter-value-25-item ::= "{" space harmony-xml-parameter-value-25
 harmony-xml-parameter-value-25-item-count-kv ::= "\"count\"" space ":" space integer
 harmony-xml-parameter-value-25-item-flag-kv ::= "\"flag\"" space ":" space boolean
 harmony-xml-parameter-value-26 ::= object
+harmony-xml-parameter-value-27 ::= "[" space harmony-xml-parameter-value-27-item ("," space harmony-xml-parameter-value-27-item)? space "]"
+harmony-xml-parameter-value-27-item ::= "\"" (harmony-xml-parameter-value-27-item-1{2,2}) "\""
+harmony-xml-parameter-value-27-item-1 ::= [A-Z]
