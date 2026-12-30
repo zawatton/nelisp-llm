@@ -2077,6 +2077,26 @@ missing scale. In PLE-ONLY mode, skip the per-layer embedding tensor."
                                 (nl-llm-convert--python-repr scale-name))))))))))
       nil)))
 
+(defun nl-llm-convert-fp8-input-scale-name (weight-name model-tensor-names)
+  "Return the first b13726 FP8 input-scale name for WEIGHT-NAME.
+
+Search `input_scale', `activation_scale', `_activation_scale', then
+`qscale_act', accepting either a hash table or list of source tensor names.
+Return nil when none of the four names exists."
+  (let* ((prefix (if (string-suffix-p ".weight" weight-name)
+                     (substring weight-name 0 (- (length weight-name) 7))
+                   weight-name))
+         (candidates (list (concat prefix ".input_scale")
+                           (concat prefix ".activation_scale")
+                           (concat prefix "_activation_scale")
+                           (concat prefix ".qscale_act"))))
+    (cl-loop for name in candidates
+             when (if (hash-table-p model-tensor-names)
+                      (not (eq (gethash name model-tensor-names :missing)
+                               :missing))
+                    (member name model-tensor-names))
+             return name)))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name

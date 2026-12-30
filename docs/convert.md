@@ -591,3 +591,8 @@ for F8_E4M3 and NVFP4 outputs, preserving the PLE-only exemption and the first
 missing-scale error text. Its source-block oracle checks 7 named states and
 512 seeded sets with multiple writer shards and tensor types; all 519 pass on
 both runtimes.
+
+The FP8 input-scale lookup now follows the four b13726 candidate suffixes in
+priority order. Its source-expression oracle covers 8 named priority cases and
+512 seeded tensor-name sets, including non-weight names and competing matches;
+all 520 cases pass on Emacs and NeLisp.
