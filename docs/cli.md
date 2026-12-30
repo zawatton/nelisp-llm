@@ -723,8 +723,12 @@ preserve GSM8K `gold`, and format the exact prompt templates. The
 source-extracted test generated 10,000 mixed-shape records per runtime across
 10 seeds; it covered missing alternate fields, field precedence, scalar and
 Unicode values, and answer normalization, with zero differences. External
-HuggingFace data fetching and GSM8K loader preprocessing are still hooks; this
-does not load datasets at runtime. The OpenAI
+HuggingFace data fetching stays open; this does not load datasets at runtime.
+The GSM8K loader's pure `####` split, conditional trim, and number normalization
+are ported in `nl-llm-cli-eval-gsm8k-gold`. Its AST-extracted source oracle
+compared 10,000 random strings per runtime across 10 seeds, including repeated
+delimiters, every Python whitespace family, Unicode digits, and 4,300/4,301
+digit boundaries, with zero differences. The OpenAI
 client accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`
 and `thread-join`; NeLisp currently lacks those functions and uses serial

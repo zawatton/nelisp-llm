@@ -72,6 +72,7 @@ test-cli:
 	python3 test/random-cli-eval-html.py --runner $(EMACS)
 	python3 test/random-cli-eval-normalize-number.py --runner $(EMACS)
 	python3 test/random-cli-eval-math-record.py --runner $(EMACS)
+	python3 test/random-cli-eval-gsm8k-gold.py --runner $(EMACS)
 	python3 test/cli-edge-cases.py
 	python3 test/cli-hand-option-cases.py --runner $(EMACS)
 
@@ -112,6 +113,7 @@ test-cli-nelisp:
 	python3 test/random-cli-eval-html.py --runner $(NELISP)
 	python3 test/random-cli-eval-normalize-number.py --runner $(NELISP)
 	python3 test/random-cli-eval-math-record.py --runner $(NELISP)
+	python3 test/random-cli-eval-gsm8k-gold.py --runner $(NELISP)
 	python3 test/cli-hand-option-cases.py --runner $(NELISP)
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the

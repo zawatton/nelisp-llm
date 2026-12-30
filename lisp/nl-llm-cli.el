@@ -1665,6 +1665,34 @@ ignores a later suffix, and returns nil when TEXT does not start with a digit."
              index))
     (and matched value)))
 
+(defun nl-llm-cli--eval-python-space-p (character)
+  "Return non-nil when CHARACTER is whitespace for Python `str.strip'."
+  (or (<= #x9 character #xd) (<= #x1c character #x20)
+      (memq character '(#x85 #xa0 #x1680 #x2028 #x2029 #x202f #x205f #x3000))
+      (<= #x2000 character #x200a)))
+
+(defun nl-llm-cli-eval-gsm8k-gold (answer)
+  "Extract the GSM8K gold string from raw ANSWER as llama-eval does.
+Take the text after the final `####', trim Python whitespace, and convert a
+leading Unicode decimal number to its normalized decimal spelling."
+  (unless (stringp answer) (signal 'wrong-type-argument (list 'stringp answer)))
+  (let ((start 0) delimiter)
+    (while (string-match "####" answer start)
+      (setq delimiter (match-beginning 0)
+            start (match-end 0)))
+    (let* ((tail (substring answer (if delimiter (+ delimiter 4) 0)))
+           (first 0)
+           (last (length tail)))
+      (while (and delimiter (< first last)
+                  (nl-llm-cli--eval-python-space-p (aref tail first)))
+        (setq first (1+ first)))
+      (while (and delimiter (> last first)
+                  (nl-llm-cli--eval-python-space-p (aref tail (1- last))))
+        (setq last (1- last)))
+      (let* ((gold (substring tail first last))
+             (number (nl-llm-cli-eval-normalize-number gold)))
+        (if number (number-to-string number) gold)))))
+
 (defun nl-llm-cli--eval-record-field (record name)
   "Return (present . value) for string field NAME in RECORD."
   (let* ((symbol (intern (concat ":" name)))
