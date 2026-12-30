@@ -2759,6 +2759,19 @@
                               (plist-get (car calls) :arguments))))))
         (nl-llm-toolcall-test-check
          "Harmony XML nonparallel stops after first call like b13726" matched))
+      (let* ((tools (cl-loop for index below 150000
+                             collect (list :name (format "tool-%06d" index)
+                                           :parameters '(:type "object"))))
+             (parser (nl-llm-toolcall-parser "<|constrain|>xml <rfl:parameter name=\"x\">"
+                                              (list :format 'harmony-xml :tools tools)))
+             (result (nl-llm-toolcall-parse
+                      parser
+                      "<|start|>assistant to=tool-149999<|channel|>analysis <|constrain|>xml<|message|><|call|>"
+                      nil))
+             (call (car (plist-get result :tool-calls))))
+        (nl-llm-toolcall-test-check "Harmony XML name lookup handles 150,000 tools"
+          (and (equal "tool-149999" (plist-get call :name))
+               (null (plist-get call :arguments)))))
       (nl-llm-toolcall-test-check "Harmony XML trigger and call grammar"
         (and (eq 'harmony-xml (nl-llm-toolcall-parser-format harmony-xml))
              (member "<|start|>assistant to=" (nl-llm-toolcall-trigger-words harmony-xml))

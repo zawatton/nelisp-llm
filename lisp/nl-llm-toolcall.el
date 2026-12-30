@@ -13,8 +13,8 @@
 
 (cl-defstruct (nl-llm-toolcall-parser (:constructor nl-llm-toolcall--make-parser))
   template format tools tool-choice parallel-tool-calls reasoning-format thinking-enabled
-  tool-names tool-name-set tool-name-vector continue-final-message continuation-content
-  continuation-reasoning)
+  tool-names tool-name-set tool-name-vector tool-schema-set
+  continue-final-message continuation-content continuation-reasoning)
 
 (defun nl-llm-toolcall--declared-name (tool)
   "Return TOOL's declared name from a normalized OpenAI-style tool value."
@@ -97,12 +97,23 @@ when omitted.  The returned parser is immutable and safe to reuse."
                            ((string-match-p "function\\|tool_calls" template-text) 'json)
                            (t 'generic))))
          (tool-name-vector
-          (and (memq format '(functionary-v3-2 harmony-xml)) tool-names
-               (vconcat (sort (copy-sequence tool-names) #'string<)))))
+          (and (eq format 'functionary-v3-2) tool-names
+               (vconcat (sort (copy-sequence tool-names) #'string<))))
+         (tool-schema-set
+          (when tool-names
+            (let ((set (make-hash-table :test #'equal)))
+              (dolist (tool tools set)
+                (let* ((name (nl-llm-toolcall--declared-name tool))
+                       (function (and (listp tool) (plist-get tool :function)))
+                       (schema (or (and (listp function) (plist-get function :parameters))
+                                   (and (listp tool) (plist-get tool :parameters)))))
+                  (when (eq (gethash name set :missing) :missing)
+                    (puthash name schema set))))))))
     (nl-llm-toolcall--make-parser :template template-text :format format
                                   :tools tools :tool-names tool-names
                                   :tool-name-set tool-name-set
                                   :tool-name-vector tool-name-vector
+                                  :tool-schema-set tool-schema-set
                                   :tool-choice (plist-get plist :tool-choice)
                                   :parallel-tool-calls
                                   (if (plist-member plist :parallel-tool-calls)
@@ -124,13 +135,16 @@ when omitted.  The returned parser is immutable and safe to reuse."
 
 (defun nl-llm-toolcall--schema-for (parser name)
   "Return the declared JSON schema for NAME in PARSER, if supplied."
-  (let ((tool (cl-find-if (lambda (item)
-                            (equal name (nl-llm-toolcall--declared-name item)))
-                          (nl-llm-toolcall-parser-tools parser))))
-    (when tool
-      (let ((function (plist-get tool :function)))
-        (or (and (listp function) (plist-get function :parameters))
-            (plist-get tool :parameters))))))
+  (let ((set (nl-llm-toolcall-parser-tool-schema-set parser)))
+    (if set
+        (gethash name set)
+      (let ((tool (cl-find-if (lambda (item)
+                                (equal name (nl-llm-toolcall--declared-name item)))
+                              (nl-llm-toolcall-parser-tools parser))))
+        (when tool
+          (let ((function (plist-get tool :function)))
+            (or (and (listp function) (plist-get function :parameters))
+                (plist-get tool :parameters))))))))
 
 (defun nl-llm-toolcall--schema-type-p (value type)
   "Check VALUE against the simple JSON Schema TYPE string."
@@ -1322,34 +1336,41 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                          branches))))
        (t nil)))))
 
-(defun nl-llm-toolcall--harmony-xml-parameter-schema (parser tool-name parameter-name)
-  "Return PARAMETER-NAME's declared schema for TOOL-NAME in PARSER."
-  (let* ((schema (nl-llm-toolcall--schema-for parser tool-name))
-         (properties (and (listp schema) (plist-get schema :properties)))
-         (key (intern (concat ":" parameter-name))))
-    (and (listp properties) (plist-member properties key)
-         (plist-get properties key))))
+(defun nl-llm-toolcall--harmony-xml-next-header (parser text start)
+  "Find the next declared Harmony XML recipient header in TEXT after START."
+  (let ((prefix-regexp "\\(?:<|start|>assistant\\)?[ \t]*to=")
+        (suffix-regexp "[ \t]+<|constrain|>xml<|message|>")
+        (names (nl-llm-toolcall-parser-tool-name-set parser))
+        (search start) header)
+    (while (and (not header) names
+                (string-match prefix-regexp text search))
+      (let* ((header-start (match-beginning 0))
+             (name-start (match-end 0))
+             (marker-search name-start))
+        (while (and (not header)
+                    (string-match (regexp-quote "<|channel|>analysis")
+                                  text marker-search))
+          (let* ((marker-start (match-beginning 0))
+                 (marker-end (match-end 0))
+                 (suffix-start (string-match suffix-regexp text marker-end))
+                 (suffix-end (and suffix-start (match-end 0))))
+            (when (and suffix-start (= suffix-start marker-end))
+              (let ((name (substring text name-start marker-start)))
+                (when (gethash name names)
+                  (setq header (list header-start suffix-end name)))))
+            (setq marker-search (1+ marker-start))))
+        (unless header (setq search (min (length text) (1+ name-start))))))
+    header))
 
 (defun nl-llm-toolcall--scan-harmony-xml (parser text partial)
   "Scan Harmony XML assistant tool messages in TEXT using PARSER's tools."
   (let ((cursor 0) calls spans)
     (while (< cursor (length text))
-      (let ((header-start nil) header-end header-name)
-        (dolist (candidate (nl-llm-toolcall-parser-tool-names parser))
-          (let ((position
-                 (string-match
-                  (concat "\\(?:<|start|>assistant\\)?[ \t]*to="
-                          (regexp-quote candidate)
-                          "<|channel|>analysis[ \t]+<|constrain|>xml<|message|>")
-                  text cursor)))
-            (when (and position (or (null header-start) (< position header-start)))
-              (setq header-start position
-                    header-end (match-end 0)
-                    header-name candidate))))
-        (if (null header-start)
-            (setq cursor (length text))
-          (let* ((start header-start) (body header-end)
-             (name header-name)
+      (let ((header (nl-llm-toolcall--harmony-xml-next-header parser text cursor)))
+       (if (null header)
+          (setq cursor (length text))
+        (let* ((start (nth 0 header)) (body (nth 1 header))
+             (name (nth 2 header))
              (eog (string-match
                    "<|\\(?:end\\|call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
                    text body))
@@ -1409,7 +1430,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                    (or calls-args (not partial)))
           (push (nl-llm-toolcall--call "" name calls-args) calls)
           (push (cons start (or eog-end bound)) spans))
-            (setq cursor (max body (or next eog bound)))))))
+          (setq cursor (max body (or next eog bound)))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--harmony-xml-filter-arguments (parser call)
@@ -1755,7 +1776,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                              (concat "\\(?:>>>\\)?\\(?:" (regexp-opt names) "\\)[ \\t]*\\n")
                            "(?!)")))
                       ('harmony-xml
-                       "\\(?:<|start|>assistant\\)?[ \\t]*to=[[:alnum:]_.-]+<|channel|>analysis[ \\t]+<|constrain|>xml<|message|>")
+                       "\\(?:<|start|>assistant\\)?[ \\t]*to=")
                       ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")
                       ('olala "<|channel_start|>tools<|content|><toolcalls>")
                       ('minimax-m3 (regexp-quote "]<]minimax[>[<tool_call>"))

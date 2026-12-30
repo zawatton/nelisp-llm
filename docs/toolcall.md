@@ -283,14 +283,18 @@ generic non-partial parser path. A Functionary parser with 150,000 declared
 tool names completed 1,000 calls to the last name in 0.138 seconds (0.138 ms
 per parse), excluding parser construction. The name membership table is built
 once with the parser and reused; parse-time recipient checks are linear in the
-number of calls. This does not measure grammar construction.
+number of calls. A Harmony XML parser with 150,000 declared tools built and
+parsed one call to the last tool in 0.65 seconds total; the parse itself took
+0.0004 seconds after construction. It uses one delimiter scan and hash lookup
+instead of rescanning the text once per declared name. This does not measure
+grammar construction.
 
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 264 checks.
+all 265 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
@@ -319,4 +323,4 @@ literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
-cases. The full 264-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
+cases. The full 265-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
