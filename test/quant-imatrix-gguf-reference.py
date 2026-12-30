@@ -170,6 +170,12 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
         n = int(fields[pos]); pos += 1
         vectors.append(list(map(int, fields[pos:pos + n]))); pos += n
     sums, activations, stats = vectors
+    normalized_weight_bits = []
+    row_width = len(sums) // len(counts)
+    for index, sum_bits in enumerate(sums):
+        value = struct.unpack("<f", struct.pack("<I", sum_bits))[0]
+        weight = struct.unpack("<f", struct.pack("<f", value / counts[index // row_width]))[0]
+        normalized_weight_bits.append(struct.unpack("<I", struct.pack("<f", weight))[0])
 
     def lisp_list(values):
         items = [json.dumps(value) if isinstance(value, str) else str(value)
@@ -198,6 +204,13 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
                  (equal (funcall bits (plist-get entry :activations)) {lisp_list(activations)})
                  (equal (funcall bits (plist-get entry :stats)) {lisp_list(stats)}))
       (error "GGUF imatrix reference mismatch: %S" matrix))))
+(let* ((loaded (nl-llm-quantize-read-imatrix-file {json.dumps(str(gguf))}))
+       (table (nl-llm-quantize-imatrix-weight-table loaded))
+       (weights (gethash "blk.0.weight" table)))
+  (unless (and (eq (plist-get loaded :format) 'gguf)
+               (equal (mapcar #'nl-llm-ggml--float-to-f32-bits (append weights nil))
+                      {lisp_list(normalized_weight_bits)}))
+    (error "GGUF imatrix weight-table mismatch: %S" weights)))
 (princ "IMATRIX GGUF PASS entries=1 tensors=4 metadata=12 probes=2\\n")
 '''
     script = temp / "check.el"
@@ -217,8 +230,10 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-gguf-") as directory:
 '''
     script.write_text(";;; -*- lexical-binding: t; -*-\n(require 'nl-llm-quantize)\n" + form + no_probe_form + partial_probe_form)
     for runtime in (
-        [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp")],
+        [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT / "lisp"),
+         "-L", str(ROOT / "tools"), "-l", str(ROOT / "tools" / "quantize.el")],
         [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
-         "-Q", "--batch", "-L", str(ROOT / "lisp")],
+         "-Q", "--batch", "-L", str(ROOT / "lisp"), "-L", str(ROOT / "tools"),
+         "-l", str(ROOT / "tools" / "quantize.el")],
     ):
         subprocess.run(runtime + ["-l", str(script)], check=True)

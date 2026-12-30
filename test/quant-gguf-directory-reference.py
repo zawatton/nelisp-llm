@@ -123,6 +123,23 @@ def make_many_fixture(path, count):
     path.write_bytes(header + b"\x00" * (data_start - len(header)) + payload)
 
 
+def make_imatrix_fixture(path, tensor_name, weights):
+    kvs = metadata("general.alignment", 4, u32(32))
+    definitions = [(tensor_name + ".in_sum2", weights, 0),
+                   (tensor_name + ".counts", [1.0], len(weights) * 4)]
+    table = b""
+    payload = bytearray()
+    for name, values, offset in definitions:
+        table += string(name) + u32(1) + u64(len(values)) + u32(0) + u64(offset)
+        data = struct.pack("<" + "f" * len(values), *values)
+        if len(payload) < offset:
+            payload += bytes(offset - len(payload))
+        payload += data
+    header = b"GGUF" + u32(3) + u64(len(definitions)) + u64(1) + kvs + table
+    data_start = (len(header) + 31) // 32 * 32
+    path.write_bytes(header + bytes(data_start - len(header)) + payload)
+
+
 with tempfile.TemporaryDirectory(prefix="nl-gguf-directory-") as directory:
     directory = Path(directory)
     fixtures = [
@@ -302,6 +319,8 @@ int main(int argc, char **argv) {
         weights = [0.5 + (i % 7) * 0.25 for i in range(64)]
         weights_raw = struct.pack("<64f", *weights)
         weights_path.write_bytes(weights_raw)
+        weights_imatrix = directory / "weights.imatrix.gguf"
+        make_imatrix_fixture(weights_imatrix, "blk.0.attn_q.weight", weights)
         with expected_weighted.open("wb") as target:
             subprocess.run([str(type_adapter), "--encode-imatrix", "2", "64"],
                            input=input_floats.read_bytes() + weights_raw,
@@ -387,7 +406,7 @@ int main(int argc, char **argv) {
            (quantized
             (nl-llm-quantize-convert-gguf-file
              architecture-directory {json.dumps(str(weighted_output))} "Q4_0"
-             nil nil (list (cons (plist-get tensor :name) weights))))
+             nil nil {json.dumps(str(weights_imatrix))}))
            (resolved (plist-get quantized :resolved-types)))
       (unless (and (eq (plist-get (car resolved) :type) 'q4_0)
                    (eq (plist-get (nth 1 resolved) :type) 'q4_0)

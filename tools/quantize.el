@@ -1919,6 +1919,59 @@ Return the output's parsed GGUF directory after atomically installing it."
         ((null imatrices) nil)
         (t (error "Invalid GGUF importance matrix collection"))))
 
+(defun nl-llm-quantize-read-imatrix-file (file)
+  "Read b13726's legacy or modern GGUF importance matrix FILE."
+  (unless (stringp file) (error "Importance matrix path must be a string"))
+  (let ((magic (with-temp-buffer
+                 (set-buffer-multibyte nil)
+                 (insert-file-contents-literally file nil 0 4)
+                 (buffer-string))))
+    (if (string= magic "GGUF")
+        (nl-llm-quantize-read-imatrix-gguf file)
+      (nl-llm-quantize-read-imatrix-legacy file))))
+
+(defun nl-llm-quantize-imatrix-weight-table (imatrix)
+  "Return a tensor-name hash table of normalized quantization weights.
+IMATRIX may be a path, a parsed legacy/GGUF reader result, an alist, or a hash
+table. Parsed entries are normalized using b13726's legacy or modern rules."
+  (let* ((loaded (if (stringp imatrix)
+                     (nl-llm-quantize-read-imatrix-file imatrix)
+                   imatrix))
+         (entries (and (listp loaded) (plist-get loaded :entries)))
+         (legacy (and entries
+                      (eq (plist-get loaded :format) 'legacy)))
+         (weights (make-hash-table :test 'equal)))
+    (cond
+     (entries
+      (dolist (entry entries)
+        (unless (and (consp entry) (stringp (car entry)) (listp (cdr entry)))
+          (error "Malformed importance matrix entry %S" entry))
+        (let* ((name (car entry))
+               (normalized
+                (nl-llm-quantize-imatrix-normalize-entry (cdr entry) legacy))
+               (vector (plist-get normalized :values)))
+          (unless (and vector (> (length vector) 0)
+                       (not (gethash name weights)))
+            (error "Invalid or duplicate importance matrix tensor %s" name))
+          (puthash name vector weights))))
+     ((hash-table-p loaded)
+      (maphash
+       (lambda (name vector)
+         (unless (and (stringp name) (sequencep vector) (> (length vector) 0))
+           (error "Invalid importance matrix tensor %S" name))
+         (puthash name vector weights))
+       loaded))
+     ((listp loaded)
+      (dolist (entry loaded)
+        (unless (and (consp entry) (stringp (car entry))
+                     (sequencep (cdr entry)) (> (length (cdr entry)) 0)
+                     (not (gethash (car entry) weights)))
+          (error "Invalid or duplicate importance matrix tensor %S" entry))
+        (puthash (car entry) (cdr entry) weights)))
+     ((null loaded) nil)
+     (t (error "Invalid importance matrix collection")))
+    weights))
+
 (defun nl-llm-quantize-convert-gguf-file
     (directory output ftype &optional overrides options imatrices)
   "Quantize DIRECTORY into OUTPUT using b13726 FTYPE and resolver options.
@@ -1933,6 +1986,8 @@ directory with :resolved-types attached."
            (if (symbolp ftype) (symbol-name ftype) ftype)))
          (default-type (plist-get ftype-info :base-type))
          (resolved-options (copy-sequence options))
+         (imatrices (and imatrices
+                         (nl-llm-quantize-imatrix-weight-table imatrices)))
          (context (nl-llm-quantize--gguf-mix-context directory options imatrices))
          (tensor-list nil) (resolved nil) (replacements nil))
     (unless (and (stringp (plist-get directory :path)) (stringp output)
@@ -1973,14 +2028,17 @@ directory with :resolved-types attached."
              (when (memq target-type '(f8_e4m3 nvfp4))
                (error "Cannot quantize %s to %s without an external scale"
                       name target-type))
-             (push (cons name
-                         (list :type target-type
-                               :bytes
-                               (nl-llm-quantize-convert-gguf-tensor
-                                directory tensor target-type
-                                (nl-llm-quantize--gguf-imatrix-for
-                                 imatrices name))))
-                   replacements))
+             (let ((weights (nl-llm-quantize--gguf-imatrix-for imatrices name)))
+               (when (and weights
+                          (/= (length weights) (plist-get tensor :elements)))
+                 (error "Importance matrix length mismatch for %s: %d versus %d"
+                        name (length weights) (plist-get tensor :elements)))
+               (push (cons name
+                           (list :type target-type
+                                 :bytes
+                                 (nl-llm-quantize-convert-gguf-tensor
+                                  directory tensor target-type weights)))
+                     replacements)))
     (let* ((metadata-overrides
             (cl-remove-if
              (lambda (entry) (string= (car entry) "general.file_type"))

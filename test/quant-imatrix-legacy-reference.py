@@ -147,7 +147,8 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-legacy-") as directory:
         expected_entries = [(*entry, expected_values[entry[0]])
                             for entry in expected_entries]
         forms.append(
-            f"(let ((im (nl-llm-quantize-read-imatrix-legacy {lisp_string(str(path))}))) "
+            f"(let* ((im (nl-llm-quantize-read-imatrix-legacy {lisp_string(str(path))})) "
+            f"(weights (nl-llm-quantize-imatrix-weight-table {lisp_string(str(path))}))) "
             f"(unless (and (eq (plist-get im :format) 'legacy) "
             f"(= (plist-get im :chunk-count) {chunk_count}) "
             f"(equal (plist-get im :datasets) '{lisp_literal(datasets)})) "
@@ -161,7 +162,9 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-legacy-") as directory:
             f"(equal (append (plist-get data :sums) nil) (caddr expected)) "
             f"(equal (mapcar #'nl-llm-ggml--float-to-f32-bits "
             f"(append (plist-get (nl-llm-quantize-imatrix-normalize-entry data t) :values) nil)) "
-            f"(cadddr expected))) "
+            f"(cadddr expected)) "
+            f"(equal (mapcar #'nl-llm-ggml--float-to-f32-bits "
+            f"(append (gethash (car expected) weights) nil)) (cadddr expected))) "
             f"(error \"legacy imatrix data mismatch: {label} %s\" (car expected))))))")
     first_path = temp / "merge-first.dat"
     second_path = temp / "merge-second.dat"
@@ -206,8 +209,10 @@ with tempfile.TemporaryDirectory(prefix="nl-imatrix-legacy-") as directory:
     script = temp / "legacy-imatrix.el"
     script.write_text("\n".join(forms) + "\n")
     for runtime in (
-        [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(root / "lisp")],
+        [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(root / "lisp"),
+         "-L", str(root / "tools"), "-l", str(root / "tools" / "quantize.el")],
         [os.environ.get("NELISP", str(root.parent / "nelisp/target/nelisp")),
-         "-Q", "--batch", "-L", str(root / "lisp")],
+         "-Q", "--batch", "-L", str(root / "lisp"), "-L", str(root / "tools"),
+         "-l", str(root / "tools" / "quantize.el")],
     ):
         subprocess.run(runtime + ["-l", str(script)], check=True)
