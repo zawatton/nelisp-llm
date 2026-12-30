@@ -374,6 +374,10 @@ that adapter.
   `ggml_type_name` compares 400 varied cases on Emacs and NeLisp. The same
   literal substring filters now apply to the file converter's weight table;
   empty filtered tables no longer set the automatic-mix `has-imatrix` flag.
+- The target byte-budget boundary from `target_bpw_type` is ported: BPW to
+  rounded byte count, fixed GGUF/non-quantized/pinned bytes, candidate min/max,
+  clamp, and pinned-size reachability. A compiled reference adapter compares
+  806 deterministic and varied cases on Emacs and NeLisp.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
@@ -788,6 +792,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Quantization imatrix provenance metadata | file basename, selected dataset basename, entry count, and chunk count round-trip through b13726 `gguf_init_from_file` on both runtimes |
 | Legacy and modern imatrix file dispatch and normalized tensor weights | normalized values match the b13726-derived fixtures on Emacs and NeLisp |
 | DKL probe include/exclude filtering and target-scoring dispatch | exact b13726 source behavior for 400 generated cases on Emacs and NeLisp |
+| Target BPW/size byte budget and pin reachability boundary | exact reference results for 806 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |

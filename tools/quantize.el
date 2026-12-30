@@ -260,6 +260,51 @@ Accept decimal and hexadecimal forms understood by strtod/strtof."
       (error "Invalid target file size %S" text))
     (truncate bytes)))
 
+(defun nl-llm-quantize-target-budget
+    (options n-elements nq-bytes metadata-bytes candidates pinned-bytes
+             pinned-min-bytes)
+  "Compute b13726 target byte budget from model size bounds.
+OPTIONS contains :target-bpw or :target-size. N-ELEMENTS is the total model
+element count; NQ-BYTES is fixed non-quantized data; METADATA-BYTES is GGUF
+metadata; CANDIDATES is a list of ascending byte-count lists, one per
+variable tensor; PINNED-BYTES and PINNED-MIN-BYTES describe locked tensors.
+Return requested/fixed/min/max/clamp/budget fields or signal an error if a
+pinned selection makes a below-minimum target unreachable. This ports the
+budget decision in b13726 `target_bpw_type'."
+  (nl-llm-quantize-validate-target-options options)
+  (let* ((has-size (plist-member options :target-size))
+         (target (if has-size (plist-get options :target-size)
+                   (plist-get options :target-bpw)))
+         (variable-min (apply #'+ (mapcar #'car candidates)))
+         (variable-max (apply #'+ (mapcar (lambda (row) (car (last row)))
+                                          candidates)))
+         (fixed (+ nq-bytes pinned-bytes (if has-size metadata-bytes 0)))
+         (requested (if has-size target
+                      (floor (+ (/ (* target n-elements) 8.0) 0.5))))
+         (minimum (+ fixed variable-min))
+         (unpinned-minimum (+ (- minimum pinned-bytes) pinned-min-bytes))
+         (clamped (< requested minimum)))
+    (unless (and (integerp n-elements) (> n-elements 0)
+                 (integerp nq-bytes) (>= nq-bytes 0)
+                 (integerp metadata-bytes) (>= metadata-bytes 0)
+                 (integerp pinned-bytes) (>= pinned-bytes 0)
+                 (integerp pinned-min-bytes) (>= pinned-min-bytes 0)
+                 (<= pinned-min-bytes pinned-bytes)
+                 (numberp target) (>= target 0)
+                 (cl-every (lambda (row)
+                             (and (listp row) row
+                                  (cl-every (lambda (bytes)
+                                              (and (integerp bytes) (>= bytes 0))) row)
+                                  (equal row (sort (copy-sequence row) #'<))))
+                           candidates))
+      (error "Invalid target budget inputs"))
+    (when (and clamped (>= requested unpinned-minimum))
+      (error "Target is unreachable with pinned tensor sizes"))
+    (list :requested-bytes requested :fixed-bytes fixed
+          :min-total-bytes minimum :max-variable-bytes variable-max
+          :unpinned-min-bytes unpinned-minimum :clamped clamped
+          :budget-bytes (if clamped variable-min (- requested fixed)))))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
