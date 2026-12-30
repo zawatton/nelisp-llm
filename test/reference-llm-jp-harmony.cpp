@@ -71,7 +71,7 @@ int main() {
         4207869677U, 3221344269U, 2416832525U, 1806154430,
     };
     const std::vector<std::string> names = {
-        "special_function", "search", "odd name", "東京",
+        "special_function", "search", "odd name", "東京", "unknown_tool",
     };
     const std::vector<std::string> arguments = {
         R"({"arg1":0})", R"({"arg1":-17})", R"({"arg1":2147483647})",
@@ -117,7 +117,7 @@ int main() {
                     break;
                 case 6:
                     inputs.push_back(start + "<|channel|> final<|message|> "
-                                     "answer with embedded <|channel|> commentary text");
+                                     "answer with embedded <|channel|> commentary and literal " + call);
                     break;
                 case 7:
                     inputs.push_back("<|start|>assistant<|channel|>commentary to=functions." +
@@ -134,6 +134,10 @@ int main() {
                 case 10:
                     inputs.push_back(start + " to=functions." + name + " <|channel|> commentary" +
                                      constrained + "<|message|> " + args);
+                    break;
+                case 11:
+                    inputs.push_back(start + call + "<|end|>" + start +
+                                     "<|channel|> final<|message|> " + args);
                     break;
                 default:
                     inputs.push_back(start + "<|channel|> analysis<|message|> thought-" +

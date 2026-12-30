@@ -1394,6 +1394,30 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq cursor (max (1+ at) (or end-match header-end (length text)))))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--llm-jp-final-body-p (text at)
+  "Return non-nil when AT is inside an LLM-jp final message body."
+  (let ((cursor 0) start)
+    (while (and (string-match (regexp-quote "<|start|>") text cursor)
+                (< (match-beginning 0) at))
+      (setq start (match-beginning 0) cursor (match-end 0)))
+    (when start
+      (let ((channel (string-match (regexp-quote "<|channel|>") text start))
+            (message (string-match (regexp-quote "<|message|>") text start)))
+        (and channel message (< channel message) (< message at)
+             (string-match-p "\\`<|channel|>final\\'"
+                             (substring text channel message)))))))
+
+(defun nl-llm-toolcall--scan-llm-jp-harmony (parser text &optional partial)
+  "Scan LLM-jp Harmony calls while leaving final-message bodies literal."
+  (let* ((scanned (nl-llm-toolcall--scan-harmony parser text partial))
+         (calls (car scanned)) (spans (cadr scanned)) kept-calls kept-spans)
+    (while calls
+      (unless (nl-llm-toolcall--llm-jp-final-body-p text (caar spans))
+        (push (car calls) kept-calls)
+        (push (car spans) kept-spans))
+      (setq calls (cdr calls) spans (cdr spans)))
+    (list (nreverse kept-calls) (nreverse kept-spans))))
+
 (defun nl-llm-toolcall--llm-jp-incomplete-analysis-p (text)
   "Return non-nil when an LLM-jp analysis message has no `<|end|>'."
   (let ((cursor 0) incomplete)
@@ -1440,8 +1464,8 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
     (push (substring text cursor) parts)
     (apply #'concat (nreverse parts))))
 
-(defun nl-llm-toolcall--llm-jp-invalid-header-p (text)
-  "Return non-nil for a recipient header with space before its channel tag."
+(defun nl-llm-toolcall--llm-jp-invalid-header-p (parser text)
+  "Return non-nil for malformed or undeclared LLM-jp recipient headers."
   (let ((cursor 0) invalid)
     (while (and (not invalid)
                 (string-match "to=functions\\." text cursor))
@@ -1455,15 +1479,31 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                         at))
              (previous-message (string-match (regexp-quote "<|message|>") text start))
              (channel (string-match (regexp-quote "<|channel|>") text name-start))
-             (message (string-match (regexp-quote "<|message|>") text name-start)))
-        (when (and channel
-                   (or (null message) (< channel message))
-                   (or (null previous-message) (> previous-message at))
-                   (> channel name-start)
-                   (memq (aref text (1- channel)) '(32 9)))
+             (message (string-match (regexp-quote "<|message|>") text name-start))
+             (known-name
+              (cl-some
+               (lambda (declared)
+                 (and (string-prefix-p declared (substring text name-start))
+                      (let ((after (+ name-start (length declared))))
+                        (or (string-prefix-p "<|channel|>" (substring text after))
+                            (string-prefix-p "<|message|>" (substring text after))
+                            (string-prefix-p " <|constrain|>" (substring text after))))))
+               (nl-llm-toolcall-parser-tool-names parser)))
+             (header-p (or (null previous-message) (> previous-message at))))
+        (when (and header-p
+                   (or (and channel (or (null message) (< channel message))
+                            (> channel name-start)
+                            (memq (aref text (1- channel)) '(32 9)))
+                       (and message (not known-name))))
           (setq invalid t))
         (setq cursor (max (1+ at) name-start))))
     invalid))
+
+(defun nl-llm-toolcall--llm-jp-call-followed-by-final-p (text)
+  "Return non-nil when an LLM-jp call is followed by a final message."
+  (string-match-p
+   "to=functions\\..*<|end|><|start|>[ \t]*assistant<|channel|>final<|message|>"
+   text))
 
 (defun nl-llm-toolcall--harmony-xml-string-only-schema-p (schema &optional depth)
   "Whether SCHEMA's declared value types contain only strings."
@@ -2270,7 +2310,8 @@ markers remain in content until their call can be parsed."
                        (t raw))))
          (llm-jp-invalid (and (eq format 'llm-jp-harmony)
                               (or (nl-llm-toolcall--llm-jp-incomplete-analysis-p text)
-                                  (nl-llm-toolcall--llm-jp-invalid-header-p text))))
+                                  (nl-llm-toolcall--llm-jp-invalid-header-p parser text)
+                                  (nl-llm-toolcall--llm-jp-call-followed-by-final-p text))))
          (stream-partial
           (and partial (not (nl-llm-toolcall-parser-continue-final-message parser))))
          (scanned (cond ((and (eq format 'minimax-m3)
@@ -2288,7 +2329,7 @@ markers remain in content until their call can be parsed."
                         ((and (eq format 'llm-jp-harmony)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
-                         (nl-llm-toolcall--scan-harmony parser text stream-partial))
+                         (nl-llm-toolcall--scan-llm-jp-harmony parser text stream-partial))
                         ((and (eq format 'functionary-v3-2)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
