@@ -373,6 +373,9 @@ int main() {
           filtered_output = directory / f"{replacement_runtime_label}.filtered.gguf"
           planned_output = directory / f"{replacement_runtime_label}.planned.gguf"
           cli_output = directory / f"{replacement_runtime_label}.cli.gguf"
+          pruned_output = directory / f"{replacement_runtime_label}.pruned.gguf"
+          requantized_input = directory / f"{replacement_runtime_label}.requantized-input.gguf"
+          requantized_output = directory / f"{replacement_runtime_label}.requantized-output.gguf"
           replacement_script = directory / "replace-tensor.el"
           replacement_script.write_text(f''';;; -*- lexical-binding: t; -*-
 (require 'nl-llm-quantize-options)
@@ -443,7 +446,10 @@ int main() {
             (nl-llm-quantize-write-gguf
              directory architecture-input nil
              (list (cons "general.architecture"
-                         (list :type 8 :value "llama")))))
+                         (list :type 8 :value "llama"))
+                   (cons "split.no" (list :type 4 :value 0))
+                   (cons "split.count" (list :type 4 :value 1))
+                   (cons "split.tensors.count" (list :type 4 :value 3)))))
            (quantized
             (nl-llm-quantize-convert-gguf-file
              architecture-directory {json.dumps(str(weighted_output))} "Q4_0"
@@ -468,11 +474,39 @@ int main() {
                        :target-selections (plist-get plan :candidates))))
            (cli
             (nl-llm-quantize-dispatch-command
-             (list "--override-kv" "quant.test.cli=int:42"
+             (list "--override-kv" "quant.test.cli=int:-42"
+                   "--override-kv" "quant.test.float=float:1.25"
+                   "--override-kv" "quant.test.bool=bool:true"
+                   "--override-kv" "quant.test.string=str:hello"
                    architecture-input {json.dumps(str(cli_output))} "Q4_0")))
            (cli-dry
             (nl-llm-quantize-dispatch-command
              (list "--dry-run" architecture-input "Q4_0")))
+           (prune-info
+            (nl-llm-quantize-prune-gguf-directory architecture-directory '(1)))
+           (pruned
+            (nl-llm-quantize-dispatch-command
+             (list "--allow-requantize" "--prune-layers" "1" architecture-input
+                   {json.dumps(str(pruned_output))} "F16")))
+           (qbytes (nl-llm-ggml-encode 'q4_0 (vconcat (make-vector 32 1.0)
+                                                       (make-vector 32 -1.0))))
+           (q-directory
+            (nl-llm-quantize-write-gguf
+             architecture-directory {json.dumps(str(requantized_input))}
+             (list (cons (plist-get (car (plist-get architecture-directory :tensors)) :name)
+                         (list :type 'q4_0 :bytes qbytes)))))
+           (blocked
+            (condition-case nil
+                (progn
+                  (nl-llm-quantize-dispatch-command
+                   (list {json.dumps(str(requantized_input))}
+                         {json.dumps(str(requantized_output))} "F16"))
+                  nil)
+              (error t)))
+           (allowed
+            (nl-llm-quantize-dispatch-command
+             (list "--allow-requantize" {json.dumps(str(requantized_input))}
+                   {json.dumps(str(requantized_output))} "F16")))
            (resolved (plist-get quantized :resolved-types)))
       (unless (and (eq (plist-get (car resolved) :type) 'q4_0)
                    (eq (plist-get (nth 1 resolved) :type) 'q4_0)
@@ -485,13 +519,34 @@ int main() {
       (unless (and (equal (plist-get cli :path) {json.dumps(str(cli_output))})
                    (eq (plist-get (car (plist-get cli :resolved-types)) :type) 'q4_0)
                    (= (nl-llm-quantize--gguf-get
-                       (plist-get cli :metadata) "quant.test.cli") 42))
+                       (plist-get cli :metadata) "quant.test.cli") 42)
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get cli :metadata) "quant.test.float") 1.25)
+                   (eq (nl-llm-quantize--gguf-get
+                        (plist-get cli :metadata) "quant.test.bool") t)
+                   (equal (nl-llm-quantize--gguf-get
+                           (plist-get cli :metadata) "quant.test.string") "hello")
+                   (null (assoc "split.no" (plist-get cli :metadata)))
+                   (null (assoc "split.count" (plist-get cli :metadata)))
+                   (null (assoc "split.tensors.count" (plist-get cli :metadata))))
         (error "CLI GGUF dispatch conversion mismatch"))
       (unless (and (plist-get cli-dry :dry-run)
                    (null (plist-get cli-dry :path))
                    (> (plist-get cli-dry :payload-bytes) 0)
                    (plist-get cli-dry :resolved-types))
-        (error "CLI dry-run did not calculate a payload plan")))))
+        (error "CLI dry-run did not calculate a payload plan"))
+      (unless (and blocked
+                   (eq (plist-get (car (plist-get allowed :resolved-types)) :type)
+                       'f16))
+        (error "CLI allow-requantize policy mismatch"))
+      (unless (and (equal (mapcar (lambda (x) (plist-get x :name))
+                                  (plist-get (plist-get prune-info :directory) :tensors))
+                          (mapcar (lambda (x) (plist-get x :name))
+                                  (plist-get pruned :tensors)))
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get pruned :metadata) "llama.block_count")
+                      (plist-get prune-info :block-count)))
+        (error "CLI layer-pruning output mismatch")))))
 ''')
           subprocess.run(replacement_runtime + ["-L", str(ROOT / "lisp"), "-L",
                                                 str(ROOT / "tools"), "-l",
@@ -544,7 +599,12 @@ int main() {
                                     text=True, stdout=subprocess.PIPE).stdout
           cli_line = f"B blk.0.attn_q.weight {expected_quant.read_bytes().hex()}\n"
           cli_payload_ok = cli_line in cli_file
-          cli_metadata_ok = "M quant.test.cli 11\n" in cli_file
+          cli_metadata_ok = all(value in cli_file for value in (
+              "M quant.test.cli 4\n", "M quant.test.float 6\n",
+              "M quant.test.bool 7\n", "M quant.test.string 8\n"))
+          cli_metadata_ok = cli_metadata_ok and all(
+              f"M {key} " not in cli_file
+              for key in ("split.no", "split.count", "split.tensors.count"))
           if not cli_payload_ok or not cli_metadata_ok:
               raise SystemExit(f"{replacement_runtime_label} CLI dispatch output mismatch "
                                f"payload={cli_payload_ok} metadata={cli_metadata_ok} "

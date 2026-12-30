@@ -822,14 +822,15 @@ checkpoint workflow, which remain under Hooks wanted.
 | Target candidate compatibility and IQ gating | exact block-size fallback, deduplication, ignore-list application, and no-values IQ exclusion for 1,500 generated candidate sets across 25 seeds on Emacs and NeLisp |
 | Model-level GGUF target planner | the llama.cpp b13726 candidate pool, legacy-imatrix weights, measured DKL scaling, and inverse pruned-layer name mapping feed named converter selections within the requested byte budget on Emacs and NeLisp |
 | `remap_imatrix` layer-name mapping | exact b13726 results and error cases for 1,259 names/maps across 25 seeds; model planner rekeys weight/probe lookup from a mapped model layer back to its original imatrix layer on both runtimes |
-| llama-quantize command-line request parsing | all 20 option spellings checked against `quantize.cpp`; 68 hand cases cover path/ftype resolution, target defaults and conflicts, overrides, KV data, state file, side data, switches, thread and buffer parsing on Emacs and NeLisp |
+| llama-quantize command-line request parsing | all 20 option spellings checked against `quantize.cpp`; 73 hand cases cover path/ftype resolution, target defaults and conflicts, overrides, KV data, state file, side data, switches, thread and buffer parsing on Emacs and NeLisp |
+| `--prune-layers` mapping and GGUF dispatch | exact source-extracted `remap_layer` behavior for 160 hand/random tensor-name lists on Emacs and NeLisp; output names and updated architecture block count round-trip through GGUF dispatch |
 | Target condition-number score squash | exact float32 `log`/`tanh` scaling for 1,258 raw-f32 inputs across 25 seeds, including subnormal, boundary, and infinite inputs on Emacs and NeLisp |
 | Target float32 math helpers | `sqrtf` and glibc 2.41 `logf` bit matches for 3,010 shared raw-f32 values on Emacs and NeLisp |
 | Randomized SVD condition estimator | exact raw-f32 b13726 differential results for 210 shapes across 25 seeds on Emacs and NeLisp, covering Gram and both HMT branches. The sweep convergence check now runs after all column rotations, matching the reference control flow; the previous one-ULP mismatch at case 60, shape `19x30` (transpose HMT), is cleared. |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
-| Full quantize CLI planning and probe-metadata updates | model-level planner and file converter are connected; the in-process dispatcher covers normal GGUF conversion and dry-run payload planning. Timing/build report parity, checkpoint state, `--allow-requantize` behavior, and target probe metadata updates remain open. |
+| Full quantize CLI planning and probe-metadata updates | model-level planner and file converter are connected; the in-process dispatcher covers normal GGUF conversion and dry-run payload planning. Timing/build report parity, checkpoint state, max-buffer slab behavior, thread-count behavior, and target probe metadata updates remain open. |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -886,9 +887,11 @@ checkpoint workflow, which remain under Hooks wanted.
   replace the executable.
 - DKL probe rows now have a pure-Lisp filter and target-scoring preparation
   helper. The model-level planner applies usable probe scales to sampled
-  candidate scores before budget planning. CLI file and side-data dispatch is
-  implemented; timing/build report parity, checkpoint state, `--allow-requantize`,
-  and target probe metadata updates remain open. Target error scoring has reference-tested
+  candidate scores before budget planning. CLI file and side-data dispatch,
+  layer pruning, block-count metadata updates, and quantized-source requantize
+  gating are implemented. Timing/build report parity, checkpoint state,
+  max-buffer slab behavior, thread-count behavior, and target probe metadata
+  updates remain open. Target error scoring has reference-tested
   unweighted, values-only, and activation-aware normalized MSE, plus weighted
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
   200 rows. Sampled rows can now be quantized, dequantized, and scored for each

@@ -4647,9 +4647,14 @@ directory with :resolved-types attached."
              (let* ((weights
                      (nl-llm-quantize--gguf-imatrix-for imatrix-weights name))
                     (dimensions (plist-get tensor :dimensions))
+                    (source-type (plist-get tensor :type))
                     (expected-imatrix-size
                      (* (car dimensions) (or (nth 2 dimensions) 1)
                         (or (nth 3 dimensions) 1))))
+               (when (and (> (plist-get (nl-llm-ggml-type source-type) :block) 1)
+                          (not (plist-get options :allow-requantize)))
+                 (error "Requantizing from type %s is disabled"
+                        (plist-get (nl-llm-ggml-type source-type) :name)))
                (when (and weights (/= (length weights) expected-imatrix-size))
                  (if (member name
                              '("token_embd.weight"
@@ -4663,6 +4668,14 @@ directory with :resolved-types attached."
                                  (nl-llm-quantize-convert-gguf-tensor
                                   directory tensor target-type weights)))
                      replacements)))
+    (setq directory
+          (plist-put
+           (copy-sequence directory) :metadata
+           (cl-remove-if
+            (lambda (entry)
+              (member (car entry)
+                      '("split.no" "split.count" "split.tensors.count")) )
+            (plist-get directory :metadata))))
     (let* ((metadata-overrides
             (cl-remove-if
              (lambda (entry)
@@ -4694,6 +4707,64 @@ directory with :resolved-types attached."
                directory output replacements metadata-overrides))))
       (plist-put result :resolved-types resolved))))
 
+(defun nl-llm-quantize-prune-gguf-directory (directory prune-layers)
+  "Return :directory, :layer-map, and :block-count after PRUNE-LAYERS.
+This ports b13726 `remap_layer': matching `blk.N.' tensors are removed or
+renamed, with the replacement IDs assigned as source tensors are visited."
+  (unless (and (listp directory) (listp prune-layers)
+               (cl-every (lambda (id) (and (integerp id) (>= id 0))) prune-layers))
+    (error "Invalid GGUF layer-pruning request"))
+  (setq prune-layers
+        (sort (cl-delete-duplicates (copy-sequence prune-layers) :test #'=) #'<))
+  (if (null prune-layers)
+      (list :directory directory :layer-map nil :block-count nil)
+    (let ((mapped (make-hash-table :test 'eql))
+          (next-id 0) (kept nil))
+      (dolist (tensor (plist-get directory :tensors))
+        (let ((name (plist-get tensor :name)))
+          (if (not (and (stringp name) (string-match "blk\\.\\([0-9]+\\)\\." name)))
+              (push tensor kept)
+            (let* ((block (string-to-number (match-string 1 name)))
+                   (existing (gethash block mapped :unmapped)))
+              (when (eq existing :unmapped)
+                (setq existing
+                      (cond ((memq block prune-layers) "")
+                            ((< block (car prune-layers))
+                             (setq next-id (1+ block))
+                             (number-to-string block))
+                            (t (prog1 (number-to-string next-id)
+                                 (setq next-id (1+ next-id))))))
+                (puthash block existing mapped))
+              (unless (string= existing "")
+                (let ((renamed (copy-sequence tensor)))
+                  (setq renamed
+                        (plist-put renamed :name
+                                   (concat (substring name 0 (match-beginning 1))
+                                           existing
+                                           (substring name (match-end 1)))))
+                  (push renamed kept)))))))
+      (let* ((copy (copy-sequence directory))
+             (layer-map nil)
+             (metadata (plist-get directory :metadata))
+             (block-key
+              (or (car (cl-find-if
+                        (lambda (entry)
+                          (string-match-p "\\.block_count\\'" (car entry)))
+                        metadata))
+                  (let ((architecture
+                         (nl-llm-quantize--gguf-get metadata "general.architecture")))
+                    (and (stringp architecture)
+                         (concat architecture ".block_count")))))
+             (key-overrides nil))
+        (maphash (lambda (key value) (push (cons key value) layer-map)) mapped)
+        (setq layer-map (sort layer-map (lambda (a b) (< (car a) (car b)))))
+        (setq copy (plist-put copy :tensors (nreverse kept)))
+        (when block-key
+          (setq key-overrides
+                (list (cons block-key (list :type 4 :value next-id)))))
+        (list :directory copy :layer-map layer-map :block-count next-id
+              :metadata-overrides key-overrides)))))
+
 (defun nl-llm-quantize-gguf-file
     (input output ftype &optional overrides options imatrices)
   "Quantize GGUF INPUT into OUTPUT using b13726 FTYPE and OPTIONS.
@@ -4709,8 +4780,11 @@ top-level Lisp GGUF quantization entry point; it does not spawn a process."
                (or (stringp output) (plist-get options :dry-run))
                (listp options))
     (error "Invalid GGUF quantization request"))
-  (let* ((directory (if (stringp input)
-                        (nl-llm-quantize-read-gguf-directory input) input))
+  (let* ((original-directory (if (stringp input)
+                                 (nl-llm-quantize-read-gguf-directory input) input))
+         (pruning (nl-llm-quantize-prune-gguf-directory
+                   original-directory (or (plist-get options :prune-layers) nil)))
+         (directory (plist-get pruning :directory))
          (override-list
           (if (stringp overrides)
               (nl-llm-quantize-parse-tensor-type-file overrides)
@@ -4720,13 +4794,20 @@ top-level Lisp GGUF quantization entry point; it does not spawn a process."
          (target-active
           (or (and (numberp bpw) (/= bpw -1.0))
               (and (numberp size) (/= size -1))))
-         (mapped (plist-get options :layer-map))
+         (mapped (or (plist-get options :layer-map)
+                     (plist-get pruning :layer-map)))
+         (conversion-options
+          (if (plist-get pruning :metadata-overrides)
+              (plist-put (copy-sequence options) :metadata-overrides
+                         (append (plist-get options :metadata-overrides)
+                                 (plist-get pruning :metadata-overrides)))
+            (copy-sequence options)))
          (plan
           (and target-active (not (plist-get options :target-selections))
                (nl-llm-quantize-target-plan-gguf-model
                 directory options imatrices
                 (plist-get options :pinned-target-tensors) mapped)))
-         (conversion-options (copy-sequence options)))
+         )
     (unless (or (null override-list) (listp override-list))
       (error "Invalid GGUF tensor overrides"))
     (when plan
@@ -4739,6 +4820,9 @@ top-level Lisp GGUF quantization entry point; it does not spawn a process."
             imatrices mapped)))
       (when plan
         (setq converted (plist-put converted :target-plan plan)))
+      (when (plist-get pruning :layer-map)
+        (setq converted (plist-put converted :layer-map
+                                   (plist-get pruning :layer-map))))
       converted)))
 
 (defun nl-llm-quantize-parse-kv-override (text)
@@ -4940,8 +5024,10 @@ it does not reproduce the executable's model-load report or checkpoint file."
                (lambda (entry)
                  (cons (plist-get entry :key)
                        (list :type (pcase (plist-get entry :type)
-                                     ('int 11) ('float 12) ('bool 7) ('str 8))
-                             :value (plist-get entry :value))))
+                                     ('int 4) ('float 6) ('bool 7) ('str 8))
+                             :value (if (eq (plist-get entry :type) 'int)
+                                        (abs (plist-get entry :value))
+                                      (plist-get entry :value)))))
                kv)))))
     (let ((result
            (nl-llm-quantize-gguf-file
