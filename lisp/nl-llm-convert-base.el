@@ -1499,6 +1499,19 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
                  (concat "[" (mapconcat #'nl-llm-convert--python-repr keys ", ") "]")))
       found)))
 
+(defun nl-llm-convert-mmproj-configs (global-config hparams is-mistral)
+  "Return the vision and audio config values selected by b13726 MmprojModel."
+  (unless (hash-table-p global-config)
+    (error "AttributeError: 'NoneType' object has no attribute 'get'"))
+  (unless (hash-table-p hparams)
+    (error "TypeError: argument of type 'NoneType' is not iterable"))
+  (let* ((vision-key (if (nl-llm-convert--python-truthy-p is-mistral)
+                         "vision_encoder" "vision_config"))
+         (audio-key (if (not (eq (gethash "whisper_config" hparams :missing) :missing))
+                        "whisper_config" "audio_config")))
+    (list (gethash vision-key global-config :null)
+          (gethash audio-key global-config :null))))
+
 (defun nl-llm-convert-mmproj-gguf-operations
     (ftype has-vision has-audio vision-hparams audio-hparams n-embd-text
            n-block-keys is-mistral preprocessor-config mistral-image-mean mistral-image-std)

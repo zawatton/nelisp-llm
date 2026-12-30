@@ -433,3 +433,6 @@ and audio dimensions, encoder counts, heads, and image normalization values
 from the source hparam aliases and preprocessor config. Its source-executed
 writer test covers vision-only, audio-only, dual-encoder and invalid cases plus
 512 seeded hparam/config shapes; 516 cases pass on Emacs and NeLisp.
+The shared `MmprojModel.get_vision_config` and `get_audio_config` lookups now
+select the Mistral vision key and the Whisper versus generic audio key exactly
+as b13726 does. 516 varied config shapes pass on Emacs and NeLisp.
