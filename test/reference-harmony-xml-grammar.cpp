@@ -346,4 +346,16 @@ int main() {
             line.rfind("harmony-xml-parameter-value-22 ::= ", 0) == 0)
             std::cout << "uuid\t" << line << '\n';
     }
+    auto pattern_format_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-23",
+                        json{{"type", "string"}, {"pattern", "^[A-Z]$"}, {"format", "uuid"}});
+    });
+    const auto pattern_format_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        pattern_format_parser.build_grammar(builder);
+    });
+    std::istringstream pattern_format_lines(pattern_format_grammar);
+    for (std::string line; std::getline(pattern_format_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-23 ::= ", 0) == 0)
+            std::cout << "pattern-format\t" << line << '\n';
+    }
 }

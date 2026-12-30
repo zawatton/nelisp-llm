@@ -2492,6 +2492,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (value
               (cond
                ((or enum union) (format "harmony-xml-parameter-value-%d" index))
+               ((and (equal type "string") pattern)
+                (format "harmony-xml-parameter-value-%d" index))
                ((and (equal type "string") (equal format-type "uuid")) "uuid")
                ((or (and (equal type "object") properties)
                     (and (equal type "array") items)
@@ -2499,9 +2501,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                          (member format-type '("date" "time" "date-time" "uuid")))
                     (and (equal type "string")
                          (or (> min-length 0) (/= max-length 2147483647)))
-                    (and (equal type "string")
-                         (nl-llm-toolcall--harmony-xml-simple-pattern-rule
-                          pattern (format "harmony-xml-parameter-value-%d" index) quote)))
+                    )
                 (format "harmony-xml-parameter-value-%d" index))
                ((equal type "integer") "integer")
                ((equal type "number") "number")
@@ -2510,9 +2510,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                ((equal type "string") "string")
                ((member type '("object" "array")) "json-value")
                (t "( json-value | [^<]+ )"))))
-        (when (and type (not (and (equal type "string") format-type)))
+        (when (and type (or (not (equal type "string")) pattern (null format-type)))
           (push type types))
-        (when format-type (push format-type formats))
+        (when (and format-type (null pattern)) (push format-type formats))
         (dolist (branch union)
           (when (plist-get branch :type) (push (plist-get branch :type) types)))
         (push (format "harmony-xml-parameter-%d" index) names)
@@ -2580,13 +2580,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
             (push (format "%s ::= %s %s %s\n" value (funcall quote "\"")
                           repeat (funcall quote "\"")) rules)))
         (when (and (equal type "string")
+                   (null pattern)
                    (member format-type '("date" "time" "date-time" "uuid")))
           (unless (equal format-type "uuid")
             (push (format "%s ::= %s-string\n" value format-type) rules)))
         (when (and (equal type "string") pattern)
           (let ((pattern-rule
                  (nl-llm-toolcall--harmony-xml-simple-pattern-rule pattern value quote)))
-            (when pattern-rule (push pattern-rule rules))))
+            (push (or pattern-rule (format "%s ::= string\n" value)) rules)))
         (when (and (equal type "object") properties)
           (let* ((required (plist-get schema :required))
                  (keys (cl-loop for (key child) on properties by #'cddr

@@ -2710,7 +2710,9 @@
                                 :date (:type "string" :format "date")
                                 :time (:type "string" :format "time")
                                 :date-time (:type "string" :format "date-time")
-                                :uuid (:type "string" :format "uuid"))))
+                                :uuid (:type "string" :format "uuid")
+                                :pattern-format (:type "string" :pattern "^[A-Z]$"
+                                                       :format "uuid"))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2756,10 +2758,16 @@
                (string-match-p "harmony-xml-parameter-20.*harmony-xml-parameter-value-20" grammar)
                (string-match-p "harmony-xml-parameter-21.*harmony-xml-parameter-value-21" grammar)
                (string-match-p "harmony-xml-parameter-22.*uuid" grammar)
+               (string-match-p "harmony-xml-parameter-23.*harmony-xml-parameter-value-23" grammar)
                (cl-every (lambda (line) (member (cadr (split-string line "\t"))
                                                 (split-string grammar "\n" t)))
                          (cl-remove-if-not
                           (lambda (line) (string-prefix-p "uuid\t" line)) pattern-expected))
+               (cl-every (lambda (line) (member (cadr (split-string line "\t"))
+                                                (split-string grammar "\n" t)))
+                         (cl-remove-if-not
+                          (lambda (line) (string-prefix-p "pattern-format\t" line))
+                          pattern-expected))
                (string-match-p "harmony-xml-parameter-16.*harmony-xml-parameter-value-16" grammar)
                (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar))))
       (let* ((repeat-schema '(:type "object" :properties
