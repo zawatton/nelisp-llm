@@ -802,6 +802,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Target candidate auction and budget repair | exact choices and byte/cost sums for 504 generated cases on Emacs and NeLisp |
 | Dense FFN-down median outlier predicate | exact b13726 role gating and outlier indices for 505 cases on Emacs and NeLisp |
 | Dense FFN-down replacement type and family-rank tie-break | exact GGML type selection for 519 cases on Emacs and NeLisp |
+| `--target-exclude` empty selection-pool guard | exact remaining type order and all-excluded error for 523 cases on Emacs and NeLisp |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |

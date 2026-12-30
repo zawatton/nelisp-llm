@@ -818,6 +818,20 @@ Q8_0 is ignored and no pool type reaches the median."
                    (float (plist-get (nl-llm-ggml-type "q8_0") :block)))))
       (list :type best-type :bpw best-bpw))))
 
+(defun nl-llm-quantize-target-type-pool-available (ignored-types)
+  "Return b13726 target-pool type names left after IGNORED-TYPES.
+Signal an error when the ignore list excludes every entry in the planner's
+selection pool, matching the early `target_bpw_type' guard."
+  (unless (listp ignored-types) (error "Invalid target exclusion list"))
+  (let ((ignored (mapcar (lambda (type)
+                           (downcase (plist-get (nl-llm-ggml-type type) :name)))
+                         ignored-types)))
+    (let ((available (cl-remove-if (lambda (name) (member name ignored))
+                                   nl-llm-quantize--target-type-pool)))
+      (unless available
+        (error "--target-exclude excludes every type in target selection pool"))
+      available)))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
