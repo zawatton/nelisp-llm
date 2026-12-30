@@ -35,6 +35,17 @@
   '((set_vocab_sentencepiece)
     (add_add_space_prefix :false)))
 
+(defun nl-llm-convert-gemma3-vocab-operations (tokenizer-model-present)
+  "Return Gemma3Model.set_vocab operations for TOKENIZER-MODEL-PRESENT."
+  (if (nl-llm-convert--python-truthy-p tokenizer-model-present)
+      (list (list 'set_vocab_sentencepiece)
+            (list 'add_add_space_prefix :false))
+    (list (list 'set_vocab_gpt2))))
+
+(defun nl-llm-convert-gemma3-norm-shift (name)
+  "Return Gemma3RMSNorm's b13726 shift for tensor NAME."
+  (if (string-suffix-p "norm.weight" name) 1.0 0.0))
+
 (defun nl-llm-convert--gemma-shift-data (data offset)
   "Add OFFSET elementwise to list-like tensor DATA."
   (cond ((numberp data) (+ data offset))

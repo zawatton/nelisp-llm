@@ -788,6 +788,11 @@ all 2,570 cases pass on Emacs and NeLisp.
 Gemma2 vocabulary setup also selects SentencePiece and emits false for the
 add-space prefix flag, verified by executing the source method on both runtimes.
 
+Gemma3 vocabulary selection follows `tokenizer.model` presence: the
+SentencePiece branch emits false for the prefix flag, and the fallback calls
+the GPT-2 vocabulary path. Its shared oracle also verifies Gemma3's `norm.weight`
+shift; all 1,292 hand and seeded cases pass on Emacs and NeLisp.
+
 The Jamba GGUF parameter writer now follows b13726's Mamba defaults, alias
 lookup order, Python false-value fallbacks, and per-layer KV-head schedule. Its
 source-AST oracle checks missing aliases, zero-period boundary behavior,
