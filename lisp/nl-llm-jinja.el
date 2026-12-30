@@ -17,18 +17,34 @@
 (defvar nl-llm-jinja--macro-depth 0)
 (defvar nl-llm-jinja--expression-at-eof nil)
 (defvar nl-llm-jinja--tuple-identities nil)
+(defvar nl-llm-jinja--empty-array-identities nil)
 (defvar nl-llm-jinja--undefined-hint nil)
 (defvar nl-llm-jinja--render-time nil)
 (defconst nl-llm-jinja--empty-tuple (make-symbol "nl-llm-jinja-empty-tuple"))
 
+(defun nl-llm-jinja--make-empty-array ()
+  "Return a uniquely identifiable empty Jinja array."
+  (let ((array (make-symbol "nl-llm-jinja-empty-array")))
+    (when nl-llm-jinja--empty-array-identities
+      (puthash array t nl-llm-jinja--empty-array-identities))
+    array))
+
+(defun nl-llm-jinja--empty-array-p (value)
+  "Return non-nil when VALUE is a uniquely represented empty Jinja array."
+  (and nl-llm-jinja--empty-array-identities
+       (symbolp value)
+       (gethash value nl-llm-jinja--empty-array-identities)))
+
 (defun nl-llm-jinja--array-like-p (value)
   "Return non-nil when VALUE is an array or a tuple sequence."
   (or (eq value nl-llm-jinja--empty-tuple)
+      (nl-llm-jinja--empty-array-p value)
       (and (vectorp value) (not (stringp value)))))
 
 (defun nl-llm-jinja--array-values (value)
   "Return VALUE's sequence items as a list, including empty tuples."
-  (cond ((eq value nl-llm-jinja--empty-tuple) nil)
+  (cond ((or (eq value nl-llm-jinja--empty-tuple)
+             (nl-llm-jinja--empty-array-p value)) nil)
         ((and (vectorp value) (not (stringp value))) (append value nil))
         ((and (listp value) (not (stringp value))) value)
         (t nil)))
@@ -1883,7 +1899,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            ((stringp value) (string-bytes value))
            ((nl-llm-jinja--tuple-p value)
             (length (nl-llm-jinja--array-values value)))
-           ((or (vectorp value) (listp value)) (length value))
+           ((nl-llm-jinja--array-like-p value)
+            (length (nl-llm-jinja--array-values value)))
+           ((listp value) (length value))
            ((hash-table-p value) (hash-table-count value))
            (t (error "Jinja length filter requires a sequence or mapping"))))
     ((or "default" "d")
@@ -3071,9 +3089,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
              (vconcat (mapcar (lambda (item)
                                 (nl-llm-jinja--eval item vars))
                               (cdr expression)))))
-    ('list (vconcat (mapcar (lambda (item)
-                              (nl-llm-jinja--eval item vars))
-                            (cdr expression))))
+    ('list (let ((items (mapcar (lambda (item)
+                                  (nl-llm-jinja--eval item vars))
+                                (cdr expression))))
+             (if items (vconcat items) (nl-llm-jinja--make-empty-array))))
     ('mapping
      (let (fields)
        (dolist (pair (cdr expression))
@@ -3231,7 +3250,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                     (error "namespace/dict() arguments must be kwargs, dict and/or iterable of tuples, not %s"
                            (nl-llm-jinja--value-type-name argument))
                   (unless (or (hash-table-p argument)
-                              (vectorp argument)
+                              (nl-llm-jinja--array-like-p argument)
                               (and (consp argument) (consp (car argument))))
                     (error "namespace/dict() arguments must be kwargs, dict and/or iterable of tuples, not %s"
                            (nl-llm-jinja--value-type-name argument)))
@@ -3262,9 +3281,9 @@ When CALLER is non-nil, bind it as the macro's caller function."
                     (mapcar (lambda (pair)
                               (cons (nl-llm-jinja--string (car pair))
                                     (cdr pair))) iterable)))
-             ((vectorp iterable)
+             ((nl-llm-jinja--array-like-p iterable)
               (setq reverse-fields t)
-              (dolist (pair (append iterable nil))
+              (dolist (pair (nl-llm-jinja--array-values iterable))
                 (unless (and (or (vectorp pair) (listp pair))
                              (= (length pair) 2))
                   (error "namespace/dict() iterable argument must consist of tuples, not %s"
@@ -3331,9 +3350,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                         positional)))
                     (nl-llm-jinja--eval
                      (list 'slice (list 'literal value) fields) vars))))
-               ("length" (if (nl-llm-jinja--tuple-p value)
-                             (length (nl-llm-jinja--array-values value))
-                           (length value)))
+               ("length" (length (nl-llm-jinja--array-values value)))
                ("list" (vconcat (if (nl-llm-jinja--array-like-p value)
                                     (nl-llm-jinja--array-values value) value)))
                ("first" (if (and (vectorp value) (> (length value) 0))
@@ -3668,18 +3685,20 @@ When CALLER is non-nil, bind it as the macro's caller function."
                (error "Cannot perform operation on null values")))))
        (unless (or (member operator '("==" "!=" "and" "or"))
                    (and (member operator '("+" "-" "*" "/" "//" "%" ">" "<" ">=" "<="))
-                        (or (and (numberp left) (numberp right))
+                            (or (and (numberp left) (numberp right))
                             (and (member operator '("+" "~"))
                                  (or (stringp left) (stringp right)))
                             (and (equal operator "+")
-                                 (vectorp left) (vectorp right))
+                                 (nl-llm-jinja--array-like-p left)
+                                 (nl-llm-jinja--array-like-p right))
                             (and (equal operator "*")
                                  (or (and (stringp left) (integerp right))
                                      (and (integerp left) (stringp right))))
                             (and (member operator '(">" "<" ">=" "<="))
                                  (stringp left) (stringp right))))
                    (and (member operator '("in" "not in"))
-                        (or (vectorp right) (hash-table-p right)
+                        (or (nl-llm-jinja--array-like-p right)
+                            (hash-table-p right)
                             (and (consp right) (consp (car right)))
                             (and (stringp left) (stringp right))
                             (and (eq right nl-llm-jinja--missing))))
@@ -3697,8 +3716,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                        (nl-llm-jinja--string right)))
         ((and (equal operator "+") (or (stringp left) (stringp right)))
          (concat (nl-llm-jinja--string left) (nl-llm-jinja--string right)))
-        ((and (equal operator "+") (vectorp left) (vectorp right))
-         (vconcat left right))
+        ((and (equal operator "+")
+              (nl-llm-jinja--array-like-p left)
+              (nl-llm-jinja--array-like-p right))
+         (vconcat (nl-llm-jinja--array-values left)
+                  (nl-llm-jinja--array-values right)))
         ((and (equal operator "*") (stringp left) (integerp right))
          (mapconcat #'identity (make-list (max 0 right) left) ""))
         ((and (equal operator "*") (integerp left) (stringp right))
@@ -3794,10 +3816,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                          right 'utf-8-unix t)))
                                    (string-match-p
                                     (regexp-quote needle) haystack))))
-                           ((vectorp right)
+                           ((nl-llm-jinja--array-like-p right)
                             (cl-some (lambda (item)
                                        (nl-llm-jinja--value-equal-p left item))
-                                     (append right nil)))
+                                     (nl-llm-jinja--array-values right)))
                            ((hash-table-p right)
                             (nl-llm-jinja--object-has-key-p right left))
                            ((and (consp right) (consp (car right)))
@@ -3817,6 +3839,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
   "Return Jinja truthiness for VALUE."
   (not (or (null value) (eq value :false) (eq value nl-llm-jinja--missing)
            (eq value nl-llm-jinja--empty-tuple)
+           (and (nl-llm-jinja--array-like-p value)
+                (= (length (nl-llm-jinja--array-values value)) 0))
            (and (numberp value) (= value 0))
            (and (stringp value) (string-empty-p value))
            (and (or (listp value) (vectorp value))
@@ -3867,6 +3891,16 @@ When CALLER is non-nil, bind it as the macro's caller function."
     (and (eq left nl-llm-jinja--missing)
          (eq right nl-llm-jinja--missing)))
    ((or (null left) (null right)) (and (null left) (null right)))
+   ((and (nl-llm-jinja--array-like-p left)
+         (nl-llm-jinja--array-like-p right)
+         (not (nl-llm-jinja--tuple-p left))
+         (not (nl-llm-jinja--tuple-p right)))
+    (and (= (length (nl-llm-jinja--array-values left))
+            (length (nl-llm-jinja--array-values right)))
+         (cl-every #'identity
+                   (cl-mapcar #'nl-llm-jinja--value-equal-p
+                              (nl-llm-jinja--array-values left)
+                              (nl-llm-jinja--array-values right)))))
    ((and (vectorp left) (vectorp right)
          (not (stringp left)) (not (stringp right)))
     (and (eq (nl-llm-jinja--tuple-p left)
@@ -3959,6 +3993,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((stringp value) "String")
         ((hash-table-p value) "Object")
         ((nl-llm-jinja--tuple-p value) "Tuple")
+        ((nl-llm-jinja--array-like-p value) "Array")
         ((vectorp value) "Array")
         ((and (consp value) (consp (car value))) "Object")
         ((listp value) "Array")
@@ -4036,9 +4071,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
 (defun nl-llm-jinja--store-array-aliases (vars old new)
   "Replace references to OLD reachable from mutable values in VARS."
   (let ((seen (make-hash-table :test 'eq))
-        ;; Emacs represents every empty vector with the same object.  A deep
-        ;; identity walk would therefore replace unrelated empty arrays too.
-        (walk-deep (and (vectorp old) (> (length old) 0))))
+        ;; Non-empty vectors have ordinary identity.  Empty Jinja literals
+        ;; have unique internal symbols, so they can be followed deeply too.
+        (walk-deep (or (nl-llm-jinja--empty-array-p old)
+                       (and (vectorp old) (> (length old) 0)))))
     (cl-labels
         ((alist-like-p (container)
            (let ((tail container) (result t))
@@ -4129,7 +4165,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
 
 (defun nl-llm-jinja--array-mutation (array object-expression name arguments vars)
   "Apply mutating array method NAME to ARRAY at OBJECT-EXPRESSION."
-  (unless (vectorp array) (error "Jinja %s requires an array" name))
+  (unless (nl-llm-jinja--array-like-p array)
+    (error "Jinja %s requires an array" name))
   (pcase name
     ("append"
      (unless arguments
@@ -4137,7 +4174,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                (list "Function 'append' expected between 2 and 999 arguments, got 1")))
     (when (nl-llm-jinja--tuple-p array)
       (signal 'error (list "Attempting to modify immutable type")))
-     (let ((updated (vconcat array (vector (car arguments)))))
+     (let ((updated (vconcat (nl-llm-jinja--array-values array)
+                             (vector (car arguments)))))
        (nl-llm-jinja--store-array-aliases vars array updated)
        (nl-llm-jinja--store-object-value vars object-expression updated)
        updated))
@@ -4152,16 +4190,17 @@ When CALLER is non-nil, bind it as the macro's caller function."
      (let* ((index (if arguments
                          (nl-llm-jinja--as-int-argument (car arguments))
                        -1))
-              (index (if (< index 0) (+ (length array) index) index)))
+              (items (nl-llm-jinja--array-values array))
+              (index (if (< index 0) (+ (length items) index) index)))
          (when (nl-llm-jinja--tuple-p array)
            (signal 'error (list "Attempting to modify immutable type")))
-         (unless (and (integerp index) (>= index 0) (< index (length array)))
+         (unless (and (integerp index) (>= index 0) (< index (length items)))
            (signal 'error
                    (list (format "Index %d out of bounds for array of size %d"
-                                 index (length array)))))
-         (let ((item (aref array index))
-               (updated (vconcat (cl-subseq (append array nil) 0 index)
-                                 (cl-subseq (append array nil) (1+ index)))))
+                                 index (length items)))))
+         (let ((item (nth index items))
+               (updated (vconcat (cl-subseq items 0 index)
+                                 (cl-subseq items (1+ index)))))
            (nl-llm-jinja--store-array-aliases vars array updated)
            (nl-llm-jinja--store-object-value vars object-expression updated)
            item)))
@@ -4492,6 +4531,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((numberp value) (number-to-string value))
         ((or (hash-table-p value)
              (and (consp value) (consp (car value)))
+             (nl-llm-jinja--array-like-p value)
              (nl-llm-jinja--tuple-p value)
              (vectorp value)
              (consp value))
@@ -4527,7 +4567,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
    ((or (nl-llm-jinja--array-like-p value) (consp value))
     (concat "["
             (mapconcat #'nl-llm-jinja--repr
-                       (if (vectorp value) (nl-llm-jinja--array-values value) value) ", ")
+                       (if (nl-llm-jinja--array-like-p value)
+                           (nl-llm-jinja--array-values value) value) ", ")
             "]"))
    (t (nl-llm-jinja--string value))))
 
@@ -4625,6 +4666,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
     (error "Invalid compiled Jinja template"))
   (let ((context (make-hash-table :test 'equal))
         (nl-llm-jinja--tuple-identities (make-hash-table :test 'eq))
+        (nl-llm-jinja--empty-array-identities (make-hash-table :test 'eq))
         (nl-llm-jinja--undefined-hint nil)
         (nl-llm-jinja--render-time (current-time)))
     (cond

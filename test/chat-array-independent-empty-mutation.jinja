@@ -1,0 +1,1 @@
+{% set left = [] %}{% set right = [] %}{% set alias = left %}{{ alias.append(1)|tojson }}|{{ left|tojson }}|{{ right|tojson }}|{{ alias.pop(0) }}|{{ left|tojson }}|{{ right|tojson }}|{{ right|length }}|{{ left is sameas alias }}|{{ right is sameas left }}|{{ (right + [])|tojson }}|{{ dict([])|tojson }}|{{ [] in [[]] }}|{% if [] %}true{% else %}false{% endif %}
