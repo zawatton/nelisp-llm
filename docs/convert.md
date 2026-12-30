@@ -233,3 +233,8 @@ and multi-shape value sequences.
 NomicBERT initialization now matches 1,294 source-executed configurations
 across dense/MoE mode, RoBERTa pad offsets, trained position limits, and every
 activation, bias, causal, prenorm, and RoPE assertion branch.
+
+EuroBERT's vocabulary, GGUF-parameter, and tensor-filter overrides match
+1,537 source-executed cases. They cover unconditional GPT-2 vocabulary setup,
+encoder causal flag and RoPE type, configured pooling calls, model-prefix
+removal, and inherited multimodal filtering.

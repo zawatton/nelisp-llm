@@ -381,6 +381,22 @@ names through the inherited BERT and TextModel filters."
     (nl-llm-convert-bert-filter-tensor-name
      name #'nl-llm-convert-filter-text-tensor-name)))
 
+(defun nl-llm-convert-eurobert-vocab-operations ()
+  "Return b13726 EuroBertModel.set_vocab writer operations."
+  (list (list 'add_add_bos_token :false) (list 'set_vocab_gpt2)))
+
+(defun nl-llm-convert-eurobert-gguf-operations (pooling-operations)
+  "Return EuroBertModel metadata after parent and pooling calls."
+  (append (list (list 'add_causal_attention :false)
+                (list 'add_rope_scaling_type "NONE"))
+          pooling-operations))
+
+(defun nl-llm-convert-eurobert-filter-tensor-name (name)
+  "Apply b13726 EuroBertModel.filter_tensors through TextModel filtering."
+  (when (string-prefix-p "model." name)
+    (setq name (substring name 6)))
+  (nl-llm-convert-filter-text-tensor-name name))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
