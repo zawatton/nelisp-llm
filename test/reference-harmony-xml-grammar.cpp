@@ -1658,10 +1658,12 @@ int main() {
                       << hex_text(schema.dump()) << '\t' << hex_text(selected) << '\n';
         }
     }
-    {
-        const json schema{{"type", "object"},
-                          {"properties", json{{"value", json{{"type", "string"},
-                                                               {"format", 1}}}}}};
+    for (const json & schema : {
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", "string"}, {"format", 1}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", "string"}, {"pattern", 1}}}}}},
+         }) {
         std::string reference_error;
         try {
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
