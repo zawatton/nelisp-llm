@@ -297,6 +297,16 @@ classifier activation to `tanh', then return the inherited BERT writer calls."
       (puthash "classifier_activation" "tanh" hparams))
     (nl-llm-convert-bert-gguf-operations nil nil)))
 
+(defun nl-llm-convert-distilbert-filter-tensor-name (name)
+  "Apply b13726 DistilBertModel.filter_tensors to NAME.
+Strip the `distilbert.' wrapper, remove vocabulary-head tensors, and pass
+remaining names through the BERT and TextModel filters."
+  (when (string-prefix-p "distilbert." name)
+    (setq name (substring name (length "distilbert."))))
+  (unless (string-prefix-p "vocab_" name)
+    (nl-llm-convert-bert-filter-tensor-name
+     name #'nl-llm-convert-filter-text-tensor-name)))
+
 (defun nl-llm-convert-bert-modify-tensor-step (name data block-id labels
                                                     parent-transform)
   "Apply BertModel.modify_tensors' classifier rename and parent delegation.

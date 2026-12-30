@@ -176,3 +176,7 @@ The `BertForSequenceClassification.set_gguf_parameters` override matches
 1,285 reference executions. It only defaults `classifier_activation` to
 `tanh` when the dense classifier weight is present and preserves existing
 values, then emits the inherited BERT writer calls.
+
+The DistilBERT tensor filter now matches 1,295 generated method executions,
+including `distilbert.` removal, vocabulary head drops, BERT gamma/beta
+normalization, and inherited TextModel multimodal exclusions.
