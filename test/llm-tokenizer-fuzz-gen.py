@@ -199,7 +199,12 @@ for index, (base, overrides) in enumerate(jobs):
     (outdir / (str(index) + ".gguf")).write_bytes(build(raw, kv, overrides))
     with (outdir / (str(index) + ".in")).open("w", encoding="ascii") as stream:
         for case_index in range(ncase):
-            if case_index == 1:
+            spark_shapes = (" \n", " \na", " \nword", "  \nword",
+                            " \n123", "\t\n", "\n\n...", "   \n𝔷",
+                            "\r\n\r\na")
+            if overrides.get("tokenizer.ggml.pre") == "spark2_5" and case_index < len(spark_shapes):
+                data = spark_shapes[case_index].encode()
+            elif case_index == 1:
                 # Keep a whitespace-before-symbol boundary in every broad
                 # reference matrix; this exposed a DeepSeek3 split mismatch.
                 data = "\u3000\u3000\uffe9".encode()

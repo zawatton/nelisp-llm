@@ -684,15 +684,18 @@ matrices for Llama BPE, Llama SPM, and BERT/WPM (12 keys, absent/false/true,
 432 cases each) passed on both runtimes. A targeted Baichuan `add_bos_token=false`
 variant passed 12 cases on both runtimes.
 
-The fresh seed 902516 sweep covered 59 vocabularies and 7,080 cases. Before
-the latest Spark2.5 exploration it had 8 ID-vector differences per runtime,
-all in Spark2.5; both detokenized-byte columns had zero differences. The
-Spark2.5 source-order mismatch is still open: its whitespace and line-ending
-pass boundaries need a faithful port. Do not treat the current broad sweep as
-zero-difference evidence. The reference's failing Spark2.5 example includes
-`a...a SPACE LF U+1D4B7`, where b13726 produces separate space and newline
-tokens; the Lisp path currently merges that boundary. Other failing cases
-remain in `/tmp/llm-tokenizer-fuzz-902516/37.in` (model variant 37).
+The fresh seed 902516 sweep covered 59 vocabularies and 7,080 cases. Its prior
+version had 8 ID-vector differences per runtime, all in Spark2.5; both
+detokenized-byte columns had zero differences. The `\s+(?!\S) | \s+` pass now
+applies the source's greedy backtracking before a following
+nonspace while retaining a full trailing whitespace run. The former failing
+`a...a SPACE LF U+1D4B7` case now matches.
+
+The updated generator adds nine Spark-specific whitespace and line-ending
+shapes. Model variant 37 passed 120 generated cases with zero ID and
+detokenized-byte differences on both runtimes. An additional 1,800 reference
+comparisons over ten prefixes, eighteen whitespace forms, and ten suffixes
+also had zero ID differences on Emacs and NeLisp.
 
 The complete Emacs fixture suite passed with zero differences: core 127, WPM
 46, SPM 127, special 16, models 1,838, and line endings 4; 100 KB encode
@@ -708,6 +711,6 @@ o200k pass so preceding nondecimal number characters cannot swallow that run.
 An attempted fresh all-pre matrix (seed 903103, 341 configurations, nine
 cases each) was stopped after 26 configurations in 7m51s because each
 configuration reloads the full vocabulary separately in Emacs and NeLisp. It
-did not produce full-matrix counts. This leaves the requested exhaustive
-boolean/pre-tokenizer sweep unverified; the only remaining coordinator-known
-failing class is Spark2.5, with the example and baseline count above.
+did not produce full-matrix counts, so the exhaustive boolean/pre-tokenizer
+sweep remains unverified. A fresh 59-vocabulary seed is running after the
+Spark2.5 change.

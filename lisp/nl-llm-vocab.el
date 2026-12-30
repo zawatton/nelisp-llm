@@ -1408,7 +1408,9 @@ Each result is a cons whose car is `raw' or `token'."
                                 (and (<= #x3040 next) (<= next #x309f))
                                 (and (<= #x30a0 next) (<= next #x30ff)))))))
                 (cond
-                 ((or line-end digit-next cjk-next (= j n)) (setq matched t))
+                 ((or (and line-end (not spark))
+                      digit-next cjk-next (= j n))
+                  (setq matched t))
                  ((> (- j i) 1) (setq j (1- j) matched t))
                  (t (setq matched t)))))))
         (if matched
