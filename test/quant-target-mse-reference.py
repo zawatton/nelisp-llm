@@ -33,7 +33,9 @@ for row_count in (99, 100, 199, 200):
     trim_rows = [([1.0], [1.0])] * (row_count - 2)
     trim_rows += [([1.0], [2.0]), ([1.0], [4.0])]
     cases.append([(1, trim_rows, None, None)])
-for seed in (11, 29, 7851, 657520, 987654321):
+for seed in (11, 29, 7851, 657520, 987654321, 0, 1, 2, 3, 4,
+             5, 7, 17, 33, 64, 100, 4099, 2581, 918273, 314159,
+             271828, 1234567, 8675309, 424242, 20250308):
     rng = random.Random(seed)
     for _ in range(40):
         slices = []

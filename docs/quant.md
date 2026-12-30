@@ -806,7 +806,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Pre-scored target-size candidate planning | exact Pareto choices, auction results, pin reachability, and total-byte accounting for 500 generated cases on Emacs and NeLisp |
 | Target tensor quality-priority boosts | exact global-BPW gating, probe bypass, dense FFN-down error taper, tied embedding taper, output and attention-value boosts for 508 cases on Emacs and NeLisp |
 | Target DKL probe-to-candidate scaling | exact match, exclusion, unprobed, duplicate, and invalid-score handling for 308 cases on Emacs and NeLisp |
-| Target MSE and weighted cosine scoring | exact MSE totals for 209 cases, including 99/100/199/200-row trim boundaries, and exact WCE totals for generated value-weighted cases on Emacs and NeLisp |
+| Target MSE and weighted cosine scoring | exact MSE totals for 1,009 cases (25 random seeds plus trim boundaries) and exact WCE totals for generated value-weighted cases on Emacs and NeLisp |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
