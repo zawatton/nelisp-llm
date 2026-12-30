@@ -12,9 +12,9 @@ SEEDS += [0, 1, 2, 3, 5, 11, 23, 101, 0x1234, 0x87654321,
           0xA5A5A5A5, 0x13579BDF, 0x2468ACE0, 0xF00DBABE,
           0xFACEFEED, 0x7FFFFFFF]
 KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build", "utf8-bytes")
-TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
+TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a", "\u00a0a\u2003b\u202f", "a\u2028b", "a\u2029b"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
-JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01"]
+JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01", "\x00\b\f\t\r\n", "\u2028", "\u2029", "\u0301", "\u2060"]
 
 
 def json_value(rng, depth=0):
