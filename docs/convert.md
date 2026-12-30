@@ -416,6 +416,10 @@ conversion, and the rest of `prepare_tensors` remain unimplemented.
 `ModelBase._scale_is_trivial` now follows the b13726 scalar-count and strict
 `1e-6` sum test. A source-executed oracle checks seven boundary cases and 512
 seeded count/sum combinations; all 519 pass on Emacs and NeLisp.
+`ModelBase._prepare_kv_cache_scales` now filters mapped attention K/V/QKV scale
+tensors, validates scalar BF16/FP32 values, and plans canonical GGUF names.
+The b13726 method passes 9 named cases and 512 seeded mappings and descriptors
+on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.

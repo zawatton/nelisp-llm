@@ -1528,6 +1528,47 @@ TENSOR-DTYPES is an ordered list of (NAME . DTYPE-NAME) pairs."
   (and (<= numel 1)
        (< (abs (- (float float-sum) 1.0)) 1e-6)))
 
+(defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
+  "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
+
+TENSOR-RECORDS is an ordered list of (SOURCE-NAME . DESCRIPTOR), where each
+descriptor is a hash table with `dtype' and `values'.  Return the source names
+that remain and the canonical GGUF scale tensors that should be written."
+  (let ((remaining nil) (written nil))
+    (dolist (entry tensor-records)
+      (let* ((name (car entry))
+             (descriptor (cdr entry))
+             (suffix-p (or (string-suffix-p ".k_scale" name)
+                           (string-suffix-p ".v_scale" name)))
+             (mapped (and suffix-p
+                          (nl-llm-convert-tensor-type-and-name
+                           tensor-map name '(".k_scale" ".v_scale"))))
+             (tensor-type (car-safe mapped))
+             (target-name (cdr-safe mapped)))
+        (if (not (and mapped
+                      (member tensor-type '("ATTN_K" "ATTN_V" "ATTN_QKV"))) )
+            (push name remaining)
+          (let* ((parts (split-string target-name "\\."))
+                 (block-id (string-to-number (nth 1 parts)))
+                 (is-k (string-suffix-p ".k_scale" name))
+                 (scale-type (if is-k "ATTN_K" "ATTN_V"))
+                 (scale-suffix (if is-k ".k_scale" ".v_scale"))
+                 (template (cdr (assoc-string scale-type nl-llm-convert--tensor-names)))
+                 (new-name (concat (nl-llm-convert--format-tensor-template
+                                    template block-id) scale-suffix))
+                 (dtype (gethash "dtype" descriptor))
+                 (values (gethash "values" descriptor)))
+            (unless (and (member dtype '("bfloat16" "float32")) (= (length values) 1))
+              (error "ValueError: KV cache scale %s must be a scalar BF16 or FP32 tensor"
+                     (nl-llm-convert--python-repr name)))
+            (let ((value (float (car values))))
+              (unless (and (= value value) (< (abs value) 1.7976931348623157e+308)
+                           (/= value 0.0))
+                (error "ValueError: KV cache scale %s must be finite and nonzero"
+                       (nl-llm-convert--python-repr name)))
+              (push (list new-name (list value)) written))))))
+    (list (nreverse remaining) (nreverse written))))
+
 (defun nl-llm-convert-is-nvfp4-compressed-tensors-p (quant-method quant-format groups)
   "Apply b13726 `ModelBase._is_nvfp4_compressed_tensors' to its arguments."
   (cond ((not (equal quant-method "compressed-tensors")) nil)
