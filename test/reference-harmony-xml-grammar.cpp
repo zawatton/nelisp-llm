@@ -135,4 +135,17 @@ int main() {
         if (line.rfind("harmony-xml-parameter-value-12", 0) == 0 &&
             emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-13",
+                        json{{"type", "array"}, {"items", json{{"type", "integer"}}}});
+    });
+    const auto array_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        array_parser.build_grammar(builder);
+    });
+    std::istringstream array_lines(array_grammar);
+    for (std::string line; std::getline(array_lines, line);) {
+        if ((line.rfind("harmony-xml-parameter-value-13", 0) == 0 ||
+             line.rfind("space ::= ", 0) == 0) && emitted.insert(line).second)
+            std::cout << line << '\n';
+    }
 }

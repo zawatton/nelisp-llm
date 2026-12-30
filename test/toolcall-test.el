@@ -2696,7 +2696,8 @@
                                                 :required ("x"))
                                 :two-optional-details (:type "object"
                                                        :properties (:x (:type "integer")
-                                                                     :y (:type "boolean"))))))
+                                                                     :y (:type "boolean")))
+                                :numbers (:type "array" :items (:type "integer")))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2724,6 +2725,7 @@
                (string-match-p "harmony-xml-parameter-10.*harmony-xml-parameter-value-10" grammar)
                (string-match-p "harmony-xml-parameter-11.*harmony-xml-parameter-value-11" grammar)
                (string-match-p "harmony-xml-parameter-12.*harmony-xml-parameter-value-12" grammar)
+               (string-match-p "harmony-xml-parameter-13.*harmony-xml-parameter-value-13" grammar)
                (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar)))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser

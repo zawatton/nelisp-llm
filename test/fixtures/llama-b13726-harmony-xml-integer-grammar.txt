@@ -22,3 +22,4 @@ harmony-xml-parameter-value-12 ::= "{" space  (harmony-xml-parameter-value-12-x-
 harmony-xml-parameter-value-12-x-kv ::= "\"x\"" space ":" space integer
 harmony-xml-parameter-value-12-x-rest ::= ( "," space harmony-xml-parameter-value-12-y-kv )?
 harmony-xml-parameter-value-12-y-kv ::= "\"y\"" space ":" space boolean
+harmony-xml-parameter-value-13 ::= "[" space (integer ("," space integer)*)? space "]"
