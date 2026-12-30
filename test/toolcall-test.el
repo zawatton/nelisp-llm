@@ -353,6 +353,10 @@
                  ("format-date" . (:type "string" :format "date"))
                  ("format-time" . (:type "string" :format "time"))
                  ("format-date-time" . (:type "string" :format "date-time"))
+                 ("format-unknown-email" . (:type "string" :format "email"))
+                 ("format-unknown-uri" . (:type "string" :format "uri"))
+                 ("format-unknown-ipv4" . (:type "string" :format "ipv4"))
+                 ("format-unknown-date-time" . (:type "string" :format "dateTime"))
                  ("pattern-literal" . (:type "string" :pattern "^hello$"))
                  ("pattern-digits" . (:type "string" :pattern "^[0-9]+$"))
                  ("pattern-dot-group" . (:type "string" :pattern "^(?:ab|cd).*$"))
@@ -496,7 +500,7 @@
                            (sort reference-primitives #'string<)
                            (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 133) (= mismatches 0)))))
+    (and (= count 137) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -1160,7 +1164,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (133 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (137 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
         (nl-llm-toolcall-test-schema-random-reference-pass-p))
