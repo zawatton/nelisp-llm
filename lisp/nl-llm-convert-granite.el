@@ -23,6 +23,49 @@ Return nil for discarded multimodal tensors, otherwise the normalized name."
   (nl-llm-convert-granite-filter-tensor-name
    (if (string-suffix-p "sinks" name) (concat name ".weight") name)))
 
+(defun nl-llm-convert-granite4-normalized-projector-map (global-config)
+  "Apply Granite4VisionMmprojModel.get_normalized_projector_map from b13726."
+  (let* ((text-config (gethash "text_config" global-config))
+         (vision-config (gethash "vision_config" global-config))
+         (text-layers (gethash "num_hidden_layers" text-config))
+         (vision-layers (gethash "num_hidden_layers" vision-config))
+         (deepstack (gethash "deepstack_layer_map" global-config))
+         (spatial (gethash "spatial_target_layers" global-config))
+         (spatial-vision (gethash "spatial_vision_layer" global-config -1))
+         (result nil))
+    (unless text-config
+      (error "KeyError: 'text_config'"))
+    (unless vision-config
+      (error "KeyError: 'vision_config'"))
+    (unless text-layers
+      (error "KeyError: 'num_hidden_layers'"))
+    (unless vision-layers
+      (error "KeyError: 'num_hidden_layers'"))
+    (when (eq deepstack :null) (setq deepstack nil))
+    (when (eq spatial :null) (setq spatial nil))
+    (dolist
+        (pair (sort (copy-tree deepstack)
+                    (lambda (a b)
+                      (if (= (car a) (car b))
+                          (< (cadr a) (cadr b))
+                        (< (car a) (car b))))))
+      (let ((vision-layer (car pair))
+            (llm-layer (cadr pair)))
+        (when (< vision-layer 0)
+          (setq vision-layer (+ vision-layers vision-layer)))
+        (when (< llm-layer 0)
+          (setq llm-layer (+ text-layers llm-layer)))
+        (push (list vision-layer llm-layer "layerwise" (length result)) result)))
+    (setq result (nreverse result))
+    (when (< spatial-vision 0)
+      (setq spatial-vision (+ vision-layers spatial-vision)))
+    (cl-loop for llm-layer in spatial for spatial-index from 0 do
+             (setq result
+                   (append result
+                           (list (list spatial-vision llm-layer "spatial"
+                                       spatial-index)))))
+    (cl-stable-sort result (lambda (a b) (< (cadr a) (cadr b))))))
+
 (provide 'nl-llm-convert-granite)
 
 ;;; nl-llm-convert-granite.el ends here

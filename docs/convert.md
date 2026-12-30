@@ -1139,3 +1139,8 @@ Granite tensor filtering skips encoder and vision/projector names, then applies
 Llama's `text_model.` rewrite and ModelBase's correction-bias and
 `language_model.` rewrites in source order. The Granite and GraniteSWA b13726
 filter methods pass 80 fixed and seeded names on both runtimes.
+
+Granite4 vision normalizes layerwise and spatial projector entries, resolves
+negative layer indices against their respective layer counts, assigns stable
+projector indices, and sorts by LLM layer. The direct b13726 map method passes
+70 hand and seeded configurations on both runtimes.
