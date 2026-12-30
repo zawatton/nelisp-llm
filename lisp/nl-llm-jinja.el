@@ -618,8 +618,21 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                       (string-trim-right text)
                                     text)) tokens)))
             (unless close
-              (error "Unclosed Jinja %s at byte %d"
-                     (if statement "statement" "expression") open))
+              (cond
+               (comment
+                (error "Unclosed Jinja comment at byte %d" open))
+               (statement
+                (error "parser: Parser Error: Expected %%} (Got )"))
+               ((string-empty-p
+                 (string-trim (substring template content-start)))
+                (error "parser: Parser Error: Unexpected EOF"))
+               (t
+                ;; The reference parser checks the expression before it asks
+                ;; for the closing delimiter.  Let the same expression parser
+                ;; reject malformed content, then report its missing closer.
+                (nl-llm-jinja--expression
+                 (string-trim (substring template content-start)))
+                (error "parser: Parser Error: Expected }} (Got )"))))
             (unless comment
               (let ((content (string-trim
                               (substring template content-start close))))
