@@ -1312,7 +1312,8 @@ int main() {
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
-                               {"properties", json{{"x", json{{"type", "integer"}}}}},
+                               {"properties", json{{"x", json{{"type", "integer"},
+                                   {"minimum", bound + 2}, {"maximum", bound + 7}}}}},
                                {"required", json::array({"x"})}};
             json schema;
             switch (shape) {
