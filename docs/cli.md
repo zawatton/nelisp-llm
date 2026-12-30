@@ -153,7 +153,9 @@ The option table is complete as an inventory, but parsing is not. The common
 parser follows the reference argument loop: each token must name an option,
 long-option underscores normalize to hyphens, and positional tokens, `--`, and
 `--name=value` are rejected. `llama-gguf-split` separately ports its
-option-only prefix and two positional input/output arguments. Handler field
+option-only prefix and two positional input/output arguments, with a
+source-derived parameter oracle over ten seeds and 1,000 argv cases per seed
+on each runtime (zero acceptance, diagnostic, and result differences). Handler field
 paths, including nested
 `common_params` assignments, are flattened into plist keys by the generator.
 `test/random-cli-option-mapping.py` checks all 351 spellings against those
@@ -161,7 +163,7 @@ source-derived handler fields and each tool's own help inventory. The all-tool
 sweep checks parser acceptance and diagnostics. Random resulting-parameter
 parity now uses the `common_params` oracle for `llama-cli`, `llama-completion`,
 `llama-perplexity`, and `llama-imatrix`. Dedicated reference-result oracles
-remain for `llama-gguf-split` and `llama-batched-bench`. Full metadata and
+cover `llama-gguf-split` and `llama-batched-bench`. Full metadata and
 parser behavior for other program-specific options remain open.
 The new `random-cli-bench-params.py` oracle compares `llama-bench` model and
 HF-file string vectors, scalar repetitions, integer-range vectors, CSV enum
@@ -182,8 +184,8 @@ both runtimes. The comparison also covers empty parsed ranges falling back to
 reference defaults. HF-repo values are not passed to the parameter oracle
 because `parse_cmd_params` invokes the model handler and starts a remote
 Hugging Face download; this remains a named, network-dependent case. The
-remaining deterministic parser-result work is now limited to the split and
-batched-bench frontends.
+remaining deterministic parser-result work is now limited to the
+batched-bench frontend.
 
 Windows startup config discovery and
 legacy user-config migration now follow `common_params_apply_system_config`:
