@@ -2085,7 +2085,10 @@
                                       (list :name "set_nullable")
                                       (list :name "todo_list")
                                       (list :name "set_config")
-                                      (list :name "shape" :parameters shape-schema)))))
+                                      (list :name "shape" :parameters shape-schema)
+                                      (list :name "odd name")
+                                      (list :name "slash/name")
+                                      (list :name "東京")))))
            (shape-parser (nl-llm-toolcall-parser
                           "<|channel>thought<|tool_call>"
                           (list :tools (list (list :name "shape" :parameters shape-schema))
@@ -2384,7 +2387,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Gemma 4 b13726 dictionary and random fixture (%d cases)" count)
-       (and (= count 1079) (= mismatches 0)))
+       (and (= count 1083) (= mismatches 0)))
       (let* ((source-input "<|channel>thought\nI'm thinking<channel|>Hello, world!\nWhat's up?")
              (expected-content nil) (expected-reasoning nil)
              (continuation

@@ -67,7 +67,9 @@ int main() {
                                make_tool("empty_args"), make_tool("special_function"),
                                make_tool("amount"), make_tool("toggle"),
                                make_tool("set_nullable"), make_tool("todo_list"),
-                               make_tool("set_config"), make_tool("shape") });
+                               make_tool("set_config"), make_tool("shape"),
+                               make_tool("odd name"), make_tool("slash/name"),
+                               make_tool("東京") });
         auto tool_call_rest = p.literal("call:") + tool + p.token("<tool_call|>");
         auto tool_call = p.rule("tool-call", tool_start + tool_call_rest);
         auto tool_calls = p.trigger_rule("tool-calls", tool_start,
@@ -104,6 +106,10 @@ int main() {
         "<|tool_call>call:get_time{n:1e-2}<tool_call|>",
         "<|tool_call>call:get_time{n:-0}<tool_call|>",
         "<|tool_call>call:get_time{n:1E+2}<tool_call|>",
+        "<|tool_call>call:odd name{n:7}<tool_call|>",
+        "<|tool_call>call:slash/name{n:8}<tool_call|>",
+        "<|tool_call>call:東京{n:9}<tool_call|>",
+        "<|tool_call>call:get_time {n:10}<tool_call|>",
         "<|tool_call>call:shape{edits:[{newText:<|\"|>b<|\"|>,oldText:<|\"|>a<|\"|>}],path:<|\"|>f.c<|\"|>}<tool_call|>",
         "Hello, world!",
         "<|channel>thought\nI'm\nthinking<channel|>Hello, world!\nWhat's up?",

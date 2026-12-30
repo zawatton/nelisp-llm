@@ -398,15 +398,22 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
         (end-of-file (unless partial (signal 'invalid-read-syntax (list "incomplete Gemma 4 value"))))
         (error (unless partial (signal 'invalid-read-syntax (list "invalid Gemma 4 value"))))))))
 
-(defun nl-llm-toolcall--scan-gemma4 (text partial)
-  "Scan Gemma 4 `<|tool_call>' dict calls in TEXT."
+(defun nl-llm-toolcall--scan-gemma4 (parser text partial)
+  "Scan Gemma 4 `<|tool_call>' dict calls in TEXT using PARSER's tools."
   (let ((at 0) calls spans invalid)
     (while (string-match (regexp-quote "<|tool_call>") text at)
       (let* ((start (match-beginning 0)) (body (match-end 0))
              (close (string-match (regexp-quote "<tool_call|>") text body))
-             (header (and close (string-match "call:\\([[:alnum:]_.-]+\\)[ \t\r\n]*{" text body)))
-             (name (and header (match-string 1 text)))
-             (object-start (and header (1- (match-end 0))))
+             (name-start (+ body (length "call:")))
+             (name (and close
+                        (string-prefix-p "call:" (substring text body))
+                        (cl-loop for candidate in (nl-llm-toolcall-parser-tool-names parser)
+                                 for end = (+ name-start (length candidate))
+                                 when (and (<= end (length text))
+                                           (string= candidate (substring text name-start end))
+                                           (< end (length text)) (= (aref text end) ?{))
+                                 return candidate)))
+             (object-start (and name (+ name-start (length name))))
              (parsed (and object-start
                           (condition-case nil
                               (nl-llm-toolcall--gemma4-value text object-start partial)
@@ -2028,7 +2035,7 @@ markers remain in content until their call can be parsed."
                         ((and (eq format 'gemma4)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
-                        (nl-llm-toolcall--scan-gemma4 text stream-partial))
+                        (nl-llm-toolcall--scan-gemma4 parser text stream-partial))
                         ((memq format '(tagged qwen3 qwen3-coder ling3))
                         (nl-llm-toolcall--scan-tagged text stream-partial))
                         ((eq format 'deepseek-dsml-v4)
