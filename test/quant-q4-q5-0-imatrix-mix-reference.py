@@ -78,13 +78,15 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q450-imatrix-") as directory:
         "                        :has-imatrix (= (nth 4 case) 1) :expert-count (nth 5 case)))\n"
         "         (actual (nl-llm-quantize-q4-q5-0-imatrix-adjustment\n"
         "                  type category (nth 2 case) (nth 3 case) (= (nth 4 case) 1) (nth 5 case)))\n"
-        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
-        "                    \"weight\" category 'f32 type nil\n"
-        "                    (list :ftype type :mix-context context))))\n"
+        "         (resolved (unless (and (eq category 'ffn_down) (> (nth 5 case) 1))\n"
+        "                     (nl-llm-quantize-resolve-tensor-type\n"
+        "                      \"weight\" category 'f32 type nil\n"
+        "                      (list :ftype type :mix-context context)))))\n"
         "    (unless (eq actual (nth 6 case))\n"
         "      (error \"Q4_0/Q5_0 imatrix mismatch: %S got=%S\" case actual))\n"
-        "    (unless (eq resolved (nth 6 case))\n"
-        "      (error \"Q4_0/Q5_0 imatrix resolver mismatch: %S got=%S\" case resolved))))\n"
+        "    (when resolved\n"
+        "      (unless (eq resolved (nth 6 case))\n"
+        "        (error \"Q4_0/Q5_0 imatrix resolver mismatch: %S got=%S\" case resolved)))))\n"
         f'(princ "Q4_0/Q5_0 imatrix mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (

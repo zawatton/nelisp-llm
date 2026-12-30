@@ -98,14 +98,16 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q2k-") as directory:
         "         (actual (nl-llm-quantize-q2-k-layer-adjustment\n"
         "                  category (nth 1 case) (nth 2 case) (nth 3 case) (nth 4 case)\n"
         "                  (= (nth 5 case) 1) (= (nth 6 case) 1)))\n"
-        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
-        "                    \"weight\" category 'f32 'q2_K nil\n"
-        "                    (list :ftype (if (= (nth 5 case) 1) 'q2_k_s 'q2_k)\n"
-        "                          :mix-context context))))\n"
+        "         (resolved (unless (and (eq category 'ffn_down) (> (nth 4 case) 1))\n"
+        "                     (nl-llm-quantize-resolve-tensor-type\n"
+        "                      \"weight\" category 'f32 'q2_K nil\n"
+        "                      (list :ftype (if (= (nth 5 case) 1) 'q2_k_s 'q2_k)\n"
+        "                            :mix-context context)))))\n"
         "    (unless (eq actual (nth 7 case))\n"
         "      (error \"Q2_K adjustment mismatch: %S got=%S\" case actual))\n"
-        "    (unless (eq resolved (nth 7 case))\n"
-        "      (error \"Q2_K resolver mismatch: %S got=%S\" case resolved))))\n"
+        "    (when resolved\n"
+        "      (unless (eq resolved (nth 7 case))\n"
+        "        (error \"Q2_K resolver mismatch: %S got=%S\" case resolved)))))\n"
         f'(princ "Q2_K mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (

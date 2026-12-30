@@ -1195,7 +1195,22 @@ that callback preserves DEFAULT outside the reference's output rules."
          (architecture (and architecture-name
                             (nl-llm-quantize-architecture-mix-function context))))
     (lambda (default tensor-name category)
-      (let* ((output-or-tied
+      (let* ((expert-count (or (plist-get context :expert-count) 1))
+             (layer-context
+              (if (and (> expert-count 1) (eq category 'ffn_down))
+                  (let* ((count (or (plist-get context :ffn-down-count)
+                                    (plist-get context :layer-count)))
+                         (layer-info
+                          (nl-llm-quantize-layer-info 0 count expert-count
+                                                      tensor-name))
+                         (copy (copy-sequence context)))
+                    (setq copy (plist-put copy :layer-index (car layer-info))
+                          copy (plist-put copy :layer-count (cdr layer-info))
+                          copy (plist-put copy :ffn-down-index (car layer-info))
+                          copy (plist-put copy :ffn-down-count (cdr layer-info)))
+                    copy)
+                context))
+             (output-or-tied
               (or (eq category 'output)
                   (and (eq category 'token_embd)
                        (plist-get context :tied-embeddings))))
@@ -1206,8 +1221,11 @@ that callback preserves DEFAULT outside the reference's output rules."
                  default name architecture-name (plist-get context :columns)))
                ((eq category 'token_embd)
                 (nl-llm-quantize-token-embedding-adjustment default name))
-               (base (funcall base default tensor-name category))
-               (t default)))
+               (t
+                (if (and family (not (eq layer-context context)))
+                    (funcall (funcall family layer-context)
+                             default tensor-name category)
+                  (if base (funcall base default tensor-name category) default)))))
              (type (if output-or-tied type
                      (funcall output type tensor-name category)))
              (type (if floor (funcall floor type tensor-name category) type)))

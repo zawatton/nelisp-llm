@@ -82,13 +82,15 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q4ks-") as directory:
         "                    (list :ffn-down-index (nth 1 case) :ffn-down-count (nth 2 case)\n"
         "                          :falcon (= (nth 3 case) 1) :expert-count (nth 4 case)))\n"
         "                   (t (list :falcon (= (nth 3 case) 1) :expert-count (nth 4 case)))))\n"
-        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
-        "                    \"blk.0.attn_q.weight\" category 'f16 'q4_K nil\n"
-        "                    (list :ftype 'q4_k_s :mix-context context))))\n"
+        "         (resolved (unless (and (eq category 'ffn_down) (> (nth 4 case) 1))\n"
+        "                     (nl-llm-quantize-resolve-tensor-type\n"
+        "                      \"blk.0.attn_q.weight\" category 'f16 'q4_K nil\n"
+        "                      (list :ftype 'q4_k_s :mix-context context)))))\n"
         "    (unless (eq actual (nth 5 case))\n"
         "      (error \"Q4_K_S layer mismatch: %S got=%S\" case actual))\n"
-        "    (unless (eq resolved (nth 5 case))\n"
-        "      (error \"Q4_K_S resolver mismatch: %S got=%S\" case resolved))))\n"
+        "    (when resolved\n"
+        "      (unless (eq resolved (nth 5 case))\n"
+        "        (error \"Q4_K_S resolver mismatch: %S got=%S\" case resolved)))))\n"
         f'(princ "Q4_K_S mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (

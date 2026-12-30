@@ -82,11 +82,12 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-low-iq-mix-") as directory:
         "         (context (list :type type :gqa-count (nth 2 case) :expert-count (nth 3 case)\n"
         "                        :ffn-down-index (nth 4 case) :ffn-down-count (nth 5 case)))\n"
         "         (actual (nl-llm-quantize-iq1-iq2-mix-adjustment type category (nth 2 case) (nth 3 case) (nth 4 case) (nth 5 case)))\n"
-        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
-        "                    \"weight\" category 'f32 (if (eq type 'iq2_m) 'q2_K type) nil\n"
-        "                    (list :ftype type :mix-context context))))\n"
+        "         (resolved (unless (and (eq category 'ffn_down) (> (nth 3 case) 1))\n"
+        "                     (nl-llm-quantize-resolve-tensor-type\n"
+        "                      \"weight\" category 'f32 (if (eq type 'iq2_m) 'q2_K type) nil\n"
+        "                      (list :ftype type :mix-context context)))))\n"
         "    (unless (eq actual (nth 6 case)) (error \"low-IQ mix mismatch: %S got=%S\" case actual))\n"
-        "    (unless (memq category '(token_embd output))\n"
+        "    (when (and resolved (not (memq category '(token_embd output))))\n"
         "      (unless (eq resolved (nth 6 case)) (error \"low-IQ resolver mismatch: %S got=%S\" case resolved)))))\n"
         f'(princ "low-IQ mix/resolver PASS cases={len(cases)} each\\n")\n'
     )

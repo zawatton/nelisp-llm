@@ -97,13 +97,15 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q5km-") as directory:
         "                    (list :ffn-down-index (nth 1 case) :ffn-down-count (nth 2 case)\n"
         "                          :expert-count (nth 3 case)))\n"
         "                   (t (list :expert-count (nth 3 case)))))\n"
-        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
-        "                    \"blk.0.attn_q.weight\" category 'f16 'q5_K nil\n"
-        "                    (list :ftype 'q5_k_m :mix-context context))))\n"
+        "         (resolved (unless (and (> (nth 3 case) 1) (eq category 'ffn_down))\n"
+        "                     (nl-llm-quantize-resolve-tensor-type\n"
+        "                      \"blk.0.attn_q.weight\" category 'f16 'q5_K nil\n"
+        "                      (list :ftype 'q5_k_m :mix-context context)))))\n"
         "    (unless (eq actual (nth 4 case))\n"
         "      (error \"Q5_K_M layer mismatch: %S got=%S\" case actual))\n"
-        "    (unless (eq resolved (nth 4 case))\n"
-        "      (error \"Q5_K_M resolver mismatch: %S got=%S\" case resolved))))\n"
+        "    (when resolved\n"
+        "      (unless (eq resolved (nth 4 case))\n"
+        "        (error \"Q5_K_M resolver mismatch: %S got=%S\" case resolved)))))\n"
         f'(princ "Q5_K_M mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (

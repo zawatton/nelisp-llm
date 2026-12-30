@@ -145,6 +145,12 @@ that adapter.
   compare against the extracted C++ function on both runtimes.
 - Q4_K_M's attention-v and FFN-down layer adjustments are ported, including
   the Falcon first-sixteenth rule and eight-expert attention-K override.
+  For expert models, the resolver now parses `blk.N.` and `dec.blk.N.` from
+  FFN-down tensor names before applying the family mix, matching b13726's
+  `layer_info` call. The Q4_K_M resolver test checks `blk.5`, `blk.6`, and
+  `dec.blk.5` against its source-derived mix rule; the category-only generated
+  tests leave expert FFN-down resolver calls out because their synthetic
+  placeholder names are not valid layer names.
   Source-extracted predicate and branch checks cover 35,788 boundary and
   seeded varied cases on both runtimes.
 - Q5_K_M's attention-v and FFN-down layer adjustments are ported against the

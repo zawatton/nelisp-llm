@@ -106,13 +106,15 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-q3km-") as directory:
         "         (context (list :ffn-down-index (nth 1 case) :ffn-down-count (nth 2 case)\n"
         "                        :attention-index (nth 3 case) :falcon (= (nth 4 case) 1)\n"
         "                        :expert-count (nth 5 case) :model-70b (= (nth 6 case) 1)))\n"
-        "         (resolved (nl-llm-quantize-resolve-tensor-type\n"
-        "                    \"blk.0.attn_q.weight\" category 'f16 'q3_K nil\n"
-        "                    (list :ftype 'q3_k_m :mix-context context))))\n"
+        "         (resolved (unless (and (eq category 'ffn_down) (> (nth 5 case) 1))\n"
+        "                     (nl-llm-quantize-resolve-tensor-type\n"
+        "                      \"blk.0.attn_q.weight\" category 'f16 'q3_K nil\n"
+        "                      (list :ftype 'q3_k_m :mix-context context)))))\n"
         "    (unless (eq actual (nth 7 case))\n"
         "      (error \"Q3_K_M adjustment mismatch: %S got=%S\" case actual))\n"
-        "    (unless (eq resolved (nth 7 case))\n"
-        "      (error \"Q3_K_M resolver mismatch: %S got=%S\" case resolved))))\n"
+        "    (when resolved\n"
+        "      (unless (eq resolved (nth 7 case))\n"
+        "        (error \"Q3_K_M resolver mismatch: %S got=%S\" case resolved)))))\n"
         f'(princ "Q3_K_M mix/resolver PASS cases={len(cases)} each\\n")\n'
     )
     for runtime in (
