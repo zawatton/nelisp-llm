@@ -1011,3 +1011,8 @@ Gemma4 filter rules append `.weight` to per-dimension scale and layer-scalar
 names, and to expert names lacking a recognized tensor suffix. ModelBase then
 normalizes language-model and expert-bias names. All 1,035 source-derived names
 pass on Emacs and NeLisp.
+
+Gemma4 modification maps router scales to FFN gate-input scales and expert
+router scales to FFN down-projection scales, passing tensor data through
+unchanged. 1,029 generated source cases check both mappings, ordinary tensor
+mapping, and missing layer IDs on Emacs and NeLisp.

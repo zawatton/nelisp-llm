@@ -646,6 +646,20 @@ produced by the common `SpecialVocab.add_to_gguf' port."
     (setq name (concat name ".weight")))
   (nl-llm-convert-filter-base-tensor-name name))
 
+(defun nl-llm-convert-gemma4-modify-step (name data tensor-map bid)
+  "Apply one Gemma4Model.modify_tensors step from b13726."
+  (cond
+   ((string-suffix-p "router.scale" name)
+    (when (or (null bid) (eq bid :null)) (error "AssertionError: "))
+    (list :outputs
+          (list (cons (format "blk.%s.ffn_gate_inp.scale" bid) data))))
+   ((string-match-p "\\.per_expert_scale" name)
+    (when (or (null bid) (eq bid :null)) (error "AssertionError: "))
+    (list :outputs
+          (list (cons (format "blk.%s.ffn_down_exps.scale" bid) data))))
+   (t (list :outputs
+            (list (cons (nl-llm-convert-map-tensor-name tensor-map name) data))))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))
