@@ -775,11 +775,14 @@ case-insensitively. Override matching preserves tensor-name case and returns
 the first case-sensitive regex match, as `tensor_type_override_for` does. The
 current differential test checks all 37 type names and enum values reported by
 the b13726 adapter on both Emacs and NeLisp. This covers parsing plus direct
-tensor-type and ordered tensor-list mix helpers. Full model planning and
-`llama-quantize` execution remain open. GGUF metadata and payload I/O, per-row
-conversion, tensor-list resolution, and imatrix file loading are implemented;
-the remaining integration work is to port the command's complete option and
-model-planning flow, probe metadata updates, and output/report behavior.
+tensor-type and ordered tensor-list mix helpers. A model-level target planner
+now accepts a GGUF directory and parsed or on-disk imatrix, uses the
+b13726-derived candidate pool, normalizes and filters tensor weights and
+activations, applies usable probe scales, and returns named selections for
+conversion. GGUF metadata and payload I/O, per-row conversion, tensor-list
+resolution, and imatrix file loading are implemented. Full CLI dispatch,
+complete option-to-side-data wiring, output/report behavior, and probe
+metadata updates remain open.
 
 | Check | Result |
 | --- | --- |
@@ -813,13 +816,14 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Target model row sampling | exact `sample_count`, DJB2 per-slice seeds, MT19937, libstdc++ uniform offsets, and selected rows for 1,000 shapes across 25 seeds on Emacs and NeLisp |
 | GGUF target candidate scoring and planning path | exact sampled indices against the C++ reference for six tensor shapes; decoded rows, per-slice side-data broadcast, compatibility/IQ gating, ordered directory-wide scoring, GGUF metadata/non-quantized byte accounting, pinned tensor bytes, budget selection, and named file-conversion handoff pass on Emacs and NeLisp |
 | Target candidate compatibility and IQ gating | exact block-size fallback, deduplication, ignore-list application, and no-values IQ exclusion for 1,500 generated candidate sets across 25 seeds on Emacs and NeLisp |
+| Model-level GGUF target planner | the llama.cpp b13726 candidate pool and a one-tensor legacy-imatrix model plan feed named converter selections and stay within the requested byte budget on Emacs and NeLisp |
 | Target condition-number score squash | exact float32 `log`/`tanh` scaling for 1,258 raw-f32 inputs across 25 seeds, including subnormal, boundary, and infinite inputs on Emacs and NeLisp |
 | Target float32 math helpers | `sqrtf` and glibc 2.41 `logf` bit matches for 3,010 shared raw-f32 values on Emacs and NeLisp |
 | Randomized SVD condition estimator | exact raw-f32 b13726 differential results for 210 shapes across 25 seeds on Emacs and NeLisp, covering Gram and both HMT branches. The sweep convergence check now runs after all column rotations, matching the reference control flow; the previous one-ULP mismatch at case 60, shape `19x30` (transpose HMT), is cleared. |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
-| Full quantize CLI planning and probe-metadata updates | per-tensor and directory-wide score/plan/conversion APIs are implemented. Automatic selection-pool construction and side-data ingestion from all llama-quant CLI inputs, CLI dispatch, and target probe metadata updates remain open. |
+| Full quantize CLI planning and probe-metadata updates | the model-level planner now composes imatrix normalization/filtering, the source-derived candidate pool, probe scaling, GGUF scoring, byte budgeting, and named conversion selections. Full CLI side-data wiring, command dispatch, and target probe metadata updates remain open. |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -873,8 +877,9 @@ model-planning flow, probe metadata updates, and output/report behavior.
   candidates with per-slice values and activation side data. Wiring this API
   into the CLI remains open.
 - DKL probe rows now have a pure-Lisp filter and target-scoring preparation
-  helper. They are not yet wired into target-size/bpw model planning or
-  end-to-end model quantization. Target error scoring has reference-tested
+  helper. The model-level planner applies usable probe scales to sampled
+  candidate scores before budget planning. Full CLI side-data wiring and
+  command dispatch remain open. Target error scoring has reference-tested
   unweighted, values-only, and activation-aware normalized MSE, plus weighted
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
   200 rows. Sampled rows can now be quantized, dequantized, and scored for each

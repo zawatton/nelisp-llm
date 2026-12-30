@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import random
+import re
 import subprocess
 import tempfile
 
@@ -10,10 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 LIB = LLAMA / "build/bin"
 SOURCE = LLAMA / "src/src/llama-quant.cpp"
-POOL = ("iq1_s", "iq1_m", "iq2_xxs", "iq2_xs", "iq2_s", "iq3_xxs",
-        "iq3_s", "iq4_xs", "iq4_nl", "q2_k", "q3_k", "q4_0",
-        "q4_1", "q4_k", "q5_0", "q5_1", "q5_k", "q6_k", "q8_0",
-        "f16", "bf16")
+quant_source = SOURCE.read_text()
+quant_pool_body = quant_source.split(
+    "static constexpr ggml_type quant_types[] = {", 1)[1].split("};", 1)[0]
+POOL = tuple(name.lower() for name in re.findall(r"GGML_TYPE_(\w+)", quant_pool_body))
 
 
 def extract_function(source, signature):
@@ -118,6 +119,10 @@ int main() {
                                   text=True, stdout=subprocess.PIPE,
                                   check=True).stdout.splitlines()
         forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)"]
+        pool_form = "(" + " ".join(POOL) + ")"
+        forms.append(
+            f"(unless (equal nl-llm-quantize-target-candidate-type-pool '{pool_form}) "
+            "(error \"target candidate pool differs from b13726\"))")
         for index, ((columns, has_values, types, ignored), line) in enumerate(zip(cases, expected)):
             values = list(map(int, line.split()))
             want = values[1:1 + values[0]]

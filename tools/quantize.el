@@ -26,6 +26,11 @@
     ("F16" 1 f16) ("BF16" 32 bf16) ("F32" 0 f32) ("COPY" 0 f32))
   "llama-quantize command names, ftype IDs, and base GGML type from b13726.")
 
+(defconst nl-llm-quantize-target-candidate-type-pool
+  '(iq1_s iq1_m iq2_xxs iq2_xs iq2_s iq3_xxs iq3_s iq4_xs iq4_nl
+    q2_k q3_k q4_0 q4_1 q4_k q5_0 q5_1 q5_k q6_k q8_0 f16 bf16)
+  "Ordered b13726 tensor candidate pool used by target BPW/size selection.")
+
 (defun nl-llm-quantize-parse-ggml-type (text)
   "Return the GGML type symbol named by TEXT, case-insensitively.
 Signal an error for a name absent from the b13726 type table."
@@ -1635,7 +1640,19 @@ selections suitable for `nl-llm-quantize-convert-gguf-file'."
         (unless (= (plist-get score :n-elements)
                    (plist-get (gethash name tensor-table) :elements))
           (error "GGUF target score element count mismatch for %s" name))
-        (puthash name score score-table)))
+        (let ((normalized (copy-sequence score)))
+          ;; The candidate pool is defined by llama-quant.cpp in type-ID
+          ;; order, while the budget allocator requires byte-sorted rows.
+          (plist-put
+           normalized :candidates
+           (sort (copy-sequence (plist-get score :candidates))
+                 (lambda (left right)
+                   (let ((left-bytes (plist-get left :bytes))
+                         (right-bytes (plist-get right :bytes)))
+                     (if (= left-bytes right-bytes)
+                         (< (plist-get left :type) (plist-get right :type))
+                       (< left-bytes right-bytes))))))
+          (puthash name normalized score-table))))
     (dolist (pin pinned)
       (let ((name (plist-get pin :name))
             (type (plist-get pin :type)))
@@ -1705,6 +1722,111 @@ selections suitable for `nl-llm-quantize-convert-gguf-file'."
       (setq plan (plist-put plan :metadata-bytes
                             (plist-get directory :data-start)))
       (setq plan (plist-put plan :pinned-bytes pinned-bytes))
+      plan)))
+
+(defun nl-llm-quantize--target-imatrix-activation-table (matrix)
+  "Extract normalized tensor activation vectors from parsed imatrix MATRIX."
+  (let ((table (make-hash-table :test 'equal))
+        (entries (and (listp matrix) (plist-get matrix :entries)))
+        (legacy (and (listp matrix)
+                     (eq (plist-get matrix :format) 'legacy))))
+    (dolist (entry entries)
+      (let* ((name (car entry))
+             (normalized
+              (nl-llm-quantize-imatrix-normalize-entry (cdr entry) legacy))
+             (values (plist-get normalized :activations)))
+        (when values (puthash name values table))))
+    table))
+
+(defun nl-llm-quantize-target-plan-gguf-model
+    (directory options &optional imatrix pinned)
+  "Build a b13726 target plan for GGUF DIRECTORY using OPTIONS.
+IMATRIX is a path, a parsed imatrix result, or a tensor-name weight map.
+PINNED is an optional list of :name/:type plists.  The reference candidate
+pool is used; normalized imatrix values and activations feed the scorer, and
+usable DKL rows scale measured candidate errors.  Return the plan and scoring
+diagnostics.  This is the model-level Lisp entry point behind target sizing."
+  (nl-llm-quantize-validate-target-options options)
+  (unless imatrix
+    (error "--target-bpw/--target-size require an imatrix but none was provided"))
+  (let* ((matrix (if (stringp imatrix)
+                     (nl-llm-quantize-read-imatrix-file imatrix) imatrix))
+         (matrix-record (and (listp matrix)
+                             (plist-member matrix :entries)))
+         (raw-values
+          (and imatrix (nl-llm-quantize-imatrix-weight-table matrix)))
+         (raw-activations
+          (and matrix-record
+               (nl-llm-quantize--target-imatrix-activation-table matrix)))
+         (values (and raw-values
+                      (nl-llm-quantize-filter-imatrix-weights
+                       raw-values options)))
+         (activations (and raw-activations
+                           (nl-llm-quantize-filter-imatrix-weights
+                            raw-activations options)))
+         (ignored (plist-get options :target-exclude))
+         (prepared (nl-llm-quantize-prepare-probes
+                    (if matrix-record matrix nil) options))
+         (scores
+          (nl-llm-quantize-target-score-gguf-directory
+           directory nl-llm-quantize-target-candidate-type-pool
+           values activations ignored nil options))
+         (mode (plist-get prepared :scoring))
+         (probe-result nil)
+         (probed-names nil))
+    (when (and (equal mode "measured") (plist-get prepared :probes))
+      (let* ((probe-tensors
+              (mapcar
+               (lambda (score)
+                 (let* ((tensor
+                         (cl-find (plist-get score :name)
+                                  (plist-get directory :tensors)
+                                  :key (lambda (item) (plist-get item :name))
+                                  :test #'string=))
+                        (probe-type
+                         (nl-llm-quantize-compatible-type-for
+                          'q2_k (car (plist-get tensor :dimensions)))))
+                   (list :name (plist-get score :name)
+                         :probe-type probe-type
+                         :candidates (plist-get score :candidates))))
+               scores))
+             (scales
+              (nl-llm-quantize-target-probe-scales
+               probe-tensors (plist-get prepared :probes) ignored))
+             (scale-table (make-hash-table :test 'equal)))
+        (dolist (entry (plist-get scales :scales))
+          (puthash (car entry) (cdr entry) scale-table))
+        (setq scores
+              (mapcar
+               (lambda (score)
+                 (let ((scale (gethash (plist-get score :name) scale-table)))
+                   (if (not scale) score
+                     (let ((copy (copy-sequence score)))
+                       (plist-put
+                        copy :candidates
+                        (mapcar
+                         (lambda (candidate)
+                           (let ((item (copy-sequence candidate)))
+                             (plist-put item :error
+                                        (* (plist-get item :error) scale))
+                             item))
+                         (plist-get score :candidates)))
+                       copy))))
+               scores))
+        (setq probed-names
+              (mapcar (lambda (score) (plist-get score :tensor))
+                      (plist-get scales :scores)))
+        (setq probe-result scales)))
+    (let ((plan (nl-llm-quantize-target-plan-gguf-directory
+                 directory options scores pinned probed-names)))
+      (setq plan (plist-put plan :scoring-mode mode))
+      (setq plan (plist-put plan :probe-scales
+                            (and probe-result (plist-get probe-result :scales))))
+      (setq plan (plist-put plan :unprobed-tensors
+                            (and probe-result
+                                 (plist-get probe-result :unprobed))))
+      (setq plan (plist-put plan :ignored-probe-count
+                            (plist-get prepared :ignored-count)))
       plan)))
 
 (defun nl-llm-quantize-target-squash-kappa (kappa)

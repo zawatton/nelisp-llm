@@ -191,6 +191,23 @@ def main():
             "(unless (and (equal (plist-get tensor :name) (plist-get choice :name)) "
             "(= (plist-get tensor :type-id) (plist-get choice :type))) "
             "(error \"GGUF plan-to-file selection handoff\"))))")
+        forms.append(
+            "(let* ((auto-directory (copy-sequence test-directory)) "
+            "(_ (setq auto-directory (plist-put auto-directory :tensors "
+            "(list (car (plist-get test-directory :tensors)))))) "
+            "(tensor-name (plist-get (car (plist-get auto-directory :tensors)) :name)) "
+            "(imatrix (list :format 'legacy :entries "
+            "(list (cons tensor-name (list :counts [1] :sums "
+            "(make-vector 32 1.0)))))) "
+            "(model-plan (nl-llm-quantize-target-plan-gguf-model "
+            "auto-directory '(:target-size 8000 "
+            ":mix-context (:architecture \"llama\")) imatrix))) "
+            "(unless (and (equal (plist-get model-plan :scoring-mode) \"estimated\") "
+            "(= (length (plist-get model-plan :target-selections)) 1) "
+            "(equal (plist-get (car (plist-get model-plan :target-selections)) :name) "
+            "tensor-name) (<= (plist-get model-plan :total-bytes) 8000) "
+            "(= (plist-get model-plan :ignored-probe-count) 0)) "
+            "(error \"GGUF model-level target planning\")))")
         main = td / "sample.el"
         main.write_text("\n".join(forms) + '\n(princ "GGUF TARGET SAMPLE PASS\\n")\n')
         for label, runtime in (
