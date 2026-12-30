@@ -2887,7 +2887,14 @@
                                                               (:matrix (:type "array"
                                                                        :items (:type "array"
                                                                                 :minItems 1 :maxItems 2
-                                                                                :items (:type "integer"))))))))))
+                                                                                :items (:type "integer")))))))
+                                :nested-pattern-array (:type "object"
+                                                            :properties
+                                                            (:details (:type "object"
+                                                                      :properties
+                                                                      (:codes (:type "array"
+                                                                               :items (:type "string"
+                                                                                        :pattern "^[A-Z]{2}$")))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

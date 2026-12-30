@@ -2796,10 +2796,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
          (item-union (nl-llm-toolcall--harmony-xml-schema-union items))
          (item-properties (plist-get items :properties))
          (nested-items (plist-get items :items))
+         (item-pattern (plist-get items :pattern))
          (item-value
           (cond ((or item-const-p item-enum item-union
                      (and (equal item-type "object") item-properties)
-                     (and (equal item-type "array") nested-items))
+                     (and (equal item-type "array") nested-items)
+                     (and (equal item-type "string") item-pattern))
                  (concat name "-item"))
                 ((equal item-type "integer") "integer")
                 ((equal item-type "number") "number")
@@ -2871,6 +2873,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                      items item-value quote)))
         (setq rules (append (car nested) rules)
               types (append (cdr nested) types))))
+    (when (and (equal item-type "string") item-pattern)
+      (push (or (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                 item-pattern item-value quote)
+                (format "%s ::= string\n" item-value))
+            rules))
     (push rule rules)
     (cons (nreverse rules) types)))
 
@@ -2897,6 +2904,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                     (plist-get child-items :enum)))
                     (item-properties (and (listp child-items)
                                           (plist-get child-items :properties)))
+                    (item-pattern (and (listp child-items)
+                                       (plist-get child-items :pattern)))
                     (item-items (and (listp child-items)
                                      (plist-get child-items :items)))
                     (item-union (and (listp child-items)
@@ -2926,7 +2935,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                         (item-value (if (or item-const-p item-enum item-union
                                             (and (equal item-type "object")
                                                  item-properties)
-                                            (and (equal item-type "array") item-items))
+                                            (and (equal item-type "array") item-items)
+                                            (and (equal item-type "string") item-pattern))
                                         (concat child-value "-item")
                                       (cond ((equal item-type "integer") "integer")
                                           ((equal item-type "number") "number")
@@ -2996,6 +3006,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                              child-items item-value quote)))
                        (dolist (line (car item-rules)) (push line rules))
                        (setq types (append (cdr item-rules) types))))
+                   (when (and (equal item-type "string") item-pattern)
+                     (push (or (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                                item-pattern item-value quote)
+                               (format "%s ::= string\n" item-value))
+                           rules))
                    (push (format "%s ::= %s space %s space %s\n"
                                  child-value (funcall quote "[") items-rule
                                  (funcall quote "]")) rules)))
