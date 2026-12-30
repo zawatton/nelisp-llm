@@ -84,6 +84,17 @@ Return nil for discarded multimodal tensors, otherwise the normalized name."
           :vision-feature-layers (nreverse vision-layers)
           :spatial-offsets (nreverse spatial-offsets))))
 
+(defun nl-llm-convert-granite4-vision-filter-tensor-name (name)
+  "Apply Granite4VisionMmprojModel.filter_tensors and its b13726 parents."
+  (if (or (string-match-p "vision_model\\.head" name)
+          (string-prefix-p "lm_head" name)
+          (string-match-p "language_model\\." name))
+      nil
+    (if (string-suffix-p "e_score_correction_bias" name)
+        (replace-regexp-in-string "e_score_correction_bias"
+                                  "e_score_correction.bias" name t t)
+      name)))
+
 (provide 'nl-llm-convert-granite)
 
 ;;; nl-llm-convert-granite.el ends here

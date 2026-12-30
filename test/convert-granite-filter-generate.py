@@ -24,8 +24,10 @@ def method(path, class_name, method_name):
 
 granite = method(root / 'conversion/granite.py', 'GraniteModel', 'filter_tensors')
 granite_swa = method(root / 'conversion/granite.py', 'GraniteSWAModel', 'filter_tensors')
+granite4_vision = method(root / 'conversion/granite.py', 'Granite4VisionMmprojModel', 'filter_tensors')
 llama = method(root / 'conversion/llama.py', 'LlamaModel', 'filter_tensors')
 base = method(root / 'conversion/base.py', 'ModelBase', 'filter_tensors')
+mmproj = method(root / 'conversion/base.py', 'MmprojModel', 'filter_tensors')
 stub = ast.parse('''
 class ModelBase:
     pass
@@ -35,11 +37,17 @@ class GraniteModel(LlamaModel):
     pass
 class GraniteSWAModel(GraniteModel):
     pass
+class MmprojModel(ModelBase):
+    pass
+class Granite4VisionMmprojModel(MmprojModel):
+    pass
 ''')
 stub.body[0].body = [base]
 stub.body[1].body = [llama]
 stub.body[2].body = [granite]
 stub.body[3].body = [granite_swa]
+stub.body[4].body = [mmproj]
+stub.body[5].body = [granite4_vision]
 scope = {}
 exec(compile(ast.fix_missing_locations(stub), str(root / 'conversion/granite.py'), 'exec'), scope)
 
@@ -50,6 +58,11 @@ def execute(name):
 
 def execute_swa(name):
     result = scope['GraniteSWAModel'].filter_tensors((name, lambda: None))
+    return {'kept': result is not None,
+            'name': result[0] if result is not None else None}
+
+def execute_vision(name):
+    result = scope['Granite4VisionMmprojModel'].filter_tensors((name, lambda: None))
     return {'kept': result is not None,
             'name': result[0] if result is not None else None}
 
@@ -70,6 +83,10 @@ cases = [
     'encoder.layers.0.sinks',
     'text_model.model.layers.1.attention.sinks',
     'model.layerwise_projectors.0.sinks',
+    'vision_model.head.weight',
+    'lm_head.weight',
+    'model.language_model.embed_tokens.weight',
+    'model.vision_model.encoder.weight',
 ]
 
 for seed in range(64):
@@ -86,7 +103,8 @@ out = []
 for index, name in enumerate(cases):
     out.append({'label': f'hand-{index}' if index < 12 else f'random-{index - 12}',
                 'name': name, 'expected': execute(name),
-                'swa_expected': execute_swa(name)})
+                'swa_expected': execute_swa(name),
+                'vision_expected': execute_vision(name)})
 path = Path(sys.argv[1])
 path.write_text(json.dumps(out, separators=(',', ':')), encoding='utf-8')
 print(f'generated {len(out)} Granite filter cases from b13726 source')

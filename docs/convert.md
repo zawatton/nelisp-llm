@@ -1137,8 +1137,9 @@ reshape sizes, pass-through names, and 64 seeded layouts on both runtimes.
 
 Granite tensor filtering skips encoder and vision/projector names, then applies
 Llama's `text_model.` rewrite and ModelBase's correction-bias and
-`language_model.` rewrites in source order. The Granite and GraniteSWA b13726
-filter methods pass 80 fixed and seeded names on both runtimes.
+`language_model.` rewrites in source order. Granite4 vision also filters
+vision-head and language-model tensors through its MmprojModel parent. All
+three b13726 filters pass 84 fixed and seeded names on both runtimes.
 
 Granite4 vision normalizes layerwise and spatial projector entries, resolves
 negative layer indices against their respective layer counts, assigns stable
