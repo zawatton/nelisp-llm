@@ -30,6 +30,25 @@
     (special_vocab_add_to_gguf)
     (add_add_space_prefix :false)))
 
+(defun nl-llm-convert--gemma-shift-data (data offset)
+  "Add OFFSET elementwise to list-like tensor DATA."
+  (cond ((numberp data) (+ data offset))
+        ((vectorp data) (mapcar (lambda (value)
+                                  (nl-llm-convert--gemma-shift-data value offset))
+                                (append data nil)))
+        ((listp data) (mapcar (lambda (value)
+                                (nl-llm-convert--gemma-shift-data value offset)) data))
+        (t (signal 'error (list "TypeError: unsupported tensor data")))))
+
+(defun nl-llm-convert-gemma-modify-step (name data tensor-map)
+  "Apply one GemmaModel.modify_tensors step from b13726."
+  (let* ((data (if (string-suffix-p "norm.weight" name)
+                   (nl-llm-convert--gemma-shift-data data 1)
+                 data))
+         (new-name (nl-llm-convert-map-tensor-name tensor-map name))
+         (final-name (nl-llm-convert-map-tensor-name tensor-map new-name)))
+    (list :outputs (list (cons final-name data)))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

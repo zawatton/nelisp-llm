@@ -774,6 +774,11 @@ special tokens with their b13726 ids, clears the duplicate chat template, adds
 the special vocabulary, and disables the add-space prefix. Its source-executed
 recording test checks the full ordered call sequence on both runtimes.
 
+Gemma tensor modification adds one to tensors whose source names end in
+`norm.weight`, then applies the generic ModelBase mapping. The source runner
+checks both norm groups, ordinary tensors, and 1,280 seeded shapes; all 1,285
+cases pass on Emacs and NeLisp.
+
 The Jamba GGUF parameter writer now follows b13726's Mamba defaults, alias
 lookup order, Python false-value fallbacks, and per-layer KV-head schedule. Its
 source-AST oracle checks missing aliases, zero-period boundary behavior,
