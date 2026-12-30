@@ -71,6 +71,50 @@ def elisp_number(value):
     return repr(value)
 
 
+def extract_function(source, signature):
+    start = source.index(signature)
+    brace = source.index("{", start)
+    depth = 0
+    for index in range(brace, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start:index + 1]
+    raise RuntimeError(f"unterminated reference function {signature}")
+
+
+def remap_cases():
+    cases = [
+        ("blk.1.attn_q.weight", {}),
+        ("blk.1.attn_q.weight", {1: "1"}),
+        ("blk.1.attn_q.weight", {7: "1"}),
+        ("blk.3.attn_q.weight", {2: "3", 9: "1"}),
+        ("blk.2.attn_q.weight", {2: "", 4: "1"}),
+        ("blk.2.attn_q.weight", {2: "1", 4: "1"}),
+        ("attention.blk.1.extra.blk.2.weight", {7: "1", 8: "2"}),
+        ("token_embd.weight", {1: "0"}),
+        ("blk.01.attn_q.weight", {1: "1"}),
+    ]
+    seeds = (0, 1, 2, 3, 4, 5, 7, 11, 17, 29, 33, 64, 99, 100,
+             257, 1024, 2581, 4099, 7851, 918273, 271828, 424242,
+             657520, 8675309, 20250308)
+    for seed in seeds:
+        rng = random.Random(seed)
+        for _ in range(50):
+            mapping = {key: rng.choice(("", str(rng.randrange(0, 20))))
+                       for key in rng.sample(range(20), rng.randrange(0, 9))}
+            if rng.randrange(5) == 0:
+                name = f"tensor.blk.{rng.randrange(0, 20)}.weight"
+            elif rng.randrange(4) == 0:
+                name = f"tensor.blk.{rng.randrange(0, 20)}.a.blk.{rng.randrange(0, 20)}.weight"
+            else:
+                name = f"tensor.{rng.choice(('attn_q', 'ffn_up', 'output'))}.weight"
+            cases.append((name, mapping))
+    return cases, seeds
+
+
 def main():
     cases = [
         ("sample.0.attn_q.weight", 32, 257, 1, False),
@@ -193,16 +237,20 @@ def main():
             "(error \"GGUF plan-to-file selection handoff\"))))")
         forms.append(
             "(let* ((auto-directory (copy-sequence test-directory)) "
+            "(auto-tensor (copy-sequence (car (plist-get test-directory :tensors)))) "
+            "(_ (setq auto-tensor (plist-put auto-tensor :name \"blk.1.attn_q.weight\"))) "
             "(_ (setq auto-directory (plist-put auto-directory :tensors "
-            "(list (car (plist-get test-directory :tensors)))))) "
+            "(list auto-tensor)))) "
             "(tensor-name (plist-get (car (plist-get auto-directory :tensors)) :name)) "
+            "(imatrix-name \"blk.2.attn_q.weight\") "
             "(imatrix (list :format 'legacy :entries "
-            "(list (cons tensor-name (list :counts [1] :sums "
+            "(list (cons imatrix-name (list :counts [1] :sums "
             "(make-vector 32 1.0)))) "
-            " :probes (list (list :tensor tensor-name :type \"q4_0\" :dkl 0.1)))) "
+            " :probes (list (list :tensor imatrix-name :type \"q4_0\" :dkl 0.1)))) "
             "(model-plan (nl-llm-quantize-target-plan-gguf-model "
             "auto-directory '(:target-size 8000 "
-            ":target-scoring \"measured\" :mix-context (:architecture \"llama\")) imatrix))) "
+            ":target-scoring \"measured\" :mix-context (:architecture \"llama\")) "
+            "imatrix nil '((2 . \"1\"))))) "
             "(unless (and (equal (plist-get model-plan :scoring-mode) \"measured\") "
             "(= (length (plist-get model-plan :target-selections)) 1) "
             "(equal (plist-get (car (plist-get model-plan :target-selections)) :name) "
@@ -211,6 +259,84 @@ def main():
             "(= (length (plist-get model-plan :probe-scales)) 1) "
             "(null (plist-get model-plan :unprobed-tensors))) "
             "(error \"GGUF model-level target planning\")))")
+
+        # Compare the layer-name remap with the exact b13726 function. The
+        # C++ map is ordered by its integer key; random input order therefore
+        # also exercises duplicate replacement values and first-key wins.
+        llama_source = (Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref")) /
+                        "src/src/llama-quant.cpp").read_text()
+        remap = extract_function(llama_source, "static std::string remap_imatrix(")
+        remap = remap.replace(
+            'GGML_ABORT("\\n%s: imatrix mapping error for %s\\n", __func__, orig_name.c_str());',
+            'throw std::runtime_error("mapping error");')
+        remap_source = '''#include <iostream>
+#include <map>
+#include <regex>
+#include <stdexcept>
+#include <string>
+''' + remap + r'''
+int main() {
+  int count; std::cin >> count;
+  while (count--) {
+    std::string name; int n; std::cin >> name >> n;
+    std::map<int, std::string> mapped;
+    for (int i = 0; i < n; ++i) { int key; std::string value; std::cin >> key >> value; if (value == "_") value.clear(); mapped[key] = value; }
+    try { std::string result = remap_imatrix(name, mapped); std::cout << "OK " << result << '\n'; }
+    catch (const std::exception &) { std::cout << "ERROR\n"; }
+  }
+}
+'''
+        remap_cases_data, remap_seeds = remap_cases()
+        remap_cpp = td / "remap.cpp"
+        remap_exe = td / "remap"
+        remap_cpp.write_text(remap_source)
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2",
+                        str(remap_cpp), "-o", str(remap_exe)], check=True)
+        records = [str(len(remap_cases_data))]
+        for name, mapping in remap_cases_data:
+            fields = [name, str(len(mapping))]
+            for key, value in mapping.items():
+                fields.extend((str(key), value if value else "_"))
+            records.append(" ".join(fields))
+        expected = subprocess.run([str(remap_exe)], input="\n".join(records) + "\n",
+                                  text=True, stdout=subprocess.PIPE,
+                                  check=True).stdout.splitlines()
+        for index, ((name, mapping), line) in enumerate(zip(remap_cases_data, expected)):
+            mapping_form = "(" + " ".join(
+                f"({key} . {json.dumps(value)})" for key, value in mapping.items()) + ")"
+            if line == "ERROR":
+                expected_form = "'error"
+            else:
+                expected_form = json.dumps(line[3:])
+            forms.append(
+                f"(let ((got (condition-case nil "
+                f"(nl-llm-quantize-remap-imatrix-tensor-name {json.dumps(name)} '{mapping_form}) "
+                "(error 'error)))) "
+                f"(unless (equal got {expected_form}) "
+                f"(error \"imatrix name remap case {index}: %S\" got)))")
+        forms.append(
+            "(unless (equal (nl-llm-quantize-remap-imatrix-tensor-name "
+            "\"blk.1.attn_q.weight\" (make-hash-table :test 'eql)) "
+            "\"blk.1.attn_q.weight\") (error \"empty imatrix map identity\"))")
+        forms.append(
+            "(let ((table (make-hash-table :test 'equal))) "
+            "(puthash \"blk.2.attn_q.weight\" [1.0 2.0] table) "
+            "(let* ((filtered (nl-llm-quantize-filter-imatrix-weights "
+            "table '(:included-weights (\"blk.2\")))) "
+            "(remapped (nl-llm-quantize--target-remap-side-data "
+            "'(:tensors ((:name \"blk.1.attn_q.weight\"))) filtered '((2 . \"1\"))))) "
+            "(unless (equal (gethash \"blk.1.attn_q.weight\" remapped) [1.0 2.0]) "
+            "(error \"imatrix weight name remapping\"))))")
+        forms.append(
+            "(unless (equal "
+            "(nl-llm-quantize-target-probe-scales "
+            "(list (list :name \"blk.1.attn_q.weight\" :probe-name \"blk.7.attn_q.weight\" "
+            ":probe-type 'q4_0 :candidates (list (list :type 'q4_0 :error 0.5)))) "
+            "(list (list :tensor \"blk.7.attn_q.weight\" :type 'q4_0 :dkl 0.25)) nil) "
+            "'(:scales ((\"blk.1.attn_q.weight\" . 0.5)) :unprobed nil "
+            ":scores ((:tensor \"blk.1.attn_q.weight\" :type \"q4_0\" "
+            ":dkl 0.25 :error 0.5 :scale 0.5)))) "
+            "(error \"target probe name remapping\"))")
         main = td / "sample.el"
         main.write_text("\n".join(forms) + '\n(princ "GGUF TARGET SAMPLE PASS\\n")\n')
         for label, runtime in (
@@ -218,7 +344,8 @@ def main():
             ("NeLisp", [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")), "-Q", "--batch", "-L", str(ROOT / "lisp"), "-L", str(ROOT / "tools")]),
         ):
             subprocess.run(runtime + ["-l", str(ROOT / "tools/quantize.el"), "-l", str(main)], check=True)
-            print(f"{label} sampled GGUF tensor pass: {len(cases)} tensor shapes")
+            print(f"{label} sampled GGUF tensor pass: {len(cases)} tensor shapes; "
+                  f"imatrix remap pass: {len(remap_cases_data)} cases, seeds={remap_seeds}")
 
 
 if __name__ == "__main__":

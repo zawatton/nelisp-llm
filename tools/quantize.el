@@ -179,11 +179,48 @@ case-sensitively against `ggml_type_name'."
             :reason (and (equal scoring "estimated")
                          (> (length typed) 0) 'explicit-estimated))))))
 
+(defun nl-llm-quantize-remap-imatrix-tensor-name (name mapped)
+  "Map target tensor NAME back to the original imatrix name using MAPPED.
+MAPPED is the layer map produced while pruning/remapping tensors: an alist or
+hash table from original nonnegative layer numbers to replacement decimal
+strings (or the empty string for a removed layer).  This reverses the first
+`blk.N.' occurrence as b13726 `remap_imatrix' does.  A nonempty map with no
+entry for a block layer signals an error; names without a block layer pass
+through unchanged."
+  (unless (stringp name) (error "Imatrix tensor name must be a string"))
+  (unless (or (null mapped) (hash-table-p mapped) (listp mapped))
+    (error "Invalid imatrix layer map"))
+  (if (or (null mapped)
+          (and (hash-table-p mapped) (= (hash-table-count mapped) 0)))
+      name
+    (let ((entries nil) (seen (make-hash-table :test 'eql)))
+      (if (hash-table-p mapped)
+          (maphash (lambda (key value) (push (cons key value) entries)) mapped)
+        (setq entries (copy-sequence mapped)))
+      (dolist (entry entries)
+        (unless (and (consp entry) (integerp (car entry)) (>= (car entry) 0)
+                     (stringp (cdr entry)))
+          (error "Invalid imatrix layer map entry %S" entry))
+        (when (gethash (car entry) seen)
+          (error "Duplicate imatrix layer map key %d" (car entry)))
+        (puthash (car entry) t seen))
+      (setq entries (sort entries (lambda (left right) (< (car left) (car right)))))
+      (if (not (string-match "blk\\.\\([0-9]+\\)\\." name)) name
+        (let* ((block (match-string 1 name))
+               (entry (cl-find block entries :key #'cdr :test #'string=)))
+          (unless entry
+            (error "Imatrix mapping error for %s" name))
+          (concat (substring name 0 (match-beginning 1))
+                  (number-to-string (car entry))
+                  (substring name (match-end 1))))))))
+
 (defun nl-llm-quantize-target-probe-scales (tensors probes ignored-types)
   "Scale pre-scored TENSORS from b13726 DKL PROBES.
 Each tensor has :name, :probe-type, and :candidates; each candidate has
-:type and :error.  PROBES have :tensor, :type, and :dkl.  IGNORED-TYPES is
-the set of candidate types excluded by the target planner.  Return :scales,
+:type and :error.  An optional :probe-name gives the imatrix-side name to
+match when layer remapping is active.  PROBES have :tensor, :type, and :dkl.
+IGNORED-TYPES is the set of candidate types excluded by the target planner.
+Return :scales,
 :unprobed tensor names, and measured :scores.  Tensor names must already be
 remapped as by b13726 `remap_imatrix'."
   (unless
@@ -216,9 +253,10 @@ remapped as by b13726 `remap_imatrix'."
         (puthash key (plist-get probe :dkl) rows)))
     (dolist (tensor tensors)
       (let* ((name (plist-get tensor :name))
+             (probe-name (or (plist-get tensor :probe-name) name))
              (type (downcase (plist-get (nl-llm-ggml-type
                                          (plist-get tensor :probe-type)) :name)))
-             (key (cons name type))
+             (key (cons probe-name type))
              (dkl (gethash key rows 'nl-llm-quantize--no-probe)))
         (if (eq dkl 'nl-llm-quantize--no-probe)
             (push name unprobed)
@@ -1738,14 +1776,30 @@ selections suitable for `nl-llm-quantize-convert-gguf-file'."
         (when values (puthash name values table))))
     table))
 
+(defun nl-llm-quantize--target-remap-side-data (directory table mapped)
+  "Rekey imatrix TABLE from original names to DIRECTORY tensor names.
+MAPPED is the inverse layer map accepted by
+`nl-llm-quantize-remap-imatrix-tensor-name'."
+  (if (null mapped) table
+    (let ((result (make-hash-table :test 'equal)))
+      (dolist (tensor (plist-get directory :tensors))
+        (let* ((name (plist-get tensor :name))
+               (original
+                (nl-llm-quantize-remap-imatrix-tensor-name name mapped))
+               (value (nl-llm-quantize--target-tensor-side-data table original)))
+          (when value (puthash name value result))))
+      result)))
+
 (defun nl-llm-quantize-target-plan-gguf-model
-    (directory options &optional imatrix pinned)
+    (directory options &optional imatrix pinned mapped)
   "Build a b13726 target plan for GGUF DIRECTORY using OPTIONS.
 IMATRIX is a path, a parsed imatrix result, or a tensor-name weight map.
-PINNED is an optional list of :name/:type plists.  The reference candidate
-pool is used; normalized imatrix values and activations feed the scorer, and
-usable DKL rows scale measured candidate errors.  Return the plan and scoring
-diagnostics.  This is the model-level Lisp entry point behind target sizing."
+PINNED is an optional list of :name/:type plists.  MAPPED is an optional
+original-layer to replacement-layer map.  The reference candidate pool is
+used; normalized imatrix values and activations feed the scorer, and usable
+DKL rows scale measured candidate errors after inverse layer remapping.
+Return the plan and scoring diagnostics.  This is the model-level Lisp entry
+point behind target sizing."
   (nl-llm-quantize-validate-target-options options)
   (unless imatrix
     (error "--target-bpw/--target-size require an imatrix but none was provided"))
@@ -1759,11 +1813,17 @@ diagnostics.  This is the model-level Lisp entry point behind target sizing."
           (and matrix-record
                (nl-llm-quantize--target-imatrix-activation-table matrix)))
          (values (and raw-values
-                      (nl-llm-quantize-filter-imatrix-weights
-                       raw-values options)))
+                      (nl-llm-quantize--target-remap-side-data
+                       directory
+                       (nl-llm-quantize-filter-imatrix-weights
+                        raw-values options)
+                       mapped)))
          (activations (and raw-activations
-                           (nl-llm-quantize-filter-imatrix-weights
-                            raw-activations options)))
+                           (nl-llm-quantize--target-remap-side-data
+                            directory
+                            (nl-llm-quantize-filter-imatrix-weights
+                             raw-activations options)
+                            mapped)))
          (ignored (plist-get options :target-exclude))
          (prepared (nl-llm-quantize-prepare-probes
                     (if matrix-record matrix nil) options))
@@ -1787,6 +1847,9 @@ diagnostics.  This is the model-level Lisp entry point behind target sizing."
                          (nl-llm-quantize-compatible-type-for
                           'q2_k (car (plist-get tensor :dimensions)))))
                    (list :name (plist-get score :name)
+                         :probe-name
+                         (nl-llm-quantize-remap-imatrix-tensor-name
+                          (plist-get score :name) mapped)
                          :probe-type probe-type
                          :candidates (plist-get score :candidates))))
                scores))
