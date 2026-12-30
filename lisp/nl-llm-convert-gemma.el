@@ -833,6 +833,37 @@ This covers the DSpark method body after inherited DFlash metadata calls."
           (error "ValueError: Gemma4 DSpark swa_window_size must be positive"))))
     (nreverse calls)))
 
+(defun nl-llm-convert-gemma4-dspark-extra-tensor (hparams rope-parameters)
+  "Return Gemma4DSparkModel.generate_extra_tensors output from b13726."
+  (let* ((missing (make-symbol "missing"))
+         (rope-type (gethash "rope_type" rope-parameters missing)))
+    (when (eq rope-type missing)
+      (error "KeyError: 'rope_type'"))
+    (when (equal rope-type "proportional")
+    (let* ((head-value (nl-llm-convert--gemma-required hparams "global_head_dim"))
+           (head-dim (cond ((eq head-value t) 1)
+                           ((eq head-value :false) 0)
+                           ((integerp head-value) head-value)
+                           ((numberp head-value) (truncate head-value))
+                           ((stringp head-value) (string-to-number head-value))
+                           (t (error "TypeError: int() argument must be a string, a bytes-like object or a real number, not '%s'"
+                                     (if (eq head-value :null) "NoneType" "object")))))
+           (missing (make-symbol "missing"))
+           (fraction-value (gethash "partial_rotary_factor" rope-parameters missing)))
+      (when (eq fraction-value missing) (setq fraction-value 0.25))
+      (when (eq fraction-value t) (setq fraction-value 1))
+      (when (eq fraction-value :false) (setq fraction-value 0))
+      (unless (numberp fraction-value)
+        (error "ValueError: Gemma4 DSpark partial_rotary_factor must be numeric"))
+      (let* ((fraction (float fraction-value))
+             (rotated (truncate (/ (* head-dim fraction) 2))))
+        (unless (and (> fraction 0.0) (<= fraction 1.0)
+                     (= (* head-dim fraction) (* 2 rotated)))
+          (error "ValueError: Gemma4 DSpark rotary dimension count must be positive and even"))
+        (list :name "rope_freqs"
+              :data (append (make-list rotated 1.0)
+                            (make-list (- (truncate (/ head-dim 2)) rotated) 1e30))))))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

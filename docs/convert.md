@@ -1042,6 +1042,11 @@ confidence-head presence. It validates target-layer IDs, unsupported final
 logit softcapping, and positive SWA windows after the source's metadata calls.
 1,035 source-executed configurations pass on Emacs and NeLisp.
 
+Gemma4 DSpark extra-tensor generation now emits proportional RoPE factors with
+the unrotated dimensions represented by `1e30`. It checks the source numeric,
+range, and even-rotary-dimension rules across 1,037 source-executed shapes and
+factor values on Emacs and NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.
