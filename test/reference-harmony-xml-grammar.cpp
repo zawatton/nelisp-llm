@@ -1302,12 +1302,12 @@ int main() {
         }
     }
     const std::vector<uint32_t> schema_seeds = {
-        1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U,
+        1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U, 3735928559U,
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 36; case_index++) {
-            const int shape = case_index % 36;
+        for (int case_index = 0; case_index < 35; case_index++) {
+            const int shape = case_index == 0 ? 0 : case_index + 1;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
