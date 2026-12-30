@@ -576,9 +576,8 @@ caller."
           (dotimes (i n)
             (setq under-cost
                   (+ under-cost
-                     (nl-llm-quantize--round-f32
-                      (* (plist-get (tensor i) :boost)
-                         (plist-get (candidate i (aref choices i)) :error)))))
+                     (* (plist-get (tensor i) :boost)
+                        (plist-get (candidate i (aref choices i)) :error))))
           (setq choices (vconcat over-choices))
           (setq cb (current-bytes))
           (while (> cb budget)
@@ -605,9 +604,8 @@ caller."
           (let ((cost 0.0))
             (dotimes (i n)
               (setq cost
-                    (+ cost (nl-llm-quantize--round-f32
-                             (* (plist-get (tensor i) :boost)
-                                (plist-get (candidate i (aref choices i)) :error))))))
+                    (+ cost (* (plist-get (tensor i) :boost)
+                               (plist-get (candidate i (aref choices i)) :error)))))
             (when (or (> (current-bytes) budget)
                       (>= cost (* under-cost 0.92)))
               (setq choices under)))))))))
@@ -616,9 +614,8 @@ caller."
         (let* ((candidate (nth (aref choices i)
                                (plist-get (nth i tensors) :candidates))))
           (setq bytes (+ bytes (plist-get candidate :bytes))
-                cost (+ cost (nl-llm-quantize--round-f32
-                              (* (plist-get (nth i tensors) :boost)
-                                 (plist-get candidate :error)))))))
+                cost (+ cost (* (plist-get (nth i tensors) :boost)
+                                (plist-get candidate :error))))))
       (list :choices indices :bytes bytes :cost cost))))
 
 (defun nl-llm-quantize-target-dense-ffn-down-outliers (tensors global-bpw)
@@ -949,8 +946,7 @@ model traversal remain caller responsibilities."
                           :candidates
                           (mapcar (lambda (candidate)
                                     (list :bytes (plist-get candidate :bytes)
-                                          :error (nl-llm-quantize--round-f32
-                                                  (plist-get candidate :error))))
+                                          :error (plist-get candidate :error)))
                                   (cdr entry))))
                   pruned))
          (selected (nl-llm-quantize-target-auction
@@ -974,7 +970,7 @@ model traversal remain caller responsibilities."
                                                    &optional probed-names)
   "Apply b13726 target-priority boosts to pre-scored TENSORS.
 TENSORS have :name, :n-elements, optional :boost, and candidates with
-binary32 :bpw and :error. BUDGET is the variable-tensor byte budget.
+binary32 :bpw and binary64 :error. BUDGET is the variable-tensor byte budget.
 TIED-EMBEDDINGS enables the special token embedding boost. PROBED-NAMES is a
 list of tensors whose measured probe scores must bypass automatic boosts.
 Return :global-bpw and copied :tensors, preserving the caller's entries."
@@ -1018,10 +1014,8 @@ Return :global-bpw and copied :tensors, preserving the caller's entries."
                                       (bpw (nl-llm-quantize--round-f32
                                             (plist-get candidate :bpw))))
                                   (plist-put item :error
-                                             (nl-llm-quantize--round-f32
-                                              (* (nl-llm-quantize--round-f32
-                                                  (plist-get candidate :error))
-                                                 (+ 1.0 (expt 2.0 (- 3.0 bpw))))))
+                                             (* (plist-get candidate :error)
+                                                (+ 1.0 (expt 2.0 (- 3.0 bpw)))) )
                                   item))
                               candidates))
               (setq boost 6.0)))

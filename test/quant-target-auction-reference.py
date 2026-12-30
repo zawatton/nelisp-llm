@@ -16,7 +16,7 @@ SOURCE = r'''#include <algorithm>
 #include <iostream>
 #include <queue>
 #include <vector>
-struct Candidate { uint64_t bytes; float error; };
+struct Candidate { uint64_t bytes; double error; };
 struct Tensor { float boost; std::vector<Candidate> candidates; int choice = 0; };
 struct Upgrade {
     int index; int next; double score;
@@ -132,7 +132,7 @@ for seed in (11, 29, 7851, 657520, 987654321):
             boost = f32(rng.choice((0.5, 1.0, 1.25, 2.5, 6.0, rng.uniform(0.25, 8.0))))
             count = rng.randrange(1, 7)
             size = rng.randrange(1, 1000)
-            errors = sorted((f32(rng.uniform(0.001, 20.0)) for _ in range(count)), reverse=True)
+            errors = sorted((rng.uniform(0.001, 20.0) for _ in range(count)), reverse=True)
             row = [(size, errors[0])]
             for error in errors[1:]:
                 size += rng.randrange(1, 500)
@@ -164,8 +164,8 @@ with tempfile.TemporaryDirectory(prefix="nl-target-auction-") as temp:
         bytes_expected, cost_expected = fields[1+n], repr(float(fields[2+n]))
         tensor_form = "(list " + " ".join(
             "(list :boost (nl-llm-quantize--round-f32 " + repr(boost) + ") :candidates (list " +
-            " ".join("(list :bytes " + str(size) + " :error (nl-llm-quantize--round-f32 " +
-                     repr(error) + "))" for size, error in row) + "))"
+            " ".join("(list :bytes " + str(size) + " :error " +
+                     repr(error) + ")" for size, error in row) + "))"
             for boost, row in tensors) + ")"
         expected_form = (f"(list :choices (list {' '.join(map(str, choices))}) :bytes {bytes_expected} "
                          f":cost {cost_expected})")

@@ -14,7 +14,7 @@ SOURCE = r'''#include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <vector>
-struct Candidate { uint64_t bytes; float error; };
+struct Candidate { uint64_t bytes; double error; };
 struct Tensor { float boost; std::vector<Candidate> candidates; };
 int main() {
     int cases; std::cin >> cases;
@@ -64,8 +64,8 @@ for seed in (11, 29, 7851, 657520, 987654321):
         for _ in range(rng.randrange(0, 10)):
             boost = f32(rng.choice((0.5, 1.0, 1.25, 2.5, 6.0, rng.uniform(0.25, 8.0))))
             count = rng.randrange(1, 9)
-            row = [(rng.randrange(0, 50000), f32(rng.choice((0.0, 0.01, 0.1, 1.0, 10.0,
-                                                              rng.uniform(0.0, 30.0)))))
+            row = [(rng.randrange(0, 50000), rng.choice((0.0, 0.01, 0.1, 1.0, 10.0,
+                                                         rng.uniform(0.0, 30.0))))
                    for _ in range(count)]
             tensors.append((boost, row))
         cases.append((mu, tensors))
@@ -92,8 +92,8 @@ with tempfile.TemporaryDirectory(prefix="nl-target-relax-") as temp:
         expected_bytes, expected_cost = fields[1+n], repr(float(fields[2+n]))
         tensor_form = "(list " + " ".join(
             "(list :boost (nl-llm-quantize--round-f32 " + repr(boost) + ") :candidates (list " +
-            " ".join("(list :bytes " + str(size) + " :error (nl-llm-quantize--round-f32 " +
-                     repr(error) + "))" for size, error in row) + "))"
+            " ".join("(list :bytes " + str(size) + " :error " +
+                     repr(error) + ")" for size, error in row) + "))"
             for boost, row in tensors) + ")"
         expected_form = (f"(list :choices (list {' '.join(map(str, choices))}) "
                          f":bytes {expected_bytes} :cost {expected_cost})")

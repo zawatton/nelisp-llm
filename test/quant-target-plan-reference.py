@@ -16,7 +16,7 @@ SOURCE = r'''#include <algorithm>
 #include <limits>
 #include <queue>
 #include <vector>
-struct Candidate { uint64_t bytes; float error; int type; };
+struct Candidate { uint64_t bytes; double error; int type; };
 struct Tensor { float boost; std::vector<Candidate> candidates; };
 struct Upgrade { int index,next; double score; bool operator<(const Upgrade&o)const{return score<o.score;} };
 static void simplify(std::vector<Candidate>&c){std::sort(c.begin(),c.end(),[](auto&a,auto&b){return a.bytes<b.bytes||(a.bytes==b.bytes&&(a.error<b.error||(a.error==b.error&&a.type<b.type)));});c.erase(std::unique(c.begin(),c.end(),[](auto&a,auto&b){return a.bytes==b.bytes;}),c.end());std::vector<Candidate>p;double m=INFINITY;for(auto&x:c)if(x.error<m){m=x.error;p.push_back(x);}c=std::move(p);if(c.size()<3)return;std::vector<Candidate>h;auto cross=[](auto&a,auto&b,auto&z){return ((double)b.bytes-a.bytes)*(z.error-a.error)-((double)z.bytes-a.bytes)*(b.error-a.error);};for(auto&x:c){while(h.size()>=2&&cross(h[h.size()-2],h.back(),x)<=1e-12)h.pop_back();h.push_back(x);}c=std::move(h);}
@@ -39,8 +39,8 @@ for seed in (11, 29, 7851, 657520, 987654321):
             size = rng.randrange(32, 600)
             row = []
             for candidate in range(count):
-                error = f32(rng.choice((0.0, 1.0, 2.0, 5.0,
-                                        rng.uniform(0.01, 25.0))))
+                error = rng.choice((0.0, 1.0, 2.0, 5.0,
+                                    rng.uniform(0.01, 25.0)))
                 row.append((index * 20 + candidate, size, error))
                 size += rng.randrange(1, 250)
             min_variable += row[0][1]
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-target-plan-") as temp:
         tensor_form = "(list " + " ".join(
             f"(list :boost (nl-llm-quantize--round-f32 {boost!r}) :candidates (list " +
             " ".join(f"(list :type {kind} :bytes {size} :error "
-                     f"(nl-llm-quantize--round-f32 {error!r}))"
+                     f"{error!r})"
                      for kind, size, error in row) + "))"
             for boost, row in tensors) + ")"
         options = f"(list :target-size {request})"

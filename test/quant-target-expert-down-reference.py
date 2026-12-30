@@ -17,7 +17,7 @@ SOURCE = r'''#include <algorithm>
 #include <regex>
 #include <string>
 #include <vector>
-struct Candidate { uint64_t bytes; float bpw; float error; int type; };
+struct Candidate { uint64_t bytes; float bpw; double error; int type; };
 struct Tensor { std::string name; uint64_t ne; float boost; int choice; std::vector<Candidate> candidates; };
 struct Upgrade { int index,next; double score; bool operator<(const Upgrade &o)const{return score<o.score;} };
 static std::vector<int> auction(std::vector<Tensor> &ts, uint64_t budget) {

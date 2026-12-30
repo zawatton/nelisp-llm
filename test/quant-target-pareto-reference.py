@@ -15,7 +15,7 @@ SOURCE = r'''#include <algorithm>
 #include <iostream>
 #include <limits>
 #include <vector>
-struct Candidate { uint64_t bytes; float error; int type; };
+struct Candidate { uint64_t bytes; double error; int type; };
 static void simplify(std::vector<Candidate> & candidates) {
   std::sort(candidates.begin(),candidates.end(),[](const auto&a,const auto&b){return a.bytes<b.bytes||(a.bytes==b.bytes&&(a.error<b.error||(a.error==b.error&&a.type<b.type)));});
   candidates.erase(std::unique(candidates.begin(),candidates.end(),[](const auto&a,const auto&b){return a.bytes==b.bytes;}),candidates.end());
@@ -26,7 +26,7 @@ static void simplify(std::vector<Candidate> & candidates) {
   auto cross=[](const auto&a,const auto&b,const auto&c){return ((double)b.bytes-(double)a.bytes)*(c.error-a.error)-((double)c.bytes-(double)a.bytes)*(b.error-a.error);};
   for(const auto&c:candidates){while(convex.size()>=2&&cross(convex[convex.size()-2],convex.back(),c)<=1e-12)convex.pop_back();convex.push_back(c);}candidates=std::move(convex);
 }
-int main(){int n;std::cin>>n;while(n--){int count;std::cin>>count;std::vector<Candidate>c(count);for(auto&x:c)std::cin>>x.bytes>>x.error>>x.type;simplify(c);std::cout<<c.size();for(auto&x:c)std::cout<<" "<<x.bytes<<" "<<std::setprecision(9)<<x.error<<" "<<x.type;std::cout<<"\n";}}
+int main(){int n;std::cin>>n;while(n--){int count;std::cin>>count;std::vector<Candidate>c(count);for(auto&x:c)std::cin>>x.bytes>>x.error>>x.type;simplify(c);std::cout<<c.size();for(auto&x:c)std::cout<<" "<<x.bytes<<" "<<std::setprecision(17)<<x.error<<" "<<x.type;std::cout<<"\n";}}
 '''
 
 def f32(value):
@@ -44,8 +44,8 @@ for seed in (11, 29, 7851, 657520, 987654321):
     for _ in range(100):
         row = []
         for _ in range(rng.randrange(0, 31)):
-            row.append((rng.randrange(0, 10000), f32(rng.choice((0.0, 1.0, 2.0, 4.0,
-                                                                 rng.uniform(0.0, 100.0))),),
+            row.append((rng.randrange(0, 10000), rng.choice((0.0, 1.0, 2.0, 4.0,
+                                                             rng.uniform(0.0, 100.0))),
                         rng.randrange(0, 40)))
         cases.append(row)
 
@@ -64,12 +64,12 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-target-pareto-") as temp:
         fields = answer.split(); count = int(fields[0]); result = []
         for i in range(count):
             bytes_value, error_value, type_value = fields[1+i*3:4+i*3]
-            result.append((int(bytes_value), f32(float(error_value)), int(type_value)))
+            result.append((int(bytes_value), float(error_value), int(type_value)))
         input_form = "(list " + " ".join(
-            f"(list :bytes {bytes_value} :error (nl-llm-quantize--round-f32 {error!r}) :type {kind})"
+            f"(list :bytes {bytes_value} :error {error!r} :type {kind})"
             for bytes_value, error, kind in row) + ")"
         expected_form = "(list " + " ".join(
-            f"(list :bytes {bytes_value} :error (nl-llm-quantize--round-f32 {error!r}) :type {kind})"
+            f"(list :bytes {bytes_value} :error {error!r} :type {kind})"
             for bytes_value, error, kind in result) + ")"
         forms.append(f"(let ((actual (nl-llm-quantize-simplify-pareto-candidates {input_form}))) "
                      f"(unless (equal actual {expected_form}) "

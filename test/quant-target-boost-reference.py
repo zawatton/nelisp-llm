@@ -16,9 +16,9 @@ SOURCE = r'''#include <algorithm>
 #include <iostream>
 #include <string>
 #include <vector>
-struct Candidate { float bpw,error; };
+struct Candidate { float bpw; double error; };
 struct Tensor {std::string name;uint64_t elements;float boost;bool probed;std::vector<Candidate> candidates;};
-int main(){int n;std::cin>>n;while(n--){uint64_t budget;bool tied;int count;std::cin>>budget>>tied>>count;std::vector<Tensor>ts(count);uint64_t total=0;for(auto&t:ts){int has;int c;std::cin>>t.name>>t.elements>>has>>t.boost>>t.probed>>c;total+=t.elements;t.candidates.resize(c);for(auto&x:t.candidates)std::cin>>x.bpw>>x.error;}double global=total?8.0*(double)budget/(double)total:0.0;for(auto&t:ts){if(t.probed)continue;if(t.name.find("ffn_down.weight")!=std::string::npos){if(global<2.2){for(auto&c:t.candidates)c.error=(float)(c.error*(1.0+std::pow(2.0,3.0-(double)c.bpw)));}else t.boost=6.0f;}else if(t.name=="output.weight")t.boost=3.0f;else if(t.name.find("attn_v")!=std::string::npos)t.boost=1.25f;else if(tied&&t.name=="token_embd.weight"&&global>=2.2){double share=(double)t.elements/(double)total;t.boost=(float)(share<=.10?2.5:std::max(1.25,2.5*(1.0-3.0*(share-.10))));}}std::cout<<std::setprecision(17)<<global<<" "<<ts.size();for(auto&t:ts){std::cout<<" "<<std::setprecision(9)<<t.boost<<" "<<t.candidates.size();for(auto&c:t.candidates)std::cout<<" "<<std::setprecision(9)<<c.error;}std::cout<<"\n";}}
+int main(){int n;std::cin>>n;while(n--){uint64_t budget;bool tied;int count;std::cin>>budget>>tied>>count;std::vector<Tensor>ts(count);uint64_t total=0;for(auto&t:ts){int has;int c;std::cin>>t.name>>t.elements>>has>>t.boost>>t.probed>>c;total+=t.elements;t.candidates.resize(c);for(auto&x:t.candidates)std::cin>>x.bpw>>x.error;}double global=total?8.0*(double)budget/(double)total:0.0;for(auto&t:ts){if(t.probed)continue;if(t.name.find("ffn_down.weight")!=std::string::npos){if(global<2.2){for(auto&c:t.candidates)c.error*=1.0+std::pow(2.0,3.0-(double)c.bpw);}else t.boost=6.0f;}else if(t.name=="output.weight")t.boost=3.0f;else if(t.name.find("attn_v")!=std::string::npos)t.boost=1.25f;else if(tied&&t.name=="token_embd.weight"&&global>=2.2){double share=(double)t.elements/(double)total;t.boost=(float)(share<=.10?2.5:std::max(1.25,2.5*(1.0-3.0*(share-.10))));}}std::cout<<std::setprecision(17)<<global<<" "<<ts.size();for(auto&t:ts){std::cout<<" "<<std::setprecision(9)<<t.boost<<" "<<t.candidates.size();for(auto&c:t.candidates)std::cout<<" "<<std::setprecision(17)<<c.error;}std::cout<<"\n";}}
 '''
 
 def f32(value):
@@ -50,7 +50,7 @@ for seed in (11, 29, 7851, 657520, 987654321):
             count = rng.randrange(1, 8)
             candidates = [(f32(rng.choice((1.5, 2.0, 2.5, 3.0, 4.5,
                                            rng.uniform(0.5, 8.0)))),
-                           f32(rng.choice((0.0, 1.0, 5.0, rng.uniform(0.01, 20.0)))))
+                           rng.choice((0.0, 1.0, 5.0, rng.uniform(0.01, 20.0))))
                           for _ in range(count)]
             rows.append((name, rng.randrange(1, 5000), f32(rng.choice((1.0, 1.25, 2.5))),
                          bool(rng.randrange(7) == 0), candidates))
@@ -82,11 +82,11 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-target-boost-") as temp:
         probed_names = []
         for name, elements, boost, probed, candidates in rows:
             new_boost = f32(float(fields[pos])); candidate_count = int(fields[pos+1]); pos += 2
-            errors = [f32(float(value)) for value in fields[pos:pos+candidate_count]]; pos += candidate_count
+            errors = [float(value) for value in fields[pos:pos+candidate_count]]; pos += candidate_count
             expected_rows.append(f"(list {new_boost!r} (list {' '.join(map(repr, errors))}))")
             input_candidates = " ".join(
                 f"(list :bpw (nl-llm-quantize--round-f32 {bpw!r}) "
-                f":error (nl-llm-quantize--round-f32 {error!r}))"
+                f":error {error!r})"
                 for bpw, error in candidates)
             input_rows.append(f"(list :name {json.dumps(name)} :n-elements {elements} "
                               f":boost (nl-llm-quantize--round-f32 {boost!r}) "
