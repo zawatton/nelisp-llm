@@ -540,3 +540,9 @@ merged tensors through the base transformation callback. Its direct method
 oracle compares 5 named scenarios and 128 seeded block, shape, and arrival-order
 cases on both runtimes. The Afmoe class stays open until its inherited parameter
 mapping and full-model output parity are covered.
+
+The compressed-tensors NVFP4 preparation rename pass now matches the b13726
+ordered-map collision rules for packed weights, global weight scales, and global
+input scales. Its source-executed oracle covers 9 named states and 512 seeded
+maps on both runtimes. This slice records reciprocal scale-loader handling as a
+plan; numeric NVFP4 repacking remains open.

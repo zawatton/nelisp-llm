@@ -1725,6 +1725,38 @@ FORCED-TYPES is an alist mapping each new tensor name to its forced type."
                           "F8_E4M3")))
             new-names))
 
+(defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
+  "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
+
+The result is the final ordered map as (NAME SOURCE INVERT-SCALE) entries.
+Existing destinations win; source scale values need reciprocal loaders."
+  (let ((entries (mapcar (lambda (name) (list name name :false)) tensor-names))
+        (initial-names (copy-sequence tensor-names)))
+    (dolist (name initial-names)
+      (let ((source (assoc-string name entries)))
+        (when source
+          (let* ((destination
+                  (cond ((string-suffix-p ".weight_packed" name)
+                         (substring name 0 (- (length name) (length "_packed"))))
+                        ((string-suffix-p ".weight_global_scale" name)
+                         (replace-regexp-in-string
+                          (regexp-quote ".weight_global_scale") ".weight_scale_2"
+                          name t t))
+                        ((string-suffix-p ".input_global_scale" name)
+                         (replace-regexp-in-string
+                          (regexp-quote ".input_global_scale") ".input_scale"
+                          name t t))))
+                 (inverse (and destination
+                               (or (string-suffix-p ".weight_global_scale" name)
+                                   (string-suffix-p ".input_global_scale" name)))))
+            (when (and destination (not (assoc-string destination entries)))
+              (setq entries (delq source entries))
+              (setq entries
+                    (append entries
+                            (list (list destination (nth 1 source)
+                                        (if inverse t :false))))))))))
+    entries))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name
