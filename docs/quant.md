@@ -367,6 +367,11 @@ that adapter.
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
   with tensor sums, activations, counts, stats, datasets, chunk metadata, and
   probe arrays/scalars. Full quantizer integration remains open.
+- DKL probe preparation now follows b13726 `prepare_imatrix`: substring
+  include/exclude filtering, exact `ggml_type_name` mapping, target-required
+  activation, and auto/estimated/measured behavior are exposed by
+  `nl-llm-quantize-prepare-probes`. A C++ adapter using the pinned
+  `ggml_type_name` compares 400 varied cases on Emacs and NeLisp.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
@@ -780,7 +785,8 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | File-level GGUF type selection and weighted conversion from modern imatrix files | Q4_0 tensor choices, weighted bytes, and file type match b13726 on Emacs and NeLisp |
 | Quantization imatrix provenance metadata | file basename, selected dataset basename, entry count, and chunk count round-trip through b13726 `gguf_init_from_file` on both runtimes |
 | Legacy and modern imatrix file dispatch and normalized tensor weights | normalized values match the b13726-derived fixtures on Emacs and NeLisp |
-| Full quantize CLI planning and probe-metadata updates | not implemented yet; file-level API covers tensor selection and encoding |
+| DKL probe include/exclude filtering and target-scoring dispatch | exact b13726 source behavior for 400 generated cases on Emacs and NeLisp |
+| Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -830,8 +836,9 @@ model-planning flow, probe metadata updates, and output/report behavior.
   update metadata, copy unchanged payloads, and replace selected tensor types
   and payloads. A file-level path now combines selection, row conversion, and
   optional imatrix weights; wiring this API into the CLI remains open.
-- DKL probe rows still need to be filtered and passed through target scoring;
-  they are not yet integrated with end-to-end model quantization.
+- DKL probe rows now have a pure-Lisp filter and target-scoring preparation
+  helper. They are not yet wired into target-size/bpw model planning or
+  end-to-end model quantization.
 
 ## Hand-picked type option cases
 

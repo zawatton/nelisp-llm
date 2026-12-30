@@ -111,6 +111,67 @@ OPTIONS is a plist with optional :target-bpw, :target-size, and
       (error "--target-scoring needs --target-bpw or --target-size"))
     t))
 
+(defun nl-llm-quantize-prepare-probes (matrix options)
+  "Prepare DKL probes from loaded imatrix MATRIX for target OPTIONS.
+MATRIX is the plist returned by `nl-llm-quantize-read-imatrix-file'.
+OPTIONS may contain :included-weights, :excluded-weights, :target-bpw,
+:target-size, and :target-scoring. Return a plist with :scoring, :probes,
+:ignored-count, and :reason. Probe tensor inclusion uses the substring
+matching performed by b13726 `prepare_imatrix'; probe type names are matched
+case-sensitively against `ggml_type_name'."
+  (nl-llm-quantize-validate-target-options options)
+  (when (and (plist-get options :included-weights)
+             (plist-get options :excluded-weights))
+    (error "Cannot combine --include-weights and --exclude-weights"))
+  (let* ((included (plist-get options :included-weights))
+         (excluded (plist-get options :excluded-weights))
+         (target (or (and (plist-member options :target-bpw)
+                          (/= (plist-get options :target-bpw) -1.0))
+                     (and (plist-member options :target-size)
+                          (/= (plist-get options :target-size) -1))))
+         (scoring (nl-llm-quantize-parse-target-scoring
+                   (or (plist-get options :target-scoring) "auto")))
+         (matrix-has-values (and (plist-get matrix :entries)
+                                 (> (length (plist-get matrix :entries)) 0)))
+         (probes (and matrix-has-values (plist-get matrix :probes)))
+         (probes (cl-remove-if
+                  (lambda (probe)
+                    (let ((tensor (plist-get probe :tensor)))
+                      (or (and excluded
+                               (cl-some (lambda (name) (string-match-p
+                                                        (regexp-quote name) tensor))
+                                        excluded))
+                          (and included
+                               (not (cl-some (lambda (name) (string-match-p
+                                                            (regexp-quote name) tensor))
+                                            included))))))
+                  probes))
+         (typed
+          (cl-loop for probe in probes
+                   for type = (cl-loop for (name _block _bytes) in
+                                       nl-llm-ggml--type-table
+                                       when (string= (symbol-name name)
+                                                     (plist-get probe :type))
+                                       return name)
+                   when type
+                   collect (list :tensor (plist-get probe :tensor)
+                                 :type type :dkl (plist-get probe :dkl))))
+         (unknown (- (length probes) (length typed))))
+    (cond
+     ((not target)
+      (list :scoring "ignored" :probes nil :ignored-count (length probes)
+            :reason (and (> (length probes) 0) 'needs-target)))
+     ((and (equal scoring "measured") (= (length typed) 0))
+      (error "--target-scoring measured needs an imatrix with usable probe rows"))
+     ((and (not (equal scoring "estimated")) (> (length typed) 0))
+      (list :scoring "measured" :probes typed :ignored-count unknown))
+     (t
+      (list :scoring "estimated" :probes nil
+            :ignored-count (if (equal scoring "estimated")
+                               (length typed) unknown)
+            :reason (and (equal scoring "estimated")
+                         (> (length typed) 0) 'explicit-estimated))))))
+
 (defun nl-llm-quantize--parse-c-number-prefix (text)
   "Return a plist for the C-locale floating prefix in TEXT.
 The plist contains :value, :end (the character after the prefix), and :token.
