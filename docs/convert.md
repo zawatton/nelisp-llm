@@ -942,3 +942,10 @@ vision layer norm epsilon, and a projector scale only when the integer
 patch-to-sequence ratio is positive and differs from the default four. Its
 source oracle covers writer ordering, defaults, divisors, and 2,048 seeded
 configurations; all 2,060 cases pass on Emacs and NeLisp.
+
+Gemma3 vision tensor modification adds one only when the source name contains
+`soft_emb_norm.weight`, then performs the inherited ModelBase name mapping
+once. The source oracle checks norm and ordinary tensors, mapped names, and
+mapping errors over 2,048 seeded tensors; all 2,053 cases pass on Emacs and
+NeLisp. The Gemma text modify helpers also now perform exactly one inherited
+name mapping, as in b13726.

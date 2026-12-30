@@ -250,9 +250,8 @@ paths to decoded config.json objects. Return `(:module-paths PATHS
          (data (if (/= shift 0.0)
                    (nl-llm-convert--gemma-shift-data data shift)
                  data))
-         (new-name (nl-llm-convert-map-tensor-name tensor-map name))
-         (final-name (nl-llm-convert-map-tensor-name tensor-map new-name)))
-    (list :outputs (list (cons final-name data)))))
+         (new-name (nl-llm-convert-map-tensor-name tensor-map name)))
+    (list :outputs (list (cons new-name data)))))
 
 (defun nl-llm-convert--gemma-shift-data (data offset)
   "Add OFFSET elementwise to list-like tensor DATA."
@@ -269,9 +268,16 @@ paths to decoded config.json objects. Return `(:module-paths PATHS
   (let* ((data (if (string-suffix-p "norm.weight" name)
                    (nl-llm-convert--gemma-shift-data data 1)
                  data))
-         (new-name (nl-llm-convert-map-tensor-name tensor-map name))
-         (final-name (nl-llm-convert-map-tensor-name tensor-map new-name)))
-    (list :outputs (list (cons final-name data)))))
+         (new-name (nl-llm-convert-map-tensor-name tensor-map name)))
+    (list :outputs (list (cons new-name data)))))
+
+(defun nl-llm-convert-gemma3-vision-modify-step (name data tensor-map)
+  "Apply Gemma3VisionModel.modify_tensors and ModelBase mapping."
+  (let* ((data (if (string-match-p "soft_emb_norm.weight" name)
+                   (nl-llm-convert--gemma-shift-data data 1)
+                 data))
+         (new-name (nl-llm-convert-map-tensor-name tensor-map name)))
+    (list :outputs (list (cons new-name data)))))
 
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
