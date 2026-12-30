@@ -2016,6 +2016,17 @@ markers remain in content until their call can be parsed."
                       (list (car scanned)
                             (make-list (length (car scanned)) (car (cadr scanned))))
                     scanned))
+         (text (if (and (eq format 'harmony-xml)
+                        (not (nl-llm-toolcall-parser-parallel-tool-calls parser))
+                        (car scanned) (cadr scanned)
+                        (let ((name (plist-get (caar scanned) :name)))
+                          (or (and (nl-llm-toolcall--selected-name
+                                    (nl-llm-toolcall-parser-tool-choice parser))
+                                   (equal name (nl-llm-toolcall--selected-name
+                                                (nl-llm-toolcall-parser-tool-choice parser))))
+                              (gethash name (nl-llm-toolcall-parser-tool-name-set parser)))))
+                   (substring text 0 (cdr (car (cadr scanned))))
+                 text))
          (tool-choice (nl-llm-toolcall-parser-tool-choice parser))
          (allowed (unless (and (eq format 'inkling)
                               (not (eq (nl-llm-toolcall-parser-tool-choice parser) 'required)))

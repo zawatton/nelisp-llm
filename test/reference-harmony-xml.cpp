@@ -34,13 +34,15 @@ static common_json random_value(std::mt19937 & rng, int depth) {
     }
 }
 
-int main() {
+int main(int argc, char ** argv) {
+    const bool nonparallel = argc > 1;
     const std::vector<std::string> names = {"special_function", "lookup"};
     const std::vector<std::string> eog = {
         "<|call|>", "<|return|>", "<|endoftext|>", "<|im_end|>", "<|fim_pad|>",
         "<|repo_name|>", "<|file_sep|>",
     };
-    auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+    auto build_parser = [&](bool allow_parallel) {
+      return build_chat_peg_parser([&, allow_parallel](common_chat_peg_builder & p) {
         auto start = p.literal("<|start|>assistant");
         auto eog_parser = p.choice();
         for (const auto & token : eog) eog_parser |= p.literal(token);
@@ -68,13 +70,18 @@ int main() {
                 p.tool_close(p.optional(eog_parser | p.peek(start))));
             tool_choice |= p.rule("tool-" + name, call);
         }
-        auto tool_calls = tool_choice + p.zero_or_more(start + tool_choice);
+        auto tool_calls = allow_parallel ? tool_choice + p.zero_or_more(start + tool_choice)
+                                         : tool_choice;
         auto final_message = p.literal("<|channel|>final<|message|>") +
                              p.content(p.until_one_of({"<|end|>", "<|call|>", "<|return|>"})) +
                              p.optional(p.literal("<|end|>") | eog_parser);
-        return start + p.zero_or_more(analysis + start) +
-               p.choice({tool_calls, final_message, p.content(p.rest())}) + p.end();
-    });
+        auto rest = start + p.zero_or_more(analysis + start) +
+                    p.choice({tool_calls, final_message, p.content(p.rest())});
+        return allow_parallel ? rest + p.end() : rest;
+      });
+    };
+    auto parser = build_parser(true);
+    auto parser_nonparallel = build_parser(false);
     std::vector<std::string> inputs = {
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|>"
         "<rfl:parameter name=\"arg1\">\n1\n</rfl:parameter><|call|>",
@@ -93,11 +100,14 @@ int main() {
         "<|start|>assistant to=missing<|channel|>analysis <|constrain|>xml<|message|>"
         "<rfl:parameter name=\"x\">\n1\n</rfl:parameter><|call|>",
     };
+    if (nonparallel) {
+        inputs = {inputs[3]};
+    }
     const std::array<std::uint32_t, 16> seeds = {
         833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639, 610839776, 3735928559,
         826366246, 655894552, 2882400001, 1985229328, 4207869677, 3221344269, 2416832525, 1806154430,
     };
-    for (std::uint32_t seed : seeds) {
+    if (!nonparallel) for (std::uint32_t seed : seeds) {
         std::mt19937 rng(seed);
         for (int i = 0; i < 16; ++i) {
             std::string output;
@@ -117,10 +127,11 @@ int main() {
             inputs.push_back(output);
         }
     }
-    std::cout << "# seeds=833697574,270544960,1592594996,2130750037,195936478,324508639,610839776,3735928559,826366246,655894552,2882400001,1985229328,4207869677,3221344269,2416832525,1806154430\n";
+    if (!nonparallel)
+        std::cout << "# seeds=833697574,270544960,1592594996,2130750037,195936478,324508639,610839776,3735928559,826366246,655894552,2882400001,1985229328,4207869677,3221344269,2416832525,1806154430\n";
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
-        auto result = parser.parse(context);
+        auto result = (nonparallel ? parser_nonparallel : parser).parse(context);
         common_chat_msg message;
         common_chat_peg_mapper mapper(message);
         mapper.from_ast(context.ast, result);

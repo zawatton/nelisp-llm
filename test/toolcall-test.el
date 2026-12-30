@@ -2642,6 +2642,34 @@
       (nl-llm-toolcall-test-check
        (format "Harmony XML b13726 PEG fixture (%d cases)" count)
        (and (= count 263) (= mismatches 0)))
+      (let ((nonparallel
+             (nl-llm-toolcall-parser
+              "<|constrain|>xml <rfl:parameter name=\"arg1\">"
+              '(:tools ((:name "special_function") (:name "lookup"))
+                :parallel-tool-calls nil)))
+            (matched nil))
+        (with-temp-buffer
+          (insert-file-contents
+           "test/fixtures/llama-b13726-harmony-xml-nonparallel.tsv")
+          (let* ((fields (split-string (buffer-string) "\t"))
+                 (input (decode-coding-string
+                         (nl-llm-toolcall-test-unhex (nth 0 fields)) 'utf-8))
+                 (actual (nl-llm-toolcall-parse nonparallel input nil))
+                 (calls (plist-get actual :tool-calls)))
+            (setq matched
+                  (and (equal "success" (nth 1 fields))
+                       (equal "" (decode-coding-string
+                                   (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                       (equal "" (plist-get actual :content))
+                       (equal "" (plist-get actual :reasoning))
+                       (= 1 (length calls))
+                       (equal (nth 4 fields) (plist-get (car calls) :name))
+                       (equal (json-parse-string (nth 5 fields) :object-type 'plist
+                                                 :array-type 'list :null-object nil
+                                                 :false-object :false)
+                              (plist-get (car calls) :arguments))))))
+        (nl-llm-toolcall-test-check
+         "Harmony XML nonparallel stops after first call like b13726" matched))
       (nl-llm-toolcall-test-check "Harmony XML trigger and call grammar"
         (and (eq 'harmony-xml (nl-llm-toolcall-parser-format harmony-xml))
              (member "<|start|>assistant to=" (nl-llm-toolcall-trigger-words harmony-xml))
