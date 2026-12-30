@@ -3951,14 +3951,92 @@ to cover the directory, so model payloads are not copied into Lisp memory."
                (signal (car err) (cdr err))))))))
     (plist-put result :path file)))
 
+(defun nl-llm-quantize-read-gguf-model (file)
+  "Read FILE and merge all b13726 split shards into one virtual directory.
+Each tensor retains its source path and data start so the normal range reader
+can stream it without concatenating shard payloads in memory."
+  (let* ((first (nl-llm-quantize-read-gguf-directory file))
+         (metadata (plist-get first :metadata))
+         (split-count (or (nl-llm-quantize--gguf-get metadata "split.count") 1)))
+    (unless (and (integerp split-count) (> split-count 0))
+      (error "Invalid GGUF split count in %s" file))
+    (if (= split-count 1)
+        first
+      (unless (string-match
+               "\\`\\(.*\\)-\\([0-9][0-9][0-9][0-9][0-9]\\)-of-\\([0-9][0-9][0-9][0-9][0-9]\\)\\.gguf\\'"
+               file)
+        (error "Split GGUF path does not contain a shard index: %s" file))
+      (let* ((prefix (match-string 1 file))
+             (input-shard (1- (string-to-number (match-string 2 file))))
+             (input-count (string-to-number (match-string 3 file)))
+             (declared-tensors
+              (nl-llm-quantize--gguf-get metadata "split.tensors.count"))
+             (base-metadata
+              (cl-remove-if
+               (lambda (entry)
+                 (member (car entry)
+                         '("split.no" "split.count" "split.tensors.count")))
+               metadata))
+             (tensors nil) (seen (make-hash-table :test 'equal))
+             (shards nil))
+        (unless (and (= input-count split-count) (>= input-shard 0)
+                     (< input-shard split-count))
+          (error "Split GGUF filename does not match metadata: %s" file))
+        (unless (and (integerp declared-tensors) (>= declared-tensors 0))
+          (error "Split GGUF is missing split.tensors.count"))
+        (dotimes (index split-count)
+          (let* ((path (nl-llm-quantize--split-path prefix index split-count))
+                 (shard (if (string= path file) first
+                          (nl-llm-quantize-read-gguf-directory path)))
+                 (shard-metadata (plist-get shard :metadata))
+                 (normalized-metadata
+                  (cl-remove-if
+                   (lambda (entry)
+                     (member (car entry)
+                             '("split.no" "split.count" "split.tensors.count")))
+                   shard-metadata)))
+            (unless (and (= (or (nl-llm-quantize--gguf-get shard-metadata "split.no") -1)
+                            index)
+                         (= (or (nl-llm-quantize--gguf-get shard-metadata "split.count") -1)
+                            split-count)
+                         (= (or (nl-llm-quantize--gguf-get shard-metadata
+                                                           "split.tensors.count") -1)
+                            declared-tensors)
+                         (= (plist-get shard :version) (plist-get first :version))
+                         (= (plist-get shard :alignment) (plist-get first :alignment))
+                         (equal normalized-metadata base-metadata))
+              (error "GGUF shard %d metadata does not match %s" index path))
+            (push path shards)
+            (dolist (tensor (plist-get shard :tensors))
+              (let ((name (plist-get tensor :name)))
+                (when (gethash name seen)
+                  (error "Duplicate tensor %s across GGUF shards" name))
+                (puthash name t seen)
+                (let ((copy (copy-sequence tensor)))
+                  (setq copy (plist-put copy :source-path path)
+                        copy (plist-put copy :source-data-start
+                                        (plist-get shard :data-start))
+                        copy (plist-put copy :source-shard index))
+                  (push copy tensors))))))
+        (setq tensors (nreverse tensors))
+        (unless (= (length tensors) declared-tensors)
+          (error "GGUF split tensor count mismatch: declared %d, read %d"
+                 declared-tensors (length tensors)))
+        (setq first (plist-put first :tensors tensors))
+        (setq first (plist-put first :source-shards (nreverse shards)))
+        (setq first (plist-put first :source-split-count split-count))
+        first))))
+
 (defun nl-llm-quantize-read-gguf-tensor-range
     (directory tensor relative-offset byte-count)
   "Read BYTE-COUNT bytes from TENSOR at RELATIVE-OFFSET in DIRECTORY.
 DIRECTORY is returned by `nl-llm-quantize-read-gguf-directory'. The range is
 checked against the tensor and fetched directly from the GGUF file, allowing a
 caller to process large payloads a piece at a time. Return unibyte bytes."
-  (let* ((file (plist-get directory :path))
-         (data-start (plist-get directory :data-start))
+  (let* ((file (or (plist-get tensor :source-path)
+                   (plist-get directory :path)))
+         (data-start (or (plist-get tensor :source-data-start)
+                         (plist-get directory :data-start)))
          (tensor-size (plist-get tensor :byte-size))
          (tensor-offset (plist-get tensor :offset)))
     (unless (and (stringp file) (integerp data-start)
@@ -4460,6 +4538,51 @@ Return the output's parsed GGUF directory after atomically installing it."
         (when (and temporary (file-exists-p temporary))
           (delete-file temporary))))))
 
+(defun nl-llm-quantize--write-gguf-split-output
+    (directory output replacements metadata-overrides)
+  "Write DIRECTORY as b13726 split output files under OUTPUT.
+DIRECTORY may have `:source-split-count' and tensors tagged with
+`:source-shard'. Each shard is written atomically with global split metadata."
+  (unless (and (stringp output) (listp replacements))
+    (error "Invalid split GGUF output arguments"))
+  (let* ((source-indices (delq nil
+                               (mapcar (lambda (tensor)
+                                         (plist-get tensor :source-shard))
+                                       (plist-get directory :tensors))))
+         (count (if source-indices (1+ (apply #'max source-indices)) 1))
+         (prefix (if (string-match-p (regexp-quote ".gguf") output)
+                     (substring output 0 (max 0 (- (length output) 5)))
+                   output))
+         (all-tensors (plist-get directory :tensors))
+         (first nil) (paths nil))
+    (unless (and (integerp count) (> count 0) (<= count 65535))
+      (error "Invalid GGUF output split count"))
+    (dotimes (index count)
+      (let* ((tensors
+              (if (= count 1) all-tensors
+                (cl-remove-if-not
+                 (lambda (tensor) (= (or (plist-get tensor :source-shard) -1) index))
+                 all-tensors)))
+             (names (mapcar (lambda (tensor) (plist-get tensor :name)) tensors))
+             (shard-directory (plist-put (copy-sequence directory) :tensors tensors))
+             (shard-replacements
+              (cl-remove-if-not (lambda (entry) (member (car entry) names))
+                                replacements))
+             (shard-overrides
+              (append metadata-overrides
+                      (if (= count 1) nil
+                        (list (cons "split.no" (list :type 2 :value index))
+                              (cons "split.count" (list :type 2 :value count))
+                              (cons "split.tensors.count"
+                                    (list :type 5 :value (length all-tensors)))))))
+             (path (nl-llm-quantize--split-path prefix index count))
+             (written (nl-llm-quantize-write-gguf
+                       shard-directory path shard-replacements shard-overrides)))
+        (unless first (setq first written))
+        (push path paths)))
+    (setq first (plist-put first :paths (nreverse paths)))
+    first))
+
 (defun nl-llm-quantize--gguf-mix-context (directory options imatrices)
   "Build model mix context from DIRECTORY, then apply OPTIONS overrides."
   (let* ((metadata (plist-get directory :metadata))
@@ -4772,7 +4895,8 @@ directory with :resolved-types attached."
                (member (car entry)
                        '("general.file_type" "quantize.imatrix.file"
                          "quantize.imatrix.dataset" "quantize.imatrix.entries_count"
-                         "quantize.imatrix.chunks_count")))
+                         "quantize.imatrix.chunks_count" "split.no"
+                         "split.count" "split.tensors.count")))
              (or (plist-get options :metadata-overrides) nil)))
            (metadata-overrides
             (append metadata-overrides
@@ -4798,8 +4922,11 @@ directory with :resolved-types attached."
                                      (plist-get tensor :byte-size)))
                       :replacements replacements
                       :metadata-overrides metadata-overrides)
-              (nl-llm-quantize-write-gguf
-               directory output replacements metadata-overrides))))
+              (if (plist-get options :keep-split)
+                  (nl-llm-quantize--write-gguf-split-output
+                   directory output replacements metadata-overrides)
+                (nl-llm-quantize-write-gguf
+                 directory output replacements metadata-overrides)))))
       (plist-put result :resolved-types resolved))))
 
 (defun nl-llm-quantize-prune-gguf-directory (directory prune-layers)
@@ -4876,7 +5003,7 @@ top-level Lisp GGUF quantization entry point; it does not spawn a process."
                (listp options))
     (error "Invalid GGUF quantization request"))
   (let* ((original-directory (if (stringp input)
-                                 (nl-llm-quantize-read-gguf-directory input) input))
+                                 (nl-llm-quantize-read-gguf-model input) input))
          (pruning (nl-llm-quantize-prune-gguf-directory
                    original-directory (or (plist-get options :prune-layers) nil)))
          (directory (plist-get pruning :directory))
@@ -5113,10 +5240,11 @@ PREFIX is a shard filename prefix; SPLIT-NO is zero-based."
 `--keep-split' is active, then `llama_split_path' appends the shard numbers."
   (unless (stringp output)
     (error "Split output path must be a string"))
-  (let ((prefix (if (string-match-p (regexp-quote ".gguf") output)
-                    (substring output 0 (max 0 (- (length output) 5)))
-                  output)))
-    (nl-llm-quantize--split-path prefix 0 1)))
+  (nl-llm-quantize--split-path
+   (if (string-match-p (regexp-quote ".gguf") output)
+       (substring output 0 (max 0 (- (length output) 5)))
+     output)
+   0 1))
 
 (defun nl-llm-quantize-dispatch-command (arguments)
   "Parse and execute a supported GGUF request from command-line ARGUMENTS.
@@ -5127,13 +5255,6 @@ it does not reproduce the executable's model-load report or checkpoint file."
          (options (copy-sequence (plist-get request :options)))
          (ftype (plist-get request :ftype))
          (kv (plist-get options :kv-overrides)))
-    (when (and (plist-get options :keep-split)
-               (not (plist-get options :dry-run))
-               (stringp (plist-get request :output)))
-      (setq request
-            (plist-put request :output
-                       (nl-llm-quantize--split-output-path
-                        (plist-get request :output)))))
     (when (equal (plist-get ftype :name) "COPY")
       (setq options (plist-put options :only-copy t)))
     (when kv

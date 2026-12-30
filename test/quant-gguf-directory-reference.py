@@ -376,6 +376,12 @@ int main() {
           streamed_cli_output = directory / f"{replacement_runtime_label}.streamed-cli.gguf"
           kept_split_prefix = directory / f"{replacement_runtime_label}.kept-split.gguf"
           kept_split_output = directory / f"{replacement_runtime_label}.kept-split-00001-of-00001.gguf"
+          split_input_prefix = directory / f"{replacement_runtime_label}.split-input"
+          split_input_0 = directory / f"{replacement_runtime_label}.split-input-00001-of-00002.gguf"
+          split_input_1 = directory / f"{replacement_runtime_label}.split-input-00002-of-00002.gguf"
+          split_output_prefix = directory / f"{replacement_runtime_label}.split-output.gguf"
+          split_output_0 = directory / f"{replacement_runtime_label}.split-output-00001-of-00002.gguf"
+          split_output_1 = directory / f"{replacement_runtime_label}.split-output-00002-of-00002.gguf"
           pruned_output = directory / f"{replacement_runtime_label}.pruned.gguf"
           requantized_input = directory / f"{replacement_runtime_label}.requantized-input.gguf"
           requantized_output = directory / f"{replacement_runtime_label}.requantized-output.gguf"
@@ -458,6 +464,37 @@ int main() {
                    (cons "split.no" (list :type 4 :value 0))
                    (cons "split.count" (list :type 4 :value 1))
                    (cons "split.tensors.count" (list :type 4 :value 3)))))
+           (architecture-tensors (plist-get architecture-directory :tensors))
+           (split-zero-directory
+            (plist-put (copy-sequence architecture-directory) :tensors
+                       (list (car architecture-tensors))))
+           (split-one-directory
+            (plist-put (copy-sequence architecture-directory) :tensors
+                       (cdr architecture-tensors)))
+           (split-zero
+            (nl-llm-quantize-write-gguf
+             split-zero-directory {json.dumps(str(split_input_0))} nil
+             (list (cons "split.no" (list :type 2 :value 0))
+                   (cons "split.count" (list :type 2 :value 2))
+                   (cons "split.tensors.count" (list :type 5 :value 3)))))
+           (split-one
+            (nl-llm-quantize-write-gguf
+             split-one-directory {json.dumps(str(split_input_1))} nil
+             (list (cons "split.no" (list :type 2 :value 1))
+                   (cons "split.count" (list :type 2 :value 2))
+                   (cons "split.tensors.count" (list :type 5 :value 3)))))
+           (merged-split
+            (nl-llm-quantize-read-gguf-model {json.dumps(str(split_input_0))}))
+           (merged-split-second
+            (nl-llm-quantize-read-gguf-model {json.dumps(str(split_input_1))}))
+           (split-quantized
+            (nl-llm-quantize-gguf-file
+             {json.dumps(str(split_input_0))} {json.dumps(str(split_output_prefix))} "F16"
+             nil (list :allow-requantize t :keep-split t)))
+           (split-output-0 (nl-llm-quantize-read-gguf-directory
+                            {json.dumps(str(split_output_0))}))
+           (split-output-1 (nl-llm-quantize-read-gguf-directory
+                            {json.dumps(str(split_output_1))}))
            (quantized
             (nl-llm-quantize-convert-gguf-file
              architecture-directory {json.dumps(str(weighted_output))} "Q4_0"
@@ -562,6 +599,41 @@ int main() {
                           {json.dumps(str(kept_split_output))})
                    (file-exists-p {json.dumps(str(kept_split_output))}))
         (error "--keep-split one-shard output path mismatch"))
+      (unless (and (= (plist-get merged-split :source-split-count) 2)
+                   (= (length (plist-get merged-split :tensors)) 3)
+                   (= (plist-get (car (plist-get merged-split :tensors)) :source-shard) 0)
+                   (= (plist-get (nth 1 (plist-get merged-split :tensors)) :source-shard) 1)
+                   (= (plist-get (nth 2 (plist-get merged-split :tensors)) :source-shard) 1)
+                   (equal (mapcar (lambda (tensor) (plist-get tensor :name))
+                                  (plist-get merged-split :tensors))
+                          (mapcar (lambda (tensor) (plist-get tensor :name))
+                                  (plist-get merged-split-second :tensors)))
+                   (cl-every
+                    (lambda (source-tensor merged-tensor)
+                      (and (equal (plist-get source-tensor :name)
+                                  (plist-get merged-tensor :name))
+                           (equal (nl-llm-quantize-read-gguf-tensor-range
+                                   architecture-directory source-tensor 0
+                                   (plist-get source-tensor :byte-size))
+                                  (nl-llm-quantize-read-gguf-tensor-range
+                                   merged-split merged-tensor 0
+                                   (plist-get merged-tensor :byte-size)))))
+                    architecture-tensors (plist-get merged-split :tensors)))
+        (error "GGUF split shard directory merge mismatch"))
+      (unless (and (equal (plist-get split-quantized :paths)
+                          (list {json.dumps(str(split_output_0))}
+                                {json.dumps(str(split_output_1))}))
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get split-output-0 :metadata) "split.no") 0)
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get split-output-0 :metadata) "split.count") 2)
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get split-output-0 :metadata) "split.tensors.count") 3)
+                   (= (length (plist-get split-output-0 :tensors)) 1)
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get split-output-1 :metadata) "split.no") 1)
+                   (= (length (plist-get split-output-1 :tensors)) 2))
+        (error "GGUF multi-shard keep-split output mismatch"))
       (unless (and blocked
                    (eq (plist-get (car (plist-get allowed :resolved-types)) :type)
                        'f16))

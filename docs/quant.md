@@ -832,7 +832,7 @@ checkpoint workflow, which remain under Hooks wanted.
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
-| Full quantize CLI planning and probe metadata | model-level planner and file converter are connected; normal GGUF conversion, dry-run payload planning, and streamed one-row replacement output pass on both runtimes. Timing/build report parity, checkpoint state, multi-file split output, and thread-count behavior remain open. b13726 does not write probe rows into output metadata; DKL probes are input-only scoring data. |
+| Full quantize CLI planning and probe metadata | model-level planner and file converter are connected; normal GGUF conversion, dry-run payload planning, streamed one-row replacement output, and split model input/output pass on both runtimes. Timing/build report parity, checkpoint state, and thread-count behavior remain open. b13726 does not write probe rows into output metadata; DKL probes are input-only scoring data. |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -883,13 +883,12 @@ behaviors:
   `throw_if_aborted`). The Lisp target planner has no interruption callback
   or resume-state representation, so parsing the option does not claim
   checkpoint parity.
-- `--keep-split`: b13726 strips a trailing `.gguf' from the requested output
-  prefix and uses `llama_split_path` for each shard. Lisp dispatch now matches
-  the one-shard `-00001-of-00001.gguf` naming rule, verified against the
-  b13726 library for 60 prefix/index/count combinations and through file
-  conversion on both runtimes. Multi-file input loading and output shard
-  partitioning remain open because the directory reader/writer currently
-  accepts one GGUF path and tensor list.
+- `--keep-split`: the Lisp reader merges the shard tensor directories without
+  copying payloads, and the writer partitions converted tensors back by input
+  shard with b13726 split metadata. Output paths use `llama_split_path`,
+  verified against the b13726 library for 60 prefix/index/count combinations.
+  The integration test creates two shards, reads from either shard path, and
+  checks two-shard output metadata and tensor partitioning on Emacs and NeLisp.
 - `--max-buffer-size`: b13726 `llama-quant.cpp` uses this value to choose row
   slabs from source/destination bytes per row. The Lisp path streams changed
   tensor rows directly into the temporary GGUF, retaining at most one source
@@ -928,8 +927,8 @@ behaviors:
   thread-count behavior and target probe metadata updates are input-only in
   b13726: `llama-quant.cpp` reads the supplied
   `dkl_probes` pointer for scoring but writes no probe metadata keys to the
-  output GGUF. Timing/build report parity, checkpoint state, multi-file split
-  output, and thread-count behavior remain open.
+  output GGUF. Timing/build report parity, checkpoint state, and thread-count
+  behavior remain open.
   Target error scoring has reference-tested
   unweighted, values-only, and activation-aware normalized MSE, plus weighted
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
@@ -937,7 +936,7 @@ behaviors:
   candidate type, including the source's activation-value winsorization and
   inner-product multiplier. Deterministic row sampling and model-level
   candidate orchestration are also ported. Complete executable parity remains
-  open for checkpoint resume, multi-file split output, buffer/thread controls,
+  open for checkpoint resume, thread controls,
   and timing/build reporting.
 
 ## Hand-picked type option cases
