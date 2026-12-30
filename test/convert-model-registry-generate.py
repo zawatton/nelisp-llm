@@ -22,22 +22,33 @@ def extract(name):
     fn.returns = None
     return fn
 
+class Kind:
+    def __init__(self, name): self.name = name
+
 class ModelType:
-    TEXT = 'TEXT'
-    MMPROJ = 'MMPROJ'
+    TEXT = Kind('TEXT')
+    MMPROJ = Kind('MMPROJ')
 
 class ModelBase:
     _model_classes = {ModelType.TEXT: {}, ModelType.MMPROJ: {}}
 
+log_lines = []
+class Logger:
+    def error(self, message): log_lines.append(message)
+
 scope = {'gguf': SimpleNamespace(MODEL_ARCH=SimpleNamespace(MMPROJ='MMPROJ')),
-         'ModelType': ModelType, 'ModelBase': ModelBase, 'AnyModel': object}
-methods = [extract(name) for name in ('register', 'from_model_architecture')]
+         'ModelType': ModelType, 'ModelBase': ModelBase, 'AnyModel': object,
+         'logger': Logger()}
+methods = [extract(name) for name in ('register', 'from_model_architecture',
+                                      'print_registered_models')]
 exec(compile(ast.fix_missing_locations(ast.Module(body=methods, type_ignores=[])),
               str(source), 'exec'), scope)
 reference_register = scope['register']
 reference_lookup = scope['from_model_architecture']
+reference_print = scope['print_registered_models']
 ModelBase.register = reference_register
 ModelBase.from_model_architecture = reference_lookup
+ModelBase.print_registered_models = reference_print
 
 
 def execute(case):
@@ -50,8 +61,11 @@ def execute(case):
             reference_register(ModelBase, *item['names'])(cls)
         except Exception as error:
             return {'error': f'{type(error).__name__}: {error}'}
-    registry = {kind: {name: cls.__name__ for name, cls in entries.items()}
+    registry = {kind.name: {name: cls.__name__ for name, cls in entries.items()}
                 for kind, entries in ModelBase._model_classes.items()}
+    log_lines.clear()
+    reference_print(ModelBase)
+    printed = list(log_lines)
     results = []
     for query in case['queries']:
         model_type = getattr(ModelType, query['type'])
@@ -60,7 +74,7 @@ def execute(case):
             results.append({'class': result.__name__})
         except Exception as error:
             results.append({'error': f'{type(error).__name__}: {error}'})
-    return {'registry': registry, 'queries': results}
+    return {'registry': registry, 'queries': results, 'log_lines': printed}
 
 cases = []
 def add(label, registrations, queries):

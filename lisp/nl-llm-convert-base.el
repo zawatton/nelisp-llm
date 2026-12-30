@@ -263,6 +263,22 @@ MODEL-TYPE defaults to `TEXT'.  Missing entries signal b13726's
                (nl-llm-convert--python-repr architecture))
       value)))
 
+(defun nl-llm-convert-model-registry-lines (registry)
+  "Return b13726 `ModelBase.print_registered_models' log lines.
+
+Model types are emitted in registry order, and registered architecture names
+are sorted lexicographically within each type."
+  (let ((lines nil))
+    (dolist (type '("TEXT" "MMPROJ"))
+      (let ((table (gethash type registry)))
+        (push (format "%s models:" type) lines)
+        (when table
+          (let (names)
+            (maphash (lambda (name _class) (push name names)) table)
+            (dolist (name (sort names #'string<))
+              (push (concat "  - " name) lines))))))
+    (nreverse lines)))
+
 (defun nl-llm-convert-textmodel-initial-state (hparams model-arch
                                                      &optional mistral-format)
   "Return b13726 TextModel.__init__ state for HPARAMS and MODEL-ARCH.

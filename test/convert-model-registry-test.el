@@ -35,6 +35,12 @@
                                         (setq ok nil))) actual)
                            ok))
               (error "Registry mismatch in %s for %s" (gethash "name" case) kind))))
+        (unless (equal (nl-llm-convert-model-registry-lines registry)
+                       (gethash "log_lines" expected))
+          (error "Registry print mismatch in %s: %S / %S"
+                 (gethash "name" case)
+                 (nl-llm-convert-model-registry-lines registry)
+                 (gethash "log_lines" expected)))
         (cl-loop for query in (gethash "queries" case)
                  for wanted in (gethash "queries" expected)
                  do (let ((actual
