@@ -1325,8 +1325,9 @@ int main() {
                 case 2: schema = json{{"type", "array"},
                                       {"items", json{{"type", "string"},
                                                      {"pattern", "^[A-Z]{2}$"}}}}; break;
-                case 3: schema = json{{"type", "string"}, {"minLength", bound},
-                                      {"maxLength", bound + 2}}; break;
+                case 3: schema = json{{"type", "array"},
+                                      {"items", json{{"type", "string"},
+                                                     {"format", "date-time"}}}}; break;
                 case 4: schema = json{{"type", "object"},
                                       {"properties", json{{"name", json{{"type", "string"}}}}},
                                       {"additionalProperties", json{{"type", "integer"},
