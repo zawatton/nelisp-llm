@@ -1196,6 +1196,16 @@
         (equal "cats" (plist-get (plist-get call :arguments) :query)))
       (nl-llm-toolcall-test-check "Python integer argument"
         (= 2 (plist-get (plist-get call :arguments) :page))))
+    (let* ((arguments-text
+            (mapconcat (lambda (index) (format "k%04d=%d" index index))
+                       (number-sequence 0 4999) ","))
+           (result (nl-llm-toolcall-parse python-parser
+                                          (concat "large(" arguments-text ")") nil))
+           (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+      (nl-llm-toolcall-test-check "Python parser scales a 5,000-parameter call"
+        (and (= 10000 (length arguments))
+             (equal :k0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+             (equal :k4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
     (let ((path (expand-file-name "fixtures/llama-b13726-python-json-normalization.tsv"
                                   (file-name-directory (or load-file-name buffer-file-name))))
           (count 0) (mismatches 0) seeds)

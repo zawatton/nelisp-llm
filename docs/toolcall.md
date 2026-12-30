@@ -74,7 +74,7 @@ than writing expected output by hand.
 | 14 | MiniCPM5 `<function name="…"><param name="…">…</param></function>` | Pass | Empty args, typed JSON parameters and CDATA string values match the b13726 PEG output; a generated 10,000-parameter call checks argument order and scale |
 | 15 | GigaChat v3 message header plus `function call` JSON block | Pass | Call identity, arguments, leading content and no-call output match b13726 |
 | 16 | Apertus 1.5 `<|tools_prefix|>` array, reasoning block and optional suffix | Pass | Parallel and single calls, missing suffix, content and reasoning match b13726 |
-| 17 | Python `name(query='cats', page=2)` arguments | Pass | Match |
+| 17 | Python `name(query='cats', page=2)` arguments | Pass | Match; a generated 5,000-keyword call checks order after linear collection |
 | 18 | Every prefix of a tagged call, streamed deltas | Pass | Match |
 | 19 | PEG literal prefix ending before the full literal | Pass | Match |
 | 20 | PEG choice backtracking after a partial first branch | Pass | Match: first non-failing branch retains `need-more` |
@@ -326,7 +326,7 @@ source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 278 checks.
+all 279 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
@@ -365,4 +365,4 @@ literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
-cases. The full 278-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
+cases. The full 279-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.

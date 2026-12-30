@@ -1573,8 +1573,9 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                                    (json-parse-string
                                     (nl-llm-toolcall--python-json-text raw))
                                  (error raw))))))
-          (setq result (append result (list key value))))))
-    result))
+          (push key result)
+          (push value result))))
+    (nreverse result)))
 
 (defun nl-llm-toolcall--scan-python (text &optional partial)
   "Scan Python-style `name(key=value)' calls in TEXT."
