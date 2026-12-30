@@ -3036,7 +3036,7 @@ TEXT_MODEL_MAP. Signal the same unsupported architecture message as
 (defun nl-llm-convert--python-truthy-p (value)
   "Return whether VALUE is truthy under Python container/scalar rules."
   (not (or (null value) (eq value :null) (eq value :false)
-           (equal value 0) (equal value "")
+           (and (numberp value) (= value 0)) (equal value "")
            (and (hash-table-p value) (= (hash-table-count value) 0))
            (and (vectorp value) (not (stringp value)) (= (length value) 0)))))
 

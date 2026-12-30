@@ -728,3 +728,10 @@ The Phi-2 writer now ports its two-key hparam fallbacks, partial-RoPE dimension
 calculation, and explicit non-BOS metadata. Its source-AST oracle checks the
 legacy keys, missing fields, zero-head division, and 1,280 seeded cases; all
 1,290 cases pass on Emacs and NeLisp.
+
+The Mamba writer now ports its optional hparam aliases and defaults, the
+multiple-of-16 time-step rank, model-type RMS choice, and inner-size assertion.
+While checking its zero-valued epsilon, I fixed the shared Python-truthiness
+helper to treat floating-point zero as false. Its source-AST oracle checks
+defaults, aliases, invalid inner sizes, and 1,280 seeded layouts; all 1,286
+cases pass on Emacs and NeLisp.
