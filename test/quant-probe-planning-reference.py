@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 SOURCE = r'''#include <cstdio>
 #include <iostream>
+#include <set>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -56,6 +57,11 @@ int main() {
         } else {
             std::cout << "estimated " << (scoring == "estimated" ? typed.size() : probes.size() - typed.size()) << "\n";
         }
+        std::set<std::string> weight_names;
+        for (const auto & p : probes) weight_names.insert(p.tensor);
+        std::cout << "W";
+        for (const auto & name : weight_names) std::cout << " " << name;
+        std::cout << "\n";
     }
 }
 '''
@@ -99,7 +105,7 @@ with tempfile.TemporaryDirectory(prefix="nl-probe-plan-") as tmp:
 
     forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)",
              "(require 'nl-llm-ggml-types)"]
-    for ix, ((rows, include, exclude, target, scoring), ref) in enumerate(zip(cases, ref_lines)):
+    for ix, ((rows, include, exclude, target, scoring), ref) in enumerate(zip(cases, ref_lines[::2])):
         matrix_rows = " ".join(
             f"(list :tensor {json.dumps(tensor)} :type {json.dumps(typ)} :dkl {dkl!r})"
             for tensor, typ, dkl in rows)
@@ -135,6 +141,16 @@ with tempfile.TemporaryDirectory(prefix="nl-probe-plan-") as tmp:
                          f"(error \"probe case {ix} got=%S expected=%S\" "
                          f"(nl-llm-quantize-prepare-probes {matrix} {option_form}) {expected_form}))")
         forms.append(assertion)
+        ref_weight_names = ref_lines[2 * ix + 1].split()[1:]
+        weight_puts = " ".join(
+            f"(puthash {json.dumps(tensor)} [1.0] table)" for tensor, _type, _dkl in rows)
+        expected_names = "(list " + " ".join(json.dumps(name) for name in ref_weight_names) + ")"
+        forms.append(
+            f"(let ((table (make-hash-table :test 'equal))) {weight_puts} "
+            f"(let ((filtered (nl-llm-quantize-filter-imatrix-weights table {option_form}))) "
+            f"(let (keys) (maphash (lambda (key _value) (push key keys)) filtered) "
+            f"(unless (equal (sort keys 'string<) {expected_names}) "
+            f"(error \"weight filter case {ix}: %S\" keys)))))")
 
     forms.append('(unless (condition-case nil '
                  '(progn (nl-llm-quantize-prepare-probes '

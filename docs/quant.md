@@ -371,7 +371,9 @@ that adapter.
   include/exclude filtering, exact `ggml_type_name` mapping, target-required
   activation, and auto/estimated/measured behavior are exposed by
   `nl-llm-quantize-prepare-probes`. A C++ adapter using the pinned
-  `ggml_type_name` compares 400 varied cases on Emacs and NeLisp.
+  `ggml_type_name` compares 400 varied cases on Emacs and NeLisp. The same
+  literal substring filters now apply to the file converter's weight table;
+  empty filtered tables no longer set the automatic-mix `has-imatrix` flag.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.

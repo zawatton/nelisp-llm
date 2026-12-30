@@ -1959,7 +1959,8 @@ Return the output's parsed GGUF directory after atomically installing it."
                              (string= (downcase (if (symbolp architecture)
                                                     (symbol-name architecture)
                                                   architecture)) "falcon"))
-                :has-imatrix (not (null imatrices))
+                :has-imatrix (and (hash-table-p imatrices)
+                                  (> (hash-table-count imatrices) 0))
                 :model (nl-llm-quantize--gguf-get metadata "general.name")
                 :tied-embeddings (and prefix
                                       (nl-llm-quantize--gguf-get
@@ -1972,6 +1973,31 @@ Return the output's parsed GGUF directory after atomically installing it."
         (setq given (plist-put given key (cadr derived))))
       (setq derived (cddr derived)))
     given))
+
+(defun nl-llm-quantize-filter-imatrix-weights (weights options)
+  "Filter imatrix WEIGHTS using b13726 include/exclude OPTIONS.
+WEIGHTS is a tensor-name hash table; each option is a list of literal
+substrings. Return a new table and reject simultaneous include/exclude lists,
+as `llama-quantize' does."
+  (let ((included (plist-get options :included-weights))
+        (excluded (plist-get options :excluded-weights))
+        (result (make-hash-table :test 'equal)))
+    (when (and included excluded)
+      (error "Cannot combine --include-weights and --exclude-weights"))
+    (maphash
+     (lambda (name vector)
+       (when (or (and included
+                      (cl-some (lambda (needle)
+                                 (string-match-p (regexp-quote needle) name))
+                               included))
+                 (and (not included)
+                      (not (and excluded
+                                (cl-some (lambda (needle)
+                                           (string-match-p (regexp-quote needle) name))
+                                         excluded)))))
+         (puthash name vector result)))
+     weights)
+    result))
 
 (defun nl-llm-quantize--gguf-imatrix-for (imatrices tensor-name)
   "Return TENSOR-NAME's importance vector from IMATRICES."
@@ -2076,6 +2102,10 @@ directory with :resolved-types attached."
           (and imatrices
                (nl-llm-quantize-imatrix-weight-table
                 (or imatrix-info imatrices))))
+         (imatrix-weights
+          (and imatrix-weights
+               (nl-llm-quantize-filter-imatrix-weights
+                imatrix-weights options)))
          (context (nl-llm-quantize--gguf-mix-context
                    directory options imatrix-weights))
          (tensor-list nil) (resolved nil) (replacements nil))
