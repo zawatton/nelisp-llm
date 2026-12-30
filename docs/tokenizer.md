@@ -529,3 +529,26 @@ were produced by GNU Emacs 31.1.
 | edge-60 | `U+006C U+0065 U+0061 U+0064 U+0069 U+006E U+0067 U+0020` | `[12294 220]` | `[12294 220]` | yes |
 | edge-61 | `U+0000` | `[188]` | `[188]` | yes |
 | edge-62 | `U+0001 U+007F` | `[189 221]` | `[189 221]` | yes |
+
+## New-seed matrix (902501)
+
+The matrix mode in `test/llm-tokenizer-fuzz-gen.py` generated 341 loadable
+configurations: Qwen2, Llama-BPE and GPT-2 with each of 104 b13726
+pre-tokenizer names, plus all 16 `add_bos_token` / `add_eos_token` /
+`add_sep_token` / `add_space_prefix` combinations for phi-3 and llama-spm.
+Soprano variants without an unknown token aborted during reference setup and
+were skipped. Before the latest whitespace fix, 2,704 cases produced 66 ID
+differences on Emacs and 66 on NeLisp, with zero differences in either
+detokenization mode. The earliest failing configuration was Qwen2 with
+`cohere2moe`; its malformed-surrogate suffix left the final ASCII space in the
+wrong pre-tokenizer fragment.
+
+The Tekken whitespace callback now follows the reference class boundary:
+after a whitespace run, the last ASCII space can be consumed as the optional
+prefix when the next character is non-space and non-number. This includes
+letter and replacement-character runs, as well as punctuation and symbols. The seed 902501 Qwen2 /
+`cohere2moe` eight-case subset now has zero ID and detokenization differences
+on both runtimes. The rest of the 902501 matrix has not yet been rerun with
+this change. The `deepseek-v3` variant is still a named mismatch: two ID
+differences on case 0, involving a long punctuation run; its detokenized bytes
+match. Overall parity remains unproved.
