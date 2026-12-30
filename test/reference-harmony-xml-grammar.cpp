@@ -1385,7 +1385,7 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < (seed == 1337 ? 40 : 41); case_index++) {
+        for (int case_index = 0; case_index < 41; case_index++) {
             int shape = case_index == 0 ? 3 : case_index == 1 ? 1 : case_index == 2 ? 2 : case_index + 1;
             // The extra-property object union is large; keep its exact reference
             // output once, while sampling an unbounded root integer in the other seeds.
@@ -1639,6 +1639,7 @@ int main() {
                                                     {"maximum", 4}}})}},
                                            json{{"type", "boolean"}}})},
                                        {"enum", json::array()}}; break;
+                case 41: schema = json{{"type", "string"}, {"format", "email"}}; break;
                 case 42: schema = json{{"type", "array"}, {"minItems", 1},
                                        {"items", json{{"type", "array"}, {"maxItems", 2},
                                            {"items", json{{"anyOf", json::array({
@@ -1665,7 +1666,8 @@ int main() {
                 }
             }
             std::cout << "schema-random\t" << seed << '\t' << case_index << '\t'
-                      << hex_text(schema.dump()) << '\t' << hex_text(selected) << '\n';
+                      << hex_text(schema.dump()) << '\t'
+                      << hex_text(selected.empty() ? "-" : selected) << '\n';
         }
     }
     const json nested_invalid_count{{"type", "object"},
