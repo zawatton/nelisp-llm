@@ -1525,6 +1525,313 @@ quality multiplier for `nl-llm-quantize-target-score-candidates'."
                (offset (funcall f32 (* (funcall f32 4.0) tanh-value))))
           (funcall f32 (+ (funcall f32 1.0) offset)))))))
 
+(defun nl-llm-quantize-target--f32-sqrt (value)
+  "Return float32 SQRT of finite VALUE."
+  (nl-llm-quantize--round-f32
+   (sqrt (nl-llm-quantize--round-f32 value))))
+
+(defun nl-llm-quantize-target--f32-log (value)
+  "Return float32 natural logarithm of positive VALUE."
+  (nl-llm-quantize--round-f32 (log value)))
+
+(defun nl-llm-quantize-target--matmul-a (a rows cols b cols-b)
+  "Float32 matrix product A * B for row-major A and B."
+  (let ((result (make-vector (* rows cols-b) 0.0)))
+    (dotimes (i rows)
+      (let ((a-offset (* i cols)) (result-offset (* i cols-b)))
+        (dotimes (l cols)
+          (let ((aik (aref a (+ a-offset l))))
+            (unless (= aik 0.0)
+              (let ((b-offset (* l cols-b)))
+                (dotimes (j cols-b)
+                  (let ((index (+ result-offset j)))
+                    (aset result index
+                          (nl-llm-quantize--round-f32
+                           (+ (aref result index)
+                              (nl-llm-quantize--round-f32
+                               (* aik (aref b (+ b-offset j)))))))))))))))
+    result))
+
+(defun nl-llm-quantize-target--matmul-at-b (a rows cols-a b cols-b)
+  "Float32 matrix product transpose(A) * B for row-major inputs."
+  (let ((result (make-vector (* cols-a cols-b) 0.0)))
+    (dotimes (i cols-a)
+      (let ((result-offset (* i cols-b)))
+        (dotimes (l rows)
+          (let ((aki (aref a (+ (* l cols-a) i))))
+            (unless (= aki 0.0)
+              (let ((b-offset (* l cols-b)))
+                (dotimes (j cols-b)
+                  (let ((index (+ result-offset j)))
+                    (aset result index
+                          (nl-llm-quantize--round-f32
+                           (+ (aref result index)
+                              (nl-llm-quantize--round-f32
+                               (* aki (aref b (+ b-offset j)))))))))))))))
+    result))
+
+(defun nl-llm-quantize-target--mgs-qr (matrix rows columns)
+  "Return row-major float32 modified-Gram-Schmidt Q for MATRIX."
+  (let ((q (make-vector (* rows columns) 0.0))
+        (v (make-vector rows 0.0)))
+    (dotimes (j columns)
+      (dotimes (i rows)
+        (aset v i (aref matrix (+ (* i columns) j))))
+      (dotimes (basis j)
+        (let ((dot 0.0))
+          (dotimes (i rows)
+            (setq dot (+ dot (* (aref v i)
+                                (aref q (+ (* i columns) basis))))))
+          (setq dot (nl-llm-quantize--round-f32 dot))
+          (dotimes (i rows)
+            (aset v i
+                  (nl-llm-quantize--round-f32
+                   (- (aref v i)
+                      (nl-llm-quantize--round-f32
+                       (* dot (aref q (+ (* i columns) basis))))))))))
+      (let ((norm-squared 0.0))
+        (dotimes (i rows)
+          (setq norm-squared (+ norm-squared (* (aref v i) (aref v i)))))
+        (let ((norm (nl-llm-quantize-target--f32-sqrt norm-squared)))
+          (when (> norm 1.0e-8)
+            (let ((inverse (nl-llm-quantize--round-f32 (/ 1.0 norm))))
+              (dotimes (i rows)
+                (aset q (+ (* i columns) j)
+                      (nl-llm-quantize--round-f32 (* (aref v i) inverse)))))))))
+    q))
+
+(defun nl-llm-quantize-target--jacobi-diagonalize (matrix dimension)
+  "Diagonalize symmetric float32 MATRIX in place with b13726 Jacobi sweeps."
+  (let ((epsilon (nl-llm-quantize--round-f32 1.0e-12))
+        (f32 #'nl-llm-quantize--round-f32))
+    (catch 'jacobi-converged
+      (dotimes (_sweep 20)
+        (let ((converged t))
+          (dotimes (p (1- dimension))
+            (cl-loop for q from (1+ p) below dimension do
+                     (let* ((pp (+ (* p dimension) p))
+                          (qq (+ (* q dimension) q))
+                          (pq (+ (* p dimension) q))
+                          (app (aref matrix pp))
+                          (aqq (aref matrix qq))
+                          (apq (aref matrix pq)))
+                     (when (> (abs apq) epsilon)
+                       (setq converged nil)
+                       (let* ((tau (funcall f32
+                                            (/ (funcall f32 (- aqq app))
+                                               (funcall f32 (* 2.0 apq)))))
+                              (tau-squared (funcall f32 (* tau tau)))
+                              (root (nl-llm-quantize-target--f32-sqrt
+                                     (funcall f32 (+ 1.0 tau-squared))))
+                              (t-value
+                               (if (>= tau 0.0)
+                                   (funcall f32 (/ 1.0
+                                                   (funcall f32 (+ tau root))))
+                                 (funcall f32 (/ -1.0
+                                                 (funcall f32 (+ (- tau) root))))))
+                              (t-squared (funcall f32 (* t-value t-value)))
+                              (c (funcall f32
+                                          (/ 1.0
+                                             (nl-llm-quantize-target--f32-sqrt
+                                              (funcall f32 (+ 1.0 t-squared))))))
+                              (s (funcall f32 (* c t-value))))
+                         (aset matrix pp
+                               (funcall f32 (- app (funcall f32 (* t-value apq)))))
+                         (aset matrix qq
+                               (funcall f32 (+ aqq (funcall f32 (* t-value apq)))))
+                         (aset matrix pq 0.0)
+                         (aset matrix (+ (* q dimension) p) 0.0)
+                         (dotimes (r dimension)
+                           (unless (or (= r p) (= r q))
+                             (let* ((rp (+ (* r dimension) p))
+                                    (rq (+ (* r dimension) q))
+                                    (arp (aref matrix rp))
+                                    (arq (aref matrix rq))
+                                    (new-rp (funcall f32
+                                                     (- (funcall f32 (* c arp))
+                                                        (funcall f32 (* s arq)))))
+                                    (new-rq (funcall f32
+                                                     (+ (funcall f32 (* s arp))
+                                                        (funcall f32 (* c arq))))))
+                               (aset matrix rp new-rp)
+                               (aset matrix (+ (* p dimension) r) new-rp)
+                                 (aset matrix rq new-rq)
+                                 (aset matrix (+ (* q dimension) r) new-rq))))))))
+          (when converged (throw 'jacobi-converged nil))))))
+  matrix))
+
+(defun nl-llm-quantize-target--condition-from-eigenvalues (eigenvalues)
+  "Return b13726 float32 condition number for sorted EIGENVALUES."
+  (if (< (length eigenvalues) 20)
+      'infinity
+    (let* ((max-sigma
+            (nl-llm-quantize-target--f32-sqrt (max 0.0 (aref eigenvalues 0))))
+           (min-sigma
+            (nl-llm-quantize-target--f32-sqrt
+             (max 0.0 (aref eigenvalues 19)))))
+      (if (<= min-sigma (nl-llm-quantize--round-f32 1.0e-12))
+          'infinity
+        (let ((ratio (/ max-sigma min-sigma)))
+          (if (> ratio 3.4028234663852886e38)
+              'infinity
+            (nl-llm-quantize--round-f32 ratio)))))))
+
+(defun nl-llm-quantize-target--normal-f32 (state saved)
+  "Return b13726 libstdc++ standard-normal float and update SAVED."
+  (if (car saved)
+      (prog1 (cdr saved) (setcar saved nil) (setcdr saved nil))
+    (let ((x 0.0) (y 0.0) (radius 0.0) (f32 #'nl-llm-quantize--round-f32))
+      (while (or (> radius 1.0) (= radius 0.0))
+        (setq x (funcall f32 (- (funcall f32
+                                         (* 2.0
+                                            (funcall f32
+                                                     (/ (funcall f32 (float
+                                                                      (nl-llm-quantize-target--mt19937-next state)))
+                                                        4294967296.0))))
+                              1.0))
+              y (funcall f32 (- (funcall f32
+                                         (* 2.0
+                                            (funcall f32
+                                                     (/ (funcall f32 (float
+                                                                      (nl-llm-quantize-target--mt19937-next state)))
+                                                        4294967296.0))))
+                              1.0))
+              radius (funcall f32
+                              (+ (funcall f32 (* x x))
+                                 (funcall f32 (* y y))))))
+      (let* ((log-radius (nl-llm-quantize-target--f32-log radius))
+             (radial (funcall f32
+                              (/ (funcall f32 (* -2.0 log-radius)) radius)))
+             (multiplier (nl-llm-quantize-target--f32-sqrt radial))
+             (result (funcall f32 (* y multiplier))))
+        (setcar saved t)
+        (setcdr saved (funcall f32 (* x multiplier)))
+        result))))
+
+(defun nl-llm-quantize-target--gram-matrix (matrix rows columns)
+  "Return symmetric float32 MATRIX * transpose(MATRIX) in row order."
+  (let ((gram (make-vector (* rows rows) 0.0)))
+    (dotimes (i rows)
+      (cl-loop for j from i below rows do
+               (let ((sum 0.0))
+                 (dotimes (k columns)
+                   (setq sum (+ sum
+                                (* (aref matrix (+ (* i columns) k))
+                                   (aref matrix (+ (* j columns) k))))))
+                 (let ((value (nl-llm-quantize--round-f32 sum)))
+                   (aset gram (+ (* i rows) j) value)
+                   (aset gram (+ (* j rows) i) value)))))
+    gram))
+
+(defun nl-llm-quantize-target-estimate-kappa (rows)
+  "Estimate sample condition number from float32 ROWS as b13726 does.
+Return a finite binary32 condition number or the symbol `infinity' when the
+reference estimator cannot resolve its twentieth singular value.  This ports
+the HMT randomized SVD with one power iteration, its deterministic float
+Gaussian projection, and the exact Jacobi fallback used for small shapes."
+  (unless (and (listp rows) rows (vectorp (car rows)) (> (length (car rows)) 0)
+               (cl-every (lambda (row)
+                           (and (vectorp row) (= (length row) (length (car rows)))
+                                (cl-every #'numberp row))) rows))
+    (error "Invalid target condition-number sample rows"))
+  (let* ((width (length (car rows)))
+         (normalized (make-vector (* width (length rows)) 0.0))
+         (valid-count 0)
+         (f32 #'nl-llm-quantize--round-f32))
+    (dolist (row rows)
+      (let ((norm-squared 0.0) (finite t))
+        (dotimes (column width)
+          (let ((value (aref row column)))
+            (if (or (not (= value value)) (> (abs value) 3.4028234663852886e38))
+                (setq finite nil)
+              (setq norm-squared (+ norm-squared (* value value))))))
+        (when finite
+          (let ((norm (nl-llm-quantize-target--f32-sqrt norm-squared)))
+            (when (> norm 1.0e-8)
+              (let ((inverse (funcall f32 (/ 1.0 norm)))
+                    (offset (* valid-count width)))
+                (dotimes (column width)
+                  (aset normalized (+ offset column)
+                        (funcall f32 (* (aref row column) inverse))))
+                (setq valid-count (1+ valid-count))))))))
+    (cond
+     ((< valid-count 2) 'infinity)
+     (t
+      (let* ((n width) (m valid-count) (rank 25)
+             (direct (>= m rank))
+             (transpose (and (not direct) (>= n rank)))
+             (seed (logand (+ (* n #x9e3779b97f4a7c15)
+                              (* m #xbf58476d1ce4e5b9))
+                           #xffffffffffffffff))
+             (rng (nl-llm-quantize-target--mt19937 seed))
+             (saved (cons nil nil)))
+        (cond
+         (direct
+          (let* ((omega (make-vector (* n rank) 0.0)))
+            (dotimes (index (length omega))
+              (aset omega index
+                    (nl-llm-quantize-target--normal-f32 rng saved)))
+            (let* ((y0 (nl-llm-quantize-target--matmul-a
+                        normalized m n omega rank))
+                   (z (nl-llm-quantize-target--matmul-at-b
+                       normalized m n y0 rank))
+                   (y1 (nl-llm-quantize-target--matmul-a
+                        normalized m n z rank))
+                   (q (nl-llm-quantize-target--mgs-qr y1 m rank))
+                   (b (nl-llm-quantize-target--matmul-at-b q m rank
+                                                          normalized n))
+                   (gram (nl-llm-quantize-target--gram-matrix b rank n))
+                   (eigenvalues (make-vector rank 0.0)))
+              (nl-llm-quantize-target--jacobi-diagonalize gram rank)
+              (dotimes (index rank)
+                (aset eigenvalues index (aref gram (+ (* index rank) index))))
+              (nl-llm-quantize-target--condition-from-eigenvalues
+               (sort eigenvalues #'>)))))
+         (transpose
+          (let* ((omega (make-vector (* m rank) 0.0)))
+            (dotimes (index (length omega))
+              (aset omega index
+                    (nl-llm-quantize-target--normal-f32 rng saved)))
+            (let* ((y0 (nl-llm-quantize-target--matmul-at-b
+                        normalized m n omega rank))
+                   (z (nl-llm-quantize-target--matmul-a
+                       normalized m n y0 rank))
+                   (y1 (nl-llm-quantize-target--matmul-at-b
+                        normalized m n z rank))
+                   (q (nl-llm-quantize-target--mgs-qr y1 n rank))
+                   (b (make-vector (* rank m) 0.0)))
+              (dotimes (j rank)
+                (dotimes (k m)
+                  (let ((sum 0.0))
+                    (dotimes (i n)
+                      (setq sum (+ sum
+                                   (* (aref q (+ (* i rank) j))
+                                      (aref normalized (+ (* k n) i))))))
+                    (aset b (+ (* j m) k) (funcall f32 sum)))))
+              (let ((gram (nl-llm-quantize-target--gram-matrix b rank m))
+                    (eigenvalues (make-vector rank 0.0)))
+                (nl-llm-quantize-target--jacobi-diagonalize gram rank)
+                (dotimes (index rank)
+                  (aset eigenvalues index (aref gram (+ (* index rank) index))))
+                (nl-llm-quantize-target--condition-from-eigenvalues
+                 (sort eigenvalues #'>))))))
+         (t
+          (let* ((gram (if (<= m n)
+                           (nl-llm-quantize-target--gram-matrix normalized m n)
+                         (let ((transposed (make-vector (* n m) 0.0)))
+                           (dotimes (i m)
+                             (dotimes (j n)
+                               (aset transposed (+ (* j m) i)
+                                     (aref normalized (+ (* i n) j)))))
+                           (nl-llm-quantize-target--gram-matrix transposed n m))))
+                 (dimension (if (<= m n) m n))
+                 (eigenvalues (make-vector dimension 0.0)))
+            (nl-llm-quantize-target--jacobi-diagonalize gram dimension)
+            (dotimes (index dimension)
+              (aset eigenvalues index (aref gram (+ (* index dimension) index))))
+            (nl-llm-quantize-target--condition-from-eigenvalues
+             (sort eigenvalues #'>))))))))))
+
 (defun nl-llm-quantize-target--mt19937 (seed)
   "Return a mutable b13726-compatible MT19937 state for integer SEED."
   (let ((state (make-vector 625 0)))
