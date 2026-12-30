@@ -272,3 +272,6 @@ BERT/TextModel filtering.
 The decision `modify_tensors` method matches 1,286 source cases, checking head
 block offsets, `in_proj_` name translation, null and concrete block IDs, and
 unchanged delegation for encoder and classifier tensors.
+The decision hparam loader transformation also matches 1,282 reference runs,
+including both checkpoint config names, layer-count extension, and per-layer
+intermediate widths for ordinary and Julia decision heads.

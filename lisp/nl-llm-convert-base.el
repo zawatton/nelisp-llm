@@ -549,6 +549,24 @@ delegate NAME, DATA, and BLOCK-ID to PARENT-TRANSFORM."
                           (string-join (nthcdr 3 parts) ".") t t)))))
   (funcall parent-transform name data block-id))
 
+(defun nl-llm-convert-modernbert-decision-hparams (encoder-hparams decision)
+  "Apply b13726 `_load_decision_hparams' to ENCODER-HPARAMS and DECISION.
+Append decision head blocks and replace the scalar intermediate width with
+the per-layer widths used by the encoder and decision head."
+  (let* ((hparams (copy-hash-table encoder-hparams))
+         (layers (gethash "num_hidden_layers" hparams))
+         (head-layers (gethash "head_layers" decision))
+         (width (gethash "intermediate_size" hparams))
+         (head-width (* 4 (gethash "hidden_size" hparams))))
+    (puthash "architectures" '("ModernBertDecisionModel") hparams)
+    (puthash "decision" decision hparams)
+    (puthash "num_hidden_layers" (+ layers head-layers) hparams)
+    (puthash "intermediate_size"
+             (append (make-list (max 0 layers) width)
+                     (make-list (max 0 head-layers) head-width))
+             hparams)
+    hparams))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
