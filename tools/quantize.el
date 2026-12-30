@@ -305,6 +305,52 @@ budget decision in b13726 `target_bpw_type'."
           :unpinned-min-bytes unpinned-minimum :clamped clamped
           :budget-bytes (if clamped variable-min (- requested fixed)))))
 
+(defun nl-llm-quantize-target-relaxation (tensors mu)
+  "Choose tensor candidates for Lagrangian multiplier MU.
+TENSORS is an ordered list of plists, each with positive :boost and a
+:candidates list of (:bytes N :error FLOAT) plists. Return :choices (candidate
+indices), :bytes, and :cost. The comparison ports the b13726 relaxation in
+`target_bpw_type', including its epsilon and smaller-byte tie break."
+  (unless (and (numberp mu) (>= mu 0)
+               (cl-every
+                (lambda (tensor)
+                  (let ((boost (plist-get tensor :boost))
+                        (candidates (plist-get tensor :candidates)))
+                    (and (numberp boost) (> boost 0)
+                         (listp candidates) candidates
+                         (cl-every
+                          (lambda (candidate)
+                            (and (integerp (plist-get candidate :bytes))
+                                 (>= (plist-get candidate :bytes) 0)
+                                 (numberp (plist-get candidate :error))))
+                          candidates))))
+                tensors))
+    (error "Invalid target relaxation inputs"))
+  (let ((choices nil) (bytes 0) (cost 0.0))
+    (dolist (tensor tensors)
+      (let* ((candidates (plist-get tensor :candidates))
+             (boost (plist-get tensor :boost))
+             (effective-mu (/ mu boost))
+             (best 0)
+             (best-candidate (car candidates)))
+        (cl-loop for candidate in (cdr candidates)
+                 for index from 1
+                 for lr = (+ (- (plist-get candidate :error)
+                                (plist-get best-candidate :error))
+                             (* effective-mu
+                                (- (float (plist-get candidate :bytes))
+                                   (plist-get best-candidate :bytes))
+                                8.0))
+                 when (or (< lr -1.0e-12)
+                          (and (<= (abs lr) 1.0e-12)
+                               (< (plist-get candidate :bytes)
+                                  (plist-get best-candidate :bytes))))
+                 do (setq best index best-candidate candidate))
+        (push best choices)
+        (setq bytes (+ bytes (plist-get best-candidate :bytes))
+              cost (+ cost (plist-get best-candidate :error)))))
+    (list :choices (nreverse choices) :bytes bytes :cost cost)))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")

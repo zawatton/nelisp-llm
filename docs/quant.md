@@ -378,6 +378,11 @@ that adapter.
   rounded byte count, fixed GGUF/non-quantized/pinned bytes, candidate min/max,
   clamp, and pinned-size reachability. A compiled reference adapter compares
   806 deterministic and varied cases on Emacs and NeLisp.
+- The target Lagrangian relaxation now chooses each tensor candidate from
+  byte/error records for a multiplier, including boost scaling and the
+  epsilon/smaller-byte tie rule. Its source-expression adapter passes 804
+  varied cases on Emacs and NeLisp; the multiplier search and remaining-budget
+  auction are still separate.
 - Runtime benchmarks and optimization on Emacs and NeLisp.
 
 The current fixture files total under 3 KB.
@@ -793,6 +798,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Legacy and modern imatrix file dispatch and normalized tensor weights | normalized values match the b13726-derived fixtures on Emacs and NeLisp |
 | DKL probe include/exclude filtering and target-scoring dispatch | exact b13726 source behavior for 400 generated cases on Emacs and NeLisp |
 | Target BPW/size byte budget and pin reachability boundary | exact reference results for 806 cases on Emacs and NeLisp |
+| Target Lagrangian candidate relaxation | exact choices and byte/cost sums for 804 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
