@@ -1379,7 +1379,8 @@ int main() {
                 case 17: schema = json{{"type", "array"},
                                        {"items", json{{"oneOf", json::array({
                                            json{{"enum", json::array({"red", "blue"})}},
-                                           json{{"type", "integer"}}})}}}}; break;
+                                           json{{"type", "integer"}, {"minimum", -bound - 14},
+                                                {"maximum", -bound - 9}}})}}}}; break;
                 case 18: schema = json{{"type", "object"},
                                        {"properties", json{{"items", json{{"type", "array"},
                                            {"items", json{{"anyOf", json::array({
