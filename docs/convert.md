@@ -398,3 +398,6 @@ optional remote model IDs in both runtimes.
 The BailingMoeV3VL text filter now drops top-level `linear_proj` entries before
 running the BailingMoeV3 MTP and expert-bias filter. This composed method
 matches 80 reference cases on both runtimes.
+The BailingMoeV3 `set_vocab` override delegates to GPT-2 vocabulary setup;
+32 extracted-source calls confirm the operation and return behavior on both
+runtimes.

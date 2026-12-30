@@ -1474,6 +1474,10 @@ The first element is the class's `_main_layers' value; the second is the
 result returned by the parent index operation for REMOTE-HF-MODEL-ID."
   (list (gethash "num_hidden_layers" hparams) parent-result))
 
+(defun nl-llm-convert-bailingmoe3-vocab-operations ()
+  "Return the b13726 BailingMoeV3Model.set_vocab operation."
+  (list (list 'set_vocab_gpt2)))
+
 (defun nl-llm-convert-bailingmoe3vl-text-filter-name (name main-layers no-mtp mtp-only)
   "Apply b13726 BailingMoeV3VLModel.filter_tensors text-side behavior.
 Drop top-level `linear_proj' tensors, then delegate all other names to the
