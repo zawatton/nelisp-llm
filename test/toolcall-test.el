@@ -2796,6 +2796,40 @@
           (let ((found (car (plist-get result :tool-calls))))
             (and (equal "tool-149999" (plist-get found :name))
                  (null (plist-get found :arguments))))))
+      (let* ((tools (cl-loop for index below 150000
+                             collect (list :name (format "tool-%06d" index)
+                                           :parameters '(:type "object"))))
+             (direct (nl-llm-toolcall-parser
+                      "<|assistant to=" (list :format 'harmony :tools tools)))
+             (gpt-oss (nl-llm-toolcall-parser
+                       "<|start|>assistant to=functions.<|channel|>"
+                       (list :format 'harmony :tools tools)))
+             (direct-result
+              (nl-llm-toolcall-parse
+               direct "<|assistant to=tool-149999|>{\"x\":1}<|call|>" nil))
+             (gpt-oss-result
+              (nl-llm-toolcall-parse
+               gpt-oss
+               " to=functions.tool-149999<|channel|>analysis<|message|>{\"x\":1}<|call|>"
+               nil)))
+        (nl-llm-toolcall-test-check "Harmony recipient lookup handles 150,000 tools"
+          (and (equal "tool-149999"
+                      (plist-get (car (plist-get direct-result :tool-calls)) :name))
+               (equal '(:x 1)
+                      (plist-get (car (plist-get direct-result :tool-calls)) :arguments))))
+        (nl-llm-toolcall-test-check "GPT-OSS recipient lookup handles 150,000 tools"
+          (and (equal "tool-149999"
+                      (plist-get (car (plist-get gpt-oss-result :tool-calls)) :name))
+               (equal '(:x 1)
+                      (plist-get (car (plist-get gpt-oss-result :tool-calls)) :arguments)))))
+      (let* ((parser (nl-llm-toolcall-parser
+                      "<|assistant to="
+                      '(:format harmony :tools ((:name "special function")))))
+             (result (nl-llm-toolcall-parse
+                      parser "<|assistant to=special function|>{\"x\":1}<|call|>" nil)))
+        (nl-llm-toolcall-test-check "Harmony recipient preserves declared spaces"
+          (equal "special function"
+                 (plist-get (car (plist-get result :tool-calls)) :name))))
       (nl-llm-toolcall-test-check "Harmony XML trigger and call grammar"
         (and (eq 'harmony-xml (nl-llm-toolcall-parser-format harmony-xml))
              (member "<|start|>assistant to=" (nl-llm-toolcall-trigger-words harmony-xml))

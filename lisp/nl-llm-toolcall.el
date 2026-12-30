@@ -1236,40 +1236,53 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--scan-harmony (parser text &optional partial)
   "Scan Harmony-style `to=NAME' assistant headers in TEXT using PARSER tools."
-  (let* ((names (nl-llm-toolcall-parser-tool-names parser))
-         (name-regexp
-          (if names
-              (regexp-opt (sort (copy-sequence names)
-                                (lambda (left right) (> (length left) (length right)))) t)
-            "\\([[:alnum:]_.-]+\\)"))
-         (i 0) calls spans)
-    (while (string-match (concat "<|assistant[^|]*[ \t]to=" name-regexp "[^|]*|>") text i)
-      (let* ((start (match-beginning 0)) (header-end (match-end 0))
-             (name (match-string 1 text))
-             (end-match (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\)|>" text header-end))
-             (body-end (or end-match (length text)))
-             (span-end (if end-match (match-end 0) body-end))
-             (body (string-trim (substring text header-end body-end))))
-        (when (or end-match (not partial))
-          (push (nl-llm-toolcall--call nil name (if (string-empty-p body) nil
-                                                  (nl-llm-toolcall--json-read body))) calls)
-          (push (cons start span-end) spans))
-        (setq i (max header-end span-end))))
+  (let ((names (nl-llm-toolcall-parser-tool-name-set parser))
+        (i 0) calls spans)
+    (while (string-match "<|assistant[^|]*[ \t]to=" text i)
+      (let* ((start (match-beginning 0))
+             (name-start (match-end 0))
+             (name-boundary
+              (let ((channel (string-match "<|" text name-start))
+                    (close (string-match "|>" text name-start)))
+                (if (and channel (or (null close) (< channel close))) channel close)))
+             (header-end (and name-boundary (string-match "|>" text name-boundary))))
+        (if (null header-end)
+            (setq i (length text))
+          (let* ((name (string-trim-right (substring text name-start name-boundary)))
+                 (valid-name (if names (gethash name names)
+                               (string-match-p "\\`[[:alnum:]_.-]+\\'" name)))
+                 (body-start (+ header-end (length "|>")))
+                 (end-match (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\)|>"
+                                          text body-start))
+                 (body-end (or end-match (length text)))
+                 (span-end (if end-match (match-end 0) body-end))
+                 (body (string-trim (substring text body-start body-end))))
+            (when (and valid-name (or end-match (not partial)))
+              (push (nl-llm-toolcall--call nil name
+                                           (if (string-empty-p body) nil
+                                             (nl-llm-toolcall--json-read body)))
+                    calls)
+              (push (cons start span-end) spans))
+            (setq i (max (1+ start) span-end))))))
     ;; GPT-OSS writes the recipient before a channel marker or inside a
     ;; channel header, then uses `<|message|>' rather than a `|>' header end.
     (let ((cursor 0))
-      (while (string-match (concat "to=functions\\." name-regexp) text cursor)
+      (while (string-match "to=functions\\." text cursor)
         (let* ((at (match-beginning 0))
-               (header-start (match-end 0))
-               (name (match-string 1 text))
-               (header-end (string-match "<|message|>" text header-start))
+               (name-start (match-end 0))
+               (name-end (or (string-match "<|" text name-start) (length text)))
+               (name (string-trim-right (substring text name-start name-end)))
+               (valid-name (if names (gethash name names)
+                             (string-match-p "\\`[[:alnum:]_.-]+\\'" name)))
+               (header-end (string-match "<|message|>" text name-end))
                (body-start (and header-end (match-end 0)))
                (end-match (and body-start
                                (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\|end\\)|>"
                                              text body-start)))
                (body-end (or end-match (length text)))
                (span-end (if end-match (match-end 0) body-end))
-               (body (and body-start (string-trim (substring text body-start body-end))))
+               (body (and body-start
+                          (string-trim (substring text body-start body-end))))
                (context-start nil)
                (search 0))
           (while (and (< search at)
@@ -1282,7 +1295,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                         (memq (aref text (1- context-start)) '(32 9 10 13)))
               (setq context-start (1- context-start))))
           (unless (cl-some (lambda (span) (and (<= (car span) at) (< at (cdr span)))) spans)
-            (when (and body-start (or end-match (not partial)))
+            (when (and valid-name body-start (or end-match (not partial)))
               (push (nl-llm-toolcall--call "" name
                                            (if (string-empty-p body) nil
                                              (nl-llm-toolcall--json-read body)))

@@ -148,7 +148,7 @@ than writing expected output by hand.
 | 88 | Cohere `Action:` JSON code block (single `tool_name`/`parameters` call, `test-chat.cpp`) | Pass | Content, empty ID, tool name, and argument object match a fixture generated through b13726 `standard_json_tools` |
 | 89 | Every character prefix of a Cohere markdown action block | Pass | Accumulated content, reasoning, and argument deltas equal the final parse |
 | 90 | Mistral `[TOOL_CALLS]` JSON array (reference ID, name, and arguments) | Pass | Fields match a fixture generated with b13726 `standard_json_tools`; every prefix reconstructs the final parse |
-| 91 | GPT-OSS recipient in role and channel headers (`test-chat.cpp`) | Pass | `functions.` is removed from the tool name, and both header forms keep deltas append-only at every prefix |
+| 91 | GPT-OSS recipient in role and channel headers (`test-chat.cpp`) | Pass | `functions.` is removed from the tool name, both header forms keep deltas append-only at every prefix, and declared names with spaces remain intact. Stress cases check the last name in 150,000-tool tables for the direct Harmony and GPT-OSS recipient forms |
 | 92 | Inkling 1/2 header, thinking/text blocks, JSON calls, and parallel call blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning, names and arguments; required/none choices and every-prefix deltas are also checked |
 | 93 | Ministral 3 `[THINK]` ending at `[/THINK]` or `[TOOL_CALLS]` (`test-chat.cpp`) | Pass | Four outputs from a b13726 PEG builder compare open/closed reasoning and marked calls; every-prefix deltas match the final result |
 | 94 | K2 Horizon `<ifm|tool_calls>` XML/JSON and thinking blocks (`test-chat.cpp`) | Pass | Four outputs from a b13726 PEG builder compare content, reasoning, names and arguments; every-prefix deltas match |
@@ -295,7 +295,9 @@ The declared-name table is shared by Muse and Harmony XML, and the recipient
 scanner advances across recipient delimiters instead of building a regexp with
 every tool name. These measurements exclude grammar construction. A Functionary
 parser with 150,000 declared tools built in 0.56 seconds and scanned a partial
-call to the last tool in 0.003 seconds; the combined run took 0.57 seconds. The
+call to the last tool in 0.003 seconds; the combined run took 0.57 seconds. A
+standard Harmony parser with 150,000 tools built in 0.644 seconds and parsed a
+call to the last name in 0.000375 seconds; the combined run took 0.645 seconds. The
 partial-recipient check uses the parser's sorted name vector and binary search,
 not a regexp expanded from the vocabulary.
 
@@ -304,7 +306,7 @@ source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 267 checks.
+all 270 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
