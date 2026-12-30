@@ -1666,6 +1666,8 @@ int main() {
              json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", "string"}, {"minLength", -1}}}}}},
              json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", "string"}, {"maxLength", -1}}}}}},
+             json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", "array"}, {"minItems", -1},
                                                        {"items", json{{"type", "integer"}}}}}}}},
              json{{"type", "object"},
