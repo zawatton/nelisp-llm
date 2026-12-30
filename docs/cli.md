@@ -165,14 +165,16 @@ needed for the `llama-bench`, `llama-gguf-split`, and `llama-batched-bench`
 parsers. Full metadata and parser behavior for other program-specific options
 remain open.
 The new `random-cli-bench-params.py` oracle compares the `llama-bench` model
-and HF-file string-vector parameters and the scalar repetitions parameter,
-including repeated aliases and comma, empty, whitespace, and UTF-8 elements.
-Ten seeds of 1,000 argv cases matched the reference on Emacs and NeLisp
-(20,000 cases, zero differences). HF-repo values are not passed to the parser
-oracle because `parse_cmd_params` invokes the model handler and starts a remote
-Hugging Face download; this remains a named, network-dependent case. The
-integer ranges and enum vectors in the bench-local parser still need
-parameter-result oracles.
+and HF-file string-vector parameters, scalar repetitions, and integer-range
+vectors, including repeated aliases, comma and empty string-list elements,
+whitespace, UTF-8, negative ranges, strides, multipliers, descending ranges,
+and malformed repetition values. Ten seeds of 1,000 argv cases matched the
+reference on Emacs and NeLisp (20,000 cases, zero differences). The comparison
+also covers empty parsed ranges falling back to the reference defaults. HF-repo
+values are not passed to the parser oracle because `parse_cmd_params` invokes
+the model handler and starts a remote Hugging Face download; this remains a
+named, network-dependent case. Bench enum vectors and the remaining local
+parameters still need parameter-result oracles.
 Windows startup config discovery and
 legacy user-config migration now follow `common_params_apply_system_config`:
 PROGRAMDATA's `llama.cpp` then `llama` files, followed by APPDATA user config;

@@ -949,9 +949,15 @@ def reference_llama_bench_options(device_names):
         else:
             validator, allowed = None, []
         vector_string_params = {"model", "hf_repo", "hf_file"}
-        value_transform = ("bench-string-list"
-                           if parameter in vector_string_params
-                           and "string_split<std::string>" in body else None)
+        if parameter in vector_string_params and "string_split<std::string>" in body:
+            value_transform = "bench-string-list"
+        elif "parse_int_range" in body:
+            value_transform = ("bench-int-range-negative" if "allow_negative" in body
+                               else "bench-int-range")
+        else:
+            value_transform = None
+        append_values = bool(re.search(
+            rf"params\.{re.escape(parameter)}\.(?:insert|push_back)\s*\(", body))
         row = {"names": names, "argument_kind": "string" if takes_value else "void",
                "takes_value": takes_value, "value_count": 1,
                "value_hint": "VALUE" if takes_value else None,
@@ -959,7 +965,7 @@ def reference_llama_bench_options(device_names):
                "validator": validator,
                "allowed_values": allowed, "local_parser": True,
                "value_range": None, "value_transform": value_transform,
-               "append_values": value_transform is not None,
+               "append_values": append_values,
                "numeric_kind": ("int" if validator == "bench-stoi" else None),
                "constant_assignments": [],
                "environment": None, "examples": ["LLAMA_EXAMPLE_BENCH"],
@@ -2200,6 +2206,14 @@ def main():
        ((equal (plist-get row :value-transform) "bench-string-list")
         (split-string validated "," nil))
        ((member (plist-get row :value-transform)
+                '("bench-int-range" "bench-int-range-negative"))
+        (unless (fboundp 'nl-llm-cli-bench-parse-int-range)
+          (require 'nl-llm-cli))
+        (nl-llm-cli-bench-parse-int-range
+         validated
+         (equal (plist-get row :value-transform)
+                "bench-int-range-negative")))
+       ((member (plist-get row :value-transform)
                 '("scaled-lora" "scaled-control-vector"
                   "lora-list" "control-vector-list"
                   "device-list" "mmproj-device"
@@ -2412,6 +2426,8 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "",
         "(require 'cl-lib)",
         "(require 'json)",
+        "",
+        '(declare-function nl-llm-cli-bench-parse-int-range "nl-llm-cli" (text &optional allow-negative))',
         "",
         f"(defconst nl-llm-args--reference-help {lisp_string(help_text)}",
         '  "Exact `llama-cli --help` text from the pinned reference build.")',
@@ -2799,19 +2815,25 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                                        '(\"spec-types\" \"dry-sequence-breaker\")))",
         "                            (let ((previous (or (plist-get result parameter)",
         "                                                (and (equal (plist-get row :value-transform) \"spec-types\") '(0))))",
-        "                                  (new-values (if (equal (plist-get row :value-transform) \"dry-sequence-breaker\")",
-        "                                                  (if (equal parsed-values \"none\") nil (list parsed-values))",
-        "                                                (if (and (listp parsed-values) parsed-values)",
-        "                                                  parsed-values (list parsed-values)))))",
-        "                              (setq result",
-        "                                    (plist-put result parameter",
+        "                                  (new-values (cond",
+        "                                               ((equal (plist-get row :value-transform) \"dry-sequence-breaker\")",
+        "                                                (if (equal parsed-values \"none\") nil (list parsed-values)))",
+        "                                               ((and (null parsed-values)",
+        "                                                     (member (plist-get row :value-transform)",
+        "                                                             '(\"int-list\" \"bench-int-range\"",
+        "                                                               \"bench-int-range-negative\"))) nil)",
+        "                                               ((and (listp parsed-values) parsed-values) parsed-values)",
+        "                                               (t (list parsed-values)))))",
+        "                              (when (or previous new-values)",
+        "                                (setq result",
+        "                                      (plist-put result parameter",
         "                                               (if (equal (plist-get row :value-transform) \"dry-sequence-breaker\")",
         "                                                   (if (equal parsed-values \"none\") nil",
         "                                                     (append (or previous nil) new-values))",
         "                                                 (if previous",
         "                                                     (append (if (listp previous) previous (list previous))",
         "                                                             new-values)",
-        "                                                   new-values)))))",
+        "                                                   new-values))))))",
         "                          (setq result (plist-put result parameter parsed-values)))))))",
         "                (let ((assignments (plist-get row :constant-assignments)))",
         "                  (if assignments",
@@ -2824,6 +2846,22 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                      (setq handler-value value)",
         "                      (setq result (plist-put result parameter value)))))))))",
         "      (setq result (nl-llm-args--apply-side-effects result side-effects handler-value)))",
+        "    (when (equal program \"llama-bench\")",
+        "      (dolist (row nl-llm-args-option-table)",
+        "        (let ((parameter (plist-get row :parameter))",
+        "              (default (plist-get row :default-text))",
+        "              (transform (plist-get row :value-transform))",
+        "              (validator (plist-get row :validator)))",
+        "          (when (and (member program (plist-get row :programs))",
+        "                     (or (not (plist-member result parameter))",
+        "                         (null (plist-get result parameter)))",
+        "                     (stringp default) (not (equal default \"unused\"))",
+        "                     (or (member transform '(\"bench-int-range\" \"bench-int-range-negative\" \"bench-string-list\"))",
+        "                         (equal validator \"bench-stoi\")))",
+        "            (setq result",
+        "                  (plist-put result parameter",
+        "                             (nl-llm-args--parse-option-value",
+        "                              row default (car (plist-get row :names)) program)))))))",
         "    (when (equal program \"llama-gguf-split\")",
         "      (unless (or (gethash \"--help\" seen-args)",
         "                  (gethash \"--version\" seen-args)",

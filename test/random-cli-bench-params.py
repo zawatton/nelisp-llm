@@ -29,9 +29,11 @@ def source_rows(generator):
     options = generator.reference_llama_bench_options([])
     rows = {}
     for option in options.values():
-        if (option.get("value_transform") == "bench-string-list"
-                and option["parameter"] in ("model", "hf_file")
-                or option["parameter"] == "reps"):
+        transform = option.get("value_transform")
+        if ((transform == "bench-string-list"
+             and option["parameter"] in ("model", "hf_file"))
+                or option["parameter"] == "reps"
+                or transform in ("bench-int-range", "bench-int-range-negative")):
             rows[option["parameter"]] = option
     return list(rows.values())
 
@@ -40,9 +42,15 @@ def make_cases(rows, seed, count):
     rng = random.Random(seed)
     cases = []
     def value_for(row):
-        values = (("0", "1", "5", "17", "-1", "2tail")
-                  if row["parameter"] == "reps" else
-                  ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9"))
+        transform = row.get("value_transform")
+        if row["parameter"] == "reps":
+            values = ("0", "1", "5", "17", "-1", "2tail")
+        elif transform == "bench-int-range-negative":
+            values = ("-1", "-2-2+1", "-2-4*2", "-3,0-2")
+        elif transform == "bench-int-range":
+            values = ("0", "1", "2,4", "1-3", "1-6+2", "1-3*2", "5-3")
+        else:
+            values = ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9")
         return rng.choice(values)
     for index in range(count):
         shape = index % 6
@@ -97,6 +105,16 @@ static void emit(const std::vector<std::string> & values) {
     }
     std::cout << ']';
 }
+static void emit(const std::vector<int> & values) {
+    std::cout << '[';
+    bool first = true;
+    for (int value : values) {
+        if (!first) std::cout << ',';
+        first = false;
+        std::cout << value;
+    }
+    std::cout << ']';
+}
 int main(int argc, char ** argv) {
     const cmd_params params = parse_cmd_params(argc, argv);
     std::cout << "{\"model\":";
@@ -105,7 +123,18 @@ int main(int argc, char ** argv) {
     emit(params.hf_repo);
     std::cout << ",\"hf_file\":";
     emit(params.hf_file);
-    std::cout << ",\"reps\":" << params.reps << "}\n";
+    std::cout << ",\"reps\":" << params.reps
+              << ",\"n_prompt\":"; emit(params.n_prompt);
+    std::cout << ",\"n_gen\":"; emit(params.n_gen);
+    std::cout << ",\"n_depth\":"; emit(params.n_depth);
+    std::cout << ",\"n_batch\":"; emit(params.n_batch);
+    std::cout << ",\"n_ubatch\":"; emit(params.n_ubatch);
+    std::cout << ",\"n_threads\":"; emit(params.n_threads);
+    std::cout << ",\"poll\":"; emit(params.poll);
+    std::cout << ",\"n_gpu_layers\":"; emit(params.n_gpu_layers);
+    std::cout << ",\"n_cpu_moe\":"; emit(params.n_cpu_moe);
+    std::cout << ",\"main_gpu\":"; emit(params.main_gpu);
+    std::cout << "}\n";
 }
 '''.replace("__LLAMA_BENCH_SOURCE__", str(
         generator.DEFAULT_REF.parents[2] / "tools/llama-bench/llama-bench.cpp")),
@@ -142,7 +171,17 @@ def lisp_expression(cases):
                 (list (or (plist-get parsed :model) [])
                       (or (plist-get parsed :hf_repo) [])
                       (or (plist-get parsed :hf_file) [])
-                      (or (plist-get parsed :reps) :json-false))
+                      (or (plist-get parsed :reps) :json-false)
+                      (or (plist-get parsed :n_prompt) [])
+                      (or (plist-get parsed :n_gen) [])
+                      (or (plist-get parsed :n_depth) [])
+                      (or (plist-get parsed :n_batch) [])
+                      (or (plist-get parsed :n_ubatch) [])
+                      (or (plist-get parsed :n_threads) [])
+                      (or (plist-get parsed :poll) [])
+                      (or (plist-get parsed :n_gpu_layers) [])
+                      (or (plist-get parsed :n_cpu_moe) [])
+                      (or (plist-get parsed :main_gpu) []))
               :json-false)
             rows)))
   (princ (json-encode (vconcat (nreverse rows)))))'''.replace("CASE-DATA", encoded)
@@ -189,9 +228,12 @@ def main():
                                  actual_run.stderr[-500:] + " " + str(error))
             failures = []
             for index, (want, got) in enumerate(zip(expected, actual)):
-                converted = ({"model": got[0], "hf_repo": got[1], "hf_file": got[2],
-                              "reps": got[3]}
-                             if isinstance(got, list) and len(got) == 4 else None)
+                field_order = ("model", "hf_repo", "hf_file", "reps", "n_prompt",
+                               "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
+                               "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu")
+                converted = (dict(zip(field_order, got))
+                             if isinstance(got, list) and len(got) == len(field_order)
+                             else None)
                 active = {field_names[name] for name in cases[index] if name in field_names}
                 compared_want = ({key: want[key] for key in active} if want else None)
                 compared_got = ({key: converted[key] for key in active}
