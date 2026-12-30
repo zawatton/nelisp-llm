@@ -844,6 +844,22 @@ PARENT-TRANSFORM with the resulting name, DATA, and BLOCK-ID."
            (setq name "classifier.out_proj.bias"))))
   (funcall parent-transform name data block-id))
 
+(defun nl-llm-convert-bert-extra-dense-tensor (dense-modules-p bert-architecture-p
+                                                             dense-directory-p config weight)
+  "Apply b13726 BertModel.generate_extra_tensors dense-head branch.
+Return writer operations and the generated tensor pair, or nil when the
+branch is not selected. WEIGHT is supplied by the safetensors reader."
+  (when (and (nl-llm-convert--python-truthy-p dense-modules-p)
+             bert-architecture-p
+             (nl-llm-convert--python-truthy-p dense-directory-p))
+    (unless (and (eq (gethash "bias" config :missing) :false)
+                 (member (gethash "activation_function" config)
+                         '("torch.nn.Identity"
+                           "torch.nn.modules.linear.Identity")))
+      (error "BERT dense export requires a bias-free projection with identity activation"))
+    (list (list (list 'add_embedding_length_out (gethash "out_features" config)))
+          (list (list "dense_2" weight)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

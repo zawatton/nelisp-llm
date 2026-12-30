@@ -297,3 +297,5 @@ tokens.
 The decision `set_vocab` override is ported as writer operations and matches
 1,282 reference runs, including the temporary tokenizer directory behavior's
 resulting GPT-2 vocabulary call, token type count, and full template payload.
+
+BERT's Sentence-Transformers dense projection extra tensor method matches 69 source cases, including its selection guard, config validation errors, output embedding length metadata, and `dense_2` weight naming.
