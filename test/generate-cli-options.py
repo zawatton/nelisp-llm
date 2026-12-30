@@ -969,6 +969,8 @@ def reference_llama_bench_options(device_names):
             value_transform = "bench-unsigned-csv"
         elif parameter == "tensor_split" and "params.tensor_split.push_back" in body:
             value_transform = "bench-tensor-split"
+        elif parameter == "devices" and "parse_devices_arg(combo)" in body:
+            value_transform = "bench-device-list"
         elif "parse_int_range" in body:
             value_transform = ("bench-int-range-negative" if "allow_negative" in body
                                else "bench-int-range")
@@ -2067,7 +2069,8 @@ def main():
                            items))
           (user-error "invalid benchmark unsigned integer"))))
     (when (equal validator "bench-stof")
-      (let ((items (if (string-empty-p value) nil (split-string value "," nil))))
+      (let ((items (if (string-empty-p value) nil
+                     (split-string value "[,;/]+" nil))))
         (when (or (string-empty-p value)
                   (cl-some (lambda (item) (not (nl-llm-args--stof-valid-p item))) items))
           (user-error "invalid benchmark float"))))
@@ -2085,10 +2088,23 @@ def main():
     (when (and (equal validator "device-list")
                (not (let ((items (split-string value "," nil)))
                       (and items
-                           (if (equal items '("none")) t
-                             (and (not (member "none" items))
-                                  (cl-every (lambda (item) (member item allowed))
-                                            items)))))))
+                           (if (plist-get row :local-parser)
+                               (cl-every
+                                (lambda (combo)
+                                  (let ((combo (string-trim combo)))
+                                    (or (member combo '("auto" "none"))
+                                        (and (not (string-empty-p combo))
+                                             (cl-every
+                                              (lambda (device)
+                                                (let ((device (string-trim device)))
+                                                  (and (not (member device '("auto" "none")))
+                                                       (member device allowed))))
+                                              (split-string combo "/" nil))))))
+                                items)
+                             (if (equal items '("none")) t
+                               (and (not (member "none" items))
+                                    (cl-every (lambda (item) (member item allowed))
+                                              items))))))))
       (user-error "Invalid device list for %s: %s" label value))
     (when (and (equal (plist-get row :value-transform) "mmproj-device")
                (not (equal value "none"))
@@ -2738,6 +2754,21 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                (let ((item (assq char map))) (when item (push (cdr item) out))))))",
         "           ((equal transform \"float-list\")",
         "            (mapcar (lambda (part) (string-to-number (string-trim part))) (split-string validated \",\" t)))",
+        "           ((equal transform \"bench-tensor-split\")",
+        "            (mapcar (lambda (part)",
+        "                      (vconcat",
+        "                       (nl-llm-args--handler-values",
+        "                        (replace-regexp-in-string \";\" \"/\" part t t)",
+        "                        name \"tensor-split\")))",
+        "                    (split-string validated \",\" nil)))",
+        "           ((equal transform \"bench-device-list\")",
+        "            (mapcar (lambda (combo)",
+        "                      (setq combo (string-trim combo))",
+        "                      (cond ((equal combo \"auto\") \"auto\")",
+        "                            ((equal combo \"none\") \"none\")",
+        "                            (t (vconcat (mapcar #'string-trim",
+        "                                               (split-string combo \"/\" nil))))))",
+        "                    (split-string validated \",\" nil)))",
         "           ((equal transform \"reciprocal-float\")",
         "            (let ((number (nl-llm-args--number-value row validated name)))",
         "              (cond ((not (= number number)) number)",

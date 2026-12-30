@@ -318,7 +318,7 @@
    (:names ("-mg" "--main-gpu") :negated () :source-order 414 :argument-kind "string" :parameter :main_gpu :parameter-keys nil :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-mg, --main-gpu <i>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-int-range" :value-transform "bench-int-range" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "0" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "            (default: 0)")
    (:names ("-nkvo" "--no-kv-offload") :negated () :source-order 415 :argument-kind "string" :parameter :no_kv_offload :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-nkvo, --no-kv-offload <0|1>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-bool-csv" :value-transform "bench-bool-list" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "0" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("0" "1") :description "            (default: 0)")
    (:names ("-fa" "--flash-attn") :negated () :source-order 416 :argument-kind "string" :parameter :flash_attn :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-fa, --flash-attn <on|off|auto>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-truthy-auto" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "auto" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("on" "enabled" "true" "1" "off" "disabled" "false" "0" "auto" "-1") :description "            (default: auto)")
-   (:names ("-dev" "--device") :negated () :source-order 417 :argument-kind "string" :parameter :devices :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-dev, --device <dev0/dev1/...>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "device-list" :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "auto" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("auto" "none" "none") :description "            (default: auto)")
+   (:names ("-dev" "--device") :negated () :source-order 417 :argument-kind "string" :parameter :devices :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-dev, --device <dev0/dev1/...>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "device-list" :value-transform "bench-device-list" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "auto" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("auto" "none" "none") :description "            (default: auto)")
    (:names ("-lm" "--load-mode") :negated () :source-order 418 :argument-kind "string" :parameter :load_mode :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-lm, --load-mode <auto|none|mmap|mlock|mmap+mlock|dio> (default: auto)" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-enum" :value-transform "bench-enum-csv" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text nil :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("auto" "none" "mmap" "mlock" "mmap+mlock" "dio") :description "")
    (:names ("-lzm" "--lazy-mode") :negated () :source-order 419 :argument-kind "string" :parameter :lazy_mode :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-lzm, --lazy-mode <on|auto|off>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-enum" :value-transform "bench-enum-csv" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "auto" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("on" "auto" "off") :description "            (default: auto)")
    (:names ("-embd" "--embeddings") :negated () :source-order 420 :argument-kind "string" :parameter :embeddings :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-embd, --embeddings <0|1>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-bool-csv" :value-transform "bench-bool-list" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "0" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("0" "1") :description "            (default: 0)")
@@ -1073,10 +1073,23 @@
     (when (and (equal validator "device-list")
                (not (let ((items (split-string value "," nil)))
                       (and items
-                           (if (equal items '("none")) t
-                             (and (not (member "none" items))
-                                  (cl-every (lambda (item) (member item allowed))
-                                            items)))))))
+                           (if (plist-get row :local-parser)
+                               (cl-every
+                                (lambda (combo)
+                                  (let ((combo (string-trim combo)))
+                                    (or (member combo '("auto" "none"))
+                                        (and (not (string-empty-p combo))
+                                             (cl-every
+                                              (lambda (device)
+                                                (let ((device (string-trim device)))
+                                                  (and (not (member device '("auto" "none")))
+                                                       (member device allowed))))
+                                              (split-string combo "/" nil))))))
+                                items)
+                             (if (equal items '("none")) t
+                               (and (not (member "none" items))
+                                    (cl-every (lambda (item) (member item allowed))
+                                              items))))))))
       (user-error "Invalid device list for %s: %s" label value))
     (when (and (equal (plist-get row :value-transform) "mmproj-device")
                (not (equal value "none"))
@@ -2007,6 +2020,14 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
                        (nl-llm-args--handler-values
                         (replace-regexp-in-string ";" "/" part t t)
                         name "tensor-split")))
+                    (split-string validated "," nil)))
+           ((equal transform "bench-device-list")
+            (mapcar (lambda (combo)
+                      (setq combo (string-trim combo))
+                      (cond ((equal combo "auto") "auto")
+                            ((equal combo "none") "none")
+                            (t (vconcat (mapcar #'string-trim
+                                               (split-string combo "/" nil))))))
                     (split-string validated "," nil)))
            ((equal transform "reciprocal-float")
             (let ((number (nl-llm-args--number-value row validated name)))

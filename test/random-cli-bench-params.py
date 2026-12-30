@@ -34,7 +34,8 @@ def source_rows(generator):
              and option["parameter"] in ("model", "hf_file"))
                 or option["parameter"] in ("reps", "prio", "delay", "numa",
                                            "hf_token", "offline", "verbose",
-                                           "progress", "no_warmup", "tensor_split")
+                                           "progress", "no_warmup", "tensor_split",
+                                           "devices")
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
                                  "bench-pg-pair", "bench-bool-list",
@@ -63,6 +64,11 @@ def make_cases(rows, seed, count):
         elif row["parameter"] == "tensor_split":
             values = ("0", "1", "0.5", "1.5", "1,2", "0.25/0.75",
                       "1;2,3", "0.5/-1,2.25")
+        elif row["parameter"] == "devices":
+            devices = [item for item in row.get("allowed_values", ())
+                       if item not in ("auto", "none")]
+            values = ("auto", "none", "auto,none", "none,auto",
+                      *(devices + [f"{item}/{item}" for item in devices]))
         elif transform == "bench-int-range-negative":
             values = ("-1", "-2-2+1", "-2-4*2", "-3,0-2")
         elif transform == "bench-int-range":
@@ -203,6 +209,24 @@ int main(int argc, char ** argv) {
         std::cout << ']';
     }
     std::cout << ']';
+    std::cout << ",\"devices\":[";
+    for (size_t i = 0; i < params.devices.size(); ++i) {
+        if (i) std::cout << ',';
+        const auto & devices = params.devices[i];
+        if (devices.empty()) {
+            std::cout << "\"auto\"";
+        } else if (devices.size() == 1 && devices[0] == nullptr) {
+            std::cout << "\"none\"";
+        } else {
+            std::cout << '[';
+            for (size_t j = 0; j < devices.size(); ++j) {
+                if (j) std::cout << ',';
+                std::cout << quote(ggml_backend_dev_name(devices[j]));
+            }
+            std::cout << ']';
+        }
+    }
+    std::cout << ']';
     std::cout << ",\"n_pg\":[";
     for (size_t i = 0; i < params.n_pg.size(); ++i) {
         if (i) std::cout << ',';
@@ -307,6 +331,7 @@ def lisp_expression(cases):
                       (if (plist-get parsed :progress) t :json-false)
                       (if (plist-get parsed :no_warmup) t :json-false)
                       (or (plist-get parsed :tensor_split) [])
+                      (or (plist-get parsed :devices) [])
                       (or (plist-get parsed :n_prompt) [])
                       (or (plist-get parsed :n_gen) [])
                       (or (plist-get parsed :n_depth) [])
@@ -388,7 +413,7 @@ def main():
             for index, (want, got) in enumerate(zip(expected, actual)):
                 field_order = ("model", "hf_repo", "hf_file", "reps", "hf_token",
                                "offline", "verbose", "progress", "no_warmup",
-                               "tensor_split", "n_prompt",
+                               "tensor_split", "devices", "n_prompt",
                                "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
                                "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
