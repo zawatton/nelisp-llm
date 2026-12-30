@@ -946,6 +946,8 @@ test-convert: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-vocab.elc lisp/nl
 	CONVERT_MODELBASE_INIT_CASES=/tmp/convert-modelbase-init-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-modelbase-init-test.el
 	python3 test/convert-modelbase-filter-generate.py /tmp/convert-modelbase-filter-cases.json
 	CONVERT_MODELBASE_FILTER_CASES=/tmp/convert-modelbase-filter-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-modelbase-filter-test.el
+	python3 test/convert-textmodel-init-generate.py /tmp/convert-textmodel-init-cases.json
+	CONVERT_TEXTMODEL_INIT_CASES=/tmp/convert-textmodel-init-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-textmodel-init-test.el
 	python3 test/convert-nvfp4-detection-generate.py /tmp/convert-nvfp4-detection-cases.json
 	python3 test/convert-nvfp4-compressed-names-generate.py /tmp/convert-nvfp4-compressed-name-cases.json
 	CONVERT_NVFP4_COMPRESSED_NAMES_CASES=/tmp/convert-nvfp4-compressed-name-cases.json $(EMACS) -Q --batch -L lisp -l test/convert-nvfp4-compressed-names-test.el
@@ -1305,6 +1307,8 @@ test-convert-nelisp: lisp/nl-llm-convert-base.elc lisp/nl-llm-convert-vocab.elc 
 	CONVERT_MODELBASE_INIT_CASES=/tmp/convert-modelbase-init-cases.json $(NELISP) -L lisp --load test/convert-modelbase-init-test.el
 	python3 test/convert-modelbase-filter-generate.py /tmp/convert-modelbase-filter-cases.json
 	CONVERT_MODELBASE_FILTER_CASES=/tmp/convert-modelbase-filter-cases.json $(NELISP) -L lisp --load test/convert-modelbase-filter-test.el
+	python3 test/convert-textmodel-init-generate.py /tmp/convert-textmodel-init-cases.json
+	CONVERT_TEXTMODEL_INIT_CASES=/tmp/convert-textmodel-init-cases.json $(NELISP) -L lisp --load test/convert-textmodel-init-test.el
 	python3 test/convert-nvfp4-detection-generate.py /tmp/convert-nvfp4-detection-cases.json
 	CONVERT_NVFP4_DETECTION_CASES=/tmp/convert-nvfp4-detection-cases.json $(NELISP) -L lisp --load test/convert-nvfp4-detection-test.el
 	python3 test/convert-prepare-quantization-generate.py /tmp/convert-prepare-quantization-cases.json
