@@ -3388,7 +3388,13 @@ Return the grammar rules under NAME, falling back to a string rule."
     (cl-loop for (key child) on properties by #'cddr do
              (let* ((key-name (substring (symbol-name key) 1))
                     (child-path (concat path "/properties/" key-name))
-                    (child (nl-llm-toolcall--harmony-xml-unwrapping-allof child))
+                    (child
+                     (let ((child-schema
+                            (nl-llm-toolcall--harmony-xml-unwrapping-allof child)))
+                       (when (eq child-schema :false)
+                         (error "JSON schema error at %s: false schema is not supported"
+                                child-path))
+                       child-schema))
                     (child-ref-name (plist-get child :nl-llm-toolcall-ref-name))
                     (child-type (plist-get child :type))
                     (child-union (nl-llm-toolcall--harmony-xml-schema-union child))

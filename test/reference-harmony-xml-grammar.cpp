@@ -1662,6 +1662,9 @@ int main() {
         {"properties", json{{"value", json{{"type", "object"},
             {"properties", json{{"numbers", json{{"type", "array"}, {"minItems", -1},
                                                   {"items", json{{"type", "integer"}}}}}}}}}}}};
+    const json nested_false_schema{{"type", "object"},
+        {"properties", json{{"value", json{{"type", "object"},
+            {"properties", json{{"nested", false}}}}}}}};
     for (const json & schema : {
              json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", "string"}, {"format", 1}}}}}},
@@ -1679,6 +1682,7 @@ int main() {
                                                        {"items", json{{"type", "integer"}}}}}}}},
              nested_invalid_count,
              json{{"type", "object"}, {"properties", json{{"value", false}}}},
+             nested_false_schema,
          }) {
         std::string reference_error;
         try {
