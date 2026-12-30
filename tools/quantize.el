@@ -5228,6 +5228,158 @@ process."
                                (when threads (list :threads threads)))
               :overrides overrides :imatrix imatrix)))))
 
+(defconst nl-llm-quantize--state-type-names
+  '(iq1_s iq1_m iq2_xxs iq2_xs iq2_s iq3_xxs iq3_s iq4_xs iq4_nl
+    q2_k q3_k q4_0 q4_1 q4_k q5_0 q5_1 q5_k q6_k q8_0 f16 bf16)
+  "GGML types accepted in the b13726 target-state candidate pool.")
+
+(defun nl-llm-quantize--state-f64 (bits)
+  "Decode binary64 BITS including subnormal, infinity, and NaN values."
+  (let* ((sign (if (/= (logand bits #x8000000000000000) 0) -1.0 1.0))
+         (exponent (logand (ash bits -52) #x7ff))
+         (fraction (logand bits #xfffffffffffff)))
+    (cond ((= exponent #x7ff)
+           (if (= fraction 0) (* sign 1.0e+INF) 0.0e+NaN))
+          ((= exponent 0)
+           (* sign (float fraction) (expt 2.0 -1074)))
+          (t (* sign (float (+ (ash 1 52) fraction))
+                (expt 2.0 (- exponent 1023 52)))))))
+
+(defun nl-llm-quantize--state-f32 (raw offset)
+  "Decode a binary32 from RAW at OFFSET."
+  (when (> (+ offset 4) (length raw))
+    (error "Truncated quantization state file"))
+  (aref (nl-llm-ggml-decode 'f32 (substring raw offset (+ offset 4)) 1) 0))
+
+(defun nl-llm-quantize-encode-state (state)
+  "Encode target STATE using b13726's `BPW-V2' or `DKL-V1' layout.
+STATE is a plist with :model-id, optional :probed, and ordered :records. Each
+record has :name, :choice, :min-bpw, :max-bpw, :n-elements, and :candidates;
+candidate entries have :type, :bpw, :bytes, and :error. Return raw bytes."
+  (let* ((model-id (plist-get state :model-id))
+         (probed (plist-get state :probed))
+         (records (plist-get state :records))
+         (magic (if probed #x444b4c2d5631 #x4250572d5632))
+         (bytes (concat (nl-llm-quantize--gguf-pack-uint magic 8)
+                        (nl-llm-quantize--gguf-pack-uint model-id 8)
+                        (nl-llm-quantize--gguf-pack-uint (length records) 8))))
+    (unless (and (integerp model-id) (>= model-id 0)
+                 (< model-id (ash 1 64)) (listp records)
+                 (memq probed '(nil t)))
+      (error "Invalid quantization state header"))
+    (dolist (record records)
+      (let* ((name (plist-get record :name))
+             (name-bytes (and (stringp name)
+                              (encode-coding-string name 'utf-8-unix)))
+             (candidates (plist-get record :candidates))
+             (choice (plist-get record :choice))
+             (min-bpw (plist-get record :min-bpw))
+             (max-bpw (plist-get record :max-bpw))
+             (n-elements (plist-get record :n-elements)))
+        (unless (and name-bytes (> (length name-bytes) 0)
+                     (< (length name-bytes) 64)
+                     (listp candidates) (> (length candidates) 0)
+                     (<= (length candidates) (length nl-llm-quantize--state-type-names))
+                     (integerp choice) (>= choice -1) (< choice (length candidates))
+                     (numberp min-bpw) (numberp max-bpw)
+                     (integerp n-elements) (>= n-elements 0))
+          (error "Invalid quantization state record %S" record))
+        (setq bytes
+              (concat bytes
+                      (nl-llm-quantize--gguf-pack-uint (length name-bytes) 4)
+                      name-bytes
+                      (nl-llm-quantize--gguf-pack-uint (length candidates) 8)
+                      (nl-llm-quantize--gguf-pack-uint
+                       (if (< choice 0) (+ choice (ash 1 32)) choice) 4)
+                      (nl-llm-quantize--gguf-pack-value 6 min-bpw)
+                      (nl-llm-quantize--gguf-pack-value 6 max-bpw)
+                      (nl-llm-quantize--gguf-pack-uint n-elements 8)))
+        (dolist (candidate candidates)
+          (let* ((type (plist-get candidate :type))
+                 (type-id (if (integerp type) type
+                            (car (rassq type nl-llm-ggml--enum-names)))))
+            (unless (and (integerp type-id)
+                         (memq (cdr (assq type-id nl-llm-ggml--enum-names))
+                               nl-llm-quantize--state-type-names)
+                         (numberp (plist-get candidate :bpw))
+                         (integerp (plist-get candidate :bytes))
+                         (>= (plist-get candidate :bytes) 0)
+                         (numberp (plist-get candidate :error)))
+              (error "Invalid quantization state candidate %S" candidate))
+            (setq bytes
+                  (concat bytes
+                          (nl-llm-quantize--gguf-pack-uint type-id 4)
+                          (nl-llm-quantize--gguf-pack-value
+                           6 (plist-get candidate :bpw))
+                          (nl-llm-quantize--gguf-pack-uint
+                           (plist-get candidate :bytes) 8)
+                          (nl-llm-quantize--gguf-pack-value
+                           12 (plist-get candidate :error))))))))
+    bytes))
+
+(defun nl-llm-quantize-decode-state (raw &optional expected-model-id probed)
+  "Decode b13726 target checkpoint bytes RAW.
+When EXPECTED-MODEL-ID or PROBED is non-nil, reject an identity or scoring
+mode mismatch. Return the header and ordered tensor candidate records."
+  (unless (and (stringp raw) (not (multibyte-string-p raw)))
+    (error "Quantization state must be raw bytes"))
+  (let* ((size (length raw)) (offset 0)
+         (magic (nl-llm-quantize--gguf-u64 raw offset))
+         (model-id (nl-llm-quantize--gguf-u64 raw (+ offset 8)))
+         (count (nl-llm-quantize--gguf-u64 raw (+ offset 16)))
+         (expected-magic (if probed #x444b4c2d5631 #x4250572d5632))
+         (records nil))
+    (setq offset 24)
+    (unless (and (or (= magic #x4250572d5632) (= magic #x444b4c2d5631))
+                 (or (null expected-model-id) (= model-id expected-model-id))
+                 (or (null probed) (= magic expected-magic))
+                 (<= count (/ (max 0 (- size offset)) 24)))
+      (error "Invalid or mismatched quantization state header"))
+    (dotimes (_ count)
+      (let* ((name-size (nl-llm-quantize--gguf-directory-u32 raw offset))
+             (name-start (+ offset 4))
+             (name-end (+ name-start name-size)))
+        (unless (and (> name-size 0) (< name-size 64) (<= name-end size))
+          (error "Invalid or truncated quantization state tensor name"))
+        (let* ((name (decode-coding-string (substring raw name-start name-end)
+                                           'utf-8-unix))
+               (candidates-count (nl-llm-quantize--gguf-u64 raw name-end))
+               (choice-offset (+ name-end 8))
+               (choice-bits (nl-llm-quantize--gguf-directory-u32 raw choice-offset))
+               (choice (if (>= choice-bits #x80000000)
+                           (- choice-bits #x100000000) choice-bits))
+               (min-bpw (nl-llm-quantize--state-f32 raw (+ choice-offset 4)))
+               (max-bpw (nl-llm-quantize--state-f32 raw (+ choice-offset 8)))
+               (n-elements (nl-llm-quantize--gguf-u64 raw (+ choice-offset 12)))
+               (candidate-offset (+ choice-offset 20))
+               (candidates nil))
+          (unless (and (> candidates-count 0)
+                       (<= candidates-count
+                           (length nl-llm-quantize--state-type-names))
+                       (<= (+ candidate-offset (* candidates-count 24)) size))
+            (error "Invalid or truncated quantization state candidates"))
+          (dotimes (_ candidates-count)
+            (let* ((type-id (nl-llm-quantize--gguf-directory-u32 raw candidate-offset))
+                   (type (cdr (assq type-id nl-llm-ggml--enum-names)))
+                   (bpw (nl-llm-quantize--state-f32 raw (+ candidate-offset 4)))
+                   (tensor-bytes (nl-llm-quantize--gguf-u64 raw (+ candidate-offset 8)))
+                   (error-bits (nl-llm-quantize--gguf-u64 raw (+ candidate-offset 16)))
+                   (error-value (nl-llm-quantize--state-f64 error-bits)))
+              (unless (memq type nl-llm-quantize--state-type-names)
+                (error "Invalid quantization state type id %d" type-id))
+              (push (list :type type :bpw bpw :bytes tensor-bytes
+                          :error error-value)
+                    candidates)
+              (setq candidate-offset (+ candidate-offset 24))))
+          (unless (and (>= choice -1) (< choice candidates-count))
+            (error "Invalid quantization state choice"))
+          (push (list :name name :choice choice :min-bpw min-bpw
+                      :max-bpw max-bpw :n-elements n-elements
+                      :candidates (nreverse candidates)) records)
+          (setq offset candidate-offset))))
+    (list :magic magic :model-id model-id :probed (= magic #x444b4c2d5631)
+          :records (nreverse records) :bytes-read offset)))
+
 (defun nl-llm-quantize-validate-state-file (path)
   "Validate PATH like b13726's target checkpoint preflight.
 An absent explicit path is created exclusively and removed again; existing

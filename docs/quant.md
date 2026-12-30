@@ -371,7 +371,7 @@ that adapter.
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
   with tensor sums, activations, counts, stats, datasets, chunk metadata, and
   probe arrays/scalars. GGUF model-level planning and conversion are now
-  integrated; checkpoint and executable reporting remain open.
+  integrated; checkpoint cache/resume and executable reporting remain open.
 - DKL probe preparation now follows b13726 `prepare_imatrix`: substring
   include/exclude filtering, exact `ggml_type_name` mapping, target-required
   activation, and auto/estimated/measured behavior are exposed by
@@ -835,7 +835,8 @@ checkpoint workflow, which remain under Hooks wanted.
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
-| Full quantize CLI planning and probe metadata | model-level planner and file converter are connected; normal GGUF conversion, dry-run payload planning, streamed one-row replacement output, and split model input/output pass on both runtimes. Timing/build report parity, checkpoint state, and thread-count behavior remain open. b13726 does not write probe rows into output metadata; DKL probes are input-only scoring data. |
+| BPW-V2 and DKL-V1 checkpoint binary codec | generated state layout compares byte-for-byte with a C writer using b13726 `ggml_type` IDs; both formats decode tensor names, choices, element counts and candidates on Emacs and NeLisp |
+| Full quantize CLI planning and probe metadata | model-level planner and file converter are connected; normal GGUF conversion, dry-run payload planning, streamed one-row replacement output, and split model input/output pass on both runtimes. Timing/build report parity, checkpoint cache/resume integration, and thread-count behavior remain open. b13726 does not write probe rows into output metadata; DKL probes are input-only scoring data. |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -883,12 +884,14 @@ behaviors:
 - `--state-file`: b13726 `src/src/llama-quant.cpp` creates/validates a
   model-ID-named `.bpw_state`, loads scored tensor choices, and saves them on
   interruption (`checkpoint_file`, `load_state`, `save_state`, and
-  `throw_if_aborted`). Lisp now matches the explicit path preflight: it checks
-  existing files for readability and exclusively creates/removes a missing
-  path before target scoring (five path cases pass on both runtimes). The
-  model-ID hash, scored-candidate binary layout, cache load, and interrupt
-  save/resume flow remain unimplemented; the target planner has no interruption
-  callback or checkpoint-state representation yet.
+  `throw_if_aborted`). Lisp matches the explicit path preflight (five path
+  cases pass on both runtimes) and now has `nl-llm-quantize-encode-state` /
+  `nl-llm-quantize-decode-state` for the raw BPW-V2 and DKL-V1 layouts. A C
+  fixture copied from b13726's field writes matches both encodings byte for
+  byte and decodes on both runtimes. Model-ID hashing, derived filenames,
+  checkpoint cache reuse against current tensor candidates, and interrupt
+  save/resume wiring remain open; the target planner has no interruption
+  callback yet.
 - `--keep-split`: the Lisp reader merges the shard tensor directories without
   copying payloads, and the writer partitions converted tensors back by input
   shard with b13726 split metadata. Output paths use `llama_split_path`,
@@ -929,12 +932,12 @@ behaviors:
   helper. The model-level planner applies usable probe scales to sampled
   candidate scores before budget planning. CLI file and side-data dispatch,
   layer pruning, block-count metadata updates, and quantized-source requantize
-  gating are implemented. Timing/build report parity, checkpoint state,
+  gating are implemented. Timing/build report parity, checkpoint cache/resume,
   thread-count behavior and target probe metadata updates are input-only in
   b13726: `llama-quant.cpp` reads the supplied
   `dkl_probes` pointer for scoring but writes no probe metadata keys to the
-  output GGUF. Timing/build report parity, checkpoint state, and thread-count
-  behavior remain open.
+  output GGUF. Timing/build report parity, checkpoint cache/resume, and
+  thread-count behavior remain open.
   Target error scoring has reference-tested
   unweighted, values-only, and activation-aware normalized MSE, plus weighted
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
@@ -942,7 +945,7 @@ behaviors:
   candidate type, including the source's activation-value winsorization and
   inner-product multiplier. Deterministic row sampling and model-level
   candidate orchestration are also ported. Complete executable parity remains
-  open for checkpoint resume, thread controls,
+  open for checkpoint cache/resume, thread controls,
   and timing/build reporting.
 
 ## Hand-picked type option cases
