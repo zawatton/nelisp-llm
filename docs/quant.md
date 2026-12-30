@@ -800,6 +800,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Target BPW/size byte budget and pin reachability boundary | exact reference results for 806 cases on Emacs and NeLisp |
 | Target Lagrangian candidate relaxation | exact choices and byte/cost sums for 804 cases on Emacs and NeLisp |
 | Target candidate auction and budget repair | exact choices and byte/cost sums for 504 generated cases on Emacs and NeLisp |
+| Dense FFN-down median outlier predicate | exact b13726 role gating and outlier indices for 505 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |

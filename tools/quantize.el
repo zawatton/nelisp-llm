@@ -550,6 +550,36 @@ caller."
                                  (plist-get candidate :error)))))))
       (list :choices indices :bytes bytes :cost cost))))
 
+(defun nl-llm-quantize-target-dense-ffn-down-outliers (tensors global-bpw)
+  "Return b13726 dense FFN-down outlier indices from TENSORS.
+Each tensor plist supplies :name and its chosen :bpw. The target planner
+checks this role only at global BPW 2.2 or greater, requires eight matching
+layers, and marks choices more than 2 BPW below the role median."
+  (unless (and (numberp global-bpw)
+               (cl-every (lambda (tensor)
+                           (and (stringp (plist-get tensor :name))
+                                (numberp (plist-get tensor :bpw))))
+                         tensors))
+    (error "Invalid dense FFN-down inputs"))
+  (when (>= global-bpw 2.2)
+    (let ((role nil))
+      (cl-loop for tensor in tensors for index from 0
+               when (string-match-p
+                     "\\`blk\\.[0-9]+\\.ffn_down\\.weight\\'"
+                     (plist-get tensor :name))
+               do (push (cons index (plist-get tensor :bpw)) role))
+      (when (>= (length role) 8)
+        (let* ((ordered (sort (mapcar #'cdr role) #'<))
+               (count (length ordered))
+               (middle (/ count 2))
+               (median (if (= (% count 2) 0)
+                           (* 0.5 (+ (nth (1- middle) ordered)
+                                     (nth middle ordered)))
+                         (nth middle ordered))))
+          (cl-loop for pair in (nreverse role)
+                   when (> (- median (cdr pair)) 2.0)
+                   collect (car pair)))))))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
