@@ -901,6 +901,8 @@ def reference_llama_bench_options(device_names):
     start = source.index("static cmd_params parse_cmd_params")
     stop = source.index("static void", start + 32)
     parser_body = source[start:stop]
+    common_source = (DEFAULT_REF.parents[2] / "common/arg.cpp").read_text(
+        encoding="utf-8")
     branch = re.compile(r"(?:if|else if)\s*\(([^{}]*?\barg\s*==[^{}]*?)\)\s*\{")
     matches = list(branch.finditer(parser_body))
     if not matches:
@@ -920,7 +922,7 @@ def reference_llama_bench_options(device_names):
             validator, allowed = "bench-bool-csv", ["0", "1"]
         elif "common_parse_kv_cache_type" in body:
             validator = "bench-kv-type"
-            declaration = source[:source.index("common_parse_kv_cache_type")]
+            declaration = common_source[:common_source.index("common_parse_kv_cache_type")]
             types = re.search(r"kv_cache_types\s*=\s*\{(.*?)\};", declaration, re.S)
             allowed = ([value.removeprefix("GGML_TYPE_").lower()
                         for value in re.findall(r"GGML_TYPE_[A-Z0-9_]+", types.group(1))]
@@ -951,6 +953,10 @@ def reference_llama_bench_options(device_names):
         vector_string_params = {"model", "hf_repo", "hf_file"}
         if parameter in vector_string_params and "string_split<std::string>" in body:
             value_transform = "bench-string-list"
+        elif validator == "bench-enum" and "string_split<std::string>" in body:
+            value_transform = "bench-enum-csv"
+        elif validator == "bench-kv-type" and "string_split<std::string>" in body:
+            value_transform = "bench-kv-type-csv"
         elif "parse_int_range" in body:
             value_transform = ("bench-int-range-negative" if "allow_negative" in body
                                else "bench-int-range")
@@ -2204,6 +2210,9 @@ def main():
                     (if (and items (string-empty-p (car (last items))))
                         (butlast items) items)))))
        ((equal (plist-get row :value-transform) "bench-string-list")
+        (split-string validated "," nil))
+       ((member (plist-get row :value-transform)
+                '("bench-enum-csv" "bench-kv-type-csv"))
         (split-string validated "," nil))
        ((member (plist-get row :value-transform)
                 '("bench-int-range" "bench-int-range-negative"))

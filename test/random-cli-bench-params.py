@@ -33,7 +33,8 @@ def source_rows(generator):
         if ((transform == "bench-string-list"
              and option["parameter"] in ("model", "hf_file"))
                 or option["parameter"] == "reps"
-                or transform in ("bench-int-range", "bench-int-range-negative")):
+                or transform in ("bench-int-range", "bench-int-range-negative",
+                                 "bench-enum-csv", "bench-kv-type-csv")):
             rows[option["parameter"]] = option
     return list(rows.values())
 
@@ -49,6 +50,10 @@ def make_cases(rows, seed, count):
             values = ("-1", "-2-2+1", "-2-4*2", "-3,0-2")
         elif transform == "bench-int-range":
             values = ("0", "1", "2,4", "1-3", "1-6+2", "1-3*2", "5-3")
+        elif transform in ("bench-enum-csv", "bench-kv-type-csv"):
+            allowed = row.get("allowed_values", [])
+            values = tuple(allowed) + tuple(
+                f"{left},{right}" for left, right in zip(allowed, allowed[1:]))
         else:
             values = ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9")
         return rng.choice(values)
@@ -134,7 +139,32 @@ int main(int argc, char ** argv) {
     std::cout << ",\"n_gpu_layers\":"; emit(params.n_gpu_layers);
     std::cout << ",\"n_cpu_moe\":"; emit(params.n_cpu_moe);
     std::cout << ",\"main_gpu\":"; emit(params.main_gpu);
-    std::cout << "}\n";
+    std::cout << ",\"type_k\":[";
+    for (size_t i = 0; i < params.type_k.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << std::quoted(ggml_type_name(params.type_k[i]));
+    }
+    std::cout << "],\"type_v\":[";
+    for (size_t i = 0; i < params.type_v.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << std::quoted(ggml_type_name(params.type_v[i]));
+    }
+    std::cout << "],\"split_mode\":[";
+    for (size_t i = 0; i < params.split_mode.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << std::quoted(split_mode_str(params.split_mode[i]));
+    }
+    std::cout << "],\"load_mode\":[";
+    for (size_t i = 0; i < params.load_mode.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << std::quoted(llama_load_mode_name(params.load_mode[i]));
+    }
+    std::cout << "],\"lazy_mode\":[";
+    for (size_t i = 0; i < params.lazy_mode.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << std::quoted(lazy_mode_str(params.lazy_mode[i]));
+    }
+    std::cout << "]}\n";
 }
 '''.replace("__LLAMA_BENCH_SOURCE__", str(
         generator.DEFAULT_REF.parents[2] / "tools/llama-bench/llama-bench.cpp")),
@@ -181,7 +211,12 @@ def lisp_expression(cases):
                       (or (plist-get parsed :poll) [])
                       (or (plist-get parsed :n_gpu_layers) [])
                       (or (plist-get parsed :n_cpu_moe) [])
-                      (or (plist-get parsed :main_gpu) []))
+                      (or (plist-get parsed :main_gpu) [])
+                      (or (plist-get parsed :type_k) [])
+                      (or (plist-get parsed :type_v) [])
+                      (or (plist-get parsed :split_mode) [])
+                      (or (plist-get parsed :load_mode) [])
+                      (or (plist-get parsed :lazy_mode) []))
               :json-false)
             rows)))
   (princ (json-encode (vconcat (nreverse rows)))))'''.replace("CASE-DATA", encoded)
@@ -230,7 +265,9 @@ def main():
             for index, (want, got) in enumerate(zip(expected, actual)):
                 field_order = ("model", "hf_repo", "hf_file", "reps", "n_prompt",
                                "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
-                               "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu")
+                               "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
+                               "type_k", "type_v", "split_mode", "load_mode",
+                               "lazy_mode")
                 converted = (dict(zip(field_order, got))
                              if isinstance(got, list) and len(got) == len(field_order)
                              else None)
