@@ -43,12 +43,13 @@ deepseek_v4=$(mktemp)
 deepseek_v41=$(mktemp)
 functionary_v32=$(mktemp)
 functionary_nonparallel=$(mktemp)
+harmony_xml=$(mktemp)
 olala=$(mktemp)
 llm_jp_harmony=$(mktemp)
 translate_gemma=$(mktemp)
 minimax_m3=$(mktemp)
 gemma4=$(mktemp)
-trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$python_peg" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$token_trigger" "$token_only_trigger" "$token_long_trigger" "$multi_token_trigger" "$token_sequence_trigger" "$token_failure_trigger" "$json_random" "$python_normalization" "$cohere_markdown" "$mistral_json" "$minicpm5" "$gigachat_v3" "$apertus" "$inkling" "$ministral3" "$k2_horizon" "$kimi_k3" "$ling3" "$deepseek_dsml" "$deepseek_v4" "$deepseek_v41" "$functionary_v32" "$functionary_nonparallel" "$olala" "$llm_jp_harmony" "$translate_gemma" "$minimax_m3" "$gemma4" "$random.json"' EXIT
+trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$python_peg" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$token_trigger" "$token_only_trigger" "$token_long_trigger" "$multi_token_trigger" "$token_sequence_trigger" "$token_failure_trigger" "$json_random" "$python_normalization" "$cohere_markdown" "$mistral_json" "$minicpm5" "$gigachat_v3" "$apertus" "$inkling" "$ministral3" "$k2_horizon" "$kimi_k3" "$ling3" "$deepseek_dsml" "$deepseek_v4" "$deepseek_v41" "$functionary_v32" "$functionary_nonparallel" "$harmony_xml" "$olala" "$llm_jp_harmony" "$translate_gemma" "$minimax_m3" "$gemma4" "$random.json"' EXIT
 "$ref" >"$out"
 grep -q '^failures *: 0$' "$out"
 # The reference test prints wall-clock benchmark numbers; normalize only those
@@ -357,6 +358,16 @@ c++ -std=c++17 -O2 \
   /tmp/llama-ref/build/common/libllama-common-base.a \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$functionary_nonparallel"
 "$functionary_nonparallel" >test/fixtures/llama-b13726-functionary-nonparallel.tsv
+c++ -std=c++17 -O2 \
+  -I/tmp/llama-ref/src/common \
+  -I/tmp/llama-ref/src/vendor/nlohmann/.. \
+  -I/tmp/llama-ref/src/src/../include \
+  -I/tmp/llama-ref/src/ggml/src/../include \
+  test/reference-harmony-xml.cpp \
+  -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
+  /tmp/llama-ref/build/common/libllama-common-base.a \
+  -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$harmony_xml"
+"$harmony_xml" >test/fixtures/llama-b13726-harmony-xml.tsv
 c++ -std=c++17 -O2 \
   -I/tmp/llama-ref/src/common \
   -I/tmp/llama-ref/src/vendor/nlohmann/.. \

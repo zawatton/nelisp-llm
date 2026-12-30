@@ -44,6 +44,8 @@ when omitted.  The returned parser is immutable and safe to reuse."
                            'functionary-v3-2)
                           ((and (string-match-p "<|channel_start|>" template-text)
                                 (string-match-p "<toolcalls>" template-text)) 'olala)
+                          ((and (string-match-p "<|constrain|>xml" template-text)
+                                (string-match-p "rfl:parameter" template-text)) 'harmony-xml)
                           ((and (string-match-p (regexp-quote "]<]minimax[>[" ) template-text)
                                 (string-match-p "<invoke name=" template-text)) 'minimax-m3)
                           ((and (string-match-p "\\[source_lang_code\\]" template-text)
@@ -95,7 +97,7 @@ when omitted.  The returned parser is immutable and safe to reuse."
                            ((string-match-p "function\\|tool_calls" template-text) 'json)
                            (t 'generic))))
          (tool-name-vector
-          (and (eq format 'functionary-v3-2) tool-names
+          (and (memq format '(functionary-v3-2 harmony-xml)) tool-names
                (vconcat (sort (copy-sequence tool-names) #'string<)))))
     (nl-llm-toolcall--make-parser :template template-text :format format
                                   :tools tools :tool-names tool-names
@@ -1239,6 +1241,51 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq cursor (max (1+ at) (or end-match header-end (length text)))))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--scan-harmony-xml (text partial)
+  "Scan Harmony XML assistant tool messages in TEXT."
+  (let ((cursor 0) calls spans)
+    (while (string-match
+            "\\(?:<|start|>assistant\\)?[ \t]*to=\\([[:alnum:]_.-]+\\)<|channel|>analysis[ \t]+<|constrain|>xml<|message|>"
+            text cursor)
+      (let* ((start (match-beginning 0)) (body (match-end 0))
+             (name (match-string 1 text))
+             (eog (string-match
+                   "<|\\(?:call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
+                   text body))
+             (eog-end (and eog (match-end 0)))
+             (next (string-match "<|start|>assistant" text body))
+             (bound (if eog (min eog (or next eog)) (or next (length text))))
+             (calls-args nil) (at body) (complete t))
+        (while (and complete
+                    (string-match "<rfl:parameter name=\"\\([^\"]+\\)\">\n" text at)
+                    (< (match-beginning 0) bound))
+          (let* ((param-name (match-string 1 text))
+                 (value-start (match-end 0))
+                 (close (string-match "\n</rfl:parameter>" text value-start))
+                 (open (string-match "<rfl:parameter name=\"" text value-start))
+                 (end-token (string-match
+                             "<|\\(?:call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
+                             text value-start))
+                 (value-end (or (and close (< close bound) close)
+                                (and open (< open bound) open)
+                                (and end-token (< end-token bound) end-token)
+                                bound))
+                 (raw (substring text value-start value-end))
+                 (value (if close
+                            (condition-case nil (nl-llm-toolcall--json-read raw)
+                              (error raw))
+                          (string-trim-right raw))))
+            (if (or close (not partial))
+                (setq calls-args (plist-put calls-args (intern (concat ":" param-name)) value)
+                      at (if close (+ close (length "\n</rfl:parameter>")) value-end))
+              (setq complete nil))))
+        (when (and (or eog next (not partial))
+                   (or calls-args (not partial)))
+          (push (nl-llm-toolcall--call "" name calls-args) calls)
+          (push (cons start (or eog-end bound)) spans))
+        (setq cursor (max body (or next eog bound)))))
+    (list (nreverse calls) (nreverse spans))))
+
 (defun nl-llm-toolcall--python-json-text (text)
   "Normalize Python literals and quoted strings in TEXT into JSON syntax.
 This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
@@ -1566,6 +1613,8 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                          (if names
                              (concat "\\(?:>>>\\)?\\(?:" (regexp-opt names) "\\)[ \\t]*\\n")
                            "(?!)")))
+                      ('harmony-xml
+                       "\\(?:<|start|>assistant\\)?[ \\t]*to=[[:alnum:]_.-]+<|channel|>analysis[ \\t]+<|constrain|>xml<|message|>")
                       ('llm-jp-harmony "to=functions\\.[[:alnum:]_.-]+")
                       ('olala "<|channel_start|>tools<|content|><toolcalls>")
                       ('minimax-m3 (regexp-quote "]<]minimax[>[<tool_call>"))
@@ -1602,6 +1651,10 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                            (string-match "</｜DSML｜function_calls>" text end))
                           ((string-prefix-p "<|START_ACTION|>" (match-string 0 text))
                            (string-match "<|END_ACTION|>" text end))
+                          ((eq format 'harmony-xml)
+                           (string-match
+                            "<|\\(?:call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
+                            text end))
                           ((eq format 'cohere-markdown)
                            (let ((json-start (string-match "\\[" text end)))
                              (and json-start
@@ -1675,6 +1728,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
                                    "<|close|>response<|sep|>" "<|open|>tools<|sep|>"
                                    "<|close|>tools<|sep|>" "<|close|>message<|sep|>"))
                        ('harmony '("<|assistant to="))
+                      ('harmony-xml '("<|start|>assistant to="))
                        (_ '("<tool_call>" "<function=" "<|assistant to=")))
                      '("<think>" "</think>" "<analysis>" "</analysis>"
                       "<mm:think>" "</mm:think>" "<|START_THINKING|>"
@@ -1725,6 +1779,17 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
         (let ((pending (nl-llm-toolcall--functionary-pending-start text parser)))
           (when pending
             (setq start (if start (min start pending) pending)))))
+      (when (and (eq format 'harmony-xml) parser)
+        (let ((search 0))
+          (while (string-match " to=\\([[:alnum:]_.-]*\\)" text search)
+            (let* ((at (match-beginning 0)) (candidate (match-string 1 text))
+                   (context (or (and (string-match "<|start|>assistant" text (max 0 (- at 24)))
+                                     (match-beginning 0))
+                                at)))
+              (when (or (string-empty-p candidate)
+                        (nl-llm-toolcall--functionary-name-prefix-p candidate parser))
+                (setq start (if start (min start context) context)))
+              (setq search (max (1+ at) (match-end 0)))))))
       (when (eq format 'inkling)
         (let ((search 0) header content-kind)
           (while (and (string-match (regexp-quote "<|message_model|>") text search)
@@ -1904,6 +1969,10 @@ markers remain in content until their call can be parsed."
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
                         (nl-llm-toolcall--scan-functionary-v3-2 text stream-partial))
+                        ((and (eq format 'harmony-xml)
+                              (nl-llm-toolcall-parser-tools parser)
+                              (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
+                         (nl-llm-toolcall--scan-harmony-xml text stream-partial))
                         ((and (eq format 'gemma4)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
@@ -2024,6 +2093,10 @@ markers remain in content until their call can be parsed."
          (without-tools (if (eq format 'llm-jp-harmony)
                             (replace-regexp-in-string (regexp-quote "<|start|>assistant") ""
                                                       without-tools t t)
+                          without-tools))
+         (without-tools (if (and (eq format 'harmony-xml)
+                                 (string-prefix-p "<|start|>assistant" without-tools))
+                            (substring without-tools (length "<|start|>assistant"))
                           without-tools))
          (without-tools (if (and (eq format 'functionary-v3-2)
                                  (string-prefix-p "all\n" without-tools))
@@ -2150,6 +2223,10 @@ markers remain in content until their call can be parsed."
     ('muse '("<|start|>assistant" "<|message|>" "<|eom|>" "<atem:function_calls>"
              "<atem:invoke" "<atem:parameter"))
     ('functionary-v3-2 '(">>>all" ">>>"))
+                      ('harmony-xml '("<|start|>assistant" " to=" "<|constrain|>xml"
+                                      "<|start|>assistant to="
+                    "<rfl:parameter name=" "<|channel|>analysis<|message|>"
+                    "<|channel|>final<|message|>"))
     ('olala '("<|channel_start|>analysis" "<|channel_start|>final"
               "<|channel_start|>tools" "<toolcalls>" "<call id=" "<arguments>"))
     ('minimax-m3 '("]<]minimax[>[<tool_call>" "]<]minimax[>[<invoke name=" "<mm:think>" "</mm:think>"))
@@ -2520,6 +2597,7 @@ rule."
                                     " command7-array "
                                     (funcall quote "<|END_ACTION|>")))
                  ('functionary-v3-2 (concat "( name " (funcall quote "\\n") " object )+"))
+                 ('harmony-xml "harmony-xml-tool-call+")
                  ('muse (concat "muse-invoke"
                                 (if (nl-llm-toolcall-parser-parallel-tool-calls parser)
                                     (concat " (" (funcall quote "<|eom|><|start|>assistant")
@@ -2614,6 +2692,22 @@ rule."
       (concat "root ::= " root "\nname ::= " name-rule "\n"
               (if (eq format 'minimax-m3)
                   (nl-llm-toolcall--minimax-grammar-rules parser quote) "")
+              (if (eq format 'harmony-xml)
+                  (concat
+                   "harmony-xml-tool-call ::= " (funcall quote "<|start|>assistant to=")
+                   " name " (funcall quote "<|channel|>analysis <|constrain|>xml<|message|>")
+                   " harmony-xml-parameter* ( "
+                   (mapconcat quote '("<|call|>" "<|return|>" "<|endoftext|>" "<|im_end|>"
+                                    "<|fim_pad|>" "<|repo_name|>" "<|file_sep|>") " | ")
+                   " )?\n"
+                   "harmony-xml-parameter ::= " (funcall quote "<rfl:parameter name=\\\"")
+                   (if parameter-names " parameter-name " " [^\\\"\\n<]+ ")
+                   (funcall quote "\\\">\\n") " ( json-value | [^<]+ ) "
+                   (funcall quote "\\n</rfl:parameter>") "\n"
+                   (if parameter-names
+                       (concat "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
+                     ""))
+                "")
               (if (eq format 'muse)
                   (concat
                    "muse-invoke ::= " (funcall quote " to=")

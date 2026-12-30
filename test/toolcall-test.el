@@ -2604,6 +2604,70 @@
       (nl-llm-toolcall-test-check
        "Functionary nonparallel content plus two calls matches b13726 failure"
        ok))
+    (let ((harmony-xml
+           (nl-llm-toolcall-parser
+            "<|constrain|>xml <rfl:parameter name=\"arg1\">"
+            '(:tools ((:name "special_function") (:name "lookup")))))
+          (count 0) (mismatches 0))
+      (with-temp-buffer
+        (insert-file-contents "test/fixtures/llama-b13726-harmony-xml.tsv")
+        (goto-char (point-min))
+        (when (looking-at "# seeds=") (forward-line 1))
+        (while (not (eobp))
+          (let* ((fields (split-string (buffer-substring-no-properties
+                                        (line-beginning-position) (line-end-position)) "\t"))
+                 (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
+                 (actual (nl-llm-toolcall-parse harmony-xml input nil))
+                 (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                 (reasoning (if (equal "-" (nth 3 fields)) ""
+                              (decode-coding-string
+                               (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)))
+                 (expected-calls
+                  (cl-loop for (name arguments) on (nthcdr 4 fields) by #'cddr
+                           collect (list name
+                                         (json-parse-string arguments :object-type 'plist
+                                                            :array-type 'list :null-object nil
+                                                            :false-object :false))))
+                 (actual-calls
+                  (mapcar (lambda (call)
+                            (list (plist-get call :name) (plist-get call :arguments)))
+                          (plist-get actual :tool-calls))))
+            (setq count (1+ count))
+            (unless (and (equal "success" (nth 1 fields))
+                         (equal content (plist-get actual :content))
+                         (equal reasoning (plist-get actual :reasoning))
+                         (equal expected-calls actual-calls))
+              (setq mismatches (1+ mismatches))))
+          (forward-line 1)))
+      (nl-llm-toolcall-test-check
+       (format "Harmony XML b13726 PEG fixture (%d cases)" count)
+       (and (= count 262) (= mismatches 0)))
+      (nl-llm-toolcall-test-check "Harmony XML trigger and call grammar"
+        (and (eq 'harmony-xml (nl-llm-toolcall-parser-format harmony-xml))
+             (member "<|start|>assistant to=" (nl-llm-toolcall-trigger-words harmony-xml))
+             (string-match-p "harmony-xml-tool-call" (nl-llm-toolcall-grammar harmony-xml))))
+      (let* ((stream
+              " to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"arg1\">\n1\n</rfl:parameter><|call|>")
+             (old (list :content "" :reasoning "" :tool-calls nil))
+             (content "") (reasoning "") (call-name "") (arguments "") (index 0))
+        (while (<= index (length stream))
+          (let* ((current (nl-llm-toolcall-parse harmony-xml (substring stream 0 index)
+                                                 (< index (length stream))))
+                 (delta (nl-llm-toolcall-delta old current)))
+            (setq content (concat content (plist-get delta :content))
+                  reasoning (concat reasoning (plist-get delta :reasoning)))
+            (dolist (call (plist-get delta :tool-calls))
+              (when (plist-get call :name)
+                (setq call-name (plist-get call :name)))
+              (setq arguments (concat arguments (plist-get call :arguments))))
+            (setq old current index (1+ index))))
+        (let* ((final (nl-llm-toolcall-parse harmony-xml stream nil))
+               (call (car (plist-get final :tool-calls))))
+          (nl-llm-toolcall-test-check "Harmony XML every-prefix deltas match final call"
+            (and (equal content (plist-get final :content))
+                 (equal reasoning (plist-get final :reasoning))
+                 (equal call-name (plist-get call :name))
+                 (equal arguments (json-serialize (plist-get call :arguments))))))))
     (let* ((olala (nl-llm-toolcall-parser "<|channel_start|>analysis<|content|><toolcalls>"
                                            '(:tools ((:name "lookup") (:name "search"))
                                              :parallel-tool-calls t)))

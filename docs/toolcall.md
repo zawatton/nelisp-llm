@@ -28,7 +28,8 @@ blocks, `<tool_call>` / `<function=name>` wrappers with
 `<parameter=...>` arguments, Harmony `to=...` headers, `[TOOL_CALLS]` markers,
 DeepSeek DSML `function_calls`/`invoke` blocks, LFM2 bracketed Python-style calls,
 Kimi K2 `tool_calls_section` wrappers with `functions.name:index` identities,
-Functionary v3.2 `>>>recipient` calls, Python keyword calls, and
+Functionary v3.2 `>>>recipient` calls, Harmony XML constrained recipient calls,
+Python keyword calls, and
 common think/channel wrappers, Inkling 1/2 block and JSON tool-call markers, Ministral 3 alternate reasoning terminators, and K2 Horizon XML/JSON sections. JSON arguments are
 decoded when complete. Incomplete marker suffixes are withheld from partial
 content; the test checks every character prefix of a tagged call and verifies
@@ -171,6 +172,7 @@ than writing expected output by hand.
 | 112 | PEG schema local reference grammar (`common/json-schema.cpp`, `common/json-schema-to-grammar.cpp`) | Pass | Resolves same-document JSON pointers through objects and arrays, emits stable `ref…` rules, and handles recursive object references. Fifty hand fixtures and the 448 seeded schema cases include reference definitions produced by the b13726 grammar builder |
 | 113 | PEG schema primitive dependency rules (`common/json-schema-to-grammar.cpp`) | Pass | Exact b13726 `space`, `value`, `object`, `array`, `boolean`, `null`, `string`, `char`, `number`, `integer`, and numeric-part rules are checked in generated hand fixtures for primitive schemas, unconstrained values, object/array schemas, and unions |
 | 114 | PEG schema multi-child `allOf` merge and fallback (`common/json-schema-to-grammar.cpp`) | Pass | Numeric-only children reuse the first number grammar, integer intersections keep their bounded range, disjoint enum intersections fall back to an empty object grammar, and other multi-child non-structural intersections use the same empty-object fallback. Four generated hand fixtures and seeded allOf cases compare with b13726 |
+| 115 | Harmony XML constrained calls and channel content (`common/parsers/harmony-xml.cpp`) | Partial | 262 b13726 PEG-builder fixtures compare analysis reasoning, final content, scalar and nested JSON parameters, parallel calls, unknown recipients, and plain assistant text; 256 cases span 16 deterministic seeds and scalar, string, array, object, boolean, and null values. Trigger words and a call-forcing grammar are emitted. Every-prefix argument/content/reasoning deltas reconstruct a direct recipient call. Schema-specific parameter grammars and the reference's accepted missing-close variants still need broader differential coverage |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
@@ -266,5 +268,5 @@ above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
 cases. The 121-case schema fixture and full suite pass in Emacs and NeLisp.
 Full `make test-toolcall` runs measured 6.438 s in Emacs and 55.179 s in
-NeLisp in this Cloud environment (238 checks each, including the 3,008-case
+NeLisp in this Cloud environment (241 checks each, including the 3,008-case
 PEG, 1,024-case JSON, and 400-case schema differentials).
