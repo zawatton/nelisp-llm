@@ -403,6 +403,9 @@ def reference_source_options():
             callback_transform = "host-list"
         elif "params.server_tools = parse_csv_row(value)" in callback_body:
             callback_transform = "csv-list"
+        elif ("parse_csv_row(value)" in callback_body
+              and "if (!key.empty())" in callback_body):
+            callback_transform = "csv-nonempty-list"
         elif argument_kind == "string" and "LLAMA_POOLING_TYPE_" in callback_body:
             callback_transform = "pooling"
         elif "common_reasoning_format_from_name" in callback_body:
@@ -3005,6 +3008,9 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                          (mapcar #'string-trim (nl-llm-args--csv-fields validated))))",
         "           ((equal transform \"csv-list\")",
         "            (nl-llm-args--csv-fields validated))",
+        "           ((equal transform \"csv-nonempty-list\")",
+        "            (cl-remove-if #'string-empty-p",
+        "                          (nl-llm-args--csv-fields validated)))",
         "           ((equal transform \"pooling\")",
         "            (or (cdr (assoc validated '((\"none\" . 0) (\"mean\" . 1) (\"cls\" . 2) (\"last\" . 3) (\"rank\" . 4))))",
         "                (user-error \"error: invalid value\")))",
@@ -3212,7 +3218,7 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                                                (if (equal parsed-values \"none\") nil (list parsed-values)))",
         "                                               ((and (null parsed-values)",
         "                                                     (member (plist-get row :value-transform)",
-        "                                                             '(\"int-list\" \"bench-int-range\"",
+        "                                                             '(\"int-list\" \"csv-nonempty-list\" \"bench-int-range\"",
         "                                                               \"bench-int-range-negative\"))) nil)",
         "                                               ((and (listp parsed-values) parsed-values) parsed-values)",
         "                                               (t (list parsed-values)))))",

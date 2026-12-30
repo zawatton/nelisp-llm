@@ -886,6 +886,16 @@ Random parameter oracles check those defaults against a compiled reference."
           (user-error (error-message-string err)))
         "error while handling argument \"--cpu-mask\": invalid cpumask"))
 (nl-llm-cli-test--check
+ "server API-key CSV handler drops empty entries"
+ (equal (nl-llm-cli-test--parse
+         '("--api-key" ",alpha,,beta," "--api-key" "") "llama-server")
+        '(:api_keys ("alpha" "beta"))))
+(nl-llm-cli-test--check
+ "server repeated empty API-key value preserves earlier keys"
+ (equal (nl-llm-cli-test--parse
+         '("--api-key" "alpha" "--api-key" "") "llama-server")
+        '(:api_keys ("alpha"))))
+(nl-llm-cli-test--check
  "batched-bench integer lists use source fields and vector order"
  (equal (nl-llm-cli-test--parse
          '("-npp" "1,2tail" "-npp" "3," "-ntg" "4,5" "-npl" "2"
@@ -894,4 +904,4 @@ Random parameter oracles check those defaults against a compiled reference."
           :batched_bench_output_jsonl t)))
 (when (> nl-llm-cli-test--failures 0)
   (kill-emacs 1))
-(princ (format "checks=55 failures=%d\n" nl-llm-cli-test--failures))
+(princ (format "checks=57 failures=%d\n" nl-llm-cli-test--failures))

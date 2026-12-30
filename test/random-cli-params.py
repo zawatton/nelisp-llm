@@ -161,6 +161,8 @@ def make_cases(rows, seed, count):
     def one(row, alias=False):
         name = row["names"][-1 if alias else 0]
         kind = row["kind"]
+        if row.get("value_transform") == "csv-nonempty-list":
+            return [name, rng.choice(("", ",", "alpha,,beta", ",alpha,", "alpha"))]
         if "--chat-template-kwargs" in row["names"]:
             return [name, rng.choice((
                 "{}", '{"x":1}', '{"a":true,"b":null,"c":false}',
@@ -199,6 +201,9 @@ def make_cases(rows, seed, count):
     cases = []
     for row in eligible:
         cases.append((one(row), row["paths"]))
+        if row.get("value_transform") == "csv-nonempty-list":
+            name = row["names"][0]
+            cases.append(([name, "", name, "-1tail"], row["paths"]))
         if len(cases) >= count:
             break
         if (row["kind"] == "void" or row["kind"].startswith("bool ")) and len(row["names"]) > 1:
@@ -320,8 +325,8 @@ def main():
             expected = []
             lisp_directories = []
             for index, (argv, fields) in enumerate(cases):
-                reference_cwd = directory / f"reference-{index}"
-                lisp_cwd = directory / f"lisp-{index}"
+                reference_cwd = directory / f"reference-{seed}-{index}"
+                lisp_cwd = directory / f"lisp-{seed}-{index}"
                 reference_cwd.mkdir()
                 lisp_cwd.mkdir()
                 lisp_directories.append(lisp_cwd)

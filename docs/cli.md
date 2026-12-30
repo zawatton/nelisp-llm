@@ -162,10 +162,11 @@ the random parameter oracle includes JSON objects, arrays, scalar JSON values,
 malformed JSON, repeated assignments, and all reasoning-effort classes.
 Tool-local handlers and non-CLI program contexts remain outside this common
 handler parameter matrix. The same ten fresh seeds drive the full eight-tool
-acceptance/diagnostic sweep and the common, llama-bench, batched-bench, and
-GGUF-split parameter oracles. Emacs and NeLisp each matched all 80,000
-acceptance/first-error cases and all 80,000 resulting-parameter cases with no
-differences. This corpus samples every generated option row along with
+acceptance/diagnostic sweep. That sweep matched all 80,000 acceptance/first-error
+cases on Emacs and NeLisp. The common parameter oracle separately covers
+llama-cli, llama-completion, llama-perplexity, llama-imatrix, and llama-server;
+the benchmark, batched-bench, and GGUF-split tools have their own parameter
+oracles. This corpus samples every generated option row along with
 multi-option permutations, valid values, boundary values, malformed values,
 duplicates, inline values, missing values, and positional forms.
 For the option-sweep parser timer, 1,000 generated argv parses took about
@@ -203,6 +204,14 @@ ten seeds of 100 cases matched exactly on each runtime. The independent
 `llama-server` handler oracle now covers its common fields and callback effects;
 the remaining server-only application behavior belongs to the server runtime,
 which is not linked into this CLI parameter probe.
+The parameter generator's first multi-seed run exposed a source callback detail
+for `--api-key`: `parse_csv_row` discards empty fields. The generated transform
+now filters those fields for both command-line and environment inputs, and a
+guaranteed repeated-value case covers an empty key after a nonempty key. Fresh
+ten-seed, 1,000-case parameter runs for CLI, completion, perplexity, imatrix,
+and server matched all 50,000 C++ handler results on Emacs. The earlier
+multi-seed parameter harness reused its temporary working-directory names;
+seed-scoped directories now let every seed run independently.
 The new `random-cli-bench-params.py` oracle compares `llama-bench` model and
 HF-file string vectors, scalar repetitions, integer-range vectors, CSV enum
 vectors for cache types, split mode, load mode, and lazy mode, and repeated
@@ -321,8 +330,10 @@ line feed, matching its b13726 callback. `--logit-bias` now ports the handler's
 integer token, sign, and `std::stof` prefix conversion into a token/float
 vector entry. A source-extracted C++ handler oracle matched 10,000 varied
 inputs on each runtime over five seeds, including malformed input, whitespace,
-exponent and hex-float forms, suffixes, and integer bounds. Other per-option
-constraints remain unimplemented. The reference accepts
+exponent and hex-float forms, suffixes, and integer bounds. The random parser
+corpora do not exercise arbitrary model downloads or runtime resource-exhaustion
+paths; `--docker-repo` remains excluded because its reference handler performs
+network resolution. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
 for that hint. Model URL syntax validation follows the reference's online
