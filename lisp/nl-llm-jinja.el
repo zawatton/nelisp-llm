@@ -3363,6 +3363,9 @@ When CALLER is non-nil, bind it as the macro's caller function."
                     (signal 'error
                             (list (format "Function 'slice' expected between 1 and 4 arguments, got %d"
                                           (1+ (length positional))))))
+                  (when (null positional)
+                    (signal 'error
+                            (list "Function 'slice' expected between 2 and 999 arguments, got 1")))
                   (let ((keyword
                          (cl-find-if #'nl-llm-jinja--keyword-argument-p
                                      positional)))
@@ -3386,7 +3389,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                            (aref value (1- (length value)))
                          (if (consp value) (car (last value))
                            nl-llm-jinja--missing)))
-               ((or "default" "reverse" "sort" "min" "max" "unique" "sum"
+               ((or "default" "string" "tojson" "reverse" "sort"
+                    "min" "max" "unique" "sum"
                     "join" "map" "select" "reject" "selectattr"
                     "rejectattr")
                 (nl-llm-jinja--filter value name arguments))
@@ -3424,6 +3428,9 @@ When CALLER is non-nil, bind it as the macro's caller function."
          ((or "default" "length")
           (if (equal name "length") (string-bytes value)
             (nl-llm-jinja--filter value name arguments)))
+         ((or "int" "float" "string" "safe" "tojson" "indent" "slice"
+              "join")
+          (nl-llm-jinja--filter value name arguments))
          ((or "upper" "lower" "title" "capitalize")
           (nl-llm-jinja--filter value name arguments))
          ("replace" (nl-llm-jinja--filter value "replace" arguments))
@@ -4298,6 +4305,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
          (let ((pair (assoc-string key pairs)))
            (if pair (cdr pair) default))))
       ("string" (nl-llm-jinja--object-string pairs))
+      ("tojson" (nl-llm-jinja--filter mapping name arguments))
       ("join" (error "NotImplemented: object join not implemented"))
       ("dictsort"
        (let ((index (if (equal by "value") 1 0)))

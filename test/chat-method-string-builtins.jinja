@@ -1,0 +1,1 @@
+{{ "123".int() }}|{{ "bad".int(default=7) }}|{{ "1.5".float() }}|{{ "bad".float(default=4.5) }}|{{ "abc".string() }}|{{ "abc".safe() }}|{{ "abc".tojson() }}|{{ "a\nb".indent(2) }}|{{ "abcdef".slice(0,3,2) }}

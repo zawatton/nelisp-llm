@@ -466,5 +466,9 @@ follow the per-type built-in tables in b13726 `value.cpp`. Numeric `abs`,
 `int`, `float`, `safe`, `string`, and `tojson`, Boolean conversions, `None`'s
 empty sequence methods (including `items` and `rejectattr`), undefined methods,
 and array/string `default` methods have reference fixtures.
+The method tables also cover `string` and `tojson` on arrays and objects, and
+`int`, `float`, `string`, `safe`, `tojson`, `indent`, `slice`, and the
+`NotImplemented` string `join` method. Method slice arity is checked against
+the b13726 receiver-inclusive argument count.
 Unknown method calls on string, numeric, Boolean, `None`, object, array, and
 undefined receivers compare their exact b13726 callee diagnostics.
