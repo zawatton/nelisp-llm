@@ -613,15 +613,18 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--scan-minimax-m3 (parser text)
   "Scan MiniMax M3 namespaced invoke calls in TEXT."
-  (let* ((ns-text "]<]minimax[>[") (ns (regexp-quote ns-text)) (at 0) calls spans)
-    (while (string-match (concat ns "<tool_call>") text at)
-      (let* ((start (match-beginning 0)) (body (match-end 0))
-             (end (string-match (concat ns "</tool_call>") text body))
+  (let* ((ns-text "]<]minimax[>[") (ns (regexp-quote ns-text))
+         (start-text (concat ns-text "<tool_call>"))
+         (end-text (concat ns-text "</tool_call>"))
+         (at 0) start calls spans)
+    (while (setq start (string-search start-text text at))
+      (let* ((body (+ start (length start-text)))
+             (end (string-search end-text text body))
              (cursor body))
         (if (null end) (setq at (length text))
           (while (string-match (concat ns "<invoke name=\"\\([^\"]+\\)\">") text cursor)
             (let* ((name (match-string 1 text)) (arg-start (match-end 0))
-                   (invoke-end (string-match (concat ns "</invoke") text arg-start))
+                   (invoke-end (string-search (concat ns-text "</invoke") text arg-start))
                    (schema (nl-llm-toolcall--schema-for parser name))
                    (args nil) (arg-cursor arg-start))
               (when (and invoke-end (< invoke-end end))
@@ -630,19 +633,20 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                          (close (string-match (concat ns "</" (regexp-quote key) ">") text value-start)))
                     (if (and close (< close invoke-end))
                         (progn
-                          (setq args (append args (list (intern (concat ":" key))
-                                                        (nl-llm-toolcall--minimax-value
-                                                        (substring text value-start close) ns-text
-                                                        (plist-get (plist-get schema :properties)
-                                                                   (intern (concat ":" key)))
-                                                        schema))))
+                          (push (intern (concat ":" key)) args)
+                          (push (nl-llm-toolcall--minimax-value
+                                 (substring text value-start close) ns-text
+                                 (plist-get (plist-get schema :properties)
+                                            (intern (concat ":" key)))
+                                 schema)
+                                args)
                           (setq arg-cursor (+ close (length ns-text) (length key) 3)))
                       (setq arg-cursor (length text)))))
-                (push (nl-llm-toolcall--call nil name args) calls)
+                (push (nl-llm-toolcall--call nil name (nreverse args)) calls)
                 (setq cursor (+ invoke-end (length ns-text) (length "</invoke>"))))
               (unless (and invoke-end (< invoke-end end)) (setq cursor end))))
-          (push (cons start (min (length text) (+ end (length ns-text) (length "</tool_call>")))) spans)
-          (setq at (min (length text) (+ end (length ns-text) (length "</tool_call>")))))))
+          (push (cons start (min (length text) (+ end (length end-text)))) spans)
+          (setq at (min (length text) (+ end (length end-text)))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--scan-command7 (text partial)

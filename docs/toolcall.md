@@ -162,7 +162,7 @@ than writing expected output by hand.
 | 102 | Muse analysis/commentary/final channels and ATEM tool calls (`common/parsers/muse.cpp`) | Partial | A generated 10,000-parameter call checks preserved argument order after single-pass accumulation. Eight b13726 PEG fixtures compare reasoning, final content, call IDs, nested JSON arguments, parallel calls, and tool-like markup retained as content. Declared tool names include spaces and Unicode. Parallel stream deltas reconstruct calls at every prefix; grammar checks cover declared and selected tool names, `none`, and one-call versus repeated-call bounds for nonparallel and parallel settings. A separate stress case checks the last declared name in a 150,000-tool table. Content and reasoning continuation prefixes and deltas match b13726 prefill output |
 | 103 | LLM-jp Harmony spaces after special tokens and recipient calls (`common/parsers/llm-jp-harmony.cpp`, `test-chat.cpp`) | Partial | 138 b13726 PEG-builder outputs compare analysis/final content, role-header calls, channel-header calls, names with spaces and Unicode, `<|end|>`-separated parallel calls, and incomplete analysis messages. The 128 generated incomplete bodies span eight shapes, including empty, whitespace/newlines, JSON-like text, embedded header markers, a tool header, and unfinished containers; seeds: 833697574, 270544960, 1592594996, 2130750037. The additional content case confirms that the one optional space after `<|message|>` is consumed while a second leading space survives. The grammar includes both spaced recipient routes and parallel message boundaries; output prefixes reconstruct arguments. Required single-call grammar, `none` producing no grammar, and named-tool filtering are checked. Content and reasoning continuation prefixes and deltas match the b13726 prefill output |
 | 104 | TranslateGemma model-turn content (`common/parsers/translate-gemma.cpp`) | Pass | Two b13726 PEG-builder outputs compare the model-turn text; the dialect has no reasoning or tool-call format |
-| 105 | MiniMax M3 namespaced XML calls and `<mm:think>` (`common/parsers/minimax-m3.cpp`, `test-chat.cpp`) | Partial | Twenty-two b13726 PEG-builder fixtures cover every stateless M3 case in `test-chat.cpp`, including content, reasoning, scalar and mixed required/optional arguments, empty calls, negative and decimal numbers, booleans, nested objects and arrays, all union branches, empty reasoning, and parallel calls. Twelve further fixtures compare string eligibility for type, const, enum, union, `allOf`, and local `$ref` schemas directly with b13726 `common_chat_schema::may_be_string()`. Local tests cover trigger/recursive XML grammar rules and every-prefix parallel stream deltas. Content and reasoning continuation prefixes and deltas match b13726 prefill output. Required nonparallel grammar now forces exactly one invoke, matching `tool_calls` in the b13726 builder |
+| 105 | MiniMax M3 namespaced XML calls and `<mm:think>` (`common/parsers/minimax-m3.cpp`, `test-chat.cpp`) | Partial | A generated 5,000-parameter call checks exact argument ordering and scale. Twenty-two b13726 PEG-builder fixtures cover every stateless M3 case in `test-chat.cpp`, including content, reasoning, scalar and mixed required/optional arguments, empty calls, negative and decimal numbers, booleans, nested objects and arrays, all union branches, empty reasoning, and parallel calls. Twelve further fixtures compare string eligibility for type, const, enum, union, `allOf`, and local `$ref` schemas directly with b13726 `common_chat_schema::may_be_string()`. Local tests cover trigger/recursive XML grammar rules and every-prefix parallel stream deltas. Content and reasoning continuation prefixes and deltas match b13726 prefill output. Required nonparallel grammar now forces exactly one invoke, matching `tool_calls` in the b13726 builder |
 | 106 | CoHere2 MoE thinking, text and action wrappers (`common/parsers/cohere2moe.cpp`, `test-chat.cpp`) | Pass | Four b13726 PEG-builder cases compare content, reasoning, empty thinking, single and parallel action calls; every-prefix deltas reconstruct the parallel result |
 | 107 | Muse Glimmer/Spark recipient content, reasoning, ATEM calls, and constrained grammar (`common/parsers/muse.cpp`, `test-chat.cpp`) | Pass | Six b13726 PEG-builder outputs compare user content, reasoning, commentary/final content, single and parallel ATEM invokes, and quoted ATEM-looking reasoning text; recipient plus ATEM call grammar uses the reference generation prefix, and every-prefix content/reasoning/argument deltas reconstruct a call |
 | 108 | PEG schema wrapper parse delegation (`common/peg-parser.cpp`, `test-chat-peg-parser.cpp`) | Pass | `nl-llm-peg-schema` stores name/schema/raw metadata and delegates parse results to its child, matching all six b13726 schema-wrapper fixture inputs, including schema-invalid JSON |
@@ -312,16 +312,18 @@ A MiniCPM5 call with 1,000 parameters and 30,923 characters parsed in
 prepending, one final reverse, and a fixed-length CDATA prefix check.
 
 A 248,971-character Harmony XML call with 5,000 parameters parsed in 0.364
-seconds and returned 10,000 plist entries. Parameter scanning stops at the next
-parameter close, open tag, or end token, so a long argument list does not
-rescan the remaining text once per parameter.
+seconds and returned 10,000 plist entries. A 223,994-character MiniMax M3
+call with 5,000 parameters parsed in 0.411 seconds and returned 10,000 plist
+entries. Both collectors prepend parameter pairs and reverse once; Harmony XML
+also stops at the next close, open tag, or end token, so long calls do not
+rescan their remaining text once per parameter.
 
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 274 checks.
+all 275 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
@@ -332,6 +334,13 @@ a false negative after earlier regex calls. The minimal form is
 the test compares exact lines with `member` over `(split-string grammar "\n" t)`.
 The workaround passes in Emacs and NeLisp. The
 grammar generation also handles grouped alternatives followed by `.*`, `*`, `+`, `?`, or numeric bounds, escaped regex punctuation and class escapes, and nested alternatives, following the reference `dot*` and grouping rules.
+
+NeLisp failed to find MiniMax M3's fixed start and close sentinels with
+`string-match` on a 223,994-character, 5,000-parameter input unless those
+patterns had already been matched. A literal search works without that prior
+match and returns the same spans:
+`(string-search marker text start)`. MiniMax M3 now uses literal searches for
+fixed call delimiters and keeps regex captures for dynamic parameter names.
 
 ## Hooks wanted
 
@@ -350,4 +359,4 @@ literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
-cases. The full 274-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
+cases. The full 275-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
