@@ -653,3 +653,9 @@ priority order, defaults KV heads to attention heads only when the key is
 absent, and emits the original-PTH layout metadata. Its source-AST oracle
 checks fallback, priority, missing-key, and optional-KV cases plus 1,280
 seeded hparam maps; all 1,290 cases pass on Emacs and NeLisp.
+
+The Flint override validates that MLP-only layers form a prefix, computes the
+shared-expert ratio, and emits the source layer-type sliding-window and
+no-RoPE patterns. Its source-AST oracle checks malformed dense prefixes,
+required-key errors, zero divisor, and 1,280 seeded hparam layouts; all 1,295
+cases pass on Emacs and NeLisp.
