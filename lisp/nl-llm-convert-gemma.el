@@ -718,6 +718,73 @@ TENSOR-RECORDS contains ordered (NAME DTYPE DATA) triples."
     (setq name (concat name ".weight")))
   (nl-llm-convert-filter-text-tensor-name name))
 
+(defun nl-llm-convert--gemma4-dspark-map-get (object key &optional default)
+  "Read KEY with Python dict.get semantics from OBJECT."
+  (if (hash-table-p object)
+      (gethash key object default)
+    (let ((type (cond ((or (eq object :null) (null object)) "NoneType")
+                      ((or (eq object t) (eq object :false)) "bool")
+                      ((stringp object) "str")
+                      ((integerp object) "int")
+                      ((floatp object) "float")
+                      ((or (listp object) (vectorp object)) "list")
+                      (t "object"))))
+      (error "AttributeError: '%s' object has no attribute 'get'" type))))
+
+(defun nl-llm-convert-gemma4-dspark-init-state (hparams block-count model-tensor-names)
+  "Return the fields established by b13726 Gemma4DSparkModel.__init__.
+HPARAMS, BLOCK-COUNT, and MODEL-TENSOR-NAMES are the already-indexed parent
+state required by the DSpark constructor. Signal the source ValueError text
+for each unsupported configuration."
+  (let ((missing (make-symbol "missing")))
+    (unless (nl-llm-convert--python-truthy-p
+             (gethash "attention_k_eq_v" hparams))
+      (error "ValueError: Gemma4 DSpark currently requires attention_k_eq_v"))
+    (unless (equal (gethash "layer_types" hparams)
+                   (make-list block-count "full_attention"))
+      (error "ValueError: Gemma4 DSpark currently requires uniform full_attention layer types"))
+    (unless (equal (gethash "hidden_activation" hparams "gelu_pytorch_tanh")
+                   "gelu_pytorch_tanh")
+      (error "ValueError: Gemma4 DSpark currently requires hidden_activation=gelu_pytorch_tanh"))
+    (when (or (nl-llm-convert--python-truthy-p (gethash "attention_bias" hparams))
+              (nl-llm-convert--python-truthy-p (gethash "enable_moe_block" hparams)))
+      (error "ValueError: Gemma4 DSpark attention bias and MoE are not supported"))
+    (let* ((vocab-size (gethash "vocab_size" hparams missing))
+           (draft-vocab (gethash "draft_vocab_size" hparams)))
+      (when (eq vocab-size missing)
+        (error "KeyError: 'vocab_size'"))
+      (when (and (nl-llm-convert--python-truthy-p draft-vocab)
+                 (not (equal draft-vocab vocab-size)))
+        (error "ValueError: Gemma4 DSpark currently requires a full draft vocabulary")))
+    (unless (gethash "model.lm_head.weight" model-tensor-names)
+      (error "ValueError: Gemma4 DSpark requires lm_head.weight"))
+    (let* ((config-value (gethash "dflash_config" hparams missing))
+           (dflash-config (if (eq config-value missing)
+                              (make-hash-table :test 'equal) config-value))
+           (markov-type
+            (nl-llm-convert--gemma4-dspark-map-get
+             dflash-config "markov_head_type"
+             (gethash "markov_head_type" hparams "vanilla"))))
+      (unless (equal markov-type "vanilla")
+        (error "ValueError: Gemma4 DSpark currently requires a vanilla Markov head"))
+      (let* ((configured-rope (gethash "rope_parameters" hparams))
+             (rope (if (nl-llm-convert--python-truthy-p configured-rope)
+                       configured-rope
+                     (let ((default (make-hash-table :test 'equal))
+                           (full (make-hash-table :test 'equal)))
+                       (puthash "rope_type" "proportional" full)
+                       (puthash "partial_rotary_factor" 0.25 full)
+                       (puthash "rope_theta" 1000000.0 full)
+                       (puthash "full_attention" full default)
+                       default)))
+             (rope-parameters (nl-llm-convert--gemma4-dspark-map-get
+                               rope "full_attention" rope))
+             (rope-type (nl-llm-convert--gemma4-dspark-map-get
+                         rope-parameters "rope_type")))
+        (unless (member rope-type '("default" "proportional"))
+          (error "ValueError: Gemma4 DSpark requires default or proportional RoPE"))
+        (list :dflash-config dflash-config :rope-parameters rope-parameters)))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

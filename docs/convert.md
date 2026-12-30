@@ -1029,6 +1029,13 @@ seeded combinations of prefixes, suffixes, and multimodal names) pass on Emacs
 and NeLisp. This method coverage does not mark the full DSpark model converter
 as complete in the model inventory.
 
+Gemma4 DSpark initialization now checks K=V attention, full-attention layer
+layout, activation, attention bias/MoE, full draft vocabulary, output-head
+presence, Markov-head type, and the supported RoPE modes in source order. Its
+derived DFlash config and RoPE parameters match 1,044 source-executed cases,
+including invalid field types and cases with multiple competing failures, on
+Emacs and NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.
