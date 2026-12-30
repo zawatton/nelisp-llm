@@ -18,6 +18,7 @@
 (defvar nl-llm-jinja--expression-at-eof nil)
 (defvar nl-llm-jinja--tuple-identities nil)
 (defvar nl-llm-jinja--undefined-hint nil)
+(defvar nl-llm-jinja--render-time nil)
 (defconst nl-llm-jinja--empty-tuple (make-symbol "nl-llm-jinja-empty-tuple"))
 
 (defun nl-llm-jinja--array-like-p (value)
@@ -3215,7 +3216,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                "St10shared_ptrIN5jinja14value_string_tEE"
                format-argument "strftime_now"))
             (let ((formatted (format-time-string
-                              (nl-llm-jinja--strftime-format format-argument))))
+                              (nl-llm-jinja--strftime-format format-argument)
+                              (or nl-llm-jinja--render-time (current-time)))))
               (if (or (string-empty-p formatted)
                       (>= (string-bytes formatted) 100))
                   (error "strftime_now: failed to format time")
@@ -4580,7 +4582,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
     (error "Invalid compiled Jinja template"))
   (let ((context (make-hash-table :test 'equal))
         (nl-llm-jinja--tuple-identities (make-hash-table :test 'eq))
-        (nl-llm-jinja--undefined-hint nil))
+        (nl-llm-jinja--undefined-hint nil)
+        (nl-llm-jinja--render-time (current-time)))
     (cond
      ((hash-table-p vars)
       (maphash (lambda (key value) (puthash key value context)) vars))
