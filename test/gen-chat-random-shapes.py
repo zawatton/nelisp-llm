@@ -104,7 +104,13 @@ def make_cases(seed):
                     "lower": rng.choice(["alpha", "ßeta", "é", "ALPHA"]),
                     "upper": rng.choice(["ALPHA", "ẞETA", "É", "alpha"]),
                     "mapping": mapping,
-                    "testname": rng.choice(["odd", "even", "string", "madeup"]),
+                    "testname": rng.choice([
+                        "boolean", "callable", "odd", "even", "false", "true",
+                        "divisibleby", "string", "integer", "float", "number",
+                        "iterable", "sequence", "mapping", "lower", "upper", "none",
+                        "defined", "undefined", "eq", "equalto", "ge", "gt",
+                        "greaterthan", "lt", "lessthan", "ne", "in", "test",
+                        "sameas", "escaped", "filter", "madeup"]),
                     "sort": rng.choice([True, False]),
                     "ascii": rng.choice([True, False])}
             container = rng.choice(["array", "array", "string", "mapping",
