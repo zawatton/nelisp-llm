@@ -180,6 +180,16 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-resolve-list-") as directory:
         "                 '(q4_K q4_K))\n"
         "    (error \"pure mode incorrectly ran the tensor mix: %S\" actual)))"
     )
+    forms.append(
+        "(let ((actual (nl-llm-quantize-resolve-tensor-list\n"
+        "               '((:name \"blk.0.attn_v.weight\" :source-type f16 :default-type q4_K\n"
+        "                  :allows-quantization nil)\n"
+        "                 (:name \"blk.1.attn_v.weight\" :source-type f16 :default-type q4_K))\n"
+        "               nil '(:ftype q4_k_m :mix-context (:expert-count 1 :ffn-down-count 8)))))\n"
+        f"  (unless (equal (mapcar (lambda (entry) (plist-get entry :type)) actual)\n"
+        f"                 '(f16 {types[int(manual_expected)]}))\n"
+        "    (error \"ineligible tensor changed reference counters: %S\" actual)))"
+    )
     forms.append(f'(princ "ordered tensor-list mix PASS seed={RANDOM_SEED} cases={len(tensors)} each\\n")')
     script.write_text("\n".join(forms) + "\n")
     for runtime in (
