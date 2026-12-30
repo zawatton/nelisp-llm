@@ -266,6 +266,8 @@ def make_cases(seed):
                           "pairs": [[key, scalar()] for key in pair_keys],
                           "mapping": {key: scalar() for key in mapping_keys},
                           "extra": scalar(),
+                          "tuple_key": [rng.choice([0, 1, 2, "a", "b"]),
+                                        rng.choice([0, 1, 2, "x", "y"])],
                           "lookup": rng.choice(pair_keys) if pair_keys else "missing"})
         else:
             cases.append({"kind": kind})

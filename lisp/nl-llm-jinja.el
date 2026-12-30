@@ -16,7 +16,20 @@
 (defvar nl-llm-jinja--loop-depth 0)
 (defvar nl-llm-jinja--macro-depth 0)
 (defvar nl-llm-jinja--expression-at-eof nil)
+(defvar nl-llm-jinja--tuple-identities nil)
 (defvar nl-llm-jinja--undefined-hint nil)
+
+(defun nl-llm-jinja--tuple-p (value)
+  "Return non-nil when VALUE is a tuple created during this render."
+  (and nl-llm-jinja--tuple-identities
+       (vectorp value)
+       (gethash value nl-llm-jinja--tuple-identities)))
+
+(defun nl-llm-jinja--mark-tuple (value)
+  "Mark and return vector VALUE as an immutable Jinja tuple."
+  (when nl-llm-jinja--tuple-identities
+    (puthash value t nl-llm-jinja--tuple-identities))
+  value)
 
 (defun nl-llm-jinja--find-operator (expression operators &optional direction)
   "Find a top-level operator in EXPRESSION from OPERATORS.
@@ -2744,6 +2757,14 @@ When CALLER is non-nil, bind it as the macro's caller function."
       (list :number key)))
    ((stringp key) (list :string key))
    ((null key) '(:none))
+   ((nl-llm-jinja--tuple-p key)
+    (let ((valid t) (items nil))
+      (dolist (item (append key nil))
+        (let ((bucket (nl-llm-jinja--object-key-bucket item)))
+          (if bucket
+              (push bucket items)
+            (setq valid nil))))
+      (when valid (cons :tuple (nreverse items)))))
    (t nil)))
 
 (defun nl-llm-jinja--eval-macro-arguments (arguments vars)
@@ -2800,9 +2821,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
      (if (nl-llm-jinja--truthy-p (nl-llm-jinja--eval (nth 2 expression) vars))
          (nl-llm-jinja--eval (nth 1 expression) vars)
        nl-llm-jinja--missing))
-    ('tuple (vconcat (mapcar (lambda (item)
-                               (nl-llm-jinja--eval item vars))
-                             (cdr expression))))
+    ('tuple (nl-llm-jinja--mark-tuple
+             (vconcat (mapcar (lambda (item)
+                                (nl-llm-jinja--eval item vars))
+                              (cdr expression)))))
     ('list (vconcat (mapcar (lambda (item)
                               (nl-llm-jinja--eval item vars))
                             (cdr expression))))
@@ -3531,7 +3553,9 @@ When CALLER is non-nil, bind it as the macro's caller function."
          (eq right nl-llm-jinja--missing)))
    ((or (null left) (null right)) (and (null left) (null right)))
    ((and (vectorp left) (vectorp right)
-         (not (stringp left)) (not (stringp right)))
+         (not (stringp left)) (not (stringp right))
+         (eq (nl-llm-jinja--tuple-p left)
+             (nl-llm-jinja--tuple-p right)))
     (and (= (length left) (length right))
          (let ((index 0) (same t))
            (while (and same (< index (length left)))
@@ -3618,6 +3642,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((floatp value) "Float")
         ((stringp value) "String")
         ((hash-table-p value) "Object")
+        ((nl-llm-jinja--tuple-p value) "Tuple")
         ((vectorp value) "Array")
         ((and (consp value) (consp (car value))) "Object")
         ((listp value) "Array")
@@ -3845,6 +3870,9 @@ When CALLER is non-nil, bind it as the macro's caller function."
    ((eq value :false) '(:number 0.0))
    ((null value) '(:none))
    ((eq value nl-llm-jinja--missing) '(:undefined))
+   ((nl-llm-jinja--tuple-p value)
+    (cons :tuple (mapcar #'nl-llm-jinja--unique-deep-key
+                         (append value nil))))
    ((and (vectorp value) (not (stringp value)))
     (cons :array (mapcar #'nl-llm-jinja--unique-deep-key
                          (append value nil))))
@@ -4071,6 +4099,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
                (concat (nl-llm-jinja--repr (car pair)) ": "
                        (nl-llm-jinja--repr (cdr pair))))
              value ", ") "}"))
+   ((nl-llm-jinja--tuple-p value)
+    (let ((items (mapcar #'nl-llm-jinja--repr (append value nil))))
+      (concat "(" (mapconcat #'identity items ", ")
+              (if (= (length items) 1) ",)" ")"))))
    ((or (vectorp value) (consp value))
     (concat "["
             (mapconcat #'nl-llm-jinja--repr
@@ -4170,6 +4202,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                    (consp (aref compiled 0))))
     (error "Invalid compiled Jinja template"))
   (let ((context (make-hash-table :test 'equal))
+        (nl-llm-jinja--tuple-identities (make-hash-table :test 'eq))
         (nl-llm-jinja--undefined-hint nil))
     (cond
      ((hash-table-p vars)

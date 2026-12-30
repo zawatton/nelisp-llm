@@ -371,6 +371,8 @@ CASES = [
      "{{ range(4, false)|tojson }}|{{ range(4, 1.5)|tojson }}|{{ range(0, 5, 2.5)|tojson }}", {}),
     ("dict preserves numeric keys and numeric key equality",
      "{{ dict([[1, 'x']])[1] }}|{{ dict([[true, 't'], [1, 'i']])|tojson }}|{{ dict([[true, 't']])[1] }}|{{ dict([[false, 'f']])[0] }}", {}),
+    ("tuple keys preserve tuple identity and representation",
+     "{{ dict([[(1, 2), 'tuple']])|tojson }}|{{ dict([[(1, 2), 'tuple']])[(1, 2)] }}|{{ (1, 2)|string }}", {}),
 ]
 
 
