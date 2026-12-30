@@ -499,4 +499,7 @@ covered by `call-computed` and the `callee-*-error` fixtures, generated from the
 b13726 test-chat-template executable. Global `tojson` calls and the registered
 `test_is_*` builtins (including `callable`, `defined`, membership and typed
 comparison) now dispatch through the same reference implementations; their
-identifier `defined`/`callable` checks use the full b13726 registry.
+identifier `defined`/`callable` checks use the full b13726 registry. Registered
+global functions also behave as first-class values: a function can be assigned,
+called through a variable or parenthesized target, compared to itself, passed to
+`callable`, and rendered as an empty string, matching the reference.

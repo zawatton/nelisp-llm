@@ -43,6 +43,10 @@
   (and (stringp name) (string-prefix-p "test_is_" name)
        (nl-llm-jinja--builtin-function-p name)))
 
+(defun nl-llm-jinja--builtin-function-value-p (value)
+  "Return non-nil when VALUE represents a first-class Jinja builtin."
+  (and (consp value) (eq (car value) 'nl-llm-jinja-builtin-function)))
+
 (defun nl-llm-jinja--test-in (needle haystack)
   "Apply b13726's `in' test to NEEDLE and HAYSTACK."
   (cond
@@ -3179,8 +3183,12 @@ When CALLER is non-nil, bind it as the macro's caller function."
     ('var
      (let ((value (nl-llm-jinja--resolve-path (cdr expression) vars)))
        (when (eq value nl-llm-jinja--missing)
-         (setq nl-llm-jinja--undefined-hint
-               (mapconcat #'identity (cdr expression) ".")))
+         (if (and (= (length (cdr expression)) 1)
+                  (nl-llm-jinja--builtin-function-p (cadr expression)))
+             (setq value (list 'nl-llm-jinja-builtin-function
+                               (cadr expression)))
+           (setq nl-llm-jinja--undefined-hint
+                 (mapconcat #'identity (cdr expression) "."))))
        value))
     ('literal (cadr expression))
     ('index
@@ -3284,35 +3292,41 @@ When CALLER is non-nil, bind it as the macro's caller function."
                       result))))))))
     ('call-value
      (let* ((callee-expression (nth 1 expression))
-            (callee (nl-llm-jinja--eval callee-expression vars))
-            (arguments (nl-llm-jinja--eval-call-arguments
-                        (nth 2 expression) vars)))
-       (cond
-        ((and (consp callee)
-              (memq (car callee)
-                    '(nl-llm-jinja-macro nl-llm-jinja-caller)))
-         (if (eq (car callee) 'nl-llm-jinja-macro)
-             (nl-llm-jinja--apply-macro
-              callee (nl-llm-jinja--eval-macro-arguments
-                      (nth 2 expression) vars) nil vars)
-           (nl-llm-jinja--apply-caller callee arguments)))
-        ((eq callee nl-llm-jinja--missing)
-         (let* ((index-expression
-                 (and (eq (car-safe callee-expression) 'index)
-                      (nth 2 callee-expression)))
-                (key (and (eq (car-safe index-expression) 'literal)
-                          (cadr index-expression)))
-                (hint (if (stringp key) key "object_property")))
-           (signal 'error
-                   (list (format
-                          "Callee is not a function: got Undefined (hint: '%s')"
-                          hint)))))
-        (t
-         (signal 'error
-                 (list (format "Callee is not a function: got %s"
-                               (nl-llm-jinja--value-type-name callee))))))))
+            (callee (nl-llm-jinja--eval callee-expression vars)))
+       (if (nl-llm-jinja--builtin-function-value-p callee)
+           (nl-llm-jinja--eval
+            (list 'call (cadr callee) (nth 2 expression)) vars)
+         (let ((arguments (nl-llm-jinja--eval-call-arguments
+                           (nth 2 expression) vars)))
+           (cond
+            ((and (consp callee)
+                  (memq (car callee)
+                        '(nl-llm-jinja-macro nl-llm-jinja-caller)))
+             (if (eq (car callee) 'nl-llm-jinja-macro)
+                 (nl-llm-jinja--apply-macro
+                  callee (nl-llm-jinja--eval-macro-arguments
+                          (nth 2 expression) vars) nil vars)
+               (nl-llm-jinja--apply-caller callee arguments)))
+            ((eq callee nl-llm-jinja--missing)
+             (let* ((index-expression
+                     (and (eq (car-safe callee-expression) 'index)
+                          (nth 2 callee-expression)))
+                    (key (and (eq (car-safe index-expression) 'literal)
+                              (cadr index-expression)))
+                    (hint (if (stringp key) key "object_property")))
+               (signal 'error
+                       (list (format
+                              "Callee is not a function: got Undefined (hint: '%s')"
+                              hint)))))
+            (t
+             (signal 'error
+                     (list (format "Callee is not a function: got %s"
+                                   (nl-llm-jinja--value-type-name callee))))))))))
     ('call
-     (let ((callee (nl-llm-jinja--lookup (cadr expression) vars)))
+     (let* ((callee (nl-llm-jinja--lookup (cadr expression) vars))
+            (function-name
+             (if (nl-llm-jinja--builtin-function-value-p callee)
+                 (cadr callee) (cadr expression))))
        (if (and (consp callee)
                 (memq (car callee)
                       '(nl-llm-jinja-macro nl-llm-jinja-caller)))
@@ -3325,7 +3339,12 @@ When CALLER is non-nil, bind it as the macro's caller function."
                       (nth 2 expression) vars)))
          (let ((arguments (nl-llm-jinja--eval-call-arguments
                            (nth 2 expression) vars)))
-          (pcase (cadr expression)
+          (if (and (not (eq callee nl-llm-jinja--missing))
+                   (not (nl-llm-jinja--builtin-function-value-p callee)))
+              (signal 'error
+                      (list (format "Callee is not a function: got %s"
+                                    (nl-llm-jinja--value-type-name callee))))
+            (pcase function-name
          ("range"
           (unless (<= 1 (length arguments) 3)
             (signal 'error
@@ -3363,8 +3382,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                            (length arguments)))))
           (nl-llm-jinja--filter (car arguments) "tojson" (cdr arguments)))
          ((pred nl-llm-jinja--test-function-p)
-          (let* ((function-name (cadr expression))
-                 (test-name (substring function-name (length "test_is_")))
+          (let* ((test-name (substring function-name (length "test_is_")))
                  (raw-arguments (nth 2 expression))
                  (count (length arguments))
                  (first-expression
@@ -3464,7 +3482,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                  (reverse-fields nil))
             (when (> (length positionals) 1)
               (error "Jinja %s accepts at most one positional argument"
-                     (cadr expression)))
+                     function-name))
             (cond
              ((hash-table-p iterable)
               (setq reverse-fields t)
@@ -3496,7 +3514,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (setq fields
                   (nl-llm-jinja--merge-object-fields
                    (nconc fields keywords)))
-            (if (or (equal (cadr expression) "namespace")
+            (if (or (equal function-name "namespace")
                     (null fields))
                 (let ((table (make-hash-table :test 'equal)))
                   (dolist (field fields)
@@ -3507,8 +3525,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                 (signal 'error
                         (list (format
                                "Callee is not a function: got Undefined (hint: '%s')"
-                               (cadr expression))))
-              (error "Unknown Jinja function: %s" (cadr expression)))))))))
+                               function-name)))
+              (error "Unknown Jinja function: %s" function-name)))))))))
     ('method
      (let* ((value (nl-llm-jinja--eval (nth 1 expression) vars))
             (name (nth 2 expression))
@@ -3771,7 +3789,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ("undefined" (eq value nl-llm-jinja--missing))
              ("none" (null value))
              ("callable"
-              (or (and (consp value)
+              (or (nl-llm-jinja--builtin-function-value-p value)
+                  (and (consp value)
                        (memq (car value)
                              '(nl-llm-jinja-macro nl-llm-jinja-caller)))
                   (and (eq (car-safe (nth 2 expression)) 'var)
@@ -4233,6 +4252,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
   (cond ((eq value nl-llm-jinja--missing) "Undefined")
         ((or (eq value t) (eq value :false)) "Boolean")
         ((null value) "None")
+         ((nl-llm-jinja--builtin-function-value-p value) "Function")
         ((integerp value) "Integer")
         ((floatp value) "Float")
         ((stringp value) "String")
@@ -4822,6 +4842,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
 (defun nl-llm-jinja--display (value)
   "Return the text parts b13726 gathers when displaying VALUE directly."
   (cond ((nl-llm-jinja--keyword-argument-p value) "")
+        ((nl-llm-jinja--builtin-function-value-p value) "")
         ((nl-llm-jinja--array-like-p value)
          (mapconcat #'nl-llm-jinja--display (nl-llm-jinja--array-values value) ""))
         ((and (consp value) (not (consp (car value))))
