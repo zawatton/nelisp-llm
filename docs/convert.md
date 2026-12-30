@@ -225,3 +225,7 @@ epsilon default/override, CLS pooling, and inherited BERT metadata order.
 NeoBERT's tensor filter matches 1,292 source-generated names, covering decoder
 head drops, `model.` prefix removal, BERT renames and skips, and multimodal
 filter behavior inherited from TextModel.
+
+NomicBERT's expert tensor view and transpose now match 1,283 source-executed
+cases for `w1`, `w2`, ordinary tensors, mixed expert-count key precedence,
+and multi-shape value sequences.

@@ -381,6 +381,41 @@ names through the inherited BERT and TextModel filters."
     (nl-llm-convert-bert-filter-tensor-name
      name #'nl-llm-convert-filter-text-tensor-name)))
 
+(defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
+                                                        parent-transform)
+  "Apply b13726 NomicBertModel expert tensor view and transpose.
+DATA is a flat sequence and SHAPE describes its current dimensions.  The
+callback receives the final NAME, flat DATA, SHAPE, and BLOCK-ID."
+  (let ((inner (gethash "n_inner" hparams))
+        (embedding (gethash "n_embd" hparams)))
+    (when (string-match-p (regexp-quote "mlp.experts.mlp.w1") name)
+      (let* ((n-experts (nl-llm-convert-find-hparam
+                        hparams '("num_local_experts" "num_experts")))
+             (expected (* n-experts inner embedding)))
+        (unless (= (length data) expected)
+          (error "shape mismatch: NomicBERT expert tensor has %d values, expected %d"
+                 (length data) expected))
+        (setq shape (list n-experts inner embedding)
+              name (concat name ".weight"))))
+    (when (string-match-p (regexp-quote "mlp.experts.mlp.w2") name)
+      (let* ((n-experts (nl-llm-convert-find-hparam
+                        hparams '("num_local_experts" "num_experts")))
+             (values (vconcat data))
+             (expected (* n-experts inner embedding))
+             (reordered nil))
+        (unless (= (length values) expected)
+          (error "shape mismatch: NomicBERT expert tensor has %d values, expected %d"
+                 (length values) expected))
+        (dotimes (expert n-experts)
+          (dotimes (emb embedding)
+            (dotimes (row inner)
+              (push (aref values (+ (* expert inner embedding)
+                                    (* row embedding) emb)) reordered))))
+        (setq data (nreverse reordered)
+              shape (list n-experts embedding inner)
+              name (concat name ".weight"))))
+    (funcall parent-transform name data shape block-id)))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)
