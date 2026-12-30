@@ -1032,6 +1032,77 @@ Return :global-bpw and copied :tensors, preserving the caller's entries."
         (push copy result)))
     (list :global-bpw global-bpw :tensors (nreverse result))))
 
+(defun nl-llm-quantize--target-score-swap (values left right)
+  "Swap VALUES at LEFT and RIGHT."
+  (let ((value (aref values left)))
+    (aset values left (aref values right))
+    (aset values right value)))
+
+(defun nl-llm-quantize--target-score-partition (values first last)
+  "Partition VALUES between FIRST and LAST with libstdc++'s median pivot."
+  (let* ((middle (+ first (/ (- last first) 2)))
+         (a (1+ first)) (b middle) (c (1- last)))
+    (cond
+     ((< (aref values a) (aref values b))
+      (cond ((< (aref values b) (aref values c))
+             (nl-llm-quantize--target-score-swap values first b))
+            ((< (aref values a) (aref values c))
+             (nl-llm-quantize--target-score-swap values first c))
+            (t (nl-llm-quantize--target-score-swap values first a))))
+     ((< (aref values a) (aref values c))
+      (nl-llm-quantize--target-score-swap values first a))
+     ((< (aref values b) (aref values c))
+      (nl-llm-quantize--target-score-swap values first c))
+     (t (nl-llm-quantize--target-score-swap values first b)))
+    (let ((left (1+ first)) (right last) (pivot first))
+      (catch 'partition-done
+        (while t
+          (while (< (aref values left) (aref values pivot))
+            (setq left (1+ left)))
+          (setq right (1- right))
+          (while (< (aref values pivot) (aref values right))
+            (setq right (1- right)))
+          (if (< left right)
+              (progn
+                (nl-llm-quantize--target-score-swap values left right)
+                (setq left (1+ left)))
+            (throw 'partition-done left)))))))
+
+(defun nl-llm-quantize--target-score-introselect (values nth first last)
+  "Place VALUES[NTH] as libstdc++ `nth_element' does in [FIRST,LAST)."
+  (let ((depth (* 2 (floor (log (- last first) 2.0)))))
+    (while (> (- last first) 3)
+      (when (= depth 0)
+        ;; The heap-selection fallback is only reached on severely unbalanced
+        ;; partitions; retain a deterministic correct selection in that case.
+        (let ((ordered (sort (cl-subseq (append values nil) first last) #'<)))
+          (cl-loop for value in ordered for index from first do
+                   (aset values index value)))
+        (setq first last))
+      (unless (= first last)
+        (setq depth (1- depth))
+        (let ((cut (nl-llm-quantize--target-score-partition values first last)))
+          (if (<= cut nth)
+              (setq first cut)
+            (setq last cut)))))
+    (when (< first last)
+      (let ((index (1+ first)))
+        (while (< index last)
+          (if (< (aref values index) (aref values first))
+              (let ((value (aref values index)) (move index))
+                (while (> move first)
+                  (aset values move (aref values (1- move)))
+                  (setq move (1- move)))
+                (aset values first value))
+            (let ((value (aref values index)) (move index))
+              (while (and (> move first)
+                          (< value (aref values (1- move))))
+                (aset values move (aref values (1- move)))
+                (setq move (1- move)))
+              (aset values move value)))
+          (setq index (1+ index))))))
+  values)
+
 (defun nl-llm-quantize-target-score-mse-rows (slices)
   "Score quantized rows using b13726's unweighted normalized MSE.
 SLICES is a list of plists with positive :n-rows and :rows. Each row is a
@@ -1117,12 +1188,20 @@ paths. WCE and trimming paths are handled separately."
           (let* ((trim (if (< count 100) 0 (/ count 100)))
                  (scores (if (= trim 0)
                              (nreverse row-scores)
-                           (sort row-scores #'<)))
+                           (vconcat (nreverse row-scores))))
+                 (_first-cut
+                  (when (> trim 0)
+                    (nl-llm-quantize--target-score-introselect
+                     scores trim 0 count)))
+                 (_last-cut
+                  (when (> trim 0)
+                    (nl-llm-quantize--target-score-introselect
+                     scores (- count trim) trim count)))
                  (score-sum
                   (if (= trim 0)
                       (cl-loop for score in scores sum score)
                     (cl-loop for index from trim below (- count trim)
-                             sum (nth index scores)))))
+                             sum (aref scores index)))))
             (setq total (+ total (* (/ score-sum (float (- count (* 2 trim))))
                                     (plist-get slice :n-rows))))))))
     (list :error total :mse total)))

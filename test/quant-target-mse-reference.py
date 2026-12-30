@@ -71,6 +71,20 @@ for seed in (11, 29, 7851, 657520, 987654321, 0, 1, 2, 3, 4,
                            values, activations))
         cases.append(slices)
 
+trim_rng = random.Random(8675309)
+for row_count in (100, 101, 128, 199, 200, 201, 256, 300):
+    width = trim_rng.choice((1, 2, 3, 8, 16, 32))
+    rows = []
+    for _ in range(row_count):
+        source = [f32(trim_rng.gauss(0.0, trim_rng.choice((0.001, 0.1, 1.0, 20.0))))
+                  for _ in range(width)]
+        decoded = [f32(value + trim_rng.gauss(0.0, 0.05)) for value in source]
+        rows.append((source, decoded))
+    values = [f32(trim_rng.uniform(0.0, 8.0)) for _ in range(width)]
+    activations = ([f32(trim_rng.uniform(-1.5, 1.5)) for _ in range(width)]
+                   if row_count % 2 else None)
+    cases.append([(trim_rng.randrange(1, 40), rows, values, activations)])
+
 with tempfile.TemporaryDirectory(prefix="nl-quant-target-mse-") as temp:
     temp = Path(temp); cpp = temp / "mse-reference.cpp"; exe = temp / "mse-reference"
     cpp.write_text(SOURCE)

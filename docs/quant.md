@@ -230,7 +230,7 @@ that adapter.
 - Observed on 2026-12-29 for 16 encoder types and a 256,000-float shared input:
   Emacs 1.88 MiB/s (8.32 s); NeLisp 0.22 MiB/s (70.53 s). The 24-type
   all-encoder matrix at 100 blocks/type (25,600 floats) measured 0.05 MiB/s
-  (48.35–49.07 s) in Emacs and 0.01 MiB/s (365.19–370.96 s) in NeLisp across
+  (45.37–45.39 s) in Emacs and 0.01 MiB/s (342.35–351.88 s) in NeLisp across
   the two full targets on 2026-12-30. These are end-to-end differential harness
   measurements, not isolated kernel rates.
 - 290 hand-selected edge comparisons generated from the GGML layouts and
@@ -806,7 +806,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Pre-scored target-size candidate planning | exact Pareto choices, auction results, pin reachability, and total-byte accounting for 500 generated cases on Emacs and NeLisp |
 | Target tensor quality-priority boosts | exact global-BPW gating, probe bypass, dense FFN-down error taper, tied embedding taper, output and attention-value boosts for 508 cases on Emacs and NeLisp |
 | Target DKL probe-to-candidate scaling | exact match, exclusion, unprobed, duplicate, and invalid-score handling for 308 cases on Emacs and NeLisp |
-| Target MSE and weighted cosine scoring | exact MSE totals for 1,009 cases (25 random seeds plus trim boundaries) and exact WCE totals for generated value-weighted cases on Emacs and NeLisp |
+| Target MSE and weighted cosine scoring | exact MSE totals for 1,017 cases (25 random seeds, 99/100/199/200-row trim boundaries, and eight random large-row slices) and exact WCE totals for generated value-weighted cases on Emacs and NeLisp |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
