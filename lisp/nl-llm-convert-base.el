@@ -4052,6 +4052,22 @@ are preserved."
                 (error "StopIteration")))))))
     (sort unfusable #'<)))
 
+(defun nl-llm-convert-hadamard-folded-names (manifest cached cached-present)
+  "Return the source names from a Hadamard MANIFEST, honoring CACHE.
+
+MANIFEST is the parsed JSON object or nil when the file is absent.  CACHE is
+returned unchanged when CACHED-PRESENT is non-nil, including an empty list,
+matching the cached set behavior of b13726 `hadamard_folded_names'."
+  (if cached-present
+      cached
+    (let (names)
+      (when manifest
+        (dolist (record (gethash "tensors" manifest))
+          (when (and (hash-table-p record)
+                     (stringp (gethash "name" record)))
+            (cl-pushnew (gethash "name" record) names :test #'equal))))
+      (sort names #'string<))))
+
 (defun nl-llm-convert--json-object-file (file)
   "Read JSON FILE to a hash table with arrays as lists."
   (with-temp-buffer
