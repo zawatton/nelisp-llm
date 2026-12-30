@@ -1234,6 +1234,29 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (if pair (cdr pair) nl-llm-jinja--missing)))
    (t nl-llm-jinja--missing)))
 
+(defun nl-llm-jinja--string-byte-elements (string)
+  "Return STRING as one UTF-8 byte string value per byte, like b13726."
+  (let* ((bytes (encode-coding-string string 'utf-8-unix t))
+         (length (length bytes))
+         (index 0)
+         result)
+    (while (< index length)
+      (push (decode-coding-string (substring bytes index (1+ index))
+                                  'utf-8-unix)
+            result)
+      (setq index (1+ index)))
+    (nreverse result)))
+
+(defun nl-llm-jinja--string-byte-slice (string indices)
+  "Return UTF-8 byte positions INDICES from STRING as a Jinja string."
+  (let ((bytes (encode-coding-string string 'utf-8-unix t)))
+    (decode-coding-string
+     (apply #'concat
+            (mapcar (lambda (index)
+                      (substring bytes index (1+ index)))
+                    indices))
+     'utf-8-unix)))
+
 (defun nl-llm-jinja--member (value key)
   "Read KEY from VALUE, returning the missing sentinel when absent."
   (cond
@@ -1241,11 +1264,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
    ((hash-table-p value)
     (gethash key value nl-llm-jinja--missing))
    ((and (or (integerp key) (eq key t) (eq key :false)) (stringp value))
-    (let* ((bytes (encode-coding-string value 'utf-8-unix))
+    (let* ((bytes (encode-coding-string value 'utf-8-unix t))
            (index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
            (index (if (< index 0) (+ (length bytes) index) index)))
       (if (and (>= index 0) (< index (length bytes)))
-          (substring bytes index (1+ index))
+          (decode-coding-string (substring bytes index (1+ index))
+                                'utf-8-unix)
         nl-llm-jinja--missing)))
    ((and (or (integerp key) (eq key t) (eq key :false))
          (nl-llm-jinja--array-like-p value))
@@ -2483,7 +2507,9 @@ NONZERO-MANTISSA says whether a zero result came from nonzero input."
                (?\n "\\n")
                (?\r "\\r")
                (?\t "\\t")
-               (_ (cond ((< character 32) (format "\\u%04x" character))
+               (_ (cond ((eq (char-charset character) 'eight-bit)
+                         (char-to-string character))
+                        ((< character 32) (format "\\u%04x" character))
                         ((and ensure-ascii (> character #x7f))
                          (if (> character #xffff)
                              (let ((code (- character #x10000)))
@@ -2915,7 +2941,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                        (nl-llm-jinja--eval (cadr fields) vars)))
             (step (and (nth 2 fields)
                        (nl-llm-jinja--eval (nth 2 fields) vars)))
-            (length (cond ((stringp value) (length value))
+            (length (cond ((stringp value) (string-bytes value))
                           ((nl-llm-jinja--array-like-p value)
                            (length (nl-llm-jinja--array-values value)))
                           ((listp value) (length value))
@@ -2950,9 +2976,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                          (cl-loop for index from (max -1 start) above
                                   (max -1 stop) by (- step) collect index))))
          (cond ((stringp value)
-                (apply #'concat (mapcar (lambda (index)
-                                         (substring value index (1+ index)))
-                                       indices)))
+                (nl-llm-jinja--string-byte-slice value indices))
                (t (let ((result
                          (vconcat
                           (mapcar (lambda (index)
@@ -4075,8 +4099,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
        ('for
         (let* ((items (nl-llm-jinja--eval (nth 2 node) vars))
                (source-sequence
-                (cond ((stringp items)
-                       (mapcar #'char-to-string (string-to-list items)))
+               (cond ((stringp items)
+                       (nl-llm-jinja--string-byte-elements items))
                       ((hash-table-p items) (nl-llm-jinja--hash-keys items))
                       ((and (consp items) (consp (car items)))
                        (mapcar #'car items))

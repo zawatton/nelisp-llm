@@ -391,6 +391,11 @@ CASES = [
      "{{ '\u00a01'|int }}|{{ '\u008542\u0085'|int }}|"
      "{{ '\u200342\u202f'|int }}|{{ '\u3000'|int(5) }}|"
      "{{ '\u001c7\u001f'|int }}", {}),
+    ("string indexing slicing and iteration use UTF-8 bytes",
+     "{{ 'é😀a'|length }}|{{ 'é😀a'[0]|tojson }}|"
+     "{{ 'é😀a'[1]|tojson }}|{{ 'é😀a'[0:2]|tojson }}|"
+     "{{ 'é😀a'[::-1]|tojson }}|{% for byte in 'é😀a' %}"
+     "{{ byte|tojson }}{% endfor %}", {}),
 ]
 
 
