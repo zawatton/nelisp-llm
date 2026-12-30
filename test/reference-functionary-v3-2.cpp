@@ -61,6 +61,9 @@ int main() {
         prefix + "odd name\n{\"arg1\": 7}",
         prefix + "東京\n{\"arg1\": 8}",
         prefix + "special_function \n{\"arg1\": 9}",
+        prefix + "not_declared\n",
+        prefix + "special_function\nnot-json",
+        prefix + "special_function\n{\"arg1\": 10",
         prefix + "all\ntext\n{\"arg1\": 4}",
         prefix + "all\nBefore call >>>lookup\n{\"arg1\": 5}search\n{\"arg1\": 6}",
     };

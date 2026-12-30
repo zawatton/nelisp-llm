@@ -430,8 +430,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--scan-functionary-v3-2 (text partial)
   "Scan Functionary v3.2 recipient lines and JSON argument objects in TEXT."
-  (ignore partial)
-  (let ((at 0) calls spans)
+  (let ((at 0) calls spans invalid)
     (while (< at (length text))
       (let ((start (string-match "\\(?:>>>\\)?\\([^\n\r]+\\)\n" text at)))
         (if (not (and start (= start at)))
@@ -454,8 +453,10 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                       (push (nl-llm-toolcall--call nil name args) calls)
                       (push (cons start end) spans)
                       (setq at end))
-                  (setq at (length text)))))))))
-    (list (nreverse calls) (nreverse spans))))
+                  (progn
+                    (unless partial (setq invalid t))
+                    (setq at (length text))))))))))
+    (list (nreverse calls) (nreverse spans) invalid)))
 
 (defun nl-llm-toolcall--scan-olala (text)
   "Scan Olala `<toolcalls>' sections in TEXT."
@@ -2108,7 +2109,8 @@ markers remain in content until their call can be parsed."
          (specific-name (nl-llm-toolcall--selected-name tool-choice))
          (functionary-invalid
           (and (eq format 'functionary-v3-2)
-               (or (cl-some (lambda (call)
+               (or (nth 2 scanned)
+                   (cl-some (lambda (call)
                               (not (if specific-name
                                        (equal specific-name (plist-get call :name))
                                      (gethash (plist-get call :name) allowed-set))))

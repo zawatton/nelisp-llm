@@ -2591,7 +2591,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Functionary v3.2 b13726 random fixture [16 seeds; %d cases]" count)
-       (and (= count 1034) (= mismatches 0)))
+       (and (= count 1037) (= mismatches 0)))
       (let* ((source-input
               "<|start_header_id|>assistant<|end_header_id|>\n\n>>>all\nHello, world!\nWhat's up?")
              (expected nil)
