@@ -1668,6 +1668,9 @@ int main() {
              json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", "array"}, {"minItems", -1},
                                                        {"items", json{{"type", "integer"}}}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", "array"}, {"maxItems", -1},
+                                                       {"items", json{{"type", "integer"}}}}}}}},
          }) {
         std::string reference_error;
         try {
