@@ -2999,8 +2999,39 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                    (branch-name (format "%s-%d" child-value branch-index))
                                    (branch-properties (plist-get branch :properties))
                                    (branch-items (plist-get branch :items))
+                                   (branch-const-p (plist-member branch :const))
+                                   (branch-const (plist-get branch :const))
+                                   (branch-enum (plist-get branch :enum))
+                                   (branch-pattern (plist-get branch :pattern))
                                    (branch-value
-                                    (cond ((equal branch-type "integer") "integer")
+                                    (cond (branch-const-p
+                                           (setq branch-rules
+                                                 (append branch-rules
+                                                         (list (format "%s ::= %s\n" branch-name
+                                                                       (funcall quote
+                                                                                (nl-llm-toolcall--json-serialize-value
+                                                                                 branch-const))))))
+                                           branch-name)
+                                          (branch-enum
+                                           (setq branch-rules
+                                                 (append branch-rules
+                                                         (list (format "%s ::= (%s)\n" branch-name
+                                                                       (mapconcat
+                                                                        (lambda (item)
+                                                                          (funcall quote
+                                                                                   (nl-llm-toolcall--json-serialize-value
+                                                                                    item)))
+                                                                        branch-enum " | ")))))
+                                           branch-name)
+                                          ((and (equal branch-type "string") branch-pattern)
+                                           (setq branch-rules
+                                                 (append branch-rules
+                                                         (list (or
+                                                                (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                                                                 branch-pattern branch-name quote)
+                                                                (format "%s ::= string\n" branch-name)))))
+                                           branch-name)
+                                          ((equal branch-type "integer") "integer")
                                           ((equal branch-type "number") "number")
                                           ((equal branch-type "boolean") "boolean")
                                           ((equal branch-type "null") "null")
@@ -3613,8 +3644,39 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                             (branch-name (format "%s-%d" value branch-index))
                             (branch-properties (plist-get branch :properties))
                             (branch-items (plist-get branch :items))
+                            (branch-const-p (plist-member branch :const))
+                            (branch-const (plist-get branch :const))
+                            (branch-enum (plist-get branch :enum))
+                            (branch-pattern (plist-get branch :pattern))
                             (branch-value
-                             (cond ((equal branch-type "integer") "integer")
+                             (cond (branch-const-p
+                                    (setq branch-rules
+                                          (append branch-rules
+                                                  (list (format "%s ::= %s\n" branch-name
+                                                                (funcall quote
+                                                                         (nl-llm-toolcall--json-serialize-value
+                                                                          branch-const))))))
+                                    branch-name)
+                                   (branch-enum
+                                    (setq branch-rules
+                                          (append branch-rules
+                                                  (list (format "%s ::= (%s)\n" branch-name
+                                                                (mapconcat
+                                                                 (lambda (item)
+                                                                   (funcall quote
+                                                                            (nl-llm-toolcall--json-serialize-value
+                                                                             item)))
+                                                                 branch-enum " | ")))))
+                                    branch-name)
+                                   ((and (equal branch-type "string") branch-pattern)
+                                    (setq branch-rules
+                                          (append branch-rules
+                                                  (list (or
+                                                         (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                                                          branch-pattern branch-name quote)
+                                                         (format "%s ::= string\n" branch-name)))))
+                                    branch-name)
+                                   ((equal branch-type "integer") "integer")
                                    ((equal branch-type "number") "number")
                                    ((equal branch-type "boolean") "boolean")
                                    ((equal branch-type "null") "null")
