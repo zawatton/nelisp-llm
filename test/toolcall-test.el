@@ -2967,7 +2967,25 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
-       (and (= count 7) (= mismatches 0))))
+       (and (= count 136) (= mismatches 0))))
+    (let* ((parser (nl-llm-toolcall-parser
+                    "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>" nil))
+           (text "<|start|> assistant<|channel|> analysis<|message|> unfinished")
+           (old '(:content "" :reasoning "" :tool-calls nil))
+           (content "") (reasoning "") (index 0))
+      (while (<= index (length text))
+        (let* ((current (nl-llm-toolcall-parse parser (substring text 0 index)
+                                               (< index (length text))))
+               (delta (nl-llm-toolcall-delta old current)))
+          (setq content (concat content (plist-get delta :content))
+                reasoning (concat reasoning (plist-get delta :reasoning))
+                old current index (1+ index))))
+      (nl-llm-toolcall-test-check
+       "LLM-jp incomplete analysis stays empty across every prefix"
+       (and (equal "" content) (equal "" reasoning)
+            (equal "" (plist-get old :content))
+            (equal "" (plist-get old :reasoning))
+            (null (plist-get old :tool-calls)))))
     (let* ((source-input
             "<|start|>assistant<|channel|>analysis<|message|>I'm thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?")
            (expected-content nil) (expected-reasoning nil))

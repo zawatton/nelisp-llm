@@ -3,6 +3,7 @@
 #include "chat-peg-parser.h"
 #include <iomanip>
 #include <iostream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -34,15 +35,34 @@ int main() {
         auto calls = choice + p.zero_or_more(end + start + choice);
         return p.zero_or_more(start + analysis) + start + (calls | final) + p.end();
     });
-    const std::vector<std::string> inputs = {
+    std::vector<std::string> inputs = {
         "<|start|> assistant<|channel|> final<|message|> Hello, world!\nWhat's up?",
         "<|start|> assistant<|channel|> final<|message|>  padded",
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking<|end|><|start|> assistant<|channel|> final<|message|> Hello, world!\nWhat's up?",
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking<|end|><|start|> assistant to=functions.special_function<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 1}",
         "<|start|> assistant<|channel|> commentary to=functions.special_function<|message|> {\"arg1\": 1}",
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking<|end|><|start|> assistant to=functions.special_function<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 1}<|end|><|start|> assistant to=functions.special_function<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 2}",
+        "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking",
         "<|start|>assistant<|channel|>analysis<|message|>I'm thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?",
     };
+    const std::vector<unsigned int> seeds = {833697574, 270544960, 1592594996, 2130750037};
+    const std::vector<std::string> shapes = {
+        "", "thinking", "  padded\nline", "{\"a\":[1,true,null]}",
+        "<|channel|>final<|message|>inner marker text",
+        "<|start|> assistant to=functions.search<|message|>{\"q\":\"x\"}",
+        "Unicode: ", "Open bracket { \"unfinished\": ["
+    };
+    for (unsigned int seed : seeds) {
+        std::mt19937 rng(seed);
+        std::cerr << "seed=" << seed << '\n';
+        for (unsigned int i = 0; i < 32; ++i) {
+            std::string body = shapes[i % shapes.size()];
+            if (i % shapes.size() == 1 || i % shapes.size() == 6) {
+                body += std::to_string(rng());
+            }
+            inputs.push_back("<|start|> assistant<|channel|> analysis<|message|> " + body);
+        }
+    }
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
         auto result = parser.parse(context);

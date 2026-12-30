@@ -1241,6 +1241,18 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq cursor (max (1+ at) (or end-match header-end (length text)))))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--llm-jp-incomplete-analysis-p (text)
+  "Return non-nil when an LLM-jp analysis message has no `<|end|>'."
+  (let ((cursor 0) incomplete)
+    (while (and (not incomplete)
+                (string-match (regexp-quote "<|channel|>analysis<|message|>")
+                              text cursor))
+      (let ((end (string-match (regexp-quote "<|end|>") text (match-end 0))))
+        (if end
+            (setq cursor (+ end (length "<|end|>")))
+          (setq incomplete t))))
+    incomplete))
+
 (defun nl-llm-toolcall--scan-harmony-xml (text partial)
   "Scan Harmony XML assistant tool messages in TEXT."
   (let ((cursor 0) calls spans)
@@ -1964,6 +1976,8 @@ markers remain in content until their call can be parsed."
                                     (concat "\n" raw)
                                   (string-trim-left raw))))
                        (t raw))))
+         (llm-jp-invalid (and (eq format 'llm-jp-harmony)
+                              (nl-llm-toolcall--llm-jp-incomplete-analysis-p text)))
          (stream-partial
           (and partial (not (nl-llm-toolcall-parser-continue-final-message parser))))
          (scanned (cond ((and (eq format 'minimax-m3)
@@ -2237,9 +2251,9 @@ markers remain in content until their call can be parsed."
                            (cadr reason))
                    reason)))
     (ignore partial)
-    (list :content (if functionary-invalid "" (car reason))
-          :reasoning (if functionary-invalid "" (cadr reason))
-          :tool-calls (if functionary-invalid nil calls)
+    (list :content (if (or functionary-invalid llm-jp-invalid) "" (car reason))
+          :reasoning (if (or functionary-invalid llm-jp-invalid) "" (cadr reason))
+          :tool-calls (if (or functionary-invalid llm-jp-invalid) nil calls)
           :invalid-utf8 (nl-llm-peg--public-invalid-utf8 (cadr decoded)))))
 
 (defun nl-llm-toolcall-trigger-words (parser)
