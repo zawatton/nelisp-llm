@@ -11,6 +11,12 @@ SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
 SEEDS += [0, 1, 2, 3, 5, 11, 23, 101, 0x1234, 0x87654321,
           0xA5A5A5A5, 0x13579BDF, 0x2468ACE0, 0xF00DBABE,
           0xFACEFEED, 0x7FFFFFFF]
+SEEDS += [13, 37, 503, 4099, 65539, 0x1020304, 0x31415926, 0x27182818,
+          0xDECAFBAD, 0xBADC0FFE, 0x8BADF00D, 0xFEEDFACE, 0xC001D00D,
+          0x0BADBEEF, 0x76543210, 0xA1B2C3D4, 0x13572468, 0x24681357,
+          0xCAFED00D, 0x1BADB002, 0x600DCAFE, 0x5A5A5A5A, 0x3C3C3C3C,
+          0x55AA55AA, 0xAA55AA55, 0x12344321, 0x9E3779B9, 0x7F4A7C15,
+          0xD1B54A32, 0x94D049BB, 0x369DEA0F, 0xDB4F0B91]
 KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build", "utf8-bytes")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a", "\u00a0a\u2003b\u202f", "a\u2028b", "a\u2029b"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
@@ -42,7 +48,7 @@ def json_value(rng, depth=0):
 def make_cases(seed):
     rng = random.Random(seed)
     cases = []
-    for _ in range(64):
+    for _ in range(32):
         kind = rng.choice(KINDS)
         if kind == "numeric":
             x = rng.randint(-10**6, 10**6)
