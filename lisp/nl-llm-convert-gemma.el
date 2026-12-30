@@ -704,6 +704,20 @@ TENSOR-RECORDS contains ordered (NAME DTYPE DATA) triples."
     (let ((plan (nl-llm-convert-nvfp4-generate-plan tensor-map records n-experts)))
       (list :plan plan :records records))))
 
+(defun nl-llm-convert-gemma4-dspark-filter-tensor-name (name)
+  "Apply Gemma4DSparkModel.filter_tensors from b13726 to NAME."
+  (unless (string-prefix-p "model." name)
+    (setq name (concat "model." name)))
+  (when (string-suffix-p ".layer_scalar" name)
+    (setq name (concat name ".weight")))
+  (setq name (replace-regexp-in-string "model\\.confidence_proj\\."
+                                       "model.confidence_head.proj."
+                                       name t t))
+  (when (and (string-match-p "sink" name)
+             (not (string-suffix-p ".weight" name)))
+    (setq name (concat name ".weight")))
+  (nl-llm-convert-filter-text-tensor-name name))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

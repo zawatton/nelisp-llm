@@ -1022,6 +1022,13 @@ Gemma4 NVFP4 setup folds each router's per-expert scale into every expert's
 source partial-quantization assertion. 1,028 hand and seeded tensor tables
 exercise complete, absent, partial, and layerless groups on Emacs and NeLisp.
 
+Gemma4 DSpark's tensor filter now follows the source prefix normalization,
+`layer_scalar` suffix handling, confidence-head rename, sink suffix handling,
+and inherited text/multimodal filter. 1,036 source-executed names (including
+seeded combinations of prefixes, suffixes, and multimodal names) pass on Emacs
+and NeLisp. This method coverage does not mark the full DSpark model converter
+as complete in the model inventory.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.

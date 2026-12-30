@@ -102,3 +102,9 @@ These hand inputs are taken from the Gemma3n and Gemma4 method fixtures. Expecte
 | 96 | Gemma4 NVFP4: no-scale-pairs | `{"block_count":null,"hparams":{"num_experts":2},"rope":null}` | `[["model.layers.1.router.per_expert_scale",[2.0,3.0]]]` | match |
 | 97 | Gemma4 NVFP4: partial-scale-pairs | `{"block_count":null,"hparams":{"num_experts":3},"rope":null}` | `error: "AssertionError: layer 4: partial NVFP4 quantization across experts"` | match |
 | 98 | Gemma4 NVFP4: no-layer-index | `{"block_count":null,"hparams":{"num_experts":2},"rope":null}` | `[["router.per_expert_scale",[2.0,3.0]]]` | match |
+| 99 | Gemma4 DSpark filter: hand-1 | `"layers.0.self_attn.q_proj.weight"` | `"model.layers.0.self_attn.q_proj.weight"` | match |
+| 100 | Gemma4 DSpark filter: hand-2 | `"model.layers.0.self_attn.q_proj.weight"` | `"model.layers.0.self_attn.q_proj.weight"` | match |
+| 101 | Gemma4 DSpark filter: hand-3 | `"model.layers.0.self_attn.sink"` | `"model.layers.0.self_attn.sink.weight"` | match |
+| 102 | Gemma4 DSpark filter: hand-4 | `"model.layers.0.self_attn.sink.weight"` | `"model.layers.0.self_attn.sink.weight"` | match |
+| 103 | Gemma4 DSpark filter: hand-5 | `"layers.0.mlp.layer_scalar"` | `"model.layers.0.mlp.layer_scalar.weight"` | match |
+| 104 | Gemma4 DSpark filter: hand-6 | `"model.layers.0.mlp.layer_scalar.weight"` | `"model.layers.0.mlp.layer_scalar.weight"` | match |

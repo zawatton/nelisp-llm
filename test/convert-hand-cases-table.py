@@ -23,6 +23,7 @@ SOURCES = [
     ('Gemma4 filter', 'convert-gemma4-filter-cases.json', 11),
     ('Gemma4 tensor modification', 'convert-gemma4-modify-cases.json', 5),
     ('Gemma4 NVFP4', 'convert-gemma4-nvfp4-cases.json', 4),
+    ('Gemma4 DSpark filter', 'convert-gemma4-dspark-filter-cases.json', 6),
 ]
 
 def compact(value, limit=90):
