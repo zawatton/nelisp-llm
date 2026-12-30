@@ -767,8 +767,8 @@ exposed by the approved Lisp sources.
 | Ordered tensor-list mix context and type selection | exact b13726 results for 1,876 tensors across five seeds on Emacs and NeLisp |
 | GGUF metadata and tensor-directory reader | exact b13726 results for v2/v3, empty tables, all 37 GGML types, and a 220-tensor table on Emacs and NeLisp |
 | GGUF tensor payload range reads and output copying | exact reference metadata and tensor bytes for v2/v3, all 37 GGML types, and 220 tensors on Emacs and NeLisp |
-| GGUF output type/payload replacement | Q4_0 replacement bytes match b13726 encoder and output is accepted by `gguf_init_from_file` on both runtimes |
-| Model metadata updates and quantize CLI integration | not implemented yet; remaining output integration is described below |
+| GGUF output type/payload and metadata replacement | Q4_0 bytes match b13726; u32/f32/f64/string-array metadata round-trips through `gguf_init_from_file` on both runtimes |
+| Full quantize CLI planning and tensor encoding integration | not implemented yet; helper APIs are in place for the next integration step |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -814,10 +814,10 @@ exposed by the approved Lisp sources.
   and for a model's GGUF metadata/tensor directory. The latter returns tensor
   names, shapes, source types, relative payload offsets, and encoded byte
   sizes without reading payloads. A bounded range reader can fetch portions of
-  each tensor directly from the file, and the GGUF writer can preserve metadata,
-  copy unchanged payloads, and replace selected tensor types and payloads.
-  Updating model metadata such as `general.file_type` and wiring the CLI's
-  tensor selection/encoding/imatrix path remain open.
+  each tensor directly from the file, and the GGUF writer can preserve or
+  update metadata, copy unchanged payloads, and replace selected tensor types
+  and payloads. Wiring the CLI's tensor selection/encoding/imatrix path remains
+  open.
 - Probe metadata and weighted quantizer execution still need integration
   through that model I/O hook before end-to-end `llama-quantize` behavior can
   be compared with b13726.

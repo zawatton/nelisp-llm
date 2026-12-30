@@ -1563,6 +1563,30 @@ caller to process large payloads a piece at a time. Return unibyte bytes."
                   (encode-coding-string value 'utf-8-unix) 'binary)))
     (concat (nl-llm-quantize--gguf-pack-uint (length encoded) 8) encoded)))
 
+(defun nl-llm-quantize--float-to-f64-bits (value)
+  "Return finite float VALUE as its IEEE binary64 bit pattern."
+  (unless (and (numberp value) (= value value))
+    (error "GGUF float64 must be finite: %S" value))
+  (let ((negative (< value 0.0)))
+    (if (= value 0.0)
+        (if (string-prefix-p "-" (format "%s" value)) (ash 1 63) 0)
+      (let* ((magnitude (abs value))
+             (exponent (floor (log magnitude 2.0)))
+             (fraction
+              (if (< exponent -1022)
+                  (round (ldexp magnitude 1074))
+                (round (* (- (/ magnitude (expt 2.0 exponent)) 1.0)
+                          4503599627370496.0))))
+             (bits nil))
+        (when (and (>= exponent -1022) (>= fraction (ash 1 52)))
+          (setq fraction 0 exponent (1+ exponent)))
+        (when (> exponent 1023)
+          (error "GGUF float64 is outside finite range: %S" value))
+        (if (< exponent -1022)
+            (setq bits fraction)
+          (setq bits (logior (ash (+ exponent 1023) 52) fraction)))
+        (if negative (logior bits (ash 1 63)) bits)))))
+
 (defun nl-llm-quantize--gguf-pack-value (type value)
   "Encode metadata VALUE of GGUF metadata TYPE."
   (let ((width (and (<= 0 type 12)
@@ -1580,8 +1604,12 @@ caller to process large payloads a piece at a time. Return unibyte bytes."
                 (mapconcat (lambda (item)
                              (nl-llm-quantize--gguf-pack-value element-type item))
                            items ""))))
-     ((and width (= type 6)) (nl-llm-ggml-encode 'f32 (vector value)))
-     ((and width (= type 12)) (nl-llm-ggml-encode 'f64 (vector value)))
+     ((and width (= type 6))
+      (nl-llm-quantize--gguf-pack-uint
+       (nl-llm-ggml--float-to-f32-bits value) 4))
+     ((and width (= type 12))
+      (nl-llm-quantize--gguf-pack-uint
+       (nl-llm-quantize--float-to-f64-bits value) 8))
      ((and width (= type 7))
       (unless (memq value '(nil t)) (error "Invalid GGUF boolean %S" value))
       (nl-llm-quantize--gguf-pack-uint (if value 1 0) 1))
@@ -1597,6 +1625,36 @@ caller to process large payloads a piece at a time. Return unibyte bytes."
         (nl-llm-quantize--gguf-pack-uint
          (if (< value 0) (+ value (ash 1 bits)) value) width)))
      (t (error "Invalid GGUF metadata type %S" type)))))
+
+(defun nl-llm-quantize--gguf-metadata-with-overrides (metadata overrides)
+  "Return METADATA with OVERRIDES applied in place or appended.
+Each override is a (KEY :type TYPE :value VALUE) entry."
+  (let ((table (make-hash-table :test 'equal))
+        (used (make-hash-table :test 'equal)) (result nil))
+    (dolist (entry overrides)
+      (unless (and (consp entry) (stringp (car entry))
+                   (listp (cdr entry)) (plist-member (cdr entry) :type)
+                   (plist-member (cdr entry) :value)
+                   (integerp (plist-get (cdr entry) :type))
+                   (<= 0 (plist-get (cdr entry) :type) 12)
+                   (not (gethash (car entry) table)))
+        (error "Invalid or duplicate GGUF metadata override %S" entry))
+      (puthash (car entry) (cdr entry) table))
+    (dolist (entry metadata)
+      (let ((override (gethash (car entry) table)))
+        (if override
+            (progn
+              (push (cons (car entry)
+                          (list :type (plist-get override :type)
+                                :value (plist-get override :value)))
+                    result)
+              (puthash (car entry) t used))
+          (push entry result))))
+    (setq result (nreverse result))
+    (dolist (entry overrides)
+      (unless (gethash (car entry) used)
+        (setq result (append result (list (cons (car entry) (cdr entry)))))))
+    result))
 
 (defun nl-llm-quantize--gguf-pack-directory (directory tensor-records)
   "Encode DIRECTORY with output TENSOR-RECORDS into a GGUF header string."
@@ -1648,22 +1706,31 @@ caller to process large payloads a piece at a time. Return unibyte bytes."
   (let ((coding-system-for-write 'binary))
     (write-region bytes nil file append 'silent)))
 
-(defun nl-llm-quantize-write-gguf (directory output replacements)
+(defun nl-llm-quantize-write-gguf (directory output replacements
+                                              &optional metadata-overrides)
   "Write DIRECTORY to OUTPUT, replacing payloads named by REPLACEMENTS.
 DIRECTORY is returned by `nl-llm-quantize-read-gguf-directory'. REPLACEMENTS
 is an alist of tensor name to plists containing :type and exact unibyte :bytes.
+Optional METADATA-OVERRIDES is an alist of key to plists containing :type and
+:value; existing entries keep their position and new keys are appended.
 Tensors without replacements are copied from the source in bounded chunks.
 Return the output's parsed GGUF directory after atomically installing it."
   (let* ((alignment (plist-get directory :alignment))
          (tensors (plist-get directory :tensors))
          (offset 0) (records nil) (temporary nil)
          (replacement-table (make-hash-table :test 'equal))
-         (used-replacements (make-hash-table :test 'equal)))
+         (used-replacements (make-hash-table :test 'equal))
+         (write-directory (copy-sequence directory)))
     (unless (and (stringp (plist-get directory :path))
                  (stringp output) (listp replacements)
+                 (or (null metadata-overrides) (listp metadata-overrides))
                  (integerp alignment) (> alignment 0)
                  (= (logand alignment (1- alignment)) 0))
       (error "Invalid GGUF writer arguments"))
+    (setq write-directory
+          (plist-put write-directory :metadata
+                     (nl-llm-quantize--gguf-metadata-with-overrides
+                      (plist-get directory :metadata) metadata-overrides)))
     (dolist (entry replacements)
       (unless (and (consp entry) (stringp (car entry))
                    (listp (cdr entry)) (plist-member (cdr entry) :type)
@@ -1701,7 +1768,7 @@ Return the output's parsed GGUF directory after atomically installing it."
                (hash-table-count used-replacements))
       (error "GGUF replacement names a tensor absent from the directory"))
     (setq records (nreverse records))
-    (let* ((packed (nl-llm-quantize--gguf-pack-directory directory records))
+    (let* ((packed (nl-llm-quantize--gguf-pack-directory write-directory records))
            (header (plist-get packed :bytes))
            (data-start (plist-get packed :data-start)))
       (setq temporary (make-temp-file (concat output ".gguf-tmp-")))

@@ -169,6 +169,20 @@ int main(int argc, char **argv) {
         printf("M %s %d\n", gguf_get_key(ctx, i), gguf_get_kv_type(ctx, i));
     int64_t name_id = gguf_find_key(ctx, "general.name");
     if (name_id >= 0) printf("V general.name %s\n", gguf_get_val_str(ctx, name_id));
+    int64_t file_type_id = gguf_find_key(ctx, "general.file_type");
+    if (file_type_id >= 0)
+        printf("V general.file_type %u\n", gguf_get_val_u32(ctx, file_type_id));
+    int64_t extra_f32_id = gguf_find_key(ctx, "quant.test.extra_f32");
+    if (extra_f32_id >= 0)
+        printf("V quant.test.extra_f32 %.9g\n", gguf_get_val_f32(ctx, extra_f32_id));
+    int64_t extra_f64_id = gguf_find_key(ctx, "quant.test.extra_f64");
+    if (extra_f64_id >= 0)
+        printf("V quant.test.extra_f64 %.17g\n", gguf_get_val_f64(ctx, extra_f64_id));
+    int64_t extra_array_id = gguf_find_key(ctx, "quant.test.extra_strings");
+    if (extra_array_id >= 0)
+        printf("V quant.test.extra_strings %s %s\n",
+               gguf_get_arr_str(ctx, extra_array_id, 0),
+               gguf_get_arr_str(ctx, extra_array_id, 1));
     for (int64_t i = 0; i < gguf_get_n_tensors(ctx); ++i) {
         const int64_t *ne = gguf_get_tensor_ne(ctx, i);
         printf("T %s %" PRId64 " %" PRId64 " %" PRId64 " %" PRId64
@@ -306,10 +320,27 @@ int main(int argc, char **argv) {
   (let ((result (nl-llm-quantize-write-gguf
                  directory {json.dumps(str(replacement_output))}
                  (list (cons (plist-get tensor :name)
-                             (list :type 'q4_0 :bytes bytes))))))
+                             (list :type 'q4_0 :bytes bytes)))
+                 (list (cons "general.file_type" (list :type 4 :value 2))
+                       (cons "quant.test.extra_f32" (list :type 6 :value 1.25))
+                       (cons "quant.test.extra_f64" (list :type 12 :value 2.5))
+                       (cons "quant.test.extra_strings"
+                             (list :type 9 :value
+                                   (list :array-type 8 :items '("alpha" "βeta"))))))))
     (let ((first (car (plist-get result :tensors))))
       (unless (and (eq (plist-get first :type) 'q4_0)
-                   (= (plist-get first :byte-size) (length expected)))
+                   (= (plist-get first :byte-size) (length expected))
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get result :metadata) "general.file_type") 2)
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get result :metadata) "quant.test.extra_f32") 1.25)
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get result :metadata) "quant.test.extra_f64") 2.5)
+                   (equal (plist-get
+                           (nl-llm-quantize--gguf-get
+                            (plist-get result :metadata) "quant.test.extra_strings")
+                           :items)
+                          '("alpha" "βeta")))
         (error "GGUF replacement directory mismatch")))
     (unless (condition-case nil
                 (progn (nl-llm-quantize-write-gguf
@@ -338,4 +369,12 @@ int main(int argc, char **argv) {
               raise SystemExit(f"{replacement_runtime_label} GGUF replacement payload mismatch")
           if "T blk.0.attn_q.weight 32 1 1 1 2 0 18\n" not in replaced:
               raise SystemExit(f"{replacement_runtime_label} GGUF replacement type/size mismatch")
+          for reference_value in (
+              "V general.file_type 2\n", "V quant.test.extra_f32 1.25\n",
+              "V quant.test.extra_f64 2.5\n",
+              "V quant.test.extra_strings alpha βeta\n",
+          ):
+              if reference_value not in replaced:
+                  raise SystemExit(f"{replacement_runtime_label} GGUF metadata override mismatch: "
+                                   f"{reference_value!r}")
           print(f"{replacement_runtime_label} GGUF replacement PASS type=q4_0 bytes=18")
