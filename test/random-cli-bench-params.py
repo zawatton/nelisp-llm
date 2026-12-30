@@ -32,7 +32,8 @@ def source_rows(generator):
         transform = option.get("value_transform")
         if ((transform == "bench-string-list"
              and option["parameter"] in ("model", "hf_file"))
-                or option["parameter"] in ("reps", "prio", "delay", "numa")
+                or option["parameter"] in ("reps", "prio", "delay", "numa",
+                                           "hf_token", "offline")
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
                                  "bench-pg-pair", "bench-bool-list",
@@ -56,6 +57,8 @@ def make_cases(rows, seed, count):
             values = ("0", "1", "5", "-1", "2tail")
         elif row["parameter"] == "numa":
             values = tuple(row.get("allowed_values", ()))
+        elif row["parameter"] == "hf_token":
+            values = ("", "token", "token with spaces", "caf\u00e9")
         elif transform == "bench-int-range-negative":
             values = ("-1", "-2-2+1", "-2-4*2", "-3,0-2")
         elif transform == "bench-int-range":
@@ -78,27 +81,28 @@ def make_cases(rows, seed, count):
         else:
             values = ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9")
         return rng.choice(values)
+    def one_option(row, name=None):
+        option = name or rng.choice(row["names"])
+        return [option, value_for(row)] if row["takes_value"] else [option]
+
     for index in range(count):
         shape = index % 6
         row = rows[index % len(rows)] if shape == 0 else rng.choice(rows)
         name = rng.choice(row["names"])
-        value = value_for(row)
         if shape == 0:
-            argv = [name, value]
+            argv = one_option(row, name)
         elif shape == 1:
-            alias = rng.choice(row["names"])
-            argv = [name, value, alias, value_for(row)]
+            argv = (one_option(row, name) +
+                    one_option(row, rng.choice(row["names"])))
         elif shape == 2:
             selected = rng.sample(rows, min(len(rows), 2))
-            argv = [token for item in selected for token in
-                    (rng.choice(item["names"]), value_for(item))]
+            argv = [token for item in selected for token in one_option(item)]
         elif shape == 3:
-            argv = [name, value, rng.choice(row["names"]), value_for(row),
-                    rng.choice(row["names"]), value_for(row)]
+            argv = (one_option(row, name) + one_option(row) + one_option(row))
         elif shape == 4:
-            argv = [name, value_for(row)]
+            argv = one_option(row, name)
         else:
-            argv = [rng.choice(row["names"]), value_for(row)]
+            argv = one_option(row)
         cases.append(argv)
     return cases
 
@@ -176,6 +180,8 @@ int main(int argc, char ** argv) {
     std::cout << ",\"n_gpu_layers\":"; emit(params.n_gpu_layers);
     std::cout << ",\"n_cpu_moe\":"; emit(params.n_cpu_moe);
     std::cout << ",\"main_gpu\":"; emit(params.main_gpu);
+    std::cout << ",\"hf_token\":" << std::quoted(params.hf_token);
+    std::cout << ",\"offline\":" << (params.offline ? "true" : "false");
     std::cout << ",\"n_pg\":[";
     for (size_t i = 0; i < params.n_pg.size(); ++i) {
         if (i) std::cout << ',';
@@ -274,6 +280,8 @@ def lisp_expression(cases):
                       (or (plist-get parsed :hf_repo) [])
                       (or (plist-get parsed :hf_file) [])
                       (or (plist-get parsed :reps) :json-false)
+                      (or (plist-get parsed :hf_token) "")
+                      (if (plist-get parsed :offline) t :json-false)
                       (or (plist-get parsed :n_prompt) [])
                       (or (plist-get parsed :n_gen) [])
                       (or (plist-get parsed :n_depth) [])
@@ -320,6 +328,8 @@ def main():
     rows = source_rows(generator)
     field_names = {name: row["parameter"] for row in rows for name in row["names"]}
     total = mismatches = 0
+    clean_env = os.environ.copy()
+    clean_env.pop("HF_TOKEN", None)
     with tempfile.TemporaryDirectory(prefix="llm-bench-params-") as temp:
         directory = Path(temp)
         binary = compile_reference(directory, generator)
@@ -328,7 +338,7 @@ def main():
             expected = []
             for argv in cases:
                 run = subprocess.run([str(binary), *argv], cwd=directory,
-                                     text=True, capture_output=True)
+                                     env=clean_env, text=True, capture_output=True)
                 if not run.stdout.splitlines():
                     raise SystemExit(f"reference parameter probe failed argv={argv!r} "
                                      f"status={run.returncode} stderr={run.stderr[-500:]!r}")
@@ -340,7 +350,7 @@ def main():
             command = [args.runner, "-Q", "--batch", "-L", str(ROOT / "lisp"),
                        "--eval", "(require 'nl-llm-args)", "--eval", expression]
             actual_run = subprocess.run(command, text=True, capture_output=True,
-                                        errors="replace", cwd=directory)
+                                        errors="replace", cwd=directory, env=clean_env)
             try:
                 actual = json.loads(actual_run.stdout)
             except json.JSONDecodeError as error:
@@ -351,7 +361,8 @@ def main():
                                  actual_run.stderr[-500:] + " " + str(error))
             failures = []
             for index, (want, got) in enumerate(zip(expected, actual)):
-                field_order = ("model", "hf_repo", "hf_file", "reps", "n_prompt",
+                field_order = ("model", "hf_repo", "hf_file", "reps", "hf_token",
+                               "offline", "n_prompt",
                                "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
                                "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
