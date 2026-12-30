@@ -1841,6 +1841,109 @@ VALUES are the float32 tensor values after scalar validation."
     (error "IndexError: index 0 is out of bounds for an empty FP8 input scale"))
   (nl-llm-convert--float32 (car values)))
 
+;; Constructor behavior ported from llama.cpp b13726, MIT, Copyright (c) 2023-2026 The ggml authors.
+(defun nl-llm-convert-modelbase-initial-state (options tensor-specs)
+  "Return b13726 ModelBase constructor state for OPTIONS and TENSOR-SPECS.
+
+OPTIONS is a hash table of constructor fields. TENSOR-SPECS is an ordered
+list of (NAME RANK DTYPE) triples used by `index_tensors' and the ftype
+heuristic. Return `(:error MESSAGE)' for constructor validation errors."
+  (let* ((concrete (nl-llm-convert--python-truthy-p
+                    (gethash "concrete" options t)))
+         (mistral (nl-llm-convert--python-truthy-p
+                   (gethash "is_mistral_format" options :false)))
+         (mistral-installed (nl-llm-convert--python-truthy-p
+                             (gethash "mistral_common_installed" options t)))
+         (ple-only (nl-llm-convert--python-truthy-p
+                    (gethash "ple_only" options :false)))
+         (no-ple (nl-llm-convert--python-truthy-p
+                  (gethash "no_ple" options :false)))
+         (fp8-as-q8 (nl-llm-convert--python-truthy-p
+                     (gethash "fp8_as_q8" options :false)))
+         (big-endian (nl-llm-convert--python-truthy-p
+                      (gethash "is_big_endian" options :false)))
+         (eager (nl-llm-convert--python-truthy-p (gethash "eager" options :false))))
+    (cond
+     ((not concrete)
+      (list :error (format "%s should not be directly instantiated"
+                           (nl-llm-convert--python-repr
+                            (gethash "class_name" options "ModelBase")))))
+     ((and mistral (not mistral-installed))
+      (list :error (gethash "mistral_import_error" options "Mistral format requires `mistral-common` to be installed. Please run `pip install mistral-common[image,audio]` to install it.")))
+     ((and ple-only no-ple)
+      (list :error "ple_only and no_ple are mutually exclusive"))
+     (t
+      (let* ((input-ftype (gethash "ftype" options "GUESSED"))
+             (ftype (if (equal input-ftype "GUESSED")
+                        (or (cl-loop for spec in tensor-specs
+                                     when (>= (nth 1 spec) 2)
+                                     thereis (pcase (nth 2 spec)
+                                               ("bfloat16" "MOSTLY_BF16")
+                                               ("float16" "MOSTLY_F16")
+                                               (_ nil)))
+                            "MOSTLY_F16")
+                      input-ftype))
+             (remote (gethash "remote_hf_model_id" options :null))
+             (hparams (gethash "hparams" options :missing))
+             (state (make-hash-table :test 'equal))
+             (writer (make-hash-table :test 'equal)))
+        (when (or (eq hparams :missing) (eq hparams :null))
+          (setq hparams (gethash "loaded_hparams" options (make-hash-table :test 'equal))))
+        (puthash "ple_only" (if ple-only t :false) state)
+        (puthash "no_ple" (if no-ple t :false) state)
+        (puthash "_has_ple" :false state)
+        (puthash "endianess" (if big-endian "BIG" "LITTLE") state)
+        (puthash "is_big_endian" (if big-endian t :false) state)
+        (puthash "use_temp_file" (gethash "use_temp_file" options :false) state)
+        (puthash "ftype" ftype state)
+        (puthash "lazy" (if (or (not eager) (not (eq remote :null))) t :false) state)
+        (puthash "dry_run" (gethash "dry_run" options :false) state)
+        (puthash "remote_hf_model_id" remote state)
+        (puthash "sentence_transformers_dense_modules"
+                 (gethash "sentence_transformers_dense_modules" options :false) state)
+        (puthash "target_model_dir" (gethash "target_model_dir" options :null) state)
+        (puthash "fuse_gate_up_exps" (gethash "fuse_gate_up_exps" options :false) state)
+        (puthash "fuse_qkv" (gethash "fuse_qkv" options :false) state)
+        (puthash "hparams" hparams state)
+        (puthash "model_tensors" (mapcar #'car tensor-specs) state)
+        (puthash "model_name" (gethash "model_name" options :null) state)
+        (puthash "dir_model_card" (gethash "dir_model" options "model-dir") state)
+        (puthash "metadata_override" (gethash "metadata_override" options :null) state)
+        (puthash "_is_nvfp4" :false state)
+        (puthash "_is_mxfp4" :false state)
+        (puthash "_nvfp4_global_algo" :null state)
+        (puthash "_nvfp4_layer_algo" (make-hash-table :test 'equal) state)
+        (puthash "_prec_a4" (make-hash-table :test 'equal) state)
+        (puthash "_fp8_as_q8" (if fp8-as-q8 t :false) state)
+        (puthash "_preserve_fp8"
+                 (if (and (equal input-ftype "GUESSED") (not fp8-as-q8)) t :false)
+                 state)
+        (puthash "_fp8_dequantized" nil state)
+        (puthash "_fp8_e4m3_preserved" nil state)
+        (puthash "disable_mistral_community_chat_template"
+                 (gethash "disable_mistral_community_chat_template" options :false) state)
+        (dolist (entry '(("_gate_exp_buffer" . nil) ("_up_exp_buffer" . nil)
+                         ("_unfusable_gate_up_layers" . nil) ("_q_buffer" . nil)
+                         ("_k_buffer" . nil) ("_v_buffer" . nil)
+                         ("_q_bias_buffer" . nil) ("_k_bias_buffer" . nil)
+                         ("_v_bias_buffer" . nil) ("_fusable_qkv_weight_layers" . nil)
+                         ("_fusable_qkv_bias_layers" . nil)))
+          (puthash (car entry)
+                   (if (member (car entry) '("_gate_exp_buffer" "_up_exp_buffer"
+                                           "_q_buffer" "_k_buffer" "_v_buffer"
+                                           "_q_bias_buffer" "_k_bias_buffer" "_v_bias_buffer"))
+                       (make-hash-table :test 'equal) (cdr entry)) state))
+        (puthash "path" :null writer)
+        (puthash "arch" (gethash "model_arch_name" options "dummy-arch") writer)
+        (puthash "endianess" (if big-endian "BIG" "LITTLE") writer)
+        (puthash "use_temp_file" (gethash "use_temp_file" options :false) writer)
+        (puthash "split_max_tensors" (gethash "split_max_tensors" options 0) writer)
+        (puthash "split_max_size" (gethash "split_max_size" options 0) writer)
+        (puthash "dry_run" (gethash "dry_run" options :false) writer)
+        (puthash "small_first_shard" (gethash "small_first_shard" options :false) writer)
+        (puthash "ple_filter" (if (or ple-only no-ple) t :false) writer)
+        (list :state state :writer writer))))))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 

@@ -1,0 +1,52 @@
+;;; convert-modelbase-init-test.el --- ModelBase init parity -*- lexical-binding: t; -*-
+;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
+(require 'json)
+(require 'nl-llm-convert-base)
+(defun convert-modelbase-init-json-equal-p (left right)
+  (cond ((and (hash-table-p left) (hash-table-p right))
+         (and (= (hash-table-count left) (hash-table-count right))
+              (let ((ok t))
+                (maphash (lambda (key value)
+                           (let ((other (gethash key right :missing)))
+                             (unless (and (not (eq other :missing))
+                                          (convert-modelbase-init-json-equal-p
+                                           value other))
+                             (setq ok nil))))
+                         left)
+                ok)))
+        ((and (listp left) (listp right))
+         (and (= (length left) (length right))
+              (cl-every #'convert-modelbase-init-json-equal-p left right)))
+        (t (equal left right))))
+(let* ((file (getenv "CONVERT_MODELBASE_INIT_CASES"))
+       (cases (with-temp-buffer
+                (insert-file-contents file)
+                (json-parse-buffer :array-type 'list :object-type 'hash-table
+                                   :false-object :false :null-object :null)))
+       (count 0))
+  (dolist (case cases)
+    (let* ((kwargs (gethash "kwargs" case))
+           (options (make-hash-table :test 'equal))
+           (tensor-specs (gethash "tensors" case))
+           (actual nil)
+           (expected (gethash "expected" case)))
+      (puthash "concrete" (gethash "concrete" case) options)
+      (puthash "is_mistral_format" (gethash "is_mistral_format" case) options)
+      (puthash "mistral_common_installed" (gethash "mistral_common_installed" case) options)
+      (puthash "ftype" (gethash "ftype" case) options)
+      (puthash "hparams" (gethash "hparams" case) options)
+      (puthash "loaded_hparams" (gethash "loaded_hparams" case) options)
+      (maphash (lambda (key value) (puthash key value options)) kwargs)
+      (setq actual (nl-llm-convert-modelbase-initial-state options tensor-specs))
+      (if (gethash "error" expected)
+          (unless (equal (cadr actual) (gethash "error" expected))
+            (error "ModelBase constructor error mismatch in %s: %S / %S"
+                   (gethash "name" case) actual expected))
+        (unless (and (convert-modelbase-init-json-equal-p
+                      (plist-get actual :state) (gethash "state" expected))
+                     (convert-modelbase-init-json-equal-p
+                      (plist-get actual :writer) (gethash "writer" expected)))
+          (error "ModelBase constructor state mismatch in %s" (gethash "name" case))))
+      (setq count (1+ count))))
+  (princ (format "ModelBase constructor parity: %d cases\n" count)))
+;;; convert-modelbase-init-test.el ends here
