@@ -959,6 +959,27 @@ PARENT-RESULT is the value returned by the inherited quantization policy."
                             (list 'add_audio_attention_layernorm_eps audio-eps))))))
     operations))
 
+(defun nl-llm-convert-gemma4-vision-audio-init-hparams (vision-hparams audio-hparams)
+  "Return Gemma4VisionAudioModel post-parent configuration state."
+  (when (or (null vision-hparams) (eq vision-hparams :null))
+    (error "AssertionError: "))
+  (puthash "image_size" 224 vision-hparams)
+  (let* ((missing (make-symbol "missing"))
+         (audio-truthy (nl-llm-convert--python-truthy-p audio-hparams))
+         (audio-has-hidden (and (hash-table-p audio-hparams)
+                                (not (eq (gethash "hidden_size" audio-hparams missing)
+                                         missing)))))
+    (when audio-truthy
+      (puthash "feat_in" (gethash "input_feat_size" audio-hparams 128) audio-hparams)
+      (when audio-has-hidden
+        (let ((hidden (nl-llm-convert--gemma-required audio-hparams "hidden_size")))
+          (unless (numberp hidden)
+            (error "TypeError: unsupported operand type(s) for *: '%s' and 'int'"
+                   (if (eq hidden :null) "NoneType" "str")))
+          (puthash "intermediate_size" (* hidden 4) audio-hparams))))
+    (list :vision-hparams vision-hparams :audio-hparams audio-hparams
+          :has-audio-encoder (if audio-truthy t :false))))
+
 (defun nl-llm-convert--gemma4-softplus-f32 (value)
   "Return torch float32 softplus for VALUE with PyTorch's threshold 20."
   (let ((x (nl-llm-convert--float32 value)))
