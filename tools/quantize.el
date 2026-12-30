@@ -1543,6 +1543,60 @@ records.  This composes `nl-llm-quantize-target-sample-gguf-tensor',
           :slices (plist-get sampled :slices)
           :candidates scores)))
 
+(defun nl-llm-quantize--target-tensor-side-data (table name)
+  "Look up tensor NAME in a hash TABLE or an alist TABLE."
+  (cond
+   ((hash-table-p table) (gethash name table))
+   ((listp table) (cdr (assoc-string name table t)))
+   ((null table) nil)
+   (t (error "Target tensor side data must be a hash table or alist"))))
+
+(defun nl-llm-quantize-target-score-gguf-directory
+    (directory types &optional values activations ignored-types quality-scales
+               options)
+  "Sample and score quantizable tensors in GGUF DIRECTORY.
+TYPES is the candidate type list.  VALUES, ACTIVATIONS, and QUALITY-SCALES
+are optional hash tables or alists from tensor names to vectors or numeric
+scales.  IGNORED-TYPES are removed by the per-tensor candidate resolver.
+OPTIONS may supply :only-copy, :quantize-output, :position-embedding-name,
+and :token-types-name.  Return ordered per-tensor score plists, including
+sampling indices, decoded slices, and candidate records."
+  (unless (and (listp directory) (listp types)
+               (or (null options) (listp options)))
+    (error "Invalid GGUF target directory scoring inputs"))
+  (let* ((context (nl-llm-quantize--gguf-mix-context directory options nil))
+         (architecture (plist-get context :architecture))
+         (position-name (or (plist-get options :position-embedding-name)
+                            (plist-get context :position-embedding-name)))
+         (token-name (or (plist-get options :token-types-name)
+                         (plist-get context :token-types-name)))
+         (result nil))
+    (dolist (tensor (plist-get directory :tensors))
+      (let* ((name (plist-get tensor :name))
+             (dimensions (plist-get tensor :dimensions)))
+        (when (and (stringp name)
+                   (memq (length dimensions) '(2 3))
+                   (nl-llm-quantize-tensor-allows-quantization
+                    name (length dimensions) architecture
+                    (plist-get options :only-copy)
+                    (plist-get options :quantize-output)
+                    position-name token-name))
+          (let* ((value-vector
+                  (nl-llm-quantize--target-tensor-side-data values name))
+                 (activation-vector
+                  (nl-llm-quantize--target-tensor-side-data activations name))
+                 (quality-scale
+                  (nl-llm-quantize--target-tensor-side-data quality-scales name))
+                 (scored
+                  (nl-llm-quantize-target-score-gguf-tensor
+                   directory tensor types value-vector activation-vector
+                   ignored-types quality-scale)))
+            (push (append (list :name name
+                                :n-elements (plist-get tensor :elements))
+                          scored)
+                  result)))))
+    (nreverse result)))
+
 (defun nl-llm-quantize-target-squash-kappa (kappa)
   "Map b13726 condition-number KAPPA to its bounded float32 multiplier.
 Finite positive inputs use the `target_bpw_type' mapping

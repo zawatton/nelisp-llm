@@ -811,7 +811,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Target MSE and weighted cosine scoring | exact MSE totals for 1,017 cases (25 random seeds, 99/100/199/200-row trim boundaries, and eight random large-row slices) and exact WCE totals for generated value-weighted cases on Emacs and NeLisp |
 | Sampled target candidate scoring | exact b13726 quantize/dequantize candidate errors, BPW, and byte totals for 250 generated multi-slice tensors / 276,800 shared raw-f32 values on Emacs and NeLisp |
 | Target model row sampling | exact `sample_count`, DJB2 per-slice seeds, MT19937, libstdc++ uniform offsets, and selected rows for 1,000 shapes across 25 seeds on Emacs and NeLisp |
-| GGUF target candidate scoring path | exact sampled indices against the C++ reference for six tensor shapes; decoded rows, per-slice side-data broadcast, compatibility/IQ gating, and candidate-scoring handoff pass on Emacs and NeLisp |
+| GGUF target candidate scoring path | exact sampled indices against the C++ reference for six tensor shapes; decoded rows, per-slice side-data broadcast, compatibility/IQ gating, candidate-scoring handoff, and ordered directory-wide scoring composition pass on Emacs and NeLisp |
 | Target candidate compatibility and IQ gating | exact block-size fallback, deduplication, ignore-list application, and no-values IQ exclusion for 1,500 generated candidate sets across 25 seeds on Emacs and NeLisp |
 | Target condition-number score squash | exact float32 `log`/`tanh` scaling for 1,258 raw-f32 inputs across 25 seeds, including subnormal, boundary, and infinite inputs on Emacs and NeLisp |
 | Target float32 math helpers | `sqrtf` and glibc 2.41 `logf` bit matches for 3,010 shared raw-f32 values on Emacs and NeLisp |
@@ -819,7 +819,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
-| Full quantize CLI planning and probe-metadata updates | still open; whole-model score/candidate traversal, budget computation from the input model, target CLI dispatch, and probe-metadata updates remain unimplemented |
+| Full quantize CLI planning and probe-metadata updates | directory-wide score traversal now exists and composes the per-tensor sampler/scorer; automatic candidate pool construction from model weights, pinned/non-quantized size accounting, budget selection during file conversion, target CLI dispatch, and probe-metadata updates remain open |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |

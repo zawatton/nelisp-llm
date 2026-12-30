@@ -145,6 +145,24 @@ def main():
                     "(equal (plist-get scored :candidates) "
                     f"(nl-llm-quantize-target-score-candidates {json.dumps(name)} side-slices '(\"q4_0\" \"q8_0\")))) "
                     "(error \"GGUF sampled rows did not feed target scorer\")))")
+        forms.append(
+            "(let* ((score-directory (copy-sequence test-directory)) "
+            "(_ (setq score-directory (plist-put score-directory :tensors "
+            "(cl-subseq (plist-get test-directory :tensors) 0 2)))) "
+            "(all-scores (nl-llm-quantize-target-score-gguf-directory "
+            "score-directory '(\"q4_0\" \"q8_0\") nil nil nil nil "
+            "'(:mix-context (:architecture \"llama\")))) "
+            "(tensors (plist-get score-directory :tensors))) "
+            "(unless (= (length all-scores) 2) "
+            "(error \"GGUF directory target scorer tensor count\")) "
+            "(cl-loop for score in all-scores for tensor in tensors do "
+            "(let ((direct (nl-llm-quantize-target-score-gguf-tensor "
+            "score-directory tensor '(\"q4_0\" \"q8_0\")))) "
+            "(unless (and (equal (plist-get score :name) (plist-get tensor :name)) "
+            "(= (plist-get score :n-elements) (plist-get tensor :elements)) "
+            "(equal (plist-get score :indices) (plist-get direct :indices)) "
+            "(equal (plist-get score :candidates) (plist-get direct :candidates))) "
+            "(error \"GGUF directory target scorer composition\")))))")
         main = td / "sample.el"
         main.write_text("\n".join(forms) + '\n(princ "GGUF TARGET SAMPLE PASS\\n")\n')
         for label, runtime in (
