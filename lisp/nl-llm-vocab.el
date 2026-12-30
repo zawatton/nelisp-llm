@@ -100,7 +100,7 @@ IDS maps token spellings to IDs."
                                        "<|code_suffix|>" "<|suffix|>"
                                        "<|plamo:fim_suffix|>"))
                ("fim_mid_token_id" . ("<|fim_middle|>" "<fim-middle>" "<fim_middle>"
-                                       "<｜fim▁middle｜>" "<MID>" "▁<MID>"
+                                       "<｜fim▁end｜>" "<MID>" "▁<MID>"
                                        "<|code_middle|>" "<|middle|>"
                                        "<|plamo:fim_middle|>"))
                ("fim_pad_token_id" . ("<|fim_pad|>" "<fim-pad>" "<fim_pad>"

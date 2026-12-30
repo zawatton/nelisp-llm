@@ -225,10 +225,16 @@ alias sweeps do not establish parity for the broader input shapes.
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in
-that seed include deepseek-coder and deepseek-llm IDs, Falcon IDs, and
-nomic-bert-moe IDs; the full sweep also includes failures outside these
-sampled subsets. The tokenizer remains unaccepted pending source-level fixes
-and broader zero-difference sweeps.
+that seed include DeepSeek LLM, Falcon, and Nomic BERT IDs; the full sweep also
+includes failures outside these sampled subsets. A DeepSeek Coder check found
+that b13726 maps `<｜fim▁end｜>` to FIM middle and forces it to control type.
+Correcting that exact spelling gives zero differences on the focused 120-case
+DeepSeek Coder subset in both runtimes. The DeepSeek LLM subset still has a
+case with invalid UTF-8 (`e2 28 a1` and a final `e3`) that differs; the
+reference preserves raw bytes through regex splitting, while this Lisp path
+currently replaces malformed bytes before pretokenization. The tokenizer
+remains unaccepted pending source-level fixes and broader zero-difference
+sweeps.
 
 ## Test commands
 
