@@ -3132,9 +3132,17 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (let* ((item-name (format "%s-tuple-%d" name index))
                         (result (nl-llm-toolcall--harmony-xml-union-branch
                                  item item-name quote))
-                        (item-rules (cadr result)))
-                   (push item-name names)
+                        (item-rules (cadr result))
+                        (item-value
+                         (if (member (car result)
+                                     '("integer" "number" "string" "boolean"
+                                       "null" "object" "array" "json-value"))
+                             (car result) item-name)))
+                   (push item-value names)
                    (when (and result
+                              (not (member (car result)
+                                           '("integer" "number" "string" "boolean"
+                                             "null" "object" "array" "json-value")))
                               (not (cl-some
                                     (lambda (line)
                                       (string-prefix-p (concat item-name " ::= ") line))
