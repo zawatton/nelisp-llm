@@ -175,6 +175,7 @@ def make_cases(seed):
             first = rng.randint(-12, 12)
             second = rng.randint(-12, 12)
             cases.append({"kind": kind, "first": first, "second": second,
+                          "empty": rng.choice([True, False]),
                           "low": min(first, second),
                           "high": max(first, second)})
         elif kind == "sort-values":

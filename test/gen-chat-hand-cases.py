@@ -382,6 +382,11 @@ CASES = [
      "{{ (1, 2)|slice(0, 2, 1) == (1, 2) }}|"
      "{{ ((1, 1, 2)|unique) == [1, 2] }}|"
      "{{ ((1, 1, 2)|unique) == (1, 2) }}", {}),
+    ("empty tuple distinct from empty array",
+     "{{ () == [] }}|{{ ()|string }}|{{ ()|tojson }}|{{ ()|length }}|"
+     "{{ 'x' if () else 'empty' }}|{{ ()|reverse == () }}|"
+     "{{ ()|sort == () }}|{{ ()|slice(0, 0, 1) == () }}|"
+     "{{ ()|unique == [] }}|{{ ()|unique == () }}", {}),
 ]
 
 

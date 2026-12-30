@@ -18,18 +18,34 @@
 (defvar nl-llm-jinja--expression-at-eof nil)
 (defvar nl-llm-jinja--tuple-identities nil)
 (defvar nl-llm-jinja--undefined-hint nil)
+(defconst nl-llm-jinja--empty-tuple (make-symbol "nl-llm-jinja-empty-tuple"))
+
+(defun nl-llm-jinja--array-like-p (value)
+  "Return non-nil when VALUE is an array or a tuple sequence."
+  (or (eq value nl-llm-jinja--empty-tuple)
+      (and (vectorp value) (not (stringp value)))))
+
+(defun nl-llm-jinja--array-values (value)
+  "Return VALUE's sequence items as a list, including empty tuples."
+  (cond ((eq value nl-llm-jinja--empty-tuple) nil)
+        ((and (vectorp value) (not (stringp value))) (append value nil))
+        ((and (listp value) (not (stringp value))) value)
+        (t nil)))
 
 (defun nl-llm-jinja--tuple-p (value)
   "Return non-nil when VALUE is a tuple created during this render."
-  (and nl-llm-jinja--tuple-identities
-       (vectorp value)
-       (gethash value nl-llm-jinja--tuple-identities)))
+  (or (eq value nl-llm-jinja--empty-tuple)
+      (and nl-llm-jinja--tuple-identities
+           (vectorp value)
+           (gethash value nl-llm-jinja--tuple-identities))))
 
 (defun nl-llm-jinja--mark-tuple (value)
   "Mark and return vector VALUE as an immutable Jinja tuple."
-  (when nl-llm-jinja--tuple-identities
-    (puthash value t nl-llm-jinja--tuple-identities))
-  value)
+  (if (= (length value) 0)
+      nl-llm-jinja--empty-tuple
+    (when nl-llm-jinja--tuple-identities
+      (puthash value t nl-llm-jinja--tuple-identities))
+    value))
 
 (defun nl-llm-jinja--find-operator (expression operators &optional direction)
   "Find a top-level operator in EXPRESSION from OPERATORS.
@@ -457,7 +473,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (setq expression
               (concat "not (" (car negative-test)
                       " is " (cdr negative-test) ")"))))
-    (when (nl-llm-jinja--fully-parenthesized-p expression)
+    (when (and (not (equal expression "()"))
+               (nl-llm-jinja--fully-parenthesized-p expression))
       (let ((inside (substring expression 1 -1)))
         (unless (> (length (nl-llm-jinja--split-arguments inside)) 1)
           (setq expression inside))))
@@ -1231,10 +1248,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (substring bytes index (1+ index))
         nl-llm-jinja--missing)))
    ((and (or (integerp key) (eq key t) (eq key :false))
-         (vectorp value) (not (stringp value)))
-    (let* ((index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
-           (index (if (< index 0) (+ (length value) index) index)))
-      (if (and (>= index 0) (< index (length value))) (aref value index)
+         (nl-llm-jinja--array-like-p value))
+    (let* ((values (nl-llm-jinja--array-values value))
+           (index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
+           (index (if (< index 0) (+ (length values) index) index)))
+      (if (and (>= index 0) (< index (length values))) (nth index values)
         nl-llm-jinja--missing)))
    ((and (or (integerp key) (eq key t) (eq key :false))
          (listp value) (not (and (consp value) (consp (car value)))))
@@ -1330,7 +1348,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                             (nth (1+ test-position) arguments)
                           nl-llm-jinja--missing))
          (has-test (> (length arguments) test-position))
-         (sequence (append value nil)))
+         (sequence (nl-llm-jinja--array-values value)))
     (when (and attribute-filter (null arguments))
       (signal 'error
               (list (format "Function '%s' expected between 2 and 999 arguments, got 1"
@@ -1410,7 +1428,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ("float" (floatp value))
     ("number" (or (integerp value) (floatp value)))
     ((or "iterable" "sequence")
-     (or (stringp value) (vectorp value) (hash-table-p value)
+     (or (stringp value) (nl-llm-jinja--array-like-p value) (hash-table-p value)
          (eq value nl-llm-jinja--missing)
          (and (listp value) (not (null value)))))
     ("mapping" (or (hash-table-p value)
@@ -1528,7 +1546,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                             "")))))
   (when (and (equal name "sum")
              (not (eq value nl-llm-jinja--missing))
-             (not (or (and (vectorp value) (not (stringp value)))
+             (not (or (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
@@ -1536,7 +1554,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "sort")
              (not (eq value nl-llm-jinja--missing))
-             (not (or (and (vectorp value) (not (stringp value)))
+             (not (or (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
@@ -1544,7 +1562,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           (nl-llm-jinja--value-type-name value)))))
   (when (and (member name '("min" "max"))
              (not (eq value nl-llm-jinja--missing))
-             (not (or (and (vectorp value) (not (stringp value)))
+             (not (or (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
@@ -1553,7 +1571,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (when (and (equal name "unique")
              (not (eq value nl-llm-jinja--missing))
              (not (null value))
-             (not (or (and (vectorp value) (not (stringp value)))
+             (not (or (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
@@ -1562,7 +1580,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (when (and (equal name "map")
              (not (eq value nl-llm-jinja--missing))
              (not (null value))
-             (not (or (and (vectorp value) (not (stringp value)))
+             (not (or (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
@@ -1570,7 +1588,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "reverse")
              (not (eq value nl-llm-jinja--missing))
-             (not (or (and (vectorp value) (not (stringp value)))
+             (not (or (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
@@ -1578,7 +1596,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                           (nl-llm-jinja--value-type-name value)))))
   (when (and (member name '("first" "last"))
              (not (eq value nl-llm-jinja--missing))
-             (not (or (and (vectorp value) (not (stringp value)))
+             (not (or (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
@@ -1587,7 +1605,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (when (and (member name '("length" "count"))
              (not (eq value nl-llm-jinja--missing))
              (not (or (stringp value)
-                      (and (vectorp value) (not (stringp value)))
+                      (nl-llm-jinja--array-like-p value)
                       (hash-table-p value)
                       (and (consp value) (listp value)))))
     (signal 'error
@@ -1598,7 +1616,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (not (eq value nl-llm-jinja--missing))
              (not (or (hash-table-p value)
                       (and (consp value) (consp (car value)))
-                      (and (vectorp value) (not (stringp value)))
+                      (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
@@ -1624,7 +1642,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (and (consp value) (consp (car value))))
       (signal 'error (list "NotImplemented: object join not implemented")))
      ((or (eq value nl-llm-jinja--missing)
-          (and (vectorp value) (not (stringp value)))
+          (nl-llm-jinja--array-like-p value)
           (and (consp value) (listp value) (not (consp (car value)))))
       (let ((positionals
              (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
@@ -1638,7 +1656,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
           (signal 'error
                   (list (format "Function 'join' expected between 1 and 3 arguments, got %d"
                                 (1+ (length positionals))))))))
-     ((not (or (and (vectorp value) (not (stringp value)))
+     ((not (or (nl-llm-jinja--array-like-p value)
                (and (consp value) (listp value)
                     (not (consp (car value))))))
       (signal 'error
@@ -1652,14 +1670,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (when (and (member name '("select" "reject" "selectattr" "rejectattr"))
              (not (eq value nl-llm-jinja--missing))
              (not (null value))
-             (not (or (and (vectorp value) (not (stringp value)))
+             (not (or (nl-llm-jinja--array-like-p value)
                       (and (consp value) (listp value)
                            (not (consp (car value)))))))
     (signal 'error
             (list (format "Unknown (built-in) filter '%s' for type %s"
                           name (nl-llm-jinja--value-type-name value)))))
   (when (and (equal name "safe")
-             (or (vectorp value) (hash-table-p value)
+             (or (nl-llm-jinja--array-like-p value) (hash-table-p value)
                  (and (consp value) (consp (car value)))))
     (signal 'error
             (list (format "Unknown (built-in) filter 'safe' for type %s"
@@ -1788,6 +1806,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ((or "length" "count")
      (cond ((eq value nl-llm-jinja--missing) 0)
            ((stringp value) (string-bytes value))
+           ((nl-llm-jinja--tuple-p value)
+            (length (nl-llm-jinja--array-values value)))
            ((or (vectorp value) (listp value)) (length value))
            ((hash-table-p value) (hash-table-count value))
            (t (error "Jinja length filter requires a sequence or mapping"))))
@@ -1822,8 +1842,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (attribute-present (or keyword-attribute (> (length positional) 1)))
               (attribute (if keyword-attribute (cdr keyword-attribute)
                            (cadr positional)))
-              (sequence (cond ((and (vectorp value) (not (stringp value)))
-                               (append value nil))
+              (sequence (cond ((nl-llm-jinja--array-like-p value)
+                               (nl-llm-jinja--array-values value))
                               ((and (consp value) (listp value)
                                     (not (consp (car value)))) value)
                               (t [])))
@@ -1897,7 +1917,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ("reverse"
      (let ((result
             (vconcat
-             (reverse (if (vectorp value) (append value nil) value)))))
+     (reverse (if (nl-llm-jinja--array-like-p value)
+                  (nl-llm-jinja--array-values value) value)))))
        (if (nl-llm-jinja--tuple-p value)
            (nl-llm-jinja--mark-tuple result)
          result)))
@@ -1906,8 +1927,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        (signal 'error
                (list (format "Function '%s' expected between 1 and 4 arguments, got %d"
                              name (1+ (length arguments))))))
-     (let* ((sequence (cond ((and (vectorp value) (not (stringp value)))
-                             (append value nil))
+     (let* ((sequence (cond ((nl-llm-jinja--array-like-p value)
+                             (nl-llm-jinja--array-values value))
                             ((and (consp value) (listp value)
                                   (not (consp (car value)))) value)
                             (t nil)))
@@ -1954,8 +1975,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        (signal 'error
                (list (format "Function 'sort' expected between 1 and 4 arguments, got %d"
                              (1+ (length arguments))))))
-     (let* ((sequence (cond ((and (vectorp value) (not (stringp value)))
-                             (append value nil))
+     (let* ((sequence (cond ((nl-llm-jinja--array-like-p value)
+                             (nl-llm-jinja--array-values value))
                             ((and (consp value) (listp value)
                                   (not (consp (car value)))) value)
                             (t nil)))
@@ -2007,8 +2028,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        (signal 'error
                (list (format "Function 'unique' expected between 1 and 3 arguments, got %d"
                              (1+ (length arguments))))))
-     (let* ((sequence (cond ((and (vectorp value) (not (stringp value)))
-                             (append value nil))
+     (let* ((sequence (cond ((nl-llm-jinja--array-like-p value)
+                             (nl-llm-jinja--array-values value))
                             ((and (consp value) (listp value)
                                   (not (consp (car value)))) value)
                             (t nil)))
@@ -2045,8 +2066,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (when (null arguments)
        (signal 'error
                (list "Function 'map' expected between 2 and 999 arguments, got 1")))
-     (let* ((sequence (cond ((and (vectorp value) (not (stringp value)))
-                             (append value nil))
+     (let* ((sequence (cond ((nl-llm-jinja--array-like-p value)
+                             (nl-llm-jinja--array-values value))
                             ((and (consp value) (listp value)
                                   (not (consp (car value)))) value)
                             (t nil)))
@@ -2106,8 +2127,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
          (signal 'error
                  (list (format "Function 'sum' expected between 1 and 3 arguments, got %d"
                                (1+ (length arguments))))))
-       (let ((sequence (cond ((and (vectorp value) (not (stringp value)))
-                              (append value nil))
+       (let ((sequence (cond ((nl-llm-jinja--array-like-p value)
+                              (nl-llm-jinja--array-values value))
                              ((and (consp value) (listp value)
                                    (not (consp (car value)))) value)
                              (t (signal 'error
@@ -2166,7 +2187,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      (cond ((hash-table-p value) (vconcat (nl-llm-jinja--hash-keys value)))
            ((and (consp value) (consp (car value)))
             (vconcat (mapcar #'car value)))
-           ((or (vectorp value) (listp value)) (vconcat value))
+           ((nl-llm-jinja--array-like-p value)
+            (vconcat (nl-llm-jinja--array-values value)))
+           ((listp value) (vconcat value))
            ((stringp value) (vconcat (mapcar #'char-to-string
                                              (string-to-list value))))
            (t (error "Jinja %s filter requires an iterable" name))))
@@ -2246,7 +2269,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ("slice"
      (let ((positional
             (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
-       (unless (or (stringp value) (vectorp value)
+       (unless (or (stringp value) (nl-llm-jinja--array-like-p value)
                    (and (consp value) (not (consp (car value)))))
          (signal 'error
                  (list (format "Unknown (built-in) filter 'slice' for type %s"
@@ -2499,10 +2522,10 @@ NONZERO-MANTISSA says whether a zero result came from nonzero input."
                             ensure-ascii) ": "
                            (nl-llm-jinja--json (cdr pair) ensure-ascii sort-keys)))
                  pairs ", ") "}")))
-   ((vectorp value)
+   ((nl-llm-jinja--array-like-p value)
     (concat "[" (mapconcat (lambda (item)
                              (nl-llm-jinja--json item ensure-ascii sort-keys))
-                           (append value nil) ", ") "]"))
+                           (nl-llm-jinja--array-values value) ", ") "]"))
    ((listp value)
     (concat "[" (mapconcat (lambda (item)
                              (nl-llm-jinja--json item ensure-ascii sort-keys))
@@ -2524,7 +2547,7 @@ separators.  DEPTH tracks recursive containers."
      ((and (>= depth 128)
            (or (hash-table-p value)
                (and (consp value) (consp (car value)))
-               (and (vectorp value) (not (stringp value)))))
+               (nl-llm-jinja--array-like-p value)))
       (error "value is nested more than 128 levels deep"))
      ((or (hash-table-p value)
           (and (consp value) (consp (car value))))
@@ -2557,8 +2580,10 @@ separators.  DEPTH tracks recursive containers."
                               key-separator sort-keys (1+ depth))))
                    pairs (concat item-separator newline))
                   newline prefix "}"))))
-     ((or (vectorp value) (and (consp value) (not (consp (car value)))))
-      (let ((items (if (vectorp value) (append value nil) value)))
+     ((or (nl-llm-jinja--array-like-p value)
+          (and (consp value) (not (consp (car value)))))
+      (let ((items (if (nl-llm-jinja--array-like-p value)
+                       (nl-llm-jinja--array-values value) value)))
         (if (null items) "[]"
           (concat "[" newline
                   (mapconcat
@@ -2653,7 +2678,8 @@ separators.  DEPTH tracks recursive containers."
          (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
            (setq result
                  (nconc result
-                        (cond ((vectorp value) (append value nil))
+                        (cond ((nl-llm-jinja--array-like-p value)
+                               (nl-llm-jinja--array-values value))
                               ((listp value) value)
                               (t (error "Jinja * argument requires a sequence")))))))
         ('kw-unpack
@@ -2801,7 +2827,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
              (push (list 'kw (car pair) (cdr pair)) result))))
         ('unpack
          (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
-           (dolist (item (if (vectorp value) (append value nil) value))
+           (dolist (item (if (nl-llm-jinja--array-like-p value)
+                             (nl-llm-jinja--array-values value) value))
              (push (list 'pos item) result))))
         (_ (push (list 'pos (nl-llm-jinja--eval argument vars)) result))))
     (nreverse result)))
@@ -2870,7 +2897,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (step (and (nth 2 fields)
                        (nl-llm-jinja--eval (nth 2 fields) vars)))
             (length (cond ((stringp value) (length value))
-                          ((vectorp value) (length value))
+                          ((nl-llm-jinja--array-like-p value)
+                           (length (nl-llm-jinja--array-values value)))
                           ((listp value) (length value))
                           (t (error "Jinja slice requires a sequence"))))
             (step (or step 1)))
@@ -2881,7 +2909,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
        (unless (or (null stop) (integerp stop))
          (error "Jinja slice stop must be an integer"))
        (if (= length 0)
-           (if (stringp value) "" [])
+           (cond ((stringp value) "")
+                 ((nl-llm-jinja--tuple-p value)
+                  nl-llm-jinja--empty-tuple)
+                 (t []))
          (let* ((start (or start (if (> step 0) 0 (1- length))))
               (stop (or stop (if (> step 0) length -1)))
               (start (if (> step 0)
@@ -3061,7 +3092,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                         (eq (car member) 'nl-llm-jinja-caller))
                    (nl-llm-jinja--apply-caller member arguments)
                  (nl-llm-jinja--mapping-method value name arguments))))
-            ((or (vectorp value) (listp value))
+            ((or (nl-llm-jinja--array-like-p value) (listp value))
              (pcase name
                ((or "append" "pop")
                 (nl-llm-jinja--array-mutation value (nth 1 expression)
@@ -3076,8 +3107,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                         positional)))
                     (nl-llm-jinja--eval
                      (list 'slice (list 'literal value) fields) vars))))
-               ("length" (length value))
-               ("list" (vconcat (if (vectorp value) (append value nil) value)))
+               ("length" (if (nl-llm-jinja--tuple-p value)
+                             (length (nl-llm-jinja--array-values value))
+                           (length value)))
+               ("list" (vconcat (if (nl-llm-jinja--array-like-p value)
+                                    (nl-llm-jinja--array-values value) value)))
                ("first" (if (and (vectorp value) (> (length value) 0))
                             (aref value 0)
                           (if (consp value) (car value)
@@ -3275,11 +3309,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ("mapping" (or (hash-table-p value)
                             (and (consp value) (consp (car value)))))
              ("sequence" (or (eq value nl-llm-jinja--missing)
-                             (stringp value) (vectorp value)
+                             (stringp value) (nl-llm-jinja--array-like-p value)
                              (hash-table-p value)
                              (and (consp value) (consp (car value)))))
              ("iterable" (or (eq value nl-llm-jinja--missing)
-                             (stringp value) (vectorp value)
+                             (stringp value) (nl-llm-jinja--array-like-p value)
                              (hash-table-p value)
                              (and (listp value) value)))
              ("true" (eq value t))
@@ -3523,6 +3557,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
 (defun nl-llm-jinja--truthy-p (value)
   "Return Jinja truthiness for VALUE."
   (not (or (null value) (eq value :false) (eq value nl-llm-jinja--missing)
+           (eq value nl-llm-jinja--empty-tuple)
            (and (numberp value) (= value 0))
            (and (stringp value) (string-empty-p value))
            (and (or (listp value) (vectorp value))
@@ -3648,7 +3683,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((numberp value) (not (= value 0)))
         ((stringp value) (not (string-empty-p value)))
         ((hash-table-p value) (> (hash-table-count value) 0))
-        ((vectorp value) (> (length value) 0))
+        ((nl-llm-jinja--array-like-p value)
+         (> (length (nl-llm-jinja--array-values value)) 0))
         ((and (consp value) (consp (car value))) t)
         ((listp value) (not (null value)))
         (t (error "%s is not a bool value"
@@ -3893,10 +3929,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
    ((eq value nl-llm-jinja--missing) '(:undefined))
    ((nl-llm-jinja--tuple-p value)
     (cons :tuple (mapcar #'nl-llm-jinja--unique-deep-key
-                         (append value nil))))
-   ((and (vectorp value) (not (stringp value)))
+                         (nl-llm-jinja--array-values value))))
+   ((nl-llm-jinja--array-like-p value)
     (cons :array (mapcar #'nl-llm-jinja--unique-deep-key
-                         (append value nil))))
+                         (nl-llm-jinja--array-values value))))
    ((hash-table-p value)
     (let (pairs)
       (maphash (lambda (key item)
@@ -4093,6 +4129,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((numberp value) (number-to-string value))
         ((or (hash-table-p value)
              (and (consp value) (consp (car value)))
+             (nl-llm-jinja--tuple-p value)
              (vectorp value)
              (consp value))
          (nl-llm-jinja--repr value))
@@ -4121,20 +4158,20 @@ When CALLER is non-nil, bind it as the macro's caller function."
                        (nl-llm-jinja--repr (cdr pair))))
              value ", ") "}"))
    ((nl-llm-jinja--tuple-p value)
-    (let ((items (mapcar #'nl-llm-jinja--repr (append value nil))))
+    (let ((items (mapcar #'nl-llm-jinja--repr (nl-llm-jinja--array-values value))))
       (concat "(" (mapconcat #'identity items ", ")
               (if (= (length items) 1) ",)" ")"))))
-   ((or (vectorp value) (consp value))
+   ((or (nl-llm-jinja--array-like-p value) (consp value))
     (concat "["
             (mapconcat #'nl-llm-jinja--repr
-                       (if (vectorp value) (append value nil) value) ", ")
+                       (if (vectorp value) (nl-llm-jinja--array-values value) value) ", ")
             "]"))
    (t (nl-llm-jinja--string value))))
 
 (defun nl-llm-jinja--display (value)
   "Return the text parts b13726 gathers when displaying VALUE directly."
-  (cond ((vectorp value)
-         (mapconcat #'nl-llm-jinja--display (append value nil) ""))
+  (cond ((nl-llm-jinja--array-like-p value)
+         (mapconcat #'nl-llm-jinja--display (nl-llm-jinja--array-values value) ""))
         ((and (consp value) (not (consp (car value))))
          (mapconcat #'nl-llm-jinja--display value ""))
         ((or (hash-table-p value)
