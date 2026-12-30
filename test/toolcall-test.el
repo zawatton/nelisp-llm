@@ -2810,7 +2810,13 @@
                                                             :additionalProperties
                                                             (:type "array"
                                                              :items (:anyOf ((:type "string")
-                                                                             (:type "integer"))))))))
+                                                                             (:type "integer")))))
+                                :patterned-array-additional (:type "object"
+                                                                :properties (:name (:type "string"))
+                                                                :additionalProperties
+                                                                (:type "array"
+                                                                 :items (:type "string"
+                                                                          :pattern "^[A-Z]{2}$"))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
