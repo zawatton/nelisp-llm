@@ -626,6 +626,24 @@ int main() {
             line.rfind("integer ::= ", 0) == 0 || line.rfind("integral-part ::= ", 0) == 0)
             if (emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto nested_object_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-60",
+                        json{{"type", "object"},
+                             {"properties", json{{"details", json{{"type", "object"},
+                                 {"properties", json{{"nodes", json{{"type", "array"},
+                                     {"items", json{{"type", "object"},
+                                         {"properties", json{{"count", json{{"type", "integer"}}}}},
+                                         {"required", json::array({"count"})}}}}}}}}}}}});
+    });
+    const auto nested_object_array_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        nested_object_array_parser.build_grammar(builder);
+    });
+    std::istringstream nested_object_array_lines(nested_object_array_grammar);
+    for (std::string line; std::getline(nested_object_array_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-60", 0) == 0 ||
+            line.rfind("integer ::= ", 0) == 0 || line.rfind("integral-part ::= ", 0) == 0)
+            if (emitted.insert(line).second) std::cout << line << '\n';
+    }
     auto const_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-33",
                         json{{"type", "array"}, {"items", json{{"const", "ready"}}}});

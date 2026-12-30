@@ -2871,7 +2871,15 @@
                                                               :properties (:name (:type "string"))
                                                               :additionalProperties
                                                               (:type "array"
-                                                               :items (:type ("string" "integer")))))))
+                                                               :items (:type ("string" "integer"))))
+                                :nested-object-array (:type "object"
+                                                           :properties
+                                                           (:details (:type "object"
+                                                                     :properties
+                                                                     (:nodes (:type "array"
+                                                                              :items (:type "object"
+                                                                                       :properties (:count (:type "integer"))
+                                                                                       :required ("count"))))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

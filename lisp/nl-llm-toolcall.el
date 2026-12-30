@@ -2807,6 +2807,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                      (plist-get child-items :const)))
                     (item-enum (and (listp child-items)
                                     (plist-get child-items :enum)))
+                    (item-properties (and (listp child-items)
+                                          (plist-get child-items :properties)))
                     (item-union (and (listp child-items)
                                      (nl-llm-toolcall--harmony-xml-schema-union
                                       child-items)))
@@ -2831,7 +2833,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (setq types (append (cdr nested) types))))
                (when (and (equal child-type "array") child-items)
                  (let* ((item-type (plist-get child-items :type))
-                        (item-value (if (or item-const-p item-enum item-union)
+                        (item-value (if (or item-const-p item-enum item-union
+                                            (and (equal item-type "object")
+                                                 item-properties))
                                         (concat child-value "-item")
                                       (cond ((equal item-type "integer") "integer")
                                           ((equal item-type "number") "number")
@@ -2889,6 +2893,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                      (dolist (branch item-union)
                        (when (plist-get branch :type)
                          (push (plist-get branch :type) types))))
+                   (when (and (equal item-type "object") item-properties)
+                     (let ((item-rules
+                            (nl-llm-toolcall--harmony-xml-object-schema-rules
+                             child-items item-value quote)))
+                       (dolist (line (car item-rules)) (push line rules))
+                       (setq types (append (cdr item-rules) types))))
                    (push (format "%s ::= %s space %s space %s\n"
                                  child-value (funcall quote "[") items-rule
                                  (funcall quote "]")) rules)))
