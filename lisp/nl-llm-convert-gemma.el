@@ -210,6 +210,38 @@ paths to decoded config.json objects. Return `(:module-paths PATHS
             fp8-dequantized
             (nl-llm-convert--python-truthy-p fp8-as-q8)))))
 
+(defun nl-llm-convert-gemma3-vision-gguf-operations
+    (file-type vision-hparams n-embd-text block-count preprocessor-config)
+  "Return Gemma3VisionModel.set_gguf_parameters calls from b13726."
+  (ignore block-count)
+  (let* ((operations
+          (nl-llm-convert-mmproj-gguf-operations
+           file-type t nil vision-hparams nil n-embd-text
+           '("n_layers" "num_hidden_layers" "n_layer" "num_layers" "depth"
+             "layers" "encoder_layers" "vt_num_hidden_layers")
+           nil preprocessor-config nil nil))
+         (image-sequence (gethash "image_seq_length" preprocessor-config 256))
+         (image-size (nl-llm-convert--gemma-required vision-hparams "image_size"))
+         (patch-size (nl-llm-convert--gemma-required vision-hparams "patch_size"))
+         (per-side (truncate (sqrt image-sequence))))
+    (when (= patch-size 0)
+      (error "ZeroDivisionError: integer division or modulo by zero"))
+    (when (= per-side 0)
+      (error "ZeroDivisionError: integer division or modulo by zero"))
+    (let* ((patch-count (floor (/ (float image-size) patch-size)))
+           (scale (floor (/ (float patch-count) per-side))))
+    (setq operations
+          (append operations
+                  (list (list 'add_clip_projector_type "gemma3")
+                        (list 'add_vision_attention_layernorm_eps
+                              (gethash "layer_norm_eps" vision-hparams 1e-6))
+                        (list 'add_vision_use_gelu t))))
+    (when (and (> scale 0) (/= scale 4))
+      (setq operations
+            (append operations
+                    (list (list 'add_vision_projector_scale_factor scale)))))
+    operations)))
+
 (defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
   "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
   (when (string-match-p "embed_tokens.weight" name)

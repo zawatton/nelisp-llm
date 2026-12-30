@@ -936,3 +936,9 @@ Gemma3 vision quantization forces `input_projection` to F16 and `.embeddings.`
 to F32 before falling back to the inherited FP8 rules. The source oracle covers
 both overrides, FP8 preserve/dequantize modes, dimensionality, and norm
 exceptions in 2,058 cases on Emacs and NeLisp.
+
+Gemma3 vision metadata uses the `gemma3` projector type, GELU, its configured
+vision layer norm epsilon, and a projector scale only when the integer
+patch-to-sequence ratio is positive and differs from the default four. Its
+source oracle covers writer ordering, defaults, divisors, and 2,048 seeded
+configurations; all 2,060 cases pass on Emacs and NeLisp.
