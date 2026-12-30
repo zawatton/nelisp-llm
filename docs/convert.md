@@ -269,3 +269,6 @@ and the `:`/`-`/trailing `+` name normalization.
 The decision tensor filter matches 1,290 reference executions, including
 dropped action-head/temperature names, `encoder.` removal, and inherited
 BERT/TextModel filtering.
+The decision `modify_tensors` method matches 1,286 source cases, checking head
+block offsets, `in_proj_` name translation, null and concrete block IDs, and
+unchanged delegation for encoder and classifier tensors.

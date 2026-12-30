@@ -530,6 +530,25 @@ inherited ModernBERT operations are provided by the parent converter."
       (setq name (substring name 8)))
     (nl-llm-convert-modernbert-filter-tensor-name name)))
 
+(defun nl-llm-convert-modernbert-decision-modify-tensor-step
+    (name data block-id block-count head-layers parent-transform)
+  "Apply b13726 ModernBertDecisionModel.modify_tensors to one tensor.
+Renumber decision head blocks after the encoder, rewrite `in_proj_', then
+delegate NAME, DATA, and BLOCK-ID to PARENT-TRANSFORM."
+  (when (and (string-prefix-p "head.layers." name)
+             (not (or (null block-id) (eq block-id :null))))
+    (let ((parts (split-string name "\\." nil)))
+      (when (< (length parts) 4)
+        (error "list index out of range"))
+      (unless (and (numberp block-id) (numberp block-count) (numberp head-layers))
+        (error "unsupported block index arithmetic"))
+      (setq name (format "head.layers.%s.%s"
+                         (+ block-id (- block-count head-layers))
+                         (replace-regexp-in-string
+                          "in_proj_" "in_proj."
+                          (string-join (nthcdr 3 parts) ".") t t)))))
+  (funcall parent-transform name data block-id))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
