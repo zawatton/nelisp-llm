@@ -421,7 +421,11 @@ int main() {
                         if (value != ".") pattern += quantifiers[choose(4)];
                     }
                 }
-                pattern += choose(3) == 0 ? ").*$" : ")$";
+                const int ending = choose(5);
+                pattern += ending == 0 ? ").*$" :
+                           ending == 1 ? ")+$" :
+                           ending == 2 ? ")*$" :
+                           ending == 3 ? ")?$" : ")$";
             } else {
                 pattern = "^";
                 const int atom_count = 1 + choose(5);

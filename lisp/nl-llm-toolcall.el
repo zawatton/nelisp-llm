@@ -2372,9 +2372,16 @@ markers remain in content until their call can be parsed."
   "Compile an anchored alternation followed by a wildcard repetition."
   (when (and (stringp pattern)
              (or (string-prefix-p "^(?:" pattern) (string-prefix-p "^(" pattern))
-             (string-suffix-p ").*$" pattern))
+             (or (string-suffix-p ").*$" pattern)
+                 (string-suffix-p ")+$" pattern)
+                 (string-suffix-p ")*$" pattern)
+                 (string-suffix-p ")?$" pattern)))
     (let* ((group-prefix (if (string-prefix-p "^(?:" pattern) "^(?:" "^("))
-           (body (substring pattern (length group-prefix) (- (length pattern) 4)))
+           (dot-star (string-suffix-p ").*$" pattern))
+           (tail (if dot-star "dot*"
+                   (substring pattern (- (length pattern) 2) (1- (length pattern)))))
+           (body (substring pattern (length group-prefix)
+                            (- (length pattern) (if dot-star 4 3))))
            (group-rule
             (nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule
              (concat group-prefix body ")$") (concat name "-alternation") quote))
@@ -2388,8 +2395,8 @@ markers remain in content until their call can be parsed."
       (when expression-end
         (concat name " ::= " (funcall quote "\"") " ("
                 (substring line (+ expression-start (length expression-prefix)) expression-end)
-                " dot*) " (funcall quote "\"") "\n"
-                "dot ::= [^\\x0A\\x0D]\n")))))
+                (if dot-star " dot*" tail) ") " (funcall quote "\"") "\n"
+                (if dot-star "dot ::= [^\\x0A\\x0D]\n" ""))))))
 
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
   "Compile anchored PATTERN made of literals, classes, dots, and repeats.
