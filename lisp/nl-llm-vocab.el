@@ -618,11 +618,10 @@ Invalid bytes each become U+FFFD; scanning resumes at the next byte."
                               (setq j (1+ j)))
                             value)))
             (setq valid
-                  (and (or (= width 1)
-                           (and (= width 2) (>= codepoint #x80))
-                           (and (= width 3) (>= codepoint #x800))
-                           (and (= width 4) (<= #x10000 codepoint #x10ffff)))
-                       (not (and (<= #xd800 codepoint) (<= codepoint #xdfff)))))))
+                  (or (= width 1)
+                      (and (= width 2) (>= codepoint #x80))
+                      (and (= width 3) (>= codepoint #x800))
+                      (and (= width 4) (<= #x10000 codepoint #x10ffff))))))
         (if valid
             (push (char-to-string codepoint) parts)
           (setq width 1)
@@ -661,11 +660,10 @@ normalizer, which must bypass charsmap lookup for those bytes."
                               (setq j (1+ j)))
                             value)))
             (setq valid
-                  (and (or (= width 1)
-                           (and (= width 2) (>= codepoint #x80))
-                           (and (= width 3) (>= codepoint #x800))
-                           (and (= width 4) (<= #x10000 codepoint #x10ffff)))
-                       (not (and (<= #xd800 codepoint) (<= codepoint #xdfff)))))))
+                  (or (= width 1)
+                      (and (= width 2) (>= codepoint #x80))
+                      (and (= width 3) (>= codepoint #x800))
+                      (and (= width 4) (<= #x10000 codepoint #x10ffff))))))
         (if valid
             (if (= codepoint nl-llm-vocab--ugm-invalid-marker)
                 (push (string codepoint codepoint) parts)
@@ -2317,9 +2315,12 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
         (setq char-pos
               (+ char-pos (cond (invalid-byte 2) (escaped-marker 2)
                                 (user-end (- user-end char-pos))
-                                (t (length (decode-coding-string
-                                            (substring bytes i (+ i count))
-                                            'utf-8 t))))))
+                                (t (if (and (<= #xd800 (aref input char-pos))
+                                            (<= (aref input char-pos) #xdfff))
+                                       1
+                                     (length (decode-coding-string
+                                              (substring bytes i (+ i count))
+                                              'utf-8 t)))))))
         (setq i (+ i count))))
     (let* ((mapped-text (apply #'concat (nreverse mapped-parts)))
            (space (if (nl-llm-vocab-ugm-escape-spaces v) "▁" " "))
