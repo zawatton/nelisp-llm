@@ -987,3 +987,6 @@ Gemma3n initialization requires `altup_num_inputs == 4` and creates three empty
 slots in each AltUp matrix group. 1,029 source-derived hparam cases cover the
 four-input success path and missing, false, and unsupported values on Emacs and
 NeLisp.
+
+Gemma4 norm shifting returns `0.0` for all names. 1,030 hand and seeded source
+cases pass on Emacs and NeLisp.
