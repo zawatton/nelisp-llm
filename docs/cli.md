@@ -166,15 +166,21 @@ exclude the C++ reference subprocesses and measure parsing only.
 ## Remaining cases for item 1
 
 The common parser's generated random acceptance and error-text corpus has zero
-mismatches. The option table is complete as an inventory, but some parameter
-metadata and program-local handlers remain open. The common parser follows the
+mismatches for the sampled argv cases. The option inventory and handlers cover
+all eight executable contexts, with separate parser/result oracles for
+`llama-bench`, `llama-gguf-split`, `llama-batched-bench`, and `llama-server`.
+One supplied-value case is excluded: `--docker-repo` starts Docker Hub
+resolution inside the reference parse. The pinned executable returned HTTP 401
+for the experiment value before it could print help, so comparing arbitrary
+values would depend on network state; missing-value behavior is still tested.
+The common parser follows the
 reference argument loop: each token must name an option,
 long-option underscores normalize to hyphens, and positional tokens, `--`, and
 `--name=value` are rejected. `llama-gguf-split` separately ports its
 option-only prefix and two positional input/output arguments, with a
 source-derived parameter oracle over ten seeds and 1,000 argv cases per seed
-on each runtime (zero acceptance, diagnostic, and result differences). Handler field
-paths, including nested
+on each runtime (zero acceptance, diagnostic, and result differences). Handler
+field paths, including nested
 `common_params` assignments, are flattened into plist keys by the generator.
 `test/random-cli-option-mapping.py` checks all 351 spellings against those
 source-derived handler fields and each tool's own help inventory. The all-tool
@@ -184,8 +190,10 @@ parity now uses the `common_params` oracle for `llama-cli`, `llama-completion`,
 cover `llama-gguf-split` and `llama-batched-bench`. The batched parameter
 probe calls b13726 `common_params_parse` and compares prompt, generation,
 parallelism, sharing, output-format, batch-size, GPU-layer, and thread fields;
-ten seeds of 100 cases matched exactly on each runtime. Full metadata and
-parser behavior for other program-specific options remain open.
+ten seeds of 100 cases matched exactly on each runtime. The independent
+`llama-server` handler oracle now covers its common fields and callback effects;
+the remaining server-only application behavior belongs to the server runtime,
+which is not linked into this CLI parameter probe.
 The new `random-cli-bench-params.py` oracle compares `llama-bench` model and
 HF-file string vectors, scalar repetitions, integer-range vectors, CSV enum
 vectors for cache types, split mode, load mode, and lazy mode, and repeated
