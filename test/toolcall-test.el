@@ -2772,6 +2772,20 @@
         (nl-llm-toolcall-test-check "Harmony XML name lookup handles 150,000 tools"
           (and (equal "tool-149999" (plist-get call :name))
                (null (plist-get call :arguments)))))
+      (let* ((tools (cl-loop for index below 150000
+                             collect (list :name (format "tool-%06d" index)
+                                           :parameters '(:type "object"))))
+             (parser (nl-llm-toolcall-parser
+                      "<atem:function_calls>"
+                      (list :format 'muse :tools tools)))
+             (result (nl-llm-toolcall-parse
+                      parser
+                      "<|start|>assistant to=tool-149999<|message|><atem:function_calls><atem:invoke name=\"tool-149999\"></atem:invoke></atem:function_calls>"
+                      nil)))
+        (nl-llm-toolcall-test-check "Muse name lookup handles 150,000 tools"
+          (let ((found (car (plist-get result :tool-calls))))
+            (and (equal "tool-149999" (plist-get found :name))
+                 (null (plist-get found :arguments))))))
       (nl-llm-toolcall-test-check "Harmony XML trigger and call grammar"
         (and (eq 'harmony-xml (nl-llm-toolcall-parser-format harmony-xml))
              (member "<|start|>assistant to=" (nl-llm-toolcall-trigger-words harmony-xml))

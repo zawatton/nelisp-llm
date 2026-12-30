@@ -687,24 +687,22 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--scan-muse (parser text partial)
   "Scan Muse recipient turns and ATEM calls in TEXT."
-  (let* ((names (delq nil (mapcar #'nl-llm-toolcall--declared-name
-                                  (nl-llm-toolcall-parser-tools parser))))
-         (name-regexp (if names (regexp-opt names t) "\\([^< \t\r\n]+\\)"))
-         (cursor 0) calls spans)
-    (while (string-match (concat "\\(?:<|start|>assistant\\)? to=" name-regexp
-                                 "<|message|>") text cursor)
-      (let* ((start (match-beginning 0))
-             (recipient (match-string 1 text))
-             (header-end (match-end 0))
+  (let ((cursor 0) calls spans)
+    (while (< cursor (length text))
+      (let ((header
+             (nl-llm-toolcall--next-delimited-tool-header
+              parser text cursor "\\(?:<|start|>assistant\\)? to=" "<|message|>" "")))
+       (if (null header)
+           (setq cursor (length text))
+        (let* ((start (nth 0 header))
+             (header-end (nth 1 header))
+             (recipient (nth 2 header))
              (open (string-match (regexp-quote "<atem:function_calls>") text header-end))
              (block-close (and open (string-match
                                      (regexp-quote "</atem:function_calls>") text open))))
         (if (or (null open) (null block-close)
                 (not (string-match-p "\\`[ \t\r\n]*\\'"
-                                     (substring text header-end open)))
-                (not (member recipient
-                             (delq nil (mapcar #'nl-llm-toolcall--declared-name
-                                               (nl-llm-toolcall-parser-tools parser))))))
+                                     (substring text header-end open))))
             (setq cursor (if (and partial open (null block-close))
                              (length text) (max header-end (or open header-end))))
           (let* ((block-open (+ open (length "<atem:function_calls>")))
@@ -738,7 +736,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                       (push (nl-llm-toolcall--call nil name arguments) calls)
                       (push (cons start span-end) spans)))
                   (setq at (+ invoke-end (length "</atem:invoke>"))))))
-            (setq cursor span-end)))))
+            (setq cursor span-end)))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--scan-cohere-markdown (text)
@@ -1336,31 +1334,43 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                          branches))))
        (t nil)))))
 
-(defun nl-llm-toolcall--harmony-xml-next-header (parser text start)
-  "Find the next declared Harmony XML recipient header in TEXT after START."
-  (let ((prefix-regexp "\\(?:<|start|>assistant\\)?[ \t]*to=")
-        (suffix-regexp "[ \t]+<|constrain|>xml<|message|>")
+(defun nl-llm-toolcall--next-delimited-tool-header
+    (parser text start prefix-regexp delimiter suffix-regexp)
+  "Find the next declared tool header in TEXT after START.
+PREFIX-REGEXP opens a recipient, DELIMITER separates its name from the
+header suffix, and SUFFIX-REGEXP must start immediately after DELIMITER."
+  (let ((delimiter-regexp (regexp-quote delimiter))
         (names (nl-llm-toolcall-parser-tool-name-set parser))
         (search start) header)
     (while (and (not header) names
                 (string-match prefix-regexp text search))
       (let* ((header-start (match-beginning 0))
              (name-start (match-end 0))
-             (marker-search name-start))
-        (while (and (not header)
-                    (string-match (regexp-quote "<|channel|>analysis")
-                                  text marker-search))
-          (let* ((marker-start (match-beginning 0))
-                 (marker-end (match-end 0))
-                 (suffix-start (string-match suffix-regexp text marker-end))
-                 (suffix-end (and suffix-start (match-end 0))))
-            (when (and suffix-start (= suffix-start marker-end))
-              (let ((name (substring text name-start marker-start)))
-                (when (gethash name names)
-                  (setq header (list header-start suffix-end name)))))
-            (setq marker-search (1+ marker-start))))
-        (unless header (setq search (min (length text) (1+ name-start))))))
+             (marker (string-match delimiter-regexp text name-start)))
+        (if (null marker)
+            (setq search (length text))
+          (let ((candidate-start header-start)
+                (candidate-name-start name-start)
+                (probe name-start)
+                (marker-end (+ marker (length delimiter))))
+            (while (and (string-match prefix-regexp text probe)
+                        (< (match-beginning 0) marker))
+              (setq candidate-start (match-beginning 0)
+                    candidate-name-start (match-end 0)
+                    probe (match-end 0)))
+            (let ((suffix-start (string-match suffix-regexp text marker-end)))
+              (when (and suffix-start (= suffix-start marker-end))
+                (let ((name (substring text candidate-name-start marker)))
+                  (when (gethash name names)
+                    (setq header (list candidate-start (match-end 0) name))))))
+            (unless header (setq search marker-end))))))
     header))
+
+(defun nl-llm-toolcall--harmony-xml-next-header (parser text start)
+  "Find the next declared Harmony XML recipient header in TEXT after START."
+  (nl-llm-toolcall--next-delimited-tool-header
+   parser text start "\\(?:<|start|>assistant\\)?[ \t]*to="
+   "<|channel|>analysis" "[ \t]+<|constrain|>xml<|message|>"))
 
 (defun nl-llm-toolcall--scan-harmony-xml (parser text partial)
   "Scan Harmony XML assistant tool messages in TEXT using PARSER's tools."
@@ -1760,14 +1770,7 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
         (open-regex (pcase format
                       ('command7 "<|START_ACTION|>")
                       ('cohere2moe "<|START_ACTION|>")
-                      ('muse (let ((names (and parser
-                                               (delq nil (mapcar
-                                                          #'nl-llm-toolcall--declared-name
-                                                          (nl-llm-toolcall-parser-tools parser))))))
-                              (if names
-                                  (concat "\\(?:<|start|>assistant\\)? to="
-                                          (regexp-opt names) "<|message|>")
-                                "(?!)")))
+                      ('muse "\\(?:<|start|>assistant\\)? to=")
                       ('functionary-v3-2
                        (let ((names (and parser
                                          (delq nil (mapcar #'nl-llm-toolcall--declared-name
