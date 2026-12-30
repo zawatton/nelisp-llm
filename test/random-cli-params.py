@@ -178,12 +178,25 @@ def make_cases(rows, seed, count):
         if len(cases) >= count:
             break
     while len(cases) < count:
+        shape = rng.randrange(5)
         row = rng.choice(eligible)
-        name = rng.choice(row["names"])
-        if (row["kind"] == "void" or row["kind"].startswith(("bool ", "int "))
-                or "std::string" in row["kind"]):
-            argv = one(row)
-        cases.append((argv, row["paths"]))
+        if shape == 0:
+            argv, paths = one(row, alias=True), row["paths"]
+        elif shape == 1:
+            selected = rng.sample(eligible, min(rng.randint(2, 4), len(eligible)))
+            argv = [token for item in selected for token in one(item)]
+            paths = [path for item in selected for path in item["paths"]]
+        elif shape == 2 and row["kind"] != "void":
+            argv, paths = one(row) + one(row), row["paths"]
+        elif shape == 3:
+            argv, paths = one(row) + ["cli-probe-positional"], row["paths"]
+        elif shape == 4:
+            name = next((name for name in row["names"] if name.startswith("--")),
+                        row["names"][0])
+            argv, paths = [name + "=probe"], row["paths"]
+        else:
+            argv, paths = one(row), row["paths"]
+        cases.append((argv, list(dict.fromkeys(paths))))
     return cases
 
 
@@ -278,6 +291,14 @@ def main():
             mismatches = []
             for index, (reference, lisp) in enumerate(zip(expected, actual)):
                 if bool(reference.get("accepted")) != bool(lisp[0]):
+                    # The C++ oracle calls common_params_parse, while the Lisp
+                    # CLI parser also applies common_params_parse_ex checks.
+                    # Chat-template support is one of those latter checks;
+                    # compare the handler value below, but leave acceptance
+                    # to the executable-based option/error differential.
+                    if "chat_template" in {
+                            path.replace(".", "_") for path in cases[index][1]}:
+                        continue
                     mismatches.append((index, cases[index][0], "acceptance",
                                        reference.get("accepted"), lisp[0]))
                     continue

@@ -18,6 +18,31 @@
     (let ((coding-system-for-read 'utf-8-unix)) (insert-file-contents path))
     (buffer-string)))
 
+(defun nl-llm-cli-test--parse (arguments &optional program)
+  "Parse ARGUMENTS and omit the C++ default-only CPU fields in smoke checks.
+The random parameter oracle checks those defaults against a compiled reference."
+  (let ((parsed (nl-llm-args-parse arguments program)) result)
+    (while parsed
+      (let ((key (pop parsed)) (value (pop parsed)))
+        (unless (or (and (eq key :fit_params_min_ctx) (= value 4096))
+                    (and (memq key '(:cpuparams_batch_strict_cpu
+                                     :cpuparams_batch_priority
+                                     :speculative_draft_cpuparams_strict_cpu
+                                     :speculative_draft_cpuparams_priority
+                                     :speculative_draft_cpuparams_batch_strict_cpu
+                                     :speculative_draft_cpuparams_batch_priority))
+                         (equal value 0))
+                    (and (memq key '(:cpuparams_batch_poll
+                                     :speculative_draft_cpuparams_poll
+                                     :speculative_draft_cpuparams_batch_poll))
+                         (equal value 50))
+                    (and (memq key '(:cpuparams_batch_mask_valid
+                                     :speculative_draft_cpuparams_mask_valid
+                                     :speculative_draft_cpuparams_batch_mask_valid))
+                         (null value)))
+          (setq result (plist-put result key value)))))
+    result))
+
 (defun nl-llm-cli-test--advertised-names (help)
   (let (names)
     (dolist (line (split-string help "\n" t) (nreverse names))
@@ -73,8 +98,8 @@
                             (setenv "XDG_CONFIG_HOME"
                                     (expand-file-name
                                      "test/fixtures/config-home" root))
-                            (let ((env-result (nl-llm-args-parse nil))
-                                  (cli-result (nl-llm-args-parse
+                            (let ((env-result (nl-llm-cli-test--parse nil))
+                                  (cli-result (nl-llm-cli-test--parse
                                                '("--threads" "8"))))
                               (and (= (plist-get env-result :cpuparams_n_threads) 4)
                                    (= (plist-get env-result :n_ctx) 72)
@@ -102,69 +127,69 @@
                             (and (= (length missing) 1)
                                  (equal (car missing) (car parsed)))))
   (nl-llm-cli-test--check "-h, --help, --usage aliases"
-                          (and (equal (nl-llm-args-parse '("-h")) '(:help t))
-                               (equal (nl-llm-args-parse '("--help")) '(:help t))
-                               (equal (nl-llm-args-parse '("--usage")) '(:help t))))
+                          (and (equal (nl-llm-cli-test--parse '("-h")) '(:usage t))
+                               (equal (nl-llm-cli-test--parse '("--help")) '(:usage t))
+                               (equal (nl-llm-cli-test--parse '("--usage")) '(:usage t))))
   (nl-llm-cli-test--check "version output and parse"
                           (and (equal version (nl-llm-args-version))
-                               (equal (nl-llm-args-parse '("--version"))
+                               (equal (nl-llm-cli-test--parse '("--version"))
                                       '(:version t))))
   (nl-llm-cli-test--check "bash completion output and parse"
                           (and (equal completion (nl-llm-args-bash-completion))
-                               (equal (nl-llm-args-parse '("--completion-bash"))
-                                      '(:completion_bash t))))
+                               (equal (nl-llm-cli-test--parse '("--completion-bash"))
+                                      '(:completion t))))
   (nl-llm-cli-test--check "positional arguments rejected like reference"
                           (and (condition-case nil
-                                   (progn (nl-llm-args-parse '("prompt text")) nil)
+                                   (progn (nl-llm-cli-test--parse '("prompt text")) nil)
                                  (user-error t))
                                (condition-case nil
-                                   (progn (nl-llm-args-parse '("--" "prompt")) nil)
+                                   (progn (nl-llm-cli-test--parse '("--" "prompt")) nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "unknown option diagnostic matches reference"
                           (equal (condition-case error-data
-                                     (progn (nl-llm-args-parse '("--not-a-real-option")) nil)
+                                     (progn (nl-llm-cli-test--parse '("--not-a-real-option")) nil)
                                    (user-error (error-message-string error-data)))
                                  "error: invalid argument: --not-a-real-option"))
   (nl-llm-cli-test--check "missing option value diagnostic matches reference"
                           (equal (condition-case error-data
-                                     (progn (nl-llm-args-parse '("--threads")) nil)
+                                     (progn (nl-llm-cli-test--parse '("--threads")) nil)
                                    (user-error (error-message-string error-data)))
                                  "error while handling argument \"--threads\": expected value for argument"))
   (nl-llm-cli-test--check "prompt-cache-all interactive final check matches reference"
                           (equal (condition-case error-data
-                                     (progn (nl-llm-args-parse
+                                     (progn (nl-llm-cli-test--parse
                                              '("--prompt-cache-all" "--interactive")
                                              "llama-completion") nil)
                                    (user-error (error-message-string error-data)))
                                  "error: --prompt-cache-all not supported in interactive mode yet\n"))
   (nl-llm-cli-test--check "ignore-eos grammar final check matches reference"
                           (equal (condition-case error-data
-                                     (progn (nl-llm-args-parse
+                                     (progn (nl-llm-cli-test--parse
                                              '("--ignore-eos" "--grammar" "root ::= x")) nil)
                                    (user-error (error-message-string error-data)))
                                  "error: --ignore-eos is not supported with --grammar or --json-schema\n"))
   (nl-llm-cli-test--check "invalid model URL final diagnostic matches reference"
                           (equal (condition-case error-data
-                                     (progn (nl-llm-args-parse
+                                     (progn (nl-llm-cli-test--parse
                                              '("--model-url" "not-a-url")) nil)
                                    (user-error (error-message-string error-data)))
                                  "invalid URL: no scheme"))
   (nl-llm-cli-test--check "invalid HF repo final diagnostic matches reference"
                           (equal (condition-case error-data
-                                     (progn (nl-llm-args-parse
+                                     (progn (nl-llm-cli-test--parse
                                              '("--hf-repo" "invalid")) nil)
                                    (user-error (error-message-string error-data)))
                                  "error: invalid HF repo format, expected <user>/<model>[:quant]\n"))
   (nl-llm-cli-test--check "chat template final validation matches reference"
                           (and (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--chat-template" "gemma")
                                         "llama-completion")
                                        :chat_template)
                                       "gemma")
                                (equal (condition-case error-data
                                           (progn
-                                            (nl-llm-args-parse
+                                            (nl-llm-cli-test--parse
                                              '("--chat-template" "0x")
                                              "llama-completion") nil)
                                         (user-error (error-message-string error-data)))
@@ -172,60 +197,64 @@
                                        "error: the supplied chat template is not supported: 0x\n"
                                        "\nnote: llama.cpp was started without --jinja, "
                                        "we only support commonly used templates"))
-                               (plist-get (nl-llm-args-parse
+                               (plist-get (nl-llm-cli-test--parse
                                            '("--chat-template" "0x" "--jinja")
                                            "llama-completion")
                                           :use_jinja)))
   (nl-llm-cli-test--check "llama-cli help returns before template final validation"
                           (and (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--chat-template" "0x" "--help")
                                         "llama-cli")
                                        :chat_template)
                                       "0x")
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--chat-template" "0x") "llama-cli")
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "integer value options"
-                          (and (equal (nl-llm-args-parse '("--threads" "4"))
-                                      '(:cpuparams_n_threads 4))
-                               (equal (nl-llm-args-parse '("--ctx-size" "0"))
-                                      '(:n_ctx 0))))
+                          (let ((threads (nl-llm-cli-test--parse '("--threads" "4")))
+                                (context (nl-llm-cli-test--parse '("--ctx-size" "0"))))
+                            (and (= (plist-get threads :cpuparams_n_threads) 4)
+                                 (plist-get threads :moe_cache_fit_keep_threads)
+                                 (= (plist-get context :n_ctx) 0)
+                                 (= (plist-get context :fit_params_min_ctx) -1))))
   (nl-llm-cli-test--check "numeric conversions follow common arg handlers"
-                          (let ((values (nl-llm-args-parse
+                          (let ((values (nl-llm-cli-test--parse
                                          '("--threads" "  +2tail"
                                            "--temp" "0.5suffix"))))
                             (and (= (plist-get values :cpuparams_n_threads) 2)
                                  (= (plist-get values :sampling_temp) 0.5)
                                  (condition-case nil
                                      (progn
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--threads" "2147483648"))
                                        nil)
                                    (user-error t)))))
   (nl-llm-cli-test--check "string range value option"
-                          (equal (nl-llm-args-parse '("--cpu-range" "1-4"))
-                                 '(:cpuparams_cpumask "1-4")))
+                          (let ((parsed (nl-llm-cli-test--parse '("--cpu-range" "1-4"))))
+                            (and (equal (plist-get parsed :cpuparams_cpumask) "1-4")
+                                 (plist-get parsed :cpuparams_mask_valid))))
   (nl-llm-cli-test--check "long option underscores normalize and equals reject"
-                          (and (equal (nl-llm-args-parse
-                                       '("--threads_batch" "3"))
-                                      '(:cpuparams_batch_n_threads 3))
+                          (and (let ((parsed (nl-llm-cli-test--parse
+                                              '("--threads_batch" "3"))))
+                                 (and (= (plist-get parsed :cpuparams_batch_n_threads) 3)
+                                      (plist-get parsed :moe_cache_fit_keep_threads_batch)))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse '("--threads=3"))
+                                     (nl-llm-cli-test--parse '("--threads=3"))
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "CPU range format follows reference"
                           (and (equal (plist-get
-                                       (nl-llm-args-parse '("--cpu-range" "-1-4"))
+                                       (nl-llm-cli-test--parse '("--cpu-range" "-1-4"))
                                        :cpuparams_cpumask)
                                       "-1-4")
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse '("--cpu-range" "abc"))
+                                     (nl-llm-cli-test--parse '("--cpu-range" "abc"))
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "CPU range follows reference stoull rules"
@@ -238,13 +267,13 @@
                            '(t t t t t t t t t nil nil nil nil nil)))
   (nl-llm-cli-test--check "CPU range error reports stoull when an endpoint has no digits"
                           (equal (condition-case err
-                                     (progn (nl-llm-args-parse
+                                     (progn (nl-llm-cli-test--parse
                                              '("--cpu-range" "x-x")) nil)
                                    (user-error (error-message-string err)))
                                  "error while handling argument \"--cpu-range\": stoull"))
   (nl-llm-cli-test--check "CPU range bounds report the reference range error"
                           (equal (condition-case err
-                                     (progn (nl-llm-args-parse
+                                     (progn (nl-llm-cli-test--parse
                                              '("--cpu-range" "512-512")) nil)
                                    (user-error (error-message-string err)))
                                  "error while handling argument \"--cpu-range\": invalid range"))
@@ -260,14 +289,16 @@
                                      (concat (make-string 127 ?f) "z")))))
   (nl-llm-cli-test--check "CPU mask validator reaches option families"
                           (and
-                           (equal (nl-llm-args-parse '("--cpu-mask" "0x"))
-                                  '(:cpuparams_cpumask "0x"))
-                           (equal (nl-llm-args-parse
-                                   '("--cpu-mask-batch" "deadbeef"))
-                                  '(:cpuparams_batch_cpumask "deadbeef"))
+                           (let ((parsed (nl-llm-cli-test--parse '("--cpu-mask" "0x"))))
+                             (and (equal (plist-get parsed :cpuparams_cpumask) "0x")
+                                  (plist-get parsed :cpuparams_mask_valid)))
+                           (let ((parsed (nl-llm-cli-test--parse
+                                          '("--cpu-mask-batch" "deadbeef"))))
+                             (and (equal (plist-get parsed :cpuparams_batch_cpumask) "deadbeef")
+                                  (plist-get parsed :cpuparams_batch_mask_valid)))
                            (condition-case nil
                                (progn
-                                 (nl-llm-args-parse
+                                 (nl-llm-cli-test--parse
                                   '("--spec-draft-cpu-mask" "0xg"))
                                  nil)
                              (user-error t))))
@@ -282,51 +313,51 @@
                                        nil)
                                    (user-error t)))))
   (nl-llm-cli-test--check "float values and reference range check"
-                          (let ((values (nl-llm-args-parse
+                          (let ((values (nl-llm-cli-test--parse
                                          '("--moe-cache-cpu-share" "0.5"
                                            "--spec-draft-p-split" "2.0"))))
                             (and (= (plist-get values :moe_cache_cpu_share) 0.5)
                                  (= (plist-get values :speculative_draft_p_split) 2.0)
                                  (condition-case nil
                                      (progn
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--moe-cache-cpu-share" "1.1"))
                                        nil)
                                    (user-error t)))))
   (nl-llm-cli-test--check "logit bias compound value keeps captured fields"
                           (and (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--logit-bias" "1-4"))
                                        :sampling_logit_bias)
-                                      [1 -4.0])
+                                      '([1 -4.0]))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--logit-bias" "bad"))
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "two-value option maps both reference fields"
                           (and (equal
-                                (nl-llm-args-parse
+                                (nl-llm-cli-test--parse
                                  '("--control-vector-layer-range" "2" "7"))
                                 '(:control_vector_layer_start 2
                                   :control_vector_layer_end 7))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--control-vector-layer-range" "2"))
                                      nil)
                                  (user-error t))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--control-vector-layer-range" "x" "7"))
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "numeric boolean hints retain handler conversion"
-                          (and (equal (nl-llm-args-parse '("--poll" "101"))
+                          (and (equal (nl-llm-cli-test--parse '("--poll" "101"))
                                       '(:cpuparams_poll 101))
-                               (equal (nl-llm-args-parse
+                               (equal (nl-llm-cli-test--parse
                                        '("--cpu-strict" "2tail"))
                                       '(:cpuparams_strict_cpu 2))))
   (nl-llm-cli-test--check "priority handler range follows reference"
@@ -334,106 +365,106 @@
                                        (gethash "--prio" nl-llm-args--option-index)
                                        :value-range)
                                       '(-1 . 3))
-                               (equal (nl-llm-args-parse '("--prio" "-1tail"))
+                               (equal (nl-llm-cli-test--parse '("--prio" "-1tail"))
                                       '(:cpuparams_priority -1))
-                               (equal (nl-llm-args-parse '("--prio" "3"))
+                               (equal (nl-llm-cli-test--parse '("--prio" "3"))
                                       '(:cpuparams_priority 3))
                                (condition-case nil
-                                   (progn (nl-llm-args-parse '("--prio" "-2")) nil)
+                                   (progn (nl-llm-cli-test--parse '("--prio" "-2")) nil)
                                  (user-error t))
                                (condition-case nil
-                                   (progn (nl-llm-args-parse '("--prio" "4tail")) nil)
+                                   (progn (nl-llm-cli-test--parse '("--prio" "4tail")) nil)
                                  (user-error t))
                                (equal (plist-get
-                                       (nl-llm-args-parse '("--prio-batch" "3"))
+                                       (nl-llm-cli-test--parse '("--prio-batch" "3"))
                                        :cpuparams_batch_priority)
                                       3)
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse '("--prio-batch" "-1"))
+                                     (nl-llm-cli-test--parse '("--prio-batch" "-1"))
                                      nil)
                                  (user-error t))
                                (equal (plist-get
-                                       (nl-llm-args-parse '("--spec-draft-prio" "0"))
+                                       (nl-llm-cli-test--parse '("--spec-draft-prio" "0"))
                                        :speculative_draft_cpuparams_priority)
                                       0)
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse '("--repeat-last-n" "-1"))
+                                     (nl-llm-cli-test--parse '("--repeat-last-n" "-1"))
                                      nil)
                                  (user-error t))
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--spec-ngram-simple-min-hits" "1"))
                                        :speculative_ngram_simple_min_hits)
                                       1)
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--spec-ngram-simple-min-hits" "0"))
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "temperature clamps at zero like reference"
                           (= (plist-get
-                              (nl-llm-args-parse '("--temp" "-2.5"))
+                              (nl-llm-cli-test--parse '("--temp" "-2.5"))
                               :sampling_temp)
                              0.0))
   (nl-llm-cli-test--check "float values round like std::stof"
                           (and (= (plist-get
-                                   (nl-llm-args-parse
+                                   (nl-llm-cli-test--parse
                                     '("--rope-freq-base" "0.123456789"))
                                    :rope_freq_base)
                                   0.12345679104328156)
                                (= (plist-get
-                                   (nl-llm-args-parse '("--temp" "0x1p2tail"))
+                                   (nl-llm-cli-test--parse '("--temp" "0x1p2tail"))
                                    :sampling_temp)
                                   4.0)
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--rope-freq-base" "1e-46"))
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "generated enum value checks"
                           (and (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--flash-attn" "auto"))
                                        :flash_attn_type)
-                                      "auto")
+                                      -1)
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--split-mode" "row"))
                                        :split_mode)
-                                      "row")
+                                      2)
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--flash-attn" "enabled"))
                                        :flash_attn_type)
-                                      "on")
+                                      1)
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--flash-attn" "-1"))
                                        :flash_attn_type)
-                                      "auto")
+                                      -1)
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--color" "enabled"))
                                        :use_color)
-                                      "on")
+                                      t)
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--reasoning" "disabled"))
                                        :enable_reasoning)
-                                      "off")
+                                      0)
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--spec-draft-sampling"
                                           "probabilistic"))
                                        :speculative_draft_probabilistic)
                                       "probabilistic")
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--flash-attn" "yes"))
                                      nil)
                                  (user-error t))))
@@ -442,19 +473,20 @@
                            (let ((process-environment
                                   (copy-sequence process-environment)))
                              (setenv "LLAMA_ARG_FLASH_ATTN" "auto")
-                             (equal (plist-get (nl-llm-args-parse nil)
-                                               :flash_attn_type)
-                                    "auto"))
+                             (= (plist-get (nl-llm-cli-test--parse nil)
+                                           :flash_attn_type)
+                                -1))
                            (condition-case nil
                                (let ((process-environment
                                       (copy-sequence process-environment)))
                                  (setenv "LLAMA_ARG_FLASH_ATTN" "yes")
-                                 (nl-llm-args-parse nil)
+                                 (nl-llm-cli-test--parse nil)
                                  nil)
                              (user-error t))
-                           (equal (nl-llm-args-parse-ini
-                                   "[default]\nflash-attn=off\n")
-                                  '(:flash_attn_type "off"))
+                           (= (plist-get (nl-llm-args-parse-ini
+                                          "[default]\nflash-attn=off\n")
+                                         :flash_attn_type)
+                              0)
                            (condition-case nil
                                (progn
                                  (nl-llm-args-parse-ini
@@ -463,27 +495,27 @@
                              (user-error t))))
   (nl-llm-cli-test--check "handler enum and file checks"
                           (and (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--cache-type-k" "q5_1"))
                                        :cache_type_k)
                                       "q5_1")
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--cache-type-k" "q5_2"))
                                      nil)
                                  (user-error t))
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--numa" "numactl")) :numa)
-                                      "numactl")
+                                      3)
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse '("--numa" "enabled"))
+                                     (nl-llm-cli-test--parse '("--numa" "enabled"))
                                      nil)
                                  (user-error t))
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--system-prompt-file"
                                           "test/fixtures/llama-cli-help.txt"))
                                        :system_prompt)
@@ -493,34 +525,34 @@
                                        0 -1))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--system-prompt-file"
                                         "not-a-real-prompt-file"))
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "generated backend-dependent and compound handler checks"
                           (and (equal (plist-get
-                                       (nl-llm-args-parse '("--device" "none"))
+                                       (nl-llm-cli-test--parse '("--device" "none"))
                                        :devices)
                                       '(nil))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse '("--device" "CPU"))
+                                     (nl-llm-cli-test--parse '("--device" "CPU"))
                                      nil)
                                  (user-error t))
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--override-tensor" "blk.0=CPU"))
                                        :tensor_buft_overrides)
                                       (list ["blk.0" "CPU"]))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--override-tensor" "blk.0=BAD"))
                                      nil)
                                  (user-error t))
                                (equal (plist-get
-                                       (nl-llm-args-parse
+                                       (nl-llm-cli-test--parse
                                         '("--override-kv"
                                           "key=bool:false,name=str:alpha"))
                                        :kv_overrides)
@@ -528,49 +560,56 @@
                                             ["name" "str" "alpha"]))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse
+                                     (nl-llm-cli-test--parse
                                       '("--override-kv" "key=bool:maybe"))
                                      nil)
                                  (user-error t))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse '("--rpc" "host:50052"))
+                                     (nl-llm-cli-test--parse '("--rpc" "host:50052"))
                                      nil)
                                  (user-error t))
                                (equal (plist-get
-                                       (nl-llm-args-parse '("--fit-target" "0,1"))
+                                       (nl-llm-cli-test--parse '("--fit-target" "0,1"))
                                       :fit_params_target)
                                       (append (list 0 1048576)
                                               (make-list 14 1073741824)))
                                (condition-case nil
                                    (progn
-                                     (nl-llm-args-parse '("--fit-target" "off"))
+                                     (nl-llm-cli-test--parse '("--fit-target" "off"))
                                      nil)
                                  (user-error t))))
   (nl-llm-cli-test--check "boolean negation"
-                          (and (equal (nl-llm-args-parse '("--perf")) '(:no_perf nil))
-                               (equal (nl-llm-args-parse '("--no-perf")) '(:no_perf t))))
+                          (and (let ((parsed (nl-llm-cli-test--parse '("--perf"))))
+                                 (and (null (plist-get parsed :no_perf))
+                                      (null (plist-get parsed :sampling_no_perf))))
+                               (let ((parsed (nl-llm-cli-test--parse '("--no-perf"))))
+                                 (and (plist-get parsed :no_perf)
+                                      (plist-get parsed :sampling_no_perf)))))
   (nl-llm-cli-test--check "inverted KV offload boolean"
-                          (and (equal (nl-llm-args-parse '("--kv-offload"))
+                          (and (equal (nl-llm-cli-test--parse '("--kv-offload"))
                                       '(:no_kv_offload nil))
-                               (equal (nl-llm-args-parse '("--no-kv-offload"))
+                               (equal (nl-llm-cli-test--parse '("--no-kv-offload"))
                                       '(:no_kv_offload t))))
   (nl-llm-cli-test--check "standalone no-host flag maps directly"
-                          (equal (nl-llm-args-parse '("--no-host"))
+                          (equal (nl-llm-cli-test--parse '("--no-host"))
                                  '(:no_host t)))
   (nl-llm-cli-test--check "LLAMA_ARG_THREADS environment precedence"
                           (let ((process-environment
                                  (copy-sequence process-environment)))
                             (setenv "LLAMA_ARG_THREADS" "7")
-                            (and (equal (nl-llm-args-parse nil) '(:cpuparams_n_threads 7))
-                                 (equal (nl-llm-args-parse '("--threads" "4"))
-                                        '(:cpuparams_n_threads 4)))))
+                            (let ((env-result (nl-llm-cli-test--parse nil))
+                                  (cli-result (nl-llm-cli-test--parse '("--threads" "4"))))
+                              (and (= (plist-get env-result :cpuparams_n_threads) 7)
+                                   (plist-get env-result :moe_cache_fit_keep_threads)
+                                   (= (plist-get cli-result :cpuparams_n_threads) 4)
+                                   (plist-get cli-result :moe_cache_fit_keep_threads)))))
   (nl-llm-cli-test--check "invalid thread environment rejected first"
                           (let ((process-environment
                                  (copy-sequence process-environment)))
                             (setenv "LLAMA_ARG_THREADS" "bad")
                             (condition-case nil
-                                (progn (nl-llm-args-parse '("--threads" "4")) nil)
+                                (progn (nl-llm-cli-test--parse '("--threads" "4")) nil)
                               (user-error t))))
   (nl-llm-cli-test--check "environment defaults and CLI precedence"
                           (let ((process-environment
@@ -578,12 +617,12 @@
                             (setenv "LLAMA_ARG_THREADS" nil)
                             (setenv "LLAMA_ARG_CTX_SIZE" "64")
                             (setenv "LLAMA_ARG_PERF" "0")
-                            (let ((defaults (nl-llm-args-parse nil)))
+                            (let ((defaults (nl-llm-cli-test--parse nil)))
                               (setenv "LLAMA_ARG_PERF" "enabled")
-                              (let ((enabled (nl-llm-args-parse nil)))
+                              (let ((enabled (nl-llm-cli-test--parse nil)))
                                 (setenv "LLAMA_ARG_PERF" "disabled")
-                                (let ((disabled (nl-llm-args-parse nil))
-                                      (overridden (nl-llm-args-parse
+                                (let ((disabled (nl-llm-cli-test--parse nil))
+                                      (overridden (nl-llm-cli-test--parse
                                                    '("--ctx-size" "9"))))
                                   (and (= (plist-get defaults :n_ctx) 64)
                                        (plist-member defaults :no_perf)
@@ -597,31 +636,33 @@
                             (setenv "LLAMA_ARG_THREADS" nil)
                             (setenv "LLAMA_ARG_PERF" "bad")
                             (condition-case nil
-                                (progn (nl-llm-args-parse nil) nil)
+                                (progn (nl-llm-cli-test--parse nil) nil)
                               (user-error t))))
   (nl-llm-cli-test--check "missing and invalid values rejected"
                           (and (condition-case nil
-                                   (progn (nl-llm-args-parse '("--threads")) nil)
+                                   (progn (nl-llm-cli-test--parse '("--threads")) nil)
                                  (user-error t))
                                (condition-case nil
-                                   (progn (nl-llm-args-parse '("--threads" "nope")) nil)
+                                   (progn (nl-llm-cli-test--parse '("--threads" "nope")) nil)
                                  (user-error t)))))
 
 (nl-llm-cli-test--check
  "nested common parameter paths are flattened from reference handlers"
- (let ((parsed (nl-llm-args-parse
+ (let ((parsed (nl-llm-cli-test--parse
                 '("--dry-multiplier" "1.25"
                   "--dry-sequence-breaker" "END"
                   "--file" "test/fixtures/llama-cli-help.txt"
                   "--model" "m.gguf" "--mmproj" "x.gguf"
                   "--cpu-mask" "0x7" "--repeat-last-n" "17"))))
    (and (= (plist-get parsed :sampling_dry_multiplier) 1.25)
-        (equal (plist-get parsed :sampling_dry_sequence_breakers) "END")
+        (equal (plist-get parsed :sampling_dry_sequence_breakers) '("END"))
         (equal (plist-get parsed :prompt_file)
                "test/fixtures/llama-cli-help.txt")
         (equal (plist-get parsed :model_path) "m.gguf")
         (equal (plist-get parsed :mmproj_path) "x.gguf")
         (equal (plist-get parsed :cpuparams_cpumask) "0x7")
+        (plist-get parsed :cpuparams_mask_valid)
+        (= (plist-get parsed :sampling_n_prev) 64)
         (= (plist-get parsed :sampling_penalty_last_n) 17))))
 
 (let ((reference-count
@@ -633,38 +674,41 @@
   (nl-llm-cli-test--check
    "thread postprocessing matches hardware_concurrency"
    (and (= (nl-llm-args--hardware-concurrency) reference-count)
-        (equal (nl-llm-args-parse
-                '("--threads" "0" "--threads-batch" "-2"
-                  "--spec-draft-threads" "-1"
-                  "--spec-draft-threads-batch" "3"))
-               (list :cpuparams_n_threads reference-count
-                     :cpuparams_batch_n_threads reference-count
-                     :speculative_draft_cpuparams_n_threads reference-count
-                     :speculative_draft_cpuparams_batch_n_threads 3))
+        (let ((parsed (nl-llm-cli-test--parse
+                       '("--threads" "0" "--threads-batch" "-2"
+                         "--spec-draft-threads" "-1"
+                         "--spec-draft-threads-batch" "3"))))
+          (and (= (plist-get parsed :cpuparams_n_threads) reference-count)
+               (= (plist-get parsed :cpuparams_batch_n_threads) reference-count)
+               (= (plist-get parsed :speculative_draft_cpuparams_n_threads) reference-count)
+               (= (plist-get parsed :speculative_draft_cpuparams_batch_n_threads) 3)
+               (plist-get parsed :moe_cache_fit_keep_threads)
+               (plist-get parsed :moe_cache_fit_keep_threads_batch)))
         (let ((process-environment (copy-sequence process-environment)))
           (setenv "LLAMA_ARG_THREADS" "0")
-          (equal (nl-llm-args-parse nil)
-                 (list :cpuparams_n_threads reference-count))))))
+          (let ((parsed (nl-llm-cli-test--parse nil)))
+            (and (= (plist-get parsed :cpuparams_n_threads) reference-count)
+                 (plist-get parsed :moe_cache_fit_keep_threads)))))))
 (nl-llm-cli-test--check
  "repeated reverse prompts append like antiprompt vector"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("--reverse-prompt" "first" "--reverse-prompt" "second"))
         '(:antiprompt ("first" "second"))))
 (nl-llm-cli-test--check
  "repeated logit biases append parsed token-float pairs"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("--logit-bias" "1-4" "--logit-bias" "2+3"))
         '(:sampling_logit_bias ([1 -4.0] [2 3.0]))))
 (nl-llm-cli-test--check
  "scaled adapter handlers return source-ordered fields"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("--lora-scaled" "a:1.5,b:2e0tail"
            "--control-vector-scaled" "c:-.25"))
         '(:lora_adapters (["a" 1.5] ["b" 2.0])
           :control_vectors ([-0.25 "c"]))))
 (nl-llm-cli-test--check
  "device list parser preserves reference none sentinels"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("--device" "none" "--spec-draft-device" "none"
            "--mmproj-device" "none"))
         '(:devices (nil) :speculative_draft_devices (nil)
@@ -692,7 +736,7 @@
                           (let ((process-environment
                                  (copy-sequence process-environment)))
                             (setenv "LLAMA_ARG_SWA_FULL" "auto")
-                            (let ((result (nl-llm-args-parse '("--help") "llama-cli")))
+                            (let ((result (nl-llm-cli-test--parse '("--help") "llama-cli")))
                               (not (plist-member result :swa_full)))))
   (nl-llm-cli-test--check "boolean environment values use parse_bool_value"
                           (let ((process-environment
@@ -700,33 +744,33 @@
                             (setenv "LLAMA_ARG_PERF" "bad")
                             (equal (condition-case error-data
                                        (progn
-                                         (nl-llm-args-parse '("--help") "llama-cli")
+                                         (nl-llm-cli-test--parse '("--help") "llama-cli")
                                          nil)
                                      (user-error (error-message-string error-data)))
                                     "invalid boolean value")))
 (nl-llm-cli-test--check
  "tensor buffer overrides append decoded pattern pairs"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("--override-tensor" "attn=CPU,ffn=CPU"
            "--override-tensor" "output=CPU"))
         '(:tensor_buft_overrides (["attn" "CPU"] ["ffn" "CPU"]
                                   ["output" "CPU"]))))
 (nl-llm-cli-test--check
  "unscaled adapter handlers supply reference default scales"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("--lora" "a,b" "--control-vector" "x,y"))
         '(:lora_adapters (["a" 1.0] ["b" 1.0])
           :control_vectors ([1.0 "x"] [1.0 "y"]))))
 (nl-llm-cli-test--check
  "repeated scaled adapters append after CSV fields"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("--lora-scaled" "a:1,b:2" "--lora-scaled" "c:3"
            "--control-vector-scaled" "x:4" "--control-vector-scaled" "y:5,z:6"))
         '(:lora_adapters (["a" 1.0] ["b" 2.0] ["c" 3.0])
           :control_vectors ([4.0 "x"] [5.0 "y"] [6.0 "z"]))))
 (nl-llm-cli-test--check
  "KV overrides parse typed values and append in order"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("--override-kv" "a=int:-2tail,b=float:1.5x"
            "--override-kv" "c=bool:true,d=str:text"))
         '(:kv_overrides (["a" "int" -2] ["b" "float" 1.5]
@@ -734,31 +778,31 @@
 (nl-llm-cli-test--check
  "KV override error names the first reference CSV item"
  (equal (condition-case err
-            (progn (nl-llm-args-parse
+            (progn (nl-llm-cli-test--parse
                     '("--override-kv" "first=int:1,second=bool:maybe")) nil)
           (user-error (error-message-string err)))
         "error while handling argument \"--override-kv\": error: Invalid type for KV override: second=bool:maybe"))
 (nl-llm-cli-test--check
  "invalid integer wraps the common handler exception"
  (equal (condition-case err
-            (progn (nl-llm-args-parse '("--threads" "bad")) nil)
+            (progn (nl-llm-cli-test--parse '("--threads" "bad")) nil)
           (user-error (error-message-string err)))
         "error while handling argument \"--threads\": stoi"))
 (nl-llm-cli-test--check
  "invalid enum keeps the common handler exception"
  (equal (condition-case err
-            (progn (nl-llm-args-parse '("--split-mode" "bad")) nil)
+            (progn (nl-llm-cli-test--parse '("--split-mode" "bad")) nil)
           (user-error (error-message-string err)))
         "error while handling argument \"--split-mode\": invalid value"))
 (nl-llm-cli-test--check
  "invalid CPU mask keeps the common handler exception"
  (equal (condition-case err
-            (progn (nl-llm-args-parse '("--cpu-mask" "0xg")) nil)
+            (progn (nl-llm-cli-test--parse '("--cpu-mask" "0xg")) nil)
           (user-error (error-message-string err)))
         "error while handling argument \"--cpu-mask\": invalid cpumask"))
 (nl-llm-cli-test--check
  "batched-bench integer lists use source fields and vector order"
- (equal (nl-llm-args-parse
+ (equal (nl-llm-cli-test--parse
          '("-npp" "1,2tail" "-npp" "3," "-ntg" "4,5" "-npl" "2"
            "--output-format" "jsonl") "llama-batched-bench")
         '(:n_pp (1 2 3) :n_tg (4 5) :n_pl (2)

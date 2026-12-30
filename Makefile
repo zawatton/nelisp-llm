@@ -35,6 +35,7 @@ test-cli:
 	python3 test/cli-source-options.py
 	python3 test/random-cli-option-mapping.py
 	python3 test/random-cli-env.py --runner $(EMACS) --program llama-cli
+	python3 test/random-cli-params.py --runner $(EMACS) --cases 1000
 	python3 test/generate-cli-bench-json-arrays.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-args.el
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-cli.el
@@ -65,6 +66,7 @@ test-cli-nelisp:
 	python3 test/cli-source-options.py
 	python3 test/random-cli-option-mapping.py
 	python3 test/random-cli-env.py --runner $(NELISP) --program llama-cli
+	python3 test/random-cli-params.py --runner $(NELISP) --cases 1000
 	$(NELISP) --load test/cli-args-test.el
 	$(NELISP) --load test/cli-front-test.el
 	python3 test/random-cli-token-bias.py --runner $(NELISP) --seed 104729

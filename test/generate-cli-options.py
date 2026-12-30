@@ -27,8 +27,6 @@ PARAMETER_OVERRIDES = {
     "--override-kv": "kv_overrides",
     "--kv-offload": "no_kv_offload",
     "--no-host": "no_host",
-    "--help": "help",
-    "--completion-bash": "completion_bash",
     "--file": "prompt_file",
     "--binary-file": "prompt_file",
     "--cpu-mask": "cpuparams_cpumask",
@@ -2238,18 +2236,20 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
                                                '("0" "false" "off" "disabled")))
                             (parsed
                              (if (plist-get row :takes-value)
-                                 (let ((value (nl-llm-args--validate-value
-                                               row value key)))
-                                   (if (nl-llm-args--numeric-row-p row)
-                                       (nl-llm-args--number-value row value key)
-                                     value))
+                                 (nl-llm-args--parse-option-value row value key)
                                (progn
                                  (unless (or truth falsehood)
                                    (user-error "Invalid preset boolean for %s: %s"
                                                key value))
                                  (if (if negative (not positive) positive)
                                      truth (not truth))))))
-                       (setq result (plist-put result parameter parsed)))))))
+                       (setq result (plist-put result parameter parsed))
+                       (setq result
+                             (nl-llm-args--apply-side-effects
+                              result
+                              (append (plist-get row :side-effect-assignments)
+                                      (plist-get row :callback-effects))
+                              parsed)))))))
              values))))
       result)))
 '''.splitlines()
@@ -2277,7 +2277,35 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
             (setq key (pop preset) value (pop preset)
                   result (plist-put result key value))))))))
 '''.splitlines()
-    environment_defaults_source = r'''(defun nl-llm-args--environment-defaults (result)
+    environment_defaults_source = r'''(defun nl-llm-args--apply-side-effects (result side-effects handler-value)
+  "Apply source-derived handler SIDE-EFFECTS to RESULT using HANDLER-VALUE."
+  (dolist (assignment side-effects)
+    (let* ((target (car assignment)) (effect (cdr assignment))
+           (value (cond ((not (stringp effect)) effect)
+                        ((equal effect "value") handler-value)
+                        ((equal effect "not-value") (not handler-value))
+                        ((equal effect "mib-to-bytes") (* handler-value 1048576))
+                        ((equal effect "clear") (if (string-match-p "json_schema\\'" (symbol-name target)) "" []))
+                        ((string-prefix-p "constant:" effect) (string-to-number (substring effect 9)))
+                        ((string-prefix-p "constant-string:" effect) (substring effect 16))
+                        ((equal effect "zero-only:-1") (if (= handler-value 0) -1 :skip))
+                        ((string-prefix-p "max:" effect)
+                         (let ((fields (split-string effect ":")))
+                           (max (or (plist-get result (intern (concat ":" (nth 1 fields))))
+                                    (if (equal (nth 1 fields) "sampling_n_prev") 64 0))
+                                (or (plist-get result (intern (concat ":" (nth 2 fields)))) 0))))
+                        ((string-prefix-p "multiply:" effect)
+                         (let ((fields (split-string effect ":")))
+                           (* (string-to-number (nth 1 fields))
+                              (or (plist-get result (intern (concat ":" (nth 2 fields)))) 0))))
+                        ((string-prefix-p "push-constant:" effect)
+                         (let ((previous (or (plist-get result target) '(0))))
+                           (append previous (list (string-to-number (substring effect 14))))))
+                        (t effect))))
+      (unless (eq value :skip) (setq result (plist-put result target value)))))
+  result)
+
+(defun nl-llm-args--environment-defaults (result)
   "Apply environment values for generated option rows to RESULT."
   (dolist (row (sort (copy-sequence nl-llm-args-option-table)
                      (lambda (left right)
@@ -2287,10 +2315,17 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
     (let* ((environment (plist-get row :environment))
            (value (and environment (getenv environment))))
       (when value
-        (let ((parsed (nl-llm-args--environment-value row value)))
+        (let ((parsed (if (plist-get row :takes-value)
+                          (nl-llm-args--parse-option-value
+                           row value environment)
+                        (nl-llm-args--environment-value row value))))
           (unless (eq parsed :nl-llm-args-ignore-environment)
             (setq result
-                  (plist-put result (plist-get row :parameter) parsed)))))))
+                  (plist-put result (plist-get row :parameter) parsed))
+            (setq result
+                  (nl-llm-args--apply-side-effects
+                   result (append (plist-get row :side-effect-assignments)
+                                  (plist-get row :callback-effects)) parsed)))))))
   result)
 '''.splitlines()
     generated = "\n".join([
@@ -2475,7 +2510,13 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '             (string-empty-p (or (plist-get result :model_path) ""))',
         '             (not (plist-get result :model_hf_repo)))',
         '    (user-error "error: --model or -hf is required"))',
-        '  (ignore program)',
+        '  (let ((template (plist-get result :chat_template)))',
+        '    (when (and (stringp template) (not (string-empty-p template))',
+        '               (not (plist-get result :use_jinja))',
+        '               (not (member template nl-llm-args--builtin-chat-templates))',
+        '               (not (and (equal program "llama-cli")',
+        '                         (plist-get result :usage))))',
+        '      (user-error "error: the supplied chat template is not supported: %s\\n\\nnote: llama.cpp was started without --jinja, we only support commonly used templates" template)))',
         '  (when (and (plist-get result :prompt_cache_all)',
         '             (or (plist-get result :interactive)',
         '                 (plist-get result :interactive_first)))',
@@ -2525,8 +2566,8 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                  ((member validated '(\"auto\" \"default\" \"-1\")) -1)",
         "                  (t (user-error \"error: unknown value for --reasoning: '%s'\" validated))))",
         "           ((equal transform \"truthy-bool\")",
-        "            (cond ((member validated '(\"on\" \"yes\" \"true\" \"1\")) t)",
-        "                  ((member validated '(\"off\" \"no\" \"false\" \"0\")) nil)",
+        "            (cond ((member validated '(\"on\" \"yes\" \"true\" \"1\" \"enabled\")) t)",
+        "                  ((member validated '(\"off\" \"no\" \"false\" \"0\" \"disabled\")) nil)",
         "                  (t (user-error \"error: unknown boolean value: '%s'\" validated))))",
         "           ((equal transform \"truthy-auto-bool\")",
         "            (cond ((member validated '(\"on\" \"yes\" \"true\" \"1\")) t)",
@@ -2678,30 +2719,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                                   (plist-get row :positive-value))))",
         "                      (setq handler-value value)",
         "                      (setq result (plist-put result parameter value)))))))))",
-        "      (dolist (assignment side-effects)",
-        "        (let* ((target (car assignment)) (effect (cdr assignment))",
-        "               (value (cond ((not (stringp effect)) effect)",
-        "                            ((equal effect \"value\") handler-value)",
-        "                            ((equal effect \"not-value\") (not handler-value))",
-        "                            ((equal effect \"mib-to-bytes\") (* handler-value 1048576))",
-        "                            ((equal effect \"clear\") (if (string-match-p \"json_schema\\\\'\" (symbol-name target)) \"\" []))",
-        "                            ((string-prefix-p \"constant:\" effect) (string-to-number (substring effect 9)))",
-        "                            ((string-prefix-p \"constant-string:\" effect) (substring effect 16))",
-        "                            ((equal effect \"zero-only:-1\") (if (= handler-value 0) -1 :skip))",
-        "                            ((string-prefix-p \"max:\" effect)",
-        "                             (let ((fields (split-string effect \":\")))",
-        "                               (max (or (plist-get result (intern (concat \":\" (nth 1 fields))))",
-        "                                        (if (equal (nth 1 fields) \"sampling_n_prev\") 64 0))",
-        "                                    (or (plist-get result (intern (concat \":\" (nth 2 fields)))) 0))))",
-        "                            ((string-prefix-p \"multiply:\" effect)",
-        "                             (let ((fields (split-string effect \":\")))",
-        "                               (* (string-to-number (nth 1 fields))",
-        "                                  (or (plist-get result (intern (concat \":\" (nth 2 fields)))) 0))))",
-        "                            ((string-prefix-p \"push-constant:\" effect)",
-        "                             (let ((previous (or (plist-get result target) '(0))))",
-        "                               (append previous (list (string-to-number (substring effect 14))))))",
-        "                            (t effect))))",
-        "          (unless (eq value :skip) (setq result (plist-put result target value))))))",
+        "      (setq result (nl-llm-args--apply-side-effects result side-effects handler-value)))",
         "    (when (equal program \"llama-gguf-split\")",
         "      (unless (or (gethash \"--help\" seen-args)",
         "                  (gethash \"--version\" seen-args)",

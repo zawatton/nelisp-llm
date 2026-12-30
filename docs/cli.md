@@ -120,23 +120,19 @@ applies those effects in source order, including CPU-role inheritance,
 conditional context-fit defaults, presets, enum conversions, vector appends,
 and byte-size conversion. `test/random-cli-params.py` compiles a probe against
 the pinned b13726 libraries and compares accepted state plus every extracted
-handler field. Ten seeds of 1,000 varied argv cases matched exactly on Emacs
-and NeLisp (10,000 cases per runtime). The probe omits `--docker-repo` because
+handler field. Its argv corpus includes individual options, aliases, random
+two-to-four-option combinations, repeats, positionals, and `--name=value`.
+Ten seeds of 1,000 cases had zero handler-field mismatches on Emacs and
+NeLisp (10,000 cases per runtime). Both `make test-cli` and
+`make test-cli-nelisp` run this oracle. The probe omits `--docker-repo` because
 `common_params_parse` resolves it through Docker Hub and its acceptance result
 depends on network state; Lisp still records its source handler parameter.
+Since this C++ probe calls `common_params_parse` rather than the CLI wrapper's
+`common_params_parse_ex`, the oracle compares handler acceptance for common
+options and excludes acceptance mismatches caused by final chat-template
+validation; executable-based CLI tests cover those final checks.
 Tool-local handlers and non-CLI program contexts remain outside this common
 handler parameter matrix.
-
-`make test-cli` and `make test-cli-nelisp` still fail the existing exact-plist
-checks for the following named groups: help/version/completion aliases; chat
-template validation and early help; integer, string, boolean, priority, and
-enum result shapes; CPU-mask option-family shapes; logit-bias and two-value
-options; nested parameter flattening and thread postprocessing; repeated
-reverse prompts, logit biases, tensor overrides, adapters, KV overrides, and
-batched-bench integer lists; device-list sentinels; and environment precedence.
-The source-handler oracle passes the fields touched by all generated common
-handlers, but it does not validate the complete plist shape or option-specific
-postprocessing represented by those existing assertions.
 
 ## Remaining cases for item 1
 
@@ -604,7 +600,12 @@ encoders and model-specific media serialization remain backend work.
 
 ## Hooks wanted
 
-None identified in the existing Lisp files so far.
+`nl-llm-args-parse` now returns the reference parameter name `:usage` for
+`-h`/`--help`. The existing `nl-llm-cli-main` dispatcher still checks the
+adapter key `:help`, so the `tool dispatch help without a model` front-end
+check errors before writing help. That dispatcher needs a compatibility check
+for `:usage` in the existing `lisp/nl-llm-cli.el`; this task's no-edits rule
+for existing Lisp files prevents that change here.
 
 ## Quantized KL differential status
 
