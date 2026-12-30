@@ -360,6 +360,16 @@
                  ("pattern-escaped" . (:type "string" :pattern "^a\\.b$"))
                  ("pattern-unanchored" . (:type "string" :pattern "hello"))
                  ("pattern-lookahead" . (:type "string" :pattern "^(?=a)a$"))
+                 ("pattern-negative-lookahead" . (:type "string" :pattern "^(?!a)b$"))
+                 ("pattern-positive-lookbehind" . (:type "string" :pattern "(?<=ab)c"))
+                 ("pattern-negative-lookbehind" . (:type "string" :pattern "(?<!ab)c"))
+                 ("pattern-word-boundary" . (:type "string" :pattern "^\\bword\\b$"))
+                 ("pattern-inline-case" . (:type "string" :pattern "(?i)^abc$"))
+                 ("pattern-inline-multiline" . (:type "string" :pattern "(?m)^a$"))
+                 ("pattern-named-capture" . (:type "string" :pattern "^(?<word>ab)$"))
+                 ("pattern-backreference" . (:type "string" :pattern "^(ab)\\1$"))
+                 ("pattern-lazy-repeat" . (:type "string" :pattern "^a+?$"))
+                 ("pattern-possessive-repeat" . (:type "string" :pattern "^a++$"))
                  ("pattern-over-format" . (:type "string" :pattern "^x+$" :format "uuid"))
                  ("pattern-over-length" . (:type "string" :pattern "^x+$" :minLength 2 :maxLength 4))
                  ("format-over-length" . (:type "string" :format "uuid" :minLength 2 :maxLength 4))
@@ -486,7 +496,7 @@
                            (sort reference-primitives #'string<)
                            (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 123) (= mismatches 0)))))
+    (and (= count 133) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -1150,7 +1160,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (123 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (133 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
         (nl-llm-toolcall-test-schema-random-reference-pass-p))
