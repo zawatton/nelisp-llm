@@ -1796,6 +1796,27 @@ result is `skip', (`error' MESSAGE), (`repack' `dense'), or (`repack'
                   "expert"
                 "dense"))))))
 
+(defun nl-llm-convert-nvfp4-expert-key (name)
+  "Return (LAYER PROJECTION EXPERT-ID) for a b13726 NVFP4 expert NAME.
+
+Return nil unless NAME matches the expert projection expression used by
+`ModelBase._generate_nvfp4_tensors'. Missing layer IDs default to zero;
+the source aliases `w1', `w2', and `w3' map to gate, down, and up."
+  (when (string-match
+         "\\.experts\\.\\([0-9]+\\)\\.\\(gate_proj\\|up_proj\\|down_proj\\|w1\\|w2\\|w3\\)\\.weight\\'"
+         name)
+    (let* ((expert (string-to-number (match-string 1 name)))
+           (projection (match-string 2 name))
+           (layer (if (string-match "\\.layers\\.\\([0-9]+\\)\\." name)
+                      (string-to-number (match-string 1 name))
+                    0))
+           (projection (or (cdr (assoc projection
+                                       '(("w1" . "gate_proj")
+                                         ("w2" . "down_proj")
+                                         ("w3" . "up_proj"))))
+                           projection)))
+      (list layer projection expert))))
+
 (defun nl-llm-convert--python-list-string (values)
   "Return VALUES as a Python-style integer list string."
   (concat "[" (mapconcat #'number-to-string values ", ") "]"))

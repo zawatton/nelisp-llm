@@ -571,3 +571,9 @@ projection names (including w1/w2/w3 aliases). The source-executed oracle
 covers 13 named branches and 256 seeded dtype, rank, shape, and name
 combinations; all 269 cases pass on both runtimes. The remaining generation
 loop, consumption bookkeeping, and end-to-end write path remain open.
+
+NVFP4 expert-name parsing now returns the layer index, normalized projection,
+and expert ID for the b13726 expression. Its oracle extracts the regular
+expressions and `w1`/`w2`/`w3` aliases from `ModelBase._generate_nvfp4_tensors`,
+then compares 17 named and 512 seeded tensor-name shapes. All 529 cases pass
+on both runtimes.
