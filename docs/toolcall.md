@@ -204,6 +204,7 @@ than writing expected output by hand.
 | 144 | Harmony XML primitive-union item array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Extra array values use the reference's item union and repeated list production |
 | 145 | Harmony XML patterned string-item array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Extra array item and its repeated character class match the reference pattern translation |
 | 146 | Harmony XML object-item array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Array elements recurse into the required integer-property object rule emitted by b13726 |
+| 147 | Harmony XML date-string array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | The nested item aliases the shared `date-string` rule, with the reference's date production |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

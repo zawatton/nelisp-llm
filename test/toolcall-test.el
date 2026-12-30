@@ -2823,7 +2823,13 @@
                                                              (:type "array"
                                                               :items (:type "object"
                                                                :properties (:count (:type "integer"))
-                                                               :required ("count")))))))
+                                                               :required ("count"))))
+                                :formatted-array-additional (:type "object"
+                                                                 :properties (:name (:type "string"))
+                                                                 :additionalProperties
+                                                                 (:type "array"
+                                                                  :items (:type "string"
+                                                                           :format "date"))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
