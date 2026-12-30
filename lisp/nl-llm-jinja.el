@@ -1675,18 +1675,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
      ((or (eq value nl-llm-jinja--missing)
           (nl-llm-jinja--array-like-p value)
           (and (consp value) (listp value) (not (consp (car value)))))
-      (let ((positionals
-             (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
+      (let ((argument-count (length arguments)))
         (dolist (argument arguments)
           (when (and (nl-llm-jinja--keyword-argument-p argument)
                      (not (member (car argument) '("d" "attribute"))))
             (signal 'error
                     (list (format "Function 'join' got an unexpected keyword argument '%s'"
                                   (car argument))))))
-        (unless (<= (length positionals) 2)
+        (unless (<= argument-count 2)
           (signal 'error
                   (list (format "Function 'join' expected between 1 and 3 arguments, got %d"
-                                (1+ (length positionals))))))))
+                                (1+ argument-count)))))))
      ((not (or (nl-llm-jinja--array-like-p value)
                (and (consp value) (listp value)
                     (not (consp (car value))))))

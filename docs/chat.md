@@ -413,7 +413,8 @@ arguments, excess arguments, keyword slots, string indexes, and empty-array
 bounds errors have direct fixtures.
 Sequence option fallbacks for `sort`, `min`, `max`, `unique`, `sum`, `join`,
 `dictsort`, and `get` read the original positional slots after keyword arguments, matching
-`func_args::get_kwarg_or_pos` in b13726.
+`func_args::get_kwarg_or_pos` in b13726. `join` also counts raw keyword objects
+when validating its maximum argument count.
 The `int` and `float` string filters follow the same raw-slot behavior for
 `default` and `base` arguments.
 In attribute mode, `map` uses the first raw optional slot as its attribute

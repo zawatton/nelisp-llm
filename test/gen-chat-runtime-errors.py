@@ -218,6 +218,8 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("join-number", "Unknown (built-in) filter 'join' for type Integer"),
                       ("join-bad-item", "join() can only join arrays of strings or numerics"),
                       ("join-too-many", "Function 'join' expected between 1 and 3 arguments, got 4"),
+                      ("join-keyword-too-many",
+                       "Function 'join' expected between 1 and 3 arguments, got 4"),
                       ("join-unknown-keyword", "Function 'join' got an unexpected keyword argument 'unexpected'"),
                       ("join-undefined-keyword", "Function 'join' got an unexpected keyword argument 'unexpected'"),
                       ("join-undefined-too-many", "Function 'join' expected between 1 and 3 arguments, got 4"),
