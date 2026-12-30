@@ -2536,6 +2536,7 @@ NONZERO-MANTISSA says whether a zero result came from nonzero input."
 (defun nl-llm-jinja--json (value &optional ensure-ascii sort-keys)
   "Serialize VALUE with the default spacing used by llama.cpp tojson."
   (cond
+   ((nl-llm-jinja--keyword-argument-p value) "null")
    ((eq value :false) "false")
    ((eq value t) "true")
    ((null value) "null")
@@ -2588,7 +2589,8 @@ separators.  DEPTH tracks recursive containers."
   (let ((newline (if (>= indent 0) "\n" ""))
         (prefix (if (> indent 0) (make-string (* depth indent) ?\s) "")))
     (cond
-     ((or (eq value :false) (eq value t) (null value)
+     ((or (nl-llm-jinja--keyword-argument-p value)
+          (eq value :false) (eq value t) (null value)
           (numberp value) (stringp value))
       (nl-llm-jinja--json value ensure-ascii sort-keys))
      ((and (>= depth 128)
@@ -3891,23 +3893,24 @@ When CALLER is non-nil, bind it as the macro's caller function."
 (defun nl-llm-jinja--array-mutation (array object-expression name arguments vars)
   "Apply mutating array method NAME to ARRAY at OBJECT-EXPRESSION."
   (unless (vectorp array) (error "Jinja %s requires an array" name))
-  (let ((positional
-         (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
-    (pcase name
-      ("append"
-       (when (null positional)
-         (signal 'error
-                 (list "Function 'append' expected between 2 and 999 arguments, got 1")))
-       (let ((updated (vconcat array (vector (car positional)))))
-         (nl-llm-jinja--store-object-value vars object-expression updated)
-         updated))
-      ("pop"
-       (when (> (length positional) 1)
-         (signal 'error
-                 (list (format "Function 'pop' expected between 1 and 2 arguments, got %d"
-                               (1+ (length positional))))))
-       (let* ((index (if positional
-                         (nl-llm-jinja--as-int-argument (car positional))
+  (pcase name
+    ("append"
+     (unless arguments
+       (signal 'error
+               (list "Function 'append' expected between 2 and 999 arguments, got 1")))
+     (let ((updated (vconcat array (vector (car arguments)))))
+       (nl-llm-jinja--store-object-value vars object-expression updated)
+       updated))
+    ("pop"
+     (when (> (length arguments) 1)
+       (signal 'error
+               (list (format "Function 'pop' expected between 1 and 2 arguments, got %d"
+                             (1+ (length arguments))))))
+     (when (and arguments (nl-llm-jinja--keyword-argument-p (car arguments)))
+       (signal 'error
+               (list "KwArg is not an int value")))
+     (let* ((index (if arguments
+                         (nl-llm-jinja--as-int-argument (car arguments))
                        -1))
               (index (if (< index 0) (+ (length array) index) index)))
          (unless (and (integerp index) (>= index 0) (< index (length array)))
@@ -3919,7 +3922,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                  (cl-subseq (append array nil) (1+ index)))))
            (nl-llm-jinja--store-object-value vars object-expression updated)
            item)))
-      (_ (error "Unknown Jinja array mutation: %s" name)))))
+    (_ (error "Unknown Jinja array mutation: %s" name))))
 
 (defun nl-llm-jinja--mapping-method (mapping name arguments)
   "Apply object method NAME to MAPPING using ARGUMENTS."

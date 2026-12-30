@@ -414,6 +414,9 @@ CASES = [
      "{{ namespace([[1, 'one']])[true] }}|"
      "{{ namespace([[true, 'true']])[1] }}|"
      "{{ namespace([[1, 'one']])[1.0] }}", {}),
+    ("append keeps a keyword in the first raw argument slot",
+     "{% set values = [1] %}{{ values.append(item=2, 3)|tojson }}|"
+     "{{ values|tojson }}", {}),
 ]
 
 
