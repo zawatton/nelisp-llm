@@ -688,3 +688,8 @@ fallbacks, output-context selection, duplicated KV head count, and assertion
 behavior for missing dimensions. Its source-AST oracle checks missing and
 null values with 1,280 seeded hparam maps; all 1,289 cases pass on Emacs and
 NeLisp.
+
+The GPT-2 parameter writer now ports the exact b13726 metadata order and
+four-times embedding FFN calculation. Its source-AST oracle checks each
+required-key failure and 1,280 seeded hparam maps; all 1,288 cases pass on
+Emacs and NeLisp.
