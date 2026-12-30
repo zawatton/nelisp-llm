@@ -201,3 +201,7 @@ filter chain.
 The RoBERTa initializer now matches 1,285 source-executed cases for pad token
 IDs and position embedding limits, including missing/null pad IDs and negative,
 zero, and positive IDs.
+
+The NomicBERT filter matches 1,293 reference-generated tensor names across
+expert bias drops, BERT normalization, multimodal exclusions, and ordinary
+pass-through names.

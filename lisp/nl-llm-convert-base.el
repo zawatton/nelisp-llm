@@ -316,6 +316,14 @@ TextModel tensor filters."
   (nl-llm-convert-bert-filter-tensor-name
    name #'nl-llm-convert-filter-text-tensor-name))
 
+(defun nl-llm-convert-nomicbert-filter-tensor-name (name)
+  "Apply b13726 NomicBertModel.filter_tensors to NAME.
+Drop expert bias tensors and delegate all remaining names to the BERT and
+TextModel filters."
+  (unless (string-match-p (regexp-quote "mlp.experts.bias") name)
+    (nl-llm-convert-bert-filter-tensor-name
+     name #'nl-llm-convert-filter-text-tensor-name)))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)
