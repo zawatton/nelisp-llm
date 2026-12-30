@@ -444,6 +444,20 @@ names through the inherited BERT and TextModel filters."
   (nl-llm-convert-bert-filter-tensor-name
    name #'nl-llm-convert-filter-text-tensor-name))
 
+(defun nl-llm-convert-modernbert-vocab-base (tokens token-types pre-tokenizer)
+  "Apply b13726 ModernBertModel.get_vocab_base to assembled vocabulary data."
+  (let ((tokens (copy-sequence tokens))
+        (token-types (copy-sequence token-types)))
+    (when (equal pre-tokenizer "mmbert")
+      (dotimes (index (length tokens))
+        (let ((token (nth index tokens)))
+          (when (and (equal (nth index token-types) 4)
+                     (stringp token) (> (length token) 0)
+                     (string-match-p "\\` *\\'" token))
+            (setcar (nthcdr index tokens) (make-string (length token) ?▁))
+            (setcar (nthcdr index token-types) 1)))))
+    (list tokens token-types pre-tokenizer)))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.

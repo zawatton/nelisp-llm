@@ -253,3 +253,7 @@ and unknown tokenizer classes, and the explicit token-type count of two.
 ModernBERT's BERT-style vocabulary setup and filter override match 1,290
 reference cases. The filter strips a leading `model.` prefix before applying
 the inherited BERT/TextModel rules.
+Its `get_vocab_base` override is also ported: for `mmbert`, USER_DEFINED tokens
+made only of ASCII spaces become the same number of `▁` characters and change
+to NORMAL. 1,283 reference-generated cases cover token types, token strings,
+and pre-tokenizer values on both runtimes.
