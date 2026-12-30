@@ -185,7 +185,7 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "dictsort-number" "dictsort-undefined" "abs-string"
                 "abs-array" "abs-boolean" "abs-none" "abs-undefined" "e-alias" "e-alias-undefined" "unknown-filter-string" "unknown-filter-integer-method" "unknown-filter-none" "unknown-filter-undefined" "unknown-filter-array" "unknown-filter-object" "unknown-filter-boolean" "unknown-filter-float"
                 "unknown-method-string" "unknown-method-integer" "unknown-method-none" "unknown-method-undefined" "unknown-method-array" "unknown-method-object" "unknown-method-boolean" "unknown-method-float"
-                "callee-index-missing" "callee-integer" "callee-string"
+                "callee-index-missing" "callee-member-object" "callee-member-array" "callee-member-string" "callee-member-integer" "callee-integer" "callee-string"
                 "callee-none" "callee-boolean" "callee-array"
                 "undefined-method-join-keyword" "undefined-method-join-count"
                 "string-join-method" "array-slice-method-empty" "string-slice-method-empty"))
