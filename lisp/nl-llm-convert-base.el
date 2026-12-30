@@ -1818,6 +1818,13 @@ vector; channel rows are stacked in expert order."
   "Return b13726's ordered TENSOR-NAMES after popping CONSUMED names."
   (cl-remove-if (lambda (name) (member name consumed)) tensor-names))
 
+(defun nl-llm-convert-fp8-channel-scale-fallback-p (transformed new-names)
+  "Return whether b13726 discards a channel-scale TRANSFORMED result.
+
+Use `:none' for Python `None'; an empty list represents an empty result."
+  (or (eq transformed :none)
+      (/= (length transformed) (length new-names))))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 
