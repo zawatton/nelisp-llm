@@ -3999,6 +3999,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
      (unless arguments
        (signal 'error
                (list "Function 'append' expected between 2 and 999 arguments, got 1")))
+    (when (nl-llm-jinja--tuple-p array)
+      (signal 'error (list "Attempting to modify immutable type")))
      (let ((updated (vconcat array (vector (car arguments)))))
        (nl-llm-jinja--store-object-value vars object-expression updated)
        updated))
@@ -4014,6 +4016,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                          (nl-llm-jinja--as-int-argument (car arguments))
                        -1))
               (index (if (< index 0) (+ (length array) index) index)))
+         (when (nl-llm-jinja--tuple-p array)
+           (signal 'error (list "Attempting to modify immutable type")))
          (unless (and (integerp index) (>= index 0) (< index (length array)))
            (signal 'error
                    (list (format "Index %d out of bounds for array of size %d"
