@@ -1050,6 +1050,30 @@ previous row, as Python dictionary assignment does."
              (nl-llm-cli-eval-state-cases state))
     (nl-llm-cli-wilson-interval correct total)))
 
+(defun nl-llm-cli-eval-state-summary (state)
+  "Return llama-eval's existing-results summary for STATE."
+  (let ((correct 0) (total 0) (server-errors
+                               (nl-llm-cli-eval-state-n-server-errors state)))
+    (maphash (lambda (_id row)
+               (when (equal (plist-get row :status) "ok")
+                 (setq total (1+ total))
+                 (when (plist-get row :correct)
+                   (setq correct (1+ correct)))))
+             (nl-llm-cli-eval-state-cases state))
+    (concat
+     (make-string 60 ?=) "\n"
+     (if (= total 0)
+         "Results: 0/0 correct (0.0%)\n"
+       (let ((interval (nl-llm-cli-eval-state-accuracy-ci state)))
+         (format "Results: %d/%d correct (%.1f%%) [%.1f%%, %.1f%%]\n"
+                 correct total (/ (* 100.0 correct) total)
+                 (* 100.0 (car interval)) (* 100.0 (cadr interval)))))
+     (make-string 60 ?=) "\n"
+     (if (> server-errors 0)
+         (format "Server errors: %d (not counted in accuracy; run with --resume to retry them)\n"
+                 server-errors)
+       ""))))
+
 (cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
   words index)
 

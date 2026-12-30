@@ -3,6 +3,8 @@
 
 import argparse
 import ast
+import contextlib
+import io
 import json
 import random
 import subprocess
@@ -25,7 +27,8 @@ def reference_functions():
     methods = {node.name: node for node in cls.body
                if isinstance(node, ast.FunctionDef)}
     functions = [methods[name] for name in
-                 ("add_result", "n_server_errors", "accuracy_ci")]
+                 ("add_result", "n_server_errors", "accuracy_ci",
+                  "print_server_errors", "print_existing_summary")]
     wilson = next(node for node in tree.body
                   if isinstance(node, ast.FunctionDef)
                   and node.name == "wilson_interval")
@@ -45,7 +48,8 @@ def reference_functions():
             self.correct = 0
             self._lock = threading.Lock()
 
-    for name in ("add_result", "n_server_errors", "accuracy_ci"):
+    for name in ("add_result", "n_server_errors", "accuracy_ci",
+                 "print_server_errors", "print_existing_summary"):
         setattr(State, name, namespace[name])
     return State, namespace["wilson_interval"]
 
@@ -91,10 +95,14 @@ def reference_rows(events):
     for event in events:
         state.add_result(*event)
         interval = state.accuracy_ci()
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            state.print_existing_summary()
         expected.append("|".join((str(state.correct),
                                   str(state.n_server_errors()),
                                   format(interval[0], ".17g"),
-                                  format(interval[1], ".17g"))))
+                                  format(interval[1], ".17g"),
+                                  output.getvalue().rstrip("\n").replace("\n", "<NL>"))))
     return expected
 
 
@@ -106,10 +114,16 @@ def lisp_rows(runner, events):
   (dolist (event events)
     (apply #'nl-llm-cli-eval-state-add-result (cons state event))
     (let ((interval (nl-llm-cli-eval-state-accuracy-ci state)))
-      (princ (format "%d|%d|%.17g|%.17g\n"
+      (princ (format "%d|%d|%.17g|%.17g"
                      (nl-llm-cli-eval-state-correct state)
                      (nl-llm-cli-eval-state-n-server-errors state)
-                     (car interval) (cadr interval))))))
+                     (car interval) (cadr interval)))
+      (princ (concat "|"
+                     (replace-regexp-in-string
+                      "\n" "<NL>"
+                      (string-trim-right
+                       (nl-llm-cli-eval-state-summary state) "\n"))
+                     "\n")))))
 '''.replace("EVENTS", rows)
     script = (";; -*- lexical-binding: t; -*-\n(load-file "
               + json.dumps(str(ROOT / "lisp/nl-llm-cli.el")) + ")\n" + form)

@@ -647,16 +647,18 @@ The request client accepts per-prompt `:session-ids` and sends each one as
 `:task-ids` generates a fresh `<task-id>-<uuid4 hex>` value per prompt, as in
 `new_session_id`. Tests check supplied IDs, generated UUID shape, and distinct
 task routing.
-`nl-llm-cli-eval-state-add-result`, server-error counting, and the accuracy
-interval port `EvalState.add_result`, `n_server_errors`, and `accuracy_ci`.
+`nl-llm-cli-eval-state-add-result`, server-error counting, accuracy intervals,
+and existing-results summary port `EvalState.add_result`, `n_server_errors`,
+`accuracy_ci`, and `print_existing_summary`.
 `test/random-cli-eval-state.py` extracts those methods and `wilson_interval`
 from the b13726 Python source; 1,000 generated state updates across ten seeds
 matched exactly on Emacs and NeLisp, including duplicate task IDs, non-`ok`
-statuses, and server errors. Task ordering ports `EvalState.setup_tasks`, using
-Python-compatible integer-seeded MT19937 shuffling and the source chunk loop;
+statuses, server errors, and summary output. Task ordering ports
+`EvalState.setup_tasks`, using Python-compatible integer-seeded MT19937
+shuffling and the source chunk loop;
 1,000 generated size/count/seed combinations matched on each runtime. Dataset
-loading, progress lines, state serialization/resume, and final report output
-remain unimplemented. The client
+loading, per-task progress output, and JSON/HTML state dump and resume remain
+unimplemented. The client
 accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`
 and `thread-join`; NeLisp currently lacks those functions and uses serial
