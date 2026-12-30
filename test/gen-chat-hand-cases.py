@@ -352,6 +352,10 @@ CASES = [
      "{{ data|indent(2, first=true) }}", {"data": "\n\n"}),
     ("indent custom string width",
      "{{ data|indent(width='>>>>') }}", {"data": "foo\nbar"}),
+    ("reference backspace formfeed vertical-tab escapes",
+     r"""{{ "\b" }}|{{ "\f" }}|{{ "\v" }}""", {}),
+    ("reference hexadecimal escape consumes two digits",
+     r"""{{ '\xE9' }}|{{ '\x414' }}""", {}),
 ]
 
 

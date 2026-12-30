@@ -94,7 +94,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (push (char-to-string character) parts)
               (setq position (1+ position)))
           (when (>= (1+ position) source-length)
-            (error "Invalid Jinja string escape"))
+            (error "lexer: unexpected end of input after escape character"))
           (let ((escape (aref source (1+ position))))
             (cond
              ((= escape ?x)
@@ -102,7 +102,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                            (string-match-p
                             "\\`[[:xdigit:]]\\{2\\}\\'"
                             (substring source (+ position 2) (+ position 4))))
-                (error "Invalid Jinja hexadecimal escape"))
+                (error "lexer: invalid hexadecimal escape"))
               (push (char-to-string
                      (string-to-number
                       (substring source (+ position 2) (+ position 4)) 16))
@@ -117,12 +117,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              ((= escape ?t)
               (push "\t" parts)
               (setq position (+ position 2)))
+             ((= escape ?b)
+              (push (char-to-string 8) parts)
+              (setq position (+ position 2)))
+             ((= escape ?f)
+              (push (char-to-string 12) parts)
+              (setq position (+ position 2)))
+             ((= escape ?v)
+              (push (char-to-string 11) parts)
+              (setq position (+ position 2)))
              ((memq escape '(?\\ ?\' ?\"))
               (push (char-to-string escape) parts)
               (setq position (+ position 2)))
              (t
-              (push (concat "\\" (char-to-string escape)) parts)
-              (setq position (+ position 2))))))))
+              (error "lexer: unknown escape character \\%c" escape)))))))
     (apply #'concat (nreverse parts))))
 
 (defun nl-llm-jinja--fully-parenthesized-p (expression)
@@ -159,7 +167,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (cond
          (quote-char
           (cond ((= character 92) (setq position (1+ position)))
-                ((= character quote-char) (setq quote-char nil))))
+                ((eq character quote-char) (setq quote-char nil))))
          ((memq character '(39 34)) (setq quote-char character))
          ((memq character '(40 91 123)) (setq depth (1+ depth)))
          ((memq character '(41 93 125)) (setq depth (1- depth)))
@@ -179,7 +187,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (cond
          (quote-char
           (cond ((= character 92) (setq position (1+ position)))
-                ((= character quote-char) (setq quote-char nil))))
+                ((eq character quote-char) (setq quote-char nil))))
          ((memq character '(39 34)) (setq quote-char character))
          ((= character 91)
           (when (= depth 0) (setq last-open position))
@@ -676,7 +684,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (cond
          (quote-char
           (cond ((= character 92) (setq position (1+ position)))
-                ((= character quote-char) (setq quote-char nil))))
+                ((eq character quote-char) (setq quote-char nil))))
          ((memq character '(39 34)) (setq quote-char character))
          ((and (<= (+ position (length delimiter)) length)
                (equal (substring template position
