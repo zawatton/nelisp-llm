@@ -1924,6 +1924,129 @@ expert id, stack the raw blocks, and plan the merged scale writes."
           (or (nl-llm-convert-scales-tensor-write-plan input-name input-values)
               :null))))
 
+(defun nl-llm-convert--nvfp4-plan-events (plan)
+  "Convert one b13726 NVFP4 PLAN into ordered writer and tag events."
+  (append
+   (list (list "add_tensor" (car (nth 0 plan)) (nth 1 (nth 0 plan))
+               (nth 2 (nth 0 plan)))
+         (list "tag_prec_a4" (car (nth 1 plan)) (nth 1 (nth 1 plan))))
+   (cl-loop for write in (nthcdr 2 plan)
+            unless (eq write :null)
+            collect (list "add_tensor" (car write) (cadr write) nil))))
+
+(defun nl-llm-convert--nvfp4-sum-f32 (values)
+  "Return b13726's float32 sum of nested VALUES."
+  (let ((flat (mapcar #'nl-llm-convert--float32
+                      (nl-llm-convert--flatten-list values))))
+    (nl-llm-convert--float32 (apply #'+ flat))))
+
+(defun nl-llm-convert-nvfp4-generate-plan (tensor-map tensor-records n-experts)
+  "Apply the b13726 NVFP4 generation loop to TENSOR-RECORDS.
+
+TENSOR-RECORDS is an ordered list of (NAME DTYPE DATA) records. DATA is a
+nested list; associated `.weight_scale', `.weight_scale_2', and optional
+`.input_scale' records are looked up by their source names. Return
+(WRITER-EVENTS REMAINING-NAMES), preserving source iteration and flush order.
+N-EXPERTS is the configured expert count, or nil/zero when unknown."
+  (let* ((names (mapcar #'car tensor-records))
+         (consumed nil)
+         (events nil)
+         (groups (make-hash-table :test 'equal))
+         (group-order nil)
+         (failed nil))
+    (cl-labels
+        ((record (name) (assoc-string name tensor-records))
+         (source-name (name suffix)
+           (replace-regexp-in-string (regexp-quote ".weight") suffix name t t))
+         (emit-plan (plan)
+           (setq events
+                 (append events (nl-llm-convert--nvfp4-plan-events plan))))
+         (flush-group (key bid projection)
+           (let ((group (gethash key groups)))
+             (emit-plan
+              (nl-llm-convert-nvfp4-flush-expert-plan
+               tensor-map bid projection (nth 3 group)
+               (nreverse (nth 0 group))
+               (nreverse (nth 1 group))
+               (nreverse (nth 2 group))))
+             (remhash key groups)
+             (setq group-order (delete key group-order))))
+         (flush-all ()
+           (while group-order
+             (let* ((key (car group-order))
+                    (bid (car key))
+                    (projection (cadr key)))
+               (flush-group key bid projection)))))
+      (dolist (entry tensor-records)
+        (let ((name (car entry)))
+          (when (and (not failed) (string-suffix-p ".weight" name))
+            (let* ((weight-data (nth 2 entry))
+                   (scale-name (source-name name ".weight_scale"))
+                   (scale-entry (record scale-name))
+                   (scale-data (and scale-entry (nth 2 scale-entry)))
+                   (scale2-name (source-name name ".weight_scale_2"))
+                   (scale2-entry (record scale2-name))
+                   (input-name (source-name name ".input_scale"))
+                   (input-entry (record input-name))
+                   (action
+                    (nl-llm-convert-nvfp4-weight-action
+                     name (nth 1 entry)
+                     (nl-llm-convert--nested-shape weight-data)
+                     (and scale-entry
+                          (nl-llm-convert--nested-shape scale-data))
+                     (and scale2-entry t))))
+              (cond
+               ((stringp action) nil)
+               ((equal (car action) "error")
+                (setq failed action))
+               ((equal (car action) "repack")
+                (setq consumed (append consumed (list name scale-name
+                                                      scale2-name)))
+                (when input-entry
+                  (setq consumed (append consumed (list input-name))))
+                (let* ((scale2-data (nth 2 scale2-entry))
+                       (input-data (if input-entry (nth 2 input-entry) 1.0))
+                       (packed (nl-llm-convert-nvfp4-pack
+                                weight-data scale-data))
+                       (expert (nl-llm-convert-nvfp4-expert-key name)))
+                  (if (not expert)
+                      (emit-plan
+                       (nl-llm-convert-nvfp4-repack-plan
+                        tensor-map name weight-data scale-data
+                        scale2-data input-data))
+                    (let* ((bid (nth 0 expert))
+                           (projection (nth 1 expert))
+                           (expert-id (nth 2 expert))
+                           (key (list bid projection))
+                           (group (gethash key groups)))
+                      (unless group
+                        (setq group (list nil nil nil name))
+                        (puthash key group groups)
+                        (setq group-order (append group-order (list key))))
+                      (push (list expert-id (car packed)) (nth 0 group))
+                      (push (list expert-id
+                                  (nl-llm-convert--nvfp4-sum-f32 scale2-data))
+                            (nth 1 group))
+                      (push (list expert-id
+                                  (nl-llm-convert--nvfp4-sum-f32 input-data))
+                            (nth 2 group))
+                      (when (and (numberp n-experts) (> n-experts 0)
+                                 (>= (length (nth 0 group)) n-experts))
+                        (flush-group key bid projection)))))))))))
+      (unless failed (flush-all))
+      (let ((remaining
+             (if failed
+                 names
+               (cl-remove-if
+                (lambda (name)
+                  (or (member name consumed)
+                      (string-suffix-p ".k_scale" name)
+                      (string-suffix-p ".v_scale" name)))
+                names))))
+        (if failed
+            (list "error" (cadr failed) events remaining)
+          (list events remaining))))))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name

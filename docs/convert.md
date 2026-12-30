@@ -577,3 +577,10 @@ and expert ID for the b13726 expression. Its oracle extracts the regular
 expressions and `w1`/`w2`/`w3` aliases from `ModelBase._generate_nvfp4_tensors`,
 then compares 17 named and 512 seeded tensor-name shapes. All 529 cases pass
 on both runtimes.
+
+The ModelBase NVFP4 generation loop is now ported through its dense repack,
+expert buffering and threshold flush, fallback flush, consumed tensor removal,
+and leftover KV-scale cleanup paths. Its source-executed oracle checks 7 named
+scenarios and 128 seeded combinations of dense/expert/mixed/skip shapes and
+arrival orders; all 135 pass on both runtimes. The comparison treats packed
+NVFP4 bytes as opaque here because the packer is checked separately.
