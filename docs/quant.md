@@ -811,7 +811,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Target MSE and weighted cosine scoring | exact MSE totals for 1,017 cases (25 random seeds, 99/100/199/200-row trim boundaries, and eight random large-row slices) and exact WCE totals for generated value-weighted cases on Emacs and NeLisp |
 | Sampled target candidate scoring | exact b13726 quantize/dequantize candidate errors, BPW, and byte totals for 250 generated multi-slice tensors / 276,800 shared raw-f32 values on Emacs and NeLisp |
 | Target model row sampling | exact `sample_count`, DJB2 per-slice seeds, MT19937, libstdc++ uniform offsets, and selected rows for 1,000 shapes across 25 seeds on Emacs and NeLisp |
-| GGUF sampled row loading for target scoring | exact sampled indices against the C++ reference for six tensor shapes; decoded values, per-slice side-data broadcast, and handoff to candidate scoring pass on Emacs and NeLisp |
+| GGUF target candidate scoring path | exact sampled indices against the C++ reference for six tensor shapes; decoded rows, per-slice side-data broadcast, compatibility/IQ gating, and candidate-scoring handoff pass on Emacs and NeLisp |
 | Target candidate compatibility and IQ gating | exact block-size fallback, deduplication, ignore-list application, and no-values IQ exclusion for 1,500 generated candidate sets across 25 seeds on Emacs and NeLisp |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
@@ -864,9 +864,10 @@ model-planning flow, probe metadata updates, and output/report behavior.
   each tensor directly from the file, and the GGUF writer can preserve or
   update metadata, copy unchanged payloads, and replace selected tensor types
   and payloads. A file-level path now combines selection, row conversion, and
-  optional imatrix weights. Target row sampling now reads selected GGUF rows
-  into candidate-scoring slices, with per-slice values and activation side
-  data. Wiring this API into the CLI remains open.
+  optional imatrix weights. Target scoring now has a GGUF tensor entry point
+  that samples rows, applies compatibility and IQ gating, and scores the
+  candidates with per-slice values and activation side data. Wiring this API
+  into the CLI remains open.
 - DKL probe rows now have a pure-Lisp filter and target-scoring preparation
   helper. They are not yet wired into target-size/bpw model planning or
   end-to-end model quantization. Target error scoring has reference-tested

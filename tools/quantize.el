@@ -1473,6 +1473,32 @@ GGML enum IDs in ascending order, matching `target_bpw_type'."
       (maphash (lambda (type-id _present) (push type-id result)) accepted)
       (sort result #'<))))
 
+(defun nl-llm-quantize-target-score-gguf-tensor
+    (directory tensor types &optional values activations ignored-types quality-scale)
+  "Sample TENSOR from GGUF DIRECTORY and score compatible candidate TYPES.
+VALUES and ACTIVATIONS are optional per-column or per-slice float vectors.
+IGNORED-TYPES are GGML names or IDs removed before and after compatibility
+fallback.  QUALITY-SCALE is a caller-supplied multiplier for probe or model
+statistics.  Return sampling metadata, decoded slices, and candidate score
+records.  This composes `nl-llm-quantize-target-sample-gguf-tensor',
+`nl-llm-quantize-target-compatible-candidate-types', and
+`nl-llm-quantize-target-score-candidates'."
+  (let* ((sampled
+          (nl-llm-quantize-target-sample-gguf-tensor
+           directory tensor (not (null activations)) values activations))
+         (dimensions (plist-get tensor :dimensions))
+         (candidates
+          (nl-llm-quantize-target-compatible-candidate-types
+           (car dimensions) types (not (null values)) ignored-types))
+         (scores
+          (nl-llm-quantize-target-score-candidates
+           (plist-get tensor :name) (plist-get sampled :slices) candidates
+           nil quality-scale)))
+    (list :rows-per-slice (plist-get sampled :rows-per-slice)
+          :indices (plist-get sampled :indices)
+          :slices (plist-get sampled :slices)
+          :candidates scores)))
+
 (defun nl-llm-quantize-target--mt19937 (seed)
   "Return a mutable b13726-compatible MT19937 state for integer SEED."
   (let ((state (make-vector 625 0)))

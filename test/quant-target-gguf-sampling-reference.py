@@ -132,12 +132,14 @@ def main():
                 forms.append(
                     f"(let* ((side-tensor (cl-find {json.dumps(name)} (plist-get test-directory :tensors) :key (lambda (item) (plist-get item :name)) :test #'equal)) "
                     f"(side-result (nl-llm-quantize-target-sample-gguf-tensor test-directory side-tensor t {values_form} {activations_form})) "
-                    "(side-slices (plist-get side-result :slices))) "
+                    "(side-slices (plist-get side-result :slices)) "
+                    f"(scored (nl-llm-quantize-target-score-gguf-tensor test-directory side-tensor '(\"q4_0\" \"q8_0\") {values_form} {activations_form}))) "
                     f"(unless (and (equal (plist-get (car side-slices) :values) {values_form}) "
                     f"(equal (plist-get (car side-slices) :activations) {activations_form})) "
                     "(error \"GGUF target side data broadcast\")) "
-                    "(unless (= (length (nl-llm-quantize-target-score-candidates "
-                    f"{json.dumps(name)} side-slices '(\"q4_0\" \"q8_0\"))) 2) "
+                    "(unless (and (= (length (plist-get scored :candidates)) 2) "
+                    "(equal (plist-get scored :candidates) "
+                    f"(nl-llm-quantize-target-score-candidates {json.dumps(name)} side-slices '(\"q4_0\" \"q8_0\")))) "
                     "(error \"GGUF sampled rows did not feed target scorer\")))")
         main = td / "sample.el"
         main.write_text("\n".join(forms) + '\n(princ "GGUF TARGET SAMPLE PASS\\n")\n')
