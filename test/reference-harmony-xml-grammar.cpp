@@ -1508,8 +1508,11 @@ int main() {
                                          {"left", json{{"type", "string"}}},
                                          {"count", json{{"type", "integer"}}}}},
                                      {"required", json::array({"left", "count"})}};
+                    const json fourth{{"type", "object"},
+                                      {"properties", json{{"left", json{{"type", "integer"}}}}},
+                                      {"required", json::array({"left"})}};
                     if (seed == 1337) {
-                        schema = json{{"allOf", json::array({left, right, third})}};
+                        schema = json{{"allOf", json::array({left, right, third, fourth})}};
                     } else {
                         schema = json{{"allOf", json::array({left, right})}};
                     }
