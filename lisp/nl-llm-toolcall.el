@@ -2398,6 +2398,26 @@ markers remain in content until their call can be parsed."
                 (if dot-star " dot*" tail) ") " (funcall quote "\"") "\n"
                 (if dot-star "dot ::= [^\\x0A\\x0D]\n" ""))))))
 
+(defun nl-llm-toolcall--harmony-xml-pattern-escape (pattern position limit)
+  "Return the consumed size and GBNF spelling for an escape at POSITION."
+  (when (and (< (1+ position) limit) (eq (aref pattern position) ?\\))
+    (let ((kind (aref pattern (1+ position))))
+      (cond
+       ((memq kind '(?^ ?$ ?. ?\[ ?\] ?\( ?\) ?| ?{ ?} ?* ?+ ??))
+        (list 2 (char-to-string kind)))
+       ((memq kind '(?t ?r ?n ?\\ ?\" ?\[ ?\] ?-))
+        (list 2 (substring pattern position (+ position 2))))
+       ((memq kind '(?x ?u ?U))
+        (let* ((digits (cdr (assq kind '((?x . 2) (?u . 4) (?U . 8)))))
+               (end (+ position 2 digits)))
+          (when (and (<= end limit)
+                     (cl-loop for index from (+ position 2) below end
+                              always (memq (aref pattern index)
+                                           '(?0 ?1 ?2 ?3 ?4 ?5 ?6 ?7 ?8 ?9
+                                             ?a ?b ?c ?d ?e ?f
+                                             ?A ?B ?C ?D ?E ?F))))
+            (list (+ 2 digits) (substring pattern position end)))))))))
+
 (defun nl-llm-toolcall--harmony-xml-escaped-pattern-rule (pattern name quote)
   "Compile PATTERN when it uses escaped regex punctuation as literal text."
   (when (and (stringp pattern) (> (length pattern) 2)
@@ -2411,9 +2431,9 @@ markers remain in content until their call can be parsed."
            ((eq char ?\\)
             (if class
                 (progn (push (char-to-string char) pieces) (setq escaped t))
-              (if (and (< (1+ position) limit)
-                       (memq (aref pattern (1+ position))
-                             '(?^ ?$ ?. ?* ?+ ?? ?\( ?\) ?\[ ?\] ?{ ?} ?| ?\\)))
+              (let ((escape (nl-llm-toolcall--harmony-xml-pattern-escape
+                             pattern position limit)))
+              (if escape
                   (progn
                     (while (and (> sentinel ? )
                                 (or (assq sentinel mappings)
@@ -2423,10 +2443,11 @@ markers remain in content until their call can be parsed."
                       (setq sentinel (1- sentinel)))
                     (if (<= sentinel ? )
                         (setq valid nil)
-                      (push (cons sentinel (aref pattern (1+ position))) mappings)
+                      (push (cons sentinel (cadr escape)) mappings)
                       (push (char-to-string sentinel) pieces)
-                      (setq sentinel (1- sentinel) position (1+ position))))
-                (setq valid nil))))
+                      (setq sentinel (1- sentinel)
+                            position (+ position (1- (car escape))))))
+                (setq valid nil)))))
            ((eq char ?\[) (setq class t) (push "[" pieces))
            ((and class (eq char ?\])) (setq class nil) (push "]" pieces))
            (t (push (char-to-string char) pieces))))
@@ -2446,7 +2467,7 @@ markers remain in content until their call can be parsed."
                               (concat (substring line 0 (+ rule-start 5))
                                       (replace-regexp-in-string
                                        (regexp-quote (char-to-string (car mapping)))
-                                       (char-to-string (cdr mapping))
+                                       (cdr mapping)
                                        (substring line (+ rule-start 5)) t t))
                             line)))
                       (split-string result "\n" t) "\n")

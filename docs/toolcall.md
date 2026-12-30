@@ -179,6 +179,7 @@ than writing expected output by hand.
 | 119 | Harmony XML escaped character classes (`common/json-schema-to-grammar.cpp`) | Pass | Direct b13726 fixtures cover escaped hyphen, escaped closing bracket, and hexadecimal class escapes; the seeded pattern generator also exercises escaped classes with repeat operators |
 | 120 | Harmony XML nested alternatives `^(?:ab|(?:cd|ef))$` (`common/json-schema-to-grammar.cpp`) | Pass | Direct b13726 grammar fixture matches the nested expression; 38 seeded nested patterns across eight seeds, reaching six group levels, also match the reference |
 | 121 | Harmony XML bounded group repeat `^(?:ab|cd){2,3}$` (`common/json-schema-to-grammar.cpp`) | Pass | Direct reference fixture matches the extracted helper rule and `{2,3}` repetition; seeded inputs also compare `{2}`, `{1,3}`, and `{,3}` group bounds |
+| 122 | Harmony XML non punctuation pattern escapes (`common/json-schema-to-grammar.cpp`) | Pass | The pattern scanner preserves the b13726 GBNF spellings for `\t`, `\r`, `\n`, `\\`, `\"`, and fixed width `\x`, `\u`, and `\U` escapes. A regenerated 768 case, 16 seed differential varies these with the existing literal, class, group, alternation, and repetition shapes; all outputs match b13726 |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
