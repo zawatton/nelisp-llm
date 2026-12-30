@@ -1179,10 +1179,13 @@ Ampersands are replaced first so newly inserted entities are not re-escaped."
           (concat "{\n"
                   (mapconcat
                    (lambda (pair)
-                     (concat (make-string (* 2 (1+ depth)) ? )
-                             (nl-llm-cli--eval-json-escape-ascii
-                              (format "%s" (car pair)))
-                             ": " (nl-llm-cli--eval-json-pretty (cdr pair) (1+ depth))))
+                     (let ((key (format "%s" (car pair)))
+                           (item (cdr pair)))
+                       (concat (make-string (* 2 (1+ depth)) ? )
+                               (nl-llm-cli--eval-json-escape-ascii key)
+                               ": "
+                               (if (and (equal key "correct") (null item)) "false"
+                                 (nl-llm-cli--eval-json-pretty item (1+ depth))))))
                    pairs ",\n")
                   "\n" (make-string (* 2 depth) ? ) "}"))))
      ((or (vectorp value) (listp value))
@@ -1482,6 +1485,22 @@ Pending rows are built through STATE's dataset hook."
                 :ci_lower (car interval) :ci_upper (cadr interval)
                 :cases saved-cases)
           :sampling_config (nl-llm-cli-eval-state-sampling-config state))))
+
+(defun nl-llm-cli-eval-state-dump (state)
+  "Write STATE's JSON and HTML state files, then return its data object.
+The JSON uses the b13726 `json.dump(..., indent=2)' layout.  HTML output is
+written by `nl-llm-cli-eval-state-dump-html'."
+  (let* ((path (nl-llm-cli-eval-state-output-file state))
+         (data (nl-llm-cli-eval-state-dump-data state))
+         (tasks (or (nl-llm-cli-eval-state-all-tasks state)
+                    (nl-llm-cli-eval-state-tasks state)))
+         (cases (plist-get (plist-get data :task_states) :cases)))
+    (unless path (error "Evaluation state has no output file."))
+    (let ((coding-system-for-write 'utf-8-unix))
+      (with-temp-file path
+        (insert (nl-llm-cli--eval-json-pretty data))))
+    (nl-llm-cli-eval-state-dump-html state tasks cases)
+    data))
 
 (defun nl-llm-cli--eval-json-plist (object)
   "Convert JSON alist OBJECT recursively into a keyword plist."

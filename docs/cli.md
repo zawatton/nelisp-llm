@@ -696,9 +696,11 @@ Unicode, optional metrics, and empty/non-empty task sets; there were zero
 mismatches.
 `nl-llm-cli-eval-state-dump-data` ports the reference dump's
 JSON-ready state contents, including pending-case materialization, existing
-rows, totals, and Wilson bounds. Its source-extracted oracle calls the actual
-`EvalState.dump` with HTML writing stubbed and compared 10,000 varied state
-objects on each runtime with zero differences. Completion detection and
+rows, totals, and Wilson bounds. `nl-llm-cli-eval-state-dump` writes both the
+indented JSON state file and its HTML companion. The source-extracted oracle
+compared 1,000 varied saved states on each runtime, including pending and
+completed rows, empty files, Unicode, and optional fields, with zero
+differences. Completion detection and
 pending-task selection port
 `EvalState.is_complete` and `get_pending_tasks`; the random oracle extracted
 both source methods and compared 10,000 varied task lists/status maps on each
