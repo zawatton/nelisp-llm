@@ -996,7 +996,8 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
 
 (cl-defstruct (nl-llm-cli-eval-state
                (:constructor nl-llm-cli--eval-state-create))
-  dataset-type sampling-config model-name dataset cases correct tasks all-tasks processed)
+  dataset-type sampling-config model-name dataset cases correct tasks all-tasks processed
+  total total-time)
 
 (defun nl-llm-cli-eval-state-new (dataset-type &optional sampling-config model-name dataset)
   "Create evaluation state for DATASET-TYPE with optional configuration.
@@ -1005,7 +1006,7 @@ This state layer does not load datasets or issue model requests."
   (nl-llm-cli--eval-state-create
    :dataset-type dataset-type :sampling-config sampling-config
    :model-name model-name :cases (make-hash-table :test 'equal) :correct 0
-   :dataset dataset :processed 0))
+   :dataset dataset :processed 0 :total 0 :total-time 0.0))
 
 (defun nl-llm-cli-eval-state-get-case (state index)
   "Return question text, prompt, and expected answer at dataset INDEX.
@@ -1170,6 +1171,48 @@ TOTAL-TASKS and N-CORRECT match `EvalState.print_progress'."
         (unless (and row (equal (plist-get row :status) "ok"))
           (push task pending))))
     (nreverse pending)))
+
+(defun nl-llm-cli-eval-state-dump-data (state)
+  "Return the JSON-ready state object written by reference `EvalState.dump'.
+Pending rows are built through STATE's dataset hook."
+  (let* ((tasks (or (nl-llm-cli-eval-state-all-tasks state)
+                    (nl-llm-cli-eval-state-tasks state)))
+         (saved-cases (make-hash-table :test 'equal))
+         (cases (nl-llm-cli-eval-state-cases state))
+         (interval (nl-llm-cli-eval-state-accuracy-ci state)))
+    (dolist (task tasks)
+      (let* ((index (car task))
+             (task-id (cdr task))
+             (existing (gethash task-id cases)))
+        (if existing
+            (puthash task-id existing saved-cases)
+          (let* ((case-data (nl-llm-cli-eval-state-get-case state index))
+                 (parts (split-string task-id "_" nil))
+                 (chunk-text (if (>= (length parts) 3)
+                                 (nth (- (length parts) 2) parts) "0")))
+            (unless (string-match-p "\\`[+-]?[0-9]+\\'" chunk-text)
+              (error "Invalid chunk index in task id: %s" task-id))
+            (puthash task-id
+                     (list :task_id task-id :prompt (nth 1 case-data)
+                           :expected (nth 2 case-data)
+                           :question_text (car case-data)
+                           :response nil :answer nil
+                           :grader_log (make-hash-table :test 'equal)
+                           :correct nil :status "pending" :tokens nil
+                           :tps_gen nil :t_gen_ms nil :reasoning_content nil
+                           :server_name nil :chunk_idx (string-to-number chunk-text)
+                           :problem_idx index)
+                     saved-cases)))))
+    (list :id (nl-llm-cli-eval-state-dataset-type state)
+          :model_name (nl-llm-cli-eval-state-model-name state)
+          :tasks (vconcat (mapcar #'cdr tasks))
+          :task_states
+          (list :total (nl-llm-cli-eval-state-total state)
+                :correct (nl-llm-cli-eval-state-correct state)
+                :total_time (nl-llm-cli-eval-state-total-time state)
+                :ci_lower (car interval) :ci_upper (cadr interval)
+                :cases saved-cases)
+          :sampling_config (nl-llm-cli-eval-state-sampling-config state))))
 
 (cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
   words index)

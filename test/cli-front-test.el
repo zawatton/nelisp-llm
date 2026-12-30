@@ -1352,5 +1352,33 @@
        (progn (nl-llm-cli-eval-state-get-case (nl-llm-cli-eval-state-new "fixture") 0) nil)
      (error (equal (error-message-string err) "Dataset not loaded.")))))
 
+(let* ((question (list :text "question" :prompt "prompt" :answer "gold"))
+       (dataset (list :get-question (lambda (_index) question)
+                      :get-question-text (lambda (value) (plist-get value :text))
+                      :get-prompt (lambda (value) (plist-get value :prompt))
+                      :get-answer (lambda (value) (plist-get value :answer))))
+       (state (nl-llm-cli-eval-state-new "fixture" '(:temperature 0.5) "model" dataset)))
+  (setf (nl-llm-cli-eval-state-tasks state)
+        '((0 . "fixture_000_000") (1 . "fixture_000_001"))
+        (nl-llm-cli-eval-state-all-tasks state)
+        '((0 . "fixture_000_000") (1 . "fixture_000_001"))
+        (nl-llm-cli-eval-state-total state) 2
+        (nl-llm-cli-eval-state-total-time state) 1.25)
+  (nl-llm-cli-eval-state-add-result
+   state "fixture_000_000" "prompt" "gold" "gold" "gold" nil t "ok" 4 2.0 500)
+  (let* ((dump (nl-llm-cli-eval-state-dump-data state))
+         (task-states (plist-get dump :task_states))
+         (cases (plist-get task-states :cases))
+         (pending (gethash "fixture_000_001" cases)))
+    (nl-llm-cli-front--check
+     "eval dump-data preserves completed rows and materializes pending cases"
+     (and (equal (plist-get dump :tasks) ["fixture_000_000" "fixture_000_001"])
+          (= (plist-get task-states :correct) 1)
+          (= (plist-get task-states :total) 2)
+          (equal (plist-get pending :prompt) "prompt")
+          (equal (plist-get pending :expected) "gold")
+          (= (plist-get pending :problem_idx) 1)
+          (equal (plist-get pending :status) "pending")))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=69 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=70 failures=%d\n" nl-llm-cli-front--failures))

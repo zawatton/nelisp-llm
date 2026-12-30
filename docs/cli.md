@@ -662,10 +662,14 @@ a task-state plist and state `processed` count; it is independent of dataset
 loading and scheduling. `test/random-cli-eval-progress.py` extracts both
 reference methods and compared 10,000 varied rows on each runtime, including
 the three code-suite datasets, malformed/missing JSON task IDs, multiline and
-Unicode text, optional metrics, and server-error status, with zero
-mismatches. Dataset loading, JSON/HTML state dump, and state-file loading and
-resume remain
-unimplemented. Completion detection and pending-task selection port
+Unicode text, optional metrics, and server-error status, with zero mismatches.
+Dataset loading, HTML state dump, and state-file loading and resume remain
+unimplemented. `nl-llm-cli-eval-state-dump-data` ports the reference dump's
+JSON-ready state contents, including pending-case materialization, existing
+rows, totals, and Wilson bounds. Its source-extracted oracle calls the actual
+`EvalState.dump` with HTML writing stubbed and compared 10,000 varied state
+objects on each runtime with zero differences. Completion detection and
+pending-task selection port
 `EvalState.is_complete` and `get_pending_tasks`; the random oracle extracted
 both source methods and compared 10,000 varied task lists/status maps on each
 runtime, including empty and duplicated task IDs, extra result rows, missing
