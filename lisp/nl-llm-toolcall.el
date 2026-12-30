@@ -3768,6 +3768,14 @@ Return the grammar rules under NAME, falling back to a string rule."
             (push (format "%s ::= %s\n" value-name (car reference)) rules)
             (setq types (append (nth 2 reference) types))))
         (push (cons "*" value-name) kv-rules)
+        (let ((rule-name (concat name "-additional-kv")) (suffix 0))
+          (while (cl-some (lambda (entry) (equal rule-name (car entry)))
+                          kv-definitions)
+            (setq rule-name (format "%s%d" (concat name "-additional-kv") suffix)
+                  suffix (1+ suffix)))
+          (setq kv-name-map
+                (cons (cons "*" rule-name)
+                      (cl-remove "*" kv-name-map :key #'car :test #'equal))))
         (setq optional-keys (append optional-keys (list "*")))
         (when value-schema (push value-schema types))
         (when (and (equal value-schema "string") value-pattern)
@@ -4050,7 +4058,7 @@ Return the grammar rules under NAME, falling back to a string rule."
                         (or additional-key-name (concat name "-additional-k"))
                         (funcall quote ":") (cdr additional-rule))
                 rules))))
-    (cons (sort (nreverse rules) #'string<) (delete-dups types))))
+    (cons (sort (delete-dups (nreverse rules)) #'string<) (delete-dups types))))
 
 (defun nl-llm-toolcall--harmony-xml-expand-local-refs (schema root &optional visited)
   "Expand acyclic local JSON Schema references in SCHEMA against ROOT."

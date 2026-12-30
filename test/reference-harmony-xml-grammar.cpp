@@ -1409,10 +1409,15 @@ int main() {
                                           json{{"type", "string"}, {"format", "date-time"}},
                                           json{{"type", "string"}, {"format", "uuid4"}},
                                           json{{"type", "string"}, {"format", "uuid6"}}})}}}}; break;
-                case 4: schema = json{{"type", "object"},
-                                      {"properties", json{{"name", json{{"type", "string"}}}}},
-                                      {"additionalProperties", json{{"type", "integer"},
-                                          {"minimum", bound + 3}, {"maximum", bound + 8}}}}; break;
+                case 4:
+                    schema = json{{"type", "object"},
+                                  {"properties", seed == 1337
+                                      ? json{{"additional", json{{"type", "integer"}}},
+                                             {"name", json{{"type", "string"}}}}
+                                      : json{{"name", json{{"type", "string"}}}}},
+                                  {"additionalProperties", json{{"type", "integer"},
+                                      {"minimum", bound + 3}, {"maximum", bound + 8}}}};
+                    break;
                 case 5: schema = json{{"type", "array"}, {"minItems", bound % 3},
                                       {"maxItems", bound + 1},
                                       {"items", json{{"type", "integer"},
