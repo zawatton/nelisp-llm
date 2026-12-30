@@ -1271,10 +1271,9 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                                 (and end-token (< end-token bound) end-token)
                                 bound))
                  (raw (substring text value-start value-end))
-                 (value (if close
-                            (condition-case nil (nl-llm-toolcall--json-read raw)
-                              (error raw))
-                          (string-trim-right raw))))
+                 (clean (string-trim-right raw))
+                 (value (condition-case nil (nl-llm-toolcall--json-read clean)
+                          (error clean))))
             (if (or close (not partial))
                 (setq calls-args (plist-put calls-args (intern (concat ":" param-name)) value)
                       at (if close (+ close (length "\n</rfl:parameter>")) value-end))

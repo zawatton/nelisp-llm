@@ -44,6 +44,10 @@ int main() {
         auto start = p.literal("<|start|>assistant");
         auto eog_parser = p.choice();
         for (const auto & token : eog) eog_parser |= p.literal(token);
+        auto next_param = eog_parser | p.literal("<rfl:parameter name=\"") | p.literal("<|end|>");
+        auto arg_close = p.tool_arg_close(
+            p.literal("\n</rfl:parameter>") |
+            (p.literal("\n") + p.peek(p.optional(p.literal("\n")) + next_param)));
         std::vector<std::string> analysis_ends = {"<|end|>"};
         analysis_ends.insert(analysis_ends.end(), eog.begin(), eog.end());
         auto analysis = p.literal("<|channel|>analysis<|message|>") +
@@ -54,7 +58,7 @@ int main() {
             p.tool_arg_open(p.literal("<rfl:parameter name=\"") + p.tool_arg_name(param_name) +
                             p.literal("\">\n")) +
             p.tool_arg_json_value(p.json()) +
-            p.tool_arg_close(p.literal("\n</rfl:parameter>")));
+            arg_close);
         auto tool_choice = p.choice();
         for (const auto & name : names) {
             auto call = p.tool(
@@ -74,6 +78,8 @@ int main() {
     std::vector<std::string> inputs = {
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|>"
         "<rfl:parameter name=\"arg1\">\n1\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|>"
+        "<rfl:parameter name=\"arg1\">\n2\n<|call|>",
         "<|start|>assistant<|channel|>analysis<|message|>consider this<|end|>"
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|>"
         "<rfl:parameter name=\"arg1\">\n{\"nested\":[1,true]}\n</rfl:parameter>"

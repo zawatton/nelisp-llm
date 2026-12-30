@@ -2641,7 +2641,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Harmony XML b13726 PEG fixture (%d cases)" count)
-       (and (= count 262) (= mismatches 0)))
+       (and (= count 263) (= mismatches 0)))
       (nl-llm-toolcall-test-check "Harmony XML trigger and call grammar"
         (and (eq 'harmony-xml (nl-llm-toolcall-parser-format harmony-xml))
              (member "<|start|>assistant to=" (nl-llm-toolcall-trigger-words harmony-xml))
