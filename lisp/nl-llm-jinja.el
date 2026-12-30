@@ -2310,8 +2310,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            (nl-llm-jinja--float-to-int value)))
         ((eq value t) 1)
         ((eq value :false) 0)
-        (t (error "%s is not an int value"
-                  (nl-llm-jinja--value-type-name value)))))
+        (t (error "%s%s is not an int value"
+                  (nl-llm-jinja--value-type-name value)
+                  (if (and (eq value nl-llm-jinja--missing)
+                           nl-llm-jinja--undefined-hint)
+                      (format " (hint: '%s')" nl-llm-jinja--undefined-hint)
+                    "")))))
 
 (defun nl-llm-jinja--as-float-argument (value)
   "Convert numeric VALUE as b13726 `value::as_float' does."
@@ -2322,8 +2326,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (read (if (< value 0) "-1.0e+INF" "1.0e+INF")))))
         ((eq value t) 1.0)
         ((eq value :false) 0.0)
-        (t (error "%s is not a float value"
-                  (nl-llm-jinja--value-type-name value)))))
+        (t (error "%s%s is not a float value"
+                  (nl-llm-jinja--value-type-name value)
+                  (if (and (eq value nl-llm-jinja--missing)
+                           nl-llm-jinja--undefined-hint)
+                      (format " (hint: '%s')" nl-llm-jinja--undefined-hint)
+                    "")))))
 
 (defun nl-llm-jinja--parse-float-prefix (string)
   "Parse the leading floating value in STRING like C++ std::stod.
@@ -2851,16 +2859,25 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (signal 'error
                     (list (format "Function 'range' expected between 1 and 3 arguments, got %d"
                                   (length arguments)))))
-          (unless (integerp (car arguments))
-            (nl-llm-jinja--typed-argument-error
-             "St10shared_ptrIN5jinja11value_int_tEE" (car arguments) "range"))
-          (dolist (argument (cdr arguments))
-            (unless (integerp argument)
-              (error "%s is not an int value"
-                     (nl-llm-jinja--value-type-name argument))))
+          (if (nl-llm-jinja--keyword-argument-p (car arguments))
+              (signal 'error
+                      (list "Function 'range' expected value of type St10shared_ptrIN5jinja11value_int_tEE, got KwArg"))
+            (unless (integerp (car arguments))
+              (nl-llm-jinja--typed-argument-error
+               "St10shared_ptrIN5jinja11value_int_tEE" (car arguments) "range")))
           (let* ((start (if (= (length arguments) 1) 0 (car arguments)))
-                 (stop (if (= (length arguments) 1) (car arguments) (cadr arguments)))
-                 (step (if (= (length arguments) 3) (nth 2 arguments) 1)))
+                 (stop-argument (if (= (length arguments) 1)
+                                    (car arguments) (cadr arguments)))
+                 (stop (if (nl-llm-jinja--keyword-argument-p stop-argument)
+                           (error "KwArg is not an int value")
+                         (nl-llm-jinja--as-int-argument stop-argument)))
+                 (step (if (= (length arguments) 3)
+                           (if (nl-llm-jinja--keyword-argument-p
+                                (nth 2 arguments))
+                               (error "KwArg is not an int value")
+                             (nl-llm-jinja--as-int-argument
+                              (nth 2 arguments)))
+                         1)))
             (when (= step 0)
               (error "range() step argument must not be zero"))
             (vconcat (if (> step 0)

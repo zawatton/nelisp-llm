@@ -367,6 +367,8 @@ CASES = [
      r"""{{ '\xE9' }}|{{ '\x414' }}""", {}),
     ("safe filter on undefined", "{{ absent|safe }}", {}),
     ("trim filter on undefined", "{{ absent|trim }}", {}),
+    ("range converts later numeric and Boolean arguments",
+     "{{ range(4, false)|tojson }}|{{ range(4, 1.5)|tojson }}|{{ range(0, 5, 2.5)|tojson }}", {}),
 ]
 
 
