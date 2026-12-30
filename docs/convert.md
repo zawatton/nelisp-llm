@@ -1057,6 +1057,11 @@ norm names through their GGUF tensor names and passes ordinary names and data
 through. 1,030 source-executed values, shapes, layer IDs, and missing-ID cases
 pass on Emacs and NeLisp.
 
+Gemma4 Unified conversion reads `suppress_tokens` from `generation_config.json`
+and emits the writer call whenever the field is present, including an empty
+list. Missing file, missing field, and explicit null all skip that call. 1,030
+source-executed file cases pass on Emacs and NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.

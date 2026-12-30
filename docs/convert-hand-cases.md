@@ -172,3 +172,15 @@ These hand inputs are taken from the Gemma3n and Gemma4 method fixtures. Expecte
 | 166 | Gemma4 DSpark tensor modification: random-0-3 | `"model.layers.3.post_attention_layernorm.weight"` | `error: "AssertionError: "` | match |
 | 167 | Gemma4 DSpark tensor modification: random-0-4 | `"model.layers.4.post_attention_layernorm.weight"` | `[["blk.4.post_attention_norm.weight",[[0.75,-0.5,1.25],[-1.0,1.5,-1.0],[1.25,-1.25,1.75...` | match |
 | 168 | Gemma4 DSpark tensor modification: random-0-5 | `"model.layers.5.post_attention_layernorm.weight"` | `[["blk.5.post_attention_norm.weight",[[-2.25,0.25],[-1.0,0.0]]]]` | match |
+| 169 | Gemma4 Unified suppress tokens: config-absent | `{"expected":{"null":true},"has_config":false,"label":"config-absent"}` | `{"null":true}` | match |
+| 170 | Gemma4 Unified suppress tokens: suppress-key-absent | `{"config":{},"expected":{"null":true},"has_config":true,"label":"suppress-key-absent"}` | `{"null":true}` | match |
+| 171 | Gemma4 Unified suppress tokens: suppress-null | `{"config":{"suppress_tokens":null},"expected":{"null":true},"has_config":true,"label":"...` | `{"null":true}` | match |
+| 172 | Gemma4 Unified suppress tokens: suppress-empty | `{"config":{"suppress_tokens":[]},"expected":[],"has_config":true,"label":"suppress-empty"}` | `[]` | match |
+| 173 | Gemma4 Unified suppress tokens: suppress-single | `{"config":{"suppress_tokens":[0]},"expected":[0],"has_config":true,"label":"suppress-si...` | `[0]` | match |
+| 174 | Gemma4 Unified suppress tokens: suppress-many | `{"config":{"suppress_tokens":[1,17,255]},"expected":[1,17,255],"has_config":true,"label...` | `[1,17,255]` | match |
+| 175 | Gemma4 Unified suppress tokens: random-0-0 | `{"config":{},"expected":{"null":true},"has_config":true,"label":"random-0-0"}` | `{"null":true}` | match |
+| 176 | Gemma4 Unified suppress tokens: random-0-1 | `{"config":{},"expected":{"null":true},"has_config":true,"label":"random-0-1"}` | `{"null":true}` | match |
+| 177 | Gemma4 Unified suppress tokens: random-0-2 | `{"config":{"suppress_tokens":[]},"expected":[],"has_config":true,"label":"random-0-2"}` | `[]` | match |
+| 178 | Gemma4 Unified suppress tokens: random-0-3 | `{"expected":{"null":true},"has_config":false,"label":"random-0-3"}` | `{"null":true}` | match |
+| 179 | Gemma4 Unified suppress tokens: random-0-4 | `{"expected":{"null":true},"has_config":false,"label":"random-0-4"}` | `{"null":true}` | match |
+| 180 | Gemma4 Unified suppress tokens: random-0-5 | `{"config":{"suppress_tokens":[]},"expected":[],"has_config":true,"label":"random-0-5"}` | `[]` | match |

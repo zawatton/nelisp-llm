@@ -889,6 +889,20 @@ This covers the DSpark method body after inherited DFlash metadata calls."
                (t name))))
     (list :outputs (list (cons output-name data)))))
 
+(defun nl-llm-convert-gemma4-unified-suppress-tokens (model-directory)
+  "Read b13726 Gemma4UnifiedModel suppress_tokens from MODEL-DIRECTORY."
+  (let ((file (expand-file-name "generation_config.json" model-directory)))
+    (if (file-regular-p file)
+        (let* ((config (nl-llm-convert--json-object-file file))
+               (tokens (gethash "suppress_tokens" config :null)))
+          tokens)
+      :null)))
+
+(defun nl-llm-convert-gemma4-unified-suppress-operations (suppress-tokens)
+  "Return Gemma4UnifiedModel.set_gguf_parameters extra calls."
+  (unless (eq suppress-tokens :null)
+    (list (cons 'add_suppress_tokens suppress-tokens))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))
