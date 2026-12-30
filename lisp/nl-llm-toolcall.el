@@ -3171,7 +3171,7 @@ Return the grammar rules under NAME, falling back to a string rule."
              (and (listp items)
                   (or (null items) (not (keywordp (car items)))))))))
 
-(defun nl-llm-toolcall--harmony-xml-nested-array-rules (schema name quote)
+(defun nl-llm-toolcall--harmony-xml-nested-array-rules (schema name quote &optional path)
   "Build recursive GBNF rules for array SCHEMA under NAME."
   (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
   (if (nl-llm-toolcall--harmony-xml-tuple-items-p schema)
@@ -3205,9 +3205,10 @@ Return the grammar rules under NAME, falling back to a string rule."
                                        (concat " " (funcall quote ",") " space "))
                             (funcall quote "]"))))
           (cons (cons rule (sort rules #'string<)) (delete-dups types))))
-    (nl-llm-toolcall--harmony-xml-nested-array-simple-rules schema name quote)))
+    (nl-llm-toolcall--harmony-xml-nested-array-simple-rules schema name quote path)))
 
-(defun nl-llm-toolcall--harmony-xml-nested-array-simple-rules (schema name quote)
+(defun nl-llm-toolcall--harmony-xml-nested-array-simple-rules
+    (schema name quote &optional path)
   "Build repeated-item GBNF rules for array SCHEMA under NAME."
   (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
   (let* ((items (nl-llm-toolcall--harmony-xml-unwrapping-allof
@@ -3222,8 +3223,10 @@ Return the grammar rules under NAME, falling back to a string rule."
          (nested-items (plist-get items :items))
          (item-pattern (plist-get items :pattern))
          (item-format (plist-get items :format))
-         (item-min-length (nl-llm-toolcall--harmony-xml-schema-count items :minLength 0))
-         (item-max-length (nl-llm-toolcall--harmony-xml-schema-count items :maxLength 2147483647))
+         (item-min-length (nl-llm-toolcall--harmony-xml-schema-count
+                           items :minLength 0 (and path (concat path "/items"))))
+         (item-max-length (nl-llm-toolcall--harmony-xml-schema-count
+                           items :maxLength 2147483647 (and path (concat path "/items"))))
          (item-minimum (plist-get items :minimum))
          (item-maximum (plist-get items :maximum))
          (item-value
@@ -3249,9 +3252,10 @@ Return the grammar rules under NAME, falling back to a string rule."
                 ((equal item-type "object") "object")
                 ((equal item-type "array") "array")
                 (t "json-value")))
-         (min-items (nl-llm-toolcall--harmony-xml-schema-count schema :minItems 0))
+         (min-items (nl-llm-toolcall--harmony-xml-schema-count schema :minItems 0 path))
          (max-items (max min-items
-                         (nl-llm-toolcall--harmony-xml-schema-count schema :maxItems 2147483647)))
+                         (nl-llm-toolcall--harmony-xml-schema-count
+                          schema :maxItems 2147483647 path)))
          (has-max (/= max-items 2147483647))
          (separator (concat "(" (funcall quote ",") " space " item-value ")"))
          (repeat-min (if (= min-items 0) 0 (1- min-items)))
@@ -3367,9 +3371,10 @@ Return the grammar rules under NAME, falling back to a string rule."
                 suffix (1+ suffix)))
         (list rule-name (cons (list rule-name key value rule-body) definitions))))))
 
-(defun nl-llm-toolcall--harmony-xml-object-schema-rules (schema name quote)
+(defun nl-llm-toolcall--harmony-xml-object-schema-rules (schema name quote &optional path)
   "Return b13726-style object rules and primitive types from SCHEMA."
-  (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
+  (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema)
+        path (or path "#"))
   (let ((properties (plist-get schema :properties))
         (required (plist-get schema :required))
         (has-additional (plist-member schema :additionalProperties))
@@ -3382,6 +3387,7 @@ Return the grammar rules under NAME, falling back to a string rule."
         (additional-key-name nil))
     (cl-loop for (key child) on properties by #'cddr do
              (let* ((key-name (substring (symbol-name key) 1))
+                    (child-path (concat path "/properties/" key-name))
                     (child (nl-llm-toolcall--harmony-xml-unwrapping-allof child))
                     (child-ref-name (plist-get child :nl-llm-toolcall-ref-name))
                     (child-type (plist-get child :type))
@@ -3390,8 +3396,10 @@ Return the grammar rules under NAME, falling back to a string rule."
                     (child-items (plist-get child :items))
                     (child-pattern (plist-get child :pattern))
                     (child-format (plist-get child :format))
-                    (child-min-length (nl-llm-toolcall--harmony-xml-schema-count child :minLength 0))
-                    (child-max-length (nl-llm-toolcall--harmony-xml-schema-count child :maxLength 2147483647))
+                    (child-min-length (nl-llm-toolcall--harmony-xml-schema-count
+                                       child :minLength 0 child-path))
+                    (child-max-length (nl-llm-toolcall--harmony-xml-schema-count
+                                       child :maxLength 2147483647 child-path))
                     (item-const-p (and (listp child-items)
                                        (plist-member child-items :const)))
                     (item-const (and (listp child-items)
@@ -3526,7 +3534,7 @@ Return the grammar rules under NAME, falling back to a string rule."
                    (dolist (line branch-rules) (push line rules))))
                (when (and (equal child-type "object") child-properties)
                  (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
-                                child child-value quote)))
+                                child child-value quote child-path)))
                    (dolist (line (car nested)) (push line rules))
                    (setq types (append (cdr nested) types))))
                (when (and (equal child-type "string") child-pattern)
@@ -3575,9 +3583,11 @@ Return the grammar rules under NAME, falling back to a string rule."
                                                 (equal item-format "uuid")) "uuid")
                                           ((equal item-type "string") "string")
                                           (t "json-value"))))
-                        (min-items (nl-llm-toolcall--harmony-xml-schema-count child :minItems 0))
+                        (min-items (nl-llm-toolcall--harmony-xml-schema-count
+                                    child :minItems 0 child-path))
                         (max-items (max min-items
-                                        (nl-llm-toolcall--harmony-xml-schema-count child :maxItems 2147483647)))
+                                        (nl-llm-toolcall--harmony-xml-schema-count
+                                         child :maxItems 2147483647 child-path)))
                         (has-max (/= max-items 2147483647))
                         (separator (concat "(" (funcall quote ",") " space " item-value ")"))
                         (repeat-min (if (= min-items 0) 0 (1- min-items)))
@@ -3627,13 +3637,13 @@ Return the grammar rules under NAME, falling back to a string rule."
                    (when (and (equal item-type "object") item-properties)
                      (let ((item-rules
                             (nl-llm-toolcall--harmony-xml-object-schema-rules
-                             child-items item-value quote)))
+                             child-items item-value quote (concat child-path "/items"))))
                        (dolist (line (car item-rules)) (push line rules))
                        (setq types (append (cdr item-rules) types))))
                    (when (and (equal item-type "array") item-items)
                      (let ((item-rules
                             (nl-llm-toolcall--harmony-xml-nested-array-rules
-                             child-items item-value quote)))
+                             child-items item-value quote (concat child-path "/items"))))
                        (dolist (line (car item-rules)) (push line rules))
                        (setq types (append (cdr item-rules) types))))
                    (when (and (equal item-type "string") item-pattern)
@@ -4311,7 +4321,7 @@ Return the grammar rules under NAME, falling back to a string rule."
             (dolist (line branch-rules) (push line rules))))
         (when (and (equal type "array") tuple-items)
           (let ((nested (nl-llm-toolcall--harmony-xml-nested-array-rules
-                         schema value quote)))
+                         schema value quote schema-path)))
             (dolist (line (car nested)) (push line rules))
             (setq types (append (cdr nested) types))))
         (when (and (equal type "integer")
@@ -4484,7 +4494,8 @@ Return the grammar rules under NAME, falling back to a string rule."
         (when (equal type "object")
           (if (or properties (plist-member schema :additionalProperties))
               (let ((object-rules
-                     (nl-llm-toolcall--harmony-xml-object-schema-rules schema value quote)))
+                     (nl-llm-toolcall--harmony-xml-object-schema-rules
+                      schema value quote schema-path)))
                 (dolist (line (car object-rules)) (push line rules))
                 (setq types (append (cdr object-rules) types)))
             (push (format "%s ::= object\n" value) rules)))

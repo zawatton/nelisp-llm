@@ -1658,6 +1658,10 @@ int main() {
                       << hex_text(schema.dump()) << '\t' << hex_text(selected) << '\n';
         }
     }
+    const json nested_invalid_count{{"type", "object"},
+        {"properties", json{{"value", json{{"type", "object"},
+            {"properties", json{{"numbers", json{{"type", "array"}, {"minItems", -1},
+                                                  {"items", json{{"type", "integer"}}}}}}}}}}}};
     for (const json & schema : {
              json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", "string"}, {"format", 1}}}}}},
@@ -1673,6 +1677,7 @@ int main() {
              json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", "array"}, {"maxItems", -1},
                                                        {"items", json{{"type", "integer"}}}}}}}},
+             nested_invalid_count,
          }) {
         std::string reference_error;
         try {
