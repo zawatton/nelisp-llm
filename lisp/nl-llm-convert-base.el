@@ -458,6 +458,22 @@ names through the inherited BERT and TextModel filters."
             (setcar (nthcdr index token-types) 1)))))
     (list tokens token-types pre-tokenizer)))
 
+(defun nl-llm-convert-modernbert-gguf-operations (hparams)
+  "Return b13726 ModernBertModel.set_gguf_parameters writer operations.
+HPARAMS is the model configuration; inherited BERT operations are handled by
+the parent converter."
+  (let ((pattern (gethash "global_attn_every_n_layers" hparams :missing))
+        (hidden-act (gethash "hidden_activation" hparams :missing)))
+    (append
+     (list (list 'add_sliding_window (gethash "local_attention" hparams)))
+     (unless (or (eq pattern :missing) (eq pattern :null))
+       (list (list 'add_sliding_window_pattern pattern)))
+     (list (list 'add_rope_scaling_type "NONE")
+           (list 'add_vocab_size (gethash "vocab_size" hparams)))
+     (when (and (not (eq hidden-act :missing))
+                (nl-llm-convert--python-truthy-p hidden-act))
+       (list (list 'add_hidden_act hidden-act))))))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
