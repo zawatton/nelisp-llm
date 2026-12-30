@@ -460,7 +460,11 @@ int main() {
                         value += quantifiers[choose(4)];
                     return value;
                 };
-                pattern = "^(?:" + nested_atom() + "|(?:" + nested_atom() + "|" + nested_atom() + "))";
+                std::string group = nested_atom();
+                const int nesting = 1 + choose(6);
+                for (int level = 0; level < nesting; level++)
+                    group = "(?:" + nested_atom() + "|" + group + ")";
+                pattern = "^" + group;
                 const int ending = choose(5);
                 pattern += ending == 0 ? ".*$" :
                            ending == 1 ? "+$" :

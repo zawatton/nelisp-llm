@@ -177,7 +177,7 @@ than writing expected output by hand.
 | 117 | Seeded grouped alternations with `.*`, `*`, `+`, `?`, or no suffix (`common/json-schema-to-grammar.cpp`) | Pass | 384 patterns over eight seeds vary branch count, literals, character classes, dots, and branch quantifiers; all generated grammar rules match b13726 in Emacs and NeLisp |
 | 118 | Harmony XML escaped regex punctuation `^id\.json$` (`common/json-schema-to-grammar.cpp`) | Pass | Reference emits the literal string rule `"id.json"`; the local scanner handles escaped punctuation and matches the direct b13726 fixture plus seeded escaped dot, plus, and parenthesis patterns |
 | 119 | Harmony XML escaped character classes (`common/json-schema-to-grammar.cpp`) | Pass | Direct b13726 fixtures cover escaped hyphen, escaped closing bracket, and hexadecimal class escapes; the seeded pattern generator also exercises escaped classes with repeat operators |
-| 120 | Harmony XML nested alternatives `^(?:ab|(?:cd|ef))$` (`common/json-schema-to-grammar.cpp`) | Pass | Direct b13726 grammar fixture matches the nested expression; 49 seeded nested patterns across eight seeds also match the reference |
+| 120 | Harmony XML nested alternatives `^(?:ab|(?:cd|ef))$` (`common/json-schema-to-grammar.cpp`) | Pass | Direct b13726 grammar fixture matches the nested expression; 38 seeded nested patterns across eight seeds, reaching six group levels, also match the reference |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
