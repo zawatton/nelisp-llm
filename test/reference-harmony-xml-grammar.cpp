@@ -310,6 +310,18 @@ int main() {
         if (line.rfind("harmony-xml-pattern-literal ::= ", 0) == 0)
             std::cout << "literal\t" << line << '\n';
     }
+    auto escaped_pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-pattern-escaped",
+                        json{{"type", "string"}, {"pattern", "^id\\.json$"}});
+    });
+    const auto escaped_pattern_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        escaped_pattern_parser.build_grammar(builder);
+    });
+    std::istringstream escaped_pattern_lines(escaped_pattern_grammar);
+    for (std::string line; std::getline(escaped_pattern_lines, line);) {
+        if (line.rfind("harmony-xml-pattern-escaped ::= ", 0) == 0)
+            std::cout << "escaped\t" << line << '\n';
+    }
     auto dot_pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-pattern-dot",
                         json{{"type", "string"}, {"pattern", "^a.b$"}});
@@ -401,7 +413,7 @@ int main() {
     const std::vector<uint32_t> pattern_seeds = {
         1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322, 3735928559
     };
-    const std::vector<std::string> atoms = {"[A-Z]", "[0-9]", "[a-z]", "a", "x", "-", "."};
+    const std::vector<std::string> atoms = {"[A-Z]", "[0-9]", "[a-z]", "a", "x", "-", ".", "\\.", "\\+", "\\("};
     const std::vector<std::string> quantifiers = {"", "*", "+", "?", "{2}", "{1,3}", "{2,4}"};
     size_t case_index = 0;
     for (const auto seed : pattern_seeds) {
@@ -416,9 +428,11 @@ int main() {
                     if (branch) pattern += "|";
                     const int atom_count = 1 + choose(3);
                     for (int atom = 0; atom < atom_count; atom++) {
-                        auto value = atoms[choose(atoms.size() - 1)];
+                        const auto atom_choice = choose(atoms.size() - 1);
+                        auto value = atoms[atom_choice < 6 ? atom_choice : atom_choice + 1];
                         pattern += value;
-                        if (value != ".") pattern += quantifiers[choose(4)];
+                        if (value != "." && value.find('\\') == std::string::npos)
+                            pattern += quantifiers[choose(4)];
                     }
                 }
                 const int ending = choose(5);
@@ -430,8 +444,10 @@ int main() {
                 pattern = "^";
                 const int atom_count = 1 + choose(5);
                 for (int atom = 0; atom < atom_count; atom++) {
-                    pattern += atoms[choose(atoms.size())];
-                    pattern += quantifiers[choose(quantifiers.size())];
+                    const auto value = atoms[choose(atoms.size())];
+                    pattern += value;
+                    if (value.find('\\') == std::string::npos)
+                        pattern += quantifiers[choose(quantifiers.size())];
                 }
                 pattern += "$";
             }

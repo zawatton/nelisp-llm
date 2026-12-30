@@ -2398,11 +2398,66 @@ markers remain in content until their call can be parsed."
                 (if dot-star " dot*" tail) ") " (funcall quote "\"") "\n"
                 (if dot-star "dot ::= [^\\x0A\\x0D]\n" ""))))))
 
+(defun nl-llm-toolcall--harmony-xml-escaped-pattern-rule (pattern name quote)
+  "Compile PATTERN when it uses escaped regex punctuation as literal text."
+  (when (and (stringp pattern) (> (length pattern) 2)
+             (eq (aref pattern 0) ?^) (eq (aref pattern (1- (length pattern))) ?$))
+    (let ((position 1) (limit (1- (length pattern))) (class nil) (escaped nil)
+          (sentinel ?~) (mappings nil) (pieces nil) (valid t))
+      (while (and (< position limit) valid)
+        (let ((char (aref pattern position)))
+          (cond
+           (escaped (push (char-to-string char) pieces) (setq escaped nil))
+           ((eq char ?\\)
+            (if class
+                (progn (push (char-to-string char) pieces) (setq escaped t))
+              (if (and (< (1+ position) limit)
+                       (memq (aref pattern (1+ position))
+                             '(?^ ?$ ?. ?* ?+ ?? ?\( ?\) ?\[ ?\] ?{ ?} ?| ?\\)))
+                  (progn
+                    (while (and (> sentinel ? )
+                                (or (assq sentinel mappings)
+                                    (memq sentinel '(?\\ ?\" ?\[ ?\] ?{ ?} ?\( ?\) ?| ?. ?^ ?$ ?* ?+ ??))
+                                    (string-match-p (regexp-quote (char-to-string sentinel)) pattern)
+                                    (string-match-p (regexp-quote (char-to-string sentinel)) name)))
+                      (setq sentinel (1- sentinel)))
+                    (if (<= sentinel ? )
+                        (setq valid nil)
+                      (push (cons sentinel (aref pattern (1+ position))) mappings)
+                      (push (char-to-string sentinel) pieces)
+                      (setq sentinel (1- sentinel) position (1+ position))))
+                (setq valid nil))))
+           ((eq char ?\[) (setq class t) (push "[" pieces))
+           ((and class (eq char ?\])) (setq class nil) (push "]" pieces))
+           (t (push (char-to-string char) pieces))))
+        (setq position (1+ position)))
+      (when (and valid mappings)
+        (let ((result
+               (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                (concat "^" (apply #'concat (nreverse pieces)) "$") name quote)))
+          (when result
+            (dolist (mapping mappings result)
+              (setq result
+                    (concat
+                     (mapconcat
+                      (lambda (line)
+                        (let ((rule-start (string-match " ::= " line)))
+                          (if rule-start
+                              (concat (substring line 0 (+ rule-start 5))
+                                      (replace-regexp-in-string
+                                       (regexp-quote (char-to-string (car mapping)))
+                                       (char-to-string (cdr mapping))
+                                       (substring line (+ rule-start 5)) t t))
+                            line)))
+                      (split-string result "\n" t) "\n")
+                     "\n")))))))))
+
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
   "Compile anchored PATTERN made of literals, classes, dots, and repeats.
 Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
   (save-match-data
-    (or (nl-llm-toolcall--harmony-xml-pattern-alternation-dot-star-rule pattern name quote)
+    (or (nl-llm-toolcall--harmony-xml-escaped-pattern-rule pattern name quote)
+        (nl-llm-toolcall--harmony-xml-pattern-alternation-dot-star-rule pattern name quote)
         (nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule pattern name quote)
         (when (and (stringp pattern) (> (length pattern) 2)
              (eq (aref pattern 0) ?^)

@@ -14,3 +14,7 @@ lower-open	harmony-xml-pattern-lower-open ::= "\"" (harmony-xml-pattern-lower-op
 lower-open	harmony-xml-pattern-lower-open-1 ::= [0-9]
 group-dot-star	dot ::= [^\x0A\x0D]
 group-dot-star	harmony-xml-pattern-group-dot-star ::= "\"" (("ab" | "cd") dot*) "\""
+escaped	harmony-xml-pattern-escaped ::= "\"" ("id.json") "\""
+escaped	harmony-xml-pattern-escaped ::= "\"" ("id.json") "\""
+escaped	harmony-xml-pattern-escaped ::= "\"" ("id.json") "\""
+escaped	harmony-xml-pattern-escaped ::= "\"" ("id.json") "\""
