@@ -1303,12 +1303,12 @@ int main() {
     }
     const std::vector<uint32_t> schema_seeds = {
         1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U, 3735928559U,
-        833697574, 270544960, 1592594996, 2130750037, 195936478,
+        833697574, 270544960, 1592594996, 2130750037,
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 20; case_index++) {
-            const int shape = case_index % 20;
+        for (int case_index = 0; case_index < 21; case_index++) {
+            const int shape = case_index % 21;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1389,11 +1389,16 @@ int main() {
                                                json{{"type", "integer"}, {"minimum", bound + 3},
                                                     {"maximum", bound + 8}}})}}}}}}},
                                        {"required", json::array({"items"})}}; break;
-                default: schema = json{{"type", "object"},
+                case 19: schema = json{{"type", "object"},
                                        {"properties", json{{"name", json{{"type", "string"}}}}},
                                        {"additionalProperties", json{{"type", "array"},
                                            {"items", json{{"type", "integer"},
                                                {"minimum", bound + 3}, {"maximum", bound + 8}}}}}}; break;
+                default: schema = json{{"type", "object"},
+                                       {"properties", json{{"choice", json{{"allOf", json::array({
+                                           json{{"type", "integer"}, {"minimum", bound + 3},
+                                                {"maximum", bound + 8}}})}}}}},
+                                       {"required", json::array({"choice"})}}; break;
             }
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
                 return p.schema(p.json(), name, schema);

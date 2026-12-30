@@ -2786,6 +2786,16 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (or (listp type) (vectorp type)))
           (mapcar (lambda (item) (list :type item)) (append type nil))))))
 
+(defun nl-llm-toolcall--harmony-xml-unwrapping-allof (schema)
+  "Resolve single-child SCHEMA allOf wrappers as llama.cpp b13726 does."
+  (let ((all-of (and (listp schema) (plist-get schema :allOf))))
+    (if (and all-of (= (length all-of) 1)
+             (cl-loop for tail on schema by #'cddr
+                      always (memq (car tail) '(:allOf :title :description :$schema :$id))))
+        (nl-llm-toolcall--harmony-xml-unwrapping-allof
+         (if (vectorp all-of) (aref all-of 0) (car all-of)))
+      schema)))
+
 (defun nl-llm-toolcall--harmony-xml-integer-range
     (minimum maximum &optional decimals-left nested)
   "Return llama.cpp's b13726 GBNF for integer bounds MINIMUM and MAXIMUM."
@@ -2922,6 +2932,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
 
 (defun nl-llm-toolcall--harmony-xml-union-branch (schema name quote)
   "Return the value, rules, and type markers for union branch SCHEMA at NAME."
+  (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
   (let* ((type (plist-get schema :type))
          (const-p (plist-member schema :const))
          (const (plist-get schema :const))
@@ -3015,7 +3026,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
 
 (defun nl-llm-toolcall--harmony-xml-nested-array-rules (schema name quote)
   "Build recursive GBNF rules for array SCHEMA under NAME."
-  (let* ((items (plist-get schema :items))
+  (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
+  (let* ((items (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                 (plist-get schema :items)))
          (item-type (plist-get items :type))
          (item-const-p (plist-member items :const))
          (item-const (plist-get items :const))
@@ -3145,16 +3158,19 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
 
 (defun nl-llm-toolcall--harmony-xml-object-schema-rules (schema name quote)
   "Return b13726-style object rules and primitive types from SCHEMA."
+  (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
   (let ((properties (plist-get schema :properties))
         (required (plist-get schema :required))
         (has-additional (plist-member schema :additionalProperties))
-        (additional (plist-get schema :additionalProperties))
+        (additional (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                     (plist-get schema :additionalProperties)))
         (open-empty (and (null (plist-get schema :properties))
                          (eq (plist-get schema :additionalProperties) t)))
         (rules nil) (types nil) (required-keys nil) (optional-keys nil)
         (kv-rules nil) (additional-key-name nil))
     (cl-loop for (key child) on properties by #'cddr do
              (let* ((key-name (substring (symbol-name key) 1))
+                    (child (nl-llm-toolcall--harmony-xml-unwrapping-allof child))
                     (child-type (plist-get child :type))
                     (child-union (nl-llm-toolcall--harmony-xml-schema-union child))
                     (child-properties (plist-get child :properties))
@@ -3447,7 +3463,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (value-maximum (and (listp additional) (plist-get additional :maximum)))
              (value-properties (and (listp additional)
                                     (plist-get additional :properties)))
-             (value-items (and (listp additional) (plist-get additional :items)))
+             (value-items (and (listp additional)
+                               (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                                (plist-get additional :items))))
              (value-item-type (and (listp value-items)
                                    (plist-get value-items :type)))
              (value-item-properties (and (listp value-items)
@@ -3809,25 +3827,29 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
           (cl-loop for tool in (nl-llm-toolcall-parser-tools parser)
                    when (or (null selected)
                             (equal selected (nl-llm-toolcall--declared-name tool)))
-                   append (let* ((schema (nl-llm-toolcall--schema-for
-                                         parser (nl-llm-toolcall--declared-name tool)))
+                   append (let* ((schema (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                                          (nl-llm-toolcall--schema-for
+                                           parser (nl-llm-toolcall--declared-name tool))))
                                  (properties (and (listp schema)
                                                   (plist-get schema :properties))))
                             (cl-loop for (key child) on properties by #'cddr
                                      collect (cons (substring (symbol-name key) 1)
-                                                   child)))))
+                                                   (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                                                    child))))))
          (rules nil)
          (names nil)
          (types nil)
          (formats nil)
          (index 0))
     (dolist (parameter parameters)
-      (let* ((name (car parameter)) (schema (cdr parameter))
+      (let* ((name (car parameter))
+             (schema (nl-llm-toolcall--harmony-xml-unwrapping-allof (cdr parameter)))
              (type (plist-get schema :type))
              (enum (plist-get schema :enum))
              (union (or (plist-get schema :anyOf) (plist-get schema :oneOf)))
              (properties (plist-get schema :properties))
-             (items (plist-get schema :items))
+             (items (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                     (plist-get schema :items)))
              (format-type (plist-get schema :format))
              (pattern (plist-get schema :pattern))
              (min-length (or (plist-get schema :minLength) 0))
