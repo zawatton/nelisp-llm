@@ -467,6 +467,19 @@ Preserve an omitted tools field as undefined, as the reference does."
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((expected-file "test/fixtures/chat-kwargs-case.expected")
+      (case-fold-search t))
+  (nl-llm-chat-test-check
+   "chat kwargs keep field names case-sensitive"
+   (equal
+    (nl-llm-chat-apply nil
+                       '(:template "{{ bos_token }}|{{ BOS_TOKEN }}|{{ eos_token }}"
+                         :bos "[base]" :eos "[end]"
+                         :kwargs (:BOS_TOKEN "[upper]")))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
 (let ((expected-file "test/fixtures/chat-ascii-case.expected"))
   (nl-llm-chat-test-check
    "case tests and filters, and string alnum, match ASCII rules"
