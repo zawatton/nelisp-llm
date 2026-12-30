@@ -279,6 +279,12 @@ paths to decoded config.json objects. Return `(:module-paths PATHS
          (new-name (nl-llm-convert-map-tensor-name tensor-map name)))
     (list :outputs (list (cons new-name data)))))
 
+(defun nl-llm-convert-gemma3n-filter-tensor-name (name)
+  "Apply Gemma3NModel.filter_tensors from b13726 to NAME."
+  (when (string-suffix-p "_scale" name)
+    (setq name (concat name ".weight")))
+  (nl-llm-convert-filter-text-tensor-name name))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

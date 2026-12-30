@@ -949,3 +949,7 @@ once. The source oracle checks norm and ordinary tensors, mapped names, and
 mapping errors over 2,048 seeded tensors; all 2,053 cases pass on Emacs and
 NeLisp. The Gemma text modify helpers also now perform exactly one inherited
 name mapping, as in b13726.
+
+Gemma3n tensor filtering appends `.weight` to names ending in `_scale`, then
+uses TextModel and ModelBase filtering. All 2,060 hand and seeded source cases
+pass on Emacs and NeLisp.
