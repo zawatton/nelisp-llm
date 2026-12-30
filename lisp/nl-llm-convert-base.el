@@ -1479,11 +1479,20 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
                     (concat "visual." (substring name (length "model.visual.")))
                   name)))
       (when (string-prefix-p "visual." name)
-        (unless (string-match-p "language_model\\." name)
-          (if (string-suffix-p "e_score_correction_bias" name)
-              (replace-regexp-in-string "e_score_correction_bias"
-                                        "e_score_correction.bias" name t t)
-            name)))))))
+        (nl-llm-convert-mmproj-filter-tensor-name name))))))
+
+(defun nl-llm-convert-model-filter-tensor-name (name)
+  "Apply b13726 `ModelBase.filter_tensors' name handling to NAME."
+  (let ((result (if (string-suffix-p "e_score_correction_bias" name)
+                    (replace-regexp-in-string "e_score_correction_bias"
+                                              "e_score_correction.bias" name t t)
+                  name)))
+    (replace-regexp-in-string "language_model\\." "" result t t)))
+
+(defun nl-llm-convert-mmproj-filter-tensor-name (name)
+  "Apply b13726 `MmprojModel.filter_tensors' and ModelBase parent rules."
+  (unless (string-match-p "language_model\\." name)
+    (nl-llm-convert-model-filter-tensor-name name)))
 
 (defun nl-llm-convert--mmproj-find-param (hparams keys optional)
   "Apply b13726 `MmprojModel._find_param' to HPARAMS and KEYS."

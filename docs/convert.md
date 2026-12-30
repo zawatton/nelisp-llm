@@ -445,3 +445,7 @@ text width, initializes text/audio config fallbacks, resolves encoder configs,
 selects block counts, and merges `preprocessor_config.json` with
 `processor_config.json` overlays. Its source-executed oracle covers 6 named
 cases and 256 seeded hparam/file shapes; 262 cases pass on both runtimes.
+The shared `ModelBase.filter_tensors` suffix rewrite and
+`MmprojModel.filter_tensors` multimodal exclusion now have direct source
+coverage. 520 names exercise suffix rewriting, embedded `language_model.`
+filters, and unmodified names on both runtimes.
