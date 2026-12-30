@@ -2,20 +2,21 @@
 
 ## Current port status
 
-The latest b13726 regex grid covered all 104 pre-tokenizer names. For each
-reference-loadable type, it compared 20,000 sampled strings of length 0–6 over
-`{space, LF, CR, TAB, U+3000, a, 1, ', ., U+4E2D}` plus 200 long-run inputs.
-Both Emacs and NeLisp matched all 2,060,400 IDs exactly across 102 runnable
-types. The targeted `seed-coder` rerun was seed 924500; other per-type seeds
-were 923000 plus the pre-tokenizer's sorted index. `soprano` was skipped
-because the Qwen2 fixture has no unknown token, which the reference tokenizer
-requires. `whitespace` was skipped because b13726 aborts while loading the
-Qwen2 variant. The regex-grid runner records both exceptions.
+The latest b13726 regex grid (seed base 931000) covered all 104 pre-tokenizer
+names. For each reference-loadable type, it compared 20,000 sampled strings
+of length 0–6 over `{space, LF, CR, TAB, U+3000, a, 1, ', ., U+4E2D}` plus
+200 long-run inputs. Both Emacs and NeLisp matched all 2,060,400 IDs exactly
+across 102 runnable types; both detokenization modes also had zero differences.
+Per-type seeds were 931000 plus the pre-tokenizer's sorted index. `soprano`
+was skipped because the Qwen2 fixture has no unknown token, which the
+reference tokenizer requires. `whitespace` was skipped because b13726 aborts
+while loading the Qwen2 variant. The regex-grid runner records both
+exceptions.
 
 `make test-tokenizer` and `make test-tokenizer-nelisp` pass with zero
 differences. Emacs passed 127 core, 46 WPM, 127 SPM, 16 special, 1,838 model,
-and 4 line-ending cases; NeLisp passed the same groups. Encoding 100 KB took
-0.873 s in Emacs and 0.518 s in NeLisp (25,000 tokens). The separate regex
+and 4 line-ending cases; NeLisp passed the same groups. The latest 100 KB
+timings were 0.677 s in Emacs and 0.422 s in NeLisp (25,000 tokens). The regex
 grid compares IDs only; the full suites compare detokenized results too.
 
 The source-ordered regex fixes include backtracking of trailing whitespace,
