@@ -8,6 +8,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 static std::string hex_text(const std::string & text) {
@@ -322,6 +323,23 @@ int main() {
         if (line.rfind("harmony-xml-pattern-escaped ::= ", 0) == 0)
             std::cout << "escaped\t" << line << '\n';
     }
+    for (const auto & [label, regex] : std::vector<std::pair<std::string, std::string>>{
+             {"class-escaped-hyphen", "^[A\\-Z]$"},
+             {"class-escaped-close", "^[\\]]$"},
+             {"class-escaped-hex", "^[\\x41-\\x5A]$"}}) {
+        const auto name = "harmony-xml-pattern-" + label;
+        auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), name, json{{"type", "string"}, {"pattern", regex}});
+        });
+        const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+            parser.build_grammar(builder);
+        });
+        std::istringstream lines(grammar);
+        for (std::string line; std::getline(lines, line);) {
+            if (line.rfind(name + " ::= ", 0) == 0)
+                std::cout << label << '\t' << line << '\n';
+        }
+    }
     auto dot_pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-pattern-dot",
                         json{{"type", "string"}, {"pattern", "^a.b$"}});
@@ -413,7 +431,9 @@ int main() {
     const std::vector<uint32_t> pattern_seeds = {
         1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322, 3735928559
     };
-    const std::vector<std::string> atoms = {"[A-Z]", "[0-9]", "[a-z]", "a", "x", "-", ".", "\\.", "\\+", "\\("};
+    const std::vector<std::string> atoms = {
+        "[A-Z]", "[0-9]", "[a-z]", "[A\\-Z]", "[\\]]", "[\\x41-\\x5A]",
+        "a", "x", "-", ".", "\\.", "\\+", "\\("};
     const std::vector<std::string> quantifiers = {"", "*", "+", "?", "{2}", "{1,3}", "{2,4}"};
     size_t case_index = 0;
     for (const auto seed : pattern_seeds) {
@@ -428,10 +448,11 @@ int main() {
                     if (branch) pattern += "|";
                     const int atom_count = 1 + choose(3);
                     for (int atom = 0; atom < atom_count; atom++) {
-                        const auto atom_choice = choose(atoms.size() - 1);
-                        auto value = atoms[atom_choice < 6 ? atom_choice : atom_choice + 1];
+                        std::vector<std::string> branch_atoms;
+                        for (const auto & atom : atoms) if (atom != ".") branch_atoms.push_back(atom);
+                        auto value = branch_atoms[choose(branch_atoms.size())];
                         pattern += value;
-                        if (value != "." && value.find('\\') == std::string::npos)
+                        if (!value.empty() && value.front() != '\\')
                             pattern += quantifiers[choose(4)];
                     }
                 }
@@ -446,7 +467,7 @@ int main() {
                 for (int atom = 0; atom < atom_count; atom++) {
                     const auto value = atoms[choose(atoms.size())];
                     pattern += value;
-                    if (value.find('\\') == std::string::npos)
+                    if (value.empty() || value.front() != '\\')
                         pattern += quantifiers[choose(quantifiers.size())];
                 }
                 pattern += "$";

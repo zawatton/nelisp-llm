@@ -2452,6 +2452,33 @@ markers remain in content until their call can be parsed."
                       (split-string result "\n" t) "\n")
                      "\n")))))))))
 
+(defun nl-llm-toolcall--harmony-xml-pattern-class-end (pattern start limit)
+  "Return the end of a GBNF-compatible character class in PATTERN."
+  (let ((position (1+ start)) (closed nil) (valid t))
+    (while (and (< position limit) (not closed) valid)
+      (let ((char (aref pattern position)))
+        (cond
+         ((eq char ?\\)
+          (let* ((kind (and (< (1+ position) limit) (aref pattern (1+ position))))
+                 (size
+                  (cond
+                   ((memq kind '(?t ?r ?n ?\\ ?\" ?\[ ?\] ?-)) 2)
+                   ((memq kind '(?x ?u ?U))
+                    (let* ((digits (cdr (assq kind '((?x . 2) (?u . 4) (?U . 8)))))
+                           (end (+ position 2 digits)))
+                      (when (and (<= end limit)
+                                 (cl-loop for index from (+ position 2) below end
+                                          always (memq (aref pattern index)
+                                                       '(?0 ?1 ?2 ?3 ?4 ?5 ?6 ?7 ?8 ?9
+                                                         ?a ?b ?c ?d ?e ?f
+                                                         ?A ?B ?C ?D ?E ?F))))
+                        (+ 2 digits)))))))
+            (if size (setq position (+ position size))
+              (setq valid nil))))
+         ((eq char ?\]) (setq closed t))
+         (t (setq position (1+ position))))))
+    (and valid closed position)))
+
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
   "Compile anchored PATTERN made of literals, classes, dots, and repeats.
 Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
@@ -2467,7 +2494,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (while (and valid (< cursor limit))
         (let* ((character (aref pattern cursor))
                (class-end (and (eq character ?\[)
-                               (string-match "]" pattern cursor)))
+                               (nl-llm-toolcall--harmony-xml-pattern-class-end
+                                pattern cursor limit)))
                (class-valid (and class-end (< class-end limit)))
                (dot (eq character ?.))
                (atom-end (if class-valid

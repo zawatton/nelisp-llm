@@ -2831,6 +2831,27 @@
                       #'nl-llm-toolcall--gbnf-literal)))
         (nl-llm-toolcall-test-check "Harmony XML escaped regex literal matches b13726"
           (equal expected-line (and actual (substring actual 0 (1- (length actual)))))))
+      (let ((fixture-lines
+             (with-temp-buffer
+               (insert-file-contents
+                "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
+               (split-string (buffer-string) "\n" t)))
+            (cases '( ("class-escaped-hyphen" "^[A\\-Z]$")
+                      ("class-escaped-close" "^[\\]]$")
+                      ("class-escaped-hex" "^[\\x41-\\x5A]$"))))
+        (nl-llm-toolcall-test-check
+         "Harmony XML escaped character classes match b13726"
+         (cl-loop for (label pattern) in cases
+                  for fixture-line =
+                  (car (cl-remove-if-not
+                        (lambda (line) (string-prefix-p (concat label "\t") line))
+                        fixture-lines))
+                  for expected = (and fixture-line (cadr (split-string fixture-line "\t")))
+                  for name = (concat "harmony-xml-pattern-" label)
+                  for actual =
+                  (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                   pattern name #'nl-llm-toolcall--gbnf-literal)
+                  always (equal expected (and actual (substring actual 0 (1- (length actual))))))))
       (let* ((fixture-lines
               (with-temp-buffer
                 (insert-file-contents
