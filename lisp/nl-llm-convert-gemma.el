@@ -973,9 +973,11 @@ PARENT-RESULT is the value returned by the inherited quantization policy."
       (puthash "feat_in" (gethash "input_feat_size" audio-hparams 128) audio-hparams)
       (when audio-has-hidden
         (let ((hidden (nl-llm-convert--gemma-required audio-hparams "hidden_size")))
-          (unless (numberp hidden)
-            (error "TypeError: unsupported operand type(s) for *: '%s' and 'int'"
-                   (if (eq hidden :null) "NoneType" "str")))
+          (cond ((eq hidden t) (setq hidden 1))
+                ((eq hidden :false) (setq hidden 0))
+                ((numberp hidden) nil)
+                (t (error "TypeError: unsupported operand type(s) for *: '%s' and 'int'"
+                          (if (eq hidden :null) "NoneType" "str"))))
           (puthash "intermediate_size" (* hidden 4) audio-hparams))))
     (list :vision-hparams vision-hparams :audio-hparams audio-hparams
           :has-audio-encoder (if audio-truthy t :false))))
@@ -1168,6 +1170,25 @@ When TENSOR-MAP is non-nil, use it for the final GGUF name mapping."
         (setq perm (nreverse perm))
         (setq data (mapcar (lambda (row) (nth row data)) perm)))))
     (nl-llm-convert-gemma4-vision-audio-modify-step name data tensor-map)))
+
+(defun nl-llm-convert-embedding-gemma2-init-hparams (hparams)
+  "Return EmbeddingGemma2Model.__init__'s hparam mutation from b13726."
+  (puthash "num_kv_shared_layers" 0 hparams)
+  hparams)
+
+(defun nl-llm-convert-embedding-gemma2-gguf-operations (hparams &optional pooling-operations)
+  "Return EmbeddingGemma2Model.set_gguf_parameters extra calls."
+  (append
+   (list (list 'add_sliding_window
+               (* 2 (nl-llm-convert--gemma-required hparams "sliding_window")))
+         (list 'add_embedding_length_out
+               (nl-llm-convert--gemma-required hparams "embedding_dim"))
+         (list 'add_causal_attention :false))
+   pooling-operations))
+
+(defun nl-llm-convert-embedding-gemma2-extra-tensors ()
+  "Return the empty extra-tensor sequence from EmbeddingGemma2Model."
+  nil)
 
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."

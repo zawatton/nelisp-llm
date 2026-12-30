@@ -1104,6 +1104,11 @@ audio input feature width to `feat_in`; audio hidden width also sets its
 intermediate size, while an empty or absent audio config disables the encoder.
 1,029 source-executed hparam cases pass on Emacs and NeLisp.
 
+EmbeddingGemma2 sets shared KV layers to zero, doubles the sliding-window
+metadata, writes the output embedding dimension, disables causal attention,
+and emits no extra tensors. 1,027 source-executed configs pass on Emacs and
+NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.

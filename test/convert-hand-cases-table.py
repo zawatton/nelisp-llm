@@ -36,6 +36,7 @@ SOURCES = [
     ('Gemma4 mmproj parameters', 'convert-gemma4-mmproj-parameters-cases.json', 12),
     ('Gemma4 mmproj tensor modification', 'convert-gemma4-mmproj-modify-cases.json', 12),
     ('Gemma4 mmproj initialization', 'convert-gemma4-mmproj-init-cases.json', 12),
+    ('EmbeddingGemma2', 'convert-embedding-gemma2-cases.json', 12),
     ('Gemma4 Unified mmproj initialization', 'convert-gemma4-unified-mmproj-init-cases.json', 12),
     ('Gemma4 Unified mmproj parameters', 'convert-gemma4-unified-mmproj-parameters-cases.json', 1),
     ('Gemma4 Unified mmproj tensor modification', 'convert-gemma4-unified-mmproj-modify-cases.json', 12),
