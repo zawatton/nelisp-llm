@@ -1436,6 +1436,43 @@ BPW, and score fields accepted by `nl-llm-quantize-plan-target-candidates'."
                     records))))))
     (nreverse records)))
 
+(defun nl-llm-quantize-target-compatible-candidate-types
+    (columns types &optional values-available ignored-types)
+  "Filter and normalize target candidate TYPES for first-dimension COLUMNS.
+VALUES-AVAILABLE indicates that the tensor has `values_data', which b13726
+requires to score any IQ type.  IGNORED-TYPES contains GGML names or IDs.
+Each requested type is first checked against the ignore list, then replaced
+with b13726's compatible fallback when its block size does not divide COLUMNS.
+The fallback is checked against the ignore list too.  Return unique compatible
+GGML enum IDs in ascending order, matching `target_bpw_type'."
+  (unless (and (integerp columns) (> columns 0) (listp types)
+               (or (null ignored-types) (listp ignored-types)))
+    (error "Invalid target candidate compatibility inputs"))
+  (let* ((ignored (make-hash-table :test 'eql))
+         (iq-types '("iq1_s" "iq1_m" "iq2_xxs" "iq2_xs" "iq2_s"
+                     "iq3_xxs" "iq3_s" "iq4_nl" "iq4_xs"))
+         (accepted (make-hash-table :test 'eql)))
+    (dolist (type ignored-types)
+      (puthash (car (rassq (intern (plist-get (nl-llm-ggml-type type) :name))
+                           nl-llm-ggml--enum-names)) t ignored))
+    (dolist (type types)
+      (let* ((name (plist-get (nl-llm-ggml-type type) :name))
+             (symbol (intern name))
+             (type-id (car (rassq symbol nl-llm-ggml--enum-names))))
+        (unless type-id (error "GGML candidate has no b13726 enum ID: %s" name))
+        (unless (or (gethash type-id ignored)
+                    (and (member name iq-types) (not values-available)))
+          (let* ((compatible (nl-llm-quantize-compatible-type-for symbol columns))
+                 (compatible-name (plist-get (nl-llm-ggml-type compatible) :name))
+                 (compatible-id
+                  (car (rassq (intern compatible-name)
+                              nl-llm-ggml--enum-names))))
+            (unless (gethash compatible-id ignored)
+              (puthash compatible-id t accepted))))))
+    (let (result)
+      (maphash (lambda (type-id _present) (push type-id result)) accepted)
+      (sort result #'<))))
+
 (defun nl-llm-quantize-target--mt19937 (seed)
   "Return a mutable b13726-compatible MT19937 state for integer SEED."
   (let ((state (make-vector 625 0)))

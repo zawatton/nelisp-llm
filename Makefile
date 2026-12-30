@@ -640,6 +640,7 @@ test-quant:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-candidate-scores-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-sampling-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-gguf-sampling-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-candidate-compat-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-expert-down-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-pareto-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-probe-planning-reference.py
@@ -726,6 +727,7 @@ test-quant-nelisp:
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-candidate-scores-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-sampling-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-gguf-sampling-reference.py
+	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-candidate-compat-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-expert-down-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-pareto-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-probe-planning-reference.py
