@@ -167,7 +167,8 @@ remain open.
 The new `random-cli-bench-params.py` oracle compares `llama-bench` model and
 HF-file string vectors, scalar repetitions, integer-range vectors, CSV enum
 vectors for cache types, split mode, load mode, and lazy mode, and repeated
-prompt/goal integer pairs, CPU masks, and comma-separated boolean vectors.
+prompt/goal integer pairs, fit target/context vectors, CPU masks, and comma-separated
+boolean vectors.
 The random input shapes include repeated aliases, comma and empty string-list elements,
 whitespace, UTF-8, negative ranges, strides, multipliers, descending ranges,
 and malformed repetition values. Ten seeds of 1,000 argv cases matched the

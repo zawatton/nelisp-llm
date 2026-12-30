@@ -35,7 +35,8 @@ def source_rows(generator):
                 or option["parameter"] == "reps"
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
-                                 "bench-pg-pair", "bench-bool-list")
+                                 "bench-pg-pair", "bench-bool-list",
+                                 "bench-unsigned-csv")
                 or option["parameter"] == "cpu_mask"):
             rows[option["parameter"]] = option
     return list(rows.values())
@@ -60,6 +61,8 @@ def make_cases(rows, seed, count):
             values = ("0,0", "1,2", "3,5", "10,20")
         elif transform == "bench-bool-list":
             values = ("0", "1", "0,1", "1,0", "1,1,0")
+        elif transform == "bench-unsigned-csv":
+            values = ("0", "1", "4096", "10,20", "128,512")
         else:
             values = ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9")
         return rng.choice(values)
@@ -126,6 +129,14 @@ static void emit(const std::vector<int> & values) {
     }
     std::cout << ']';
 }
+static void emit(const std::vector<size_t> & values) {
+    std::cout << '[';
+    for (size_t i = 0; i < values.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << values[i];
+    }
+    std::cout << ']';
+}
 static void emit(const std::vector<bool> & values) {
     std::cout << '[';
     for (size_t i = 0; i < values.size(); ++i) {
@@ -165,6 +176,13 @@ int main(int argc, char ** argv) {
     std::cout << ",\"no_op_offload\":"; emit(params.no_op_offload);
     std::cout << ",\"no_host\":"; emit(params.no_host);
     std::cout << ",\"repack\":"; emit(params.repack);
+    std::cout << ",\"fit_params_target\":"; emit(params.fit_params_target);
+    std::cout << ",\"fit_params_min_ctx\":[";
+    for (size_t i = 0; i < params.fit_params_min_ctx.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << params.fit_params_min_ctx[i];
+    }
+    std::cout << ']';
     std::cout << ",\"type_k\":[";
     for (size_t i = 0; i < params.type_k.size(); ++i) {
         if (i) std::cout << ',';
@@ -246,6 +264,8 @@ def lisp_expression(cases):
                       (or (plist-get parsed :no_op_offload) [])
                       (or (plist-get parsed :no_host) [])
                       (or (plist-get parsed :repack) [])
+                      (or (plist-get parsed :fit_params_target) [])
+                      (or (plist-get parsed :fit_params_min_ctx) [])
                       (or (plist-get parsed :type_k) [])
                       (or (plist-get parsed :type_v) [])
                       (or (plist-get parsed :split_mode) [])
@@ -302,7 +322,8 @@ def main():
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
                                "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
                                "embeddings", "no_op_offload", "no_host", "repack",
-                               "type_k", "type_v", "split_mode", "load_mode",
+                               "fit_params_target", "fit_params_min_ctx", "type_k",
+                               "type_v", "split_mode", "load_mode",
                                "lazy_mode")
                 converted = (dict(zip(field_order, got))
                              if isinstance(got, list) and len(got) == len(field_order)
