@@ -2775,6 +2775,20 @@
                             (split-string repeat-grammar "\n" t))))
         (nl-llm-toolcall-test-check "Harmony XML bounded class repeats match b13726"
           (equal expected-lines actual-lines))))
+      (let* ((pattern-fixture
+              (with-temp-buffer
+                (insert-file-contents
+                 "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
+                (split-string (buffer-string) "\n" t)))
+             (fixture-line
+              (car (cl-remove-if-not
+                    (lambda (line) (string-prefix-p "star\t" line)) pattern-fixture)))
+             (expected-line (and fixture-line (cadr (split-string fixture-line "\t"))))
+             (actual (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                      "^[A-Z]*$" "harmony-xml-pattern-star"
+                      #'nl-llm-toolcall--gbnf-literal)))
+        (nl-llm-toolcall-test-check "Harmony XML direct star quantifier matches b13726"
+          (equal expected-line (and actual (substring actual 0 (1- (length actual)))))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser
               (nl-llm-toolcall-parser

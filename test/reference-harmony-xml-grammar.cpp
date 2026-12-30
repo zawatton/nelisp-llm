@@ -272,4 +272,16 @@ int main() {
         if (line.rfind("harmony-xml-parameter-value-0", 0) == 0 &&
             emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto star_pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-pattern-star",
+                        json{{"type", "string"}, {"pattern", "^[A-Z]*$"}});
+    });
+    const auto star_pattern_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        star_pattern_parser.build_grammar(builder);
+    });
+    std::istringstream star_pattern_lines(star_pattern_grammar);
+    for (std::string line; std::getline(star_pattern_lines, line);) {
+        if (line.rfind("harmony-xml-pattern-star ::= ", 0) == 0)
+            std::cout << "star\t" << line << '\n';
+    }
 }

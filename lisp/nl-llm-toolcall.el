@@ -2340,12 +2340,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
               (let* ((class (substring pattern cursor (1+ end)))
                      (next (1+ end))
                      (quantifier "")
+                     (bounded nil)
                      (rule-name (format "%s-%d" name (1+ index))))
                 (cond
                  ((and (< next limit) (memq (aref pattern next) '(?* ?+ ?\?)))
                   (setq quantifier (char-to-string (aref pattern next))
                         next (1+ next)))
                  ((and (< next limit) (eq (aref pattern next) ?{))
+                  (setq bounded t)
                   (let ((quantifier-end (string-match "}" pattern next)))
                     (if (or (null quantifier-end) (>= quantifier-end limit))
                         (setq valid nil)
@@ -2375,10 +2377,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                      (if maximum
                                                          (number-to-string maximum) ""))))
                                     next (1+ quantifier-end))))))))))
-                (if (string-empty-p quantifier)
-                    (push class pieces)
-                  (push (format "%s ::= %s\n" rule-name class) rules)
-                  (push (concat rule-name quantifier) pieces))
+                (cond ((string-empty-p quantifier) (push class pieces))
+                      (bounded
+                       (push (format "%s ::= %s\n" rule-name class) rules)
+                       (push (concat rule-name quantifier) pieces))
+                      (t (push (concat class quantifier) pieces)))
                 (setq index (1+ index) cursor next))))))
       (when (and valid (= cursor limit) (> index 0))
         (concat name " ::= " (funcall quote "\"") " ("

@@ -2,3 +2,4 @@ harmony-xml-parameter-value-4 ::= "\"" ([A-Z] [0-9]) "\""
 harmony-xml-parameter-value-0 ::= "\"" (harmony-xml-parameter-value-0-1{2,2} harmony-xml-parameter-value-0-2{3,3}) "\""
 harmony-xml-parameter-value-0-1 ::= [A-Z]
 harmony-xml-parameter-value-0-2 ::= [0-9]
+star	harmony-xml-pattern-star ::= "\"" ([A-Z]*) "\""
