@@ -105,12 +105,14 @@
                (parse (string= (nth 1 fields) "1"))
                (raw (llm-tok-fuzz--unhex (nth 2 fields)))
                (ids (nl-llm-vocab-encode vocab raw add parse))
-               (unparsed (nl-llm-vocab--detokenize-bytes vocab ids nil t))
-               (plain (nl-llm-vocab--detokenize-bytes vocab ids nil nil)))
-          (princ (format "%s|%s|%s\n"
-                         (mapconcat #'number-to-string (append ids nil) ",")
-                         (llm-tok-fuzz--hex unparsed)
-                         (llm-tok-fuzz--hex plain))))
+               (id-text (mapconcat #'number-to-string (append ids nil) ",")))
+          (if (getenv "LLM_TOKENIZER_IDS_ONLY")
+              (princ (format "%s||\n" id-text))
+            (let ((unparsed (nl-llm-vocab--detokenize-bytes vocab ids nil t))
+                  (plain (nl-llm-vocab--detokenize-bytes vocab ids nil nil)))
+              (princ (format "%s|%s|%s\n" id-text
+                             (llm-tok-fuzz--hex unparsed)
+                             (llm-tok-fuzz--hex plain))))))
         (forward-line 1)))))
 
 (kill-emacs 0)

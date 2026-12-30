@@ -2,6 +2,13 @@
 
 (require 'nl-llm-vocab)
 
+(let ((table (make-hash-table :test 'equal)))
+  (puthash "tokenizer.ggml.explicit_false" 0 table)
+  (let ((getter (lambda (key) (gethash key table))))
+    (unless (and (not (nl-llm-vocab--bool-default getter "explicit_false" t))
+                 (nl-llm-vocab--bool-default getter "absent" t))
+      (error "Metadata getter must distinguish absent from false"))))
+
 (defvar llm-tok-spm-bad 0)
 (defvar llm-tok-main-bad 0)
 (defvar llm-tok-model-bad 0)

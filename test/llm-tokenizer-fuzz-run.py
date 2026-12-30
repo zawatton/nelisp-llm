@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run generated tokenizer cases against b13726, Emacs Lisp, and NeLisp."""
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ root = Path(__file__).resolve().parents[1]
 outdir = Path(f"/tmp/llm-tokenizer-fuzz-{seed}")
 env = os.environ.copy()
 env["LLAMA_REF"] = "/tmp/llama-ref"
+shutil.rmtree(outdir, ignore_errors=True)
 subprocess.run([sys.executable, str(root / "test/llm-tokenizer-fuzz-gen.py"),
                 str(seed), str(outdir), str(variants), str(cases)],
                check=True, env=env, stdout=subprocess.DEVNULL)
@@ -36,6 +38,7 @@ for model in models:
         continue
     expected = ref.stdout.splitlines()
     case_inputs = inp.read_text().splitlines()
+    ids_only = bool(env.get("LLM_TOKENIZER_IDS_ONLY"))
     for name, command in (
         ("emacs", ["emacs", "-Q", "--batch", "-L", "lisp", "-l",
                    "test/llm-tokenizer-fuzz.el"]),
@@ -62,12 +65,14 @@ for model in models:
                 plain_differences += 1
                 continue
             id_differences += left_fields[0] != right_fields[0]
-            unparse_differences += left_fields[1] != right_fields[1]
-            plain_differences += left_fields[2] != right_fields[2]
+            if not ids_only:
+                unparse_differences += left_fields[1] != right_fields[1]
+                plain_differences += left_fields[2] != right_fields[2]
             if (first_detail is None
                     and (left_fields[0] != right_fields[0]
-                         or left_fields[1] != right_fields[1]
-                         or left_fields[2] != right_fields[2])):
+                         or (not ids_only
+                             and (left_fields[1] != right_fields[1]
+                                  or left_fields[2] != right_fields[2])))):
                 first_detail = (left, right)
                 first_index = case_index
         missing = abs(len(expected) - len(actual))

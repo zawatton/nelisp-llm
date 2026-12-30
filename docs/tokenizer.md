@@ -2,24 +2,31 @@
 
 ## Current port status
 
-The code and tests are still being compared with b13726; full parity is not
-established. The Unicode range generator now reads the b13726
-`unicode-data.cpp` tables. The byte input path follows b13726's
-`unicode_cpt_from_utf8` checks, including its acceptance of surrogate encodings
-and one-byte recovery after an invalid sequence. The fuzz generator includes
-malformed UTF-8 shapes alongside varied valid text.
+The latest b13726 regex grid covered all 104 pre-tokenizer names. For each
+reference-loadable type, it compared 20,000 sampled strings of length 0–6 over
+`{space, LF, CR, TAB, U+3000, a, 1, ', ., U+4E2D}` plus 200 long-run inputs.
+Both Emacs and NeLisp matched all 2,060,400 IDs exactly across 102 runnable
+types. The targeted `seed-coder` rerun was seed 924500; other per-type seeds
+were 923000 plus the pre-tokenizer's sorted index. `soprano` was skipped
+because the Qwen2 fixture has no unknown token, which the reference tokenizer
+requires. `whitespace` was skipped because b13726 aborts while loading the
+Qwen2 variant. The regex-grid runner records both exceptions.
 
+`make test-tokenizer` and `make test-tokenizer-nelisp` pass with zero
+differences. Emacs passed 127 core, 46 WPM, 127 SPM, 16 special, 1,838 model,
+and 4 line-ending cases; NeLisp passed the same groups. Encoding 100 KB took
+0.873 s in Emacs and 0.518 s in NeLisp (25,000 tokens). The separate regex
+grid compares IDs only; the full suites compare detokenized results too.
+
+The source-ordered regex fixes include backtracking of trailing whitespace,
+the Kimi K2 regex-before-callback order, and Seed Coder's optional nonletter
+prefix. All UTF-8 decoding uses `utf-8-unix`, preserving lone CR and CRLF.
 The line oracle is `test/llm-tokenizer-fuzz-ref.cpp`, with generated input from
 `test/llm-tokenizer-fuzz-gen.py` and Lisp runner `test/llm-tokenizer-fuzz.el`.
-Seed 87328 targeted runs for GPT-NeoX and Baichuan (120 cases each) had zero
-id, unparse-detokenize, and plain-detokenize differences on Emacs and NeLisp,
-including malformed UTF-8. The full Emacs fixture suite passed: 1,578 model
-cases had zero differences, and 100 KB encoding took 1.665 s. The broad
-all-vocabulary and multi-seed acceptance sweep remains outstanding.
-
-The `gpt-2` + `whitespace` generated variant aborts inside reference
-`find_bpe_rank` because a merge operand contains a space. The runner records
-and excludes reference aborts rather than treating them as Lisp results.
+The 63-row hand-selected edge table later in this page compares reference and
+Lisp IDs exactly. The Unicode range generator reads b13726's
+`unicode-data.cpp` tables, and the byte input path follows its malformed
+UTF-8 recovery behavior.
 
 The tokenizer code is in `lisp/nl-llm-vocab.el`; Unicode category ranges are
 generated into `lisp/nl-llm-unicode-data.el` by
@@ -55,6 +62,12 @@ returns UTF-8 text; `piece` returns an unibyte token piece.  `stream` returns a
 closure that accepts ID vectors and retains a trailing incomplete UTF-8
 sequence.
 
+For the metadata getter, `nil` means that a key is absent and integer `0`
+means an explicitly stored false boolean. A GGUF reader that represents both
+missing keys and stored false values as `nil` must map a present false value to
+`0` before calling `nl-llm-vocab-from-gguf-metadata`, using a separate
+presence check to distinguish it from an absent key.
+
 The parity probe covers GPT-2 with 63 hand-selected edge inputs and 64 broad
 random inputs across eight printed seeds and eight distinct shapes (free-form,
 long repetition, digits, punctuation, contractions, combining/script text,
@@ -74,7 +87,10 @@ generator accepts the Phi-3 GGUF as its fifth argument. Reference-defined EOG
 spellings are also added to the EOG ID set, so control-class EOGs stay literal
 when `PARSE-SPECIAL` is disabled while user-defined tokens are still handled.
 
-## Open parity work
+## Earlier verification notes
+
+The entries in this section preserve earlier run details; the current results
+are summarized above.
 
 The shipped GGUF matrix does not contain every b13726 vocabulary family or
 every BPE pre-tokenizer. The synthetic alias generator now includes all 104

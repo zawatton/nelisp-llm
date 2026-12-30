@@ -94,7 +94,20 @@ pres = sorted(set(re.findall(r'tokenizer_pre == "([^"]*)"', source)))
 bases = sorted(glob.glob(str(root / "src/models/ggml-vocab-*.gguf")))
 pre_matrix = os.environ.get("LLM_TOKENIZER_PRE_MATRIX") == "1"
 bool_matrix = os.environ.get("LLM_TOKENIZER_BOOL_MATRIX") == "1"
-if bool_matrix:
+regex_grid = os.environ.get("LLM_TOKENIZER_REGEX_GRID") == "1"
+if regex_grid:
+    qwen = next((base for base in bases
+                 if Path(base).name == "ggml-vocab-qwen2.gguf"), None)
+    if qwen is None:
+        raise RuntimeError("regex grid needs the Qwen2 vocabulary")
+    only_pre = os.environ.get("LLM_TOKENIZER_REGEX_GRID_PRE")
+    grid_pres = sorted(set(["default", *pres]))
+    if only_pre:
+        grid_pres = [pre for pre in grid_pres if pre == only_pre]
+        if not grid_pres:
+            raise RuntimeError("unknown regex-grid pre-tokenizer: " + only_pre)
+    jobs = [(qwen, {"tokenizer.ggml.pre": pre}) for pre in grid_pres]
+elif bool_matrix:
     only_base = os.environ.get("LLM_TOKENIZER_BOOL_MATRIX_BASE")
     if only_base:
         bases = [base for base in bases if Path(base).name == only_base]
@@ -162,6 +175,23 @@ words = ("the The hello World don't I'm we'll YOU'RE it's 'S 'll 're ’s "
 whitespace = [" ", "  ", "   ", "\n", "\n\n", "\t", "\r\n", "\r",
               " \n", "\n ", "    ", "\u3000", "\u00a0", "\v", "\f",
               "\u2028", "\u0085"]
+regex_regressions = {
+    "cohere2moe": [
+        (1, 0, "6d61696e282920202020203530393031313137e292965b5041443135313837355d646f6e27742121210b0b0b5b5041443135313734315d5b5041443135313636315dc39bc3abc5a6c4b90a200a200a200a200a205b5041443135313637375de38080"),
+        (0, 0, "244e2e7269742773200a200a5c6e5b504144313531383832f09f8c96e285a7e0b881e0b8b320203d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d202020202020202020e288a4e284abc285c285353335d8a0dba50a2034313231363539343535350a0ac2a0e1b88ae1bf82e1b8aee4b896e7958c2d3e2020e38087202020202020202020200af09f9880ed959ceab5adec96b4"),
+    ],
+    "spark2_5": [
+        (0, 0, "0a0ad496d483d1b2200a200a5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f"),
+        (0, 0, "0c0a20efbeb2efbcb3efbfa55b5041443135313930315b5041443135313639315d36323530303439343035375b5041443135313835396e61c3af7665"),
+    ],
+    "tiny_aya": [
+        (1, 0, "3c7c72657365727665645f7370656369616c5f746f6b656e5f3133397c3e2020e285a7"),
+    ],
+    "zonos3": [
+        (0, 1, "d985d8b1d8add8a8d8a75b5041443135313730325d3132333435363720c29fc785c39fceac313133332020646f6e27740a20e1868ae184a55b5041443135313731365dc2bd"),
+        (0, 1, "e0a5b50d0d0c565b5041443135313838355de38080e3808039383137303630393934313438332e3134e29681615b5041443135313930355de29e92e29bb15b5041443135313833375d5b5041443135313738355de280a8e280a8e280a8e280a8e280a8e280a8e280a8e280a8e280a8e280a8e280a85b5041443135313838335d2e2e2e2e2e2e2e2e2e2e2e2e2e2e5c6ec4b0f09d94963c2f623e20f09d9d85f09d9c91f09d9fbff09d9f995b5041443135313636330d0ae38193e38293e381abe381a1e381aff0a080a7"),
+    ],
+}
 
 
 def text(specials):
@@ -199,6 +229,7 @@ for index, (base, overrides) in enumerate(jobs):
     (outdir / (str(index) + ".gguf")).write_bytes(build(raw, kv, overrides))
     with (outdir / (str(index) + ".in")).open("w", encoding="ascii") as stream:
         for case_index in range(ncase):
+            fixed_flags = None
             zonos3_shapes = (
                 "\n \n \n \n \n D`Tm", "\n\n\n\n\n2807475你好",
                 "    ∙▭⛓ⓥhello\n camelCase", "\n main()ค๔艛殇the",
@@ -207,9 +238,30 @@ for index, (base, overrides) in enumerate(jobs):
             spark_shapes = (" \n", " \na", " \nword", "  \nword",
                             " \n123", "\t\n", "\n\n...", "   \n𝔷",
                             "\r\n\r\na")
-            if (overrides.get("tokenizer.ggml.pre") == "zonos3"
+            pre_name = overrides.get("tokenizer.ggml.pre")
+            regressions = regex_regressions.get(pre_name, ())
+            if (os.environ.get("LLM_TOKENIZER_REGEX_GRID") != "1"
+                    and case_index < len(regressions)):
+                fixed_flags = regressions[case_index][:2]
+                data = bytes.fromhex(regressions[case_index][2])
+            elif (os.environ.get("LLM_TOKENIZER_REGEX_GRID") != "1"
+                    and pre_name == "zonos3"
                     and case_index < len(zonos3_shapes)):
                 data = zonos3_shapes[case_index].encode()
+            elif (os.environ.get("LLM_TOKENIZER_REGEX_GRID") == "1"
+                  and case_index < 20000):
+                alphabet = " \n\r\t\u3000a1'.中"
+                data = "".join(rnd.choice(alphabet)
+                               for _ in range(rnd.randrange(7))).encode()
+            elif os.environ.get("LLM_TOKENIZER_REGEX_GRID") == "1":
+                long_shapes = (
+                    " " * 512, "\n" * 512, "\r" * 512, "\t" * 512,
+                    "\u3000" * 512, "a" * 512, "1" * 512,
+                    (" \n\r\t\u3000a1'.中" * 64),
+                    "a" + " " * 256 + "1", "1" + "\n" * 256 + "中",
+                    "中" + "\u3000" * 256 + "a", "'" * 256 + "\r\n",
+                )
+                data = rnd.choice(long_shapes).encode()
             elif (overrides.get("tokenizer.ggml.pre") == "afmoe"
                     and case_index == 0):
                 data = "1,000,000Ⅷ3.14".encode()
@@ -243,7 +295,8 @@ for index, (base, overrides) in enumerate(jobs):
                 data = rnd.choice(invalid) + text(specials).encode() + rnd.choice(invalid)
             else:
                 data = text(specials).encode().replace(b"\0", b"")
-            stream.write("%d %d %s\n" % (rnd.randrange(2), rnd.randrange(2), data.hex()))
+            add, parse_special = fixed_flags or (rnd.randrange(2), rnd.randrange(2))
+            stream.write("%d %d %s\n" % (add, parse_special, data.hex()))
     description = {key.rsplit(".", 1)[-1]: value for key, value in overrides.items()}
     (outdir / (str(index) + ".desc")).write_text(
         os.path.basename(base) + " " + str(description), encoding="utf-8")
