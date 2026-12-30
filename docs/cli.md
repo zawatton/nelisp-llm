@@ -158,9 +158,13 @@ paths, including nested
 `common_params` assignments, are flattened into plist keys by the generator.
 `test/random-cli-option-mapping.py` checks all 351 spellings against those
 source-derived handler fields and each tool's own help inventory. The all-tool
-sweep checks parser acceptance and diagnostics; random resulting-parameter parity
-currently uses the CLI common-parameter oracle. Remaining cases are full metadata and parser
-behavior for other program-specific options. Windows startup config discovery and
+sweep checks parser acceptance and diagnostics. Random resulting-parameter
+parity now uses the `common_params` oracle for `llama-cli`, `llama-completion`,
+`llama-perplexity`, and `llama-imatrix`; dedicated parameter oracles are still
+needed for the `llama-bench`, `llama-gguf-split`, and `llama-batched-bench`
+parsers. Full metadata and parser behavior for other program-specific options
+remain open.
+Windows startup config discovery and
 legacy user-config migration now follow `common_params_apply_system_config`:
 PROGRAMDATA's `llama.cpp` then `llama` files, followed by APPDATA user config;
 legacy APPDATA `llama.cpp/config.ini` moves only when the destination is absent.
