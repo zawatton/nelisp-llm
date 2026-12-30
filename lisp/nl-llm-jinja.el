@@ -1556,20 +1556,24 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                    "strip" "title" "truncate" "upper")) "")
    (t nl-llm-jinja--not-handled)))
 
+(defun nl-llm-jinja--unknown-filter-error (name value)
+  "Signal b13726's unknown-filter error for NAME applied to VALUE."
+  (signal 'error
+          (list (format "Unknown (built-in) filter '%s' for type %s%s"
+                        name (nl-llm-jinja--value-type-name value)
+                        (if (and (eq value nl-llm-jinja--missing)
+                                 nl-llm-jinja--undefined-hint)
+                            (format " (hint: '%s')"
+                                    nl-llm-jinja--undefined-hint)
+                          "")))))
+
 (defun nl-llm-jinja--filter (value name arguments)
   "Apply filter NAME with evaluated ARGUMENTS to VALUE."
   ;; `e' is the value.cpp shorthand for `escape', even though that builtin
   ;; currently has no receiver implementation and reports an unknown filter.
   (when (equal name "e") (setq name "escape"))
   (when (equal name "escape")
-    (signal 'error
-            (list (format "Unknown (built-in) filter 'escape' for type %s%s"
-                          (nl-llm-jinja--value-type-name value)
-                          (if (and (eq value nl-llm-jinja--missing)
-                                   nl-llm-jinja--undefined-hint)
-                              (format " (hint: '%s')"
-                                      nl-llm-jinja--undefined-hint)
-                            "")))))
+    (nl-llm-jinja--unknown-filter-error name value))
   (when (nl-llm-jinja--keyword-argument-p value)
     (signal 'error (list "KwArg has no builtins")))
   (when (and (stringp value)
@@ -2431,8 +2435,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
          "lstrip" "rstrip" "format")
      (if (stringp value)
          (nl-llm-jinja--apply-string-method-filter value name arguments)
-       (error "Unknown Jinja filter: %s" name)))
-    (_ (error "Unknown Jinja filter: %s" name))))))
+       (nl-llm-jinja--unknown-filter-error name value)))
+    (_ (nl-llm-jinja--unknown-filter-error name value))))))
 
 (defun nl-llm-jinja--unicode-space-p (character)
   "Return non-nil when CHARACTER is Python-compatible Unicode whitespace."
