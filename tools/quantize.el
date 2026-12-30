@@ -1855,7 +1855,8 @@ present names retain their stored byte/error values."
     (nreverse result)))
 
 (defun nl-llm-quantize-target-plan-gguf-model
-    (directory options &optional imatrix pinned mapped cached-state)
+    (directory options &optional imatrix pinned mapped cached-state
+               original-directory)
   "Build a b13726 target plan for GGUF DIRECTORY using OPTIONS.
 IMATRIX is a path, a parsed imatrix result, or a tensor-name weight map.
 PINNED is an optional list of :name/:type plists.  MAPPED is an optional
@@ -1863,13 +1864,12 @@ original-layer to replacement-layer map.  The reference candidate pool is
 used; normalized imatrix values and activations feed the scorer, and usable
 DKL rows scale measured candidate errors after inverse layer remapping.
 Return the plan and scoring diagnostics.  CACHED-STATE may be a compatible
-decoded checkpoint plist; its saved candidates replace tensor rescoring."
+decoded checkpoint plist; its saved candidates replace tensor rescoring.
+ORIGINAL-DIRECTORY preserves original metadata for model identity after layer
+pruning.  When :state-file is enabled, a compatible file is loaded and used."
   (nl-llm-quantize-validate-target-options options)
   (unless imatrix
     (error "--target-bpw/--target-size require an imatrix but none was provided"))
-  (let ((state-file (plist-get options :state-file)))
-    (when (and (stringp state-file) (not (string= state-file "")))
-      (nl-llm-quantize-validate-state-file state-file)))
   (let* ((matrix (if (stringp imatrix)
                      (nl-llm-quantize-read-imatrix-file imatrix) imatrix))
          (matrix-record (and (listp matrix)
@@ -1894,12 +1894,21 @@ decoded checkpoint plist; its saved candidates replace tensor rescoring."
          (ignored (plist-get options :target-exclude))
          (prepared (nl-llm-quantize-prepare-probes
                     (if matrix-record matrix nil) options))
+         (state-load
+          (and (not cached-state)
+               (plist-member options :state-file)
+               (nl-llm-quantize-load-gguf-target-state
+                directory matrix options mapped original-directory)))
+         (usable-state
+          (or cached-state
+              (and (eq (plist-get state-load :status) 'loaded)
+                   (plist-get state-load :state))))
          (scores
-          (if (and cached-state
-                   (eq (plist-get cached-state :probed)
+          (if (and usable-state
+                   (eq (plist-get usable-state :probed)
                        (equal (plist-get prepared :scoring) "measured")))
               (nl-llm-quantize-target-cached-scores
-               directory cached-state ignored
+               directory usable-state ignored
                (mapcar (lambda (pin) (plist-get pin :name)) pinned))
             (nl-llm-quantize-target-score-gguf-directory
              directory nl-llm-quantize-target-candidate-type-pool
@@ -1963,6 +1972,12 @@ decoded checkpoint plist; its saved candidates replace tensor rescoring."
                                  (plist-get probe-result :unprobed))))
       (setq plan (plist-put plan :ignored-probe-count
                             (plist-get prepared :ignored-count)))
+      (when state-load
+        (setq plan (plist-put plan :state-file (plist-get state-load :path))
+              plan (plist-put plan :state-load-status
+                              (plist-get state-load :status))
+              plan (plist-put plan :state-load-reason
+                              (plist-get state-load :reason))))
       plan)))
 
 (defun nl-llm-quantize-target-squash-kappa (kappa)
@@ -5101,7 +5116,8 @@ top-level Lisp GGUF quantization entry point; it does not spawn a process."
           (and target-active (not (plist-get options :target-selections))
                (nl-llm-quantize-target-plan-gguf-model
                 directory options imatrices
-                (plist-get options :pinned-target-tensors) mapped)))
+                (plist-get options :pinned-target-tensors) mapped nil
+                original-directory)))
          )
     (unless (or (null override-list) (listp override-list))
       (error "Invalid GGUF tensor overrides"))
@@ -5755,6 +5771,36 @@ Return a plist with :status `loaded' and :state when compatible, otherwise
                                                                expected-model-id probed))
                   (error (list :status 'ignored :reason 'invalid-or-truncated))))))))
       (file-error (list :status 'ignored :reason 'unreadable)))))
+
+(defun nl-llm-quantize-load-gguf-target-state
+    (directory imatrix options mapped &optional original-directory)
+  "Resolve and load an enabled target checkpoint for GGUF DIRECTORY.
+IMATRIX, OPTIONS, and MAPPED are the inputs used to compute the composite
+model identity.  SOURCE-DIRECTORY defaults to DIRECTORY and may preserve the
+unpruned model metadata when DIRECTORY contains remapped tensors.  Return nil
+when :state-file was not requested, otherwise return the resolved path,
+identity, and load result (including an ignored reason when rescoring is
+needed).  ORIGINAL-DIRECTORY may preserve unpruned metadata."
+  (when (plist-member options :state-file)
+    (let* ((model-directory (or original-directory directory))
+           (matrix (if (stringp imatrix)
+                       (nl-llm-quantize-read-imatrix-file imatrix) imatrix))
+           (model-id (nl-llm-quantize-gguf-state-model-id
+                      model-directory imatrix options mapped))
+           (metadata (plist-get model-directory :metadata))
+           (name (nl-llm-quantize--gguf-get metadata "general.name"))
+           (architecture (nl-llm-quantize--gguf-get
+                          metadata "general.architecture"))
+           (prepared (nl-llm-quantize-prepare-probes
+                      (if (and (listp matrix) (plist-member matrix :entries))
+                          matrix nil)
+                      options))
+           (probed (and (plist-get prepared :probes) t))
+           (path (nl-llm-quantize-state-file-name
+                  model-id name architecture (plist-get options :state-file))))
+      (nl-llm-quantize-validate-state-file path)
+      (append (nl-llm-quantize-load-state-file path model-id probed)
+              (list :path path :model-id model-id :probed probed)))))
 
 (defun nl-llm-quantize-validate-state-file (path)
   "Validate PATH like b13726's target checkpoint preflight.

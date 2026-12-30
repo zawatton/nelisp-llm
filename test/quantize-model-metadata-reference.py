@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-Wall", "-Werror",
                     str(ROOT / "test/quantize-model-id-reference.c"), "-o", str(hash_helper)],
                    check=True)
-    metadata = (temp / "model-00.meta").read_bytes()
+    metadata = (temp / "model-01.meta").read_bytes()
 
     def pack_string(value):
         raw = value.encode("utf-8")
@@ -33,9 +33,9 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
 
     model_id_input = bytearray(struct.pack("<I", 1))
     model_id_input += struct.pack("<I", len(metadata)) + metadata
-    for name, values in (("tensor", (1.0, 2.0)),
-                         ("tensor", (3.0, 4.0)),
-                         ("tensor", (0.25, 0.5))):
+    for name, values in (("blk.1.weight", (1.0, 2.0)),
+                         ("blk.1.weight", (3.0, 4.0)),
+                         ("blk.1.weight", (0.25, 0.5))):
         raw = b"".join(struct.pack("<f", value) for value in values)
         model_id_input += struct.pack("<BQ", 1, 1) + pack_string(name)
         model_id_input += struct.pack("<Q", len(values)) + raw
@@ -43,8 +43,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
     model_id_input += pack_string("sum_sq") + pack_string("mean")
     model_id_input += struct.pack("<Q", 1) + struct.pack("<i", 3)
     model_id_input += pack_string("1")
-    model_id_input += struct.pack("<Q", 1) + pack_string("tensor")
-    model_id_input += pack_string("q4_0") + struct.pack("<Id", 2, 0.125)
+    model_id_input += struct.pack("<Q", 0)
     model_id_input_path = temp / "model-id-input.bin"
     model_id_input_path.write_bytes(model_id_input)
     expected_model_id = subprocess.run([str(hash_helper), str(model_id_input_path)],
@@ -90,21 +89,50 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
                   joined direct)))''')
     forms.append('(princ "MODEL METADATA PASS cases=24 reference=gguf_get_meta_data model-id-composition=24\\n")')
     forms.append(f'''(let* ((directory (nl-llm-quantize-read-gguf-directory
-                     {json.dumps(str(temp / "model-00.gguf"))}))
+                     {json.dumps(str(temp / "model-01.gguf"))}))
               (matrix (list :format 'gguf
-                            :entries (list (cons "tensor"
+                            :entries (list (cons "blk.1.weight"
                                                  (list :sums [2.0 4.0] :counts [2]
                                                        :activations [6.0 8.0]
                                                        :stats [0.25 0.5])))
-                            :stats-schema '("sum_sq" "mean")
-                            :probes (list (list :tensor "tensor" :type "q4_0"
-                                                :dkl 0.125))))
+                            :stats-schema '("sum_sq" "mean")))
               (got (nl-llm-quantize-gguf-state-model-id
-                    directory matrix '(:target-bpw 4.0) '((3 . "1")))))
+                    directory matrix '(:target-size 10000) '((3 . "1"))))
+              (state-path {json.dumps(str(temp / "resume.bpw_state"))})
+              (state (list :model-id got :records
+                           (list (list :name "blk.1.weight" :choice 0
+                                       :min-bpw 4.5 :max-bpw 4.5 :n-elements 160
+                                       :candidates (list
+                                                    (list :type 'q4_0 :bpw 4.5
+                                                          :bytes 90 :error 0.5))))))
+              (options (list :target-size 10000 :state-file state-path))
+              (saved (nl-llm-quantize-save-state-file state state-path))
+              (plan (nl-llm-quantize-target-plan-gguf-model
+                     directory options matrix nil '((3 . "1"))))
+              (derived-path (nl-llm-quantize-state-file-name
+                             got "model 1/α" "llama" ""))
+              (derived-saved
+               (let ((default-directory {json.dumps(str(temp))}))
+                 (nl-llm-quantize-save-state-file state derived-path)))
+              (derived-plan
+               (let ((default-directory {json.dumps(str(temp))}))
+                 (nl-llm-quantize-target-plan-gguf-model
+                  directory (list :target-size 10000 :state-file "")
+                  matrix nil '((3 . "1"))))))
          (unless (= got #x{expected_model_id})
            (error "GGUF composite model ID: got=%016x expected=%s"
-                  got "{expected_model_id}")))''')
-    forms.append('(princ "GGUF COMPOSITE MODEL ID PASS cases=1 reference=b13726\\n")')
+                  got "{expected_model_id}"))
+         (unless (and (equal saved state-path)
+                      (eq (plist-get plan :state-load-status) 'loaded)
+                      (equal (plist-get plan :target-selections)
+                             '((:name "blk.1.weight" :type 2)))
+                      (equal derived-saved derived-path)
+                      (equal (plist-get derived-plan :state-file) derived-path)
+                      (eq (plist-get derived-plan :state-load-status) 'loaded)
+                      (equal (plist-get derived-plan :target-selections)
+                             '((:name "blk.1.weight" :type 2))))
+           (error "GGUF checkpoint load/planner integration: %S" plan)))''')
+    forms.append('(princ "GGUF COMPOSITE MODEL ID AND LOAD PASS cases=1 reference=b13726\\n")')
     script = temp / "metadata.el"
     script.write_text("\n".join(forms) + "\n")
     for label, runtime in (

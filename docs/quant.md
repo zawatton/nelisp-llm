@@ -838,6 +838,7 @@ checkpoint workflow, which remain under Hooks wanted.
 | GGUF metadata and composite model ID for target-state hashing | exact byte equality with b13726 `gguf_get_meta_data` for 24 generated models and an exact composite-ID check covering normalized values, activations, statistics, schema, layer map and DKL probes on Emacs and NeLisp |
 | Target checkpoint candidate-cache restoration | exact cache-hit filtering, missing-name skip, duplicate-name handling, and locked-tensor fallback for 96 cases on Emacs and NeLisp |
 | Target checkpoint file save/load wrapper | byte-identical BPW-V2/DKL-V1 save files plus loaded, missing, model-ID mismatch and scoring-mode mismatch outcomes on Emacs and NeLisp |
+| GGUF target checkpoint resume hook | b13726 composite ID from model plus imatrix side data selects and loads an explicit state file, and the target planner reuses its candidate on Emacs and NeLisp |
 | Target checkpoint default filename | exact b13726 basename, slash, ASCII-space, architecture-fallback, explicit-path and 64-bit hex rules for 64 hand cases on Emacs and NeLisp |
 | Composite target checkpoint model ID | exact b13726 hashes for 288 shared fixtures across 24 seeds, including metadata, optional maps and stats schema, reordered layer mappings, and numeric GGML-type-sorted dKL probes on Emacs and NeLisp |
 | Target-state DJB2 byte primitive | exact b13726 results for 136 raw-byte fixtures with empty, binary, boundary-size and seeded inputs on Emacs and NeLisp |
@@ -903,14 +904,14 @@ behaviors:
   `nl-llm-quantize-gguf-model-metadata-bytes` matches `gguf_get_meta_data` for
   24 generated models, and `nl-llm-quantize-gguf-state-model-id` matches the
   b13726 composite hash for model metadata plus all side-data inputs, on both
-  runtimes. `nl-llm-quantize-target-cached-scores`
+  runtimes. The model planner resolves and loads an explicit or derived
+  checkpoint path and feeds compatible cached candidates into planning;
+  `nl-llm-quantize-target-cached-scores`
   also restores cached score records with the source cache-hit filtering and
-  locked-tensor fallback rules for 96 cases on both runtimes, and the
-  model-level target planner accepts compatible decoded state. Building the
-  composite ID from the model plus all side-data inputs and interrupt
-  save/resume wiring remain open; the target planner has no interruption
-  callback yet. Automatic state-file path selection and load orchestration
-  are still separate caller work.
+  locked-tensor fallback rules for 96 cases on both runtimes. An end-to-end
+  fixture matches b13726's composite identity and loads the cached candidate
+  through the target planner on both runtimes. Interrupt save/resume wiring
+  remains open because the target planner has no interruption callback yet.
 - `--keep-split`: the Lisp reader merges the shard tensor directories without
   copying payloads, and the writer partitions converted tensors back by input
   shard with b13726 split metadata. Output paths use `llama_split_path`,
