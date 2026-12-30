@@ -718,3 +718,8 @@ The Jais writer now ports b13726’s required `n_positions`, `n_embd`, `n_inner`
 head-count, and norm metadata in source order. Its source-AST oracle checks
 every required-key error and 1,280 seeded hparam configurations; all 1,289
 cases pass on Emacs and NeLisp.
+
+The Gemma writer now ports its context, embedding, FFN, head, norm, and key/value
+length metadata, including the KV-head default only when that key is absent
+and omission of null RoPE bases. Its source-AST oracle checks those distinctions
+and 1,280 seeded hparam maps; all 1,291 cases pass on Emacs and NeLisp.
