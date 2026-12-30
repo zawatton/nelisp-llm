@@ -643,3 +643,7 @@ The Nanbeige override now applies Python integer conversion and truthiness to
 preserves the parent writer sequence. Its source-AST oracle covers invalid
 integer values, Unicode digits, booleans, empty and populated containers, and
 960 seeded states; all 976 cases pass on Emacs and NeLisp.
+
+The standalone StarCoder GGUF writer sequence is now ported with its fixed
+single KV head count. Its source-AST oracle checks every required-key failure
+and 1,280 seeded hparam sets; all 1,287 cases pass on both runtimes.
