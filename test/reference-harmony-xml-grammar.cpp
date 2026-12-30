@@ -39,4 +39,17 @@ int main() {
         if (line.rfind("harmony-xml-parameter-value-5 ::= ", 0) == 0 &&
             emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto mixed_enum_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-6",
+                        json{{"enum", json::array({1, false, nullptr, json{{"x", 1}},
+                                                    json::array({2})})}});
+    });
+    const auto mixed_enum_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        mixed_enum_parser.build_grammar(builder);
+    });
+    std::istringstream mixed_enum_lines(mixed_enum_grammar);
+    for (std::string line; std::getline(mixed_enum_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-6 ::= ", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
 }

@@ -2682,7 +2682,8 @@
                                 :optional-null (:type "null")
                                 :price (:type "number")
                                 :label (:type "string")
-                                :color (:enum ("red" "blue")))))
+                                :color (:enum ("red" "blue"))
+                                :mode (:enum (1 :false nil (:x 1) (2))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2703,6 +2704,7 @@
                (string-match-p "harmony-xml-parameter-3.*number" grammar)
                (string-match-p "harmony-xml-parameter-4.*string" grammar)
                (string-match-p "harmony-xml-parameter-5.*harmony-xml-parameter-value-5" grammar)
+               (string-match-p "harmony-xml-parameter-6.*harmony-xml-parameter-value-6" grammar)
                (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar)))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser
