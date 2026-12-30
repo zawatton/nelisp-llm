@@ -307,6 +307,15 @@ remaining names through the BERT and TextModel filters."
     (nl-llm-convert-bert-filter-tensor-name
      name #'nl-llm-convert-filter-text-tensor-name)))
 
+(defun nl-llm-convert-roberta-filter-tensor-name (name)
+  "Apply b13726 RobertaModel.filter_tensors to NAME.
+Remove a leading `roberta.' prefix and pass the result through BERT and
+TextModel tensor filters."
+  (when (string-prefix-p "roberta." name)
+    (setq name (substring name (length "roberta."))))
+  (nl-llm-convert-bert-filter-tensor-name
+   name #'nl-llm-convert-filter-text-tensor-name))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)

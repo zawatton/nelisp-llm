@@ -193,3 +193,7 @@ RoBERTa `modify_tensors` now matches 1,294 reference-generated tensor/name/
 position-offset cases. It slices the leading position embedding rows when the
 name is `embeddings.position_embeddings.weight`, including negative Python
 slice offsets, and delegates all names and resulting tensors to the parent.
+
+RoBERTa `filter_tensors` matches 1,292 source-generated inputs through its
+prefix removal, BERT rewrite and skip rules, and the TextModel multimodal
+filter chain.
