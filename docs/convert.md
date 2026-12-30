@@ -1093,6 +1093,12 @@ hidden size, then clears the unused transformer dimensions in both configs.
 Gemma4 Unified multimodal metadata overrides the parent projector identifiers
 with `gemma4uv` and `gemma4ua`, matching the source writer call sequence.
 
+Gemma4 Unified multimodal tensor modification reorders positional embeddings,
+renames positional normalization, and applies the patch channel-order
+permutation for dense and patch-normalization tensors before the inherited
+vision/audio converter. 1,031 source-executed tensor cases pass on Emacs and
+NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.
