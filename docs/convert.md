@@ -713,3 +713,8 @@ The ARwkv7 writer now ports its fixed context and LoRA ranks, truthy gate-rank
 choice, and version-seven assertion. Its source-AST oracle checks each required
 key, invalid versions, numeric `7.0`, and 1,280 seeded configurations; all
 1,297 cases pass on Emacs and NeLisp.
+
+The Jais writer now ports b13726’s required `n_positions`, `n_embd`, `n_inner`,
+head-count, and norm metadata in source order. Its source-AST oracle checks
+every required-key error and 1,280 seeded hparam configurations; all 1,289
+cases pass on Emacs and NeLisp.
