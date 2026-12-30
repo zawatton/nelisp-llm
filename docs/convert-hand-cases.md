@@ -1,0 +1,104 @@
+# Hand-case parity sample
+
+These hand inputs are taken from the Gemma3n and Gemma4 method fixtures. Expected results were executed from the b13726 source by the paired generators; the corresponding Elisp parity tests compare each case on Emacs and NeLisp.
+
+| # | Method case | Input summary | b13726 reference result | Port comparison |
+|--:|---|---|---|---|
+| 1 | Gemma3n filter: hand-1 | `"layer_scale"` | `"layer_scale.weight"` | match |
+| 2 | Gemma3n filter: hand-2 | `"layer_scale.weight"` | `"layer_scale.weight"` | match |
+| 3 | Gemma3n filter: hand-3 | `"layer.weight"` | `"layer.weight"` | match |
+| 4 | Gemma3n filter: hand-4 | `"model.layer_scale"` | `"model.layer_scale.weight"` | match |
+| 5 | Gemma3n filter: hand-5 | `"model.vision_model.patch_scale"` | `null` | match |
+| 6 | Gemma3n filter: hand-6 | `"language_model.layer_scale"` | `"layer_scale.weight"` | match |
+| 7 | Gemma3n filter: hand-7 | `"vision_model.head_scale"` | `null` | match |
+| 8 | Gemma3n filter: hand-8 | `"mlp_layer_scale"` | `null` | match |
+| 9 | Gemma3n filter: hand-9 | `"foo_scale_extra"` | `"foo_scale_extra"` | match |
+| 10 | Gemma3n filter: hand-10 | `"e_score_correction_bias_scale"` | `"e_score_correction_bias_scale.weight"` | match |
+| 11 | Gemma3n filter: hand-11 | `"audio_scale"` | `null` | match |
+| 12 | Gemma3n filter: hand-12 | `"model.language_model.x_scale"` | `"model.x_scale.weight"` | match |
+| 13 | Gemma3n norm shift: hand-1 | `""` | `0.0` | match |
+| 14 | Gemma3n norm shift: hand-2 | `"norm.weight"` | `0.0` | match |
+| 15 | Gemma3n norm shift: hand-3 | `"soft_emb_norm.weight"` | `0.0` | match |
+| 16 | Gemma3n norm shift: hand-4 | `"model.layers.0.norm.weight"` | `0.0` | match |
+| 17 | Gemma3n norm shift: hand-5 | `"model.embed_tokens.weight"` | `0.0` | match |
+| 18 | Gemma3n norm shift: hand-6 | `null` | `0.0` | match |
+| 19 | Gemma3n norm shift: hand-7 | `0` | `0.0` | match |
+| 20 | Gemma3n norm shift: hand-8 | `"arbitrary"` | `0.0` | match |
+| 21 | Gemma3n vocab: hand-1 | `{"block_count":null,"hparams":{"vocab_size":262400},"rope":null}` | `null` | match |
+| 22 | Gemma3n vocab: hand-2 | `{"block_count":null,"hparams":{"vocab_size":262400},"rope":null}` | `null` | match |
+| 23 | Gemma3n vocab: hand-3 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":null},"...` | `null` | match |
+| 24 | Gemma3n vocab: hand-4 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":null},"...` | `null` | match |
+| 25 | Gemma3n vocab: hand-5 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":0},"rop...` | `null` | match |
+| 26 | Gemma3n vocab: hand-6 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":0},"rop...` | `null` | match |
+| 27 | Gemma3n vocab: hand-7 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":1},"rop...` | `null` | match |
+| 28 | Gemma3n vocab: hand-8 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":1},"rop...` | `null` | match |
+| 29 | Gemma3n vocab: hand-9 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":262144}...` | `null` | match |
+| 30 | Gemma3n vocab: hand-10 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":262144}...` | `null` | match |
+| 31 | Gemma3n vocab: hand-11 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":-1},"ro...` | `null` | match |
+| 32 | Gemma3n vocab: hand-12 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":-1},"ro...` | `null` | match |
+| 33 | Gemma3n vocab: hand-13 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":false},...` | `null` | match |
+| 34 | Gemma3n vocab: hand-14 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":false},...` | `null` | match |
+| 35 | Gemma3n vocab: hand-15 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":true},"...` | `null` | match |
+| 36 | Gemma3n vocab: hand-16 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":true},"...` | `null` | match |
+| 37 | Gemma3n vocab: hand-17 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":"layer-...` | `null` | match |
+| 38 | Gemma3n vocab: hand-18 | `{"block_count":null,"hparams":{"vocab_size":262400,"vocab_size_per_layer_input":"layer-...` | `null` | match |
+| 39 | Gemma3n initialization: supported | `{"block_count":null,"hparams":{"altup_num_inputs":4},"rope":null}` | `{"altup_proj_numel":[0,0,0],"altup_unembd_numel":[0,0,0]}` | match |
+| 40 | Gemma3n initialization: missing | `{"block_count":null,"hparams":{},"rope":null}` | `error: "KeyError: 'altup_num_inputs'"` | match |
+| 41 | Gemma3n initialization: unsupported-3 | `{"block_count":null,"hparams":{"altup_num_inputs":3},"rope":null}` | `error: "AssertionError: Current conversion only supports 4 altup inputs"` | match |
+| 42 | Gemma3n initialization: bool-false | `{"block_count":null,"hparams":{"altup_num_inputs":false},"rope":null}` | `error: "AssertionError: Current conversion only supports 4 altup inputs"` | match |
+| 43 | Gemma3n initialization: float-four | `{"block_count":null,"hparams":{"altup_num_inputs":4.0},"rope":null}` | `{"altup_proj_numel":[0,0,0],"altup_unembd_numel":[0,0,0]}` | match |
+| 44 | Gemma3n stack: empty-list | `[]` | `error: "RuntimeError: stack expects a non-empty TensorList"` | match |
+| 45 | Gemma3n stack: zero-first | `[[0,2],[3]]` | `None` | match |
+| 46 | Gemma3n stack: zero-later | `[[2],[2,0]]` | `None` | match |
+| 47 | Gemma3n stack: scalar | `[[]]` | `{"data":[7],"shape":[1]}` | match |
+| 48 | Gemma3n stack: shape-mismatch | `[[2],[3]]` | `error: "RuntimeError: stack expects each tensor to be equal size, but got [2] at entry 0 and [...` | match |
+| 49 | Gemma3n tensor modification: pad-short-token-embeddings | `[{"name":"model.embed_tokens.weight","shape":[2,2]}]` | `[[["model.embed_tokens.weight",[4,2],[[1,2],[3,4],[0,0],[0,0]]]]]` | match |
+| 50 | Gemma3n tensor modification: pad-per-layer | `[{"name":"model.embed_tokens_per_layer.weight","shape":[1,3]}]` | `[[["model.embed_tokens_per_layer.weight",[5,3],[[6,7,8],[0,0,0],[0,0,0],[0,0,0],[0,0,0]...` | match |
+| 51 | Gemma3n tensor modification: no-pad-larger | `[{"name":"model.embed_tokens.weight","shape":[3,1]}]` | `[[["model.embed_tokens.weight",[3,1],[[1],[2],[3]]]]]` | match |
+| 52 | Gemma3n tensor modification: altup_projections-[0, 1, 2] | `[{"name":"model.altup_projections.0.weight","shape":[2,2]},{"name":"model.altup_project...` | `[[],[],[["model.altup_projections.weight",[3,2,2],[[[0,1],[2,0]],[[1,1],[2,1]],[[2,1],[...` | match |
+| 53 | Gemma3n tensor modification: altup_projections-[2, 0, 1] | `[{"name":"model.altup_projections.2.weight","shape":[2,2]},{"name":"model.altup_project...` | `[[],[],[["model.altup_projections.weight",[3,2,2],[[[0,1],[2,0]],[[1,1],[2,1]],[[2,1],[...` | match |
+| 54 | Gemma3n tensor modification: altup_projections-[1, 2, 0] | `[{"name":"model.altup_projections.1.weight","shape":[2,2]},{"name":"model.altup_project...` | `[[],[],[["model.altup_projections.weight",[3,2,2],[[[0,1],[2,0]],[[1,1],[2,1]],[[2,1],[...` | match |
+| 55 | Gemma3n tensor modification: altup_unembed_projections-[0, 1, 2] | `[{"name":"model.altup_unembed_projections.0.weight","shape":[2,2]},{"name":"model.altup...` | `[[],[],[["model.altup_unembed_projections.weight",[3,2,2],[[[0,1],[2,0]],[[1,1],[2,1]],...` | match |
+| 56 | Gemma3n tensor modification: altup_unembed_projections-[2, 0, 1] | `[{"name":"model.altup_unembed_projections.2.weight","shape":[2,2]},{"name":"model.altup...` | `[[],[],[["model.altup_unembed_projections.weight",[3,2,2],[[[0,1],[2,0]],[[1,1],[2,1]],...` | match |
+| 57 | Gemma3n tensor modification: altup_unembed_projections-[1, 2, 0] | `[{"name":"model.altup_unembed_projections.1.weight","shape":[2,2]},{"name":"model.altup...` | `[[],[],[["model.altup_unembed_projections.weight",[3,2,2],[[[0,1],[2,0]],[[1,1],[2,1]],...` | match |
+| 58 | Gemma3n tensor modification: zero-altup-delays-output | `[{"name":"model.altup_projections.0.weight","shape":[2,2]},{"name":"model.altup_project...` | `[[],[],[]]` | match |
+| 59 | Gemma3n tensor modification: altup-unequal-shapes | `[{"name":"model.altup_projections.0.weight","shape":[2,2]},{"name":"model.altup_project...` | `error: "RuntimeError: stack expects each tensor to be equal size, but got [2, 2] at entry 0 an...` | match |
+| 60 | Gemma3n tensor modification: unknown-altup-index | `[{"name":"model.altup_projections.3.weight","shape":[1,1]}]` | `error: "ValueError: Unknown name: model.altup_projections.3.weight"` | match |
+| 61 | Gemma4 norm shift: hand-1 | `""` | `0.0` | match |
+| 62 | Gemma4 norm shift: hand-2 | `"norm.weight"` | `0.0` | match |
+| 63 | Gemma4 norm shift: hand-3 | `"soft_emb_norm.weight"` | `0.0` | match |
+| 64 | Gemma4 norm shift: hand-4 | `null` | `0.0` | match |
+| 65 | Gemma4 norm shift: hand-5 | `0` | `0.0` | match |
+| 66 | Gemma4 norm shift: hand-6 | `"model.layers.3.norm.weight"` | `0.0` | match |
+| 67 | Gemma4 vocab: visible-token-types | `{"rows":7,"tokens":["<\|channel>","<channel\|>","<\|tool_call>","<tool_call\|>","<\|tool_res...` | `["add_tokenizer_model","add_token_list","add_token_scores","add_token_types","add_add_s...` | match |
+| 68 | Gemma4 vocab: ordinary-token-types | `{"rows":2,"tokens":["plain","<\|channel>"]}` | `["add_tokenizer_model","add_token_list","add_token_scores","add_token_types","add_add_s...` | match |
+| 69 | Gemma4 vocab: vocab-size-mismatch | `{"rows":1,"tokens":["plain"]}` | `error: "AssertionError: "` | match |
+| 70 | Gemma4 parameters: explicit-global-dim | `{"block_count":2,"hparams":{"global_head_dim":128,"head_dim":128,"hidden_size":256,"int...` | `["add_block_count","add_context_length","add_embedding_length","add_feed_forward_length...` | match |
+| 71 | Gemma4 parameters: per-layer-global-dim | `{"block_count":9,"hparams":{"head_dim":128,"hidden_size":256,"intermediate_size":512,"l...` | `error: "AssertionError: "` | match |
+| 72 | Gemma4 parameters: no-global-dim | `{"block_count":6,"hparams":{"head_dim":32,"hidden_size":256,"intermediate_size":1024,"l...` | `error: "AssertionError: "` | match |
+| 73 | Gemma4 parameters: double-wide-mlp | `{"block_count":3,"hparams":{"global_head_dim":128,"head_dim":64,"hidden_size":128,"inte...` | `["add_block_count","add_context_length","add_embedding_length","add_feed_forward_length...` | match |
+| 74 | Gemma4 parameters: expert-size-alias | `{"block_count":7,"hparams":{"global_head_dim":128,"head_dim":32,"hidden_size":512,"inte...` | `["add_block_count","add_context_length","add_embedding_length","add_feed_forward_length...` | match |
+| 75 | Gemma4 extra tensor: explicit-dim | `{"block_count":null,"hparams":{"global_head_dim":128,"rope_parameters":{"full_attention...` | `[["rope_freqs",[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1e+30,1...` | match |
+| 76 | Gemma4 extra tensor: per-layer-dim | `{"block_count":null,"hparams":{"layer_types":["sliding_attention","full_attention"],"pe...` | `[["rope_freqs",[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1e+30,1...` | match |
+| 77 | Gemma4 extra tensor: no-full-dim | `{"block_count":null,"hparams":{"rope_parameters":{"full_attention":{"partial_rotary_fac...` | `error: "AssertionError: "` | match |
+| 78 | Gemma4 extra tensor: wrong-rope-type | `{"block_count":null,"hparams":{"global_head_dim":128,"rope_parameters":{"full_attention...` | `error: "AssertionError: "` | match |
+| 79 | Gemma4 filter: hand-1 | `"a.per_dim_scale"` | `"a.per_dim_scale.weight"` | match |
+| 80 | Gemma4 filter: hand-2 | `"a.layer_scalar"` | `"a.layer_scalar.weight"` | match |
+| 81 | Gemma4 filter: hand-3 | `"a.per_dim_scale.weight"` | `"a.per_dim_scale.weight"` | match |
+| 82 | Gemma4 filter: hand-4 | `"a.experts.0.gate_proj"` | `"a.experts.0.gate_proj.weight"` | match |
+| 83 | Gemma4 filter: hand-5 | `"a.experts.0.gate_proj.weight"` | `"a.experts.0.gate_proj.weight"` | match |
+| 84 | Gemma4 filter: hand-6 | `"a.experts.0.gate_proj.weight_scale"` | `"a.experts.0.gate_proj.weight_scale"` | match |
+| 85 | Gemma4 filter: hand-7 | `"a.experts.0.gate_proj.weight_scale_2"` | `"a.experts.0.gate_proj.weight_scale_2"` | match |
+| 86 | Gemma4 filter: hand-8 | `"a.experts.0.gate_proj.input_scale"` | `"a.experts.0.gate_proj.input_scale"` | match |
+| 87 | Gemma4 filter: hand-9 | `"language_model.x.experts.0.proj"` | `"x.experts.0.proj.weight"` | match |
+| 88 | Gemma4 filter: hand-10 | `"language_model.x.per_dim_scale"` | `"x.per_dim_scale.weight"` | match |
+| 89 | Gemma4 filter: hand-11 | `"x.e_score_correction_bias"` | `"x.e_score_correction.bias"` | match |
+| 90 | Gemma4 tensor modification: router-scale | `"model.layers.3.router.scale"` | `[["blk.3.ffn_gate_inp.scale",[1.0,2.0]]]` | match |
+| 91 | Gemma4 tensor modification: expert-scale | `"model.layers.4.experts.0.per_expert_scale"` | `[["blk.4.ffn_down_exps.scale",[2.0]]]` | match |
+| 92 | Gemma4 tensor modification: ordinary | `"model.layers.1.input_layernorm.weight"` | `[["model.layers.1.input_layernorm.weight",[1,2]]]` | match |
+| 93 | Gemma4 tensor modification: router-no-bid | `"model.layers.3.router.scale"` | `error: "AssertionError: "` | match |
+| 94 | Gemma4 tensor modification: expert-no-bid | `"model.layers.4.per_expert_scale"` | `error: "AssertionError: "` | match |
+| 95 | Gemma4 NVFP4: all-scale-pairs | `{"block_count":null,"hparams":{"num_experts":3},"rope":null}` | `[["model.layers.2.experts.0.down_proj.weight_scale_2",3.0],["model.layers.2.experts.1.d...` | match |
+| 96 | Gemma4 NVFP4: no-scale-pairs | `{"block_count":null,"hparams":{"num_experts":2},"rope":null}` | `[["model.layers.1.router.per_expert_scale",[2.0,3.0]]]` | match |
+| 97 | Gemma4 NVFP4: partial-scale-pairs | `{"block_count":null,"hparams":{"num_experts":3},"rope":null}` | `error: "AssertionError: layer 4: partial NVFP4 quantization across experts"` | match |
+| 98 | Gemma4 NVFP4: no-layer-index | `{"block_count":null,"hparams":{"num_experts":2},"rope":null}` | `[["router.per_expert_scale",[2.0,3.0]]]` | match |

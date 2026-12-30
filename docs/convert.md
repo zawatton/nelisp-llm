@@ -1021,3 +1021,7 @@ Gemma4 NVFP4 setup folds each router's per-expert scale into every expert's
 `down_proj.weight_scale_2` when all expert scales are present, preserving the
 source partial-quantization assertion. 1,028 hand and seeded tensor tables
 exercise complete, absent, partial, and layerless groups on Emacs and NeLisp.
+
+The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
+[convert-hand-cases.md](convert-hand-cases.md), generated from the paired
+b13726 oracle fixture outputs.
