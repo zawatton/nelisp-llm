@@ -957,3 +957,10 @@ pass on Emacs and NeLisp.
 Gemma3n norm shifting returns `0.0` for every tensor name. The direct b13726
 source oracle covers 1,032 hand and seeded names, including non-string values;
 all cases pass on Emacs and NeLisp.
+
+Gemma3n vocabulary setup temporarily removes a non-null
+`vocab_size_per_layer_input` while the inherited Gemma3 setup runs, then
+restores it after success. The parent chooses SentencePiece when
+`tokenizer.model` exists and GPT-2 otherwise. 1,042 hand and seeded cases check
+what the parent sees, operation selection, and hparam restoration on Emacs and
+NeLisp.

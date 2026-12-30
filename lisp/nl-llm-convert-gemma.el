@@ -46,6 +46,27 @@
   "Return Gemma3RMSNorm's b13726 shift for tensor NAME."
   (if (string-suffix-p "norm.weight" name) 1.0 0.0))
 
+(defun nl-llm-convert-gemma3n-without-layer-vocab (hparams function)
+  "Call FUNCTION on HPARAMS with `vocab_size_per_layer_input' removed.
+  Restore a non-nil value after a successful call, matching Gemma3NModel."
+  (let* ((missing (make-symbol "missing"))
+         (value (gethash "vocab_size_per_layer_input" hparams missing))
+         (remove (and (not (eq value missing)) value)))
+    (when remove
+      (remhash "vocab_size_per_layer_input" hparams))
+    (let ((result (funcall function hparams)))
+      (when remove
+        (puthash "vocab_size_per_layer_input" value hparams))
+      result)))
+
+(defun nl-llm-convert-gemma3n-vocab-operations (hparams tokenizer-model-present)
+  "Return Gemma3NModel.set_vocab operations from b13726 on HPARAMS.
+TOKENIZER-MODEL-PRESENT selects the inherited Gemma3 tokenizer branch."
+  (nl-llm-convert-gemma3n-without-layer-vocab
+   hparams
+   (lambda (_effective-hparams)
+     (nl-llm-convert-gemma3-vocab-operations tokenizer-model-present))))
+
 (defun nl-llm-convert-gemma3-gguf-operations
     (hparams block-count rope-parameters file-type)
   "Return Gemma3Model.set_gguf_parameters calls from b13726."
