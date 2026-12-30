@@ -2385,32 +2385,57 @@ markers remain in content until their call can be parsed."
           (let* ((required (plist-get schema :required))
                  (keys (cl-loop for (key child) on properties by #'cddr
                                 collect (cons (substring (symbol-name key) 1) child)))
-                 (key-rules
-                  (cl-loop for pair in keys
-                           for key = (car pair)
-                           for child = (cdr pair)
-                           for child-type = (plist-get child :type)
-                           for child-value = (cond ((equal child-type "integer") "integer")
-                                                   ((equal child-type "number") "number")
-                                                   ((equal child-type "boolean") "boolean")
-                                                   ((equal child-type "null") "null")
-                                                   ((equal child-type "string") "string")
-                                                   (t "json-value"))
-                           when (member key required)
-                           collect (cons key child-value))))
-            (when key-rules
-              (dolist (entry key-rules)
-                (let ((child-schema (cdr (assoc (car entry) keys))))
-                  (when (plist-get child-schema :type)
-                    (push (plist-get child-schema :type) types))))
-              (push (concat value " ::= " (funcall quote "{") " space "
-                            (mapconcat (lambda (entry)
-                                         (format "%s-%s-kv" value (car entry)))
-                                       key-rules " space ")
-                            " space " (funcall quote "}") "\n") rules)
-              (dolist (entry key-rules)
-                (push (format "%s-%s-kv ::= %s space %s space %s\n"
-                              value (car entry)
+                 (required-keys nil) (optional-keys nil) (kv-rules nil))
+            (dolist (pair keys)
+              (let* ((key (car pair)) (child (cdr pair))
+                     (child-type (plist-get child :type))
+                     (child-value (cond ((equal child-type "integer") "integer")
+                                        ((equal child-type "number") "number")
+                                        ((equal child-type "boolean") "boolean")
+                                        ((equal child-type "null") "null")
+                                        ((equal child-type "string") "string")
+                                        ((member child-type '("object" "array")) "json-value")
+                                        (t "json-value"))))
+                (when child-type (push child-type types))
+                (push (cons key child-value) kv-rules)
+                (if (member key required)
+                    (push key required-keys)
+                  (push key optional-keys))))
+            (setq kv-rules (nreverse kv-rules)
+                  required-keys (nreverse required-keys)
+                  optional-keys (nreverse optional-keys))
+            (cl-labels
+                ((kv-name (key) (format "%s-%s-kv" value key))
+                 (optional-reference (keys first-is-optional)
+                   (let* ((key (car keys))
+                          (kv (kv-name key))
+                          (comma (concat "( " (funcall quote ",") " space " kv " )"))
+                          (reference (if first-is-optional
+                                         (concat comma "?") kv)))
+                     (if (cdr keys)
+                         (let ((rest (format "%s-%s-rest" value key)))
+                           (push (format "%s ::= %s\n" rest
+                                         (optional-reference (cdr keys) t)) rules)
+                           (concat reference " " rest))
+                       reference))))
+              (let ((alternatives
+                     (cl-loop for tail on optional-keys
+                              collect (optional-reference tail nil))))
+                (push (concat value " ::= " (funcall quote "{") " space "
+                              (mapconcat #'kv-name required-keys
+                                         (concat " " (funcall quote ",") " space "))
+                              (if optional-keys
+                                  (concat " ("
+                                          (if required-keys
+                                              (concat " " (funcall quote ",")
+                                                      " space ( ") "")
+                                          (mapconcat #'identity alternatives " | ")
+                                          (if required-keys " )" "") " )?")
+                                "")
+                              " space " (funcall quote "}") "\n") rules))
+              (dolist (entry kv-rules)
+                (push (format "%s ::= %s space %s space %s\n"
+                              (kv-name (car entry))
                               (funcall quote (concat "\"" (car entry) "\""))
                               (funcall quote ":") (cdr entry)) rules))
               (push "space ::= | \" \" | \"\\n\"{1,2} [ \\t]{0,20}\n" rules))))

@@ -2687,7 +2687,16 @@
                                 :choice (:anyOf ((:type "string") (:type "integer")))
                                 :choice-one (:oneOf ((:type "number") (:type "null")))
                                 :details (:type "object" :properties (:x (:type "integer"))
-                                          :required ("x")))))
+                                          :required ("x"))
+                                :optional-details (:type "object"
+                                                    :properties (:x (:type "integer")))
+                                :mixed-details (:type "object"
+                                                :properties (:x (:type "integer")
+                                                              :y (:type "boolean"))
+                                                :required ("x"))
+                                :two-optional-details (:type "object"
+                                                       :properties (:x (:type "integer")
+                                                                     :y (:type "boolean"))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2712,6 +2721,9 @@
                (string-match-p "harmony-xml-parameter-7.*harmony-xml-parameter-value-7" grammar)
                (string-match-p "harmony-xml-parameter-8.*harmony-xml-parameter-value-8" grammar)
                (string-match-p "harmony-xml-parameter-9.*harmony-xml-parameter-value-9" grammar)
+               (string-match-p "harmony-xml-parameter-10.*harmony-xml-parameter-value-10" grammar)
+               (string-match-p "harmony-xml-parameter-11.*harmony-xml-parameter-value-11" grammar)
+               (string-match-p "harmony-xml-parameter-12.*harmony-xml-parameter-value-12" grammar)
                (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar)))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser

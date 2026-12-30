@@ -93,4 +93,46 @@ int main() {
              line.rfind("space ::= ", 0) == 0) && emitted.insert(line).second)
             std::cout << line << '\n';
     }
+    auto optional_object_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-10",
+                        json{{"type", "object"},
+                             {"properties", json{{"x", json{{"type", "integer"}}}}}});
+    });
+    const auto optional_object_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        optional_object_parser.build_grammar(builder);
+    });
+    std::istringstream optional_object_lines(optional_object_grammar);
+    for (std::string line; std::getline(optional_object_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-10", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
+    auto mixed_object_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-11",
+                        json{{"type", "object"},
+                             {"properties", json{{"x", json{{"type", "integer"}}},
+                                             {"y", json{{"type", "boolean"}}}}},
+                             {"required", json::array({"x"})}});
+    });
+    const auto mixed_object_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        mixed_object_parser.build_grammar(builder);
+    });
+    std::istringstream mixed_object_lines(mixed_object_grammar);
+    for (std::string line; std::getline(mixed_object_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-11", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
+    auto two_optional_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-12",
+                        json{{"type", "object"},
+                             {"properties", json{{"x", json{{"type", "integer"}}},
+                                             {"y", json{{"type", "boolean"}}}}}});
+    });
+    const auto two_optional_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        two_optional_parser.build_grammar(builder);
+    });
+    std::istringstream two_optional_lines(two_optional_grammar);
+    for (std::string line; std::getline(two_optional_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-12", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
 }
