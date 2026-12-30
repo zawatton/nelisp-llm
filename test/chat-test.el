@@ -469,11 +469,11 @@ Preserve an omitted tools field as undefined, as the reference does."
 
 (let ((expected-file "test/fixtures/chat-ascii-case.expected"))
   (nl-llm-chat-test-check
-   "lower and upper tests and filters classify only ASCII case"
+   "case tests and filters, and string alnum, match ASCII rules"
    (equal
     (nl-llm-jinja-render
      (nl-llm-jinja-compile
-      "{{ \"É\" is lower }}|{{ \"É\" is upper }}|{{ \"Aé\" is lower }}|{{ \"Aé\" is upper }}|{{ \"aÉ\" is lower }}|{{ \"aÉ\" is upper }}|{{ \"Éa\" | lower }}|{{ \"Éa\" | upper }}")
+      "{{ \"É\" is lower }}|{{ \"É\" is upper }}|{{ \"Aé\" is lower }}|{{ \"Aé\" is upper }}|{{ \"aÉ\" is lower }}|{{ \"aÉ\" is upper }}|{{ \"Éa\" | lower }}|{{ \"Éa\" | upper }}|{{ \"a1\".isalnum() }}|{{ \"é1\".isalnum() }}")
      nil)
     (with-temp-buffer
       (insert-file-contents expected-file)
