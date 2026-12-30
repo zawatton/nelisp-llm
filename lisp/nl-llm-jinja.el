@@ -1046,7 +1046,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                 (car body-result)) nodes)
                     (setq index (1+ (nth 1 body-result))))
                 (error "Invalid Jinja set statement: %s" (cdr token)))) )
-           (t (error "Unsupported Jinja statement: %s" (cdr token)))))))
+           (t (error "Unknown statement: %s" tag))))))
     (list (nreverse nodes) index done)))
 
 (defun nl-llm-jinja--parse-macro-parameter (source)
