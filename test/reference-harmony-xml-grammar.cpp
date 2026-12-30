@@ -1301,4 +1301,73 @@ int main() {
                       << hex_text(pattern) << '\t' << hex_text(selected) << '\n';
         }
     }
+    const std::vector<uint32_t> schema_seeds = {
+        1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U, 3735928559U,
+        833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639,
+        610839776, 826366246,
+    };
+    for (const uint32_t seed : schema_seeds) {
+        std::mt19937 rng(seed);
+        for (int case_index = 0; case_index < 16; case_index++) {
+            const int shape = case_index % 12;
+            const int bound = 1 + static_cast<int>(rng() % 4);
+            const std::string name = "harmony-xml-parameter-value-random";
+            json object_branch{{"type", "object"},
+                               {"properties", json{{"x", json{{"type", "integer"}}}}},
+                               {"required", json::array({"x"})}};
+            json schema;
+            switch (shape) {
+                case 0: schema = json{{"type", "integer"}}; break;
+                case 1: schema = json{{"type", "number"}}; break;
+                case 2: schema = json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}}; break;
+                case 3: schema = json{{"type", "string"}, {"minLength", bound},
+                                      {"maxLength", bound + 2}}; break;
+                case 4: schema = json{{"enum", json::array({"red", "blue", "green"})}}; break;
+                case 5: schema = json{{"type", "array"}, {"minItems", bound % 3},
+                                      {"maxItems", bound + 1},
+                                      {"items", json{{"type", "integer"}}}}; break;
+                case 6: schema = json{{"type", "array"},
+                                      {"items", json{{"anyOf", json::array({
+                                          json{{"type", "string"}},
+                                          json{{"type", "integer"}}})}}}}; break;
+                case 7: schema = json{{"type", "array"},
+                                      {"items", json{{"oneOf", json::array({
+                                          object_branch,
+                                          json{{"type", "integer"}}})}}}}; break;
+                case 8: schema = json{{"type", "object"},
+                                      {"properties", json{{"choice", json{{"anyOf", json::array({
+                                          object_branch,
+                                          json{{"type", "integer"}}})}}}}},
+                                      {"required", json::array({"choice"})}}; break;
+                case 9: schema = json{{"type", "object"},
+                                      {"properties", json{{"name", json{{"type", "string"}}}}},
+                                      {"additionalProperties", json{{"anyOf", json::array({
+                                          object_branch,
+                                          json{{"type", "integer"}}})}}}}; break;
+                case 10: schema = json{{"anyOf", json::array({object_branch,
+                                                               json{{"type", "integer"}}})}}; break;
+                default: schema = json{{"type", "array"},
+                                       {"items", json{{"type", "array"},
+                                           {"minItems", 1}, {"maxItems", bound},
+                                           {"items", json{{"anyOf", json::array({
+                                               json{{"type", "integer"}},
+                                               json{{"type", "string"}}})}}}}}}; break;
+            }
+            auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+                return p.schema(p.json(), name, schema);
+            });
+            const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+                parser.build_grammar(builder);
+            });
+            std::istringstream grammar_lines(grammar);
+            std::string selected;
+            for (std::string line; std::getline(grammar_lines, line);) {
+                if (line.rfind(name + " ::= ", 0) == 0 || line.rfind(name + "-", 0) == 0) {
+                    selected += line + '\n';
+                }
+            }
+            std::cout << "schema-random\t" << seed << '\t' << case_index << '\t'
+                      << hex_text(schema.dump()) << '\t' << hex_text(selected) << '\n';
+        }
+    }
 }

@@ -45,12 +45,13 @@ functionary_v32=$(mktemp)
 functionary_nonparallel=$(mktemp)
 harmony_xml=$(mktemp)
 harmony_xml_grammar=$(mktemp)
+harmony_xml_grammar_output=$(mktemp)
 olala=$(mktemp)
 llm_jp_harmony=$(mktemp)
 translate_gemma=$(mktemp)
 minimax_m3=$(mktemp)
 gemma4=$(mktemp)
-trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$python_peg" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$token_trigger" "$token_only_trigger" "$token_long_trigger" "$multi_token_trigger" "$token_sequence_trigger" "$token_failure_trigger" "$json_random" "$python_normalization" "$cohere_markdown" "$mistral_json" "$minicpm5" "$gigachat_v3" "$apertus" "$inkling" "$ministral3" "$k2_horizon" "$kimi_k3" "$ling3" "$deepseek_dsml" "$deepseek_v4" "$deepseek_v41" "$functionary_v32" "$functionary_nonparallel" "$harmony_xml" "$harmony_xml_grammar" "$olala" "$llm_jp_harmony" "$translate_gemma" "$minimax_m3" "$gemma4" "$random.json"' EXIT
+trap 'rm -f "$out" "$auto" "$template" "$chat" "$random" "$oracle" "$json" "$python_peg" "$dsml" "$dsml_oracle" "$reasoning" "$reasoning_oracle" "$lfm2" "$lfm2_oracle" "$kimi" "$kimi_oracle" "$token_trigger" "$token_only_trigger" "$token_long_trigger" "$multi_token_trigger" "$token_sequence_trigger" "$token_failure_trigger" "$json_random" "$python_normalization" "$cohere_markdown" "$mistral_json" "$minicpm5" "$gigachat_v3" "$apertus" "$inkling" "$ministral3" "$k2_horizon" "$kimi_k3" "$ling3" "$deepseek_dsml" "$deepseek_v4" "$deepseek_v41" "$functionary_v32" "$functionary_nonparallel" "$harmony_xml" "$harmony_xml_grammar" "$harmony_xml_grammar_output" "$olala" "$llm_jp_harmony" "$translate_gemma" "$minimax_m3" "$gemma4" "$random.json"' EXIT
 "$ref" >"$out"
 grep -q '^failures *: 0$' "$out"
 # The reference test prints wall-clock benchmark numbers; normalize only those
@@ -379,7 +380,9 @@ c++ -std=c++17 -O2 \
   -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
   /tmp/llama-ref/build/common/libllama-common-base.a \
   -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$harmony_xml_grammar"
-"$harmony_xml_grammar" >test/fixtures/llama-b13726-harmony-xml-integer-grammar.txt
+"$harmony_xml_grammar" >"$harmony_xml_grammar_output"
+awk -F '\t' '$1 != "random" && $1 != "schema-random"' "$harmony_xml_grammar_output" >test/fixtures/llama-b13726-harmony-xml-integer-grammar.txt
+awk -F '\t' '$1 == "schema-random"' "$harmony_xml_grammar_output" >test/fixtures/llama-b13726-harmony-xml-schema-random.tsv
 c++ -std=c++17 -O2 \
   -I/tmp/llama-ref/src/common \
   -I/tmp/llama-ref/src/vendor/nlohmann/.. \

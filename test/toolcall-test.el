@@ -512,6 +512,59 @@
                    (mapconcat #'identity seeds ",") count))
     (and (= (length seeds) 16) (= count 400) (= mismatches 0))))
 
+(defun nl-llm-toolcall-test-harmony-schema-random-reference-pass-p ()
+  "Compare varied Harmony XML parameter schemas with b13726 GBNF outputs."
+  (let ((seeds nil) (count 0) (mismatches 0)
+        (prefix "harmony-xml-parameter-value-0"))
+    (with-temp-buffer
+      (insert-file-contents "test/fixtures/llama-b13726-harmony-xml-schema-random.tsv")
+      (goto-char (point-min))
+      (while (not (eobp))
+        (let* ((fields (split-string (buffer-substring-no-properties
+                                      (line-beginning-position) (line-end-position)) "\t"))
+               (seed (nth 1 fields))
+               (schema-json (nl-llm-toolcall-test-unhex (nth 3 fields)))
+               (reference (nl-llm-toolcall-test-unhex (nth 4 fields)))
+               (schema (json-parse-string schema-json :object-type 'plist
+                                          :array-type 'list :null-object nil
+                                          :false-object :false))
+               (parser
+                (nl-llm-toolcall-parser
+                 "<|constrain|>xml <rfl:parameter name=\"value\">"
+                 (list :tools
+                       (list (list :type "function"
+                                   :function
+                                   (list :name "random_schema_function"
+                                         :parameters
+                                         (list :type "object"
+                                               :properties (list :value schema))))))))
+               (actual (nl-llm-toolcall-grammar parser))
+               (reference-rules
+                (sort (cl-remove-if-not
+                       (lambda (line) (string-prefix-p prefix line))
+                       (mapcar (lambda (line)
+                                 (replace-regexp-in-string
+                                  "harmony-xml-parameter-value-random" prefix line t t))
+                               (split-string reference "\n" t)))
+                      #'string<))
+               (actual-rules
+                (sort (cl-remove-if-not
+                       (lambda (line) (string-prefix-p prefix line))
+                       (split-string actual "\n" t))
+                      #'string<)))
+          (cl-pushnew seed seeds :test #'equal)
+          (setq count (1+ count))
+          (unless (equal reference-rules actual-rules)
+            (setq mismatches (1+ mismatches))
+            (when (<= mismatches 8)
+              (princ (format "Harmony XML schema mismatch seed=%s case=%s\n%s\n%s\n"
+                             seed (nth 2 fields) reference-rules actual-rules)))))
+        (forward-line 1)))
+    (setq seeds (nreverse seeds))
+    (princ (format "Harmony XML schema differential seeds %s (%d cases)\n"
+                   (mapconcat #'identity seeds ",") count))
+    (and (= (length seeds) 16) (= count 256) (= mismatches 0))))
+
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
   (let* ((literal (nl-llm-peg-literal "abc"))
@@ -1022,7 +1075,9 @@
     (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (121 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
-      (nl-llm-toolcall-test-schema-random-reference-pass-p))
+        (nl-llm-toolcall-test-schema-random-reference-pass-p))
+      (nl-llm-toolcall-test-check "b13726 Harmony XML randomized schema differential"
+        (nl-llm-toolcall-test-harmony-schema-random-reference-pass-p))
     (let* ((selected (nl-llm-toolcall-parser
                       "function call" '(:format json :tool-choice "lookup")))
            (result (nl-llm-toolcall-parse

@@ -2835,9 +2835,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
          (items-rule
           (cond ((= max-items 0) "")
                 ((and (= min-items 0) (= max-items 1)) (concat item-value "?"))
-                (t (let ((body (concat item-value
-                                       (if (string-empty-p repeat) ""
-                                         (concat " " repeat)))))
+                (t (let ((body (if (or (> min-items 0) (not (string-empty-p repeat)))
+                                   (concat item-value " " repeat)
+                                 item-value)))
                      (if (= min-items 0) (concat "(" body ")?") body)))))
          (rule (format "%s ::= %s space %s space %s\n" name
                        (funcall quote "[")
@@ -3098,9 +3098,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                         (items-rule
                          (cond ((= max-items 0) "")
                                ((and (= min-items 0) (= max-items 1)) (concat item-value "?"))
-                               (t (let ((body (concat item-value
-                                                      (if (string-empty-p repeat) ""
-                                                        (concat " " repeat)))))
+                               (t (let ((body (if (or (> min-items 0)
+                                                      (not (string-empty-p repeat)))
+                                                  (concat item-value " " repeat)
+                                                item-value)))
                                     (if (= min-items 0) (concat "(" body ")?") body))))))
                    (when item-type (push item-type types))
                    (when item-const-p
@@ -3351,9 +3352,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (items-rule
                   (cond ((= max-items 0) "")
                         ((and (= min-items 0) (= max-items 1)) (concat item-value "?"))
-                        (t (let ((body (concat item-value
-                                               (if (string-empty-p repeat) ""
-                                                 (concat " " repeat)))))
+                        (t (let ((body (if (or (> min-items 0)
+                                               (not (string-empty-p repeat)))
+                                           (concat item-value " " repeat)
+                                         item-value)))
                              (if (= min-items 0) (concat "(" body ")?") body))))))
             (when value-item-type (push value-item-type types))
             (when value-item-const-p
@@ -3649,12 +3651,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (item-enum (plist-get items :enum))
                  (item-union (nl-llm-toolcall--harmony-xml-schema-union items))
                  (item-properties (plist-get items :properties))
+                 (item-items (plist-get items :items))
                  (item-pattern (plist-get items :pattern))
                  (item-format (plist-get items :format))
                  (item-min-length (or (plist-get items :minLength) 0))
                  (item-max-length (or (plist-get items :maxLength) 2147483647))
                  (item-value (cond ((or item-const-p item-enum item-union
-                                        (and (equal item-type "object") item-properties))
+                                        (and (equal item-type "object") item-properties)
+                                        (and (equal item-type "array") item-items))
                                     (format "%s-item" value))
                                    ((and (equal item-type "string")
                                          (or item-pattern
@@ -3687,9 +3691,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (items-rule
                   (cond ((= max-items 0) "")
                         ((and (= min-items 0) (= max-items 1)) (concat item-value "?"))
-                        (t (let ((body (concat item-value
-                                               (if (string-empty-p repeat) ""
-                                                 (concat " " repeat)))))
+                        (t (let ((body (if (or (> min-items 0)
+                                               (not (string-empty-p repeat)))
+                                           (concat item-value " " repeat)
+                                         item-value)))
                              (if (= min-items 0) (concat "(" body ")?") body))))))
             (when item-type (push item-type types))
             (when item-const-p
@@ -3743,6 +3748,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
             (when (and (equal item-type "object") item-properties)
               (let ((item-rules
                      (nl-llm-toolcall--harmony-xml-object-schema-rules
+                      items item-value quote)))
+                (dolist (line (car item-rules)) (push line rules))
+                (setq types (append (cdr item-rules) types))))
+            (when (and (equal item-type "array") item-items)
+              (let ((item-rules
+                     (nl-llm-toolcall--harmony-xml-nested-array-rules
                       items item-value quote)))
                 (dolist (line (car item-rules)) (push line rules))
                 (setq types (append (cdr item-rules) types))))
