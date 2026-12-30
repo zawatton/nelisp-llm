@@ -311,12 +311,17 @@ A MiniCPM5 call with 1,000 parameters and 30,923 characters parsed in
 0.036 seconds and returned 2,000 plist entries. It uses constant-time pair
 prepending, one final reverse, and a fixed-length CDATA prefix check.
 
+A 248,971-character Harmony XML call with 5,000 parameters parsed in 0.364
+seconds and returned 10,000 plist entries. Parameter scanning stops at the next
+parameter close, open tag, or end token, so a long argument list does not
+rescan the remaining text once per parameter.
+
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 273 checks.
+all 274 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
@@ -345,4 +350,4 @@ literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
-cases. The full 265-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
+cases. The full 274-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.

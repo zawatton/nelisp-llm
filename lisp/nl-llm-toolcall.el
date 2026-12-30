@@ -1388,7 +1388,8 @@ header suffix, and SUFFIX-REGEXP must start immediately after DELIMITER."
 
 (defun nl-llm-toolcall--scan-harmony-xml (parser text partial)
   "Scan Harmony XML assistant tool messages in TEXT using PARSER's tools."
-  (let ((cursor 0) calls spans)
+  (let ((cursor 0) calls spans
+        (stop-regexp "\\(?:\n</rfl:parameter>\\|<rfl:parameter name=\"\\|<|\\(?:end\\|call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>\\)"))
     (while (< cursor (length text))
       (let ((header (nl-llm-toolcall--harmony-xml-next-header parser text cursor)))
        (if (null header)
@@ -1407,18 +1408,12 @@ header suffix, and SUFFIX-REGEXP must start immediately after DELIMITER."
                     (< (match-beginning 0) bound))
           (let* ((param-name (match-string 1 text))
                  (value-start (match-end 0))
-                 (close (string-match "\n</rfl:parameter>" text value-start))
-                 (open (string-match "<rfl:parameter name=\"" text value-start))
-                 (end-token (string-match
-                             "<|\\(?:end\\|call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
-                             text value-start))
-                 (value-end
-                  (let ((ends (delq nil
-                                    (list (and close (< close bound) close)
-                                          (and open (< open bound) open)
-                                          (and end-token (< end-token bound) end-token)))))
-                    (if ends (apply #'min ends) bound)))
-                 (closed (and close (< close bound) (= close value-end)))
+                 (stop (string-match stop-regexp text value-start))
+                 (stop-text (and stop (match-string 0 text)))
+                 (stop-before-bound (and stop (< stop bound)))
+                 (value-end (if stop-before-bound stop bound))
+                 (closed (and stop-before-bound
+                              (equal stop-text "\n</rfl:parameter>")))
                  (raw (substring text value-start value-end))
                  (clean (string-trim-right raw))
                  (tool-schema (nl-llm-toolcall--schema-for parser name))
@@ -1446,13 +1441,15 @@ header suffix, and SUFFIX-REGEXP must start immediately after DELIMITER."
                         (error nil))))))
             (if (or closed (not partial))
                 (if parsed
-                    (setq calls-args (append calls-args (list key (cdr parsed)))
-                          at (if closed (+ close (length "\n</rfl:parameter>")) value-end))
+                    (progn
+                      (push key calls-args)
+                      (push (cdr parsed) calls-args)
+                      (setq at (if closed (+ stop (length "\n</rfl:parameter>")) value-end)))
                   (setq complete nil))
               (setq complete nil))))
         (when (and (or eog next (not partial))
                    (or calls-args (not partial)))
-          (push (nl-llm-toolcall--call "" name calls-args) calls)
+          (push (nl-llm-toolcall--call "" name (nreverse calls-args)) calls)
           (push (cons start (or eog-end bound)) spans))
           (setq cursor (max body (or next eog bound)))))))
     (list (nreverse calls) (nreverse spans))))

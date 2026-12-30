@@ -2876,6 +2876,23 @@
         (nl-llm-toolcall-test-check "Harmony recipient preserves declared spaces"
           (equal "special function"
                  (plist-get (car (plist-get result :tool-calls)) :name))))
+      (let* ((parser
+              (nl-llm-toolcall-parser
+               "<|constrain|>xml"
+               '(:format harmony-xml :tools ((:name "many" :parameters (:type "object"))))))
+             (parameters
+              (mapconcat (lambda (index)
+                           (format "<rfl:parameter name=\"p%04d\">\n%d\n</rfl:parameter>"
+                                   index index))
+                         (number-sequence 0 4999) ""))
+             (text (concat "<|start|>assistant to=many<|channel|>analysis "
+                           "<|constrain|>xml<|message|>" parameters "<|call|>"))
+             (result (nl-llm-toolcall-parse parser text nil))
+             (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+        (nl-llm-toolcall-test-check "Harmony XML scales a 5,000-parameter call"
+          (and (= 10000 (length arguments))
+               (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+               (equal :p4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
       (nl-llm-toolcall-test-check "Harmony XML trigger and call grammar"
         (and (eq 'harmony-xml (nl-llm-toolcall-parser-format harmony-xml))
              (member "<|start|>assistant to=" (nl-llm-toolcall-trigger-words harmony-xml))
