@@ -356,6 +356,29 @@ int main() {
             line.rfind("char ::= ", 0) == 0 || line.rfind("string ::= ", 0) == 0)
             if (emitted.insert(line).second) std::cout << line << '\n';
     }
+    for (const auto & entry : {std::pair<std::string, std::string>{"time", "43"},
+                               {"date-time", "44"}, {"uuid", "45"}}) {
+        const std::string name = "harmony-xml-parameter-value-" + entry.second;
+        auto formatted_additional_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), name,
+                            json{{"type", "object"},
+                                 {"properties", json{{"name", json{{"type", "string"}}}}},
+                                 {"additionalProperties", json{{"type", "string"},
+                                                                 {"format", entry.first}}}});
+        });
+        const auto formatted_additional_grammar = build_grammar([&](const common_grammar_builder & builder) {
+            formatted_additional_parser.build_grammar(builder);
+        });
+        std::istringstream formatted_additional_lines(formatted_additional_grammar);
+        for (std::string line; std::getline(formatted_additional_lines, line);) {
+            if (line.rfind(name, 0) == 0 || line.rfind("date ::= ", 0) == 0 ||
+                line.rfind("time ::= ", 0) == 0 || line.rfind("date-time ::= ", 0) == 0 ||
+                line.rfind("date-string ::= ", 0) == 0 || line.rfind("time-string ::= ", 0) == 0 ||
+                line.rfind("date-time-string ::= ", 0) == 0 || line.rfind("uuid ::= ", 0) == 0 ||
+                line.rfind("char ::= ", 0) == 0 || line.rfind("string ::= ", 0) == 0)
+                if (emitted.insert(line).second) std::cout << line << '\n';
+        }
+    }
     auto const_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-33",
                         json{{"type", "array"}, {"items", json{{"const", "ready"}}}});

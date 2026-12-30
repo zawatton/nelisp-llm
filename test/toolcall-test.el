@@ -2777,7 +2777,19 @@
                                 :dated-additional (:type "object"
                                                       :properties (:name (:type "string"))
                                                       :additionalProperties
-                                                      (:type "string" :format "date")))))
+                                                      (:type "string" :format "date"))
+                                :time-additional (:type "object"
+                                                      :properties (:name (:type "string"))
+                                                      :additionalProperties
+                                                      (:type "string" :format "time"))
+                                :date-time-additional (:type "object"
+                                                       :properties (:name (:type "string"))
+                                                       :additionalProperties
+                                                       (:type "string" :format "date-time"))
+                                :uuid-additional (:type "object"
+                                                     :properties (:name (:type "string"))
+                                                     :additionalProperties
+                                                     (:type "string" :format "uuid")))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
