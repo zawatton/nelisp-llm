@@ -287,6 +287,13 @@ far from the required zero-difference result. The runner output includes the
 failing model summaries and first examples; these totals are retained here so
 future fixes can be measured against this seed.
 
+Fresh broad seed 87334 (59 vocabularies, 120 inputs each) reports 7,080 cases:
+Emacs has 201 ID, 60 unparse-detokenization, and 2 plain-detokenization
+differences; NeLisp has 199, 58, and 0 respectively. These totals include the
+source-aligned fixes above but still do not meet the zero-difference gate.
+Nomic UGM and Spark2.5 remain visible in the failure list; no completion claim
+is made.
+
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in
