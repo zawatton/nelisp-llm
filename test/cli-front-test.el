@@ -802,6 +802,20 @@
                                 (null (nl-llm-cli--command session "/help"
                                                           #'ignore)))))
 
+(let* ((backend (nl-llm-cli-front--backend))
+       (inputs (list "/help" "/quit" "/exit"))
+       (outputs nil)
+       (session (nl-llm-cli-run
+                 backend nil
+                 (lambda (_prompt) (prog1 (car inputs) (setq inputs (cdr inputs))))
+                 (lambda (text) (push text outputs))))
+       (messages (nl-llm-cli-session-messages session)))
+  (nl-llm-cli-front--check "help and quit text reach the backend as user turns"
+                           (and (= (length outputs) 2)
+                                (equal (plist-get (cadr messages) :content) "/quit")
+                                (equal (plist-get (car (last messages)) :content)
+                                       "/help"))))
+
 (let* ((path (make-temp-file "nl-llm-cli-image-"))
        (log-file (make-temp-file "nl-llm-cli-media-log-"))
        (backend (nl-llm-cli-front--backend))
@@ -1400,4 +1414,4 @@
           (equal (plist-get pending :status) "pending")))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=70 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=71 failures=%d\n" nl-llm-cli-front--failures))

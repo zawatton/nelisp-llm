@@ -483,8 +483,9 @@ vector; repeated `--reverse-prompt` values now accumulate like b13726's
 `/clear`, `/image `, `/audio `, `/video `, `/read `, `/glob `) against the
 front end. The fake-backend front-end suite checks every model/image-encoder
 hook without requiring a model or media runtime. The no-model session command
-surface is covered; model-specific reasoning and media encoding stay behind
-backend hooks.
+surface is covered, including a loop test that confirms `/help` and `/quit`
+become ordinary user turns because the reference has no handlers for them;
+model-specific reasoning and media encoding stay behind backend hooks.
 
 Item 2 remains partial. The backend may return `:reasoning-content` and
 `:content` in its generation plist for model-specific reasoning formats; the
