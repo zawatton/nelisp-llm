@@ -167,6 +167,25 @@
         (equal (plist-get (plist-get result :generation) :stop-reason)
                "reverse-prompt"))))
 
+(let ((backend (nl-llm-cli-front--backend)) observed)
+  (setq backend
+        (plist-put backend :generate
+                   (lambda (_ids parameters _callback)
+                     (setq observed parameters)
+                     '(:stop-reason "eos"))))
+  (nl-llm-completion-main
+   backend '("--prompt" "question" "--prompt-cache" "cache.gguf"
+             "--prompt-cache-ro" "--interactive" "--grp-attn-n" "4"
+             "--grp-attn-w" "16")
+   #'ignore)
+  (nl-llm-cli-front--check
+   "completion options reach backend generation"
+   (and (equal (plist-get observed :path_prompt_cache) "cache.gguf")
+        (plist-get observed :prompt_cache_ro)
+        (plist-get observed :interactive)
+        (= (plist-get observed :grp_attn_n) 4)
+        (= (plist-get observed :grp_attn_w) 16))))
+
 (let* ((backend (nl-llm-cli-front--backend))
        (session (nl-llm-cli-session-new backend '(:show-reasoning t :color t :isatty t)))
        (shown (nl-llm-cli-session-turn session "question")))

@@ -520,10 +520,11 @@ and exact captured reference output for `--help`, `--version`, and
 source parameter `:antiprompt` (as well as the wrapper's `:reverse-prompt`)
 and stop the token callback at the first marker, including markers split across
 token boundaries. The fake backend confirms exact clipping, stop reason, and
-callback count on both runtimes. Completion-specific options outside that
-subset remain unparsed; notably prompt cache flags, interactive controls, and
-grouped attention options are present in the generated reference inventory but
-not yet applied by this entry point. Its parser now checks the generated
+callback count on both runtimes. Completion-specific options such as prompt
+cache flags, interactive controls, and grouped attention settings are parsed
+and forwarded in the parameter plist to the backend `:generate` hook. The
+front end leaves their model/runtime effects to that hook; a fake-backend test
+verifies the exact values arrive. Its parser now checks the generated
 `llama-completion` option-name inventory and rejects names outside that
 program's reference set.
 
