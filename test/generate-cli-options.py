@@ -967,6 +967,8 @@ def reference_llama_bench_options(device_names):
             value_transform = "bench-pg-pair"
         elif validator == "bench-stoul" and "string_split<std::string>" in body:
             value_transform = "bench-unsigned-csv"
+        elif parameter == "tensor_split" and "params.tensor_split.push_back" in body:
+            value_transform = "bench-tensor-split"
         elif "parse_int_range" in body:
             value_transform = ("bench-int-range-negative" if "allow_negative" in body
                                else "bench-int-range")

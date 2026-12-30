@@ -170,8 +170,9 @@ vectors for cache types, split mode, load mode, and lazy mode, and repeated
 prompt/goal integer pairs, fit target/context vectors, CPU masks, and comma-separated
 boolean vectors, flash-attention mode, NUMA mode, priority/delay scalars, and
 stdout/stderr output formats, HF token strings, and the offline, verbose,
-progress, and no-warmup flags. The random input shapes include
-repeated aliases, comma and empty string-list elements,
+progress, and no-warmup flags. Tensor-split values are parsed into per-device
+float vectors with comma-separated profiles and slash/semicolon separators.
+The random input shapes include repeated aliases, comma and empty string-list elements,
 whitespace, UTF-8, negative ranges, strides, multipliers, descending ranges,
 and malformed repetition values. Ten seeds of 1,000 argv cases matched the
 reference on Emacs and NeLisp (20,000 cases, zero differences). An additional

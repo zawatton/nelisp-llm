@@ -34,7 +34,7 @@ def source_rows(generator):
              and option["parameter"] in ("model", "hf_file"))
                 or option["parameter"] in ("reps", "prio", "delay", "numa",
                                            "hf_token", "offline", "verbose",
-                                           "progress", "no_warmup")
+                                           "progress", "no_warmup", "tensor_split")
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
                                  "bench-pg-pair", "bench-bool-list",
@@ -60,6 +60,9 @@ def make_cases(rows, seed, count):
             values = tuple(row.get("allowed_values", ()))
         elif row["parameter"] == "hf_token":
             values = ("", "token", "token with spaces", "caf\u00e9")
+        elif row["parameter"] == "tensor_split":
+            values = ("0", "1", "0.5", "1.5", "1,2", "0.25/0.75",
+                      "1;2,3", "0.5/-1,2.25")
         elif transform == "bench-int-range-negative":
             values = ("-1", "-2-2+1", "-2-4*2", "-3,0-2")
         elif transform == "bench-int-range":
@@ -115,6 +118,8 @@ def compile_reference(directory, generator):
 #include "__LLAMA_BENCH_SOURCE__"
 #undef main
 #include <iostream>
+#include <iomanip>
+#include <limits>
 #include <string>
 
 static std::string quote(const std::string & value) {
@@ -186,6 +191,18 @@ int main(int argc, char ** argv) {
     std::cout << ",\"verbose\":" << (params.verbose ? "true" : "false");
     std::cout << ",\"progress\":" << (params.progress ? "true" : "false");
     std::cout << ",\"no_warmup\":" << (params.no_warmup ? "true" : "false");
+    std::cout << ",\"tensor_split\":[";
+    for (size_t i = 0; i < params.tensor_split.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << '[';
+        for (size_t j = 0; j < params.tensor_split[i].size(); ++j) {
+            if (j) std::cout << ',';
+            std::cout << std::setprecision(std::numeric_limits<float>::max_digits10)
+                      << params.tensor_split[i][j];
+        }
+        std::cout << ']';
+    }
+    std::cout << ']';
     std::cout << ",\"n_pg\":[";
     for (size_t i = 0; i < params.n_pg.size(); ++i) {
         if (i) std::cout << ',';
@@ -289,6 +306,7 @@ def lisp_expression(cases):
                       (if (plist-get parsed :verbose) t :json-false)
                       (if (plist-get parsed :progress) t :json-false)
                       (if (plist-get parsed :no_warmup) t :json-false)
+                      (or (plist-get parsed :tensor_split) [])
                       (or (plist-get parsed :n_prompt) [])
                       (or (plist-get parsed :n_gen) [])
                       (or (plist-get parsed :n_depth) [])
@@ -370,7 +388,7 @@ def main():
             for index, (want, got) in enumerate(zip(expected, actual)):
                 field_order = ("model", "hf_repo", "hf_file", "reps", "hf_token",
                                "offline", "verbose", "progress", "no_warmup",
-                               "n_prompt",
+                               "tensor_split", "n_prompt",
                                "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
                                "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
