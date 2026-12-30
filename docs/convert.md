@@ -260,3 +260,6 @@ and pre-tokenizer values on both runtimes.
 ModernBERT's GGUF override also matches 1,284 generated calls. The trace covers
 its required attention/vocabulary fields, nullable sliding-window patterns,
 truthy and falsey hidden activations, and writer-call order.
+The `modify_tensors` override matches 1,328 generated cases through its BERT
+parent, checking classifier weight/bias rewrites when labels are present and
+unchanged delegation for other names.

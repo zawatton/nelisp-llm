@@ -474,6 +474,14 @@ the parent converter."
                 (nl-llm-convert--python-truthy-p hidden-act))
        (list (list 'add_hidden_act hidden-act))))))
 
+(defun nl-llm-convert-modernbert-modify-tensor-step (name data block-id labels
+                                                         parent-transform)
+  "Apply b13726 ModernBertModel.modify_tensors and BertModel delegation.
+LABELS selects the classifier weight/bias name rewrite; PARENT-TRANSFORM is
+called with the rewritten name, unchanged DATA, and BLOCK-ID."
+  (nl-llm-convert-bert-modify-tensor-step
+   name data block-id labels parent-transform))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
