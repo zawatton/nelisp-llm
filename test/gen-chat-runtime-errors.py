@@ -116,6 +116,7 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("stmt-elif-top", "Unknown statement: elif"),
                       ("stmt-end-for", "Unknown statement: endfor"),
                       ("stmt-unknown", "Unknown statement: while"),
+                      ("stmt-if-empty", "Unexpected token: %} of type 9"),
                       ("expr-empty-closed", "parser: Parser Error: Expected expression (Got }})"),
                       ("expr-not-closed", "Unexpected token: }} of type 11"),
                       ("expr-not-eof", "parser: Parser Error: Unexpected EOF"),

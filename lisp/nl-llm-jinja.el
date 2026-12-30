@@ -865,6 +865,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
          (end-tag (nth 2 body-result))
          (else-body nil)
          (advance 1))
+    (when (string-empty-p expression)
+      (signal 'error (list "Unexpected token: %} of type 9")))
     (cond
      ((equal end-tag "elif")
       (let ((nested (nl-llm-jinja--parse-if-branches tokens next-index)))
