@@ -1803,6 +1803,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
          (signal 'error
                  (list (format "Function '%s' expected between 1 and 1 arguments, got %d"
                                name (1+ (length arguments)))))))
+      (when (member name '("trim" "strip"))
+        (nl-llm-jinja--ensure-keywords "strip" arguments '("chars"))
+        (unless (<= (1+ (length arguments)) 2)
+          (signal 'error
+                  (list (format "Function 'strip' expected between 1 and 2 arguments, got %d"
+                                (1+ (length arguments)))))))
      (let ((string (nl-llm-jinja--string value)))
        (pcase name
          ("upper" (nl-llm-jinja--ascii-case string t))
