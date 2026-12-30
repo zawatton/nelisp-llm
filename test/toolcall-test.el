@@ -2789,7 +2789,12 @@
                                 :uuid-additional (:type "object"
                                                      :properties (:name (:type "string"))
                                                      :additionalProperties
-                                                     (:type "string" :format "uuid")))))
+                                                     (:type "string" :format "uuid"))
+                                :array-additional (:type "object"
+                                                     :properties (:name (:type "string"))
+                                                     :additionalProperties
+                                                     (:type "array" :minItems 1 :maxItems 2
+                                                      :items (:type "integer"))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

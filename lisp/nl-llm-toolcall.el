@@ -2825,6 +2825,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (value-schema (and (listp additional) (plist-get additional :type)))
              (value-properties (and (listp additional)
                                     (plist-get additional :properties)))
+             (value-items (and (listp additional) (plist-get additional :items)))
+             (value-item-type (and (listp value-items)
+                                   (plist-get value-items :type)))
              (value-pattern (and (listp additional) (plist-get additional :pattern)))
              (value-format (and (listp additional) (plist-get additional :format)))
              (value-min-length (or (and (listp additional)
@@ -2842,6 +2845,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
               (cond ((or value-const-p value-enum value-union)
                      (concat sub-name "-value"))
                     ((and (equal value-schema "object") value-properties)
+                     (concat sub-name "-value"))
+                    ((and (equal value-schema "array") value-items)
                      (concat sub-name "-value"))
                     ((and (equal value-schema "string")
                           (or value-pattern (> value-min-length 0)
@@ -2919,6 +2924,40 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                          additional value-name quote)))
             (dolist (line (car nested)) (push line rules))
             (setq types (append (cdr nested) types))))
+        (when (and (equal value-schema "array") value-items)
+          (let* ((item-value
+                  (cond ((equal value-item-type "integer") "integer")
+                        ((equal value-item-type "number") "number")
+                        ((equal value-item-type "boolean") "boolean")
+                        ((equal value-item-type "null") "null")
+                        ((equal value-item-type "string") "string")
+                        (t "json-value")))
+                 (min-items (or (plist-get additional :minItems) 0))
+                 (max-items (max min-items
+                                 (or (plist-get additional :maxItems) 2147483647)))
+                 (has-max (/= max-items 2147483647))
+                 (separator (concat "(" (funcall quote ",") " space " item-value ")"))
+                 (repeat-min (if (= min-items 0) 0 (1- min-items)))
+                 (repeat-max (if (= max-items 0) 0
+                               (if has-max (1- max-items) 2147483647)))
+                 (repeat
+                  (cond ((= repeat-max 0) "")
+                        ((and (= repeat-min 0) (= repeat-max 1)) (concat separator "?"))
+                        ((and (= repeat-min 1) (not has-max)) (concat separator "+"))
+                        ((and (= repeat-min 0) (not has-max)) (concat separator "*"))
+                        (t (format "%s{%d,%s}" separator repeat-min
+                                   (if has-max (number-to-string repeat-max) "")))))
+                 (items-rule
+                  (cond ((= max-items 0) "")
+                        ((and (= min-items 0) (= max-items 1)) (concat item-value "?"))
+                        (t (let ((body (concat item-value
+                                               (if (string-empty-p repeat) ""
+                                                 (concat " " repeat)))))
+                             (if (= min-items 0) (concat "(" body ")?") body))))))
+            (when value-item-type (push value-item-type types))
+            (push (format "%s ::= %s space %s space %s\n"
+                          value-name (funcall quote "[") items-rule (funcall quote "]"))
+                  rules)))
         (when value-const-p
           (push (format "%s ::= %s\n" value-name
                         (funcall quote
