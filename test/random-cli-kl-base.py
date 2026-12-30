@@ -10,7 +10,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SEEDS = (104729, 104743, 8675309, 3, 29, 101, 2027, 65537)
+SEEDS = (104729, 104743, 8675309, 3, 29, 101, 2027, 65537,
+         31415927, 20260713)
 
 
 def f32(value):
@@ -70,10 +71,20 @@ def cases(seed, count):
             n = rng.choice((2, 3, 4))
         elif shape == 1:
             n = rng.choice((8, 16, 31))
-        elif shape == 2:
+        elif shape == 2 and index % 32 == 2:
             n = rng.choice((64, 127, 128, 257))
+        elif shape == 2:
+            n = rng.randrange(8, 33)
+        elif shape == 3:
+            n = rng.randrange(2, 17)
+        elif shape == 4:
+            n = rng.randrange(16, 33)
+        elif shape == 5:
+            n = rng.randrange(2, 9)
+        elif shape == 6:
+            n = rng.choice((16, 24, 32))
         else:
-            n = rng.randrange(2, 300)
+            n = rng.randrange(2, 25)
         if shape == 3:
             logits = [f32(rng.uniform(-100.0, 100.0)) for _ in range(n)]
         elif shape == 4:

@@ -852,6 +852,53 @@ The reference selects by mean log likelihood per token."
                       :answer (1- (string-to-number answer-text)))
                 tasks))))))
 
+(defconst nl-llm-cli--expf-fractional-scales
+  (let ((scales (make-vector 32 0.0)))
+    (let ((index 0))
+      (while (< index 32)
+        (aset scales index (expt 2.0 (/ index 32.0)))
+        (setq index (1+ index))))
+    scales)
+  "Binary64 expf reduction scales for the low five exponent bits.")
+
+(defconst nl-llm-cli--expf-power-scales
+  (let ((scales (make-vector 151 0.0)))
+    (let ((index 0))
+      (while (< index 151)
+        (aset scales index (expt 2.0 (- index 150)))
+        (setq index (1+ index))))
+    scales)
+  "Binary64 expf reduction scales for exponents from -150 through zero.")
+
+(defun nl-llm-cli--expf (value)
+  "Return the reference libm binary32 exponential of VALUE.
+The reduction uses 32 table intervals and the same cubic approximation used
+by the reference host's expf; the final result is rounded to binary32."
+  (if (< value -103.97207641601562)
+      0.0
+    (let* ((z (* 46.166241308446828 value))
+           (lower (floor z))
+           (fraction (- z lower))
+           (index-integer
+            (cond ((< fraction 0.5) lower)
+                  ((> fraction 0.5) (1+ lower))
+                  ((zerop (% lower 2)) lower)
+                  (t (1+ lower))))
+           (remainder (- z index-integer))
+           (index (mod index-integer 32))
+           (scale-exponent (floor index-integer 32))
+           (scale (* (if (and (<= -150 scale-exponent) (<= scale-exponent 0))
+                         (aref nl-llm-cli--expf-power-scales
+                               (+ scale-exponent 150))
+                       (expt 2.0 scale-exponent))
+                     (aref nl-llm-cli--expf-fractional-scales index)))
+           (poly-a (+ (* 1.6938359250920212e-6 remainder)
+                      0.00023459809789509004))
+           (remainder-square (* remainder remainder))
+           (poly-b (+ (* 0.021660849396613134 remainder) 1.0))
+           (poly (+ (* poly-a remainder-square) poly-b)))
+      (nl-llm-cli--float32-round (* poly scale)))))
+
 (defun nl-llm-cli-kl-divergence (base-row test-row)
   "Return KL(base || test) for two logit rows."
   (let* ((base (nl-llm-cli--logit-row-values base-row))
@@ -912,16 +959,16 @@ scale/minimum/u16 representation."
       (let ((value (nl-llm-cli--float32-round (aref test index))))
         (setq maximum (if maximum (max maximum value) value))))
     (dotimes (index count)
-      (setq sum (+ sum (nl-llm-cli--float32-round
-                        (exp (nl-llm-cli--float32-round
-                              (- (nl-llm-cli--float32-round (aref test index))
-                                 maximum)))))))
+      (setq sum (+ sum (nl-llm-cli--expf
+                        (nl-llm-cli--float32-round
+                         (- (nl-llm-cli--float32-round (aref test index))
+                            maximum))))))
     (let* ((log-sum-exp (nl-llm-cli--float32-round (log sum)))
            (max-log-z (nl-llm-cli--float32-round (+ maximum log-sum-exp))))
       (dotimes (index count)
         (let ((base-log-prob (aref base index)))
           (when (> base-log-prob -16.0)
-            (let* ((probability (nl-llm-cli--float32-round (exp base-log-prob)))
+            (let* ((probability (nl-llm-cli--expf base-log-prob))
                    (log-ratio
                     (nl-llm-cli--float32-round
                      (+ (nl-llm-cli--float32-round
@@ -946,19 +993,37 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
                       denominator)))
       (list (- center margin) (+ center margin)))))
 
+(defconst nl-llm-cli--float32-powers-of-two
+  (let ((powers (make-vector 277 0.0)))
+    (let ((index 0))
+      (while (< index 277)
+        (aset powers index (expt 2.0 (- index 149)))
+        (setq index (1+ index))))
+    powers)
+  "Binary64 powers used by binary32 rounding, from 2^-149 to 2^127.")
+
+(defun nl-llm-cli--power-of-two (exponent)
+  "Return 2^EXPONENT using the cached binary32 rounding range when possible."
+  (if (and (<= -149 exponent) (<= exponent 127))
+      (aref nl-llm-cli--float32-powers-of-two (+ exponent 149))
+    (expt 2.0 exponent)))
+
 (defun nl-llm-cli--float32-round (number)
   "Round finite NUMBER to the nearest IEEE-754 binary32 value."
   (if (= number 0.0) number
     (let* ((magnitude (abs number))
            (exponent (floor (/ (log magnitude) (log 2.0))))
-           (power (expt 2.0 exponent)))
+           (power (nl-llm-cli--power-of-two exponent)))
       (while (>= magnitude (* 2.0 power))
-        (setq exponent (1+ exponent) power (* power 2.0)))
+        (setq exponent (1+ exponent)
+              power (nl-llm-cli--power-of-two exponent)))
       (while (< magnitude power)
-        (setq exponent (1- exponent) power (/ power 2.0)))
-      (let* ((step (if (< magnitude 1.1754943508222875e-38)
-                       (expt 2.0 -149)
-                     (expt 2.0 (- exponent 23))))
+        (setq exponent (1- exponent)
+              power (nl-llm-cli--power-of-two exponent)))
+      (let* ((step (nl-llm-cli--power-of-two
+                    (if (< magnitude 1.1754943508222875e-38)
+                        -149
+                      (- exponent 23))))
              (rounded (* (float (round (/ magnitude step))) step)))
         (if (< number 0) (- rounded) rounded)))))
 

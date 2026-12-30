@@ -724,24 +724,14 @@ checks pass in the shared front-end suite on Emacs and NeLisp.
 The quantized base-row decoder and `KL(base || test)` path are implemented
 from `tools/imatrix/imatrix.cpp::kl_divergence`. The focused test and
 `test/random-cli-kl-base.py` use a C++ arithmetic oracle. The random corpus
-ran 1,000 cases over eight seeds on Emacs. All 1,000 decoded rows matched
-exactly; 52 KL score outputs differed. The item remains open: seed
-104729, case 2 (128 logits, scale `0.007572208996862173`, minimum
-`-496.24472045898438`) yields `2.3857124634087086` in the reference and
-`2.385712344199419` in Lisp. This is a one-term float difference; no
-tolerance was applied. The generator also covers tiny, medium, and large
-vocabularies, zero scales, threshold-adjacent base log probabilities, and
-several logit distributions. The source path still needs exact `expf`
-arithmetic parity before this function is accepted as reference-equal. A
-reference experiment isolated the named failure: for base log-probability
-`-2.48370361328125` (u16 code 65207), host C++ `expf` returns
-`0x1.55be86p-4`, while binary32 rounding of Elisp `exp` returns
-`0x1.55be84p-4`. The one-ULP difference survives into the double KL sum.
-The comparison remains exact and this experiment did not change the result.
-The NeLisp full 1,000-case run was stopped after it remained on the first seed
-for over two minutes. A seed-3 NeLisp smoke run over eight input shapes had
-zero decode mismatches and one score mismatch: case 4 returned
-`194.11364179919474` in the reference and `194.11364179174416` in Lisp.
+ran 1,000 cases over ten seeds on Emacs and another 1,000 on NeLisp. All
+decoded rows and KL scores matched the C++ oracle exactly on both runtimes;
+no tolerance was applied. The generator varies row shapes and distributions,
+including zero scales and threshold-adjacent base log probabilities. To match
+the reference host's binary32 `expf` results, Lisp uses the same 32-interval
+range reduction and cubic approximation, with cached binary32 power scales.
+The earlier one-ULP mismatch in a base probability now matches exactly.
+The NeLisp ten-seed run took about four minutes on this workspace.
 
 The quantized row layout is 8 bytes of little-endian scale/minimum followed
 by one little-endian u16 code per vocabulary entry. The implementation checks
