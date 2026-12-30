@@ -1266,6 +1266,176 @@ Return the unnormalized tensor score in :error and :wce."
                                   (plist-get slice :n-rows)))))))
     (list :error total :wce total)))
 
+(defun nl-llm-quantize--target-winsorize-values (values)
+  "Return the b13726 log-MAD-capped copy of float vector VALUES."
+  (let* ((width (length values))
+         (positive (vconcat
+                    (cl-loop for value across values
+                             when (> (nl-llm-quantize--round-f32 value) 0.0)
+                             collect (nl-llm-quantize--round-f32
+                                      (log (nl-llm-quantize--round-f32 value))))))
+         (count (length positive))
+         (middle (/ count 2)))
+    (if (or (< count 8) (< count (/ width 2)))
+        values
+      (nl-llm-quantize--target-score-introselect positive middle 0 count)
+      (let* ((median (aref positive middle))
+             (deviations
+              (vconcat
+               (cl-loop for value across positive
+                        collect (nl-llm-quantize--round-f32
+                                 (abs (- (nl-llm-quantize--round-f32 value)
+                                         median)))))))
+        (nl-llm-quantize--target-score-introselect deviations middle 0 count)
+        (let* ((mad (aref deviations middle))
+               (limit (nl-llm-quantize--round-f32
+                       (* (nl-llm-quantize--round-f32 1.0e-6)
+                          (max 1.0 (abs median))))))
+          (if (<= mad limit)
+              values
+            (let* ((scaled-mad
+                    (nl-llm-quantize--round-f32
+                     (* (nl-llm-quantize--round-f32 1.4826) mad)))
+                   (four-mad
+                    (nl-llm-quantize--round-f32
+                     (* (nl-llm-quantize--round-f32 4.0) scaled-mad)))
+                   (cap (nl-llm-quantize--exp-f32
+                         (nl-llm-quantize--round-f32 (+ median four-mad))))
+                   (result (copy-sequence values)))
+              (cl-loop for index from 0 below width do
+                (aset result index
+                      (min (nl-llm-quantize--round-f32 (aref result index)) cap)))
+              result)))))))
+
+(defun nl-llm-quantize-target-score-candidates
+    (tensor-name slices types &optional imatrix quality-scale)
+  "Quantize sampled SLICES with each candidate TYPE and return score records.
+Each slice plist supplies positive :n-rows, a :rows list of float vectors,
+and optional per-column :values and :activations vectors.  TYPES are GGML
+type names or IDs.  IMATRIX, when present, is a per-column weight vector used
+for all rows.  Types requiring an importance matrix are omitted when none is
+  provided.  QUALITY-SCALE multiplies the final candidate score.
+Angle-sensitive attention query/key tensors use weighted cosine error when
+both values and activations are available; other tensors use
+normalized MSE.  The returned records use b13726 enum IDs, row byte counts,
+BPW, and score fields accepted by `nl-llm-quantize-plan-target-candidates'."
+  (unless (and (stringp tensor-name) (listp slices) (listp types)
+               (or (null imatrix)
+                   (and (vectorp imatrix) (cl-every #'numberp imatrix)))
+               (cl-every
+                (lambda (slice)
+                  (and (integerp (plist-get slice :n-rows))
+                       (> (plist-get slice :n-rows) 0)
+                       (listp (plist-get slice :rows))
+                       (cl-every
+                        (lambda (row)
+                          (and (vectorp row) (> (length row) 0)
+                               (cl-every #'numberp row)))
+                        (plist-get slice :rows))))
+                slices))
+    (error "Invalid target candidate scoring inputs"))
+  (let* ((first-row (car (plist-get (car slices) :rows)))
+         (width (and first-row (length first-row)))
+         (angle-sensitive
+          (cl-some (lambda (fragment) (string-match-p (regexp-quote fragment)
+                                                       tensor-name))
+                   '("attn_q.weight" "attn_k.weight" "attn_qkv.weight"
+                     "attn_q_a.weight" "attn_q_b.weight")))
+         (wce (and angle-sensitive
+                   (cl-every (lambda (slice)
+                               (and (vectorp (plist-get slice :values))
+                                    (vectorp (plist-get slice :activations))))
+                             slices)))
+         (prepared-slices
+          (mapcar (lambda (slice)
+                    (let ((copy (copy-sequence slice))
+                          (values (plist-get slice :values)))
+                      (when values
+                        (setq copy (plist-put copy :score-values
+                                              (nl-llm-quantize--target-winsorize-values
+                                               values))))
+                      copy)) slices))
+         (records nil))
+    (unless (and width
+                 (cl-every
+                  (lambda (slice)
+                    (cl-every (lambda (row) (= (length row) width))
+                              (plist-get slice :rows)))
+                  slices))
+      (error "Target candidate slices need equally sized nonempty rows"))
+    (when (and imatrix (/= (length imatrix) width))
+      (error "Target candidate importance matrix width mismatch"))
+    (dolist (type types)
+      (let* ((descriptor (nl-llm-ggml-type type))
+             (name (plist-get descriptor :name))
+             (block (plist-get descriptor :block))
+             (block-bytes (plist-get descriptor :bytes))
+             (weights (or imatrix
+                          (and prepared-slices
+                               (cl-every (lambda (slice)
+                                           (or (plist-get slice :imatrix)
+                                               (plist-get slice :values)))
+                                         prepared-slices))))
+             (type-symbol (intern name))
+             (id (car (rassq type-symbol nl-llm-ggml--enum-names))))
+        (unless id (error "GGML type has no b13726 enum ID: %s" name))
+        (when (and (not (and (nl-llm-ggml-quantize-requires-imatrix type)
+                             (null weights)))
+                   (/= (% width block) 0))
+          (error "Candidate %s block width %d does not divide row width %d"
+                 name block width))
+        (unless (and (nl-llm-ggml-quantize-requires-imatrix type)
+                     (null weights))
+          (let ((scored-slices nil) (bytes 0))
+            (dolist (slice prepared-slices)
+              (let* ((raw-values (plist-get slice :values))
+                     (values (plist-get slice :score-values))
+                     (slice-weights
+                      (or imatrix (and wce raw-values)
+                          values (plist-get slice :imatrix)))
+                     (activations (plist-get slice :activations))
+                     (rows nil))
+                (when (and slice-weights (/= (length slice-weights) width))
+                  (error "Target candidate importance matrix width mismatch"))
+                (dolist (source (plist-get slice :rows))
+                  (let* ((encoded (nl-llm-ggml-encode type source slice-weights))
+                         (decoded (nl-llm-ggml-decode type encoded width)))
+                    (push (list :source source :dequantized decoded) rows)))
+                (setq rows (nreverse rows)
+                      bytes (+ bytes (* (plist-get slice :n-rows)
+                                        (/ (* width block-bytes) block))))
+                (push (list :n-rows (plist-get slice :n-rows)
+                            :rows rows :values values :activations activations)
+                      scored-slices)))
+            (setq scored-slices (nreverse scored-slices))
+            (let* ((score (if wce
+                              (nl-llm-quantize-target-score-wce-rows scored-slices)
+                            (nl-llm-quantize-target-score-mse-rows scored-slices)))
+                   (bpw (nl-llm-quantize--round-f32
+                         (/ (float (* block-bytes 8)) block)))
+                   (error-score (plist-get score :error))
+                   (inner-product-sensitive
+                    (cl-some (lambda (fragment)
+                               (string-match-p (regexp-quote fragment) tensor-name))
+                             '("attn_q" "attn_k" "attn_o" "attn_v"))))
+              (when inner-product-sensitive
+                (let* ((power (nl-llm-quantize--round-f32
+                               (expt 2.0 (nl-llm-quantize--round-f32
+                                         (- 3.0 bpw)))))
+                       (half-power (nl-llm-quantize--round-f32
+                                    (* (nl-llm-quantize--round-f32 0.5) power)))
+                       (factor (nl-llm-quantize--round-f32 (+ 1.0 half-power))))
+                  (setq error-score (* error-score factor))))
+              (when quality-scale
+                (setq error-score
+                      (* error-score
+                         (float (nl-llm-quantize--round-f32 quality-scale)))))
+              (push (list :type id :type-name name :bytes bytes :bpw bpw
+                          :error error-score
+                          :mse (plist-get score :mse) :wce (plist-get score :wce))
+                    records))))))
+    (nreverse records)))
+
 (defun nl-llm-quantize-target-quality-score (statistics &optional wce)
   "Return b13726's float32 tensor quality score from STATISTICS.
 STATISTICS is a plist with :sum-sq, :h-norm, :l2-dist, :cossim, and :pearson.
