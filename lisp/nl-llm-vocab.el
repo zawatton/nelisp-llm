@@ -1968,8 +1968,16 @@ When VIKING is non-nil, apply its final single-digit callback too."
                             (not (memq (aref text (1- k)) '(?\r ?\n))))
                   (setq k (1- k)))
                 (when (> k i) (setq newline-end k)))
+              ;; A final ASCII space can belong to the following optional
+              ;; word or punctuation prefix; the number alternative has no
+              ;; such prefix, so keep its whitespace run intact.
               (setq i (or newline-end
-                          (if (and (> (- j i) 1) (< j n)) (1- j) j)))
+                          (if (and (> (- j i) 1) (< j n)
+                                   (or (nl-llm-unicode-letter-p (aref text j))
+                                       (nl-llm-unicode-mark-p (aref text j))
+                                       (nl-llm-unicode-punct-p (aref text j))
+                                       (nl-llm-unicode-symbol-p (aref text j))))
+                              (1- j) j)))
               (when (= i start) (setq i (1+ i)))
               (push (substring text start i) out))))))
       (nreverse out))))

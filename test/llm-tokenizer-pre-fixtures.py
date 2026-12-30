@@ -76,6 +76,10 @@ def main():
                               "<sentinel:1234>", "IMGIMG", "IMGIMGX",
                               "IMGIMGAZ", "IMGIMGAAAAZ", "IMGIMGAAAAAZ",
                               "aIMGIMGX", "aIMGIMGAZ")))
+        if alias == "cohere2moe" and not default_only:
+            cases.append(("crlf-and-three-spaces", "\r\r\n\r   588"))
+        if alias == "flint" and not default_only:
+            cases.append(("contraction-and-two-spaces", "'re  2243"))
         rngs = {seed: generator.random.Random(seed) for seed in generator.SEEDS}
         for i in range(0 if default_only else 64):
             seed = generator.SEEDS[i % len(generator.SEEDS)]

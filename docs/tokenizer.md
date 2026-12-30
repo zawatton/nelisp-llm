@@ -176,6 +176,14 @@ All UTF-8 conversions in `nl-llm-vocab.el` use `utf-8-unix`, avoiding Emacs'
 newline guessing on lone CR bytes. The tokenizer test now checks encode/decode and
 streaming round trips for CR, CRLF, LF/CR, and mixed CR/LF text. Both runtimes
 pass all four cases; the full tokenizer suites report zero fixture differences.
+
+The Tekken whitespace callback now reserves the final space only when the
+following letter, mark, punctuation, or symbol can consume the source regex's
+optional prefix. Runs before numbers remain intact. The pre-alias fixture
+generator adds CRLF-plus-three-space Cohere2MoE and contraction-plus-two-space
+Flint inputs and obtains their expected IDs from b13726 `llama-tokenize`. With
+those cases, `make test-tokenizer` and `make test-tokenizer-nelisp` both pass
+1,580 model cases and four line-ending cases with zero differences.
 The latest harness measured 0.479 seconds in GNU Emacs 31.1 and 0.324 seconds
 in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. A
 100 KB alternating `ab` input measured 0.514 seconds in Emacs and 0.342
