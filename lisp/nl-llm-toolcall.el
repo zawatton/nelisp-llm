@@ -2921,7 +2921,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                    union " | ")) rules))
         (when (and (equal type "array") items)
           (let* ((item-type (plist-get items :type))
-                 (item-value (cond ((equal item-type "integer") "integer")
+                 (item-properties (plist-get items :properties))
+                 (item-value (cond ((and (equal item-type "object") item-properties)
+                                    (format "%s-item" value))
+                                   ((equal item-type "integer") "integer")
                                    ((equal item-type "number") "number")
                                    ((equal item-type "boolean") "boolean")
                                    ((equal item-type "null") "null")
@@ -2948,6 +2951,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                  (concat " " repeat)))))
                              (if (= min-items 0) (concat "(" body ")?") body))))))
             (when item-type (push item-type types))
+            (when (and (equal item-type "object") item-properties)
+              (let ((item-rules
+                     (nl-llm-toolcall--harmony-xml-object-schema-rules
+                      items item-value quote)))
+                (dolist (line (car item-rules)) (push line rules))
+                (setq types (append (cdr item-rules) types))))
             (push (format "%s ::= %s space %s space %s\n"
                           value (funcall quote "[") items-rule (funcall quote "]")) rules)
             (let ((space-rule "space ::= | \" \" | \"\\n\"{1,2} [ \\t]{0,20}\n"))

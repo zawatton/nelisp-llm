@@ -2721,7 +2721,13 @@
                                                                                                   :required ("enabled")))
                                                                             :required ("flag"))
                                                                :count (:type "integer"))
-                                                 :required ("child")))))
+                                                 :required ("child"))
+                                :nested-list (:type "array"
+                                               :items (:type "object"
+                                                        :properties (:flag (:type "boolean")
+                                                                     :count (:type "integer"))
+                                                        :required ("flag"))
+                                               :minItems 1 :maxItems 3))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
