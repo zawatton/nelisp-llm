@@ -1695,6 +1695,26 @@ This is the `is_channel_scale' predicate in ModelBase's FP8 tensor pass."
        (= (car scale-shape) (car weight-shape))
        (cl-every (lambda (size) (= size 1)) (cdr scale-shape))))
 
+(defun nl-llm-convert-fp8-scale-layout-action
+    (weight-name scale-name weight-shape scale-shape unsupported-layout
+                 quant-method compressed-tensors)
+  "Return b13726's action for this FP8 scale layout.
+
+Return `:accept' for a usable scale, `:skip' for a scale handled by another
+quantization path, or the exact ValueError message for an unsupported layout."
+  (if (or unsupported-layout
+          (and (/= (apply #'* scale-shape) 1)
+               (not (nl-llm-convert-fp8-channel-scale-p weight-shape scale-shape))))
+      (cond ((and (member quant-method '("modelopt" "modelopt_mixed"))
+                  (string-suffix-p "_scale_inv" scale-name))
+             :skip)
+            (compressed-tensors :skip)
+            (t (format "FP8 weight %s has an unsupported block/group scale (scale shape %s, weight shape %s); only per-tensor or per-output-channel scales are supported. Re-run with --fp8-as-q8 to dequantize instead."
+                       (nl-llm-convert--python-repr weight-name)
+                       (concat "[" (mapconcat #'number-to-string scale-shape ", ") "]")
+                       (concat "[" (mapconcat #'number-to-string weight-shape ", ") "]"))))
+    :accept))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name

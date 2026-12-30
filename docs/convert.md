@@ -521,3 +521,6 @@ The FP8 preparation channel-scale predicate now follows b13726 shape semantics,
 including scalar, empty, matched, mismatched, and singleton-tail shapes. Its
 source-extracted oracle checks 10 named shapes and 512 seeded shape pairs on
 both Emacs and NeLisp.
+The next FP8 preparation branch now decides whether a scale layout is accepted,
+skipped for ModelOpt inverse scales or compressed-tensors, or rejected with the
+b13726 error text. Ten named and 512 seeded cases pass on both runtimes.
