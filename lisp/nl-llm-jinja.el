@@ -1307,6 +1307,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (list (format "Function '%s' got an unexpected keyword argument '%s'"
                             name (car argument)))))))
 
+(defun nl-llm-jinja--ensure-keywords (name arguments allowed)
+  "Raise b13726's unexpected-keyword error unless keys are in ALLOWED."
+  (dolist (argument arguments)
+    (when (and (nl-llm-jinja--keyword-argument-p argument)
+               (not (member (car argument) allowed)))
+      (signal 'error
+              (list (format "Function '%s' got an unexpected keyword argument '%s'"
+                            name (car argument)))))))
+
 (defun nl-llm-jinja--unicode-whitespace-p (character)
   "Return whether CHARACTER is whitespace in b13726's Python strip set."
   (or (<= 9 character 13)
@@ -3279,26 +3288,32 @@ When CALLER is non-nil, bind it as the macro's caller function."
          ((or "upper" "lower" "title" "capitalize")
           (nl-llm-jinja--filter value name arguments))
          ("replace" (nl-llm-jinja--filter value "replace" arguments))
-         ("strip" (nl-llm-jinja--filter value "trim" arguments))
-         ((or "lstrip" "rstrip")
-          (let ((chars (nl-llm-jinja--filter-argument arguments "chars" 0)))
-            (when (and chars (not (null chars)) (not (stringp chars)))
-              (signal 'error
-                      (list (format "%s() argument must be None or str" name))))
-            (if (null chars)
-                (nl-llm-jinja--strip-whitespace
-                 value (equal name "lstrip") (equal name "rstrip"))
-              (let ((characters (string-to-list chars))
-                    (start 0) (end (length value)))
-                (when (equal name "lstrip")
-                  (while (and (< start end)
-                              (memq (aref value start) characters))
-                    (setq start (1+ start))))
-                (when (equal name "rstrip")
-                  (while (and (> end start)
-                              (memq (aref value (1- end)) characters))
-                    (setq end (1- end))))
-                (substring value start end)))))
+         ((or "strip" "lstrip" "rstrip")
+          (nl-llm-jinja--ensure-keywords name arguments '("chars"))
+          (unless (<= (1+ (length arguments)) 2)
+            (signal 'error
+                    (list (format "Function '%s' expected between 1 and 2 arguments, got %d"
+                                  name (1+ (length arguments))))))
+          (if (equal name "strip")
+              (nl-llm-jinja--filter value "trim" arguments)
+            (let ((chars (nl-llm-jinja--filter-argument arguments "chars" 0)))
+              (when (and chars (not (null chars)) (not (stringp chars)))
+                (signal 'error
+                        (list (format "%s() argument must be None or str" name))))
+              (if (null chars)
+                  (nl-llm-jinja--strip-whitespace
+                   value (equal name "lstrip") (equal name "rstrip"))
+                (let ((characters (string-to-list chars))
+                      (start 0) (end (length value)))
+                  (when (equal name "lstrip")
+                    (while (and (< start end)
+                                (memq (aref value start) characters))
+                      (setq start (1+ start))))
+                  (when (equal name "rstrip")
+                    (while (and (> end start)
+                                (memq (aref value (1- end)) characters))
+                      (setq end (1- end))))
+                  (substring value start end))))))
          ("isalnum"
           (nl-llm-jinja--ensure-no-keywords name arguments)
           (unless (null arguments)
