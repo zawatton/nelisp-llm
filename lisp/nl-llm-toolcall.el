@@ -433,7 +433,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
   (ignore partial)
   (let ((at 0) calls spans)
     (while (< at (length text))
-      (let ((start (string-match "\\(?:>>>\\)?\\([^\n\r ]+\\)[ \t]*\n" text at)))
+      (let ((start (string-match "\\(?:>>>\\)?\\([^\n\r]+\\)\n" text at)))
         (if (not (and start (= start at)))
             (setq at (length text))
           (let* ((name (match-string 1 text))

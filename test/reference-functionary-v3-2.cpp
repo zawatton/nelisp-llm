@@ -36,7 +36,8 @@ static common_json random_value(std::mt19937 & rng, int depth) {
 
 int main() {
     using json = common_json;
-    const std::array<std::string, 4> names = {"special_function", "lookup", "search", "update"};
+    const std::array<std::string, 6> names = {
+        "special_function", "lookup", "search", "update", "odd name", "東京"};
     auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         auto generation_prompt = p.literal("<|start_header_id|>assistant<|end_header_id|>\n\n>>>");
         auto content = p.literal("all\n") + p.content(p.rest());
@@ -57,6 +58,9 @@ int main() {
         prefix + "special_function\n{\"arg1\": 1}",
         prefix + "special_function\n{\"arg1\": 1}special_function\n{\"arg1\": 2}",
         prefix + "not_declared\n{\"arg1\": 3}",
+        prefix + "odd name\n{\"arg1\": 7}",
+        prefix + "東京\n{\"arg1\": 8}",
+        prefix + "special_function \n{\"arg1\": 9}",
         prefix + "all\ntext\n{\"arg1\": 4}",
         prefix + "all\nBefore call >>>lookup\n{\"arg1\": 5}search\n{\"arg1\": 6}",
     };

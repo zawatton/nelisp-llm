@@ -2533,11 +2533,13 @@
     (let ((functionary (nl-llm-toolcall-parser ">>>all >>>${recipient}"
                                                  '(:tools ((:name "special_function")
                                                            (:name "lookup") (:name "search")
-                                                           (:name "update")))))
+                                                           (:name "update") (:name "odd name")
+                                                           (:name "東京")))))
           (functionary-nonparallel
            (nl-llm-toolcall-parser ">>>all >>>${recipient}"
                                    '(:tools ((:name "special_function")
-                                             (:name "lookup") (:name "search") (:name "update"))
+                                             (:name "lookup") (:name "search") (:name "update")
+                                             (:name "odd name") (:name "東京"))
                                      :parallel-tool-calls nil)))
           (count 0) (mismatches 0))
       (with-temp-buffer
@@ -2589,7 +2591,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Functionary v3.2 b13726 random fixture [16 seeds; %d cases]" count)
-       (and (= count 1031) (= mismatches 0)))
+       (and (= count 1034) (= mismatches 0)))
       (let* ((source-input
               "<|start_header_id|>assistant<|end_header_id|>\n\n>>>all\nHello, world!\nWhat's up?")
              (expected nil)
