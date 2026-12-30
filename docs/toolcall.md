@@ -193,6 +193,7 @@ than writing expected output by hand.
 | 133 | Harmony XML objects with enum-valued `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Extra keys use the reference's key exclusion rule and their values use the generated string enum production |
 | 134 | Harmony XML objects with primitive-union `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Extra fields match b13726's generated `string | integer` production after excluding the declared field name |
 | 135 | Harmony XML objects with object-valued `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | An extra field's nested object grammar, including its required integer property, matches the reference production tree |
+| 136 | Harmony XML empty objects with `additionalProperties: true` (`common/json-schema-to-grammar.cpp`) | Pass | The schema root delegates to b13726's generic `object` production and emits its shared `object` and `value` rules |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

@@ -2764,7 +2764,9 @@
                                                     :additionalProperties
                                                     (:type "object"
                                                      :properties (:count (:type "integer"))
-                                                     :required ("count"))))))
+                                                     :required ("count")))
+                                :open-empty-object (:type "object"
+                                                    :additionalProperties t))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

@@ -2782,6 +2782,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (required (plist-get schema :required))
         (has-additional (plist-member schema :additionalProperties))
         (additional (plist-get schema :additionalProperties))
+        (open-empty (and (null (plist-get schema :properties))
+                         (eq (plist-get schema :additionalProperties) t)))
         (rules nil) (types nil) (required-keys nil) (optional-keys nil)
         (kv-rules nil))
     (cl-loop for (key child) on properties by #'cddr do
@@ -2812,7 +2814,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
     (setq kv-rules (nreverse kv-rules)
           required-keys (nreverse required-keys)
           optional-keys (nreverse optional-keys))
-    (when (and has-additional additional (not (eq additional :false)))
+    (when open-empty
+      (push "object" types)
+      (push "object ::= \"{\" space ( string \":\" space value (\",\" space string \":\" space value)* )? space \"}\"\n" rules)
+      (push "value ::= object | array | string | number | boolean | null\n" rules))
+    (when (and has-additional additional (not (eq additional :false))
+               (not open-empty))
       (let* ((sub-name (concat name "-additional"))
              (key-name (concat sub-name "-k"))
              (value-schema (and (listp additional) (plist-get additional :type)))
@@ -2904,17 +2911,20 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (let ((alternatives
              (cl-loop for tail on optional-keys
                       collect (optional-reference tail nil))))
-        (push (concat name " ::= " (funcall quote "{") " space "
-                      (mapconcat #'kv-name required-keys
-                                 (concat " " (funcall quote ",") " space "))
-                      (if optional-keys
-                          (concat " ("
-                                  (if required-keys
-                                      (concat " " (funcall quote ",") " space ( ") "")
-                                  (mapconcat #'identity alternatives " | ")
-                                  (if required-keys " )" "") " )?")
-                        "")
-                      " space " (funcall quote "}") "\n") rules))
+        (push (if open-empty
+                  (format "%s ::= object\n" name)
+                (concat name " ::= " (funcall quote "{") " space "
+                        (mapconcat #'kv-name required-keys
+                                   (concat " " (funcall quote ",") " space "))
+                        (if optional-keys
+                            (concat " ("
+                                    (if required-keys
+                                        (concat " " (funcall quote ",") " space ( ") "")
+                                    (mapconcat #'identity alternatives " | ")
+                                    (if required-keys " )" "") " )?")
+                          "")
+                        " space " (funcall quote "}") "\n"))
+              rules))
       (dolist (entry kv-rules)
         (push (if (equal (car entry) "*")
                   (format "%s ::= %s %s space %s\n"
@@ -3132,7 +3142,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (nl-llm-toolcall--harmony-xml-simple-pattern-rule pattern value quote)))
             (push (or pattern-rule (format "%s ::= string\n" value)) rules)))
         (when (equal type "object")
-          (if properties
+          (if (or properties (plist-member schema :additionalProperties))
               (let ((object-rules
                      (nl-llm-toolcall--harmony-xml-object-schema-rules schema value quote)))
                 (dolist (line (car object-rules)) (push line rules))
