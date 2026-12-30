@@ -58,6 +58,15 @@ int main() {
         "<atem:function_calls>\n<atem:invoke name=\"special_function\">\n"
         "<atem:parameter name=\"arg1\">2</atem:parameter>\n"
         "</atem:invoke>\n</atem:function_calls>";
+    const std::string call_markup_odd =
+        "<atem:function_calls>\n<atem:invoke name=\"odd name\">\n"
+        "<atem:parameter name=\"arg1\">1</atem:parameter>\n"
+        "</atem:invoke>\n</atem:function_calls>";
+    const std::string call_markup_unicode =
+        "<atem:function_calls>\n<atem:invoke name=\"東京\">\n"
+        "<atem:parameter name=\"arg1\">1</atem:parameter>\n"
+        "</atem:invoke>\n</atem:function_calls>";
+    const std::vector<std::string> tool_names = {"special_function", "odd name", "東京"};
     auto tool_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         auto start_token = p.literal(start);
         auto message_token = p.literal(message);
@@ -76,16 +85,21 @@ int main() {
                             p.tool_arg_name(p.literal("arg1")) + p.literal("\">")) +
             p.tool_arg_json_value(p.json_number()) + close);
         auto args = p.zero_or_more(p.choice({ parameter }) + p.space());
-        auto tool_body = p.rule("tool-0",
-            p.literal("<atem:function_calls>") + p.space() +
-            p.literal("<atem:invoke name=\"special_function\">") + p.space() <<
-            p.tool_args(args) <<
-            p.tool_close(p.literal("</atem:invoke>") + p.space() +
-                         p.literal("</atem:function_calls>")));
-        auto tool = p.tool(p.tool_open(start_token + p.literal("assistant to=") +
-                         p.tool_name(p.literal("special_function")) + message_token) + tool_body);
-        auto more = p.zero_or_more(eom_token + tool);
-        auto tool_calls = p.rule("tool-calls", tool + more);
+        auto tool_choice = p.choice();
+        for (size_t i = 0; i < tool_names.size(); ++i) {
+            const auto & name = tool_names[i];
+            auto tool_body = p.rule("tool-body-" + std::to_string(i),
+                p.literal("<atem:function_calls>") + p.space() +
+                p.literal("<atem:invoke name=\"" + name + "\">") + p.space() <<
+                p.tool_args(args) <<
+                p.tool_close(p.literal("</atem:invoke>") + p.space() +
+                             p.literal("</atem:function_calls>")));
+            auto tool = p.tool(p.tool_open(start_token + p.literal("assistant to=") +
+                             p.tool_name(p.literal(name)) + message_token) + tool_body);
+            tool_choice |= p.rule("tool-choice-" + std::to_string(i), tool);
+        }
+        auto more = p.zero_or_more(eom_token + tool_choice);
+        auto tool_calls = p.rule("tool-calls", tool_choice + more);
         return p.zero_or_more(assistant + aside) +
             (tool_calls | (assistant + final_message + p.optional(eom_token + tool_calls)));
     });
@@ -93,6 +107,8 @@ int main() {
         " to=special_function<|message|>" + call_markup,
         " to=special_function<|message|>" + call_markup + "<|eom|>"
             "<|start|>assistant to=special_function<|message|>" + call_markup_two,
+        " to=odd name<|message|>" + call_markup_odd,
+        " to=東京<|message|>" + call_markup_unicode,
         " to=self<|message|>I could use " + call_markup + " here<|eom|>"
             "<|start|>assistant to=user<|message|>Hello!"
     };

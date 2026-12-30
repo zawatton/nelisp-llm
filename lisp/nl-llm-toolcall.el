@@ -673,9 +673,12 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--scan-muse (parser text partial)
   "Scan Muse recipient turns and ATEM calls in TEXT."
-  (let ((cursor 0) calls spans)
-    (while (string-match "\\(?:<|start|>assistant\\)? to=\\([^< \t\r\n]+\\)<|message|>"
-                         text cursor)
+  (let* ((names (delq nil (mapcar #'nl-llm-toolcall--declared-name
+                                  (nl-llm-toolcall-parser-tools parser))))
+         (name-regexp (if names (regexp-opt names t) "\\([^< \t\r\n]+\\)"))
+         (cursor 0) calls spans)
+    (while (string-match (concat "\\(?:<|start|>assistant\\)? to=" name-regexp
+                                 "<|message|>") text cursor)
       (let* ((start (match-beginning 0))
              (recipient (match-string 1 text))
              (header-end (match-end 0))

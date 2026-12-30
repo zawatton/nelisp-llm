@@ -1369,6 +1369,12 @@
                   "<atem:function_calls><|eom|>"
                   '(:tools ((:function (:name "special_function"
                                       :parameters (:type "object"
+                                                   :properties (:arg1 (:type "integer")))))
+                            (:function (:name "odd name"
+                                      :parameters (:type "object"
+                                                   :properties (:arg1 (:type "integer")))))
+                            (:function (:name "東京"
+                                      :parameters (:type "object"
                                                    :properties (:arg1 (:type "integer")))))))))
            (count 0) (mismatches 0))
       (with-temp-buffer
@@ -1408,7 +1414,7 @@
       (nl-llm-toolcall-test-check
        (format "Muse content/reasoning matches b13726 (%d cases)" count)
        (and (eq 'muse (nl-llm-toolcall-parser-format muse))
-            (= count 6) (= mismatches 0))))
+            (= count 8) (= mismatches 0))))
     (let ((grammar (nl-llm-toolcall-grammar
                     (nl-llm-toolcall-parser "<atem:function_calls><|eom|>" nil))))
       (nl-llm-toolcall-test-check "Muse call-forcing grammar uses recipient and ATEM calls"
