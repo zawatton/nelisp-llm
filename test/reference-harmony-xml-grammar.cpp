@@ -1358,7 +1358,8 @@ int main() {
                                                {"maximum", bound * 10 + 27}}})}}; break;
                 case 13: schema = json{{"oneOf", json::array({
                                           json{{"enum", json::array({"red", "blue"})}},
-                                          json{{"type", "integer"}}})}}; break;
+                                          json{{"type", "integer"}, {"minimum", -bound - 5},
+                                               {"maximum", bound + 6}}})}}; break;
                 case 14: schema = json{{"anyOf", json::array({
                                           json{{"type", "array"}, {"minItems", 1}, {"maxItems", 2},
                                                {"items", json{{"type", "integer"}}}},
