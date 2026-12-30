@@ -254,6 +254,13 @@ Sorted the ranges in code point order to match the source range set. The
 DeepSeek LLM 120-case subset then matched all IDs and detokenized bytes on both
 runtimes.
 
+Seed 87333 exposed one more partition bug: Emacs' default case-insensitive
+`string-match` treated a capital special token spelling as a match for the
+lowercase ordinary letter `à`. `tokenizer_st_partition` uses exact string
+search, so the Lisp partitioner now binds `case-fold-search` to nil. This
+clears all 120 DeepSeek LLM cases on both runtimes, including the direct `à`
+input.
+
 After these ports, broad seed 87333 (59 vocabularies, 120 cases each) reports
 6,960 cases, with Emacs at 187 ID, 5 unparse-detokenization and 5 plain
 detokenization differences; NeLisp has 185, 3 and 3 respectively. This is still

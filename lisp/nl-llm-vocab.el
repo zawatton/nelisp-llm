@@ -747,7 +747,8 @@ normalizer, which must bypass charsmap lookup for those bytes."
 (defun nl-llm-vocab--partition (v text parse-special)
   "Partition TEXT into b13726 raw fragments and special token IDs.
 Each result is a cons whose car is `raw' or `token'."
-  (let ((fragments (if (string-empty-p text) nil (list (cons 'raw text))) )
+  (let ((case-fold-search nil)
+        (fragments (if (string-empty-p text) nil (list (cons 'raw text))) )
         (specials nil))
     (setq specials (nl-llm-vocab-special-order v))
     (dolist (id specials)
