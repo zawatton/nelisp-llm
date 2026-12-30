@@ -354,8 +354,11 @@ that adapter.
   when passed no weights. `nl-llm-ggml-encode` now rejects calls for those
   three types when the matrix is omitted, checked against the b13726 predicate
   table for all 37 types on both runtimes. The family mix functions and an
-  ordered tensor-list resolver are implemented and compared against b13726;
-  full command-line model execution remains open. The legacy imatrix reader
+  ordered tensor-list resolver are implemented and compared against b13726.
+  A file-level GGUF conversion API now resolves tensor choices and converts
+  changed rows with optional importance vectors; its weighted Q4_0 case passes
+  against b13726 on both runtimes. Full command-line model execution remains
+  open. The legacy imatrix reader
   and legacy sum normalization are implemented. Legacy and modern entry
   merging plus b13726 vector statistics are
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
@@ -769,7 +772,8 @@ exposed by the approved Lisp sources.
 | GGUF tensor payload range reads and output copying | exact reference metadata and tensor bytes for v2/v3, all 37 GGML types, and 220 tensors on Emacs and NeLisp |
 | GGUF output type/payload and metadata replacement | Q4_0 bytes match b13726; u32/f32/f64/string-array metadata round-trips through `gguf_init_from_file` on both runtimes |
 | Per-row GGUF tensor conversion with and without an importance matrix | two-row Q4_0 outputs match b13726 encoder bytes and reopen through its GGUF reader on Emacs and NeLisp |
-| Full quantize CLI planning and tensor encoding integration | not implemented yet; helper APIs are in place for the next integration step |
+| File-level GGUF type selection and weighted conversion | Q4_0 tensor choices, weighted bytes, and file type match b13726 on Emacs and NeLisp |
+| Full quantize CLI planning, imatrix loading/probe updates, and tensor encoding integration | not implemented yet; file-level API covers the first conversion path |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |

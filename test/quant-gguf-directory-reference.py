@@ -378,10 +378,21 @@ int main(int argc, char **argv) {
                               (buffer-string))))
     (unless (string= weighted expected-weighted)
       (error "GGUF weighted tensor conversion mismatch"))
-    (nl-llm-quantize-write-gguf
-     directory {json.dumps(str(weighted_output))}
-     (list (cons (plist-get tensor :name)
-                 (list :type 'q4_0 :bytes weighted))))))
+    (let* ((architecture-input {json.dumps(str(directory / "architecture.gguf"))})
+           (architecture-directory
+            (nl-llm-quantize-write-gguf
+             directory architecture-input nil
+             (list (cons "general.architecture"
+                         (list :type 8 :value "llama")))))
+           (quantized
+            (nl-llm-quantize-convert-gguf-file
+             architecture-directory {json.dumps(str(weighted_output))} "Q4_0"
+             nil nil (list (cons (plist-get tensor :name) weights))))
+           (resolved (plist-get quantized :resolved-types)))
+      (unless (and (eq (plist-get (car resolved) :type) 'q4_0)
+                   (eq (plist-get (nth 1 resolved) :type) 'q4_0)
+                   (eq (plist-get (nth 2 resolved) :type) 'iq2_xs))
+        (error "GGUF file-level tensor choices mismatch: %S" resolved)))))
 ''')
           subprocess.run(replacement_runtime + ["-L", str(ROOT / "lisp"), "-L",
                                                 str(ROOT / "tools"), "-l",
@@ -414,4 +425,6 @@ int main(int argc, char **argv) {
                            expected_weighted.read_bytes().hex() + "\n")
           if weighted_line not in weighted_file:
               raise SystemExit(f"{replacement_runtime_label} weighted GGUF replacement mismatch")
-          print(f"{replacement_runtime_label} weighted GGUF replacement PASS")
+          if "V general.file_type 2\n" not in weighted_file:
+              raise SystemExit(f"{replacement_runtime_label} GGUF file-level ftype mismatch")
+          print(f"{replacement_runtime_label} file quantization PASS type=q4_0 weighted=true")

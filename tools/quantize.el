@@ -1317,8 +1317,7 @@ is the ordered tensor-type override list. OPTIONS is passed to
 flags and :ffn-down-count (or :layer-count). Return ordered plists containing
 each :name, :category, and resolved :type. The counters follow model tensor
 order, and attention-v count covers the whole list as in b13726's state init.
-This handles resolver assembly for an already loaded tensor list; it does not
-read or write GGUF model files."
+This resolver is shared by the file-level GGUF quantization API."
   (unless (and (listp tensors) (listp overrides) (listp options))
     (error "Invalid tensor-list resolver arguments"))
   (let* ((base-context (copy-sequence (plist-get options :mix-context)))
@@ -1374,6 +1373,9 @@ read or write GGUF model files."
         (when (plist-member tensor :allows-quantization)
           (setq local-options
                 (plist-put local-options :allows-quantization allows)))
+        (when (plist-member tensor :columns)
+          (setq local-options
+                (plist-put local-options :columns (plist-get tensor :columns))))
         (setq context (plist-put context :attention-index attention-index)
               context (plist-put context :attention-count attention-count)
               context (plist-put context :ffn-down-index down-index)
@@ -1864,6 +1866,132 @@ Return the output's parsed GGUF directory after atomically installing it."
             (nl-llm-quantize-read-gguf-directory output))
         (when (and temporary (file-exists-p temporary))
           (delete-file temporary))))))
+
+(defun nl-llm-quantize--gguf-mix-context (directory options imatrices)
+  "Build model mix context from DIRECTORY, then apply OPTIONS overrides."
+  (let* ((metadata (plist-get directory :metadata))
+         (given (copy-sequence (plist-get options :mix-context)))
+         (architecture (or (plist-get given :architecture)
+                           (nl-llm-quantize--gguf-get
+                            metadata "general.architecture")))
+         (prefix (and architecture
+                      (concat (if (symbolp architecture)
+                                  (symbol-name architecture) architecture) ".")))
+         (head-count (and prefix
+                          (nl-llm-quantize--gguf-get
+                           metadata (concat prefix "attention.head_count"))))
+         (head-count-kv (and prefix
+                             (nl-llm-quantize--gguf-get
+                              metadata (concat prefix "attention.head_count_kv"))))
+         (derived
+          (list :architecture architecture
+                :layer-count (and prefix
+                                  (nl-llm-quantize--gguf-get
+                                   metadata (concat prefix "block_count")))
+                :expert-count (or (and prefix
+                                       (nl-llm-quantize--gguf-get
+                                        metadata (concat prefix "expert_count"))) 1)
+                :gqa-count (if (and (numberp head-count) (numberp head-count-kv)
+                                   (> head-count-kv 0))
+                               (/ head-count head-count-kv) 0)
+                :falcon (and architecture
+                             (string= (downcase (if (symbolp architecture)
+                                                    (symbol-name architecture)
+                                                  architecture)) "falcon"))
+                :has-imatrix (not (null imatrices))
+                :model (nl-llm-quantize--gguf-get metadata "general.name")
+                :tied-embeddings (and prefix
+                                      (nl-llm-quantize--gguf-get
+                                       metadata (concat prefix "tie_word_embeddings")))))
+         (key nil))
+    (unless architecture (error "GGUF model lacks general.architecture"))
+    (while derived
+      (setq key (car derived))
+      (unless (plist-member given key)
+        (setq given (plist-put given key (cadr derived))))
+      (setq derived (cddr derived)))
+    given))
+
+(defun nl-llm-quantize--gguf-imatrix-for (imatrices tensor-name)
+  "Return TENSOR-NAME's importance vector from IMATRICES."
+  (cond ((hash-table-p imatrices) (gethash tensor-name imatrices))
+        ((listp imatrices) (cdr (assoc tensor-name imatrices)))
+        ((null imatrices) nil)
+        (t (error "Invalid GGUF importance matrix collection"))))
+
+(defun nl-llm-quantize-convert-gguf-file
+    (directory output ftype &optional overrides options imatrices)
+  "Quantize DIRECTORY into OUTPUT using b13726 FTYPE and resolver options.
+OVERRIDES is the ordered tensor-type override alist. OPTIONS supplies resolver
+flags such as :pure, :only-copy, :quantize-output, :output-tensor-type, and
+:mix-context. IMATRICES maps tensor names to vectors of per-element weights.
+The function selects a type for each tensor, converts changed tensors row by
+row, writes GGUF output, sets general.file_type, and returns its parsed
+directory with :resolved-types attached."
+  (let* ((ftype-info
+          (nl-llm-quantize-parse-ftype
+           (if (symbolp ftype) (symbol-name ftype) ftype)))
+         (default-type (plist-get ftype-info :base-type))
+         (resolved-options (copy-sequence options))
+         (context (nl-llm-quantize--gguf-mix-context directory options imatrices))
+         (tensor-list nil) (resolved nil) (replacements nil))
+    (unless (and (stringp (plist-get directory :path)) (stringp output)
+                 (listp options) (or (null overrides) (listp overrides)))
+      (error "Invalid GGUF quantization arguments"))
+    (setq resolved-options (plist-put resolved-options :ftype
+                                      (plist-get ftype-info :name))
+          resolved-options (plist-put resolved-options :mix-context context))
+    (dolist (tensor (plist-get directory :tensors))
+      (let ((dimensions (plist-get tensor :dimensions)))
+        (push (list :name (plist-get tensor :name)
+                    :category (nl-llm-quantize-tensor-category
+                               (plist-get tensor :name))
+                    :source-type (plist-get tensor :type)
+                    :default-type default-type
+                    :columns (car dimensions)
+                    :allows-quantization
+                    (nl-llm-quantize-tensor-allows-quantization
+                     (plist-get tensor :name) (length dimensions)
+                     (plist-get context :architecture)
+                     (plist-get options :only-copy)
+                     (plist-get options :quantize-output)
+                     (or (plist-get options :position-embedding-name)
+                         (plist-get context :position-embedding-name))
+                     (or (plist-get options :token-types-name)
+                         (plist-get context :token-types-name))))
+              tensor-list)))
+    (setq resolved
+          (nl-llm-quantize-resolve-tensor-list
+           (nreverse tensor-list) (or overrides nil) resolved-options))
+    (cl-loop for tensor in (plist-get directory :tensors)
+             for choice in resolved
+             for name = (plist-get tensor :name)
+             for source-type = (plist-get tensor :type)
+             for target-type = (plist-get choice :type)
+             unless (eq source-type target-type)
+             do
+             (when (memq target-type '(f8_e4m3 nvfp4))
+               (error "Cannot quantize %s to %s without an external scale"
+                      name target-type))
+             (push (cons name
+                         (list :type target-type
+                               :bytes
+                               (nl-llm-quantize-convert-gguf-tensor
+                                directory tensor target-type
+                                (nl-llm-quantize--gguf-imatrix-for
+                                 imatrices name))))
+                   replacements))
+    (let* ((metadata-overrides
+            (cl-remove-if
+             (lambda (entry) (string= (car entry) "general.file_type"))
+             (or (plist-get options :metadata-overrides) nil)))
+           (metadata-overrides
+            (append metadata-overrides
+                    (list (cons "general.file_type"
+                                (list :type 4 :value (plist-get ftype-info :id))))))
+           (result (nl-llm-quantize-write-gguf
+                    directory output (nreverse replacements) metadata-overrides)))
+      (plist-put result :resolved-types resolved))))
 
 (provide 'nl-llm-quantize-options)
 
