@@ -3963,9 +3963,14 @@
                  (expected-calls nil) (index 4)
                  (calls (plist-get actual :tool-calls)))
             (while (< index (length fields))
-              (push (cons (nth index fields)
-                          (json-parse-string (nth (1+ index) fields)
-                                             :object-type 'plist :array-type 'list)) expected-calls)
+              (let ((raw-arguments (nth (1+ index) fields)))
+                (push (cons (nth index fields)
+                            (condition-case nil
+                                (json-parse-string raw-arguments
+                                                   :object-type 'plist :array-type 'list
+                                                   :null-object nil :false-object :false)
+                              (error raw-arguments)))
+                      expected-calls))
               (setq index (+ index 2)))
             (setq expected-calls (nreverse expected-calls))
             (setq count (1+ count))
@@ -3979,7 +3984,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
-       (and (= count 138) (= mismatches 0))))
+       (and (= count 650) (= mismatches 0))))
     (let* ((parser (nl-llm-toolcall-parser
                     "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>" nil))
            (text "<|start|> assistant<|channel|> analysis<|message|> unfinished")

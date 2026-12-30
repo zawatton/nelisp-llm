@@ -65,6 +65,84 @@ int main() {
             inputs.push_back("<|start|> assistant<|channel|> analysis<|message|> " + body);
         }
     }
+    const std::vector<uint32_t> call_seeds = {
+        833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639,
+        610839776, 3735928559U, 826366246, 655894552, 2882400001U, 1985229328,
+        4207869677U, 3221344269U, 2416832525U, 1806154430,
+    };
+    const std::vector<std::string> names = {
+        "special_function", "search", "odd name", "東京",
+    };
+    const std::vector<std::string> arguments = {
+        R"({"arg1":0})", R"({"arg1":-17})", R"({"arg1":2147483647})",
+        R"({"arg1":1,"extra":[true,null,{"x":"y"}]})",
+        R"({"arg1":-0})", R"({"arg1":42,"text":"hello"})",
+    };
+    const std::vector<std::string> constraints = {"", "json", "xml", "schema_v2"};
+    for (uint32_t seed : call_seeds) {
+        std::mt19937 rng(seed ^ 0xa5a5a5a5U);
+        std::cerr << "call-seed=" << seed << '\n';
+        for (unsigned int i = 0; i < 32; ++i) {
+            const std::string name = names[rng() % names.size()];
+            const std::string & args = arguments[rng() % arguments.size()];
+            const std::string & constraint = constraints[rng() % constraints.size()];
+            const bool channel_first = (rng() & 1) != 0;
+            const std::string header =
+                channel_first
+                    ? "<|channel|> commentary to=functions." + name
+                    : " to=functions." + name + "<|channel|> commentary";
+            const std::string constrained = constraint.empty()
+                ? ""
+                : " <|constrain|> " + constraint;
+            const std::string call = header + constrained + "<|message|> " + args;
+            const std::string start = "<|start|> assistant";
+            switch (i % 12) {
+                case 0:
+                    inputs.push_back(start + "<|channel|> final<|message|> " +
+                                     std::string("answer-") + std::to_string(rng()));
+                    break;
+                case 1:
+                    inputs.push_back(start + call);
+                    break;
+                case 2:
+                    inputs.push_back(start + "<|channel|> analysis<|message|> think-" +
+                                     std::to_string(rng()) + "<|end|>" + start + call);
+                    break;
+                case 3:
+                    inputs.push_back(start + call + "<|end|>" + start + call);
+                    break;
+                case 4:
+                    inputs.push_back(start + "<|channel|> analysis<|message|> note<|end|>" +
+                                     start + "<|channel|> final<|message|> " + args);
+                    break;
+                case 6:
+                    inputs.push_back(start + "<|channel|> final<|message|> "
+                                     "answer with embedded <|channel|> commentary text");
+                    break;
+                case 7:
+                    inputs.push_back("<|start|>assistant<|channel|>commentary to=functions." +
+                                     name + "<|message|> " + args);
+                    break;
+                case 8:
+                    inputs.push_back(start + "<|channel|> analysis<|message|> note<|end|>" +
+                                     start + call);
+                    break;
+                case 9:
+                    inputs.push_back(start + "<|channel|> final<|message|> " +
+                                     std::string("answer-") + std::to_string(rng()));
+                    break;
+                case 10:
+                    inputs.push_back(start + " to=functions." + name + " <|channel|> commentary" +
+                                     constrained + "<|message|> " + args);
+                    break;
+                default:
+                    inputs.push_back(start + "<|channel|> analysis<|message|> thought-" +
+                                     std::to_string(rng()) + "<|end|>" + start +
+                                     "<|channel|> final<|message|> final-" + std::to_string(rng()));
+                    break;
+            }
+        }
+    }
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
         auto result = parser.parse(context);

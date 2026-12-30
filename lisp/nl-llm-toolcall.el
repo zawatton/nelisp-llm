@@ -1406,6 +1406,65 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq incomplete t))))
     incomplete))
 
+(defun nl-llm-toolcall--llm-jp-normalize-header-space (text)
+  "Remove LLM-jp's permitted header spaces without changing message bodies."
+  (let ((search 0) (cursor 0) parts)
+    (while (string-match (regexp-quote "<|start|>") text search)
+      (let* ((start (match-beginning 0))
+             (after-start (match-end 0))
+             (message (string-match (regexp-quote "<|message|>") text after-start))
+             (message-end (and message (+ message (length "<|message|>"))))
+             (header-end (and message-end
+                              (if (and (< message-end (length text))
+                                       (= (aref text message-end) ?\s))
+                                  (1+ message-end)
+                                message-end))))
+        (if (null message)
+            (let ((header (substring text start)))
+              (push (substring text cursor start) parts)
+              (push (replace-regexp-in-string
+                     "\\(<|start|>\\|<|channel|>\\) +" "\\1" header t)
+                    parts)
+              (setq cursor (length text) search cursor))
+          (let ((header (substring text start header-end)))
+            (push (substring text cursor start) parts)
+            (setq header
+                  (replace-regexp-in-string
+                   (regexp-quote "<|message|> ") "<|message|>"
+                   (replace-regexp-in-string
+                    "\\(<|start|>\\|<|channel|>\\) +" "\\1" header t)
+                   t t))
+            (push header parts)
+            (setq cursor header-end
+                  search cursor)))))
+    (push (substring text cursor) parts)
+    (apply #'concat (nreverse parts))))
+
+(defun nl-llm-toolcall--llm-jp-invalid-header-p (text)
+  "Return non-nil for a recipient header with space before its channel tag."
+  (let ((cursor 0) invalid)
+    (while (and (not invalid)
+                (string-match "to=functions\\." text cursor))
+      (let* ((at (match-beginning 0))
+             (name-start (match-end 0))
+             (start (or (let ((position 0) found)
+                          (while (and (string-match (regexp-quote "<|start|>") text position)
+                                      (< (match-beginning 0) at))
+                            (setq found (match-beginning 0) position (match-end 0)))
+                          found)
+                        at))
+             (previous-message (string-match (regexp-quote "<|message|>") text start))
+             (channel (string-match (regexp-quote "<|channel|>") text name-start))
+             (message (string-match (regexp-quote "<|message|>") text name-start)))
+        (when (and channel
+                   (or (null message) (< channel message))
+                   (or (null previous-message) (> previous-message at))
+                   (> channel name-start)
+                   (memq (aref text (1- channel)) '(32 9)))
+          (setq invalid t))
+        (setq cursor (max (1+ at) name-start))))
+    invalid))
+
 (defun nl-llm-toolcall--harmony-xml-string-only-schema-p (schema &optional depth)
   "Whether SCHEMA's declared value types contain only strings."
   (setq depth (or depth 0))
@@ -2191,7 +2250,7 @@ markers remain in content until their call can be parsed."
                                (not (string-prefix-p "<|START_THINKING|>" raw)))
                           (concat "<|START_THINKING|>" raw) raw))
                  (raw (if (eq format 'llm-jp-harmony)
-                          (replace-regexp-in-string "<|\\([^|]+\\)|> " "<|\\1|>" raw t)
+                          (nl-llm-toolcall--llm-jp-normalize-header-space raw)
                         (if (and (eq format 'functionary-v3-2)
                                (string-prefix-p "<|start_header_id|>assistant<|end_header_id|>\n\n>>>" raw))
                             (substring raw (length "<|start_header_id|>assistant<|end_header_id|>\n\n>>>")) raw)))
@@ -2210,7 +2269,8 @@ markers remain in content until their call can be parsed."
                                   (string-trim-left raw))))
                        (t raw))))
          (llm-jp-invalid (and (eq format 'llm-jp-harmony)
-                              (nl-llm-toolcall--llm-jp-incomplete-analysis-p text)))
+                              (or (nl-llm-toolcall--llm-jp-incomplete-analysis-p text)
+                                  (nl-llm-toolcall--llm-jp-invalid-header-p text))))
          (stream-partial
           (and partial (not (nl-llm-toolcall-parser-continue-final-message parser))))
          (scanned (cond ((and (eq format 'minimax-m3)
