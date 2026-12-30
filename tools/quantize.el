@@ -3558,7 +3558,9 @@ side-data vectors.  Return a plist with :indices and :slices; each slice has
                                                 (= activations-size (* columns slices)))
                                            (* slice-index columns) 0)
                do (push
-                   (append (list :n-rows (length slice-indices) :rows decoded)
+                   (append (list :n-rows rows
+                                 :sampled-rows (length slice-indices)
+                                 :rows decoded)
                            (and values
                                 (list :values (cl-subseq values value-offset
                                                         (+ value-offset columns))))

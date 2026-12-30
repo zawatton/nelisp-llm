@@ -124,7 +124,9 @@ def main():
                 f"(unless (= (plist-get got :rows-per-slice) {sample_count}) (error \"GGUF target sample budget case {case_index}\")) "
                 f"(unless (= (length got-slices) {slices}) (error \"GGUF slice count case {case_index}\")) "
                 f"(cl-loop for slice-index from 0 below {slices} for slice in got-slices for selected in '{indices_form} do "
-                f"(unless (= (plist-get slice :n-rows) (length selected)) (error \"GGUF sampled count case {case_index}\")) "
+                f"(unless (and (= (plist-get slice :n-rows) {rows}) "
+                f"(= (plist-get slice :sampled-rows) (length selected))) "
+                f"(error \"GGUF tensor/sample row counts case {case_index}\")) "
                 f"(unless (= (length (plist-get slice :rows)) (length selected)) (error \"GGUF sampled rows case {case_index}\")) "
                 f"(cl-loop for row-index in selected for vector in (plist-get slice :rows) do "
                 f"(cl-loop for actual across vector for column from 0 for expected = (nl-llm-quantize--round-f32 (+ {elisp_number((case_index + 1) * .125)} (* slice-index {elisp_number(.01)}) (* row-index {elisp_number(.0005)}) (* column {elisp_number(.0001)}))) unless (= actual expected) do (error \"GGUF row value case {case_index}, row %d col %d: got=%S want=%S\" row-index column actual expected)))))")
@@ -138,6 +140,8 @@ def main():
                     f"(equal (plist-get (car side-slices) :activations) {activations_form})) "
                     "(error \"GGUF target side data broadcast\")) "
                     "(unless (and (= (length (plist-get scored :candidates)) 2) "
+                    f"(= (plist-get (car (plist-get scored :candidates)) :bytes) (* {rows} 18)) "
+                    f"(= (plist-get (cadr (plist-get scored :candidates)) :bytes) (* {rows} 34)) "
                     "(equal (plist-get scored :candidates) "
                     f"(nl-llm-quantize-target-score-candidates {json.dumps(name)} side-slices '(\"q4_0\" \"q8_0\")))) "
                     "(error \"GGUF sampled rows did not feed target scorer\")))")
