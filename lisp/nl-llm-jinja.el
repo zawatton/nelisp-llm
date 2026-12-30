@@ -334,6 +334,34 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                suffix)
           (list object (match-string 1 suffix) (match-string 2 suffix)))))))
 
+(defun nl-llm-jinja--trailing-call-parts (expression)
+  "Return (CALLEE . ARGUMENTS) for a computed call at the end of EXPRESSION."
+  (let ((position 0) (length (length expression))
+        (round-depth 0) (square-depth 0) (brace-depth 0)
+        (quote-char nil) (last-open nil))
+    (while (< position length)
+      (let ((character (aref expression position)))
+        (cond
+         (quote-char
+          (cond ((eq character ?\\) (setq position (1+ position)))
+                ((eq character quote-char) (setq quote-char nil))))
+         ((memq character '(?\' ?\")) (setq quote-char character))
+         ((= character ?\[) (setq square-depth (1+ square-depth)))
+         ((= character ?\]) (setq square-depth (1- square-depth)))
+         ((= character ?{) (setq brace-depth (1+ brace-depth)))
+         ((= character ?}) (setq brace-depth (1- brace-depth)))
+         ((= character ?\()
+          (when (and (= round-depth 0) (= square-depth 0) (= brace-depth 0))
+            (setq last-open position))
+          (setq round-depth (1+ round-depth)))
+         ((= character ?\)) (setq round-depth (1- round-depth)))))
+      (setq position (1+ position)))
+    (when (and last-open (= round-depth 0) (= square-depth 0)
+               (= brace-depth 0) (> last-open 0)
+               (= (aref expression (1- length)) ?\)))
+      (cons (string-trim (substring expression 0 last-open))
+            (string-trim (substring expression (1+ last-open) (1- length)))))))
+
 (defun nl-llm-jinja--unclosed-parenthesis-p (expression)
   "Return non-nil when EXPRESSION has an unclosed parenthesis outside strings."
   (let ((position 0) (depth 0) (quote-char nil) (escaped nil))
@@ -633,11 +661,25 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                      base)
                     (let ((name (match-string 1 base))
                           (arguments (match-string 2 base)))
-                      (list 'call name
-                            (unless (string-empty-p (string-trim arguments))
+                      (let ((parsed-arguments
+                             (unless (string-empty-p (string-trim arguments))
+                               (mapcar #'nl-llm-jinja--parse-argument
+                                       (nl-llm-jinja--split-arguments
+                                        arguments)))))
+                        (if (member name '("true" "True" "false" "False"
+                                           "none" "None"))
+                            (list 'call-value
+                                  (nl-llm-jinja--parse-expression name)
+                                  parsed-arguments)
+                          (list 'call name parsed-arguments)))))
+                   ((nl-llm-jinja--trailing-call-parts base)
+                    (let ((parts (nl-llm-jinja--trailing-call-parts base)))
+                      (list 'call-value
+                            (nl-llm-jinja--parse-expression (car parts))
+                            (unless (string-empty-p (cdr parts))
                               (mapcar #'nl-llm-jinja--parse-argument
                                       (nl-llm-jinja--split-arguments
-                                       arguments))))))
+                                       (cdr parts)))))))
                    ((nl-llm-jinja--trailing-member-parts base)
                     (let ((parts (nl-llm-jinja--trailing-member-parts base)))
                       (list 'member
@@ -3188,6 +3230,35 @@ When CALLER is non-nil, bind it as the macro's caller function."
                     (if (nl-llm-jinja--tuple-p value)
                         (nl-llm-jinja--mark-tuple result)
                       result))))))))
+    ('call-value
+     (let* ((callee-expression (nth 1 expression))
+            (callee (nl-llm-jinja--eval callee-expression vars))
+            (arguments (nl-llm-jinja--eval-call-arguments
+                        (nth 2 expression) vars)))
+       (cond
+        ((and (consp callee)
+              (memq (car callee)
+                    '(nl-llm-jinja-macro nl-llm-jinja-caller)))
+         (if (eq (car callee) 'nl-llm-jinja-macro)
+             (nl-llm-jinja--apply-macro
+              callee (nl-llm-jinja--eval-macro-arguments
+                      (nth 2 expression) vars) nil vars)
+           (nl-llm-jinja--apply-caller callee arguments)))
+        ((eq callee nl-llm-jinja--missing)
+         (let* ((index-expression
+                 (and (eq (car-safe callee-expression) 'index)
+                      (nth 2 callee-expression)))
+                (key (and (eq (car-safe index-expression) 'literal)
+                          (cadr index-expression)))
+                (hint (if (stringp key) key "object_property")))
+           (signal 'error
+                   (list (format
+                          "Callee is not a function: got Undefined (hint: '%s')"
+                          hint)))))
+        (t
+         (signal 'error
+                 (list (format "Callee is not a function: got %s"
+                               (nl-llm-jinja--value-type-name callee))))))))
     ('call
      (let ((callee (nl-llm-jinja--lookup (cadr expression) vars)))
        (if (and (consp callee)
@@ -4444,7 +4515,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
          ""
        (pcase (car node)
        ('text (cdr node))
-       ((or 'var 'literal 'index 'member 'unary 'conditional 'select 'filters 'binary 'comparison-chain 'not 'test 'call 'method
+       ((or 'var 'literal 'index 'member 'unary 'conditional 'select 'filters 'binary 'comparison-chain 'not 'test 'call 'call-value 'method
             'list 'mapping 'tuple 'slice)
         (nl-llm-jinja--display (nl-llm-jinja--eval node vars)))
        ('if

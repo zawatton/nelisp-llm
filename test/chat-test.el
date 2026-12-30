@@ -185,6 +185,8 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "dictsort-number" "dictsort-undefined" "abs-string"
                 "abs-array" "abs-boolean" "abs-none" "abs-undefined" "e-alias" "e-alias-undefined" "unknown-filter-string" "unknown-filter-integer-method" "unknown-filter-none" "unknown-filter-undefined" "unknown-filter-array" "unknown-filter-object" "unknown-filter-boolean" "unknown-filter-float"
                 "unknown-method-string" "unknown-method-integer" "unknown-method-none" "unknown-method-undefined" "unknown-method-array" "unknown-method-object" "unknown-method-boolean" "unknown-method-float"
+                "callee-index-missing" "callee-integer" "callee-string"
+                "callee-none" "callee-boolean" "callee-array"
                 "undefined-method-join-keyword" "undefined-method-join-count"
                 "string-join-method" "array-slice-method-empty" "string-slice-method-empty"))
   (let ((template (with-temp-buffer
@@ -213,7 +215,7 @@ Preserve an omitted tools field as undefined, as the reference does."
                   "first-empty" "last-empty" "not-defined"
                   "comment-whitespace" "global-defined" "python-literals"
                   "test-tests" "test-registry" "chain"
-                  "call-block"))
+                  "call-block" "call-computed"))
     (let* ((template-file (expand-file-name (concat "test/chat-" case ".jinja") root))
            (expected-file (expand-file-name
                            (concat "test/fixtures/chat-" case ".expected") root))
