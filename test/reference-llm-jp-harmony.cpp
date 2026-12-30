@@ -87,10 +87,11 @@ int main() {
             const std::string & args = arguments[rng() % arguments.size()];
             const std::string & constraint = constraints[rng() % constraints.size()];
             const bool channel_first = (rng() & 1) != 0;
+            const std::string channel = (rng() & 1) ? "commentary" : "analysis";
             const std::string header =
                 channel_first
-                    ? "<|channel|> commentary to=functions." + name
-                    : " to=functions." + name + "<|channel|> commentary";
+                    ? "<|channel|> " + channel + " to=functions." + name
+                    : " to=functions." + name + "<|channel|> " + channel;
             const std::string constrained = constraint.empty()
                 ? ""
                 : " <|constrain|> " + constraint;

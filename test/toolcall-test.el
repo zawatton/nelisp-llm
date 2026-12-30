@@ -3986,6 +3986,32 @@
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
        (and (= count 650) (= mismatches 0))))
     (let* ((parser (nl-llm-toolcall-parser
+                    "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
+                    '(:tools ((:name "special_function")))))
+           (valid "<|start|> assistant to=functions.special_function<|channel|>analysis<|message|>{\"arg1\":1}")
+           (invalid (concat valid "<|end|><|start|> assistant<|channel|>final<|message|>answer"))
+           (passed t))
+      (dolist (text (list valid invalid))
+        (let ((old '(:content "" :reasoning "" :tool-calls nil))
+              (arguments "") (index 0))
+          (while (<= index (length text))
+            (let* ((current (nl-llm-toolcall-parse parser (substring text 0 index)
+                                                   (< index (length text))))
+                   (delta (nl-llm-toolcall-delta old current)))
+              (dolist (call (plist-get delta :tool-calls))
+                (setq arguments (concat arguments (or (plist-get call :arguments) ""))))
+              (setq old current index (1+ index))))
+          (let* ((final (nl-llm-toolcall-parse parser text nil))
+                 (call (car (plist-get final :tool-calls))))
+            (setq passed
+                  (and passed
+                       (if (equal text valid)
+                           (and call (equal "special_function" (plist-get call :name))
+                                (equal (json-serialize (plist-get call :arguments)) arguments))
+                         (and (null call) (string-empty-p arguments))))))))
+      (nl-llm-toolcall-test-check
+       "LLM-jp stream call deltas wait for whole-message validity" passed))
+    (let* ((parser (nl-llm-toolcall-parser
                     "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>" nil))
            (text "<|start|> assistant<|channel|> analysis<|message|> unfinished")
            (old '(:content "" :reasoning "" :tool-calls nil))
