@@ -920,3 +920,9 @@ order, skips non-weight entries, replaces every `linear` substring with that
 module's dense prefix, maps the resulting name, and clones the tensor. Its
 source-executed test covers 1,280 seeded module and tensor arrangements; all
 1,287 cases pass on Emacs and NeLisp.
+
+`EmbeddingGemma.__init__` discovers Dense module paths only when dense-module
+loading is enabled and the module's safetensors file exists. It records feature
+dimensions only when both config values are present. The source oracle checks
+those file and config combinations, duplicate modules, and malformed entries
+over 896 seeded module lists; all 906 cases pass on Emacs and NeLisp.

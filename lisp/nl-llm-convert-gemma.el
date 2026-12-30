@@ -143,6 +143,53 @@ each TENSORS value is an ordered list of (SOURCE-NAME . DATA) entries."
                 (push (cons new-name (copy-tree data)) outputs)))))))
     (nreverse outputs)))
 
+(defun nl-llm-convert-embedding-gemma-init-dense
+    (enabled modules model-files module-configs)
+  "Apply EmbeddingGemma.__init__ dense-module discovery from b13726.
+MODULES is decoded modules.json data or nil. MODEL-FILES is an ordered list
+of module paths whose model.safetensors exists. MODULE-CONFIGS maps module
+paths to decoded config.json objects. Return `(:module-paths PATHS
+:dense-features-dims DIMENSIONS)'."
+  (let ((module-paths nil)
+        (dimensions nil)
+        (missing (make-symbol "missing")))
+    (when (and (nl-llm-convert--python-truthy-p enabled)
+               modules (not (eq modules :null)))
+      (dolist (module modules)
+        (let ((type (if (hash-table-p module)
+                        (gethash "type" module missing)
+                      missing)))
+          (when (eq type missing) (error "%stype%s" (string 39) (string 39)))
+          (unless (stringp type)
+            (error "AttributeError: %s%s%s object has no attribute %sendswith%s"
+                   (string 39) (type-of type) (string 39) (string 39) (string 39)))
+          (when (string-suffix-p "Dense" type)
+            (let ((path (gethash "path" module missing)))
+              (when (eq path missing) (error "%spath%s" (string 39) (string 39)))
+              (when (member path model-files)
+                (setq module-paths (append module-paths (list path)))
+                (let ((config (gethash path module-configs missing)))
+                  (unless (eq config missing)
+                    (let ((input (gethash "in_features" config missing))
+                          (output (gethash "out_features" config missing)))
+                      (when (eq input missing)
+                        (error "%sin_features%s" (string 39) (string 39)))
+                      (when (eq output missing)
+                        (error "%sout_features%s" (string 39) (string 39)))
+                      (unless (or (eq input :null) (eq output :null))
+                        (let ((old (assoc-string
+                                    (nl-llm-convert-embedding-gemma-dense-prefix path)
+                                    dimensions)))
+                          (if old
+                              (setcdr old (list input output))
+                            (setq dimensions
+                                  (append dimensions
+                                          (list (cons
+                                                 (nl-llm-convert-embedding-gemma-dense-prefix
+                                                  path)
+                                                 (list input output)))))))))))))))))
+    (list :module-paths module-paths :dense-features-dims dimensions)))
+
 (defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
   "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
   (when (string-match-p "embed_tokens.weight" name)
