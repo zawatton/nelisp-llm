@@ -1263,6 +1263,18 @@ Return the rewritten name, or nil when the method drops the tensor."
                                       "model.norm.weight" "lm_head.weight")))) nil)
             (t name)))))
 
+(defun nl-llm-convert-bailingmoe3vl-gguf-operations (hparams)
+  "Return b13726 BailingMoeV3VLModel's added rope-section writer call."
+  (let ((sections (gethash "mrope_section" hparams :missing))
+        (rope-dim (gethash "qk_rope_head_dim" hparams)))
+    (when (or (eq sections :missing) (eq sections :null))
+      (error "ValueError: BailingMoeV3VL requires mrope_section in the config"))
+    (let* ((first-three (cl-subseq sections 0 (min 3 (length sections))))
+           (sum (apply #'+ first-three)))
+      (unless (= (* sum 2) rope-dim)
+        (error "ValueError: mrope_section counts must sum to qk_rope_head_dim / 2"))
+      (list (list 'add_rope_dimension_sections (append first-three '(0)))))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

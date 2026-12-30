@@ -353,4 +353,6 @@ negative block IDs. Its GGUF metadata method matches 70 source executions
 over KDA validation, head-count patterns, optional LoRA ranks, expert clamp
 list padding, and MTP export settings. Its tensor filter matches 68 source
 executions for MTP boundaries, `no_mtp` and `mtp_only` behavior, shared tensor
-exceptions, and expert-bias suffix rewriting.
+exceptions, and expert-bias suffix rewriting. The VL text writer's rope
+section validation and padded output match 69 source cases, including
+missing configuration, valid short lists, and mismatched dimensions.
