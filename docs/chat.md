@@ -259,10 +259,15 @@ output string byte for byte.
 | `chat-hand-170` | trim filter on undefined | Byte-identical |
 | `chat-hand-171` | range converts later numeric and Boolean arguments | Byte-identical |
 | `chat-hand-172` | dict preserves numeric keys and numeric key equality | Byte-identical |
+| `chat-hand-173` | tuple keys preserve tuple identity and representation | Byte-identical |
+| `chat-hand-174` | sum explicit undefined start defaults to zero | Byte-identical |
+| `chat-hand-175` | tuple and array identity across sequence filters | Byte-identical |
+| `chat-hand-176` | empty tuple distinct from empty array | Byte-identical |
+| `chat-hand-177` | integer parser Unicode whitespace | Byte-identical |
 
 The seeded arithmetic check uses seed `20260608` and compares 1,000 random
 integer additions against b13726. A second differential corpus covers 2,048 inputs
-across 32 printed seeds and 29 shapes: numeric scalars; Unicode and
+across 32 printed seeds and 31 shapes: numeric scalars; Unicode and
 whitespace text; string-filter arguments for split, casing, replace counts,
 slicing, format, `chars`, and prefix/suffix methods; sequences; mappings with
 member access, `list`, `keys`, `items`, `values`, and `dictsort` with mixed-case
@@ -270,6 +275,9 @@ keys, key/value ordering, and reverse options in method and filter forms;
 mapping `get` also exercises present and absent keys in method and filter forms;
 records with attribute sort/min/max and join options; stepped slices; macros; caller closures;
 mixed-type equality; float boundaries; int64 arithmetic; undefined values; range argument arity and Boolean/float coercions; and dict/namespace construction from mappings and pair arrays with keyword overrides, numeric and tuple key lookup, and Boolean/numeric key collisions.
+The int-string shape also includes Python-compatible Unicode whitespace;
+tuple shapes test empty and nonempty tuple identity against arrays and the
+sequence filters that preserve or discard that identity.
 Its expected output is rendered by b13726 and compared byte for byte on Emacs
 and NeLisp.
 
