@@ -835,6 +835,7 @@ checkpoint workflow, which remain under Hooks wanted.
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
+| GGUF metadata bytes for target-state hashing | exact byte equality with b13726 `gguf_get_meta_data` for 24 generated models covering string/integer/array metadata, tensor descriptors and alignment padding on Emacs and NeLisp |
 | Target checkpoint file save/load wrapper | byte-identical BPW-V2/DKL-V1 save files plus loaded, missing, model-ID mismatch and scoring-mode mismatch outcomes on Emacs and NeLisp |
 | Target checkpoint default filename | exact b13726 basename, slash, ASCII-space, architecture-fallback, explicit-path and 64-bit hex rules for 64 hand cases on Emacs and NeLisp |
 | Composite target checkpoint model ID | exact b13726 hashes for 288 shared fixtures across 24 seeds, including metadata, optional maps and stats schema, reordered layer mappings, and numeric GGML-type-sorted dKL probes on Emacs and NeLisp |
@@ -897,9 +898,11 @@ behaviors:
   both runtimes. `nl-llm-quantize-model-id` also matches
   the full b13726 metadata/imatrix/schema/layer-map/probe hash for 288 shared
   fixtures on both runtimes. `nl-llm-quantize-state-file-name` also matches
-  b13726's derived filename rule for 64 hand cases on both runtimes. Extracting
-  raw metadata from a model, cache reuse against current tensor candidates,
-  and interrupt save/resume wiring remain open; the target planner has no
+  b13726's derived filename rule for 64 hand cases, and
+  `nl-llm-quantize-gguf-model-metadata-bytes` matches `gguf_get_meta_data` for
+  24 generated models, on both runtimes. Building the composite ID from the
+  model plus all side-data inputs, cache reuse against current tensor
+  candidates, and interrupt save/resume wiring remain open; the target planner has no
   interruption callback yet.
 - `--keep-split`: the Lisp reader merges the shard tensor directories without
   copying payloads, and the writer partitions converted tensors back by input

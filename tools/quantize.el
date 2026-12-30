@@ -5279,6 +5279,27 @@ nonempty EXPLICIT-PATH overrides the model-derived name; an empty one does not."
         (error "Invalid raw float-vector map %S" key))
       (sort (copy-sequence items) (lambda (a b) (string< (car a) (car b)))))))
 
+(defun nl-llm-quantize-gguf-model-metadata-bytes (directory)
+  "Return the raw `gguf_get_meta_data' representation of DIRECTORY.
+DIRECTORY must be a single GGUF directory from
+`nl-llm-quantize-read-gguf-directory'.  The result includes the GGUF header,
+metadata entries, tensor descriptors, and alignment padding, but no payload."
+  (unless (and (listp directory) (listp (plist-get directory :metadata))
+               (listp (plist-get directory :tensors))
+               (integerp (plist-get directory :version))
+               (integerp (plist-get directory :alignment)))
+    (error "Invalid GGUF metadata directory"))
+  (let* ((records
+          (mapcar (lambda (tensor)
+                    (list :source tensor
+                          :type-id (plist-get tensor :type-id)
+                          :output-offset (plist-get tensor :offset)))
+                  (plist-get directory :tensors)))
+         (packed (nl-llm-quantize--gguf-pack-directory directory records))
+         (bytes (plist-get packed :bytes))
+         (padding (- (plist-get packed :data-start) (length bytes))))
+    (concat bytes (encode-coding-string (make-string padding 0) 'binary))))
+
 (defun nl-llm-quantize-model-id (state)
   "Compute b13726's target checkpoint model ID from hash inputs in STATE.
 STATE has raw unibyte :metadata and optional :values-data, :activations-data,
