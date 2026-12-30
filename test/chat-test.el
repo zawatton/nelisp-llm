@@ -467,6 +467,18 @@ Preserve an omitted tools field as undefined, as the reference does."
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((expected-file "test/fixtures/chat-ascii-case.expected"))
+  (nl-llm-chat-test-check
+   "lower and upper tests and filters classify only ASCII case"
+   (equal
+    (nl-llm-jinja-render
+     (nl-llm-jinja-compile
+      "{{ \"É\" is lower }}|{{ \"É\" is upper }}|{{ \"Aé\" is lower }}|{{ \"Aé\" is upper }}|{{ \"aÉ\" is lower }}|{{ \"aÉ\" is upper }}|{{ \"Éa\" | lower }}|{{ \"Éa\" | upper }}")
+     nil)
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
 (let ((template "{% if add_generation_prompt %}yes{% else %}no{% endif %}"))
   (nl-llm-chat-test-check
    "chat API defaults generation prompt on"
