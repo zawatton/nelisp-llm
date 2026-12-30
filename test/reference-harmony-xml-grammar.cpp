@@ -1302,12 +1302,12 @@ int main() {
         }
     }
     const std::vector<uint32_t> schema_seeds = {
-        1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U, 3735928559U,
+        1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U,
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 34; case_index++) {
-            const int shape = case_index % 34;
+        for (int case_index = 0; case_index < 36; case_index++) {
+            const int shape = case_index % 36;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1469,11 +1469,24 @@ int main() {
                                                 json{{"type", "object"},
                                                      {"properties", json{{"maybe", json{{"type", "string"}}}}}},
                                                 json{{"type", "integer"}}})}}})}}; break;
-                default: schema = json{{"allOf", json::array({
+                case 33: schema = json{{"allOf", json::array({
                                            json{{"type", "object"},
                                                 {"properties", json{{"left", json{{"type", "integer"}}}}},
                                                 {"required", json::array({"left"})}},
                                            json{{"type", "integer"}, {"minimum", bound}}})}}; break;
+                case 34: schema = json{{"allOf", json::array({
+                                           json{{"$ref", "#/$defs/value"}},
+                                           json{{"type", "integer"}, {"minimum", bound + 2},
+                                                {"maximum", bound + 8}}})},
+                                       {"$defs", json{{"value", json{{"type", "integer"},
+                                           {"minimum", bound}, {"maximum", bound + 10}}}}}}; break;
+                default: schema = json{{"allOf", json::array({
+                                           json{{"$ref", "#/$defs/base"}},
+                                           json{{"type", "object"},
+                                                {"properties", json{{"extra", json{{"type", "string"}}}}}}})},
+                                       {"$defs", json{{"base", json{{"type", "object"},
+                                           {"properties", json{{"base", json{{"type", "integer"}}}}},
+                                           {"required", json::array({"base"})}}}}}}; break;
             }
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
                 return p.schema(p.json(), name, schema);

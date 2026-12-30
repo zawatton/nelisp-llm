@@ -2786,6 +2786,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (or (listp type) (vectorp type)))
           (mapcar (lambda (item) (list :type item)) (append type nil))))))
 
+(defun nl-llm-toolcall--harmony-xml-allof-component (schema)
+  "Resolve a reference child before the b13726 allOf merger visits it."
+  (let ((target (and (listp schema)
+                    (plist-get schema :nl-llm-toolcall-ref-schema))))
+    (nl-llm-toolcall--harmony-xml-unwrapping-allof (or target schema))))
+
 (defun nl-llm-toolcall--harmony-xml-unwrapping-allof (schema)
   "Resolve supported object and single-child allOf schemas like b13726."
   (let* ((all-of (and (listp schema) (plist-get schema :allOf)))
@@ -2803,13 +2809,13 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
      ((and children
            (cl-every
             (lambda (child)
-              (member (plist-get (nl-llm-toolcall--harmony-xml-unwrapping-allof child) :type)
+              (member (plist-get (nl-llm-toolcall--harmony-xml-allof-component child) :type)
                       '("integer" "number")))
             children))
       (let ((integer-child
              (cl-find-if
               (lambda (child)
-                (equal (plist-get (nl-llm-toolcall--harmony-xml-unwrapping-allof child) :type)
+                (equal (plist-get (nl-llm-toolcall--harmony-xml-allof-component child) :type)
                        "integer"))
               children)))
         (if (not integer-child)
@@ -2818,7 +2824,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                 (maximum (1- (expt 2 63)))
                 (bounded nil))
             (dolist (child children)
-              (setq child (nl-llm-toolcall--harmony-xml-unwrapping-allof child))
+              (setq child (nl-llm-toolcall--harmony-xml-allof-component child))
               (when (equal (plist-get child :type) "integer")
                 (when (plist-member child :minimum)
                   (setq minimum (max minimum (plist-get child :minimum)) bounded t))
@@ -2831,7 +2837,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
               (list :type "integer"))))))
      ((and children
            (cl-some (lambda (child)
-                       (let ((child (nl-llm-toolcall--harmony-xml-unwrapping-allof child)))
+                      (let ((child (nl-llm-toolcall--harmony-xml-allof-component child)))
                          (or (equal (plist-get child :type) "object")
                              (plist-member child :properties)
                              (nl-llm-toolcall--harmony-xml-schema-union child))))
@@ -2840,18 +2846,20 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
             (required nil)
             (result (copy-sequence schema)))
         (dolist (child children)
-          (setq child (nl-llm-toolcall--harmony-xml-unwrapping-allof child))
+          (setq child (nl-llm-toolcall--harmony-xml-allof-component child))
           (let ((union (nl-llm-toolcall--harmony-xml-schema-union child)))
             (if union
                 (dolist (branch union)
-                  (setq branch (nl-llm-toolcall--harmony-xml-unwrapping-allof branch))
+                  (setq branch (nl-llm-toolcall--harmony-xml-allof-component branch))
                   (when (or (equal (plist-get branch :type) "object")
                             (plist-member branch :properties))
                     (setq properties (append properties (plist-get branch :properties)))))
               (when (or (equal (plist-get child :type) "object")
                         (plist-member child :properties))
                 (setq properties (append properties (plist-get child :properties))
-                      required (append required (plist-get child :required)))))))
+                      required (append required
+                                       (cl-loop for tail on (plist-get child :properties) by #'cddr
+                                                collect (substring (symbol-name (car tail)) 1))))))))
         (setq result (plist-put result :allOf nil)
               result (plist-put result :type "object")
               result (plist-put result :properties properties)
