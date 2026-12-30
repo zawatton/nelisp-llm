@@ -417,7 +417,9 @@ Sequence option fallbacks for `sort`, `min`, `max`, `unique`, `sum`, `join`,
 The `int` and `float` string filters follow the same raw-slot behavior for
 `default` and `base` arguments.
 In attribute mode, `map` uses the first raw optional slot as its attribute
-name, so a keyword occupying that slot leaves the attribute undefined.
+name, so a keyword occupying that slot leaves the attribute undefined. Array
+`slice` filters and methods type-check keyword objects in positional slots
+before reporting missing arguments.
 Object `get` works as a method and a filter, accepts string keys with an
 optional positional fallback, and matches the reference count and key-type
 diagnostics.

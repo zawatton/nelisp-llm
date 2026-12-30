@@ -2328,20 +2328,24 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
          (nl-llm-jinja--json-formatted
           value ensure-ascii indent item-separator key-separator sort-keys 0))))
     ("slice"
-     (let ((positional
-            (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
+     (let ((positional arguments))
        (unless (or (stringp value) (nl-llm-jinja--array-like-p value)
                    (and (consp value) (not (consp (car value)))))
          (signal 'error
                  (list (format "Unknown (built-in) filter 'slice' for type %s"
                                (nl-llm-jinja--value-type-name value)))))
-       (when (null positional)
-         (signal 'error
-                 (list "Function 'slice' expected between 2 and 999 arguments, got 1")))
-       (unless (<= (length positional) 3)
+       (when (> (length positional) 3)
          (signal 'error
                  (list (format "Function 'slice' expected between 1 and 4 arguments, got %d"
                                (1+ (length positional))))))
+       (let ((keyword (cl-find-if #'nl-llm-jinja--keyword-argument-p
+                                  positional)))
+         (when keyword
+           (signal 'error
+                   (list "Function 'slice' expected value of type St10shared_ptrIN5jinja11value_int_tEE, got KwArg"))))
+       (when (null positional)
+         (signal 'error
+                 (list "Function 'slice' expected between 2 and 999 arguments, got 1")))
        (dolist (argument positional)
          (unless (integerp argument)
            (nl-llm-jinja--typed-argument-error
@@ -3228,9 +3232,17 @@ When CALLER is non-nil, bind it as the macro's caller function."
                 (nl-llm-jinja--array-mutation value (nth 1 expression)
                                               name arguments vars))
                ("slice"
-                (let ((positional
-                       (cl-remove-if #'nl-llm-jinja--keyword-argument-p
-                                     arguments)))
+                (let ((positional arguments))
+                  (when (> (length positional) 3)
+                    (signal 'error
+                            (list (format "Function 'slice' expected between 1 and 4 arguments, got %d"
+                                          (1+ (length positional))))))
+                  (let ((keyword
+                         (cl-find-if #'nl-llm-jinja--keyword-argument-p
+                                     positional)))
+                    (when keyword
+                      (signal 'error
+                              (list "Function 'slice' expected value of type St10shared_ptrIN5jinja11value_int_tEE, got KwArg"))))
                   (unless (= (length positional) 3)
                     (error "Undefined is not an int value"))
                   (let ((fields (mapcar (lambda (item) (list 'literal item))
