@@ -687,13 +687,36 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
            (string-trim raw))
           (t value))))
 
+(defun nl-llm-toolcall--muse-next-header (parser text start)
+  "Find the next declared Muse recipient header in TEXT at or after START."
+  (let ((names (nl-llm-toolcall-parser-tool-name-set parser))
+        (assistant-prefix "<|start|>assistant")
+        (search start) header)
+    (while (and (not header) names (< search (length text)))
+      (let ((to (string-search " to=" text search)))
+        (if (null to)
+            (setq search (length text))
+          (let ((name-start (+ to 4))
+                (message (string-search "<|message|>" text (+ to 4))))
+            (if (null message)
+                (setq search (length text))
+              (let* ((name (substring text name-start message))
+                     (prefix-start (- to (length assistant-prefix)))
+                     (start (if (and (>= prefix-start search)
+                                     (string= assistant-prefix
+                                              (substring text prefix-start to)))
+                                prefix-start to)))
+                (if (gethash name names)
+                    (setq header (list start (+ message (length "<|message|>")) name))
+                  (setq search (+ message (length "<|message|>"))))))))))
+    header))
+
 (defun nl-llm-toolcall--scan-muse (parser text partial)
   "Scan Muse recipient turns and ATEM calls in TEXT."
   (let ((cursor 0) calls spans)
     (while (< cursor (length text))
       (let ((header
-             (nl-llm-toolcall--next-delimited-tool-header
-              parser text cursor "\\(?:<|start|>assistant\\)? to=" "<|message|>" "")))
+             (nl-llm-toolcall--muse-next-header parser text cursor)))
        (if (null header)
            (setq cursor (length text))
         (let* ((start (nth 0 header))
@@ -1146,31 +1169,31 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--tagged-arguments (body)
   "Parse JSON or parameter-tag argument BODY."
-  (let ((trimmed (string-trim body)))
+  (save-match-data
+   (let ((trimmed (string-trim body)))
     (if (string-match-p "\\`[ \t\r\n]*\\(?:{\\|\\[\\)" trimmed)
         (nl-llm-toolcall--json-read trimmed)
       (let ((i 0) (result nil))
         (while (string-match "<parameter=\\([^>]+\\)>\\(\\(?:.\\|\n\\)*?\\)</parameter>" body i)
           (let ((key (intern (concat ":" (string-trim (match-string 1 body)))))
                 (raw (string-trim (match-string 2 body))))
-            (setq result (append result (list key (nl-llm-toolcall--value raw))))
+            (push key result)
+            (push (nl-llm-toolcall--value raw) result)
             (setq i (match-end 0))))
         (when (null result)
           (let ((at 0))
             (while (and (string-match "<arg_key>\\(\\(?:.\\|\n\\)*?\\)</arg_key>[ \t\r\n]*<arg_value>\\(\\(?:.\\|\n\\)*?\\)</arg_value>" body at))
-              (setq result (append result
-                                   (list (intern (concat ":" (string-trim (match-string 1 body))))
-                                         (nl-llm-toolcall--value (string-trim (match-string 2 body))))))
+              (push (intern (concat ":" (string-trim (match-string 1 body)))) result)
+              (push (nl-llm-toolcall--value (string-trim (match-string 2 body))) result)
               (setq at (match-end 0)))))
         (when (null result)
           (let ((at 0))
             (while (string-match "<\\([[:alpha:]_][[:alnum:]_-]*\\)>\\(\\(?:.\\|\n\\)*?\\)</\\1>" body at)
-              (setq result (append result
-                                   (list (intern (concat ":" (match-string 1 body)))
-                                         (nl-llm-toolcall--value (string-trim (match-string 2 body))))))
+              (push (intern (concat ":" (match-string 1 body))) result)
+              (push (nl-llm-toolcall--value (string-trim (match-string 2 body))) result)
               (setq at (match-end 0)))))
-        (if result result (if (string-empty-p trimmed) nil
-                            (nl-llm-toolcall--json-read trimmed)))))))
+        (if result (nreverse result) (if (string-empty-p trimmed) nil
+                            (nl-llm-toolcall--json-read trimmed))))))))
 
 (defun nl-llm-toolcall--value (raw)
   "Interpret RAW as JSON when possible, otherwise preserve it as text."

@@ -98,7 +98,7 @@ than writing expected output by hand.
 | 38 | Qwen3 non-coder tool call | Pass | Match for the JSON call wrapper and call-forcing grammar |
 | 39 | Command7 parser output comparison | Pass | Action arrays preserve each call ID, name and parameter object; reasoning and response markers are mapped, including parallel calls |
 | 40 | Prefix-colliding tool names | Pass | Match: names are bounded by wrapper delimiters and compared exactly |
-| 41 | Tagged arguments containing a quote | Pass | Match for quoted and unquoted parameter strings |
+| 41 | Tagged arguments containing a quote and 5,000-parameter scale | Pass | Quoted and unquoted values retain their source text; generated parameter tags check key/value ordering after single-pass collection |
 | 42 | Tagged argument containing embedded `</think>` text | Pass | Match inside quoted JSON arguments |
 | 43 | Tagged argument containing embedded `<tool_call>` text | Pass | Match inside quoted JSON arguments with nested close tags |
 | 44 | Multiple tool calls in one `<tool_call>` block | Pass | Match for repeated nested `<function=...>` blocks |
@@ -317,13 +317,16 @@ call with 5,000 parameters parsed in 0.411 seconds and returned 10,000 plist
 entries. Both collectors prepend parameter pairs and reverse once; Harmony XML
 also stops at the next close, open tag, or end token, so long calls do not
 rescan their remaining text once per parameter.
+A generated 173,903-character tagged XML call with 5,000 parameters parsed
+three times in 0.822 seconds total in Emacs, returning 10,000 plist entries
+per call; tagged parameter pairs are also prepended and reversed once.
 
 The NeLisp test runner can prefer Emacs-generated `lisp/*.elc` files over the
 source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 275 checks.
+all 276 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
@@ -341,6 +344,9 @@ patterns had already been matched. A literal search works without that prior
 match and returns the same spans:
 `(string-search marker text start)`. MiniMax M3 now uses literal searches for
 fixed call delimiters and keeps regex captures for dynamic parameter names.
+The Muse recipient lookup uses `(string-search " to=" text start)` and
+`(string-search "<|message|>" text name-start)` for its fixed boundaries. Its
+search offset advances past end of input when no next recipient exists.
 
 ## Hooks wanted
 
@@ -359,4 +365,4 @@ literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
-cases. The full 275-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
+cases. The full 276-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.

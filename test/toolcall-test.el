@@ -985,6 +985,18 @@
       (nl-llm-toolcall-test-check "parameter tags become arguments"
         (and (equal "Oslo" (plist-get (plist-get call :arguments) :city))
              (= 2 (plist-get (plist-get call :arguments) :days)))))
+    (let* ((tagged-parser (nl-llm-toolcall-parser "<function=" '(:format tagged)))
+           (parameters
+            (mapconcat (lambda (index)
+                         (format "<parameter=p%04d>%d</parameter>" index index))
+                       (number-sequence 0 4999) ""))
+           (result (nl-llm-toolcall-parse
+                    tagged-parser (concat "<function=many>" parameters "</function>") nil))
+           (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+      (nl-llm-toolcall-test-check "tagged parser scales a 5,000-parameter call"
+        (and (= 10000 (length arguments))
+             (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+             (equal :p4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
     (let* ((result (nl-llm-toolcall-parse
                     parser "<tool_call>typed<parameter=count>3</parameter><parameter=items>[1,2]</parameter></tool_call>" nil))
            (args (plist-get (car (plist-get result :tool-calls)) :arguments)))
