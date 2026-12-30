@@ -1405,7 +1405,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               "mapping" "lower" "upper" "none" "defined"
                               "undefined" "eq" "equalto" "ge" "gt"
                               "greaterthan" "lt" "lessthan" "ne" "in" "sameas"
-                              "test"))))
+                              "test" "escaped" "filter"))))
       (signal 'error
               (list (format "%s: unknown test '%s'" name test-name))))
     (when (and has-test
@@ -1512,6 +1512,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                        "none" "defined" "undefined" "eq" "equalto" "ge"
                        "gt" "greaterthan" "lt" "lessthan" "ne" "in"
                        "sameas" "test"))))
+    ("escaped" (error "NotImplemented: escaped test not implemented"))
+    ("filter" (error "NotImplemented: filter test not implemented"))
     (_ nil)))
 
 (defun nl-llm-jinja--select-equal-p (left right)
