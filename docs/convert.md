@@ -1016,3 +1016,8 @@ Gemma4 modification maps router scales to FFN gate-input scales and expert
 router scales to FFN down-projection scales, passing tensor data through
 unchanged. 1,029 generated source cases check both mappings, ordinary tensor
 mapping, and missing layer IDs on Emacs and NeLisp.
+
+Gemma4 NVFP4 setup folds each router's per-expert scale into every expert's
+`down_proj.weight_scale_2` when all expert scales are present, preserving the
+source partial-quantization assertion. 1,028 hand and seeded tensor tables
+exercise complete, absent, partial, and layerless groups on Emacs and NeLisp.

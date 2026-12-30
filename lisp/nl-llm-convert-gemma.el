@@ -660,6 +660,50 @@ produced by the common `SpecialVocab.add_to_gguf' port."
    (t (list :outputs
             (list (cons (nl-llm-convert-map-tensor-name tensor-map name) data))))))
 
+(defun nl-llm-convert--gemma4-scale-multiply (data scalar)
+  "Multiply nested DATA by float SCALAR with float32 tensor arithmetic."
+  (cond ((numberp data)
+         (nl-llm-convert--float32 (* (nl-llm-convert--float32 data)
+                                     (nl-llm-convert--float32 scalar))))
+        ((vectorp data)
+         (mapcar (lambda (value) (nl-llm-convert--gemma4-scale-multiply value scalar))
+                 (append data nil)))
+        ((listp data)
+         (mapcar (lambda (value) (nl-llm-convert--gemma4-scale-multiply value scalar)) data))
+        (t (error "TypeError: unsupported tensor data"))))
+
+(defun nl-llm-convert-gemma4-nvfp4-plan (tensor-map tensor-records hparams)
+  "Apply Gemma4Model._generate_nvfp4_tensors pre-scaling and base plan.
+TENSOR-RECORDS contains ordered (NAME DTYPE DATA) triples."
+  (let* ((configured (nl-llm-convert-find-hparam
+                      hparams '("num_local_experts" "num_experts") t))
+         (n-experts (if (nl-llm-convert--python-truthy-p configured) configured 0))
+         (records (copy-tree tensor-records)))
+    (dolist (entry (copy-sequence records))
+      (let ((name (car entry)))
+        (when (string-suffix-p ".router.per_expert_scale" name)
+          (when (string-match "\\.layers\\.\\([0-9]+\\)\\." name)
+            (let* ((layer (match-string 1 name))
+                   (prefix (substring name 0 (match-end 0)))
+                   (router-scale (nth 2 entry))
+                   (targets (cl-loop for index below n-experts
+                                     collect (concat prefix "experts." (number-to-string index)
+                                                     ".down_proj.weight_scale_2")))
+                   (present (mapcar (lambda (target) (assoc-string target records)) targets))
+                   (present-count (cl-count-if #'identity present)))
+              (when (and targets (> present-count 0) (< present-count (length targets)))
+                (error "AssertionError: layer %s: partial NVFP4 quantization across experts"
+                       layer))
+              (when (and targets (= present-count (length targets)))
+                (setq records (delete entry records))
+                (cl-loop for index from 0 for scale-entry in present do
+                         (let ((scalar (nth index router-scale)))
+                           (setcar (nthcdr 2 scale-entry)
+                                   (nl-llm-convert--gemma4-scale-multiply
+                                    (nth 2 scale-entry) scalar))))))))))
+    (let ((plan (nl-llm-convert-nvfp4-generate-plan tensor-map records n-experts)))
+      (list :plan plan :records records))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))
