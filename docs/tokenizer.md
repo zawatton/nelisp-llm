@@ -728,4 +728,8 @@ are now scanned in source order: up to three numbers, a punctuation run with
 its optional space and CR/LF/slash suffix, then ASCII-space backtracking.
 The 120-case variants for Qwen2 and GPT-2 now pass with zero ID and
 detokenized-byte differences on both runtimes. The generator includes nine
-Zonos3 whitespace and line-ending regression shapes. A fresh seed is pending.
+Zonos3 whitespace and line-ending regression shapes. Fresh seed 903106 passed
+6,960 cases across 58 reference-loadable vocabularies with zero ID-vector,
+unparse-special byte, or plain detokenized-byte differences on Emacs and
+NeLisp. One generated configuration was skipped because the reference program
+could not load it.
