@@ -847,3 +847,8 @@ NeLisp.
 Jais `prepare_tensors` now emits the source's `add_max_alibi_bias` call after
 parent preparation. Five hand values and 1,280 seeded biases pass against the
 source method on Emacs and NeLisp.
+
+Jais's ALiBi slope branch now derives the nearest lower power-of-two head count
+and applies Python ties-to-even rounding to the logarithmic slope. The source
+oracle covers ties, power and non-power-of-two heads, empty tensors, and domain
+errors plus 1,280 seeded variants; all 1,296 cases pass on both runtimes.

@@ -55,6 +55,25 @@ Drop attention bias buffers; normalize other names through ModelBase."
   "Return JaisModel.prepare_tensors writer calls for MAX-ALIBI-BIAS."
   (list (list 'add_max_alibi_bias max-alibi-bias)))
 
+(defun nl-llm-convert-jais-alibi-bias (head-count slopes)
+  "Calculate Jais's maximum ALiBi bias from HEAD-COUNT and SLOPES."
+  (unless (> head-count 0)
+    (signal 'error (list "ValueError: math domain error")))
+  (unless slopes
+    (signal 'error (list "IndexError: list index out of range")))
+  (let ((first-slope (car slopes)))
+    (unless (> first-slope 0)
+      (signal 'error (list "ValueError: math domain error")))
+    (let* ((closest (expt 2 (floor (/ (log head-count) (log 2.0)))))
+           (value (* (/ (log first-slope) (log 2.0)) closest))
+           (lower (floor value))
+           (fraction (- value lower))
+           (rounded (cond ((< fraction 0.5) lower)
+                          ((> fraction 0.5) (1+ lower))
+                          ((zerop (% lower 2)) lower)
+                          (t (1+ lower)))))
+      (- rounded))))
+
 (defun nl-llm-convert-jais-gguf-operations (hparams block-count file-type)
   "Return JaisModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--jais-required hparams "n_positions"))
