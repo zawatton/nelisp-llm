@@ -1632,7 +1632,12 @@ int main() {
                                        {"prefixItems", json::array({json{{"const", "ignored"}}})}}; break;
                 case 39: schema = json{{"type", "string"}, {"const", "fixed"},
                                        {"enum", json::array()}}; break;
-                case 40: schema = json{{"anyOf", json::array({json{{"type", "string"}}})},
+                case 40: schema = json{{"anyOf", json::array({
+                                           json{{"anyOf", json::array({
+                                               json{{"type", "string"}},
+                                               json{{"type", "integer"}, {"minimum", -2},
+                                                    {"maximum", 4}}})}},
+                                           json{{"type", "boolean"}}})},
                                        {"enum", json::array()}}; break;
                 case 42: schema = json{{"type", "array"}, {"minItems", 1},
                                        {"items", json{{"type", "array"}, {"maxItems", 2},
