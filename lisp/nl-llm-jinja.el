@@ -12,6 +12,17 @@
 
 (defconst nl-llm-jinja--missing (make-symbol "nl-llm-jinja-missing"))
 (defconst nl-llm-jinja--not-handled (make-symbol "nl-llm-jinja-not-handled"))
+(defconst nl-llm-jinja--builtin-function-names
+  '("dict" "namespace" "raise_exception" "range" "strftime_now" "tojson"
+    "test_is_boolean" "test_is_callable" "test_is_odd" "test_is_even"
+    "test_is_false" "test_is_true" "test_is_divisibleby" "test_is_string"
+    "test_is_integer" "test_is_float" "test_is_number" "test_is_iterable"
+    "test_is_sequence" "test_is_mapping" "test_is_lower" "test_is_upper"
+    "test_is_none" "test_is_defined" "test_is_undefined" "test_is_eq"
+    "test_is_equalto" "test_is_ge" "test_is_gt" "test_is_greaterthan"
+    "test_is_lt" "test_is_lessthan" "test_is_ne" "test_is_in"
+    "test_is_test" "test_is_sameas" "test_is_escaped" "test_is_filter")
+  "Names registered in llama.cpp b13726's global Jinja function table.")
 (defvar nl-llm-jinja--loop-control nil)
 (defvar nl-llm-jinja--loop-depth 0)
 (defvar nl-llm-jinja--macro-depth 0)
@@ -21,6 +32,15 @@
 (defvar nl-llm-jinja--undefined-hint nil)
 (defvar nl-llm-jinja--render-time nil)
 (defconst nl-llm-jinja--empty-tuple (make-symbol "nl-llm-jinja-empty-tuple"))
+
+(defun nl-llm-jinja--builtin-function-p (name)
+  "Return non-nil when NAME is a b13726 global Jinja function."
+  (member name nl-llm-jinja--builtin-function-names))
+
+(defun nl-llm-jinja--test-function-p (name)
+  "Return non-nil when NAME is a registered b13726 test function."
+  (and (stringp name) (string-prefix-p "test_is_" name)
+       (nl-llm-jinja--builtin-function-p name)))
 
 (defun nl-llm-jinja--make-empty-array ()
   "Return a uniquely identifiable empty Jinja array."
@@ -3303,6 +3323,54 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (vconcat (if (> step 0)
                          (cl-loop for index from start below stop by step collect index)
                        (cl-loop for index from start above stop by (- step) collect index)))))
+         ("tojson"
+          (unless (<= 1 (length arguments) 5)
+            (signal 'error
+                    (list (format
+                           "Function 'tojson' expected between 1 and 5 arguments, got %d"
+                           (length arguments)))))
+          (nl-llm-jinja--filter (car arguments) "tojson" (cdr arguments)))
+         ((pred nl-llm-jinja--test-function-p)
+          (let* ((function-name (cadr expression))
+                 (test-name (substring function-name (length "test_is_")))
+                 (raw-arguments (nth 2 expression))
+                 (count (length arguments))
+                 (first-expression
+                  (if (and (member test-name '("callable" "defined"))
+                           (eq (car-safe (car raw-arguments)) 'var)
+                           (nl-llm-jinja--builtin-function-p
+                            (cadr (car raw-arguments))))
+                      (car raw-arguments)
+                    (list 'literal (car arguments))))
+                 (exact-two
+                  (member test-name
+                          '("eq" "equalto" "ge" "gt" "greaterthan"
+                            "lt" "lessthan" "ne"))))
+            (cond
+             ((equal test-name "escaped")
+              (error "NotImplemented: escaped test not implemented"))
+             ((equal test-name "filter")
+              (error "NotImplemented: filter test not implemented"))
+             ((and exact-two (/= count 2))
+              (signal 'error
+                      (list (format
+                             "Function '%s' expected between 2 and 2 arguments, got %d"
+                             function-name count))))
+             ((and (member test-name '("divisibleby" "in" "sameas"))
+                   (< count 2))
+              (signal 'error
+                      (list (format
+                             "Function '%s' expected between 2 and 999 arguments, got %d"
+                             function-name count))))
+             ((= count 0)
+              (signal 'error
+                      (list (format
+                             "Function '%s' expected between 1 and 999 arguments, got 0"
+                             function-name)))))
+            (nl-llm-jinja--eval
+             (list 'test test-name first-expression
+                   (and (cadr arguments)
+                        (list 'literal (cadr arguments)))) vars)))
          ("raise_exception"
           (unless (<= 1 (length arguments) 999)
             (signal 'error
@@ -3665,9 +3733,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ("defined"
               (or (not (eq value nl-llm-jinja--missing))
                   (and (eq (car-safe (nth 2 expression)) 'var)
-                       (member (cadr (nth 2 expression))
-                               '("dict" "namespace" "raise_exception"
-                                 "range" "strftime_now")))))
+                       (nl-llm-jinja--builtin-function-p
+                        (cadr (nth 2 expression))))))
              ("undefined" (eq value nl-llm-jinja--missing))
              ("none" (null value))
              ("callable"
@@ -3675,9 +3742,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                        (memq (car value)
                              '(nl-llm-jinja-macro nl-llm-jinja-caller)))
                   (and (eq (car-safe (nth 2 expression)) 'var)
-                       (member (cadr (nth 2 expression))
-                               '("dict" "namespace" "raise_exception"
-                                 "range" "strftime_now")))))
+                       (nl-llm-jinja--builtin-function-p
+                        (cadr (nth 2 expression))))))
              ("test"
               (unless (stringp value)
                 (nl-llm-jinja--typed-argument-error
@@ -3745,6 +3811,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ("sameas"
               (nl-llm-jinja--sameas-p
                value (nl-llm-jinja--eval (nth 3 expression) vars)))
+             ("in"
+              (eq (nl-llm-jinja--eval
+                   (list 'binary "in" (list 'literal value)
+                         (nth 3 expression)) vars)
+                  t))
              ((or "eq" "ne" "ge" "gt" "greaterthan" "lt" "lessthan")
               (nl-llm-jinja--compare-test
                value (nl-llm-jinja--eval (nth 3 expression) vars)

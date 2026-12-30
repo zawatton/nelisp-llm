@@ -490,4 +490,7 @@ function name keeps its identifier hint. Undefined `first`, `length`, `wordcount
 `items`, `map`, `replace`, and `max` use the reference empty-value handlers
 (which ignore arguments); `capitalize` instead checks its no-argument signature. These cases are
 covered by `call-computed` and the `callee-*-error` fixtures, generated from the
-b13726 test-chat-template executable.
+b13726 test-chat-template executable. Global `tojson` calls and the registered
+`test_is_*` builtins (including `callable`, `defined`, membership and typed
+comparison) now dispatch through the same reference implementations; their
+identifier `defined`/`callable` checks use the full b13726 registry.

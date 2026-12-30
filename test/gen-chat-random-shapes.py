@@ -17,7 +17,7 @@ SEEDS += [13, 37, 503, 4099, 65539, 0x1020304, 0x31415926, 0x27182818,
           0xCAFED00D, 0x1BADB002, 0x600DCAFE, 0x5A5A5A5A, 0x3C3C3C3C,
           0x55AA55AA, 0xAA55AA55, 0x12344321, 0x9E3779B9, 0x7F4A7C15,
           0xD1B54A32, 0x94D049BB, 0x369DEA0F, 0xDB4F0B91]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "computed-call", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build", "utf8-bytes", "method-string", "method-array", "method-mapping", "method-int", "method-float", "method-bool", "method-empty")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "computed-call", "builtin-call", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build", "utf8-bytes", "method-string", "method-array", "method-mapping", "method-int", "method-float", "method-bool", "method-empty")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a", "\u00a0a\u2003b\u202f", "a\u2028b", "a\u2029b"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01", "\x00\b\f\t\r\n", "\u2028", "\u2029", "\u0301", "\u2060"]
@@ -92,6 +92,21 @@ def make_cases(seed):
         elif kind == "computed-call":
             cases.append({"kind": kind, "name": rng.choice(NAMES),
                           "suffix": rng.choice(["!", "?", "...", "-"])})
+        elif kind == "builtin-call":
+            cases.append({"kind": kind, "value": rng.randint(-21, 21),
+                          "other": rng.randint(-21, 21),
+                          "divisor": rng.choice([-7, -3, -2, -1, 1, 2, 3, 7]),
+                          "float": rng.choice([-1.5, -0.0, 0.0, 1.25, 3.5]),
+                          "text": rng.choice(TEXTS),
+                          "lower": rng.choice(["alpha", "ßeta", "é"]),
+                          "upper": rng.choice(["ALPHA", "ẞETA", "É"]),
+                          "sequence": [rng.choice(TEXTS) for _ in range(rng.randint(0, 4))],
+                          "mapping": {key: rng.choice(NAMES)
+                                      for key in rng.sample(["a", "b", "c"],
+                                                            rng.randint(0, 3))},
+                          "testname": rng.choice(["odd", "even", "string", "madeup"]),
+                          "sort": rng.choice([True, False]),
+                          "ascii": rng.choice([True, False])})
         elif kind == "equality":
             scalar = lambda: rng.choice([False, True, 0, 1, 2, -1, 0.0, 1.0, 1.5])
             left = [scalar() for _ in range(rng.randint(0, 5))]
