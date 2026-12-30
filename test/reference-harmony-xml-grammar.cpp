@@ -101,7 +101,7 @@ static common_json random_composed_schema(std::mt19937 & rng, int shape) {
     using json = common_json;
     const json left = random_schema(rng, 1);
     const json right = random_schema(rng, 1);
-    switch (shape % 24) {
+    switch (shape % 32) {
         case 0: {
             json schema = json::object();
             schema["type"] = "array";
@@ -299,12 +299,70 @@ static common_json random_composed_schema(std::mt19937 & rng, int shape) {
             schema["anyOf"] = json::array({json{{"type", "string"}}, json{{"type", "null"}}});
             return schema;
         }
-        default: {
+        case 23: {
             json nested{{"type", "object"},
                         {"additionalProperties", json{{"type", "array"},
                                                    {"items", json{{"anyOf", json::array({left, right})}}}}}};
             return json{{"type", "object"}, {"properties", json{{"records", nested}}},
                         {"required", json::array({"records"})}};
+        }
+        case 24: {
+            json item_object{{"type", "object"},
+                             {"properties", json{{"value", json{{"allOf", json::array({left, right})}}}}},
+                             {"required", json::array({"value"})}};
+            json item_array{{"type", "array"}, {"items", left}, {"maxItems", 2}};
+            return json{{"type", "array"},
+                        {"items", json{{"oneOf", json::array({item_object, item_array})}}}};
+        }
+        case 25: {
+            json tuple{{"type", "array"},
+                       {"prefixItems", json::array({
+                           json{{"type", "object"}, {"properties", json{{"nested", json{
+                               {"type", "array"}, {"items", json{{"anyOf", json::array({left, right})}}}}}}}},
+                           json{{"const", "stop"}}})}};
+            return json{{"type", "object"}, {"properties", json{{"payload", tuple}}}};
+        }
+        case 26: {
+            json records{{"type", "array"},
+                         {"items", json{{"type", "object"},
+                                        {"properties", json{{"value", left}}},
+                                        {"required", json::array({"value"})}}}};
+            return json{{"type", "object"}, {"additionalProperties", records}};
+        }
+        case 27: {
+            json first{{"type", "array"}, {"items", left}};
+            json second{{"type", "array"}, {"items", right}};
+            return json{{"allOf", json::array({first, second})}};
+        }
+        case 28: {
+            json object_branch{{"type", "object"},
+                               {"properties", json{{"payload", json{{"type", "array"},
+                                   {"prefixItems", json::array({left, right})}}}}}};
+            json array_branch{{"type", "array"},
+                              {"items", json{{"type", "object"},
+                                             {"additionalProperties", right}}}};
+            return json{{"anyOf", json::array({object_branch, array_branch})}};
+        }
+        case 29: {
+            json child{{"type", json::array({"object", "array"})},
+                       {"properties", json{{"value", left}}},
+                       {"items", json{{"oneOf", json::array({left, right})}}}};
+            return json{{"type", "object"}, {"properties", json{{"payload", child}}}};
+        }
+        case 30: {
+            json nested{{"type", "array"},
+                        {"items", json{{"allOf", json::array({
+                            json{{"enum", json::array({"red", "blue"})}},
+                            json{{"type", "string"}, {"format", "uuid"}}})}}}};
+            return json{{"type", "array"}, {"items", nested}, {"minItems", 1}};
+        }
+        default: {
+            json property{{"type", "object"},
+                          {"properties", json{{"value", left}, {"value2", right}}},
+                          {"additionalProperties", json{{"type", "array"},
+                                                         {"items", json{{"anyOf", json::array({left, right})}}}}}};
+            return json{{"type", "object"}, {"properties", json{{"payload", property}}},
+                        {"required", json::array({"payload"})}};
         }
     }
 }
@@ -2044,8 +2102,8 @@ int main() {
                   << hex_text(schema.dump()) << '\t'
                   << hex_text(selected.empty() ? "-" : selected) << '\n';
     }
-    for (int shape = 16; shape < 24; ++shape) {
-        const uint32_t seed = fuzz_seeds[shape - 16];
+    for (int shape = 16; shape < 32; ++shape) {
+        const uint32_t seed = fuzz_seeds[(shape - 16) % fuzz_seeds.size()];
         std::mt19937 rng(seed ^ 0x85ebca6bU);
         const json schema = random_composed_schema(rng, shape);
         const std::string name = "harmony-xml-parameter-value-random";
