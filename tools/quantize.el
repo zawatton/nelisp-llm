@@ -4569,7 +4569,8 @@ directory with :resolved-types attached."
          (context (nl-llm-quantize--gguf-mix-context
                    directory options imatrix-weights))
          (tensor-list nil) (resolved nil) (replacements nil))
-    (unless (and (stringp (plist-get directory :path)) (stringp output)
+    (unless (and (stringp (plist-get directory :path))
+                 (or (stringp output) (plist-get options :dry-run))
                  (listp options) (or (null overrides) (listp overrides)))
       (error "Invalid GGUF quantization arguments"))
     (setq resolved-options (plist-put resolved-options :ftype
@@ -4676,8 +4677,21 @@ directory with :resolved-types attached."
                      imatrix-info imatrix-path imatrix-weights)
                     (list (cons "general.file_type"
                                 (list :type 4 :value (plist-get ftype-info :id))))))
-           (result (nl-llm-quantize-write-gguf
-                    directory output (nreverse replacements) metadata-overrides)))
+           (replacements (nreverse replacements))
+           (result
+            (if (plist-get options :dry-run)
+                (list :path output :dry-run t
+                      :payload-bytes
+                      (cl-loop for tensor in (plist-get directory :tensors)
+                               for replacement = (assoc (plist-get tensor :name)
+                                                        replacements)
+                               sum (if replacement
+                                       (length (plist-get (cdr replacement) :bytes))
+                                     (plist-get tensor :byte-size)))
+                      :replacements replacements
+                      :metadata-overrides metadata-overrides)
+              (nl-llm-quantize-write-gguf
+               directory output replacements metadata-overrides))))
       (plist-put result :resolved-types resolved))))
 
 (defun nl-llm-quantize-gguf-file
@@ -4691,7 +4705,8 @@ plan and feed its named choices to the GGUF converter. OPTIONS may contain
 :layer-map for inverse imatrix remapping. Return the output directory with
 :resolved-types and, when planned here, :target-plan attached. This is the
 top-level Lisp GGUF quantization entry point; it does not spawn a process."
-  (unless (and (or (stringp input) (listp input)) (stringp output)
+  (unless (and (or (stringp input) (listp input))
+               (or (stringp output) (plist-get options :dry-run))
                (listp options))
     (error "Invalid GGUF quantization request"))
   (let* ((directory (if (stringp input)
@@ -4868,7 +4883,8 @@ process."
              (output nil) (ftype nil) (threads nil))
         (if direct-ftype
             (let* ((chosen direct-ftype)
-                   (dir (file-name-directory input))
+                   (separator (string-match "[/\\\\][^/\\\\]*\\'" input))
+                   (dir (and separator (substring input 0 (1+ separator))))
                    (keep (plist-get options :keep-split)))
               (setq ftype chosen
                     output (concat (or dir "") "ggml-model-"
@@ -4891,7 +4907,9 @@ process."
           (let* ((thread-text (car rest))
                  (prefix (if (string-match "^[ \t\n\r]*[+-]?[0-9]+" thread-text)
                              (match-string 0 thread-text) "")))
-            (unless (string= prefix "") (setq threads (string-to-number prefix)))))
+            (when (string= prefix "")
+              (error "Invalid nthread %S" thread-text))
+            (setq threads (string-to-number prefix))))
         (list :input input :output output :ftype ftype
               :options (append options
                                (when included (list :included-weights (nreverse included)))
@@ -4925,17 +4943,13 @@ it does not reproduce the executable's model-load report or checkpoint file."
                                      ('int 11) ('float 12) ('bool 7) ('str 8))
                              :value (plist-get entry :value))))
                kv)))))
-    (if (plist-get options :dry-run)
-        (list :dry-run t :input (plist-get request :input)
-              :output (plist-get request :output) :ftype ftype
-              :options options :overrides (plist-get request :overrides)
-              :imatrix (plist-get request :imatrix))
-      (let ((result
-             (nl-llm-quantize-gguf-file
-              (plist-get request :input) (plist-get request :output)
-              (plist-get ftype :name) (plist-get request :overrides) options
-              (plist-get request :imatrix))))
-        (plist-put result :command-request request)))))
+    (let ((result
+           (nl-llm-quantize-gguf-file
+            (plist-get request :input)
+            (unless (plist-get options :dry-run) (plist-get request :output))
+            (plist-get ftype :name) (plist-get request :overrides) options
+            (plist-get request :imatrix))))
+      (plist-put result :command-request request))))
 
 (provide 'nl-llm-quantize-options)
 

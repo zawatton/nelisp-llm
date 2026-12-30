@@ -783,9 +783,10 @@ conversion. GGUF metadata and payload I/O, per-row conversion, tensor-list
 resolution, and imatrix file loading are implemented. The b13726 argument
 parser is ported as a pure-Lisp request adapter, including ftype/output
 resolution, all 20 options, KV overrides, repeated side-data flags, and target
-interactions. It does not launch a process or claim to reproduce the complete
-CLI reporting/state-checkpoint workflow; those remaining command behaviors
-are listed under Hooks wanted.
+interactions. Its dispatcher runs GGUF conversion in-process. `--dry-run`
+resolves tensor choices and reports aggregate tensor payload bytes without
+writing a file; it does not reproduce the executable's timing/build report or
+checkpoint workflow, which remain under Hooks wanted.
 
 | Check | Result |
 | --- | --- |
@@ -828,7 +829,7 @@ are listed under Hooks wanted.
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
-| Full quantize CLI planning and probe-metadata updates | model-level planner and file converter are connected; CLI argument parsing is implemented. Process launch, full dry-run/report behavior, checkpoint state, and `--allow-requantize` workflow remain open. |
+| Full quantize CLI planning and probe-metadata updates | model-level planner and file converter are connected; the in-process dispatcher covers normal GGUF conversion and dry-run payload planning. Timing/build report parity, checkpoint state, `--allow-requantize` behavior, and target probe metadata updates remain open. |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -880,14 +881,14 @@ are listed under Hooks wanted.
   optional imatrix weights. Target scoring now has a GGUF tensor entry point
   that samples rows, applies compatibility and IQ gating, and scores the
   candidates with per-slice values and activation side data. Wiring this API
-  into the CLI remains open. A pure-Lisp CLI argument adapter now resolves
-  options and positional output/ftype arguments, but it does not spawn or
-  replace the complete `llama-quantize` executable.
+  into the pure-Lisp dispatcher is implemented. It invokes the GGUF converter
+  in-process and supports dry-run payload planning; it does not spawn or
+  replace the executable.
 - DKL probe rows now have a pure-Lisp filter and target-scoring preparation
   helper. The model-level planner applies usable probe scales to sampled
-  candidate scores before budget planning. Full CLI side-data wiring and
-  process dispatch, dry-run/report handling, checkpoint state, and target
-  probe metadata updates remain open. Target error scoring has reference-tested
+  candidate scores before budget planning. CLI file and side-data dispatch is
+  implemented; timing/build report parity, checkpoint state, `--allow-requantize`,
+  and target probe metadata updates remain open. Target error scoring has reference-tested
   unweighted, values-only, and activation-aware normalized MSE, plus weighted
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
   200 rows. Sampled rows can now be quantized, dequantized, and scored for each

@@ -30,6 +30,7 @@ def check(args, predicate, label, expects_error=False):
 
 check(["model.gguf", "Q4_0"], '(equal (plist-get r :output) "ggml-model-Q4_0.gguf")', "direct ftype auto output")
 check(["dir/model.gguf", "q4_k_m"], '(equal (plist-get r :output) "dir/ggml-model-Q4_K_M.gguf")', "direct ftype with directory")
+check([r"C:\models\m.gguf", "Q4_0"], r'(equal (plist-get r :output) "C:\\models\\ggml-model-Q4_0.gguf")', "backslash path output")
 check(["--keep-split", "dir/model.gguf", "Q4_0"], '(equal (plist-get r :output) "dir/ggml-model-Q4_0")', "direct ftype keep split")
 check(["model.gguf", "out.gguf", "Q5_K_M"], '(equal (plist-get (plist-get r :ftype) :name) "Q5_K_M")', "explicit output and mix")
 check(["--target-bpw", "4.2", "model.gguf", "out.gguf"], '(equal (plist-get (plist-get r :ftype) :name) "IQ4_XS")', "target bpw default type")
@@ -54,6 +55,7 @@ check(["--max-buffer-size", "0", "model.gguf", "out.gguf", "Q4_K_M"], "nil", "ze
 check(["--not-a-quantize-option", "model.gguf", "out.gguf", "Q4_K_M"], "nil", "unknown option", True)
 check(["--imatrix", "model.gguf"], "nil", "missing output positional", True)
 check(["model.gguf", "out.gguf"], "nil", "missing ftype", True)
+check(["model.gguf", "out.gguf", "Q4_K_M", "oops"], "nil", "invalid thread count", True)
 check(["--output-tensor-type", "bad", "model.gguf", "out.gguf", "Q4_K_M"], "nil", "invalid output tensor type", True)
 check(["--target-bpw", "nan", "model.gguf", "out.gguf"], "nil", "invalid target bpw", True)
 check(["--target-size", "1PB", "model.gguf", "out.gguf"], "nil", "invalid target size unit", True)
@@ -78,16 +80,6 @@ for index, (args, predicate, label, expects_error) in enumerate(cases):
         form = f'(let ((r {call})) (unless {predicate} (error "CLI case {index} failed: {label}: %S" r)))'
     forms.append(form)
 forms.append(f'(princ "quantize CLI argv PASS hand-cases={len(cases)} source-options={len(reference_options)}\\n")')
-forms.extend([
-    '(let ((r (nl-llm-quantize-dispatch-command \'("--dry-run" "--override-kv" "general.test=int:12" "input.gguf" "out.gguf" "Q4_0"))))',
-    '  (unless (and (plist-get r :dry-run) (equal (plist-get r :output) "out.gguf")',
-    '               (equal (car (plist-get (plist-get r :options) :metadata-overrides))',
-    '                      (cons "general.test" (list :type 11 :value 12))))',
-    '    (error "CLI dry-run dispatch did not resolve KV metadata")))',
-    '(let ((r (nl-llm-quantize-dispatch-command \'("--dry-run" "input.gguf" "Q4_K_M"))))',
-    '  (unless (and (plist-get r :dry-run) (equal (plist-get r :output) "ggml-model-Q4_K_M.gguf"))',
-    '    (error "CLI direct ftype dry-run dispatch mismatch")))',
-])
 with tempfile.TemporaryDirectory(prefix="nl-quant-cli-") as directory:
     script = Path(directory) / "cli.el"
     script.write_text("\n".join(forms) + "\n")

@@ -470,6 +470,9 @@ int main() {
             (nl-llm-quantize-dispatch-command
              (list "--override-kv" "quant.test.cli=int:42"
                    architecture-input {json.dumps(str(cli_output))} "Q4_0")))
+           (cli-dry
+            (nl-llm-quantize-dispatch-command
+             (list "--dry-run" architecture-input "Q4_0")))
            (resolved (plist-get quantized :resolved-types)))
       (unless (and (eq (plist-get (car resolved) :type) 'q4_0)
                    (eq (plist-get (nth 1 resolved) :type) 'q4_0)
@@ -480,8 +483,15 @@ int main() {
       (unless (eq (plist-get (car (plist-get planned :resolved-types)) :type) 'q4_0)
         (error "Target plan GGUF selected type mismatch"))
       (unless (and (equal (plist-get cli :path) {json.dumps(str(cli_output))})
-                   (eq (plist-get (car (plist-get cli :resolved-types)) :type) 'q4_0))
-        (error "CLI GGUF dispatch conversion mismatch")))))
+                   (eq (plist-get (car (plist-get cli :resolved-types)) :type) 'q4_0)
+                   (= (nl-llm-quantize--gguf-get
+                       (plist-get cli :metadata) "quant.test.cli") 42))
+        (error "CLI GGUF dispatch conversion mismatch"))
+      (unless (and (plist-get cli-dry :dry-run)
+                   (null (plist-get cli-dry :path))
+                   (> (plist-get cli-dry :payload-bytes) 0)
+                   (plist-get cli-dry :resolved-types))
+        (error "CLI dry-run did not calculate a payload plan")))))
 ''')
           subprocess.run(replacement_runtime + ["-L", str(ROOT / "lisp"), "-L",
                                                 str(ROOT / "tools"), "-l",
