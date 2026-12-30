@@ -1468,6 +1468,12 @@ Signal the source's unprocessed expert error when EXPERT-NAMES is nonempty."
                     (t (concat parent "/")))
               "mtp-" stem ".gguf"))))
 
+(defun nl-llm-convert-bailingmoe3-index-tensors (hparams parent-result)
+  "Return b13726 BailingMoeV3 index state and delegated parent result.
+The first element is the class's `_main_layers' value; the second is the
+result returned by the parent index operation for REMOTE-HF-MODEL-ID."
+  (list (gethash "num_hidden_layers" hparams) parent-result))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

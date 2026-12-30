@@ -391,3 +391,7 @@ Emacs and NeLisp.
 BailingMoeV3's MTP-only metadata filename rule and the underlying GGUF naming
 convention now match 100 b13726 cases across directory/file outputs, model and
 base names, finetune/version fields, and file types on both runtimes.
+BailingMoeV3's `index_tensors` override records `num_hidden_layers` as the
+main-layer boundary before returning the delegated parent index result. This
+ordering and result match 80 source-executed cases with varied layer counts and
+optional remote model IDs in both runtimes.
