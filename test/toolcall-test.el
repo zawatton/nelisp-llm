@@ -2687,7 +2687,8 @@
     (let ((harmony-xml
            (nl-llm-toolcall-parser
             "<|constrain|>xml <rfl:parameter name=\"arg1\">"
-            '(:tools ((:name "special_function") (:name "lookup")))))
+            '(:tools ((:name "special_function") (:name "lookup")
+                     (:name "odd name") (:name "東京")))))
           (count 0) (mismatches 0))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-harmony-xml.tsv")
@@ -2721,7 +2722,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Harmony XML b13726 PEG fixture (%d cases)" count)
-       (and (= count 271) (= mismatches 0)))
+       (and (= count 274) (= mismatches 0)))
       (let ((nonparallel
              (nl-llm-toolcall-parser
               "<|constrain|>xml <rfl:parameter name=\"arg1\">"

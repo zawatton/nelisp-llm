@@ -1281,14 +1281,26 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
           (setq incomplete t))))
     incomplete))
 
-(defun nl-llm-toolcall--scan-harmony-xml (text partial)
-  "Scan Harmony XML assistant tool messages in TEXT."
+(defun nl-llm-toolcall--scan-harmony-xml (parser text partial)
+  "Scan Harmony XML assistant tool messages in TEXT using PARSER's tools."
   (let ((cursor 0) calls spans)
-    (while (string-match
-            "\\(?:<|start|>assistant\\)?[ \t]*to=\\([[:alnum:]_.-]+\\)<|channel|>analysis[ \t]+<|constrain|>xml<|message|>"
-            text cursor)
-      (let* ((start (match-beginning 0)) (body (match-end 0))
-             (name (match-string 1 text))
+    (while (< cursor (length text))
+      (let ((header-start nil) header-end header-name)
+        (dolist (candidate (nl-llm-toolcall-parser-tool-names parser))
+          (let ((position
+                 (string-match
+                  (concat "\\(?:<|start|>assistant\\)?[ \t]*to="
+                          (regexp-quote candidate)
+                          "<|channel|>analysis[ \t]+<|constrain|>xml<|message|>")
+                  text cursor)))
+            (when (and position (or (null header-start) (< position header-start)))
+              (setq header-start position
+                    header-end (match-end 0)
+                    header-name candidate))))
+        (if (null header-start)
+            (setq cursor (length text))
+          (let* ((start header-start) (body header-end)
+             (name header-name)
              (eog (string-match
                    "<|\\(?:end\\|call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
                    text body))
@@ -1325,7 +1337,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                    (or calls-args (not partial)))
           (push (nl-llm-toolcall--call "" name calls-args) calls)
           (push (cons start (or eog-end bound)) spans))
-        (setq cursor (max body (or next eog bound)))))
+            (setq cursor (max body (or next eog bound)))))))
     (list (nreverse calls) (nreverse spans))))
 
 (defun nl-llm-toolcall--harmony-xml-filter-arguments (parser call)
@@ -2031,7 +2043,7 @@ markers remain in content until their call can be parsed."
                         ((and (eq format 'harmony-xml)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
-                         (nl-llm-toolcall--scan-harmony-xml text stream-partial))
+                         (nl-llm-toolcall--scan-harmony-xml parser text stream-partial))
                         ((and (eq format 'gemma4)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))

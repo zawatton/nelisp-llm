@@ -36,7 +36,7 @@ static common_json random_value(std::mt19937 & rng, int depth) {
 
 int main(int argc, char ** argv) {
     const bool nonparallel = argc > 1;
-    const std::vector<std::string> names = {"special_function", "lookup"};
+    const std::vector<std::string> names = {"special_function", "lookup", "odd name", "東京"};
     const std::vector<std::string> eog = {
         "<|call|>", "<|return|>", "<|endoftext|>", "<|im_end|>", "<|fim_pad|>",
         "<|repo_name|>", "<|file_sep|>",
@@ -95,6 +95,12 @@ int main(int argc, char ** argv) {
         "<rfl:parameter name=\"arg1\">\n1\n</rfl:parameter><|call|>"
         "<|start|>assistant to=lookup<|channel|>analysis <|constrain|>xml<|message|>"
         "<rfl:parameter name=\"q\">\n\"cats\"\n</rfl:parameter><|return|>",
+        "<|start|>assistant to=odd name<|channel|>analysis <|constrain|>xml<|message|>"
+        "<rfl:parameter name=\"q\">\n\"odd\"\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=東京<|channel|>analysis <|constrain|>xml<|message|>"
+        "<rfl:parameter name=\"q\">\n\"東京\"\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=lookup <|channel|>analysis <|constrain|>xml<|message|>"
+        "<rfl:parameter name=\"q\">\n\"bad spacing\"\n</rfl:parameter><|call|>",
         "<|start|>assistant<|channel|>final<|message|>done<|end|>",
         "<|start|>assistantplain text",
         "<|start|>assistant to=missing<|channel|>analysis <|constrain|>xml<|message|>"
