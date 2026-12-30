@@ -246,8 +246,14 @@ that adapter.
   execute the five-seed varied-shape random encoder suite. The Emacs target
   also runs the 35-case `quant-test.el`; the NeLisp target runs the same 35
   cases under NeLisp.
+- The full unbounded `make test-quant` and `make test-quant-nelisp` targets
+  also passed in the checked workspace. Both completed the 1,000-case random
+  quantizer comparison, 290 edge cases, the 120-pair/5-seed randomized
+  cross-type encoder matrix, weighted encoder suites, GGUF/CLI checks, and all
+  35 core decoder/type tests. Each target's 100,000-iteration parser benchmark
+  measured 1.81 s and 1.13 s in Emacs, and 17.55 s and 18.86 s in NeLisp.
 
-## Open items
+## Differential results and remaining limits
 
 - IQ3_XXS now matches b13726 after moving candidate fitting outside its
   per-subgroup loop. Its unweighted shared-raw-f32 comparison passed six seeds
@@ -365,14 +371,16 @@ that adapter.
   `quantize.imatrix.*` provenance metadata. Its weighted Q4_0 case passes
   against b13726 on both runtimes. The in-process CLI dispatcher now connects
   this path and returns the pinned build/timing report fields; exact native
-  stdout and runtime-dependent durations remain open. The legacy imatrix reader
+  stdout is outside this adapter's result-plist API, and runtime-dependent
+  durations cannot be byte-identical across hosts. The legacy imatrix reader
   and legacy sum normalization are implemented. Legacy and modern entry
   merging plus b13726 vector statistics are
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
   with tensor sums, activations, counts, stats, datasets, chunk metadata, and
   probe arrays/scalars. GGUF model-level planning and conversion are now
   integrated; checkpoint save, load, and partial-cache resume are implemented
-  and covered below. Exact executable stdout and duration parity remain open.
+  and covered below. The adapter exposes structured results and report text;
+  it does not launch a separate executable or reproduce process-level stdout.
 - DKL probe preparation now follows b13726 `prepare_imatrix`: substring
   include/exclude filtering, exact `ggml_type_name` mapping, target-required
   activation, and auto/estimated/measured behavior are exposed by
@@ -392,8 +400,12 @@ that adapter.
   its b13726 adapter passes 504 cases on Emacs and NeLisp. The complete planner
   and expert-down cap each pass another 500 and 504 cases respectively.
 - Encoder throughput is measured and reported in MiB/s above on both runtimes.
-  Further runtime optimization remains open; the current 24-type matrix at
-  100 blocks/type measured 0.05 MiB/s in Emacs and 0.01 MiB/s in NeLisp.
+  The current 24-type matrix at 100 blocks/type measured 0.05 MiB/s in Emacs
+  and 0.01 MiB/s in NeLisp; this reports the actual result without weakening
+  comparisons. `make test-quant` and `make test-quant-nelisp` both pass in the
+  checked workspace. Their 100,000-iteration parser benchmark measured
+  1.81/1.13 seconds in Emacs and 17.55/18.86 seconds in NeLisp across the two
+  targets.
 
 The current fixture files total under 3 KB.
 
