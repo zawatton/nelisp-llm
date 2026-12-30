@@ -1,0 +1,5 @@
+harmony-xml-parameter-value-68 ::= "{" space harmony-xml-parameter-value-68-choice-kv space "}"
+harmony-xml-parameter-value-68-choice ::= harmony-xml-parameter-value-68-choice-0 | integer
+harmony-xml-parameter-value-68-choice-0 ::= "{" space harmony-xml-parameter-value-68-choice-0-x-kv space "}"
+harmony-xml-parameter-value-68-choice-0-x-kv ::= "\"x\"" space ":" space integer
+harmony-xml-parameter-value-68-choice-kv ::= "\"choice\"" space ":" space harmony-xml-parameter-value-68-choice

@@ -2941,6 +2941,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
     (cl-loop for (key child) on properties by #'cddr do
              (let* ((key-name (substring (symbol-name key) 1))
                     (child-type (plist-get child :type))
+                    (child-union (nl-llm-toolcall--harmony-xml-schema-union child))
                     (child-properties (plist-get child :properties))
                     (child-items (plist-get child :items))
                     (child-pattern (plist-get child :pattern))
@@ -2969,7 +2970,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                      (nl-llm-toolcall--harmony-xml-schema-union
                                       child-items)))
                     (child-value
-                     (cond ((and (equal child-type "object") child-properties)
+                     (cond (child-union (format "%s-%s" name key-name))
+                           ((and (equal child-type "object") child-properties)
                             (format "%s-%s" name key-name))
                            ((and (equal child-type "array") child-items)
                             (format "%s-%s" name key-name))
@@ -2990,6 +2992,44 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                            ((equal child-type "array") "json-value")
                            (t "json-value"))))
                (when child-type (push child-type types))
+               (when child-union
+                 (let ((alternatives nil) (branch-rules nil))
+                   (cl-loop for branch in child-union for branch-index from 0 do
+                            (let* ((branch-type (plist-get branch :type))
+                                   (branch-name (format "%s-%d" child-value branch-index))
+                                   (branch-properties (plist-get branch :properties))
+                                   (branch-items (plist-get branch :items))
+                                   (branch-value
+                                    (cond ((equal branch-type "integer") "integer")
+                                          ((equal branch-type "number") "number")
+                                          ((equal branch-type "boolean") "boolean")
+                                          ((equal branch-type "null") "null")
+                                          ((equal branch-type "string") "string")
+                                          ((and (equal branch-type "object") branch-properties)
+                                           (let ((nested
+                                                  (nl-llm-toolcall--harmony-xml-object-schema-rules
+                                                   branch branch-name quote)))
+                                             (setq branch-rules
+                                                   (append branch-rules (car nested))
+                                                   types (append (cdr nested) types))
+                                             branch-name))
+                                          ((and (equal branch-type "array") branch-items)
+                                           (let ((nested
+                                                  (nl-llm-toolcall--harmony-xml-nested-array-rules
+                                                   branch branch-name quote)))
+                                             (setq branch-rules
+                                                   (append branch-rules (car nested))
+                                                   types (append (cdr nested) types))
+                                             branch-name))
+                                          ((equal branch-type "object") "object")
+                                          ((equal branch-type "array") "array")
+                                          (t "json-value"))))
+                              (push branch-value alternatives)
+                              (when branch-type (push branch-type types))))
+                   (push (format "%s ::= %s\n" child-value
+                                 (mapconcat #'identity (nreverse alternatives) " | "))
+                         rules)
+                   (dolist (line branch-rules) (push line rules))))
                (when (and (equal child-type "object") child-properties)
                  (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
                                 child child-value quote)))
@@ -3448,20 +3488,22 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (let ((alternatives
              (cl-loop for tail on optional-keys
                       collect (optional-reference tail nil))))
-        (push (if open-empty
-                  (format "%s ::= object\n" name)
-                (concat name " ::= " (funcall quote "{") " space "
-                        (mapconcat #'kv-name required-keys
-                                   (concat " " (funcall quote ",") " space "))
-                        (if optional-keys
-                            (concat " ("
-                                    (if required-keys
-                                        (concat " " (funcall quote ",") " space ( ") "")
-                                    (mapconcat #'identity alternatives " | ")
-                                    (if required-keys " )" "") " )?")
-                          "")
-                        " space " (funcall quote "}") "\n"))
-              rules))
+        (setq rules
+              (append rules
+                      (list (if open-empty
+                                (format "%s ::= object\n" name)
+                              (concat name " ::= " (funcall quote "{") " space "
+                                      (mapconcat #'kv-name required-keys
+                                                 (concat " " (funcall quote ",") " space "))
+                                      (if optional-keys
+                                          (concat " ("
+                                                  (if required-keys
+                                                      (concat " " (funcall quote ",")
+                                                              " space ( ") "")
+                                                  (mapconcat #'identity alternatives " | ")
+                                                  (if required-keys " )" "") " )?")
+                                        "")
+                                      " space " (funcall quote "}") "\n"))))))
       (dolist (entry kv-rules)
         (push (if (equal (car entry) "*")
                   (format "%s ::= %s %s space %s\n"

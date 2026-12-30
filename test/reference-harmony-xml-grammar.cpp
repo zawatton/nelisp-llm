@@ -776,6 +776,26 @@ int main() {
             line.rfind("integer ::= ", 0) == 0 || line.rfind("space ::= ", 0) == 0)
             if (emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto object_property_union_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-68",
+                        json{{"type", "object"},
+                             {"properties", json{{"choice", json{
+                                 {"anyOf", json::array({
+                                     json{{"type", "object"},
+                                          {"properties", json{{"x", json{{"type", "integer"}}}}},
+                                          {"required", json::array({"x"})}},
+                                     json{{"type", "integer"}}})}}}}},
+                             {"required", json::array({"choice"})}});
+    });
+    const auto object_property_union_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        object_property_union_parser.build_grammar(builder);
+    });
+    std::istringstream object_property_union_lines(object_property_union_grammar);
+    for (std::string line; std::getline(object_property_union_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-68", 0) == 0 ||
+            line.rfind("integer ::= ", 0) == 0 || line.rfind("space ::= ", 0) == 0)
+            if (emitted.insert(line).second) std::cout << line << '\n';
+    }
     auto const_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-33",
                         json{{"type", "array"}, {"items", json{{"const", "ready"}}}});

@@ -218,6 +218,7 @@ than writing expected output by hand.
 | 158 | Harmony XML array-item union containing an object (`common/json-schema-to-grammar.cpp`) | Pass | An object branch in `anyOf` emits the indexed object and property rules from the b13726 grammar builder; the sibling integer branch retains the primitive rule |
 | 159 | Harmony XML parameter array-item union containing an object (`common/json-schema-to-grammar.cpp`) | Pass | The public parameter grammar matches the reference array, indexed object, required field, and primitive alternative rule sequence exactly |
 | 160 | Harmony XML root parameter union containing an object (`common/json-schema-to-grammar.cpp`) | Pass | A root `anyOf` object branch is emitted under its indexed rule name with the required property production and primitive sibling |
+| 161 | Harmony XML object property union containing an object (`common/json-schema-to-grammar.cpp`) | Pass | The property's `anyOf` branch gets indexed object and required-field productions, and the parent object points to the union rule |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
