@@ -647,3 +647,9 @@ integer values, Unicode digits, booleans, empty and populated containers, and
 The standalone StarCoder GGUF writer sequence is now ported with its fixed
 single KV head count. Its source-AST oracle checks every required-key failure
 and 1,280 seeded hparam sets; all 1,287 cases pass on both runtimes.
+
+The Orion writer override now follows the three context-length keys in source
+priority order, defaults KV heads to attention heads only when the key is
+absent, and emits the original-PTH layout metadata. Its source-AST oracle
+checks fallback, priority, missing-key, and optional-KV cases plus 1,280
+seeded hparam maps; all 1,290 cases pass on Emacs and NeLisp.
