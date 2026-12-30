@@ -451,6 +451,9 @@ named cases plus 1,024 seeded set, name, rank, and architecture shapes; all
 `ModelBase.format_tensor_name` and `match_model_tensor_name` now format and
 match supported architecture tensor templates with block IDs and suffixes.
 1,024 reference-generated architecture/type/suffix cases pass on both runtimes.
+`ModelBase.map_tensor_name` now applies the default `.weight` and `.bias`
+suffixes and reports the b13726 unmappable-name error. All 1,536 source cases
+across model architectures and varied source names pass on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.

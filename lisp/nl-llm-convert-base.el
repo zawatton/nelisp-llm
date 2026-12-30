@@ -2999,6 +2999,14 @@ b13726 `TensorNameMap.get_type_and_name'."
   "Return mapped GGUF tensor name for KEY, or nil."
   (cdr (nl-llm-convert-tensor-type-and-name tensor-map key try-suffixes)))
 
+(defun nl-llm-convert-map-tensor-name (tensor-map name &optional try-suffixes)
+  "Apply b13726 `ModelBase.map_tensor_name' to NAME and TENSOR-MAP."
+  (let ((mapped (nl-llm-convert-tensor-name
+                 tensor-map name (or try-suffixes '(".weight" ".bias")))))
+    (or mapped
+        (error "ValueError: Can not map tensor %s"
+               (nl-llm-convert--python-repr name)))))
+
 (defun nl-llm-convert-tensor-type (tensor-map key &optional try-suffixes)
   "Return mapped GGUF tensor type name for KEY, or nil."
   (car (nl-llm-convert-tensor-type-and-name tensor-map key try-suffixes)))
