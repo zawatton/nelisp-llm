@@ -527,3 +527,10 @@ b13726 error text. Ten named and 512 seeded cases pass on both runtimes.
 The FP8 preservation filter now drops norm tensors and mapped tensors whose
 forced quantization is not `F8_E4M3`. Its direct source-expression oracle checks
 7 named cases and 512 seeded name/type combinations on both runtimes.
+
+The Afmoe tensor-filter chain now follows `AfmoeModel`, `LlamaModel`, and
+`ModelBase`, including expert bias rewriting and the inherited prefix and score
+correction rewrites. Its source-executed MRO oracle checks 10 named cases and
+512 seeded names on both runtimes. The Afmoe class remains open in the model
+coverage table until its expert tensor merge and inherited parameter mapping
+are ported and proved.

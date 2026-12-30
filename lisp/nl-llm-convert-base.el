@@ -2665,6 +2665,23 @@ values follow Python key ordering, including mixed int/str comparison errors."
               (append operations (list (list 'add_classifier_output_labels values))))))
     operations))
 
+(defun nl-llm-convert-afmoe-filter-tensor-name (name)
+  "Apply the b13726 AfmoeModel, LlamaModel, and ModelBase filter chain to NAME."
+  (let ((case-fold-search nil) (result name))
+    (when (string-suffix-p ".expert_bias" result)
+      (setq result (replace-regexp-in-string
+                    (regexp-quote ".expert_bias") ".expert_bias.bias"
+                    result t t)))
+    (when (string-match-p "text_model\\." result)
+      (setq result (replace-regexp-in-string "text_model\\." "" result t)))
+    (when (string-suffix-p "e_score_correction_bias" result)
+      (setq result (replace-regexp-in-string
+                    "e_score_correction_bias" "e_score_correction.bias"
+                    result t t)))
+    (when (string-match-p "language_model\\." result)
+      (setq result (replace-regexp-in-string "language_model\\." "" result t)))
+    result))
+
 (cl-defun nl-llm-convert-bert-vocab-operations
     (tokens token-types pre-tokenizer
             &optional (type-vocab-size nil type-vocab-size-p))
