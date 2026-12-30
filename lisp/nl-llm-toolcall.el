@@ -2828,6 +2828,15 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (value-items (and (listp additional) (plist-get additional :items)))
              (value-item-type (and (listp value-items)
                                    (plist-get value-items :type)))
+             (value-item-const-p (and (listp value-items)
+                                      (plist-member value-items :const)))
+             (value-item-const (and (listp value-items)
+                                    (plist-get value-items :const)))
+             (value-item-enum (and (listp value-items)
+                                   (plist-get value-items :enum)))
+             (value-item-union (and (listp value-items)
+                                    (or (plist-get value-items :anyOf)
+                                        (plist-get value-items :oneOf))))
              (value-pattern (and (listp additional) (plist-get additional :pattern)))
              (value-format (and (listp additional) (plist-get additional :format)))
              (value-min-length (or (and (listp additional)
@@ -2926,12 +2935,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
             (setq types (append (cdr nested) types))))
         (when (and (equal value-schema "array") value-items)
           (let* ((item-value
-                  (cond ((equal value-item-type "integer") "integer")
-                        ((equal value-item-type "number") "number")
-                        ((equal value-item-type "boolean") "boolean")
-                        ((equal value-item-type "null") "null")
-                        ((equal value-item-type "string") "string")
-                        (t "json-value")))
+                  (if (or value-item-const-p value-item-enum value-item-union)
+                      (concat value-name "-item")
+                    (cond ((equal value-item-type "integer") "integer")
+                          ((equal value-item-type "number") "number")
+                          ((equal value-item-type "boolean") "boolean")
+                          ((equal value-item-type "null") "null")
+                          ((equal value-item-type "string") "string")
+                          (t "json-value"))))
                  (min-items (or (plist-get additional :minItems) 0))
                  (max-items (max min-items
                                  (or (plist-get additional :maxItems) 2147483647)))
@@ -2955,6 +2966,34 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                  (concat " " repeat)))))
                              (if (= min-items 0) (concat "(" body ")?") body))))))
             (when value-item-type (push value-item-type types))
+            (when value-item-const-p
+              (push (format "%s ::= %s\n" item-value
+                            (funcall quote
+                                     (nl-llm-toolcall--json-serialize-value value-item-const)))
+                    rules))
+            (when value-item-enum
+              (push (format "%s ::= (%s)\n" item-value
+                            (mapconcat (lambda (item)
+                                         (funcall quote
+                                                  (nl-llm-toolcall--json-serialize-value item)))
+                                       value-item-enum " | "))
+                    rules))
+            (when value-item-union
+              (push (format "%s ::= %s\n" item-value
+                            (mapconcat
+                             (lambda (branch)
+                               (let ((branch-type (plist-get branch :type)))
+                                 (cond ((equal branch-type "integer") "integer")
+                                       ((equal branch-type "number") "number")
+                                       ((equal branch-type "boolean") "boolean")
+                                       ((equal branch-type "null") "null")
+                                       ((equal branch-type "string") "string")
+                                       (t "json-value"))))
+                             value-item-union " | "))
+                    rules)
+              (dolist (branch value-item-union)
+                (when (plist-get branch :type)
+                  (push (plist-get branch :type) types))))
             (push (format "%s ::= %s space %s space %s\n"
                           value-name (funcall quote "[") items-rule (funcall quote "]"))
                   rules)))

@@ -2794,7 +2794,12 @@
                                                      :properties (:name (:type "string"))
                                                      :additionalProperties
                                                      (:type "array" :minItems 1 :maxItems 2
-                                                      :items (:type "integer"))))))
+                                                      :items (:type "integer")))
+                                :enum-array-additional (:type "object"
+                                                           :properties (:name (:type "string"))
+                                                           :additionalProperties
+                                                           (:type "array"
+                                                            :items (:enum ("red" "blue")))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
