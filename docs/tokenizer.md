@@ -303,7 +303,11 @@ Nomic 120-case subset is exact on Emacs and NeLisp.
 
 Fresh broad seed 87335 (57 loadable vocabularies, 120 inputs each) reports
 6,840 cases after the surrogate cursor correction: 179 ID differences per
-runtime and zero detokenization differences. Seven previously identified
+runtime and zero detokenization differences.
+Fresh seed 87336 then covered 59 loadable vocabularies and 7,080 cases. It
+reported 73 ID differences per runtime and zero differences in either
+detokenization mode. Further independent seeds remain in progress; these
+results do not establish parity. Seven previously identified
 malformed-UTF-8 models (Aquila, command-r, DeepSeek Coder, DeepSeek LLM,
 Falcon, Gemma-4, and Nomic BERT-MoE) now pass their focused 120-case reruns on
 both runtimes. Remaining ID mismatches include AFMOE,
