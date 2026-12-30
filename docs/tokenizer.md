@@ -184,6 +184,17 @@ generator adds CRLF-plus-three-space Cohere2MoE and contraction-plus-two-space
 Flint inputs and obtains their expected IDs from b13726 `llama-tokenize`. With
 those cases, `make test-tokenizer` and `make test-tokenizer-nelisp` both pass
 1,580 model cases and four line-ending cases with zero differences.
+
+The DeepSeek3 callback now keeps non-ASCII whitespace runs together while
+preserving the ASCII optional-prefix boundary. Reference-generated JoyAI and
+Hunyuan-Dense inputs from the coordinator's list match on Emacs and NeLisp.
+The expanded focused tokenizer suites pass 1,838 model cases and four line
+ending cases with zero differences on both runtimes. Seed 87335's focused
+AFMOE and Hunyuan-Dense subsets now have one and four ID differences,
+respectively, and zero detokenization differences. AFMOE case 113 still differs
+on six NBSP characters before U+302E and the following CJK text: b13726 emits
+`8828,1849,1849` before the mark; the current code emits `8828,4603`. This is
+an open callback boundary, not a claimed parity result.
 The latest harness measured 0.479 seconds in GNU Emacs 31.1 and 0.324 seconds
 in NeLisp for 100 KB of repeated ASCII text with the GPT-2 vocabulary. A
 100 KB alternating `ab` input measured 0.514 seconds in Emacs and 0.342

@@ -77,9 +77,17 @@ def main():
                               "IMGIMGAZ", "IMGIMGAAAAZ", "IMGIMGAAAAAZ",
                               "aIMGIMGX", "aIMGIMGAZ")))
         if alias == "cohere2moe" and not default_only:
-            cases.append(("crlf-and-three-spaces", "\r\r\n\r   588"))
+            cases.append(("crlf-and-three-spaces",
+                          "".join(map(chr, (13, 13, 10, 13))) + "   588"))
         if alias == "flint" and not default_only:
             cases.append(("contraction-and-two-spaces", "'re  2243"))
+        if alias == "joyai-llm" and not default_only:
+            cases.append(("two-nbsp-before-katakana-mark",
+                          "".join(map(chr, (0xa0, 0xa0, 0x30fc)))))
+        if alias == "hunyuan-dense" and not default_only:
+            cases.append(("ideographic-space-and-newline-run",
+                          "".join(map(chr, (0xe01, 0xe33, 0x3000, 10, 10))) +
+                          "...hello"))
         rngs = {seed: generator.random.Random(seed) for seed in generator.SEEDS}
         for i in range(0 if default_only else 64):
             seed = generator.SEEDS[i % len(generator.SEEDS)]

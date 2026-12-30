@@ -1344,8 +1344,9 @@ Each result is a cons whose car is `raw' or `token'."
             (setq j (1+ i) matched t)))
         (unless matched
           (when (nl-llm-unicode-space-p c)
-            (let ((end (1+ i)) line-end)
+            (let ((end (1+ i)) line-end non-ascii-space)
               (while (and (< end n) (nl-llm-unicode-space-p (aref text end)))
+                (when (> (aref text end) #x7f) (setq non-ascii-space t))
                 (setq end (1+ end)))
               (let ((k i))
                 (while (< k end)
@@ -1353,17 +1354,16 @@ Each result is a cons whose car is `raw' or `token'."
                     (setq line-end (1+ k)))
                   (setq k (1+ k))))
               (setq j (if spark end (or line-end end)))
-              ;; DeepSeek3's first whitespace alternative is \s* followed by
-              ;; one or more line breaks, so keep a prefix space with them.
-              (when (and (not spark) line-end) (setq matched t)))
-            ;; Let the one-character optional prefix attach to a following
-            ;; letter when a whitespace run has a final space before it.
-            (unless (and (> (- j i) 1) (< j n)
-                         (or (nl-llm-unicode-letter-p (aref text j))
-                             (nl-llm-unicode-mark-p (aref text j))
-                             (nl-llm-unicode-punct-p (aref text j))
-                             (nl-llm-unicode-symbol-p (aref text j))))
-              (setq matched t))))
+              ;; Non-ASCII separators stay together under the source space
+              ;; class; ASCII runs can reserve the final optional prefix.
+              (if (or line-end non-ascii-space)
+                  (setq matched t)
+                (unless (and (> (- j i) 1) (< j n)
+                             (or (nl-llm-unicode-letter-p (aref text j))
+                                 (nl-llm-unicode-mark-p (aref text j))
+                                 (nl-llm-unicode-punct-p (aref text j))
+                                 (nl-llm-unicode-symbol-p (aref text j))))
+                  (setq matched t))))))
         (if matched
             (progn
               (when (< pending i) (push (substring text pending i) out))
