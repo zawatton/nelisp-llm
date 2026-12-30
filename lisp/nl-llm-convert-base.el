@@ -360,6 +360,17 @@ Append MoE interval and expert-used metadata when MOE-P is true."
   (list (if (nl-llm-convert--python-truthy-p xlmroberta-p)
             'xlmroberta-set-vocab 'parent-set-vocab)))
 
+(defun nl-llm-convert-neobert-gguf-operations (hparams)
+  "Return b13726 NeoBert.set_gguf_parameters writer operations."
+  (let ((intermediate (gethash "intermediate_size" hparams))
+        (norm-eps (gethash "norm_eps" hparams 1e-6)))
+    (append (nl-llm-convert-bert-gguf-operations nil nil)
+            (list (list 'add_feed_forward_length (truncate (/ (* 2 intermediate) 3.0)))
+                  (list 'add_rope_freq_base 10000.0)
+                  (list 'add_rope_scaling_type "NONE")
+                  (list 'add_layer_norm_rms_eps norm-eps)
+                  (list 'add_pooling_type "CLS")))))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)

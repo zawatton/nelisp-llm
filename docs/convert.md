@@ -217,3 +217,7 @@ and unknown or missing model types preserve the reference errors.
 NomicBERT `set_vocab` branch selection matches 1,282 source-executed cases,
 choosing `_xlmroberta_set_vocab` for Unigram tokenizers and the inherited
 BERT vocabulary method for WordPiece tokenizers.
+
+NeoBERT's `set_gguf_parameters` override matches 1,284 reference executions
+for the two-thirds feed-forward length, fixed RoPE base and scaling, RMS norm
+epsilon default/override, CLS pooling, and inherited BERT metadata order.
