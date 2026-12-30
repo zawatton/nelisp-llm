@@ -22,6 +22,8 @@ repository. The model registration inventory is generated separately in
   architecture hparams, RoPE scaling, expert settings, and no-RoPE patterns;
 * b13726 text and mmproj architecture-to-conversion-module registration maps;
 * `ModelBase.add_prefix_to_filename` with pathlib stem and suffix behavior;
+* `TextModel._try_set_pooling_type`, including modules.json selection, pooling
+  flag precedence, embedding-config fallback, and classifier pooling/activation;
 * `TextModel.does_token_look_special` over string and UTF-8 byte inputs;
 * the token assembly loop from `TextModel.get_vocab_base`, including holes,
   added-token normalization, special classification, and token types;

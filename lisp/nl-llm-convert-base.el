@@ -88,6 +88,15 @@ Return nil when TEXT is not accepted by Python's decimal `int' parser."
            (string-to-list text) "")))
     (concat quote escaped quote)))
 
+(defun nl-llm-convert--python-str (value)
+  "Format common JSON scalar VALUE like Python's `str'."
+  (cond ((or (null value) (eq value :null)) "None")
+        ((eq value :false) "False")
+        ((eq value t) "True")
+        ((stringp value) value)
+        ((numberp value) (format "%s" value))
+        (t (format "%s" value))))
+
 (defun nl-llm-convert-split-size-bytes (split-size)
   "Convert b13726 SPLIT-SIZE syntax to a byte count.
 
@@ -510,6 +519,71 @@ HPARAMS supplies vocab_size, hidden_size, and num_attention_heads."
         (list 'add_rope_dimension_count
               (floor (gethash "hidden_size" hparams)
                      (gethash "num_attention_heads" hparams)))))
+
+(defun nl-llm-convert-pooling-operations (modules pooling-configs
+                                                embedding-config hparams)
+  "Port b13726 ModelBase._try_set_pooling_type to metadata operations.
+MODULES is the parsed `modules.json' array, or nil when absent.
+POOLING-CONFIGS maps module paths to their parsed config objects.
+EMBEDDING-CONFIG is the parsed optional `embedding_config.json'."
+  (let ((pooling-path nil)
+        (missing (make-symbol "missing"))
+        (operations nil)
+        (mode-mapping '(("mean" . MEAN) ("cls" . CLS) ("lasttoken" . LAST))))
+    (catch 'nl-llm-convert-pooling-found
+      (dolist (module modules)
+        (let ((type (gethash "type" module missing)))
+          (when (eq type missing) (error "'type'"))
+          (when (and (stringp type) (string-suffix-p "Pooling" type))
+            (setq pooling-path (gethash "path" module missing))
+            (when (eq pooling-path missing) (error "'path'"))
+            (throw 'nl-llm-convert-pooling-found t)))))
+    (when (and pooling-path (not (eq pooling-path :null)))
+      (let ((pooling (if (hash-table-p pooling-configs)
+                         (gethash pooling-path pooling-configs missing)
+                       missing)))
+        (when (eq pooling missing)
+          (error "FileNotFoundError: %s/config.json" pooling-path))
+        (let ((pooling-type
+               (cond ((nl-llm-convert--python-truthy-p
+                       (gethash "pooling_mode_mean_tokens" pooling)) 'MEAN)
+                     ((nl-llm-convert--python-truthy-p
+                       (gethash "pooling_mode_cls_token" pooling)) 'CLS)
+                     ((nl-llm-convert--python-truthy-p
+                       (gethash "pooling_mode_lasttoken" pooling)) 'LAST)
+                     (t (cdr (assoc (gethash "pooling_mode" pooling)
+                                    mode-mapping))))))
+          (unless pooling-type
+            (error "Only MEAN, CLS, and LAST pooling types supported"))
+          (push (list 'add_pooling_type pooling-type) operations))))
+    (unless (and pooling-path (not (eq pooling-path :null)))
+      (when embedding-config
+        (let ((pooling (gethash "pooling" embedding-config missing)))
+          (cond ((equal pooling "last_token")
+                 (push (list 'add_pooling_type 'LAST) operations))
+                ((and (not (eq pooling missing)) (not (eq pooling :null)))
+                 (error "unsupported embedding_config.json pooling %s"
+                        (if (stringp pooling)
+                            (nl-llm-convert--python-repr pooling)
+                          (nl-llm-convert--python-str pooling))))))))
+    (let ((classifier-pooling (gethash "classifier_pooling" hparams)))
+      (unless (eq classifier-pooling :null)
+        (when classifier-pooling
+          (unless (member classifier-pooling '("cls" "mean"))
+            (error "Unsupported classifier_pooling: %s"
+                   (nl-llm-convert--python-str classifier-pooling)))
+          (push (list 'add_classifier_pooling_type
+                      (cdr (assoc classifier-pooling mode-mapping)))
+                operations))))
+    (let ((classifier-activation (gethash "classifier_activation" hparams)))
+      (unless (eq classifier-activation :null)
+        (when classifier-activation
+          (unless (member classifier-activation '("gelu" "silu" "tanh"))
+            (error "Unsupported classifier_activation: %s"
+                   (nl-llm-convert--python-str classifier-activation)))
+          (push (list 'add_classifier_activation classifier-activation)
+                operations))))
+    (nreverse operations)))
 
 (defun nl-llm-convert-beam-gguf-operations (hparams dense-leading-count)
   "Return b13726 BeamModel.set_gguf_parameters calls after parent calls.
