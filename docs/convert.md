@@ -708,3 +708,8 @@ The OpenELM writer now ports its per-layer query, KV, and FFN arrays together
 with all three block-count assertions and RoPE metadata. Its source-AST oracle
 checks valid zero- and multi-layer layouts, each array-length mismatch, and
 1,280 seeded layouts; all 1,288 cases pass on Emacs and NeLisp.
+
+The ARwkv7 writer now ports its fixed context and LoRA ranks, truthy gate-rank
+choice, and version-seven assertion. Its source-AST oracle checks each required
+key, invalid versions, numeric `7.0`, and 1,280 seeded configurations; all
+1,297 cases pass on Emacs and NeLisp.
