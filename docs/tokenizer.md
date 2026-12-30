@@ -226,15 +226,19 @@ DeepSeek Coder, Falcon, Nomic BERT, and three llama-bpe variants (`add_bos`,
 These results show that the earlier fixture and alias sweeps do not establish
 parity for the broader input shapes.
 
-The WPM invalid-byte probe has a source/oracle contradiction. On the Nomic
-vocabulary, the installed reference returns IDs `6,3` for raw byte `f0`, but
-returns no IDs for valid UTF-8 `efbfbd`. In the checked-out b13726
-`llm_tokenizer_wpm_session::preprocess`, `unicode_cpts_from_utf8` turns invalid
-`f0` into U+FFFD and `preprocess` explicitly skips U+FFFD; with
-`add_special=false`, that source path therefore has no words and no IDs. The
-two observed oracle results cannot both follow that source path. I left the
-WPM implementation source-aligned and recorded the exact bytes and outputs
-rather than making an oracle-only branch.
+The Nomic BERT-MoE vocabulary has `model=t5`, so it follows UGM, not WPM. The
+reference returns IDs `6,3` for raw invalid byte `f0`, but no IDs for valid
+UTF-8 `efbfbd`: UGM's `normalize_prefix` turns each malformed byte into U+FFFD
+without applying the charsmap, while valid U+FFFD goes through the charsmap.
+The API previously decoded malformed input before normalization and lost that
+distinction. UGM now carries escaped markers for malformed byte boundaries and
+converts them to U+FFFD after charsmap lookup is bypassed. Seed 87332's Nomic
+model 34 then dropped from 15 mismatches to one in 120 cases across both
+runtimes. The remaining Emacs mismatch is case 72: input begins `ed a0 80`,
+contains U+202C, two U+2002 spaces, U+205F and `3.14`, and ends `0b 80`;
+reference IDs around the numeric segment are `1031,2592,3,2`, while Emacs gives
+`45151,3,2`. NeLisp has zero differences in that subset. This UGM scoring case
+remains open pending a byte-offset Viterbi parity check.
 
 Ported the BPE unknown-piece fallback from `llm_tokenizer_bpe_session`:
 byte-encoded BPE now looks up each byte of an unknown encoded piece as a
@@ -260,9 +264,8 @@ Correcting that exact spelling gives zero differences on the focused 120-case
 DeepSeek Coder subset in both runtimes. A different DeepSeek Coder subset
 contains two mismatches, including malformed UTF-8 (`e2 82` and `f4 90 80 80`).
 The DeepSeek LLM subset still has one mismatch on malformed UTF-8 (`e2 28 a1`
-and a final `e3`). The exact invalid-byte-to-token path remains under
-investigation. The tokenizer remains unaccepted pending source-level fixes and
-broader zero-difference sweeps.
+and a final `e3`). The tokenizer remains unaccepted pending the named UGM
+scoring case and broader zero-difference sweeps.
 
 ## Test commands
 

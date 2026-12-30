@@ -32,6 +32,9 @@
   [#x21 #x2f #x3a #x7e #x2018 #x201f #x3000 #x3002
    #xff01 #xff0f #xff1a #xff5e])
 
+(defconst nl-llm-vocab--ugm-invalid-marker #xf0000
+  "Private marker used to preserve invalid UTF-8 bytes for UGM normalization.")
+
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
   model pre pieces scores attrs ids merges pair-ranks byte-ids eog special special-trie special-ids
   attr-bits trie add-bos add-eos add-sep special-order add-space-prefix remove-extra-whitespaces clean-spaces
@@ -624,6 +627,50 @@ Invalid bytes each become U+FFFD; scanning resumes at the next byte."
           (setq width 1)
           (push (char-to-string #xfffd) parts))
         (setq i (+ i width))))
+    (apply #'concat (nreverse parts))))
+
+(defun nl-llm-vocab--decode-utf8-ugm (bytes)
+  "Decode BYTES for UGM while preserving malformed-byte boundaries.
+Malformed bytes are encoded as an escaped private marker for the UGM
+normalizer, which must bypass charsmap lookup for those bytes."
+  (let ((i 0) (n (length bytes)) parts)
+    (while (< i n)
+      (let* ((first (aref bytes i))
+             (width (cond ((< first #x80) 1)
+                          ((= 0 (logand first #x40)) 0)
+                          ((= 0 (logand first #x20)) 2)
+                          ((= 0 (logand first #x10)) 3)
+                          ((= 0 (logand first #x08)) 4)
+                          (t 0)))
+             (valid (and (> width 0) (<= (+ i width) n)))
+             (codepoint first))
+        (when (and valid (> width 1))
+          (let ((j 1))
+            (while (and valid (< j width))
+              (setq valid (= #x80 (logand (aref bytes (+ i j)) #xc0)))
+              (setq j (1+ j))))
+          (when valid
+            (setq codepoint
+                  (logior (ash (logand first (aref [0 #x1f #x1f #xf #x7] width))
+                               (* 6 (1- width)))
+                          (let ((value 0) (j 1))
+                            (while (< j width)
+                              (setq value (logior (ash value 6)
+                                                  (logand (aref bytes (+ i j)) #x3f)))
+                              (setq j (1+ j)))
+                            value)))
+            (setq valid
+                  (or (= width 1)
+                      (and (= width 2) (>= codepoint #x80))
+                      (and (= width 3) (>= codepoint #x800))
+                      (and (= width 4) (<= #x10000 codepoint #x10ffff))))))
+        (if valid
+            (if (= codepoint nl-llm-vocab--ugm-invalid-marker)
+                (push (string codepoint codepoint) parts)
+              (push (char-to-string codepoint) parts))
+          (push (string nl-llm-vocab--ugm-invalid-marker
+                        (+ nl-llm-vocab--ugm-invalid-marker first)) parts))
+        (setq i (+ i (if valid width 1)))))
     (apply #'concat (nreverse parts))))
 
 (defun nl-llm-vocab--id (v text)
@@ -2209,22 +2256,49 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
          (bytes (nl-llm-vocab--bytes input)) (i 0) (char-pos 0)
          (n (length bytes)) mapped-parts)
     (while (< i n)
-      (let* ((user-end (nl-llm-vocab--ugm-user-prefix v input char-pos))
-             (mapped (unless user-end (nl-llm-vocab--ugm-map-prefix v bytes i)))
+      (let* ((marker (and (< (1+ char-pos) (length input))
+                          (= (aref input char-pos) nl-llm-vocab--ugm-invalid-marker)
+                          (aref input (1+ char-pos))))
+             (invalid-byte (and marker
+                                (<= nl-llm-vocab--ugm-invalid-marker marker)
+                                (< marker (+ nl-llm-vocab--ugm-invalid-marker 256))))
+             (escaped-marker (and marker
+                                  (= marker nl-llm-vocab--ugm-invalid-marker)))
+             (user-end (unless invalid-byte
+                         (nl-llm-vocab--ugm-user-prefix v input char-pos)))
+             (mapped (unless (or user-end invalid-byte escaped-marker)
+                       (nl-llm-vocab--ugm-map-prefix v bytes i)))
              (first (aref bytes i))
-             (count (if user-end
+             (count (cond
+                     (invalid-byte (+ (length (nl-llm-vocab--bytes
+                                                (char-to-string
+                                                 nl-llm-vocab--ugm-invalid-marker)))
+                                      (length (nl-llm-vocab--bytes
+                                               (char-to-string marker)))))
+                     (escaped-marker (* 2 (length (nl-llm-vocab--bytes
+                                                    (char-to-string
+                                                     nl-llm-vocab--ugm-invalid-marker)))))
+                     (user-end
                         (length (nl-llm-vocab--bytes
-                                 (substring input char-pos user-end)))
-                      (if mapped (cdr mapped)
+                                 (substring input char-pos user-end))))
+                     (mapped (cdr mapped))
+                     (t
                         (cond ((< first #x80) 1) ((< first #xe0) 2)
                               ((< first #xf0) 3) (t 4)))))
-             (piece (if user-end (substring input char-pos user-end)
-                      (if mapped (car mapped)
-                        (decode-coding-string (substring bytes i (+ i count)) 'utf-8 t)))))
+             (piece (cond
+                     (invalid-byte (char-to-string #xfffd))
+                     (escaped-marker (char-to-string nl-llm-vocab--ugm-invalid-marker))
+                     (user-end (substring input char-pos user-end))
+                     (mapped (car mapped))
+                     (t
+                      (decode-coding-string (substring bytes i (+ i count)) 'utf-8 t)))))
         (push piece mapped-parts)
-        (setq char-pos (+ char-pos (if user-end (- user-end char-pos)
-                                    (length (decode-coding-string
-                                             (substring bytes i (+ i count)) 'utf-8 t)))))
+        (setq char-pos
+              (+ char-pos (cond (invalid-byte 2) (escaped-marker 2)
+                                (user-end (- user-end char-pos))
+                                (t (length (decode-coding-string
+                                            (substring bytes i (+ i count))
+                                            'utf-8 t))))))
         (setq i (+ i count))))
     (let* ((mapped-text (apply #'concat (nreverse mapped-parts)))
            (space (if (nl-llm-vocab-ugm-escape-spaces v) "▁" " "))
@@ -2592,7 +2666,9 @@ ADD-SPECIAL adds model BOS/EOS.  PARSE-SPECIAL recognizes special spellings."
   (let* ((model (nl-llm-vocab-model v))
          (spm (member model '("llama" "llama-spm")))
          (string (if (multibyte-string-p string) string
-                   (let ((decoded (nl-llm-vocab--decode-utf8-replacement string)))
+                   (let ((decoded (if (equal model "t5")
+                                      (nl-llm-vocab--decode-utf8-ugm string)
+                                    (nl-llm-vocab--decode-utf8-replacement string))))
                      (if (and spm
                               (not (equal string (nl-llm-vocab--bytes decoded))))
                          string
