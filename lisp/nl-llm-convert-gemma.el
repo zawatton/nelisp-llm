@@ -603,6 +603,38 @@ produced by the common `SpecialVocab.add_to_gguf' port."
               (list (list 'add_rope_dimension_count (truncate head-full))
                     (list 'add_rope_dimension_count_swa rotary-swa))))))
 
+(defun nl-llm-convert-gemma4-extra-tensor (hparams)
+  "Return Gemma4Model.generate_extra_tensors output from HPARAMS."
+  (let* ((rope-parameters (nl-llm-convert--gemma-required hparams "rope_parameters"))
+         (full (nl-llm-convert--gemma-required rope-parameters "full_attention"))
+         (rope-type (nl-llm-convert--gemma-required full "rope_type"))
+         (per-layer (let ((value (gethash "per_layer_config" hparams)))
+                      (unless (eq value :null) value)))
+         (head-full (let ((value (gethash "global_head_dim" hparams)))
+                      (unless (eq value :null) value)))
+         (layer-types (gethash "layer_types" hparams nil)))
+    (unless (equal rope-type "proportional")
+      (error "AssertionError: "))
+    (when (and (null head-full) per-layer)
+      (maphash
+       (lambda (layer-index layer-config)
+         (when (null head-full)
+           (let ((index (if (stringp layer-index)
+                            (string-to-number layer-index) layer-index)))
+             (when (and (numberp index) (< index (length layer-types))
+                        (equal (nth index layer-types) "full_attention")
+                        (hash-table-p layer-config)
+                        (gethash "head_dim" layer-config))
+               (setq head-full (gethash "head_dim" layer-config))))))
+       per-layer))
+    (unless head-full (error "AssertionError: "))
+    (let* ((partial (nl-llm-convert--gemma-required full "partial_rotary_factor"))
+           (rotated (truncate (/ (* head-full partial) 2)))
+           (unrotated (- (truncate (/ head-full 2)) rotated)))
+      (list :name "rope_freqs"
+            :data (append (make-list rotated 1.0)
+                          (make-list unrotated 1e30))))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

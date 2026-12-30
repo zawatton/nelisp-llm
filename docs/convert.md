@@ -1001,3 +1001,8 @@ forward settings, and full/sliding RoPE dimensions on top of Gemma3 metadata.
 1,029 source-executed configs cover explicit and per-layer head dimensions,
 shared and global KV counts, double-wide MLPs, and expert-size aliases on Emacs
 and NeLisp.
+
+Gemma4 generates `rope_freqs` with rotated dimensions set to `1.0` and
+unrotated dimensions set to `1e30`, requiring proportional full-attention
+RoPE. 1,028 source-executed configs cover global and per-layer head dimensions,
+invalid RoPE mode, and multiple partial-rotation factors on Emacs and NeLisp.
