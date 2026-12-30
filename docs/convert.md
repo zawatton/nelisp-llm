@@ -810,3 +810,8 @@ Jamba vocabulary setup now selects SentencePiece when `tokenizer.model` exists;
 otherwise it uses the Llama HF vocabulary path and emits false for the space
 prefix flag. Its source-AST oracle checks both branches and 1,280 seeded
 presence values; all 1,282 cases pass on Emacs and NeLisp.
+
+Jamba `prepare_tensors` now reports the remaining expert tensor names in layer
+and insertion order and succeeds when every bucket is empty. The source-AST
+oracle checks no state, empty and partially populated buckets, and 1,280 seeded
+multi-layer states; all 1,289 cases pass on Emacs and NeLisp.

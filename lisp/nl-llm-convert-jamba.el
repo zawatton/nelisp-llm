@@ -98,6 +98,25 @@
     (list (list 'set_vocab_llama_hf)
           (list 'add_add_space_prefix :false))))
 
+(defun nl-llm-convert-jamba-prepare-expert-state (experts)
+  "Apply JambaModel.prepare_tensors' pending-expert check to EXPERTS.
+EXPERTS is nil, :null, or an ordered list of alists representing per-layer
+expert dictionaries. Return nil if empty; otherwise signal the source error."
+  (unless (or (null experts) (eq experts :null))
+    (let (names)
+      (dolist (bucket experts)
+        (cond ((hash-table-p bucket)
+               (maphash (lambda (name _data) (push name names)) bucket))
+              ((listp bucket)
+               (dolist (entry bucket) (push (car entry) names)))
+              (t (signal 'error (list "TypeError: 'NoneType' object is not iterable")))))
+      (setq names (nreverse names))
+      (when names
+        (signal 'error
+                (list (concat "ValueError: Unprocessed experts: ["
+                              (mapconcat #'nl-llm-convert--python-repr names ", ")
+                              "]")))))))
+
 (provide 'nl-llm-convert-jamba)
 
 ;;; nl-llm-convert-jamba.el ends here
