@@ -375,6 +375,13 @@ CASES = [
      "{{ dict([[(1, 2), 'tuple']])|tojson }}|{{ dict([[(1, 2), 'tuple']])[(1, 2)] }}|{{ (1, 2)|string }}", {}),
     ("sum explicit undefined start defaults to zero",
      "{{ [1, 2]|sum(start=absent) }}", {}),
+    ("tuple and array identity across sequence filters",
+     "{{ (1, 2) == [1, 2] }}|{{ ((1, 2)|reverse) == (2, 1) }}|"
+     "{{ ((2, 1)|sort) == (1, 2) }}|"
+     "{{ ((1, 2)|map('int')) == (1, 2) }}|"
+     "{{ (1, 2)|slice(0, 2, 1) == (1, 2) }}|"
+     "{{ ((1, 1, 2)|unique) == [1, 2] }}|"
+     "{{ ((1, 1, 2)|unique) == (1, 2) }}", {}),
 ]
 
 

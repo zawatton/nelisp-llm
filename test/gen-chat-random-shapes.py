@@ -11,7 +11,7 @@ SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
 SEEDS += [0, 1, 2, 3, 5, 11, 23, 101, 0x1234, 0x87654321,
           0xA5A5A5A5, 0x13579BDF, 0x2468ACE0, 0xF00DBABE,
           0xFACEFEED, 0x7FFFFFFF]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01"]
@@ -171,6 +171,12 @@ def make_cases(seed):
             cases.append({"kind": kind, "numbers": values,
                           "start": rng.choice([-7, 0, 4, -1.5, 0.25, 2.5,
                                                 True, False])})
+        elif kind == "tuple":
+            first = rng.randint(-12, 12)
+            second = rng.randint(-12, 12)
+            cases.append({"kind": kind, "first": first, "second": second,
+                          "low": min(first, second),
+                          "high": max(first, second)})
         elif kind == "sort-values":
             values = (rng.sample(range(-30, 31), rng.randint(0, 8))
                       if rng.choice([True, False]) else

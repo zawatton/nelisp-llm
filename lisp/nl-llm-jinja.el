@@ -1895,8 +1895,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (push (substring bytes position) parts)
              (string-to-multibyte (apply #'concat (nreverse parts))))))))
     ("reverse"
-     (vconcat
-      (reverse (if (vectorp value) (append value nil) value))))
+     (let ((result
+            (vconcat
+             (reverse (if (vectorp value) (append value nil) value)))))
+       (if (nl-llm-jinja--tuple-p value)
+           (nl-llm-jinja--mark-tuple result)
+         result)))
     ((or "min" "max")
      (when (> (length arguments) 3)
        (signal 'error
@@ -1970,30 +1974,34 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (attribute-present (or attribute-keyword (> (length positional) 2)))
             (attribute (if attribute-keyword (cdr attribute-keyword)
                          (nth 2 positional))))
-       (vconcat
-        (cl-stable-sort
-         sequence
-         (lambda (left right)
-           (let ((a (if attribute-present
-                        (if (and (hash-table-p left)
-                                 (not (or (stringp attribute)
-                                          (numberp attribute))))
-                            nl-llm-jinja--missing
-                          (nl-llm-jinja--member left attribute))
-                      left))
-                 (b (if attribute-present
-                        (if (and (hash-table-p right)
-                                 (not (or (stringp attribute)
-                                          (numberp attribute))))
-                            nl-llm-jinja--missing
-                          (nl-llm-jinja--member right attribute))
-                      right)))
-             (when (and (stringp a) (stringp b) (not case-sensitive))
-               (setq a (nl-llm-jinja--ascii-case a nil)
-                     b (nl-llm-jinja--ascii-case b nil)))
-             (if reverse
-                 (nl-llm-jinja--value-sort-less-p b a)
-               (nl-llm-jinja--value-sort-less-p a b))))))))
+       (let ((result
+              (vconcat
+               (cl-stable-sort
+                sequence
+                (lambda (left right)
+                  (let ((a (if attribute-present
+                               (if (and (hash-table-p left)
+                                        (not (or (stringp attribute)
+                                                 (numberp attribute))))
+                                   nl-llm-jinja--missing
+                                 (nl-llm-jinja--member left attribute))
+                             left))
+                        (b (if attribute-present
+                               (if (and (hash-table-p right)
+                                        (not (or (stringp attribute)
+                                                 (numberp attribute))))
+                                   nl-llm-jinja--missing
+                                 (nl-llm-jinja--member right attribute))
+                             right)))
+                    (when (and (stringp a) (stringp b) (not case-sensitive))
+                      (setq a (nl-llm-jinja--ascii-case a nil)
+                            b (nl-llm-jinja--ascii-case b nil)))
+                    (if reverse
+                        (nl-llm-jinja--value-sort-less-p b a)
+                      (nl-llm-jinja--value-sort-less-p a b))))))))
+         (if (nl-llm-jinja--tuple-p value)
+             (nl-llm-jinja--mark-tuple result)
+           result))))
     ("unique"
      (when (> (length arguments) 2)
        (signal 'error
@@ -2059,17 +2067,23 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (filter-arguments (cdr arguments)))
        (when (and filter-mode (not (stringp filter-name)))
          (signal 'error (list "map: filter name must be a string")))
-       (vconcat
-        (mapcar (lambda (item)
-                  (if filter-mode
-                      (nl-llm-jinja--filter item filter-name filter-arguments)
-                    (let ((member (if (and (hash-table-p item)
-                                           (not (or (stringp attribute)
-                                                    (numberp attribute))))
-                                      nl-llm-jinja--missing
-                                    (nl-llm-jinja--member item attribute))))
-                      (if (eq member nl-llm-jinja--missing) default member))))
-                sequence))))
+       (let ((result
+              (vconcat
+               (mapcar (lambda (item)
+                         (if filter-mode
+                             (nl-llm-jinja--filter
+                              item filter-name filter-arguments)
+                           (let ((member (if (and (hash-table-p item)
+                                                  (not (or (stringp attribute)
+                                                           (numberp attribute))))
+                                             nl-llm-jinja--missing
+                                           (nl-llm-jinja--member item attribute))))
+                             (if (eq member nl-llm-jinja--missing)
+                                 default member))))
+                       sequence))))
+         (if (nl-llm-jinja--tuple-p value)
+             (nl-llm-jinja--mark-tuple result)
+           result))))
     ((or "select" "reject" "selectattr" "rejectattr")
      (nl-llm-jinja--select-filter value name arguments))
     ("sum"
@@ -2889,9 +2903,15 @@ When CALLER is non-nil, bind it as the macro's caller function."
                 (apply #'concat (mapcar (lambda (index)
                                          (substring value index (1+ index)))
                                        indices)))
-               (t (vconcat (mapcar (lambda (index)
-                                     (if (vectorp value) (aref value index)
-                                       (nth index value))) indices))))))))
+               (t (let ((result
+                         (vconcat
+                          (mapcar (lambda (index)
+                                    (if (vectorp value) (aref value index)
+                                      (nth index value)))
+                                  indices))))
+                    (if (nl-llm-jinja--tuple-p value)
+                        (nl-llm-jinja--mark-tuple result)
+                      result))))))))
     ('call
      (let ((callee (nl-llm-jinja--lookup (cadr expression) vars)))
        (if (and (consp callee)
@@ -3554,10 +3574,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
          (eq right nl-llm-jinja--missing)))
    ((or (null left) (null right)) (and (null left) (null right)))
    ((and (vectorp left) (vectorp right)
-         (not (stringp left)) (not (stringp right))
-         (eq (nl-llm-jinja--tuple-p left)
-             (nl-llm-jinja--tuple-p right)))
-    (and (= (length left) (length right))
+         (not (stringp left)) (not (stringp right)))
+    (and (eq (nl-llm-jinja--tuple-p left)
+             (nl-llm-jinja--tuple-p right))
+         (= (length left) (length right))
          (let ((index 0) (same t))
            (while (and same (< index (length left)))
              (setq same
