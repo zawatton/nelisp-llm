@@ -17,7 +17,7 @@ SEEDS += [13, 37, 503, 4099, 65539, 0x1020304, 0x31415926, 0x27182818,
           0xCAFED00D, 0x1BADB002, 0x600DCAFE, 0x5A5A5A5A, 0x3C3C3C3C,
           0x55AA55AA, 0xAA55AA55, 0x12344321, 0x9E3779B9, 0x7F4A7C15,
           0xD1B54A32, 0x94D049BB, 0x369DEA0F, 0xDB4F0B91]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build", "utf8-bytes")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build", "utf8-bytes", "method-string", "method-array", "method-mapping", "method-int", "method-float", "method-bool", "method-empty")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a", "\u00a0a\u2003b\u202f", "a\u2028b", "a\u2029b"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01", "\x00\b\f\t\r\n", "\u2028", "\u2029", "\u0301", "\u2060"]
@@ -293,6 +293,44 @@ def make_cases(seed):
         elif kind == "utf8-bytes":
             cases.append({"kind": kind,
                           "value": rng.choice(["é", "😀a", "aé😀", "ñ", "Aé", "éA", "𐀀x"])})
+        elif kind == "method-string":
+            cases.append({"kind": kind,
+                          "text": rng.choice(["123", "0xff", "bad", "1.5", "", "a\nb", "ßeta"]),
+                          "integer": rng.randint(-5, 5),
+                          "float_default": rng.choice([-1.5, 0.0, 2.5]),
+                          "base": rng.choice([0, 2, 8, 10, 16, 36]),
+                          "width": rng.choice([0, 1, 3, "--", True]),
+                          "stop": rng.randint(0, 7),
+                          "step": rng.choice([-2, -1, 1, 2])})
+        elif kind == "method-array":
+            values = [rng.randint(-9, 9) for _ in range(rng.randint(0, 7))]
+            cases.append({"kind": kind, "numbers": values,
+                          "stop": rng.randint(0, len(values)),
+                          "step": rng.choice([-2, -1, 1, 2]),
+                          "fallback": [rng.randint(0, 5)]})
+        elif kind == "method-mapping":
+            keys = rng.sample(["a", "b", "x", "z"], rng.randint(0, 4))
+            cases.append({"kind": kind,
+                          "data": {key: rng.randint(-9, 9) for key in keys},
+                          "key": rng.choice(keys) if keys else "missing",
+                          "default": rng.randint(-5, 5),
+                          "reverse": rng.choice([True, False]),
+                          "case_sensitive": rng.choice([True, False]),
+                          "by": rng.choice(["key", "value"])})
+        elif kind == "method-int":
+            cases.append({"kind": kind,
+                          "value": rng.choice([-9223372036854775808, -9, -1, 0, 1, 9,
+                                                9223372036854775807]),
+                          "fallback": rng.randint(-9, 9)})
+        elif kind == "method-float":
+            cases.append({"kind": kind,
+                          "value": rng.choice([-9.5, -1.0, -0.0, 0.0, 1.25, 2.5,
+                                                9.5]),
+                          "fallback": rng.randint(-5, 5)})
+        elif kind == "method-bool":
+            cases.append({"kind": kind, "value": rng.choice([True, False])})
+        elif kind == "method-empty":
+            cases.append({"kind": kind, "receiver": rng.choice(["none", "undefined"])})
         else:
             cases.append({"kind": kind})
     return cases
