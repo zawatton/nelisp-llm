@@ -528,9 +528,15 @@ The request client accepts per-prompt `:session-ids` and sends each one as
 `:task-ids` generates a fresh `<task-id>-<uuid4 hex>` value per prompt, as in
 `new_session_id`. Tests check supplied IDs, generated UUID shape, and distinct
 task routing.
-The full `llama-eval` dataset/task harness, concurrent
-workers, progress lines, and state/report output are not
-implemented. Requests include the reference `n_predict` field and optional
+The full `llama-eval` dataset/task harness, progress lines, and state/report
+output are not implemented. The client accepts `:threads` and dispatches prompt
+requests through a bounded worker pool when the runtime exposes `make-thread`
+and `thread-join`; NeLisp currently lacks those functions and uses serial
+requests. The fake request test checks request count, stable result order,
+parallelism where available, and invalid worker counts on both runtimes. The
+reference worker loop schedules evaluation tasks rather than a prebuilt prompt
+list, so this is a client-level concurrency hook, not the full scheduler.
+Requests include the reference `n_predict` field and optional
 temperature, top-k, top-p, min-p, and reasoning-effort sampling values. Null
 reply classification follows `llama-eval.py`'s distinct “not a JSON object”,
 “no choices”, “no message”, and “empty” reasons; JSON objects and arrays decode
@@ -583,6 +589,11 @@ deterministic client checks in `test/cli-front-test.el`.
 | 26 | Missing choices is retryable | retry | retries empty replies |
 | 27 | Empty reply content is retryable | retry | retries empty replies |
 | 28 | Retry delay doubles on each resend | exponential wait | retries server errors |
+| 29 | `:threads 1` performs one request at a time | serial request path | OpenAI worker pool checks |
+| 30 | `:threads 4` uses bounded workers when available | up to four workers | OpenAI worker pool checks |
+| 31 | Results stay in original prompt order | stable output order | OpenAI worker pool checks |
+| 32 | Zero thread count is rejected | `:threads must be a positive integer` | OpenAI worker pool checks |
+| 33 | NeLisp without thread functions uses serial requests | serial fallback | OpenAI worker pool checks |
 
 ## Hooks wanted
 

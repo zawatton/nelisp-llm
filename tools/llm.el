@@ -124,91 +124,128 @@ RETRIES is the number of resends. DELAY is the initial exponential delay."
   "Get KEY from alist or hash table OBJECT."
   (if (hash-table-p object) (gethash key object) (alist-get key object)))
 
+(defun nl-llm-openai--benchmark-request (prompt session-id endpoint model headers
+                                               options post timeout retries
+                                               retry-delay retry-writer)
+  "Run one benchmark request for PROMPT and return its result row."
+  (let* ((request-headers
+          (append headers
+                  (and session-id (nl-llm-openai--opencode-url-p endpoint)
+                       (list (cons "x-opencode-session" session-id)))))
+         (fields `((model . ,model)
+                   (messages . [((role . "user") (content . ,prompt))])
+                   (n_predict . ,(or (plist-get options :n-predict)
+                                     (plist-get options :max-tokens) -1))))
+         (start (float-time)) response elapsed choices choice message text usage
+         tokens timings)
+    (dolist (mapping '((:temperature . temperature) (:top-k . top_k)
+                       (:top-p . top_p) (:min-p . min_p)
+                       (:reasoning-effort . reasoning_effort)))
+      (when (plist-member options (car mapping))
+        (setq fields (append fields
+                             (list (cons (cdr mapping)
+                                         (plist-get options (car mapping))))))))
+    (setq response
+          (nl-llm-openai--post-with-retry
+           post endpoint request-headers (json-encode fields) timeout retries
+           retry-delay retry-writer)
+          elapsed (- (float-time) start)
+          choices (nl-llm-openai--field response 'choices)
+          choice (if (vectorp choices) (and (> (length choices) 0) (aref choices 0))
+                   (car choices))
+          message (nl-llm-openai--field choice 'message)
+          text (or (nl-llm-openai--field message 'content)
+                   (nl-llm-openai--field choice 'text)
+                   (nl-llm-openai--field message 'reasoning_content))
+          usage (nl-llm-openai--field response 'usage)
+          tokens (or (nl-llm-openai--field usage 'completion_tokens) 0)
+          timings (nl-llm-openai--field response 'timings))
+    (list :prompt prompt :text text :latency-ms (* elapsed 1000.0)
+          :completion-tokens tokens
+          :tokens-per-second (if (> elapsed 0) (/ tokens elapsed) 0.0)
+          :generation-tokens-per-second
+          (nl-llm-openai--field timings 'predicted_per_second)
+          :generation-ms (nl-llm-openai--field timings 'predicted_ms)
+          :finish-reason (nl-llm-openai--field choice 'finish_reason))))
+
 (defun nl-llm-openai-benchmark (base-url model prompts &optional api-key options request)
   "Benchmark PROMPTS against an OpenAI-compatible endpoint.
 
 BASE-URL may be a server root, `/v1', or a complete completions endpoint.
 MODEL is sent in each request. API-KEY defaults to `LLAMA_API_KEY'.
 OPTIONS may set `:n-predict' (or the `:max-tokens' alias), `:temperature',
-  `:top-k', `:top-p', `:min-p', `:reasoning-effort', `:session-id', and
-  `:session-ids' (one per prompt), `:task-ids' (generate unique session ids),
-and `:timeout'. REQUEST is injectable and
-receives URL, HEADERS, and JSON BODY; the default performs an HTTP POST."
+  `:top-k', `:top-p', `:min-p', `:reasoning-effort', `:threads',
+  `:session-id', `:session-ids' (one per prompt), `:task-ids' (unique ids),
+and `:timeout'. REQUEST is injectable and receives URL, HEADERS, and JSON BODY;
+the default performs an HTTP POST."
   (let* ((api-key (or api-key (getenv "LLAMA_API_KEY")))
          (endpoint (nl-llm-openai--endpoint base-url))
-         (n-predict (or (plist-get options :n-predict)
-                        (plist-get options :max-tokens) -1))
          (timeout (or (plist-get options :timeout) 120))
          (retries (or (plist-get options :retries) 5))
          (retry-delay (or (plist-get options :retry-delay) 10.0))
          (retry-writer (or (plist-get options :retry-writer)
                            #'nl-llm-openai--write-retry-line))
          (post (or request #'nl-llm-openai--post))
+         (thread-count (or (plist-get options :threads) 1))
          (headers (append '(("Content-Type" . "application/json"))
                           (and api-key
                                (list (cons "Authorization"
                                            (concat "Bearer " api-key))))))
-         rows (total-time 0.0) (total-tokens 0) (prompt-index 0))
-    (dolist (prompt prompts)
-      (let* ((session-ids (plist-get options :session-ids))
-             (session-id (or (and (listp session-ids)
-                                  (nth prompt-index session-ids))
-                             (and (vectorp session-ids) (not (stringp session-ids))
-                                  (< prompt-index (length session-ids))
-                                  (aref session-ids prompt-index))
-                             (and (nth prompt-index (plist-get options :task-ids))
-                                  (nl-llm-openai-new-session-id
-                                   (nth prompt-index (plist-get options :task-ids))))
-                             (plist-get options :session-id)))
-             (request-headers
-              (append headers
-                      (and session-id
-                           (nl-llm-openai--opencode-url-p endpoint)
-                           (list (cons "x-opencode-session" session-id)))))
-             (fields `((model . ,model)
-                       (messages . [((role . "user") (content . ,prompt))])
-                       (n_predict . ,n-predict)))
-             (body nil)
-             (start (float-time))
-             response elapsed
-             (choices nil) (choice nil) (message nil) (text nil)
-             (usage nil) (tokens nil) (timings nil))
-        (dolist (mapping '((:temperature . temperature) (:top-k . top_k)
-                           (:top-p . top_p) (:min-p . min_p)
-                           (:reasoning-effort . reasoning_effort)))
-          (when (plist-member options (car mapping))
-            (setq fields (append fields
-                                 (list (cons (cdr mapping)
-                                             (plist-get options (car mapping))))))))
-        (setq body (json-encode fields)
-              response (nl-llm-openai--post-with-retry
-                        post endpoint request-headers body timeout retries retry-delay
-                        retry-writer)
-              elapsed (- (float-time) start)
-              choices (nl-llm-openai--field response 'choices)
-              choice (car choices)
-              message (nl-llm-openai--field choice 'message)
-              text (or (nl-llm-openai--field message 'content)
-                       (nl-llm-openai--field choice 'text)
-                       (nl-llm-openai--field message 'reasoning_content))
-              usage (nl-llm-openai--field response 'usage)
-              tokens (or (nl-llm-openai--field usage 'completion_tokens) 0)
-              timings (nl-llm-openai--field response 'timings))
-        (setq total-time (+ total-time elapsed)
-              total-tokens (+ total-tokens tokens)
-              prompt-index (1+ prompt-index))
-        (push (list :prompt prompt :text text :latency-ms (* elapsed 1000.0)
-                    :completion-tokens tokens
-                    :tokens-per-second (if (> elapsed 0) (/ tokens elapsed) 0.0)
-                    :generation-tokens-per-second
-                    (nl-llm-openai--field timings 'predicted_per_second)
-                    :generation-ms (nl-llm-openai--field timings 'predicted_ms)
-                    :finish-reason (nl-llm-openai--field choice 'finish_reason))
-              rows)))
-    (setq rows (nreverse rows))
+         (count (length prompts))
+         (session-ids (plist-get options :session-ids))
+         (task-ids (plist-get options :task-ids))
+         (sessions (make-vector count nil))
+         (results (make-vector count nil))
+         (workers (min count (max 1 (if (integerp thread-count)
+                                        thread-count 1))))
+         (parallel (and (> workers 1) (fboundp 'make-thread)
+                        (fboundp 'thread-join))))
+    (unless (and (integerp thread-count) (> thread-count 0))
+      (user-error ":threads must be a positive integer"))
+    (dotimes (index count)
+      (aset sessions index
+            (or (and (vectorp session-ids) (not (stringp session-ids))
+                     (< index (length session-ids)) (aref session-ids index))
+                (and (listp session-ids) (nth index session-ids))
+                (and (nth index task-ids)
+                     (nl-llm-openai-new-session-id (nth index task-ids)))
+                (plist-get options :session-id))))
+    (if parallel
+        (let (threads)
+          (dotimes (worker workers)
+            (let ((worker-index worker) (worker-step workers))
+              (push
+               (make-thread
+                (lambda ()
+                  (let ((index worker-index))
+                    (while (< index count)
+                      (aset results index
+                            (condition-case err
+                                (nl-llm-openai--benchmark-request
+                                 (nth index prompts) (aref sessions index) endpoint
+                                 model headers options post timeout retries retry-delay
+                                 retry-writer)
+                              (error (cons :error err))))
+                      (setq index (+ index worker-step))))))
+               threads)))
+          (dolist (thread threads) (thread-join thread)))
+      (dotimes (index count)
+        (aset results index
+              (nl-llm-openai--benchmark-request
+               (nth index prompts) (aref sessions index) endpoint model headers
+               options post timeout retries retry-delay retry-writer))))
+    (let ((total-time 0.0) (total-tokens 0) rows)
+      (dotimes (index count)
+        (let ((row (aref results index)))
+          (when (and (consp row) (eq (car row) :error))
+            (signal (cadr row) (cddr row)))
+          (setq total-time (+ total-time (/ (plist-get row :latency-ms) 1000.0))
+                total-tokens (+ total-tokens (plist-get row :completion-tokens)))
+          (push row rows)))
+      (setq rows (nreverse rows))
     (list :endpoint endpoint :model model :requests rows
           :mean-latency-ms (if rows (/ (* 1000.0 total-time) (length rows)) 0.0)
-          :tokens-per-second (if (> total-time 0) (/ total-tokens total-time) 0.0))))
+          :tokens-per-second (if (> total-time 0) (/ total-tokens total-time) 0.0)))))
 
 (defun nl-llm-completion-main (backend arguments &optional writer)
   "Run the plain completion front end over BACKEND and ARGUMENTS.

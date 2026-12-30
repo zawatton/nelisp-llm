@@ -41,6 +41,7 @@ test-cli:
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-cli.el
 	$(EMACS) -Q --batch -L lisp -L tools -f batch-byte-compile tools/llm.el
 	$(EMACS) -Q --batch -L lisp -l test/cli-args-test.el
+	$(EMACS) -Q --batch -L lisp -L tools -l test/openai-concurrency-test.el
 	$(EMACS) -Q --batch -L lisp -l test/cli-front-test.el
 	python3 test/random-cli-token-bias.py --runner $(EMACS) --seed 104729
 	python3 test/random-cli-scaled.py --runner $(EMACS) --seed 104729
@@ -68,6 +69,7 @@ test-cli-nelisp:
 	python3 test/random-cli-env.py --runner $(NELISP) --program llama-cli
 	python3 test/random-cli-params.py --runner $(NELISP) --cases 1000
 	$(NELISP) --load test/cli-args-test.el
+	$(NELISP) --load test/openai-concurrency-test.el
 	$(NELISP) --load test/cli-front-test.el
 	python3 test/random-cli-token-bias.py --runner $(NELISP) --seed 104729
 	python3 test/random-cli-scaled.py --runner $(NELISP) --seed 104729
