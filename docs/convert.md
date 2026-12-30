@@ -448,6 +448,9 @@ cases on both runtimes.
 dequantized-FP8 Q8_0 rules by rank and source membership. Its oracle covers 5
 named cases plus 1,024 seeded set, name, rank, and architecture shapes; all
 1,029 pass on both runtimes.
+`ModelBase.format_tensor_name` and `match_model_tensor_name` now format and
+match supported architecture tensor templates with block IDs and suffixes.
+1,024 reference-generated architecture/type/suffix cases pass on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.

@@ -1604,17 +1604,32 @@ OVERRIDDEN-MODIFIER indicates that a subclass overrides `modify_tensors'."
     "INDEXER_PROJ")
   "b13726 `ModelBase._tensor_requires_f32' tensor types.")
 
-(defun nl-llm-convert-match-model-tensor-name (architecture name tensor-type bid)
+(defun nl-llm-convert-format-model-tensor-name (architecture tensor-type bid &optional suffix)
+  "Format TENSOR-TYPE for ARCHITECTURE and BID like b13726 `format_tensor_name'."
+  (let* ((supported (cdr (assoc-string architecture nl-llm-convert--model-tensors)))
+         (template (cdr (assoc-string tensor-type nl-llm-convert--tensor-names)))
+         (suffix (or suffix ".weight")))
+    (unless (and (member tensor-type supported) template)
+      (error "ValueError: Missing MODEL_TENSOR.%s for MODEL_TENSORS of MODEL_ARCH.%s"
+             tensor-type architecture))
+    (when (and (string-match-p (regexp-quote "{bid}") template) (null bid))
+      (error "AssertionError: "))
+    (concat (if (string-match-p (regexp-quote "{bid}") template)
+                (nl-llm-convert--format-tensor-template template bid)
+              template)
+            suffix)))
+
+(defun nl-llm-convert-match-model-tensor-name (architecture name tensor-type bid &optional suffix)
   "Match NAME against ARCHITECTURE's TENSOR-TYPE at BID, as b13726 does."
   (let* ((supported (cdr (assoc-string architecture nl-llm-convert--model-tensors)))
-         (template (cdr (assoc-string tensor-type nl-llm-convert--tensor-names))))
+         (template (cdr (assoc-string tensor-type nl-llm-convert--tensor-names)))
+         (suffix (or suffix ".weight")))
     (when (and (member tensor-type supported) template)
       (if (string-match-p (regexp-quote "{bid}") template)
           (and bid
-               (equal name
-                      (concat (nl-llm-convert--format-tensor-template template bid)
-                              ".weight")))
-        (and (null bid) (equal name (concat template ".weight")))))))
+               (equal name (concat (nl-llm-convert--format-tensor-template template bid)
+                                   suffix)))
+        (and (null bid) (equal name (concat template suffix)))))))
 
 (defun nl-llm-convert-tensor-requires-f32-p (architecture new-name bid n-dims)
   "Apply b13726 `ModelBase._tensor_requires_f32' to these tensor fields."
