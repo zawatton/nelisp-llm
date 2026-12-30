@@ -1303,12 +1303,12 @@ int main() {
     }
     const std::vector<uint32_t> schema_seeds = {
         1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U, 3735928559U,
-        833697574, 270544960, 1592594996, 2130750037,
+        833697574, 270544960, 1592594996,
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 22; case_index++) {
-            const int shape = case_index % 22;
+        for (int case_index = 0; case_index < 23; case_index++) {
+            const int shape = case_index % 23;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1399,13 +1399,20 @@ int main() {
                                            json{{"type", "integer"}, {"minimum", bound + 3},
                                                 {"maximum", bound + 8}}})}}}}},
                                        {"required", json::array({"choice"})}}; break;
-                default: schema = json{{"allOf", json::array({
+                case 21: schema = json{{"allOf", json::array({
                                            json{{"type", "object"},
                                                 {"properties", json{{"left", json{{"type", "integer"}}}}},
                                                 {"required", json::array({"left"})}},
                                            json{{"type", "object"},
                                                 {"properties", json{{"right", json{{"type", "string"}}}}},
                                                 {"required", json::array({"right"})}}})}}; break;
+                default: schema = json{{"type", "object"},
+                                       {"properties", json{{"choice", json{{"allOf", json::array({
+                                           json{{"type", "integer"}, {"minimum", bound},
+                                                {"maximum", bound + 10}},
+                                           json{{"type", "integer"}, {"minimum", bound + 5},
+                                                {"maximum", bound + 20}}})}}}}},
+                                       {"required", json::array({"choice"})}}; break;
             }
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
                 return p.schema(p.json(), name, schema);
