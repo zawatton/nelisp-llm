@@ -580,6 +580,149 @@ layers, and marks choices more than 2 BPW below the role median."
                    when (> (- median (cdr pair)) 2.0)
                    collect (car pair)))))))
 
+(defun nl-llm-quantize-target-expert-down-cap (tensors budget)
+  "Apply b13726's expert FFN-down sibling cap, then rerun the auction.
+TENSORS are ordered plists with :name, positive :n-elements, :boost, :choice,
+and :candidates. Candidate plists have :type, :bpw, :bytes, and :error.
+Return original candidate indices in :choices, plus :outliers and :pinned.
+This ports the low-target-BPW expert down-projection cap after the first
+auction; callers provide its selected candidates and byte budget."
+  (unless (and (integerp budget) (>= budget 0)
+               (cl-every
+                (lambda (tensor)
+                  (let ((candidates (plist-get tensor :candidates))
+                        (choice (plist-get tensor :choice)))
+                    (and (stringp (plist-get tensor :name))
+                         (integerp (plist-get tensor :n-elements))
+                         (> (plist-get tensor :n-elements) 0)
+                         (numberp (plist-get tensor :boost))
+                         (> (plist-get tensor :boost) 0)
+                         (integerp choice) (>= choice 0)
+                         (listp candidates) candidates (< choice (length candidates))
+                         (cl-every (lambda (candidate)
+                                     (and (numberp (plist-get candidate :bpw))
+                                          (integerp (plist-get candidate :bytes))
+                                          (>= (plist-get candidate :bytes) 0)
+                                          (numberp (plist-get candidate :error))))
+                                   candidates))))
+                tensors))
+    (error "Invalid expert FFN-down inputs"))
+  (let* ((count (length tensors))
+         (choices (vconcat (mapcar (lambda (tensor) (plist-get tensor :choice)) tensors)))
+         (role nil) (siblings nil))
+    (cl-loop for tensor in tensors for i from 0
+             for name = (plist-get tensor :name)
+             do (cond
+                 ((string-match-p "\\`blk\\.[0-9]+\\.ffn_down_exps\\.weight\\'" name)
+                  (push i role))
+                 ((or (string-match-p "\\`blk\\.[0-9]+\\.ffn_gate_exps\\.weight\\'" name)
+                      (string-match-p "\\`blk\\.[0-9]+\\.ffn_up_exps\\.weight\\'" name))
+                  (push i siblings))))
+    (setq role (nreverse role) siblings (nreverse siblings))
+    (cl-labels
+        ((candidate-bpw (candidate)
+           (nl-llm-quantize--round-f32 (plist-get candidate :bpw)))
+         (current-bpw (i)
+           (candidate-bpw
+            (nth (aref choices i) (plist-get (nth i tensors) :candidates))))
+         (auction-candidates (candidates)
+           (mapcar (lambda (candidate)
+                     (let ((copy (copy-sequence candidate)))
+                       (plist-put copy :bpw (candidate-bpw candidate))
+                       (plist-put copy :error
+                                  (nl-llm-quantize--round-f32
+                                   (plist-get candidate :error)))
+                       copy))
+                   candidates))
+         (mean-bpw (indices)
+           (let ((numerator 0.0) (denominator 0))
+             (dolist (i indices)
+               (let ((elements (plist-get (nth i tensors) :n-elements)))
+                 (setq numerator (+ numerator (* (float elements) (current-bpw i))
+                                   )
+                       denominator (+ denominator elements))))
+             (if (> denominator 0) (/ numerator (float denominator)) -1.0))))
+      (let* ((down-bpw (mean-bpw role))
+             (gate (mean-bpw (cl-loop for i in siblings
+                                      when (string-match-p "ffn_gate_exps"
+                                                           (plist-get (nth i tensors) :name))
+                                      collect i)))
+             (up (mean-bpw (cl-loop for i in siblings
+                                    when (string-match-p "ffn_up_exps"
+                                                         (plist-get (nth i tensors) :name))
+                                    collect i)))
+             (sibling-bpw (max gate up))
+             (outliers (cl-loop for i in role
+                                when (> (current-bpw i) sibling-bpw) collect i)))
+        (if (or (null role) (<= sibling-bpw 0.0) (<= down-bpw sibling-bpw)
+                (null outliers))
+            (list :choices (append choices nil) :outliers nil :pinned nil)
+          (let ((locked-bytes 0) (pinned nil) (remaining nil) (maps nil))
+            (dotimes (i count)
+              (let* ((tensor (nth i tensors))
+                     (candidates (plist-get tensor :candidates))
+                     (choice (aref choices i)))
+                (cond
+                 ((member i outliers)
+                  (let ((best -1) (best-bpw -1.0))
+                    (cl-loop for candidate in candidates for j from 0
+                             for bpw = (candidate-bpw candidate)
+                             when (and (<= bpw sibling-bpw) (> bpw best-bpw))
+                             do (setq best j best-bpw bpw))
+                    (if (< best 0)
+                        (progn (push (cons i tensor) remaining)
+                               (push (cons i (number-sequence 0 (1- (length candidates)))) maps))
+                      (setq choice best)
+                      (setq locked-bytes (+ locked-bytes
+                                            (plist-get (nth choice candidates) :bytes)))
+                      (push (cons i choice) pinned))))
+                 ((member i siblings)
+                  (setq locked-bytes (+ locked-bytes
+                                        (plist-get (nth choice candidates) :bytes)))
+                  (push (cons i choice) pinned))
+                 (t
+                  (when (member i role)
+                    (let* ((kept nil) (mapping nil))
+                      (cl-loop for candidate in candidates for j from 0
+                               when (<= (candidate-bpw candidate) sibling-bpw)
+                               do (push candidate kept) (push j mapping))
+                      (setq kept (nreverse kept) mapping (nreverse mapping))
+                      (let ((new-choice (cl-position (plist-get (nth choice candidates) :type)
+                                                     kept :key (lambda (candidate)
+                                                                (plist-get candidate :type))
+                                                     :test #'equal)))
+                        (when new-choice
+                          (setq candidates kept choice new-choice
+                                tensor (copy-sequence tensor))
+                          (plist-put tensor :candidates candidates)
+                          (push (cons i mapping) maps)))))
+                  (push (cons i tensor) remaining)
+                  (unless (assq i maps)
+                    (push (cons i (number-sequence 0 (1- (length candidates)))) maps))))))
+            (setq remaining (nreverse remaining) maps (nreverse maps) pinned (nreverse pinned))
+            (let ((auction-tensors nil) (remaining-indices nil))
+              (dolist (item remaining)
+                (let ((original (car item)) (tensor (cdr item)))
+                  (push original remaining-indices)
+                  (push (list :boost (nl-llm-quantize--round-f32
+                                      (plist-get tensor :boost))
+                              :candidates (auction-candidates
+                                           (plist-get tensor :candidates)))
+                        auction-tensors)))
+              (setq remaining-indices (nreverse remaining-indices)
+                    auction-tensors (nreverse auction-tensors))
+              (let* ((selected (nl-llm-quantize-target-auction
+                                auction-tensors (max 0 (- budget locked-bytes))))
+                     (result (copy-sequence choices)))
+                (dolist (entry pinned) (aset result (car entry) (cdr entry)))
+                (cl-loop for i in remaining-indices
+                         for position from 0
+                         for selected-index = (nth position (plist-get selected :choices))
+                         for mapping = (cdr (assq i maps))
+                         do (aset result i (or (nth selected-index mapping) selected-index)))
+                (list :choices (append result nil) :outliers outliers
+                      :pinned (mapcar #'car pinned))))))))))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
