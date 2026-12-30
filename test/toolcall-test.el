@@ -3078,6 +3078,36 @@
                         (split-string (buffer-string) "\n" t)))))
         (nl-llm-toolcall-test-check "Harmony XML object property union matches b13726"
           (equal actual-lines expected-lines)))
+      (let* ((additional-schema
+              '(:type "object" :properties (:name (:type "string"))
+                :additionalProperties
+                (:anyOf ((:type "object" :properties (:x (:type "integer"))
+                          :required ("x"))
+                         (:type "integer")))))
+             (parser
+              (nl-llm-toolcall-parser
+               "<|constrain|>xml <rfl:parameter name=\"config\">"
+               (list :tools
+                     (list (list :type "function"
+                                 :function
+                                 (list :name "additional_union_function"
+                                       :parameters
+                                       (list :type "object"
+                                             :properties (list :config additional-schema))))))))
+             (grammar (nl-llm-toolcall-grammar parser))
+             (actual-lines
+              (cl-remove-if-not
+               (lambda (line) (string-prefix-p "harmony-xml-parameter-value-0" line))
+               (split-string grammar "\n" t)))
+             (expected-lines
+              (mapcar (lambda (line)
+                        (replace-regexp-in-string "value-69" "value-0" line t t))
+                      (with-temp-buffer
+                        (insert-file-contents
+                         "test/fixtures/llama-b13726-harmony-xml-additional-object-union.txt")
+                        (split-string (buffer-string) "\n" t)))))
+        (nl-llm-toolcall-test-check "Harmony XML additionalProperties union matches b13726"
+          (equal actual-lines expected-lines)))
       (let* ((repeat-schema '(:type "object" :properties
                               (:serial (:type "string" :pattern "^[A-Z]{2}[0-9]{3}$"))))
              (repeat-parser

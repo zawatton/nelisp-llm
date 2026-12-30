@@ -1,0 +1,8 @@
+harmony-xml-parameter-value-69 ::= "{" space  (harmony-xml-parameter-value-69-name-kv harmony-xml-parameter-value-69-name-rest | harmony-xml-parameter-value-69-additional-kv ( "," space harmony-xml-parameter-value-69-additional-kv )* )? space "}"
+harmony-xml-parameter-value-69-additional-k ::= ["] ( [n] ([a] ([m] ([e] char+ | [^"e] char*) | [^"m] char*) | [^"a] char*) | [^"n] char* )? ["]
+harmony-xml-parameter-value-69-additional-kv ::= harmony-xml-parameter-value-69-additional-k ":" space harmony-xml-parameter-value-69-additional-value
+harmony-xml-parameter-value-69-additional-value ::= harmony-xml-parameter-value-69-additional-value-0 | integer
+harmony-xml-parameter-value-69-additional-value-0 ::= "{" space harmony-xml-parameter-value-69-additional-value-0-x-kv space "}"
+harmony-xml-parameter-value-69-additional-value-0-x-kv ::= "\"x\"" space ":" space integer
+harmony-xml-parameter-value-69-name-kv ::= "\"name\"" space ":" space string
+harmony-xml-parameter-value-69-name-rest ::= ( "," space harmony-xml-parameter-value-69-additional-kv )*
