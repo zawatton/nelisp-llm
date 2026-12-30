@@ -2755,7 +2755,26 @@
                (string-match-p "harmony-xml-parameter-20.*harmony-xml-parameter-value-20" grammar)
                (string-match-p "harmony-xml-parameter-21.*harmony-xml-parameter-value-21" grammar)
                (string-match-p "harmony-xml-parameter-16.*harmony-xml-parameter-value-16" grammar)
-               (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar)))))
+               (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar))))
+      (let* ((repeat-schema '(:type "object" :properties
+                              (:serial (:type "string" :pattern "^[A-Z]{2}[0-9]{3}$"))))
+             (repeat-parser
+              (nl-llm-toolcall-parser
+               "<|constrain|>xml <rfl:parameter name=\"serial\">"
+               (list :tools (list (list :type "function"
+                                        :function (list :name "pattern_function"
+                                                        :parameters repeat-schema))))))
+             (repeat-grammar (nl-llm-toolcall-grammar repeat-parser))
+             (expected-lines (cl-remove-if-not
+                              (lambda (line)
+                                (string-match-p "^harmony-xml-parameter-value-0" line))
+                              pattern-expected))
+             (actual-lines (cl-remove-if-not
+                            (lambda (line)
+                              (string-match-p "^harmony-xml-parameter-value-0" line))
+                            (split-string repeat-grammar "\n" t))))
+        (nl-llm-toolcall-test-check "Harmony XML bounded class repeats match b13726"
+          (equal expected-lines actual-lines))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser
               (nl-llm-toolcall-parser

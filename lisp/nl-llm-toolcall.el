@@ -2324,26 +2324,67 @@ markers remain in content until their call can be parsed."
     (or (delete-dups names) '("ARG"))))
 
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
-  "Compile anchored PATTERN made of a sequence of character classes.
+  "Compile anchored PATTERN made of character classes and simple repeats.
 Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
   (when (and (stringp pattern) (> (length pattern) 2)
              (eq (aref pattern 0) ?^)
              (eq (aref pattern (1- (length pattern))) ?$))
     (let ((cursor 1) (limit (1- (length pattern))) (index 0)
-          (valid t) pieces)
+          (valid t) pieces rules)
       (while (and valid (< cursor limit))
         (if (not (eq (aref pattern cursor) ?\[))
             (setq valid nil)
           (let ((end (string-match "]" pattern cursor)))
             (if (or (null end) (>= end limit))
                 (setq valid nil)
-              (let ((class (substring pattern cursor (1+ end))))
-                (push class pieces)
-                (setq index (1+ index) cursor (1+ end)))))))
+              (let* ((class (substring pattern cursor (1+ end)))
+                     (next (1+ end))
+                     (quantifier "")
+                     (rule-name (format "%s-%d" name (1+ index))))
+                (cond
+                 ((and (< next limit) (memq (aref pattern next) '(?* ?+ ?\?)))
+                  (setq quantifier (char-to-string (aref pattern next))
+                        next (1+ next)))
+                 ((and (< next limit) (eq (aref pattern next) ?{))
+                  (let ((quantifier-end (string-match "}" pattern next)))
+                    (if (or (null quantifier-end) (>= quantifier-end limit))
+                        (setq valid nil)
+                      (let* ((bounds (substring pattern (1+ next) quantifier-end))
+                             (parts (split-string bounds "," nil))
+                             (valid-parts
+                              (and (<= 1 (length parts) 2)
+                                   (cl-every (lambda (part)
+                                               (string-match-p "\\`[0-9]+\\'" part))
+                                             parts))))
+                        (if (not valid-parts)
+                            (setq valid nil)
+                          (let* ((minimum (string-to-number (car parts)))
+                                 (maximum (if (= (length parts) 1)
+                                              minimum
+                                            (and (not (string-empty-p (cadr parts)))
+                                                 (string-to-number (cadr parts)))))
+                                 (maximum (if (and maximum (< maximum minimum))
+                                              minimum maximum)))
+                            (if (and maximum (= maximum 0))
+                                (setq valid nil)
+                              (setq quantifier
+                                    (cond ((and (= minimum 0) (equal maximum 1)) "?")
+                                          ((and (= minimum 1) (null maximum)) "+")
+                                          ((and (= minimum 0) (null maximum)) "*")
+                                          (t (format "{%d,%s}" minimum
+                                                     (if maximum
+                                                         (number-to-string maximum) ""))))
+                                    next (1+ quantifier-end))))))))))
+                (if (string-empty-p quantifier)
+                    (push class pieces)
+                  (push (format "%s ::= %s\n" rule-name class) rules)
+                  (push (concat rule-name quantifier) pieces))
+                (setq index (1+ index) cursor next))))))
       (when (and valid (= cursor limit) (> index 0))
         (concat name " ::= " (funcall quote "\"") " ("
                 (mapconcat #'identity (nreverse pieces) " ") ") "
-                (funcall quote "\"") "\n")))))
+                (funcall quote "\"") "\n"
+                (apply #'concat (nreverse rules)))))))
 
 (defun nl-llm-toolcall--harmony-xml-parameter-rules (parser quote)
   "Build typed Harmony XML parameter rules for PARSER with QUOTE."
