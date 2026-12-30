@@ -58,7 +58,11 @@ ignore other values) and `handler_bool` (`parse_bool_value`, including its
 invalid-value error). Ten seeds of 1,000 cases across the 108 `llama-cli`
 environment rows matched on Emacs and NeLisp (10,000 cases per runtime, zero
 acceptance differences). `LLAMA_ARG_DOCKER_REPO` is excluded because the
-reference can start a real model download from that environment variable.
+reference can start a real model download from that environment variable. The
+same ten-seed environment matrix runs `llama-server`'s 168 generated rows;
+Emacs and NeLisp each matched all 10,000 server environment cases with zero
+acceptance differences. This also keeps the `--parallel 0` rejection scoped
+to the server environment pass.
 
 `test/random-cli-options.py --diagnostics` compares the first parser error
 line. The ten-seed Emacs matrix and seed `1` on both runtimes had zero
@@ -1029,14 +1033,15 @@ truncation, odd code payloads, empty rows, and mismatched vocabulary sizes.
 | 79 | `llama-server` | `["--parallel", "4"]` | accept | accept | server parallelism |
 | 80 | `llama-server` | `["--parallel", "0"]` | reject | reject | server parallelism rejects zero |
 | 81 | `llama-server` | `["--parallel", "bad"]` | reject | reject | server parallelism integer error |
-| 82 | `llama-server` | `["--service-sock", "llama.sock"]` | accept | accept | service socket suffix |
-| 83 | `llama-server` | `["--service-sock", "llama.socket"]` | reject | reject | invalid service socket suffix |
-| 84 | `llama-server` | `["--agent"]` | accept | accept | enable all server tools and MCP proxy |
-| 85 | `llama-server` | `["--no-agent"]` | accept | accept | disable server tools and MCP proxy |
-| 86 | `llama-server` | `["--pooling", "rank"]` | accept | accept | server pooling rank enum |
-| 87 | `llama-server` | `["--tools", "read_file,grep_search"]` | accept | accept | server tool list |
-| 88 | `llama-server` | `["--cache-prompt"]` | accept | accept | server prompt cache flag |
-| 89 | `llama-server` | `["--slot-save-path", "."]` | accept | accept | server slot save directory |
-| 90 | `llama-server` | `["--slot-save-path", "missing-directory"]` | reject | reject | missing server slot directory |
-| 91 | `llama-server` | `["--connect-code", "0123456789abcdef0123456789abcdef01234567"]` | accept | accept | 40-character connect code |
-| 92 | `llama-server` | `["--connect-code", "short"]` | reject | reject | invalid connect code length |
+| 82 | `llama-cli` | `["--parallel", "0"]` | accept | accept | CLI parallel accepts zero |
+| 83 | `llama-server` | `["--service-sock", "llama.sock"]` | accept | accept | service socket suffix |
+| 84 | `llama-server` | `["--service-sock", "llama.socket"]` | reject | reject | invalid service socket suffix |
+| 85 | `llama-server` | `["--agent"]` | accept | accept | enable all server tools and MCP proxy |
+| 86 | `llama-server` | `["--no-agent"]` | accept | accept | disable server tools and MCP proxy |
+| 87 | `llama-server` | `["--pooling", "rank"]` | accept | accept | server pooling rank enum |
+| 88 | `llama-server` | `["--tools", "read_file,grep_search"]` | accept | accept | server tool list |
+| 89 | `llama-server` | `["--cache-prompt"]` | accept | accept | server prompt cache flag |
+| 90 | `llama-server` | `["--slot-save-path", "."]` | accept | accept | server slot save directory |
+| 91 | `llama-server` | `["--slot-save-path", "missing-directory"]` | reject | reject | missing server slot directory |
+| 92 | `llama-server` | `["--connect-code", "0123456789abcdef0123456789abcdef01234567"]` | accept | accept | 40-character connect code |
+| 93 | `llama-server` | `["--connect-code", "short"]` | reject | reject | invalid connect code length |

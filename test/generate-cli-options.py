@@ -1324,6 +1324,9 @@ def main():
         validator = (source_option.get("validator") if source_option.get("local_parser") else
                      next((custom_validators[name] for name in names
                            if name in custom_validators), None))
+        if (validator == "server-parallel" and
+                "llama-server" not in table_option["programs"]):
+            validator = None
         value_transform = (source_option.get("value_transform") if source_option.get("local_parser") else
                            next((value_transforms[name] for name in names
                                  if name in value_transforms), None))
@@ -2720,7 +2723,7 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
       (unless (eq value :skip) (setq result (plist-put result target value)))))
   result)
 
-(defun nl-llm-args--environment-defaults (result)
+(defun nl-llm-args--environment-defaults (result &optional program)
   "Apply environment values for generated option rows to RESULT."
   (dolist (row (sort (copy-sequence nl-llm-args-option-table)
                      (lambda (left right)
@@ -2729,7 +2732,9 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
                      )
     (let* ((environment (plist-get row :environment))
            (value (and environment (getenv environment))))
-      (when value
+      (when (and value
+                 (or (null program)
+                     (member program (plist-get row :programs))))
         (let ((parsed (if (plist-get row :takes-value)
                           (nl-llm-args--parse-option-value
                            row value environment)
@@ -3112,7 +3117,7 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "        (side-effects nil)",
         "        (handler-value nil)",
         "        (result (nl-llm-args--environment-defaults",
-        "                 (nl-llm-args--system-ini-defaults))))",
+        "                 (nl-llm-args--system-ini-defaults) (or program \"llama-cli\"))))",
         "    (when (equal program \"llama-gguf-split\")",
         "      (let ((parsed (nl-llm-args--parse-gguf-split arguments)))",
         "        (when (and (plist-get parsed :input)",

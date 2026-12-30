@@ -95,6 +95,7 @@ CASES = [
     ("llama-server", ["--parallel", "4"], "server parallelism"),
     ("llama-server", ["--parallel", "0"], "server parallelism rejects zero"),
     ("llama-server", ["--parallel", "bad"], "server parallelism integer error"),
+    ("llama-cli", ["--parallel", "0"], "CLI parallel accepts zero"),
     ("llama-server", ["--service-sock", "llama.sock"], "service socket suffix"),
     ("llama-server", ["--service-sock", "llama.socket"], "invalid service socket suffix"),
     ("llama-server", ["--agent"], "enable all server tools and MCP proxy"),

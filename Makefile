@@ -3,6 +3,7 @@ EMACS ?= emacs
 PHOTON ?= ../nelisp-photon/lisp
 NELISP ?= ../nelisp/target/nelisp
 LLAMA_REF ?= /tmp/llama-ref
+CLI_ENV_SEEDS ?= 552743 655817 823123 991073 1234567 2345671 3456787 4567891 5678903 6789019
 
 
 # Byte-compilation.  Nothing here was ever compiled, so every one of these
@@ -37,7 +38,8 @@ test-cli:
 	python3 test/cli-source-options.py
 	python3 test/cli-source-session-commands.py
 	python3 test/random-cli-option-mapping.py
-	python3 test/random-cli-env.py --runner $(EMACS) --program llama-cli
+	for seed in $(CLI_ENV_SEEDS); do python3 test/random-cli-env.py --runner $(EMACS) --program llama-cli --cases 1000 --seed $$seed || exit; done
+	for seed in $(CLI_ENV_SEEDS); do python3 test/random-cli-env.py --runner $(EMACS) --program llama-server --cases 1000 --seed $$seed || exit; done
 	python3 test/random-cli-params.py --runner $(EMACS) --cases 1000
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-completion --cases 1000
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-perplexity --cases 1000
@@ -85,7 +87,8 @@ test-cli-nelisp:
 	python3 test/cli-source-options.py
 	python3 test/cli-source-session-commands.py
 	python3 test/random-cli-option-mapping.py
-	python3 test/random-cli-env.py --runner $(NELISP) --program llama-cli
+	for seed in $(CLI_ENV_SEEDS); do python3 test/random-cli-env.py --runner $(NELISP) --program llama-cli --cases 1000 --seed $$seed || exit; done
+	for seed in $(CLI_ENV_SEEDS); do python3 test/random-cli-env.py --runner $(NELISP) --program llama-server --cases 1000 --seed $$seed || exit; done
 	python3 test/random-cli-params.py --runner $(NELISP) --cases 1000
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-completion --cases 1000
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-perplexity --cases 1000

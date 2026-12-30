@@ -35,7 +35,7 @@ def main():
     parser.add_argument("--program", default="llama-cli",
                         choices=("llama-cli", "llama-completion", "llama-perplexity",
                                  "llama-imatrix", "llama-bench", "llama-gguf-split",
-                                 "llama-batched-bench"))
+                                 "llama-batched-bench", "llama-server"))
     parser.add_argument("--seed", type=int, default=104729)
     parser.add_argument("--cases", type=int, default=1000)
     args = parser.parse_args()
