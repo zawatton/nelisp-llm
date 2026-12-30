@@ -388,3 +388,6 @@ tensor shapes and compares the outputs on both runtimes.
 unprocessed expert names with the reference error text. Its generator covers
 empty caches and 64 seeded partial caches with multiple layers and names on
 Emacs and NeLisp.
+BailingMoeV3's MTP-only metadata filename rule and the underlying GGUF naming
+convention now match 100 b13726 cases across directory/file outputs, model and
+base names, finetune/version fields, and file types on both runtimes.

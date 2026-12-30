@@ -1431,6 +1431,43 @@ Signal the source's unprocessed expert error when EXPERT-NAMES is nonempty."
       (error "ValueError: Unprocessed experts: [%s]"
              (mapconcat #'nl-llm-convert--python-repr names ", ")))))
 
+(defun nl-llm-convert-gguf-naming-convention (model-name base-name finetune version
+                                                         size-label output-type model-type)
+  "Return the b13726 GGUF filename stem for the supplied naming fields."
+  (let* ((present (lambda (value) (and value (not (eq value :null)))))
+         (name (cond ((funcall present base-name) base-name)
+                     ((funcall present model-name) model-name)
+                     (t "ggml-model")))
+         (name (replace-regexp-in-string "/" "-"
+                                         (replace-regexp-in-string " " "-" (string-trim name) t t) t t))
+         (part (lambda (value upper)
+                 (if (funcall present value)
+                     (let ((formatted (replace-regexp-in-string
+                                       " " "-" (string-trim value) t t)))
+                       (concat "-" (if upper (upcase formatted) formatted)))
+                   "")))
+         (parameters (if (funcall present size-label) (concat "-" size-label) "")))
+    (concat name parameters (funcall part finetune nil) (funcall part version nil)
+            (funcall part output-type t) (funcall part model-type nil))))
+
+(defun nl-llm-convert-bailingmoe3-mtp-output-path (fname-out from-dir mtp-only
+                                                             ftype-name model-name base-name
+                                                             finetune version parent)
+  "Apply b13726 BailingMoeV3Model.prepare_metadata MTP filename handling."
+  (if (not (and (nl-llm-convert--python-truthy-p mtp-only)
+                (nl-llm-convert--python-truthy-p from-dir)))
+      fname-out
+    (let* ((parent (if (or (null parent) (equal parent "")) ""
+                     (directory-file-name parent)))
+           (separator (string-match "_" ftype-name))
+           (output-type (if separator (substring ftype-name (1+ separator)) ""))
+           (stem (nl-llm-convert-gguf-naming-convention
+                  model-name base-name finetune version nil output-type nil)))
+      (concat (cond ((equal parent "") "")
+                    ((equal parent "/") "/")
+                    (t (concat parent "/")))
+              "mtp-" stem ".gguf"))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
