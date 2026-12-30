@@ -704,3 +704,10 @@ of Tiny Aya's `⅗1234567٠١٢` case on the Llama BPE vocabulary now matches th
 reference vector `71567,100,16,11727,19282,109321,109610,110546` on both
 runtimes. Tiny Aya's decimal `num3` pass stays separate from its following
 o200k pass so preceding nondecimal number characters cannot swallow that run.
+
+An attempted fresh all-pre matrix (seed 903103, 341 configurations, nine
+cases each) was stopped after 26 configurations in 7m51s because each
+configuration reloads the full vocabulary separately in Emacs and NeLisp. It
+did not produce full-matrix counts. This leaves the requested exhaustive
+boolean/pre-tokenizer sweep unverified; the only remaining coordinator-known
+failing class is Spark2.5, with the example and baseline count above.
