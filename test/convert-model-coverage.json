@@ -63,6 +63,18 @@
       "test/convert-gpt2-modify-test.el"
     ]
   },
+  "AionInstructForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-aion-test.el"
+    ]
+  },
+  "Y2kSwaForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-aion-test.el"
+    ]
+  },
   "RuGPT3XLForCausalLM": {
     "status": "not done",
     "tests": [

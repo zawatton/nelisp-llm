@@ -1,12 +1,18 @@
 ;;; convert-aion-test.el --- Aion metadata parity -*- lexical-binding: t; -*-
 (require 'json)
-(require 'nl-llm-convert-base)
+(require 'nl-llm-convert-aion)
 
 (let* ((file (getenv "CONVERT_AION_CASES"))
        (cases (with-temp-buffer
                 (insert-file-contents file)
                 (json-parse-buffer :object-type 'hash-table :array-type 'list)))
        (count 0))
+  (let* ((expected (gethash "vocab_operations" (car cases)))
+         (actual (mapcar (lambda (operation)
+                           (cons (symbol-name (car operation)) (cdr operation)))
+                         (nl-llm-convert-aion-vocab-operations))))
+    (unless (equal actual expected)
+      (error "Aion vocabulary call mismatch: %S != %S" actual expected)))
   (dolist (case cases)
     (let* ((config (gethash "config" case))
            (actual (nl-llm-convert-aion-gguf-operations

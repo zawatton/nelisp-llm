@@ -9,7 +9,7 @@ The source currently registers 376 unique names (the task brief says
 | Status | Registered name | Model class | Source / kind | Proof test |
 | --- | --- | --- | --- | --- |
 | not done | `AfmoeForCausalLM` | `AfmoeModel` | `conversion/afmoe.py (text:afmoe)` | — |
-| not done | `AionInstructForCausalLM` | `AionModel` | `conversion/aion.py (text:aion)` | — |
+| not done | `AionInstructForCausalLM` | `AionModel` | `conversion/aion.py (text:aion)` | `test/convert-aion-test.el` |
 | not done | `Apertus1p5ForConditionalGeneration` | `Apertus1p5Model` | `conversion/apertus.py (text:apertus)` | — |
 | not done | `Apertus1p5TextForCausalLM` | `Apertus1p5Model` | `conversion/apertus.py (text:apertus)` | — |
 | not done | `ApertusForCausalLM` | `ApertusModel` | `conversion/apertus.py (text:apertus)` | — |
@@ -375,7 +375,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `XLMRobertaModel` | `XLMRobertaModel` | `conversion/bert.py (text:bert)` | — |
 | not done | `Xing4_0ForCausalLM` | `Xing4_0Model` | `conversion/xing.py (text:xing)` | — |
 | not done | `XverseForCausalLM` | `XverseModel` | `conversion/xverse.py (text:xverse)` | — |
-| not done | `Y2kSwaForCausalLM` | `AionModel` | `conversion/aion.py (text:aion)` | — |
+| not done | `Y2kSwaForCausalLM` | `AionModel` | `conversion/aion.py (text:aion)` | `test/convert-aion-test.el` |
 | not done | `YoutuForCausalLM` | `DeepseekV2Model` | `conversion/deepseek.py (text:deepseek)` | — |
 | not done | `YoutuVLForConditionalGeneration` | `YoutuVLVisionModel` | `conversion/youtuvl.py (mmproj:youtuvl)` | — |
 | not done | `YuE2ForCausalLM` | `YuE2MmprojModel` | `conversion/yue2.py (mmproj:yue2)` | — |

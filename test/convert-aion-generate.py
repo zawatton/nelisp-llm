@@ -24,6 +24,20 @@ exec(compile(ast.fix_missing_locations(ast.Module(body=[method], type_ignores=[]
               str(SOURCE), "exec"), scope)
 source_method = scope["set_gguf_parameters"]
 
+vocab_method = next(n for n in klass.body if isinstance(n, ast.FunctionDef)
+                    and n.name == "set_vocab")
+vocab_method.decorator_list = []
+vocab_scope = {}
+exec(compile(ast.fix_missing_locations(ast.Module(body=[vocab_method], type_ignores=[])),
+              str(SOURCE), "exec"), vocab_scope)
+source_vocab_method = vocab_scope["set_vocab"]
+vocab_calls = []
+class VocabProbe:
+    def _set_vocab_gpt2(self):
+        vocab_calls.append(["set_vocab_gpt2"])
+source_vocab_method(VocabProbe())
+vocab_operations = vocab_calls
+
 hand = [
     {"layer_types": [], "sliding_window": 0, "rope_parameters": {"sliding_attention": {}}},
     {"layer_types": ["full_attention"], "sliding_window": 128,
@@ -75,7 +89,8 @@ for name, config in cases:
         expected = {"operations": calls}
     except ValueError as error:
         expected = {"error": str(error)}
-    results.append({"name": name, "config": config, "expected": expected})
+    results.append({"name": name, "config": config, "expected": expected,
+                    "vocab_operations": vocab_operations})
 
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 OUTPUT.write_text(json.dumps(results, separators=(",", ":")), encoding="utf-8")
