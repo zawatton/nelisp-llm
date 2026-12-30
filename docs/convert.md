@@ -458,6 +458,9 @@ The opening `_prepare_fp8_e4m3_tensors` config pass now collects tensor/channel
 float8 groups and detects block/group layouts that require dequantization. Its
 source-extracted cases include 8 named shapes and 512 seeded group configs;
 all 520 pass on both runtimes.
+The next FP8 preparation step now resolves all three b13726 scale suffixes to
+their source weight and drops orphan or unrelated scales. Its source-extracted
+test passes 5 named cases and 512 seeded name/presence cases on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.

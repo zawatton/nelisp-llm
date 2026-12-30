@@ -1686,6 +1686,23 @@ OVERRIDDEN-MODIFIER indicates that a subclass overrides `modify_tensors'."
        groups)
       (list quant-config (nreverse fp8-configs) (if unsupported t :false)))))
 
+(defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
+  "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
+  (let ((weight-name
+         (cond ((string-suffix-p ".weight_scale" scale-name)
+                (substring scale-name 0 (- (length scale-name) (length "_scale"))))
+               ((string-suffix-p "_scale_inv" scale-name)
+                (substring scale-name 0 (- (length scale-name) (length "_scale_inv"))))
+               ((string-suffix-p ".qscale_weight" scale-name)
+                (concat (substring scale-name 0 (- (length scale-name)
+                                                   (length "qscale_weight"))) "weight")))))
+    (if (and weight-name
+             (if (hash-table-p model-tensor-names)
+                 (gethash weight-name model-tensor-names)
+               (member weight-name model-tensor-names)))
+        weight-name
+      :null)))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 
