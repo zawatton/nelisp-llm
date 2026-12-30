@@ -1118,6 +1118,66 @@ paths. WCE and trimming paths are handled separately."
                                   (plist-get slice :n-rows)))))))
     (list :error total :mse total)))
 
+(defun nl-llm-quantize-target-score-wce-rows (slices)
+  "Score quantized rows with the b13726 weighted cosine error.
+Each slice is a plist with positive :n-rows, a binary32 :values vector, and
+:rows whose :source and :dequantized vectors have equal positive length.
+Return the unnormalized tensor score in :error and :wce."
+  (unless (and (listp slices)
+               (cl-every
+                (lambda (slice)
+                  (and (integerp (plist-get slice :n-rows))
+                       (> (plist-get slice :n-rows) 0)
+                       (let ((values (plist-get slice :values)))
+                         (and (vectorp values) (cl-every #'numberp values)))
+                       (listp (plist-get slice :rows))
+                       (cl-every
+                        (lambda (row)
+                          (let ((source (plist-get row :source))
+                                (decoded (plist-get row :dequantized)))
+                            (and (vectorp source) (vectorp decoded)
+                                 (> (length source) 0)
+                                 (= (length source) (length decoded))
+                                 (cl-every #'numberp source)
+                                 (cl-every #'numberp decoded))))
+                        (plist-get slice :rows))))
+                slices))
+    (error "Invalid target WCE rows"))
+  (let ((total 0.0))
+    (dolist (slice slices)
+      (let ((values (plist-get slice :values))
+            (row-sum 0.0) (row-count 0))
+        (dolist (row (plist-get slice :rows))
+          (let ((source (plist-get row :source))
+                (decoded (plist-get row :dequantized))
+                (dot 0.0) (nx 0.0) (ny 0.0))
+            (unless (= (length values) (length source))
+              (error "Target WCE weight length mismatch"))
+            (dotimes (index (length source))
+              (let* ((weight (max 0.0
+                                  (float (nl-llm-quantize--round-f32
+                                          (aref values index)))))
+                     (x (float (nl-llm-quantize--round-f32
+                                (aref source index))))
+                     (y (float (nl-llm-quantize--round-f32
+                                (aref decoded index))))
+                     (weighted-y (* y weight)))
+                (setq dot (+ dot (* x weighted-y))
+                      ny (+ ny (* y weighted-y))
+                      nx (+ nx (* x x weight)))))
+            (let* ((product (* nx ny))
+                   (similarity
+                    (if (<= product 1.0e-12)
+                        (if (and (<= nx 1.0e-12) (<= ny 1.0e-12)) 1.0 0.0)
+                      (/ dot (sqrt product))))
+                   (similarity (min 1.0 (max -1.0 similarity))))
+              (setq row-sum (+ row-sum (- 1.0 similarity))
+                    row-count (1+ row-count)))))
+        (when (> row-count 0)
+          (setq total (+ total (* (/ row-sum (float row-count))
+                                  (plist-get slice :n-rows)))))))
+    (list :error total :wce total)))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")

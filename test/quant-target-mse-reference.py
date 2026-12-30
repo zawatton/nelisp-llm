@@ -15,7 +15,7 @@ SOURCE = r'''#include <algorithm>
 #include <vector>
 struct Row { std::vector<float> x,y; };
 struct Slice { int64_t nrows; bool has_values,has_acts; std::vector<float> values,acts; std::vector<Row> rows; };
-int main(){int count;std::cin>>count;while(count--){int ns;std::cin>>ns;std::vector<Slice>s(ns);for(auto&a:s){int nr;std::cin>>a.nrows>>nr>>a.has_values>>a.has_acts;a.rows.resize(nr);for(auto&r:a.rows){int n;std::cin>>n;r.x.resize(n);r.y.resize(n);for(int i=0;i<n;++i)std::cin>>r.x[i];for(int i=0;i<n;++i)std::cin>>r.y[i];}if(a.has_values){int n;std::cin>>n;a.values.resize(n);for(float&v:a.values)std::cin>>v;}if(a.has_acts){int n;std::cin>>n;a.acts.resize(n);for(float&v:a.acts)std::cin>>v;}}double total=0.0;for(auto&a:s){double slice=0.0;for(auto&r:a.rows){double norm=0.0,err=0.0,bias=0.0,bias_err=0.0;for(size_t i=0;i<r.x.size();++i){float x=r.x[i];double d=(double)r.y[i]-(double)x;if(a.has_values&&a.has_acts){double act=(double)a.acts[i];double variance=std::max(0.0,(double)a.values[i]-act*act);norm+=variance*(double)x*(double)x;bias+=act*(double)x;double w=(double)std::max(0.0f,a.values[i]);err+=w*d*d;bias_err+=act*d;}else if(a.has_values){float w=std::max(0.0f,a.values[i]);float wx=w*x;norm+=(double)(wx*x);err+=(double)w*d*d;}else{norm+=(double)(x*x);err+=d*d;}}if(a.has_values&&a.has_acts){norm+=bias*bias;err+=bias_err*bias_err;}slice+=norm>1e-12?err/norm:0.0;}if(!a.rows.empty())total+=slice/(double)a.rows.size()*(double)a.nrows;}std::cout<<std::setprecision(17)<<total<<"\n";}}
+int main(){int count;std::cin>>count;while(count--){int ns;std::cin>>ns;std::vector<Slice>s(ns);for(auto&a:s){int nr;std::cin>>a.nrows>>nr>>a.has_values>>a.has_acts;a.rows.resize(nr);for(auto&r:a.rows){int n;std::cin>>n;r.x.resize(n);r.y.resize(n);for(int i=0;i<n;++i)std::cin>>r.x[i];for(int i=0;i<n;++i)std::cin>>r.y[i];}if(a.has_values){int n;std::cin>>n;a.values.resize(n);for(float&v:a.values)std::cin>>v;}if(a.has_acts){int n;std::cin>>n;a.acts.resize(n);for(float&v:a.acts)std::cin>>v;}}double total=0.0,wcetotal=0.0;for(auto&a:s){double slice=0.0,wceslice=0.0;for(auto&r:a.rows){double norm=0.0,err=0.0,bias=0.0,bias_err=0.0;for(size_t i=0;i<r.x.size();++i){float x=r.x[i];double d=(double)r.y[i]-(double)x;if(a.has_values&&a.has_acts){double act=(double)a.acts[i];double variance=std::max(0.0,(double)a.values[i]-act*act);norm+=variance*(double)x*(double)x;bias+=act*(double)x;double w=(double)std::max(0.0f,a.values[i]);err+=w*d*d;bias_err+=act*d;}else if(a.has_values){float w=std::max(0.0f,a.values[i]);float wx=w*x;norm+=(double)(wx*x);err+=(double)w*d*d;}else{norm+=(double)(x*x);err+=d*d;}}if(a.has_values&&a.has_acts){norm+=bias*bias;err+=bias_err*bias_err;}slice+=norm>1e-12?err/norm:0.0;if(a.has_values){double dot=0.0,nx=0.0,ny=0.0;for(size_t i=0;i<r.x.size();++i){double w=std::max(0.0f,a.values[i]);double x=r.x[i],y=r.y[i],yw=y*w;dot+=x*yw;ny+=y*yw;nx+=x*x*w;}double p=nx*ny,cs=p<=1e-12?(nx<=1e-12&&ny<=1e-12?1.0:0.0):dot/std::sqrt(p);cs=std::min(1.0,std::max(-1.0,cs));wceslice+=(1.0-cs);}}if(!a.rows.empty()){total+=slice/(double)a.rows.size()*(double)a.nrows;wcetotal+=wceslice/(double)a.rows.size()*(double)a.nrows;}}std::cout<<std::setprecision(17)<<total<<" "<<wcetotal<<"\n";}}
 '''
 
 def f32(x):
@@ -88,8 +88,11 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-target-mse-") as temp:
     expected = subprocess.run([str(exe)], input="\n".join(records)+"\n", text=True,
                               stdout=subprocess.PIPE, check=True).stdout.splitlines()
     case_forms = []
+    wce_forms = []
     for ix, (slices, value) in enumerate(zip(cases, expected)):
+        expected_mse, expected_wce = map(float, value.split())
         slice_forms = []
+        wce_slice_forms = []
         for nrows, rows, values, activations in slices:
             row_forms = []
             for source, decoded in rows:
@@ -101,12 +104,21 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-target-mse-") as temp:
             activation_form = ("nil" if activations is None else "(vector " + " ".join(
                 f"(nl-llm-quantize--round-f32 {value!r})" for value in activations) + ")")
             slice_forms.append(f"(list :n-rows {nrows} :values {value_form} :activations {activation_form} :rows (list {' '.join(row_forms)}))")
-        want = float(value)
+            if values is not None:
+                wce_slice_forms.append(f"(list :n-rows {nrows} :values {value_form} :rows (list {' '.join(row_forms)}))")
+        want = expected_mse
         case_forms.append(
             f"(let ((actual (nl-llm-quantize-target-score-mse-rows (list {' '.join(slice_forms)})))) "
             f"(unless (and (= (plist-get actual :error) {want!r}) "
             f"(= (plist-get actual :mse) {want!r})) "
             f"(error \"target MSE case {ix}: %S expected={want!r}\" actual)))")
+        if wce_slice_forms:
+            wce_forms.append(
+                f"(let ((actual (nl-llm-quantize-target-score-wce-rows (list {' '.join(wce_slice_forms)})))) "
+                f"(unless (and (= (plist-get actual :error) {expected_wce!r}) "
+                f"(= (plist-get actual :wce) {expected_wce!r})) "
+                f"(error \"target WCE case {ix}: %S expected={expected_wce!r}\" actual)))")
+    case_forms.extend(wce_forms)
     chunk_size = 20
     for runtime in (
         [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT/"lisp"), "-L", str(ROOT/"tools"), "-l", str(ROOT/"tools/quantize.el")],

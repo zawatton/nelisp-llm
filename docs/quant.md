@@ -806,7 +806,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Pre-scored target-size candidate planning | exact Pareto choices, auction results, pin reachability, and total-byte accounting for 500 generated cases on Emacs and NeLisp |
 | Target tensor quality-priority boosts | exact global-BPW gating, probe bypass, dense FFN-down error taper, tied embedding taper, output and attention-value boosts for 508 cases on Emacs and NeLisp |
 | Target DKL probe-to-candidate scaling | exact match, exclusion, unprobed, duplicate, and invalid-score handling for 308 cases on Emacs and NeLisp |
-| Target normalized MSE scoring with values and activation weights | exact error and MSE totals for 205 varied slice/row/column cases, including unweighted, values-only, activations-only, and combined cases, on Emacs and NeLisp |
+| Target MSE and weighted cosine scoring | exact MSE totals for 205 varied slice/row/column cases and exact WCE totals for all generated value-weighted cases on Emacs and NeLisp |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
@@ -861,10 +861,10 @@ model-planning flow, probe metadata updates, and output/report behavior.
   optional imatrix weights; wiring this API into the CLI remains open.
 - DKL probe rows now have a pure-Lisp filter and target-scoring preparation
   helper. They are not yet wired into target-size/bpw model planning or
-  end-to-end model quantization. Target error scoring has a reference-tested
-  unweighted, values-only, and activation-aware normalized MSE row helper.
-  WCE for angle-sensitive tensors, sample trimming at 100 rows, and end-to-end tensor
-  candidate scoring remain unimplemented.
+  end-to-end model quantization. Target error scoring has reference-tested
+  unweighted, values-only, and activation-aware normalized MSE, plus weighted
+  cosine scoring. Sample trimming at 100 rows and end-to-end tensor candidate
+  scoring remain unimplemented.
 
 ## Hand-picked type option cases
 
