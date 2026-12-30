@@ -605,6 +605,14 @@ int main() {
         (error "Target plan GGUF selected type mismatch"))
       (unless (and (equal (plist-get cli :path) {json.dumps(str(cli_output))})
                    (eq (plist-get (car (plist-get cli :resolved-types)) :type) 'q4_0)
+                   (string= (plist-get cli :build-info)
+                            {json.dumps(REFERENCE_BUILD_INFO)})
+                   (numberp (plist-get cli :quantize-time-ms))
+                   (>= (plist-get cli :quantize-time-ms) 0)
+                   (= (plist-get cli :quantize-time-ms)
+                      (plist-get cli :total-time-ms))
+                   (string-match-p "main: quantize time =" (plist-get cli :timing-report))
+                   (string-match-p "main:    total time =" (plist-get cli :timing-report))
                    (= (nl-llm-quantize--gguf-get
                        (plist-get cli :metadata) "quant.test.cli") 42)
                    (= (nl-llm-quantize--gguf-get

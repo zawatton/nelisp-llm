@@ -6025,7 +6025,9 @@ When FIELDS is nil, use the pinned reference-build fields in this file."
   "Parse and execute a supported GGUF request from command-line ARGUMENTS.
 The adapter runs `nl-llm-quantize-gguf-file' in-process for ordinary GGUF
 conversion.  `--dry-run' returns the resolved request without writing output;
-it does not reproduce the executable's model-load report or checkpoint file."
+it does not reproduce the executable's model-load report or checkpoint file.
+The result includes the pinned b13726 build-info text and measured elapsed
+milliseconds in both timing slots."
   (let* ((request (nl-llm-quantize-parse-command-line arguments))
          (options (copy-sequence (plist-get request :options)))
          (ftype (plist-get request :ftype))
@@ -6047,13 +6049,21 @@ it does not reproduce the executable's model-load report or checkpoint file."
                                         (abs (plist-get entry :value))
                                       (plist-get entry :value)))))
                kv)))))
-    (let ((result
-           (nl-llm-quantize-gguf-file
-            (plist-get request :input)
-            (unless (plist-get options :dry-run) (plist-get request :output))
-            (plist-get ftype :name) (plist-get request :overrides) options
-            (plist-get request :imatrix))))
-      (plist-put result :command-request request))))
+    (let* ((started (float-time))
+           (result
+            (nl-llm-quantize-gguf-file
+             (plist-get request :input)
+             (unless (plist-get options :dry-run) (plist-get request :output))
+             (plist-get ftype :name) (plist-get request :overrides) options
+             (plist-get request :imatrix)))
+           (elapsed-ms (* 1000.0 (- (float-time) started))))
+      (setq result (plist-put result :command-request request))
+      (setq result (plist-put result :build-info (nl-llm-quantize-build-info)))
+      (setq result (plist-put result :quantize-time-ms elapsed-ms))
+      (setq result (plist-put result :total-time-ms elapsed-ms))
+      (plist-put result :timing-report
+                 (format "\nmain: quantize time = %8.2f ms\nmain:    total time = %8.2f ms\n"
+                         elapsed-ms elapsed-ms)))))
 
 (provide 'nl-llm-quantize-options)
 
