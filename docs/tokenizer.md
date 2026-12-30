@@ -226,6 +226,16 @@ DeepSeek Coder, Falcon, Nomic BERT, and three llama-bpe variants (`add_bos`,
 These results show that the earlier fixture and alias sweeps do not establish
 parity for the broader input shapes.
 
+The WPM invalid-byte probe has a source/oracle contradiction. On the Nomic
+vocabulary, the installed reference returns IDs `6,3` for raw byte `f0`, but
+returns no IDs for valid UTF-8 `efbfbd`. In the checked-out b13726
+`llm_tokenizer_wpm_session::preprocess`, `unicode_cpts_from_utf8` turns invalid
+`f0` into U+FFFD and `preprocess` explicitly skips U+FFFD; with
+`add_special=false`, that source path therefore has no words and no IDs. The
+two observed oracle results cannot both follow that source path. I left the
+WPM implementation source-aligned and recorded the exact bytes and outputs
+rather than making an oracle-only branch.
+
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in
