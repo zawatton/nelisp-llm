@@ -95,6 +95,17 @@
       (let ((filtered (nl-llm-convert-mmproj-filter-tensor-name name)))
         (when filtered (cons filtered generator))))))
 
+(defun nl-llm-convert-januspro-vision-modify-tensors (data name bid tensor-map)
+  "Apply JanusProVisionModel.modify_tensors to DATA, NAME, BID, and TENSOR-MAP."
+  (ignore bid)
+  (cond ((or (string-prefix-p "model.aligner." name)
+             (string-prefix-p "aligner." name))
+         (nl-llm-convert-januspro-map-aligner-tensor data name))
+        ((or (string-prefix-p "model.vision_model." name)
+             (string-prefix-p "vision_model." name))
+         (list (nl-llm-convert-mmproj-modify-step data name tensor-map)))
+        (t nil)))
+
 (provide 'nl-llm-convert-januspro)
 
 ;;; nl-llm-convert-januspro.el ends here

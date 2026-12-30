@@ -799,3 +799,9 @@ applies the MMProj and ModelBase filters while preserving tensor loaders. Its
 source-AST oracle checks each prefix and near miss, language-model filtering,
 base name rewrites, and 1,280 seeded names; all 1,299 cases pass on Emacs and
 NeLisp.
+
+Janus-Pro vision tensor modification now routes aligner tensors through the
+projector mapper, vision tensors through the shared MMProj map, and drops other
+names. Its source-AST oracle uses the b13726 MMProj tensor map and checks 1,280
+seeded route/name combinations plus errors; all 1,296 cases pass on Emacs and
+NeLisp.
