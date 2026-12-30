@@ -300,3 +300,5 @@ The decision `set_vocab` override is ported as writer operations and matches
 resulting GPT-2 vocabulary call, token type count, and full template payload.
 
 BERT's Sentence-Transformers dense projection extra tensor method matches 69 source cases, including its selection guard, config validation errors, output embedding length metadata, and `dense_2` weight naming.
+
+Bienenelfe1's constructor hparam aliases match 66 b13726 executions, including override of preexisting aliases and list/scalar expert widths.

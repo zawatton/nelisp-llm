@@ -874,6 +874,13 @@ branch is not selected. WEIGHT is supplied by the safetensors reader."
     (list (list (list 'add_embedding_length_out (gethash "out_features" config)))
           (list (list "dense_2" weight)))))
 
+(defun nl-llm-convert-bienenelfe1-init-hparams (hparams)
+  "Apply b13726 Bienenelfe1Model.__init__ hparam aliases to HPARAMS."
+  (puthash "num_shared_experts" 1 hparams)
+  (puthash "route_norm" (gethash "norm_topk_prob" hparams) hparams)
+  (puthash "intermediate_size" (gethash "moe_intermediate_size" hparams) hparams)
+  hparams)
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
