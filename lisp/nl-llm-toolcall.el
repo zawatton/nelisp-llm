@@ -2809,6 +2809,15 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
           (setq result (plist-put result :maximum maximum))))
       result)))
 
+(defun nl-llm-toolcall--harmony-xml-versioned-uuid-format (schema)
+  "Normalize b13726's recognized UUID version formats in SCHEMA."
+  (let ((format-name (and (listp schema) (plist-get schema :format))))
+    (if (and (equal (plist-get schema :type) "string")
+             (stringp format-name)
+             (string-match-p "\\`uuid[1-5]\\'" format-name))
+        (plist-put (copy-sequence schema) :format "uuid")
+      schema)))
+
 (defun nl-llm-toolcall--harmony-xml-allof-component (schema)
   "Resolve a reference child before the b13726 allOf merger visits it."
   (let ((target (and (listp schema)
@@ -2818,7 +2827,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
 
 (defun nl-llm-toolcall--harmony-xml-unwrapping-allof (schema)
   "Resolve supported object and single-child allOf schemas like b13726."
-  (setq schema (nl-llm-toolcall--harmony-xml-integer-schema-bounds schema))
+  (setq schema
+        (nl-llm-toolcall--harmony-xml-versioned-uuid-format
+         (nl-llm-toolcall--harmony-xml-integer-schema-bounds schema)))
   (let* ((all-of (and (listp schema) (plist-get schema :allOf)))
          (children (and all-of (if (vectorp all-of) (append all-of nil) all-of))))
     (cond
