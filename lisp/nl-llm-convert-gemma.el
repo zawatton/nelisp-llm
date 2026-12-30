@@ -930,6 +930,35 @@ PARENT-RESULT is the value returned by the inherited quantization policy."
       "F32"
     parent-result))
 
+(defun nl-llm-convert-gemma4-vision-audio-gguf-operations
+    (vision-hparams audio-hparams has-audio-encoder)
+  "Return Gemma4VisionAudioModel.set_gguf_parameters calls after parent calls."
+  (when (or (null vision-hparams) (eq vision-hparams :null))
+    (error "AssertionError: "))
+  (let* ((missing (make-symbol "missing"))
+         (eps (gethash "layer_norm_eps" vision-hparams missing))
+         (activation (gethash "hidden_activation" vision-hparams "gelu_pytorch_tanh"))
+         (operations nil))
+    (when (eq eps missing) (setq eps 1e-6))
+    (unless (equal activation "gelu_pytorch_tanh")
+      (error "AssertionError: "))
+    (setq operations
+          (list (list 'add_clip_vision_projector_type "gemma4v")
+                (list 'add_vision_attention_layernorm_eps eps)
+                (list 'add_vision_use_gelu t)))
+    (when (nl-llm-convert--python-truthy-p has-audio-encoder)
+      (when (or (null audio-hparams) (eq audio-hparams :null))
+        (error "AssertionError: "))
+      (let ((audio-eps (gethash "layer_norm_eps" audio-hparams missing))
+            (mel-bins (nl-llm-convert--gemma-required audio-hparams "feat_in")))
+        (when (eq audio-eps missing) (setq audio-eps 1e-6))
+        (setq operations
+              (append operations
+                      (list (list 'add_clip_audio_projector_type "gemma4a")
+                            (list 'add_audio_num_mel_bins mel-bins)
+                            (list 'add_audio_attention_layernorm_eps audio-eps))))))
+    operations))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

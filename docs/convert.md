@@ -1073,6 +1073,12 @@ embedding tables in F32, then delegates all other choices to the inherited
 quant policy. Its audio-name predicate and quant override pass 1,033
 source-executed names and tensor ranks on Emacs and NeLisp.
 
+Gemma4 vision/audio projector metadata sets the vision projector type, its
+layer-normalization epsilon, and GELU flag, then adds audio projector type,
+mel-bin count, and audio normalization epsilon when the encoder is present.
+Assertions and defaults match 1,030 source-executed configs on Emacs and
+NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.
