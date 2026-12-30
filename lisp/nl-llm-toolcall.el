@@ -2409,11 +2409,12 @@ markers remain in content until their call can be parsed."
                                (t (format "%s{%d,%s}" separator repeat-min
                                           (if has-max (number-to-string repeat-max) "")))))
                  (items-rule
-                  (if (= max-items 0) ""
-                    (let ((body (concat item-value
-                                        (if (string-empty-p repeat) ""
-                                          (concat " " repeat)))))
-                      (if (= min-items 0) (concat "(" body ")?") body)))))
+                  (cond ((= max-items 0) "")
+                        ((and (= min-items 0) (= max-items 1)) (concat item-value "?"))
+                        (t (let ((body (concat item-value
+                                               (if (string-empty-p repeat) ""
+                                                 (concat " " repeat)))))
+                             (if (= min-items 0) (concat "(" body ")?") body))))))
             (when item-type (push item-type types))
             (push (format "%s ::= %s space %s space %s\n"
                           value (funcall quote "[") items-rule (funcall quote "]")) rules)
