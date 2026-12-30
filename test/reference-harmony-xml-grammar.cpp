@@ -78,4 +78,19 @@ int main() {
         if (line.rfind("harmony-xml-parameter-value-8 ::= ", 0) == 0 &&
             emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto object_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-9",
+                        json{{"type", "object"},
+                             {"properties", json{{"x", json{{"type", "integer"}}}}},
+                             {"required", json::array({"x"})}});
+    });
+    const auto object_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        object_parser.build_grammar(builder);
+    });
+    std::istringstream object_lines(object_grammar);
+    for (std::string line; std::getline(object_lines, line);) {
+        if ((line.rfind("harmony-xml-parameter-value-9", 0) == 0 ||
+             line.rfind("space ::= ", 0) == 0) && emitted.insert(line).second)
+            std::cout << line << '\n';
+    }
 }

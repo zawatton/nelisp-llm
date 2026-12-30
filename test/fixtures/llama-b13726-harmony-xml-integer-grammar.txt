@@ -10,3 +10,6 @@ harmony-xml-parameter-value-5 ::= ("\"red\"" | "\"blue\"")
 harmony-xml-parameter-value-6 ::= ("1" | "false" | "null" | "{\"x\":1}" | "[2]")
 harmony-xml-parameter-value-7 ::= string | integer
 harmony-xml-parameter-value-8 ::= number | null
+harmony-xml-parameter-value-9 ::= "{" space harmony-xml-parameter-value-9-x-kv space "}"
+harmony-xml-parameter-value-9-x-kv ::= "\"x\"" space ":" space integer
+space ::= | " " | "\n"{1,2} [ \t]{0,20}
