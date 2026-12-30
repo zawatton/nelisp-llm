@@ -1288,6 +1288,21 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
         (setq cursor (max body (or next eog bound)))))
     (list (nreverse calls) (nreverse spans))))
 
+(defun nl-llm-toolcall--harmony-xml-filter-arguments (parser call)
+  "Keep the declared parameter prefix from CALL for PARSER's Harmony XML tools."
+  (let* ((schema (nl-llm-toolcall--schema-for parser (plist-get call :name)))
+         (properties (and (listp schema) (plist-get schema :properties))))
+    (if (null properties) call
+      (let ((arguments (plist-get call :arguments)) (filtered nil) (valid t))
+        (while (and arguments valid)
+          (let ((key (car arguments)) (value (cadr arguments)))
+            (if (plist-member properties key)
+                (setq filtered (cons value (cons key filtered)))
+              (setq valid nil)))
+          (setq arguments (cddr arguments)))
+        (let ((result (copy-sequence call)))
+          (plist-put result :arguments (nreverse filtered)))))))
+
 (defun nl-llm-toolcall--python-json-text (text)
   "Normalize Python literals and quoted strings in TEXT into JSON syntax.
 This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
@@ -2064,7 +2079,11 @@ markers remain in content until their call can be parsed."
                              (or (null pairs) (= (car (cdar pairs)) 0))))
               (setq pairs (and pairs (list (car pairs)))))
             pairs))
-         (calls (mapcar #'car call-spans))
+         (calls (mapcar (lambda (call)
+                          (if (eq format 'harmony-xml)
+                              (nl-llm-toolcall--harmony-xml-filter-arguments parser call)
+                            call))
+                        (mapcar #'car call-spans)))
          (raw-spans (mapcar #'cdr call-spans))
          (raw-spans (if (eq format 'ling3)
                         (cl-loop for span in raw-spans

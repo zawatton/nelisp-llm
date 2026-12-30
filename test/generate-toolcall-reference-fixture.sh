@@ -385,6 +385,16 @@ c++ -std=c++17 -O2 \
   -I/tmp/llama-ref/src/vendor/nlohmann/.. \
   -I/tmp/llama-ref/src/src/../include \
   -I/tmp/llama-ref/src/ggml/src/../include \
+  test/reference-harmony-xml-schema-parse.cpp \
+  -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
+  /tmp/llama-ref/build/common/libllama-common-base.a \
+  -lllama-common -lllama -lggml -lggml-cpu -lggml-base -o "$harmony_xml_grammar"
+"$harmony_xml_grammar" >test/fixtures/llama-b13726-harmony-xml-schema-parse.tsv
+c++ -std=c++17 -O2 \
+  -I/tmp/llama-ref/src/common \
+  -I/tmp/llama-ref/src/vendor/nlohmann/.. \
+  -I/tmp/llama-ref/src/src/../include \
+  -I/tmp/llama-ref/src/ggml/src/../include \
   test/reference-olala.cpp \
   -L/tmp/llama-ref/build/bin -Wl,-rpath,/tmp/llama-ref/build/bin \
   /tmp/llama-ref/build/common/libllama-common-base.a \

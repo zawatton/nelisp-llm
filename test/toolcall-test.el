@@ -2696,6 +2696,45 @@
                (string-match-p "harmony-xml-parameter-1.*boolean" grammar)
                (string-match-p "harmony-xml-parameter-2.*null" grammar)
                (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar)))))
+      (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
+             (typed-parser
+              (nl-llm-toolcall-parser
+               "<|constrain|>xml <rfl:parameter name=\"count\">"
+               (list :tools (list (list :type "function"
+                                        :function (list :name "special_function"
+                                                        :parameters schema))))))
+             (count 0) (mismatches 0))
+        (with-temp-buffer
+          (insert-file-contents
+           "test/fixtures/llama-b13726-harmony-xml-schema-parse.tsv")
+          (goto-char (point-min))
+          (while (not (eobp))
+            (let* ((fields (split-string (buffer-substring-no-properties
+                                          (line-beginning-position) (line-end-position)) "\t"))
+                   (input (decode-coding-string
+                           (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
+                   (actual (nl-llm-toolcall-parse typed-parser input nil))
+                   (expected-content (decode-coding-string
+                                      (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
+                   (expected-calls
+                    (cl-loop for (name arguments) on (nthcdr 4 fields) by #'cddr
+                             collect (list name
+                                           (json-parse-string arguments :object-type 'plist
+                                                              :array-type 'list :null-object nil
+                                                              :false-object :false))))
+                   (actual-calls
+                    (mapcar (lambda (call)
+                              (list (plist-get call :name) (plist-get call :arguments)))
+                            (plist-get actual :tool-calls))))
+              (setq count (1+ count))
+              (unless (and (equal "success" (nth 1 fields))
+                           (equal expected-content (plist-get actual :content))
+                           (equal expected-calls actual-calls))
+                (setq mismatches (1+ mismatches))))
+            (forward-line 1)))
+        (nl-llm-toolcall-test-check
+         (format "Harmony XML declared parameter handling matches b13726 (%d cases)" count)
+         (and (= count 3) (= mismatches 0))))
       (let* ((stream
               " to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"arg1\">\n1\n</rfl:parameter><|call|>")
              (old (list :content "" :reasoning "" :tool-calls nil))
