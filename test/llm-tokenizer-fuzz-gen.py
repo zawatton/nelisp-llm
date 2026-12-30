@@ -178,7 +178,11 @@ for index, (base, overrides) in enumerate(jobs):
     (outdir / (str(index) + ".gguf")).write_bytes(build(raw, kv, overrides))
     with (outdir / (str(index) + ".in")).open("w", encoding="ascii") as stream:
         for case_index in range(ncase):
-            if case_index % 8 == 0:
+            if case_index == 1:
+                # Keep a whitespace-before-symbol boundary in every broad
+                # reference matrix; this exposed a DeepSeek3 split mismatch.
+                data = "\u3000\u3000\uffe9".encode()
+            elif case_index % 8 == 0:
                 invalid = [b"\x80", b"\xc0\xaf", b"\xe0\x80\x80",
                            b"\xed\xa0\x80", b"\xf0\x80\x80\x80",
                            b"\xf4\x90\x80\x80", b"\xe2\x82",

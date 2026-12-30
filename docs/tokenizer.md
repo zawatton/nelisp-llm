@@ -574,3 +574,10 @@ implementation returns `43429,147362`. Detokenized bytes are equal. A trial
 that split a trailing non-ASCII whitespace character fixed this case but
 broke the JoyAI two-NBSP fixture, so it was reverted; the source-level
 whitespace matching still needs a faithful port that handles both shapes.
+
+The broad matrix generator now reserves case index 1 for the reference-backed
+shape `U+3000 U+3000 U+FFE9`, across every generated model. Seed 902502's
+Qwen2 / `deepseek-v3` eight-case subset reports two ID differences on each
+runtime, including this boundary; both detokenized byte columns still match.
+This is intentionally retained in the generator as a regression target while
+the DeepSeek3 whitespace split is unresolved.
