@@ -2679,7 +2679,8 @@
       (let* ((integer-schema
               '(:type "object" :properties (:count (:type "integer")
                                 :enabled (:type "boolean")
-                                :optional-null (:type "null"))))
+                                :optional-null (:type "null")
+                                :price (:type "number"))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2697,6 +2698,7 @@
                (string-match-p "harmony-xml-parameter-0.*integer" grammar)
                (string-match-p "harmony-xml-parameter-1.*boolean" grammar)
                (string-match-p "harmony-xml-parameter-2.*null" grammar)
+               (string-match-p "harmony-xml-parameter-3.*number" grammar)
                (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar)))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser

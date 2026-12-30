@@ -3,12 +3,14 @@
 #include "chat-peg-parser.h"
 #include "json-schema-to-grammar.h"
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <string>
 
 int main() {
     using json = common_json;
-    for (const std::string type : {"integer", "boolean", "null"}) {
+    std::set<std::string> emitted;
+    for (const std::string type : {"integer", "boolean", "null", "number"}) {
         auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
             return p.schema(p.json(), "schema", json{{"type", type}});
         });
@@ -17,10 +19,11 @@ int main() {
         });
         std::istringstream lines(grammar);
         for (std::string line; std::getline(lines, line);) {
-            if (line.rfind("integer ::= ", 0) == 0 ||
+            if (line.rfind("decimal-part ::= ", 0) == 0 ||
                 line.rfind("integral-part ::= ", 0) == 0 ||
+                line.rfind("integer ::= ", 0) == 0 || line.rfind("number ::= ", 0) == 0 ||
                 line.rfind("boolean ::= ", 0) == 0 || line.rfind("null ::= ", 0) == 0)
-                std::cout << line << '\n';
+                if (emitted.insert(line).second) std::cout << line << '\n';
         }
     }
 }

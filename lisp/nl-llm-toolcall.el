@@ -2362,6 +2362,13 @@ markers remain in content until their call can be parsed."
                   "null ::= \"null\"\n" "")
               (if (cl-some (lambda (parameter) (equal "integer" (cdr parameter))) parameters)
                   "integer ::= (\"-\"? integral-part)\nintegral-part ::= [0] | [1-9] [0-9]{0,15}\n"
+                "")
+              (if (cl-some (lambda (parameter) (equal "number" (cdr parameter))) parameters)
+                  (concat
+                   (unless (cl-some (lambda (parameter) (equal "integer" (cdr parameter))) parameters)
+                     "integral-part ::= [0] | [1-9] [0-9]{0,15}\n")
+                   "decimal-part ::= [0-9]{1,16}\n"
+                   "number ::= (\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?\n")
                 "")))))
 
 (defun nl-llm-toolcall--json-grammar ()
