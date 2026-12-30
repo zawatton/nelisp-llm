@@ -3991,6 +3991,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
     (dolist (parameter parameters)
       (let* ((name (car parameter))
              (schema (nl-llm-toolcall--harmony-xml-unwrapping-allof (cdr parameter)))
+             (ref-name (plist-get schema :nl-llm-toolcall-ref-name))
              (type (plist-get schema :type))
              (enum (plist-get schema :enum))
              (union (or (plist-get schema :anyOf) (plist-get schema :oneOf)))
@@ -4003,6 +4004,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (max-length (or (plist-get schema :maxLength) 2147483647))
              (value
               (cond
+               (ref-name (format "harmony-xml-parameter-value-%d" index))
                ((or enum union) (format "harmony-xml-parameter-value-%d" index))
                ((and (equal type "string") pattern)
                 (format "harmony-xml-parameter-value-%d" index))
@@ -4032,6 +4034,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (dolist (branch union)
           (when (plist-get branch :type) (push (plist-get branch :type) types)))
         (push (format "harmony-xml-parameter-%d" index) names)
+        (when ref-name
+          (let ((reference
+                 (nl-llm-toolcall--harmony-xml-ref-schema-rules schema quote)))
+            (dolist (line (cadr reference)) (push line rules))
+            (push (format "%s ::= %s\n" value (car reference)) rules)
+            (setq types (append (nth 2 reference) types))))
         (when enum
           (push (format "%s ::= (%s)\n" value
                         (mapconcat (lambda (item)
