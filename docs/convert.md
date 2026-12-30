@@ -723,3 +723,8 @@ The Gemma writer now ports its context, embedding, FFN, head, norm, and key/valu
 length metadata, including the KV-head default only when that key is absent
 and omission of null RoPE bases. Its source-AST oracle checks those distinctions
 and 1,280 seeded hparam maps; all 1,291 cases pass on Emacs and NeLisp.
+
+The Phi-2 writer now ports its two-key hparam fallbacks, partial-RoPE dimension
+calculation, and explicit non-BOS metadata. Its source-AST oracle checks the
+legacy keys, missing fields, zero-head division, and 1,280 seeded cases; all
+1,290 cases pass on Emacs and NeLisp.
