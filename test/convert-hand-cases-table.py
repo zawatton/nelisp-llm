@@ -34,6 +34,7 @@ SOURCES = [
     ('Gemma4 Assistant parameters', 'convert-gemma4-assistant-parameters-cases.json', 12),
     ('Gemma4 vision/audio force quant', 'convert-gemma4-vision-force-cases.json', 12),
     ('Gemma4 mmproj parameters', 'convert-gemma4-mmproj-parameters-cases.json', 12),
+    ('Gemma4 mmproj tensor modification', 'convert-gemma4-mmproj-modify-cases.json', 12),
 ]
 
 def compact(value, limit=90):

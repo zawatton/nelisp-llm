@@ -959,6 +959,99 @@ PARENT-RESULT is the value returned by the inherited quantization policy."
                             (list 'add_audio_attention_layernorm_eps audio-eps))))))
     operations))
 
+(defun nl-llm-convert--gemma4-softplus-f32 (value)
+  "Return torch float32 softplus for VALUE with PyTorch's threshold 20."
+  (let ((x (nl-llm-convert--float32 value)))
+    (nl-llm-convert--float32
+     (if (> x 20.0)
+         x
+       (if (> x 0.0)
+           (+ x (log (+ 1.0 (exp (- x)))))
+         (log (+ 1.0 (exp x))))))))
+
+(defun nl-llm-convert--gemma4-patch-permute (data n-embd patch-size)
+  "Apply b13726 patch tensor reshape and (0,3,1,2) permutation."
+  (let* ((flat (nl-llm-convert--flatten-list data))
+         (source (nl-llm-convert--reshape-list
+                  flat (list n-embd patch-size patch-size 3)))
+         (result nil))
+    (dotimes (embedding n-embd)
+      (let ((channels nil))
+        (dotimes (channel 3)
+          (let ((rows nil))
+            (dotimes (y patch-size)
+              (let ((columns nil))
+                (dotimes (x patch-size)
+                  (push (nth channel (nth x (nth y (nth embedding source)))) columns))
+                (push (nreverse columns) rows)))
+            (push (nreverse rows) channels)))
+        (push (nreverse channels) result)))
+    (nreverse result)))
+
+(defun nl-llm-convert-gemma4-vision-audio-modify-step
+    (name data &optional tensor-map)
+  "Apply Gemma4VisionAudioModel.modify_tensors transformations to NAME/DATA.
+When TENSOR-MAP is non-nil, use it for the final GGUF name mapping."
+  (let* ((shape (nl-llm-convert--nested-shape data))
+         (data (if shape data (list data)))
+         (audio (nl-llm-convert-gemma4-vision-audio-is-audio-tensor name))
+         (new-name name))
+    (if audio
+        (progn
+          (setq new-name
+                (replace-regexp-in-string "model\\.audio_tower\\." "conformer."
+                                          new-name t t))
+          (setq new-name (replace-regexp-in-string "\\.linear\\." "."
+                                                   new-name t t))
+          (when (or (string-suffix-p "per_dim_key_scale" new-name)
+                    (string-suffix-p "per_dim_scale" new-name))
+            (setq new-name (concat new-name ".weight"))
+            (setq data
+                  (if (or (listp data) (vectorp data))
+                      (mapcar #'nl-llm-convert--gemma4-softplus-f32
+                              (nl-llm-convert--flatten-list data))
+                    (list (nl-llm-convert--gemma4-softplus-f32 data)))
+                  data (if shape
+                           (nl-llm-convert--reshape-list data shape)
+                         data)))
+          (when (and (string-match-p "lconv1d.depthwise_conv1d" new-name)
+                     (string-suffix-p ".weight" new-name))
+            (let ((dims (nl-llm-convert--nested-shape data)))
+              (unless (and (= (length dims) 3) (= (nth 1 dims) 1))
+                (error "AssertionError: "))
+              (setq data (nl-llm-convert--reshape-list
+                          (nl-llm-convert--flatten-list data)
+                          (list (car dims) (nth 2 dims))))))
+          (when tensor-map
+            (setq new-name
+                  (nl-llm-convert-map-tensor-name
+                   tensor-map new-name
+                   '(".weight" ".bias" ".input_max" ".input_min"
+                     ".output_max" ".output_min")))))
+      (setq new-name
+            (replace-regexp-in-string "model\\.vision_tower\\.encoder\\."
+                                      "vision_model.model." new-name t t))
+      (setq new-name (replace-regexp-in-string "\\.linear\\.weight" ".weight"
+                                               new-name t t))
+      (when (or (string-suffix-p "layer_scalar" new-name)
+                (string-suffix-p "position_embedding_table" new-name))
+        (setq new-name (concat new-name ".weight")))
+      (when (string-suffix-p "patch_embedder.input_proj.weight" new-name)
+        (unless (= (length shape) 2)
+          (error "ValueError: not enough values to unpack (expected 2, got %s)"
+                 (length shape)))
+        (let* ((n-embd (car shape))
+               (ksize-sq-c (cadr shape))
+               (patch-size (truncate (sqrt (/ (truncate ksize-sq-c 3) 1.0)))))
+          (setq data (nl-llm-convert--gemma4-patch-permute data n-embd patch-size))))
+      (when tensor-map
+        (setq new-name
+              (nl-llm-convert-map-tensor-name
+               tensor-map new-name
+               '(".weight" ".bias" ".input_max" ".input_min"
+                 ".output_max" ".output_min")))))
+    (list :outputs (list (cons new-name data)))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

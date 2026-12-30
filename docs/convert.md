@@ -1079,6 +1079,12 @@ mel-bin count, and audio normalization epsilon when the encoder is present.
 Assertions and defaults match 1,030 source-executed configs on Emacs and
 NeLisp.
 
+Gemma4 vision/audio tensor modification normalizes audio tower names, applies
+softplus to per-dimension audio scales, flattens depthwise-convolution kernels,
+and handles vision names, scalar tensors, position embeddings, and patch
+embedding layout. 1,033 source-executed tensor shapes and values pass on Emacs
+and NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.
