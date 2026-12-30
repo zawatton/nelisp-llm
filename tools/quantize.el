@@ -1266,6 +1266,57 @@ Return the unnormalized tensor score in :error and :wce."
                                   (plist-get slice :n-rows)))))))
     (list :error total :wce total)))
 
+(defun nl-llm-quantize-target-quality-score (statistics &optional wce)
+  "Return b13726's float32 tensor quality score from STATISTICS.
+STATISTICS is a plist with :sum-sq, :h-norm, :l2-dist, :cossim, and :pearson.
+When WCE is non-nil, use the angle-sensitive coefficients."
+  (unless (and (listp statistics)
+               (cl-every (lambda (key) (numberp (plist-get statistics key)))
+                         '(:sum-sq :h-norm :l2-dist :cossim :pearson)))
+    (error "Invalid target quality statistics"))
+  (let* ((f32 #'nl-llm-quantize--round-f32)
+         (finite (lambda (value default)
+                   (if (and (numberp value)
+                            (= value value)
+                            (< (abs (float value)) 3.402823466e38))
+                       (funcall f32 value)
+                     default)))
+         (h-norm (funcall finite (plist-get statistics :h-norm) 100.0))
+         (h-norm (min 100.0 (max 0.0 h-norm)))
+         (concentration (funcall f32 (- 1.0 (funcall f32 (/ h-norm 100.0)))))
+         (energy (max 0.0 (funcall finite (plist-get statistics :sum-sq) 0.0)))
+         (l2-dist (max 0.0 (funcall finite (plist-get statistics :l2-dist) 0.0)))
+         (relative (funcall f32
+                            (/ l2-dist
+                               (funcall f32 (+ (funcall f32 (sqrt energy))
+                                               (funcall f32 1.0e-12))))))
+         (density (funcall f32 (/ relative (funcall f32 (+ 1.0 relative)))))
+         (corr (lambda (value)
+                 (if (funcall finite value nil)
+                     (funcall f32
+                              (- 1.0
+                                 (abs (min 1.0
+                                           (max -1.0
+                                                (funcall f32 value))))))
+                   0.0)))
+         (fragility
+          (funcall f32
+                   (* 0.5
+                      (funcall f32
+                               (+ (funcall corr (plist-get statistics :cossim))
+                                  (funcall corr (plist-get statistics :pearson)))))))
+         (concentration-weight (if wce 0.75 0.40))
+         (density-weight (if wce 0.15 0.35))
+         (fragility-weight (if wce 0.10 0.25)))
+    (funcall f32
+             (+ (funcall f32
+                         (+ (funcall f32
+                                    (* (funcall f32 concentration-weight)
+                                       concentration))
+                            (funcall f32
+                                     (* (funcall f32 density-weight) density))))
+                (funcall f32 (* (funcall f32 fragility-weight) fragility))))))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
