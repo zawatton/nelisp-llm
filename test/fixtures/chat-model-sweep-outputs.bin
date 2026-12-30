@@ -5297,4 +5297,94 @@ Current date: 2026-12-31
 
 Reasoning: medium
 
-# Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|><|start|>assistant
+# Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|><|start|>assistant[gMASK]<sop><|user|>
+brief question<|assistant|>
+<think>private reasoning</think>
+answer<|assistant|><|im_start|>system
+## Metadata
+
+Knowledge Cutoff Date: June 2025
+Reasoning Mode: /think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face. Your role as an assistant involves thoroughly exploring questions through a systematic thinking process before providing the final precise and accurate solutions. This requires engaging in a comprehensive cycle of analysis, summarizing, exploration, reassessment, reflection, backtracking, and iteration to develop well-considered thinking process. Please structure your response into two main sections: Thought and Solution using the specified format: <think> Thought section </think> Solution section. In the Thought section, detail your reasoning process in steps. Each step should include detailed considerations such as analysing questions, summarizing relevant findings, brainstorming new ideas, verifying the accuracy of the current steps, refining any errors, and revisiting previous steps. In the Solution section, based on various attempts, explorations, and reflections from the Thought section, systematically present the final solution that you deem correct. The Solution section should be logical, accurate, and concise and detail necessary steps needed to reach the conclusion.
+
+<|im_end|>
+<|im_start|>user
+brief question<|im_end|>
+<|im_start|>assistant
+answer<|im_end|>
+<|im_start|>assistant
+<|im_start|>user
+brief question<|im_end|>
+<|im_start|>assistant
+<think>
+private reasoning
+</think>
+
+answer<|im_end|>
+<|im_start|>assistant
+<|im_start|>user
+brief question<|im_end|>
+<|im_start|>assistant
+<think>
+private reasoning
+</think>
+
+answer<|im_end|>
+<|im_start|>assistant
+<think>
+<s><｜User｜>brief question<｜Assistant｜><think>private reasoning</think>answer<｜end▁of▁sentence｜>[gMASK]<sop><|user|>
+brief question/nothink<|assistant|>
+<think>private reasoning</think>
+answer<|assistant|>
+<think></think><|im_start|>system
+## Metadata
+
+Knowledge Cutoff Date: June 2025
+Reasoning Mode: /no_think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face.
+
+<|im_end|>
+<|im_start|>user
+brief question<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+answer<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+<|im_start|>user
+brief question<|im_end|>
+<|im_start|>assistant
+<think>
+private reasoning
+</think>
+
+answer<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+<|im_start|>user
+brief question<|im_end|>
+<|im_start|>assistant
+<think>
+private reasoning
+</think>
+
+answer<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+<s><｜User｜>brief question<｜Assistant｜></think>answer<｜end▁of▁sentence｜>

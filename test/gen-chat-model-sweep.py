@@ -90,6 +90,26 @@ SCENARIOS = {
         "messages": [], "tools": [], "bos_token": "<s>", "eos_token": "</s>",
         "add_generation_prompt": True,
     },
+    "enable-thinking-on": {
+        "messages": [
+            {"role": "user", "content": "brief question"},
+            {"role": "assistant", "content": "answer",
+             "reasoning_content": "private reasoning"},
+        ],
+        "tools": [], "bos_token": "<s>", "eos_token": "</s>",
+        "add_generation_prompt": True,
+        "enable_thinking": True,
+    },
+    "enable-thinking-off": {
+        "messages": [
+            {"role": "user", "content": "brief question"},
+            {"role": "assistant", "content": "answer",
+             "reasoning_content": "private reasoning"},
+        ],
+        "tools": [], "bos_token": "<s>", "eos_token": "</s>",
+        "add_generation_prompt": True,
+        "enable_thinking": False,
+    },
 }
 
 SCENARIO_TEMPLATE_TOKENS = {
@@ -123,6 +143,16 @@ SCENARIO_TEMPLATE_NAMES = {
         "mistralai-Mistral-Nemo-Instruct-2407.jinja",
         "muse-glimmer.jinja",
         "openai-gpt-oss-120b.jinja",
+    ),
+    "enable-thinking-on": (
+        "GLM-4.6.jinja", "HuggingFaceTB-SmolLM3-3B.jinja",
+        "Qwen-Qwen3-0.6B.jinja", "Qwen3.5-4B.jinja",
+        "deepseek-ai-DeepSeek-V3.2.jinja",
+    ),
+    "enable-thinking-off": (
+        "GLM-4.6.jinja", "HuggingFaceTB-SmolLM3-3B.jinja",
+        "Qwen-Qwen3-0.6B.jinja", "Qwen3.5-4B.jinja",
+        "deepseek-ai-DeepSeek-V3.2.jinja",
     ),
 }
 

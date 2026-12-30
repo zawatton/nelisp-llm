@@ -36,7 +36,11 @@ Preserve an omitted tools field as undefined, as the reference does."
                          (when (assoc "add_generation_prompt" fields)
                            (list :add-generation-prompt
                                  (not (eq (cdr (assoc "add_generation_prompt" fields))
-                                          :false)))))))
+                                          :false))))
+                         (when (assoc "enable_thinking" fields)
+                           (list :kwargs
+                                 (list :enable_thinking
+                                       (cdr (assoc "enable_thinking" fields))))))))
     (nl-llm-chat-apply (cdr (assoc "messages" fields)) options)))
 
 (let* ((root (file-name-directory
