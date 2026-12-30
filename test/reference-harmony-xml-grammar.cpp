@@ -347,6 +347,19 @@ int main() {
         if (line.rfind("harmony-xml-pattern-class-alternate ::= ", 0) == 0)
             std::cout << "class-alternate\t" << line << '\n';
     }
+    auto group_dot_star_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-pattern-group-dot-star",
+                        json{{"type", "string"}, {"pattern", "^(?:ab|cd).*$"}});
+    });
+    const auto group_dot_star_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        group_dot_star_parser.build_grammar(builder);
+    });
+    std::istringstream group_dot_star_lines(group_dot_star_grammar);
+    for (std::string line; std::getline(group_dot_star_lines, line);) {
+        if (line.rfind("harmony-xml-pattern-group-dot-star ::= ", 0) == 0 ||
+            line.rfind("dot ::= ", 0) == 0)
+            std::cout << "group-dot-star\t" << line << '\n';
+    }
     auto uuid_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-22",
                         json{{"type", "string"}, {"format", "uuid"}});
@@ -408,7 +421,7 @@ int main() {
                         if (value != ".") pattern += quantifiers[choose(4)];
                     }
                 }
-                pattern += ")$";
+                pattern += choose(3) == 0 ? ").*$" : ")$";
             } else {
                 pattern = "^";
                 const int atom_count = 1 + choose(5);

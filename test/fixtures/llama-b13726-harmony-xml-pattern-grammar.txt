@@ -12,3 +12,5 @@ uuid	uuid ::= "\"" [0-9a-fA-F]{8} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{4} "-" [0-9
 pattern-format	harmony-xml-parameter-value-23 ::= "\"" ([A-Z]) "\""
 lower-open	harmony-xml-pattern-lower-open ::= "\"" (harmony-xml-pattern-lower-open-1{0,3}) "\""
 lower-open	harmony-xml-pattern-lower-open-1 ::= [0-9]
+group-dot-star	dot ::= [^\x0A\x0D]
+group-dot-star	harmony-xml-pattern-group-dot-star ::= "\"" (("ab" | "cd") dot*) "\""

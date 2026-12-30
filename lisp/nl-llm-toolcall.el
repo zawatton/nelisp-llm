@@ -2368,11 +2368,35 @@ markers remain in content until their call can be parsed."
                       (mapconcat #'identity (nreverse expressions) " | ") ")) "
                       (funcall quote "\"") "\n"))))))))
 
+(defun nl-llm-toolcall--harmony-xml-pattern-alternation-dot-star-rule (pattern name quote)
+  "Compile an anchored alternation followed by a wildcard repetition."
+  (when (and (stringp pattern)
+             (or (string-prefix-p "^(?:" pattern) (string-prefix-p "^(" pattern))
+             (string-suffix-p ").*$" pattern))
+    (let* ((group-prefix (if (string-prefix-p "^(?:" pattern) "^(?:" "^("))
+           (body (substring pattern (length group-prefix) (- (length pattern) 4)))
+           (group-rule
+            (nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule
+             (concat group-prefix body ")$") (concat name "-alternation") quote))
+           (line (and group-rule (car (split-string group-rule "\n" t))))
+           (expression-prefix (concat " ::= " (funcall quote "\"") " ("))
+           (expression-start (and line (string-match (regexp-quote expression-prefix) line)))
+           (expression-suffix (concat ") " (funcall quote "\"")))
+           (expression-end (and expression-start
+                                (string-match (regexp-quote expression-suffix) line
+                                              (+ expression-start (length expression-prefix))))))
+      (when expression-end
+        (concat name " ::= " (funcall quote "\"") " ("
+                (substring line (+ expression-start (length expression-prefix)) expression-end)
+                " dot*) " (funcall quote "\"") "\n"
+                "dot ::= [^\\x0A\\x0D]\n")))))
+
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
   "Compile anchored PATTERN made of literals, classes, dots, and repeats.
 Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
   (save-match-data
-    (or (nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule pattern name quote)
+    (or (nl-llm-toolcall--harmony-xml-pattern-alternation-dot-star-rule pattern name quote)
+        (nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule pattern name quote)
         (when (and (stringp pattern) (> (length pattern) 2)
              (eq (aref pattern 0) ?^)
              (eq (aref pattern (1- (length pattern))) ?$))
