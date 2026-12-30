@@ -1059,18 +1059,19 @@ Each result is a cons whose car is `raw' or `token'."
               (emit i))))))
     (nreverse out))))
 
-(defun nl-llm-vocab--llama3-chunks (text &optional jais2)
-  "Split TEXT with b13726's llama3 callbacks; JAIS2 cascades whitespace."
+(defun nl-llm-vocab--llama3-chunks (text &optional jais2 no-contractions)
+  "Split TEXT with b13726's llama3 callbacks.
+JAIS2 cascades whitespace; NO-CONTRACTIONS selects the bilge callback."
   (let ((i 0) (n (length text)) out)
     (while (< i n)
       (let* ((start i) (c (aref text i))
              (next (and (< (1+ i) n) (aref text (1+ i)))))
         (cond
-         ((and (= c ?') next
+         ((and (not no-contractions) (= c ?') next
                (member (downcase (char-to-string next)) '("s" "t" "m" "d")))
           (setq i (+ i 2))
           (push (substring text start i) out))
-         ((and (= c ?') next (< (+ i 2) n)
+         ((and (not no-contractions) (= c ?') next (< (+ i 2) n)
                (member (concat (downcase (char-to-string next))
                                (downcase (char-to-string (aref text (+ i 2)))))
                        '("re" "ve" "ll")))
@@ -2814,7 +2815,8 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                 '("llama3" "llama-v3" "falcon3" "falcon-h1" "bilge"
                   "midm-2.0" "jina-v5-nano" "lfm2" "glm4" "glm5"))
         (let (out)
-          (dolist (chunk (nl-llm-vocab--llama3-chunks text))
+          (dolist (chunk (nl-llm-vocab--llama3-chunks
+                          text nil (equal (nl-llm-vocab-pre v) "bilge")))
             (let ((id (nl-llm-vocab--direct-id v chunk)))
               (setq out (nconc out (if id (list id) (nl-llm-vocab--bpe v chunk))))))
           out)
@@ -2902,6 +2904,8 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                          "granite-docling" "jina-v1-en" "jina-v2-code"
                          "roberta-bpe" "exaone4"))
                (nl-llm-vocab--gpt2-chunks text))
+              ((equal (nl-llm-vocab-pre v) "bilge")
+               (nl-llm-vocab--llama3-chunks text nil t))
               ((member (nl-llm-vocab-pre v)
                        '("llama3" "llama-v3" "falcon3" "falcon-h1"
                          "midm-2.0" "jina-v5-nano" "lfm2" "glm4" "glm5"
