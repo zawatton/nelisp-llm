@@ -3100,6 +3100,19 @@ When CALLER is non-nil, bind it as the macro's caller function."
                   (error "strftime_now: failed to format time")
                 formatted))))
          ((or "dict" "namespace")
+          (let ((iterable-available nil) (keyword-first nil))
+            (dolist (argument arguments)
+              (if (nl-llm-jinja--keyword-argument-p argument)
+                  (unless iterable-available (setq keyword-first t))
+                (if (or iterable-available keyword-first)
+                    (error "namespace/dict() arguments must be kwargs, dict and/or iterable of tuples, not %s"
+                           (nl-llm-jinja--value-type-name argument))
+                  (unless (or (hash-table-p argument)
+                              (vectorp argument)
+                              (and (consp argument) (consp (car argument))))
+                    (error "namespace/dict() arguments must be kwargs, dict and/or iterable of tuples, not %s"
+                           (nl-llm-jinja--value-type-name argument)))
+                  (setq iterable-available t))))
           (let* ((keywords (cl-remove-if-not
                             (lambda (arg) (and (consp arg)
                                                (stringp (car arg))))
@@ -3151,7 +3164,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                   (dolist (field fields)
                     (puthash (car field) (cdr field) table))
                   table)
-              fields)))
+              fields))))
          (_ (if (eq callee nl-llm-jinja--missing)
                 (signal 'error
                         (list (format

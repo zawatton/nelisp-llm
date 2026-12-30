@@ -47,7 +47,9 @@ so assignments made after a macro declaration remain visible inside the macro.
 when it is saved in a namespace and invoked after the enclosing macro returns.
 `dict` and `namespace` construct mappings from a positional mapping or iterable
 of pairs as well as keyword fields, with later duplicate keys replacing prior
-values as in the b13726 global builtins.
+values as in the b13726 global builtins. Their argument validation preserves
+source order: a keyword before the positional mapping and a second positional
+mapping produce the same reference diagnostic.
 The `callable` and `test` tests, including b13726's exact `filter` and `escaped`
 not-implemented diagnostics and the typed error for a non-string test name,
 have reference fixtures. Integer and string test type errors and
