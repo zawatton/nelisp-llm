@@ -2745,7 +2745,12 @@
                                 :additional-integer (:type "object"
                                                      :properties (:name (:type "string"))
                                                      :required ("name")
-                                                     :additionalProperties (:type "integer")))))
+                                                     :additionalProperties (:type "integer"))
+                                :additional-object-list (:type "array" :minItems 1 :maxItems 2
+                                                        :items (:type "object"
+                                                                :properties (:label (:type "string"))
+                                                                :required ("label")
+                                                                :additionalProperties (:type "integer"))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
