@@ -934,11 +934,21 @@ behaviors:
   quantizer and calls `llama_print_build_info` before conversion, then prints
   wall-clock timing (`src/tools/quantize/quantize.cpp`, lines 993 and
   1049–1055 in b13726). The build report includes the compiled commit,
-  compiler, and target; the timing values depend on the host and the actual
-  run. This Lisp adapter has no native build identity and does not reproduce
-  those executable-only reports. `nthread` is parsed and preserved in the
-  request, but the pure-Lisp converter runs rows sequentially; exact thread
-  scheduling and matching performance are not implemented.
+  compiler, and target. Those fields are supplied by the compiled C build;
+  this adapter has no equivalent native build identity, and the task forbids
+  C modules and external runtime programs. Exact build-report parity therefore
+  cannot be produced by the permitted runtime. The timing is measured from a
+  particular conversion run and cannot have a stable fixture value.
+
+  `nthread` is parsed and preserved in the request, but the pure-Lisp
+  converter runs rows sequentially. A portability experiment attempted a
+  two-row `q4_0` range conversion in Lisp worker threads: a trivial thread
+  returning a list worked under NeLisp, but the encoder worker returned no
+  row strings, so the streamed output file was not created. The same input
+  converted sequentially and matched the b13726 bytes on both runtimes. The
+  experiment was reverted; no partially working threaded path remains. Since
+  this task must run on both Emacs and NeLisp, the tested sequential path is
+  retained and native scheduling/performance parity remains unimplemented.
 - Target DKL probes are input-only in b13726. `llama-quant.cpp` consumes
   `dkl_probes` while scoring and has no output metadata writes for probe rows;
   the source check in `test/quantize-cli-reference.py` guards that finding.
