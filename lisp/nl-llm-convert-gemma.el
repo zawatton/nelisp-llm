@@ -30,6 +30,11 @@
     (special_vocab_add_to_gguf)
     (add_add_space_prefix :false)))
 
+(defun nl-llm-convert-gemma2-vocab-operations ()
+  "Return Gemma2Model.set_vocab operations from b13726."
+  '((set_vocab_sentencepiece)
+    (add_add_space_prefix :false)))
+
 (defun nl-llm-convert--gemma-shift-data (data offset)
   "Add OFFSET elementwise to list-like tensor DATA."
   (cond ((numberp data) (+ data offset))

@@ -784,6 +784,9 @@ Gemma tensor modification adds one to tensors whose source names end in
 checks both norm groups, ordinary tensors, and 1,280 seeded shapes; all 1,285
 cases pass on Emacs and NeLisp.
 
+Gemma2 vocabulary setup also selects SentencePiece and emits false for the
+add-space prefix flag, verified by executing the source method on both runtimes.
+
 The Jamba GGUF parameter writer now follows b13726's Mamba defaults, alias
 lookup order, Python false-value fallbacks, and per-layer KV-head schedule. Its
 source-AST oracle checks missing aliases, zero-period boundary behavior,
