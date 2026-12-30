@@ -1306,8 +1306,8 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 31; case_index++) {
-            const int shape = case_index % 31;
+        for (int case_index = 0; case_index < 32; case_index++) {
+            const int shape = case_index % 32;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1452,11 +1452,15 @@ int main() {
                                            {"properties", json{{"value", json{{"type", "integer"}}},
                                                                {"next", json{{"$ref", "#/$defs/node"}}}}},
                                            {"required", json::array({"value"})}}}}}}; break;
-                default: schema = json{{"$ref", "#/$defs/body"},
+                case 30: schema = json{{"$ref", "#/$defs/body"},
                                        {"$defs", json{{"body", json{{"type", "object"},
                                            {"properties", json{{"count", json{{"type", "integer"},
                                                {"minimum", bound + 1}, {"maximum", bound + 5}}}}},
                                            {"required", json::array({"count"})}}}}}}; break;
+                default: schema = json{{"type", "object"},
+                                       {"properties", json{{"fixed", json{{"type", "string"}}}}},
+                                       {"allOf", json::array({json{{"type", "object"},
+                                           {"properties", json{{"ignored", json{{"type", "integer"}}}}}}})}}; break;
             }
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
                 return p.schema(p.json(), name, schema);

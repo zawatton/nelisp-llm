@@ -2791,6 +2791,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
   (let* ((all-of (and (listp schema) (plist-get schema :allOf)))
          (children (and all-of (if (vectorp all-of) (append all-of nil) all-of))))
     (cond
+     ((and (listp schema)
+           (or (plist-member schema :properties)
+               (and (plist-member schema :additionalProperties)
+                    (not (eq (plist-get schema :additionalProperties) t)))))
+      schema)
      ((and children (= (length children) 1)
            (cl-loop for tail on schema by #'cddr
                     always (memq (car tail) '(:allOf :title :description :$schema :$id))))
