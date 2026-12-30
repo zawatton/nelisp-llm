@@ -898,6 +898,63 @@ The inherited TextModel GGUF calls are emitted by the common writer."
         (list 'add_rope_scaling_type "LINEAR")
         (list 'add_rope_scaling_factor 1.0)))
 
+(defun nl-llm-convert--round-to-even (number)
+  "Return NUMBER rounded to an integer using Python/Torch ties-to-even." 
+  (let* ((lower (floor number))
+         (fraction (- number lower)))
+    (cond ((< fraction 0.5) lower)
+          ((> fraction 0.5) (1+ lower))
+          ((zerop (% lower 2)) lower)
+          (t (1+ lower)))))
+
+(defun nl-llm-convert--float32 (number)
+  "Round NUMBER to the nearest finite IEEE-754 binary32 value.
+The BitNet weight path explicitly converts values and each arithmetic
+intermediate to torch.float32 before quantizing."
+  (if (or (zerop number) (not (numberp number)))
+      number
+    (let* ((negative (< number 0))
+           (absolute (abs number))
+           (exponent (floor (/ (log absolute) (log 2.0))))
+           ;; Correct possible one-unit errors from logarithm rounding.
+           (exponent (if (< absolute (expt 2.0 exponent)) (1- exponent) exponent))
+           (exponent (if (>= absolute (expt 2.0 (1+ exponent))) (1+ exponent) exponent))
+           (step (expt 2.0 (- exponent 23)))
+           (significand (nl-llm-convert--round-to-even (/ absolute step)))
+           (rounded (* significand step)))
+      (if negative (- rounded) rounded))))
+
+(defun nl-llm-convert-bitnet-weight-quant (weight)
+  "Apply b13726 BitnetModel.weight_quant to a nested-list WEIGHT.
+WEIGHT must contain finite numeric values and represent a nonempty tensor.
+Return the same nested-list shape with float32 ternary values scaled by the
+mean absolute input value, clamped to a minimum scale of 1e-5."
+  (let ((flat nil))
+    (cl-labels ((collect (value)
+                  (if (listp value)
+                      (mapc #'collect value)
+                    (unless (numberp value)
+                      (error "BitNet tensor element is not numeric: %S" value))
+                    (push (nl-llm-convert--float32 value) flat)))
+                (transform (value inverse)
+                  (if (listp value)
+                      (mapcar (lambda (child) (transform child inverse)) value)
+                    (let* ((scaled (nl-llm-convert--float32
+                                    (* (nl-llm-convert--float32 value) inverse)))
+                           (ternary (max -1 (min 1 (nl-llm-convert--round-to-even scaled)))))
+                      (nl-llm-convert--float32 (/ ternary inverse))))))
+      (collect weight)
+      (unless flat (error "BitNet weight tensor must not be empty"))
+      (let ((sum 0.0)
+            (count (length flat)))
+        (dolist (value (nreverse flat))
+          (setq sum (nl-llm-convert--float32
+                     (+ sum (nl-llm-convert--float32 (abs value))))))
+        (let* ((scale (nl-llm-convert--float32
+                       (max 1e-5 (nl-llm-convert--float32 (/ sum count)))))
+               (inverse (nl-llm-convert--float32 (/ 1.0 scale))))
+          (transform weight inverse))))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
