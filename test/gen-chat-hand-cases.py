@@ -417,6 +417,15 @@ CASES = [
     ("append keeps a keyword in the first raw argument slot",
      "{% set values = [1] %}{{ values.append(item=2, 3)|tojson }}|"
      "{{ values|tojson }}", {}),
+    ("sequence options use raw positional slots after keywords",
+     "{{ ['b', 'A'].sort(unexpected=1, true)|tojson }}|"
+     "{{ ['b', 'A']|sort(unexpected=1, true)|tojson }}|"
+     "{{ ['B', 'a'].min(unexpected=1, true) }}|"
+     "{{ ['B', 'b'].unique(unexpected=1, true)|tojson }}|"
+     "{{ [1, 2].sum(start=5, 3) }}|"
+     "{{ [{'name': 'a'}, {'name': 'b'}]|join(d='-', 'name')|tojson }}|"
+     "{{ {'b': 1, 'a': 2}.dictsort(case_sensitive=true, 'value')|tojson }}",
+     {}),
 ]
 
 

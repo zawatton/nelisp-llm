@@ -1350,6 +1350,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (let ((argument (nth position arguments)))
         (unless (nl-llm-jinja--keyword-argument-p argument) argument)))))
 
+(defun nl-llm-jinja--raw-positional-argument-p (arguments position)
+  "Return non-nil when raw ARGUMENTS has non-keyword POSITION."
+  (and (< position (length arguments))
+       (not (nl-llm-jinja--keyword-argument-p (nth position arguments)))))
+
 (defun nl-llm-jinja--apply-string-method-filter (value name arguments)
   "Apply string method NAME to VALUE using evaluated filter ARGUMENTS."
   (nl-llm-jinja--eval
@@ -1857,15 +1862,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ("join"
      (if (eq value nl-llm-jinja--missing)
          ""
-       (let* ((positional
-               (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
+       (let* ((positional arguments)
               (keyword-delimiter (assoc-string "d" arguments))
               (keyword-attribute (assoc-string "attribute" arguments))
               (separator (if keyword-delimiter (cdr keyword-delimiter)
-                           (or (car positional) "")))
-              (attribute-present (or keyword-attribute (> (length positional) 1)))
+                           (if (nl-llm-jinja--raw-positional-argument-p
+                                positional 0)
+                               (car positional) "")))
+              (attribute-present
+               (or keyword-attribute
+                   (nl-llm-jinja--raw-positional-argument-p positional 1)))
               (attribute (if keyword-attribute (cdr keyword-attribute)
-                           (cadr positional)))
+                           (if (nl-llm-jinja--raw-positional-argument-p
+                                positional 1)
+                               (cadr positional) nl-llm-jinja--missing)))
               (sequence (cond ((nl-llm-jinja--array-like-p value)
                                (nl-llm-jinja--array-values value))
                               ((and (consp value) (listp value)
@@ -1958,16 +1968,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                             ((and (consp value) (listp value)
                                   (not (consp (car value)))) value)
                             (t nil)))
-            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (case-sensitive (if case-keyword (nl-llm-jinja--truthy-p
                                               (cdr case-keyword))
-                              (and (car positional)
-                                   (nl-llm-jinja--truthy-p (car positional)))))
-            (attribute-present (or attribute-keyword (> (length positional) 1)))
+                              (and (nl-llm-jinja--raw-positional-argument-p
+                                    arguments 0)
+                                   (nl-llm-jinja--truthy-p (car arguments)))))
+            (attribute-present
+             (or attribute-keyword
+                 (nl-llm-jinja--raw-positional-argument-p arguments 1)))
             (attribute (if attribute-keyword (cdr attribute-keyword)
-                         (cadr positional)))
+                         (if (nl-llm-jinja--raw-positional-argument-p
+                              arguments 1)
+                             (cadr arguments) nl-llm-jinja--missing)))
             (result nl-llm-jinja--missing))
        (dolist (item sequence)
          (let* ((item-key (if attribute-present
@@ -2006,21 +2020,26 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                             ((and (consp value) (listp value)
                                   (not (consp (car value)))) value)
                             (t nil)))
-            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (reverse-keyword (assoc-string "reverse" arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (reverse (if reverse-keyword (nl-llm-jinja--truthy-p
                                           (cdr reverse-keyword))
-                       (and (car positional)
-                            (nl-llm-jinja--truthy-p (car positional)))))
+                       (and (nl-llm-jinja--raw-positional-argument-p
+                             arguments 0)
+                            (nl-llm-jinja--truthy-p (car arguments)))))
             (case-sensitive (if case-keyword (nl-llm-jinja--truthy-p
                                               (cdr case-keyword))
-                              (and (cadr positional)
-                                   (nl-llm-jinja--truthy-p (cadr positional)))))
-            (attribute-present (or attribute-keyword (> (length positional) 2)))
+                              (and (nl-llm-jinja--raw-positional-argument-p
+                                    arguments 1)
+                                   (nl-llm-jinja--truthy-p (cadr arguments)))))
+            (attribute-present
+             (or attribute-keyword
+                 (nl-llm-jinja--raw-positional-argument-p arguments 2)))
             (attribute (if attribute-keyword (cdr attribute-keyword)
-                         (nth 2 positional))))
+                         (if (nl-llm-jinja--raw-positional-argument-p
+                              arguments 2)
+                             (nth 2 arguments) nl-llm-jinja--missing))))
        (let ((result
               (vconcat
                (cl-stable-sort
@@ -2059,16 +2078,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                             ((and (consp value) (listp value)
                                   (not (consp (car value)))) value)
                             (t nil)))
-            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (case-keyword (assoc-string "case_sensitive" arguments))
             (attribute-keyword (assoc-string "attribute" arguments))
             (case-sensitive (if case-keyword (nl-llm-jinja--truthy-p
                                               (cdr case-keyword))
-                              (and (car positional)
-                                   (nl-llm-jinja--truthy-p (car positional)))))
-            (attribute-present (or attribute-keyword (> (length positional) 1)))
+                              (and (nl-llm-jinja--raw-positional-argument-p
+                                    arguments 0)
+                                   (nl-llm-jinja--truthy-p (car arguments)))))
+            (attribute-present
+             (or attribute-keyword
+                 (nl-llm-jinja--raw-positional-argument-p arguments 1)))
             (attribute (if attribute-keyword (cdr attribute-keyword)
-                         (cadr positional)))
+                         (if (nl-llm-jinja--raw-positional-argument-p
+                              arguments 1)
+                             (cadr arguments) nl-llm-jinja--missing)))
             (seen (make-hash-table :test 'equal))
             (result nil))
        (dolist (item sequence)
@@ -2134,15 +2157,21 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ((or "select" "reject" "selectattr" "rejectattr")
      (nl-llm-jinja--select-filter value name arguments))
     ("sum"
-     (let* ((positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
+     (let* ((positional arguments)
             (attribute-keyword (assoc-string "attribute" arguments))
             (start-keyword (assoc-string "start" arguments))
-            (attribute-present (or attribute-keyword positional))
+            (attribute-present
+             (or attribute-keyword
+                 (nl-llm-jinja--raw-positional-argument-p positional 0)))
             (attribute (if attribute-keyword (cdr attribute-keyword)
-                         (if positional (car positional)
+                         (if (nl-llm-jinja--raw-positional-argument-p
+                              positional 0)
+                             (car positional)
                            nl-llm-jinja--missing)))
             (start (if start-keyword (cdr start-keyword)
-                     (if (cdr positional) (cadr positional) 0))))
+                     (if (nl-llm-jinja--raw-positional-argument-p
+                          positional 1)
+                         (cadr positional) 0))))
        (dolist (argument arguments)
          (when (and (nl-llm-jinja--keyword-argument-p argument)
                     (not (member (car argument) '("attribute" "start"))))
@@ -3932,32 +3961,33 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                  (push (cons key value) result)) mapping)
                       (nreverse result))
                   mapping))
-         (positional
-          (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
-         (case-arg (or (assoc-string "case_sensitive" arguments)
-                       (nth 0 positional)))
-         (by-arg (or (assoc-string "by" arguments) (nth 1 positional)))
-         (reverse-arg (or (assoc-string "reverse" arguments)
-                          (nth 2 positional)))
-         (case-sensitive (nl-llm-jinja--truthy-p
-                          (if (nl-llm-jinja--keyword-argument-p case-arg)
-                              (cdr case-arg) case-arg)))
-         (by (if (nl-llm-jinja--keyword-argument-p by-arg)
-                 (cdr by-arg) by-arg))
-         (reverse (nl-llm-jinja--truthy-p
-                   (if (nl-llm-jinja--keyword-argument-p reverse-arg)
-                       (cdr reverse-arg) reverse-arg))))
+         (case-keyword (assoc-string "case_sensitive" arguments))
+         (by-keyword (assoc-string "by" arguments))
+         (reverse-keyword (assoc-string "reverse" arguments))
+         (case-sensitive
+          (nl-llm-jinja--truthy-p
+           (if case-keyword (cdr case-keyword)
+             (if (nl-llm-jinja--raw-positional-argument-p arguments 0)
+                 (car arguments) nl-llm-jinja--missing))))
+         (by (if by-keyword (cdr by-keyword)
+               (if (nl-llm-jinja--raw-positional-argument-p arguments 1)
+                   (cadr arguments) nl-llm-jinja--missing)))
+         (reverse
+          (nl-llm-jinja--truthy-p
+           (if reverse-keyword (cdr reverse-keyword)
+             (if (nl-llm-jinja--raw-positional-argument-p arguments 2)
+                 (nth 2 arguments) nl-llm-jinja--missing)))))
     (pcase name
       ((or "keys" "list" "items" "values")
        (nl-llm-jinja--filter mapping name arguments))
       ("length" (length pairs))
       ("get"
-       (unless (<= 1 (length positional) 2)
+       (unless (<= 1 (length arguments) 2)
          (signal 'error
                  (list (format "Function 'get' expected between 2 and 3 arguments, got %d"
-                               (1+ (length positional))))))
-       (let ((key (car positional))
-             (default (if (> (length positional) 1) (cadr positional) nil)))
+                               (1+ (length arguments))))))
+       (let ((key (car arguments))
+             (default (if (> (length arguments) 1) (cadr arguments) nil)))
          (unless (stringp key)
            (signal 'error (list "get: second argument must be a string (key)")))
          (let ((pair (assoc-string key pairs)))
