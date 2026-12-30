@@ -763,3 +763,9 @@ num_attention_heads`, so both operands remain required even when an explicit
 `head_dim` exists; zero attention heads raise division by zero. The source-AST
 oracle checks those evaluation details and 1,280 seeded hparam combinations on
 Emacs and NeLisp (1,290 cases total).
+
+The Jamba GGUF parameter writer now follows b13726's Mamba defaults, alias
+lookup order, Python false-value fallbacks, and per-layer KV-head schedule. Its
+source-AST oracle checks missing aliases, zero-period boundary behavior,
+negative offsets, and 1,280 seeded configurations; all 1,304 cases pass on
+Emacs and NeLisp.
