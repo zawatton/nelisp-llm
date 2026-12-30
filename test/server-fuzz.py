@@ -67,7 +67,11 @@ def mutate(path):
 
 def request_once(port, method, path, body):
     try:
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=6)
+        # Model generation in b13726 can take longer than six seconds even for
+        # the tiny reference model. Give both sides the same longer window so
+        # valid unbounded requests are compared instead of being classified as
+        # client-side timeouts.
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
         connection.request(method, path, body, {"Content-Type": "application/json"})
         response = connection.getresponse()
         status, raw = response.status, response.read()

@@ -361,16 +361,14 @@ an output limit, and `/v1/messages` without `max_tokens`) plus one validation
 precedence difference. The validation difference is now covered by a test for
 `reasoning_format` preceding `top_logprobs`. The latest Emacs runs on seeds
 951–955 each completed 1,000 requests with zero differences after the parser
-and backend fixes. The NeLisp run on seed 951 completed all 1,000 requests with
-33 differences; every one was a reference `TimeoutError` versus a successful
-fake-backend response for an otherwise valid request without a generation
-limit. The same `/v1/completions` request `{"prompt":"hello"}` returned 200
-once in 5.992 seconds and timed out twice at 6.01 seconds on the reference
-server. That six-second boundary is variable model runtime, so the deterministic
-fake backend cannot reproduce the exact timeout set. No validation-body or
-status differences remained in that NeLisp run. The Emacs and NeLisp suites now
-pass all 140 tests each; strict Emacs byte-compilation passes with warnings
-treated as errors.
+and backend fixes. The initial NeLisp run on seed 951 used a six-second client
+timeout and reported 33 reference-side timeouts for otherwise valid requests
+without a generation limit. The fuzzer now gives both HTTP clients a 60-second
+timeout. With that timeout, seed 951 completed 1,000 comparisons on Emacs and
+1,000 on NeLisp: each runtime matched all 650 successful responses and all 350
+error responses, with zero differences. The Emacs and NeLisp suites pass all
+140 tests each; strict Emacs byte-compilation passes with warnings treated as
+errors.
 
 The `/tokenize` route now matches b13726 for absent, scalar, object, and mixed
 string/token-array content. Its fixture covers 17 input shapes, including
