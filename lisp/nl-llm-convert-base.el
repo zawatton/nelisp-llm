@@ -599,7 +599,7 @@ STATE is a mutable hash table keyed by (BLOCK-ID . PROJECTION).  Return nil
 while a bucket is incomplete, or the base modify_tensors pair
 (MERGED-NAME DATA) when it fills."
   (when (string-match-p "\\.mlp\\.experts\\." name)
-    (unless block-id (error "Beam: expert tensor requires a block id"))
+    (unless block-id (error ""))
     (let* ((parts (split-string name "\\."))
            (expert-pos (cl-position "experts" parts :test #'equal))
            (expert-text (and expert-pos (nth (1+ expert-pos) parts)))
@@ -621,6 +621,8 @@ while a bucket is incomplete, or the base modify_tensors pair
           (error "Beam: duplicate expert tensor %s" name))
         (puthash expert-id data bucket)
         (when (>= (hash-table-count bucket) expert-count)
+          (when (<= expert-count 0)
+            (error "stack expects a non-empty TensorList"))
           (let (stacked)
             (dotimes (id expert-count)
               (let ((value (gethash id bucket :missing)))
@@ -725,6 +727,22 @@ Match Python's `isinstance(ret_id, int) and ret_id >= 0', including bools."
   (when (or (and (integerp return-id) (>= return-id 0))
             (memq return-id '(t :true :false)))
     (list 'add_eot_token_id (if (eq return-id :true) t return-id))))
+
+(defun nl-llm-convert-beam-modify-tensor-step
+    (name data shape block-id dense-leading-count hparams expert-count state
+          parent-transform)
+  "Apply Beam `modify_tensors' checks and expert accumulation for one tensor.
+PARENT-TRANSFORM is the base class's name/data mapping function; it receives
+NAME, DATA, and BLOCK-ID and returns its output sequence.  STATE persists across
+calls as the per-model expert accumulator."
+  (nl-llm-convert-beam-validate-tensor-shape
+   name shape block-id dense-leading-count hparams)
+  (if (string-match-p "\\.mlp\\.experts\\." name)
+      (let ((merged (nl-llm-convert-beam-expert-step
+                     name data block-id expert-count state)))
+        (when merged
+          (funcall parent-transform (car merged) (cadr merged) block-id)))
+    (funcall parent-transform name data block-id)))
 
 (defun nl-llm-convert--object-get (object key &optional default)
   "Read KEY from JSON OBJECT represented by a hash table or association list."
