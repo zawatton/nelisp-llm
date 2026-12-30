@@ -1678,6 +1678,7 @@ int main() {
                   {"properties", json{{"value", json{{"type", "array"}, {"maxItems", -1},
                                                        {"items", json{{"type", "integer"}}}}}}}},
              nested_invalid_count,
+             json{{"type", "object"}, {"properties", json{{"value", false}}}},
          }) {
         std::string reference_error;
         try {

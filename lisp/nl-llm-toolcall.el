@@ -4155,9 +4155,15 @@ Return the grammar rules under NAME, falling back to a string rule."
                                  (properties (and (listp schema)
                                                   (plist-get schema :properties))))
                             (cl-loop for (key child) on properties by #'cddr
-                                     collect (cons (substring (symbol-name key) 1)
-                                                   (nl-llm-toolcall--harmony-xml-unwrapping-allof
-                                                    child))))))
+                                     collect
+                                     (let* ((key-name (substring (symbol-name key) 1))
+                                            (child
+                                             (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                                              child)))
+                                       (when (eq child :false)
+                                         (error "JSON schema error at #/properties/%s: false schema is not supported"
+                                                key-name))
+                                       (cons key-name child))))))
          (rules nil)
          (names nil)
          (types nil)
