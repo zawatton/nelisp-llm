@@ -740,3 +740,8 @@ The Plamo writer now ports its fixed context and KV-head count with the b13726
 required embedding, FFN, head-count, and RMS norm keys. Its source-AST oracle
 checks each required-key failure and 1,280 seeded configurations; all 1,288
 cases pass on Emacs and NeLisp.
+
+The Gemma2 writer reuses the verified Gemma metadata sequence and adds its
+required attention and final logit soft caps plus sliding window in source
+order. Its source-AST oracle checks missing keys and 1,280 seeded configurations;
+all 1,293 cases pass on Emacs and NeLisp.

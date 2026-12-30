@@ -38,6 +38,19 @@
      (unless (or (null rope-theta) (eq rope-theta :null))
        (list (list 'add_rope_freq_base rope-theta))))))
 
+(defun nl-llm-convert-gemma2-gguf-operations
+    (hparams rope-parameters block-count file-type)
+  "Return Gemma2Model.set_gguf_parameters calls from b13726."
+  (append
+   (nl-llm-convert-gemma-gguf-operations
+    hparams rope-parameters block-count file-type)
+   (list (list 'add_attn_logit_softcapping
+               (nl-llm-convert--gemma-required hparams "attn_logit_softcapping"))
+         (list 'add_final_logit_softcapping
+               (nl-llm-convert--gemma-required hparams "final_logit_softcapping"))
+         (list 'add_sliding_window
+               (nl-llm-convert--gemma-required hparams "sliding_window")))))
+
 (provide 'nl-llm-convert-gemma)
 
 ;;; nl-llm-convert-gemma.el ends here
