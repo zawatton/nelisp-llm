@@ -987,13 +987,12 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                                       (setq at (length raw))
                                     (let ((key (string-trim (substring raw key-start key-end)))
                                           (value (substring raw value-start value-end)))
-                                      (setq result
-                                            (append result
-                                                    (list (intern (concat ":" key))
-                                                          (nl-llm-toolcall--k2-xml-value
-                                                           parser name key value))))
+                                      (push (intern (concat ":" key)) result)
+                                      (push (nl-llm-toolcall--k2-xml-value
+                                             parser name key value)
+                                            result)
                                       (setq at (+ value-end (length "</ifm|arg_value>")))))))
-                              result))))
+                              (nreverse result)))))
                     (when (and (stringp name)
                                (or (not json-p)
                                    (and (listp object) (plist-member object :arguments))))

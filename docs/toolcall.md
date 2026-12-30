@@ -151,7 +151,7 @@ than writing expected output by hand.
 | 91 | GPT-OSS recipient in role and channel headers (`test-chat.cpp`) | Pass | `functions.` is removed from the tool name, both header forms keep deltas append-only at every prefix, and declared names with spaces remain intact. Stress cases check the last name in 150,000-tool tables for the direct Harmony and GPT-OSS recipient forms |
 | 92 | Inkling 1/2 header, thinking/text blocks, JSON calls, and parallel call blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning, names and arguments; required/none choices and every-prefix deltas are also checked |
 | 93 | Ministral 3 `[THINK]` ending at `[/THINK]` or `[TOOL_CALLS]` (`test-chat.cpp`) | Pass | Four outputs from a b13726 PEG builder compare open/closed reasoning and marked calls; every-prefix deltas match the final result |
-| 94 | K2 Horizon `<ifm|tool_calls>` XML/JSON and thinking blocks (`test-chat.cpp`) | Pass | Four outputs from a b13726 PEG builder compare content, reasoning, names and arguments; every-prefix deltas match |
+| 94 | K2 Horizon `<ifm|tool_calls>` XML/JSON and thinking blocks (`test-chat.cpp`) | Pass | Four outputs from a b13726 PEG builder compare content, reasoning, names and arguments; every-prefix deltas match; a generated 5,000-parameter XML call checks order |
 | 95 | Kimi K3 XTML response, implicit think body, typed argument and partial think (`test-chat.cpp`) | Pass | Three outputs from a b13726 PEG builder compare response content, reasoning and integer arguments |
 | 96 | Ling 3 open thinking, close marker, tagged calls, parallel calls and stop marker (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning, and argument objects |
 | 97 | DeepSeek V3.2 forced-open thinking, content and DSML blocks (`test-chat.cpp`) | Pass | Five outputs from a b13726 PEG builder compare content, reasoning and typed arguments; every-prefix deltas match |
@@ -326,7 +326,7 @@ source files. After strict byte compilation, remove those generated files
 before running `make test-toolcall-nelisp`. For static reference summaries,
 NeLisp's `string-match-p` can miss a plain substring after earlier regex calls;
 the test helper uses `string-search` on the fixture text. The source run passes
-all 276 checks.
+all 277 checks.
 
 NeLisp regex matching leaked match data from the Harmony XML pattern helper into
 later parser tests. The helper now uses prefixed functions and `save-match-data`;
@@ -365,4 +365,4 @@ literal suffixes are checked against b13726 fixtures.
 Continuation state now comes from the optional parser plist keys documented
 above. Gemma 4, Olala, LLM-jp Harmony, and MiniMax M3 content and reasoning
 continuations, plus Functionary v3.2 content continuation, match b13726 prefill
-cases. The full 276-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.
+cases. The full 277-check suite passes in Emacs and NeLisp. It includes the 3,008-case PEG differential, 1,024-case JSON differential, the 287-case seeded Harmony XML schema differential plus thirteen reference-generated schema-error cases, and the 773-case pattern grammar differential. The schema fixture is 296,943 bytes, under the 300 KB task limit.

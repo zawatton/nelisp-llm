@@ -1792,6 +1792,19 @@
             (= count 4) (= mismatches 0)
             (member "<ifm|tool_calls>" (nl-llm-toolcall-trigger-words k2))
             (string-match-p "k2-call ::= " (nl-llm-toolcall-grammar k2))))
+      (let* ((parameters
+              (mapconcat (lambda (index)
+                           (format "<ifm|arg_key>p%04d</ifm|arg_key><ifm|arg_value>%d</ifm|arg_value>"
+                                   index index))
+                         (number-sequence 0 4999) ""))
+             (text (concat "<ifm|tool_calls><ifm|tool_call>special_function\n"
+                           parameters "</ifm|tool_call></ifm|tool_calls>"))
+             (result (nl-llm-toolcall-parse k2 text nil))
+             (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+        (nl-llm-toolcall-test-check "K2 Horizon scales a 5,000-parameter call"
+          (and (= 10000 (length arguments))
+               (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+               (equal :p4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
       (let* ((stream "I'm thinking</ifm|think><ifm|tool_calls>\n<ifm|tool_call>special_function\n<ifm|arg_key>arg1</ifm|arg_key>\n<ifm|arg_value>1</ifm|arg_value>\n</ifm|tool_call>\n</ifm|tool_calls>")
              (old (list :content "" :reasoning "" :tool-calls nil))
              (content "") (reasoning "") (arguments "") (i 1))
