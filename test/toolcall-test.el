@@ -3381,7 +3381,7 @@
         (nl-llm-toolcall-test-check
          (format "Harmony XML seeded pattern grammar differential (%d cases; seeds %s)"
                  count (mapconcat #'identity (nreverse seeds) ","))
-         (and (= count 770) (= mismatches 0))))
+         (and (= count 771) (= mismatches 0))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser
               (nl-llm-toolcall-parser
