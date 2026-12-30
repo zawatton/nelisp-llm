@@ -635,6 +635,17 @@ produced by the common `SpecialVocab.add_to_gguf' port."
             :data (append (make-list rotated 1.0)
                           (make-list unrotated 1e30))))))
 
+(defun nl-llm-convert-gemma4-filter-tensor-name (name)
+  "Apply Gemma4Model.filter_tensors from b13726 to NAME."
+  (when (or (string-suffix-p "per_dim_scale" name)
+            (string-suffix-p "layer_scalar" name))
+    (setq name (concat name ".weight")))
+  (when (and (string-match-p "\\.experts\\." name)
+             (not (cl-some (lambda (suffix) (string-suffix-p suffix name))
+                           '(".weight" ".weight_scale" ".weight_scale_2" ".input_scale"))))
+    (setq name (concat name ".weight")))
+  (nl-llm-convert-filter-base-tensor-name name))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

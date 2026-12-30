@@ -1006,3 +1006,8 @@ Gemma4 generates `rope_freqs` with rotated dimensions set to `1.0` and
 unrotated dimensions set to `1e30`, requiring proportional full-attention
 RoPE. 1,028 source-executed configs cover global and per-layer head dimensions,
 invalid RoPE mode, and multiple partial-rotation factors on Emacs and NeLisp.
+
+Gemma4 filter rules append `.weight` to per-dimension scale and layer-scalar
+names, and to expert names lacking a recognized tensor suffix. ModelBase then
+normalizes language-model and expert-bias names. All 1,035 source-derived names
+pass on Emacs and NeLisp.
