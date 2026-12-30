@@ -33,6 +33,7 @@ int main() {
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"count\">\n7\n</rfl:parameter><|call|>",
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"extra\">\n7\n</rfl:parameter><|call|>",
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"count\">\n7\n</rfl:parameter><rfl:parameter name=\"extra\">\n8\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"extra\">\n8\n</rfl:parameter><rfl:parameter name=\"count\">\n7\n</rfl:parameter><|call|>",
     };
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);

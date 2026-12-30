@@ -2734,7 +2734,7 @@
             (forward-line 1)))
         (nl-llm-toolcall-test-check
          (format "Harmony XML declared parameter handling matches b13726 (%d cases)" count)
-         (and (= count 3) (= mismatches 0))))
+         (and (= count 4) (= mismatches 0))))
       (let* ((stream
               " to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"arg1\">\n1\n</rfl:parameter><|call|>")
              (old (list :content "" :reasoning "" :tool-calls nil))
