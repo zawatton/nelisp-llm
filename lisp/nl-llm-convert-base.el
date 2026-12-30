@@ -1629,6 +1629,16 @@ OVERRIDDEN-MODIFIER indicates that a subclass overrides `modify_tensors'."
                      new-name)
                    '(".weight" ".lora_a" ".lora_b")))))
 
+(defun nl-llm-convert-tensor-force-quant
+    (architecture name new-name bid n-dims fp8-preserved fp8-dequantized fp8-as-q8)
+  "Apply b13726 `ModelBase.tensor_force_quant' to the provided FP8 state."
+  (cond ((and (>= n-dims 2) (member name fp8-preserved))
+         (if (nl-llm-convert-tensor-requires-f32-p architecture new-name bid n-dims)
+             "F32"
+           "F8_E4M3"))
+        ((and fp8-as-q8 (>= n-dims 2) (member name fp8-dequantized)) "Q8_0")
+        (t :false)))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 

@@ -444,6 +444,10 @@ precedence cases and 512 seeded module trees on both runtimes.
 types, one-dimensional values, norm weights, and unrecognized output suffixes.
 The extracted source method passes 2,228 architecture, name, block, and rank
 cases on both runtimes.
+`ModelBase.tensor_force_quant` now applies the b13726 preserved-FP8 F32/F8 and
+dequantized-FP8 Q8_0 rules by rank and source membership. Its oracle covers 5
+named cases plus 1,024 seeded set, name, rank, and architecture shapes; all
+1,029 pass on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.
