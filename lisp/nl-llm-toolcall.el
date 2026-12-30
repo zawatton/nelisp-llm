@@ -3503,7 +3503,11 @@ Return the grammar rules under NAME, falling back to a string rule."
          (item-value
           (cond (item-ref-name (concat name "-item"))
                 ((or item-const-p item-enum item-union
-                     (and (equal item-type "object") item-properties)
+                     (and (equal item-type "object")
+                          (or item-properties
+                              (and (plist-member items :additionalProperties)
+                                   (not (eq (plist-get items :additionalProperties)
+                                            t)))))
                      (and (equal item-type "array") nested-items)
                      (and (equal item-type "string")
                           (or item-pattern
@@ -3587,7 +3591,10 @@ Return the grammar rules under NAME, falling back to a string rule."
                       (mapconcat #'identity (nreverse alternatives) " | "))
               rules)
         (dolist (line branch-rules) (push line rules))))
-    (when (and (equal item-type "object") item-properties)
+    (when (and (equal item-type "object")
+               (or item-properties
+                   (and (plist-member items :additionalProperties)
+                        (not (eq (plist-get items :additionalProperties) t)))))
       (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
                      items item-value quote)))
         (setq rules (append (car nested) rules)
@@ -3845,7 +3852,15 @@ Return the grammar rules under NAME, falling back to a string rule."
                  (let* ((item-type (plist-get child-items :type))
                         (item-value (if (or item-const-p item-enum item-union
                                             (and (equal item-type "object")
-                                                 item-properties)
+                                                 (or item-properties
+                                                     (and
+                                                      (plist-member child-items
+                                                                    :additionalProperties)
+                                                      (not
+                                                       (eq
+                                                        (plist-get child-items
+                                                                   :additionalProperties)
+                                                        t)))))
                                             (and (equal item-type "array") item-items)
                                             (and (equal item-type "string")
                                                  (or item-pattern
@@ -3913,7 +3928,12 @@ Return the grammar rules under NAME, falling back to a string rule."
                                      (mapconcat #'identity (nreverse alternatives) " | "))
                              rules)
                        (dolist (line branch-rules) (push line rules))))
-                   (when (and (equal item-type "object") item-properties)
+                   (when (and (equal item-type "object")
+                              (or item-properties
+                                  (and (plist-member child-items :additionalProperties)
+                                       (not (eq (plist-get child-items
+                                                           :additionalProperties)
+                                                t)))))
                      (let ((item-rules
                             (nl-llm-toolcall--harmony-xml-object-schema-rules
                              child-items item-value quote (concat child-path "/items"))))
@@ -4696,7 +4716,14 @@ Follow b13726 schema-node precedence so shadowed keywords remain ignored."
                  (item-maximum (plist-get items :maximum))
                  (item-value (cond (item-ref-name (format "%s-item" value))
                                    ((or item-const-p item-enum item-union
-                                        (and (equal item-type "object") item-properties)
+                                        (and (equal item-type "object")
+                                             (or item-properties
+                                                 (and
+                                                  (plist-member items
+                                                                :additionalProperties)
+                                                  (not (eq (plist-get items
+                                                                     :additionalProperties)
+                                                           t)))))
                                         (and (equal item-type "array") item-items))
                                     (format "%s-item" value))
                                    ((and (equal item-type "string")
@@ -4778,7 +4805,10 @@ Follow b13726 schema-node precedence so shadowed keywords remain ignored."
                              (or item-minimum (- (expt 2 63)))
                              (or item-maximum (1- (expt 2 63)))))
                     rules))
-            (when (and (equal item-type "object") item-properties)
+            (when (and (equal item-type "object")
+                       (or item-properties
+                           (and (plist-member items :additionalProperties)
+                                (not (eq (plist-get items :additionalProperties) t)))))
               (let ((item-rules
                      (nl-llm-toolcall--harmony-xml-object-schema-rules
                       items item-value quote)))

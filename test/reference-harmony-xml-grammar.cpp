@@ -1385,7 +1385,7 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 44; case_index++) {
+        for (int case_index = 0; case_index < 45; case_index++) {
             int shape = case_index == 0 ? 3 : case_index == 1 ? 1 : case_index == 2 ? 2 : case_index + 1;
             // The extra-property object union is large; keep its exact reference
             // output once, while sampling an unbounded root integer in the other seeds.
@@ -1667,6 +1667,10 @@ int main() {
                     else schema = json{{"type", "array"},
                         {"items", json{{"type", json::array({"null", "string"})}}}};
                     break;
+                case 45: schema = json{{"type", "array"},
+                                       {"items", json{{"type", "object"},
+                                           {"additionalProperties", json{{"type", "integer"},
+                                               {"minimum", 1}, {"maximum", 9}}}}}}; break;
                 default: schema = json{{"type", "object"},
                                        {"properties", json{{"name", json{{"type", "string"}}}}},
                                        {"additionalProperties", json{{"type", "array"},
