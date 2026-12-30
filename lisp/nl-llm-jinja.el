@@ -2855,6 +2855,37 @@ When CALLER is non-nil, bind it as the macro's caller function."
       (when valid (cons :tuple (nreverse items)))))
    (t nil)))
 
+(defun nl-llm-jinja--object-has-key-p (object key)
+  "Return whether OBJECT contains hashable KEY using b13726 key equality."
+  (let ((bucket (nl-llm-jinja--object-key-bucket key)))
+    (unless bucket
+      (error "Object key of unhashable type: %s"
+             (nl-llm-jinja--value-type-name key)))
+    (let* ((direct (gethash key object nl-llm-jinja--missing))
+           (equivalents
+            (cond
+             ((eq key t) '(1 1.0))
+             ((eq key :false) '(0 0.0))
+             ((integerp key)
+              (let ((float-key (float key)))
+                (append (cond ((= key 0) (list :false))
+                              ((= key 1) (list t)))
+                        (when (equal bucket
+                                     (nl-llm-jinja--object-key-bucket float-key))
+                          (list float-key)))))
+             ((floatp key)
+              (let ((integer-key (nl-llm-jinja--float-to-int key)))
+                (when (equal bucket
+                             (nl-llm-jinja--object-key-bucket integer-key))
+                  (append (cond ((= integer-key 0) (list :false))
+                                ((= integer-key 1) (list t)))
+                          (list integer-key))))))))
+      (or (not (eq direct nl-llm-jinja--missing))
+          (cl-some (lambda (candidate)
+                     (not (eq (gethash candidate object nl-llm-jinja--missing)
+                              nl-llm-jinja--missing)))
+                   equivalents)))))
+
 (defun nl-llm-jinja--eval-macro-arguments (arguments vars)
   "Evaluate macro ARGUMENTS in VARS while preserving keyword boundaries."
   (let (result)
@@ -3607,8 +3638,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                                        (nl-llm-jinja--value-equal-p left item))
                                      (append right nil)))
                            ((hash-table-p right)
-                            (not (eq (gethash left right nl-llm-jinja--missing)
-                                     nl-llm-jinja--missing)))
+                            (nl-llm-jinja--object-has-key-p right left))
                            ((and (consp right) (consp (car right)))
                             (cl-some (lambda (pair)
                                        (nl-llm-jinja--key-equal-p left (car pair)))

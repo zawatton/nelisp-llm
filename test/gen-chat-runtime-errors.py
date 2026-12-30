@@ -72,6 +72,8 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("dict-short-pair",
                        "namespace/dict() iterable argument must consist of tuples, not Array"),
                       ("dict-array-key", "Object key of unhashable type: Array"),
+                      ("object-membership-array-key",
+                       "Object key of unhashable type: Array"),
                       ("dict-unhashable-tuple",
                        "Object key of unhashable type: Tuple"),
                       ("dict-undefined-key",
