@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Reference compare encoders with a shared raw little-endian f32 file."""
+import ctypes
 import os
 import json
 from pathlib import Path
@@ -14,33 +15,8 @@ LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 LIB = LLAMA / "build/bin"
 SEED = int(os.environ.get("QUANT_ENCODER_SEED", "657520"))
 rng = random.Random(SEED)
-blocks = int(os.environ.get("QUANT_ENCODER_BLOCKS", "1000"))
-values = []
+max_blocks = int(os.environ.get("QUANT_ENCODER_BLOCKS", "1000"))
 patterns = ("uniform", "gaussian", "sparse", "ramp", "bimodal", "constant", "plateau")
-for block in range(blocks):
-    sigma = 10.0 ** rng.uniform(-6, 3)
-    pattern = patterns[block % len(patterns)]
-    for i in range(256):
-        if pattern == "uniform":
-            value = rng.uniform(-12, 12) * sigma
-        elif pattern == "gaussian":
-            value = rng.gauss(0, 3) * sigma
-        elif pattern == "sparse":
-            # Keep at least one nonzero in each 32-value block. The IQ4_NL
-            # reference callback leaves its lane scratch uninitialized when a
-            # whole block is zero, so that case has no reproducible byte output.
-            value = (rng.uniform(-12, 12) * sigma
-                     if i % 32 == 0 or rng.randrange(8) == 0 else 0.0)
-        elif pattern == "ramp":
-            value = (24 * i / 255 - 12) * sigma
-        elif pattern == "bimodal":
-            value = (-1 if i & 1 else 1) * rng.uniform(0.5, 12) * sigma
-        elif pattern == "constant":
-            value = rng.choice((-1, 1)) * sigma
-        else:
-            value = (-1 if i < 128 else 1) * sigma
-        values.append(struct.unpack("<f", struct.pack("<f", value))[0])
-raw = struct.pack("<" + "f" * len(values), *values)
 all_types = (("q4_0", 2, 18), ("q4_1", 3, 20), ("q5_0", 6, 22),
              ("q5_1", 7, 24), ("q1_0", 41, 18), ("q2_0", 42, 18),
              ("f8_e4m3", 43, 1), ("mxfp4", 39, 17), ("nvfp4", 40, 36),
@@ -51,17 +27,49 @@ all_types = (("q4_0", 2, 18), ("q4_1", 3, 20), ("q5_0", 6, 22),
              ("q8_0", 8, 34), ("q8_1", 9, 36), ("q3_K", 11, 110), ("q4_K", 12, 144), ("q5_K", 13, 176), ("q6_K", 14, 210))
 selected = os.environ.get("QUANT_ENCODER_FILTER")
 types = tuple(item for item in all_types if not selected or item[0] == selected)
+ggml = ctypes.CDLL(str(LIB / "libggml-base.so"))
+ggml.ggml_blck_size.argtypes = [ctypes.c_int]
+ggml.ggml_blck_size.restype = ctypes.c_int
+input_bytes = 0
 with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
     temp = Path(temp)
-    input_path = temp / "input-f32le.bin"
-    input_path.write_bytes(raw)
     helper = temp / "quant-reference"
     subprocess.run([os.environ.get("CC", "cc"), "-O2", "-I",
                     str(LLAMA / "src/ggml/include"),
                     str(ROOT / "test/quant-reference.c"), "-L", str(LIB),
                     "-lggml-base", f"-Wl,-rpath,{LIB}", "-o", str(helper)], check=True)
     forms = [";;; -*- lexical-binding: t; -*-", "(require 'nl-llm-quantize)"]
-    for name, type_id, block_bytes in types:
+    for type_index, (name, type_id, block_bytes) in enumerate(types):
+        values_per_block = ggml.ggml_blck_size(type_id)
+        shape_blocks = 1 + ((max_blocks + 3 * type_index) % 13)
+        values = []
+        for block in range(shape_blocks):
+            sigma = 10.0 ** rng.uniform(-6, 3)
+            pattern = patterns[(block + type_index) % len(patterns)]
+            for i in range(values_per_block):
+                if pattern == "uniform":
+                    value = rng.uniform(-12, 12) * sigma
+                elif pattern == "gaussian":
+                    value = rng.gauss(0, 3) * sigma
+                elif pattern == "sparse":
+                    # Preserve one nonzero per 32-value lane region; the
+                    # IQ4_NL callback has undefined output for a zero block.
+                    value = (rng.uniform(-12, 12) * sigma
+                             if i % min(32, values_per_block) == 0 or rng.randrange(8) == 0
+                             else 0.0)
+                elif pattern == "ramp":
+                    value = (24 * i / max(1, values_per_block - 1) - 12) * sigma
+                elif pattern == "bimodal":
+                    value = (-1 if i & 1 else 1) * rng.uniform(0.5, 12) * sigma
+                elif pattern == "constant":
+                    value = rng.choice((-1, 1)) * sigma
+                else:
+                    value = (-1 if i < values_per_block // 2 else 1) * sigma
+                values.append(struct.unpack("<f", struct.pack("<f", value))[0])
+        raw = struct.pack("<" + "f" * len(values), *values)
+        input_bytes += len(raw)
+        input_path = temp / f"{name}.input-f32le.bin"
+        input_path.write_bytes(raw)
         expected_path = temp / f"{name}.reference.bin"
         with input_path.open("rb") as source, expected_path.open("wb") as expected:
             subprocess.run([str(helper), "--encode", str(type_id), str(len(values))],
@@ -81,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
             f"(substring actual (* (/ i {block_bytes}) {block_bytes}) (min (length actual) (* (1+ (/ i {block_bytes})) {block_bytes}))) "
             f"(substring expected (* (/ i {block_bytes}) {block_bytes}) (min (length expected) (* (1+ (/ i {block_bytes})) {block_bytes}))) )) "
             "(kill-emacs 1)) "
-            f"(princ \"{name} ENCODE PASS seed={SEED} blocks={blocks} values={len(values)}\\n\"))"
+            f"(princ \"{name} ENCODE PASS seed={SEED} blocks={shape_blocks} values={len(values)}\\n\"))"
         )
     script = temp / "encode.el"
     script.write_text("\n".join(forms) + "\n")
@@ -94,6 +102,6 @@ with tempfile.TemporaryDirectory(prefix="nl-encode-reference-") as temp:
         started = time.perf_counter()
         subprocess.run(runtime + ["-l", str(script)], check=True)
         elapsed = time.perf_counter() - started
-        mib = len(raw) * len(types) / (1024.0 * 1024.0)
+        mib = input_bytes / (1024.0 * 1024.0)
         print(f"{label} differential encoder throughput={mib / elapsed:.2f} MiB/s "
               f"elapsed={elapsed:.2f}s types={len(types)} seed={SEED}")

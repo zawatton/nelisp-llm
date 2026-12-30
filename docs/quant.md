@@ -197,11 +197,13 @@ that adapter.
 - Q4_K, Q5_K, and Q6_K super-block decoding.
 - Seeded random comparisons: 1,000 blocks per run (`seed=3263527`), run on both
   Emacs and NeLisp by `test/quant-random-reference.py`.
-- Encoder comparisons use one generated raw little-endian f32 input file shared
-  by the C reference and both Lisp runtimes; each format is configured for
-  1,000 256-float blocks over input scales from 1e-6 to 1e3. Mismatches report
-  block and byte. The generator cycles through uniform, Gaussian, sparse,
-  ramp, bimodal, constant-magnitude, and two-level plateau blocks.
+- Encoder comparisons write a raw little-endian f32 input file shared by the
+  C reference and both Lisp runtimes for each type/seed case. The generator
+  queries b13726 block lengths and varies the number of blocks by type and
+  seed (the current five-seed matrix covers 1 to 13 blocks per type), over
+  input scales from 1e-6 to 1e3. Mismatches report block and byte. The
+  generator cycles through uniform, Gaussian, sparse, ramp, bimodal,
+  constant-magnitude, and two-level plateau blocks.
   `QUANT_ENCODER_SEED` selects the
   deterministic seed and `QUANT_ENCODER_BLOCKS` reduces the run for quick
   checks.
@@ -221,9 +223,10 @@ that adapter.
   coverage for the other formats.
 - The current cross-type raw-f32 sweep (`test/quant-encode-random-reference.py`)
   passed all 120 type/seed comparisons: 24 encoder types over seeds 1, 7, 33,
-  4099, and 2581, with 2, 8, 1, 8, and 8 generated 256-float blocks per seed.
-  Emacs and NeLisp matched b13726 exactly. The generator uses seven value
-  patterns and per-block scales sampled from 1e-6 to 1e3.
+  4099, and 2581. Every case uses the type's reference block size and a
+  type/seed-varying block count; Emacs and NeLisp matched b13726 exactly. The
+  generator uses seven value patterns and per-block scales sampled from
+  1e-6 to 1e3.
 - The encoder harness reports aggregate differential throughput in MiB/s for
   each runtime, counting one full input traversal per tested type; the number
   includes Lisp startup and reference byte comparison.
