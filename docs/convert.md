@@ -633,6 +633,12 @@ including its fixed FFN multiplier and linear RoPE parameters. Its source-AST
 oracle checks missing-key errors and 1,280 seeded valid hparam sets; all 1,288
 cases pass on Emacs and NeLisp.
 
+The GPTNeoX parameter writer now ports the b13726 metadata sequence, including
+Python-compatible integer conversion for rotary dimensions, the parallel
+residual default, and truthy-only hidden activation metadata. Its source-AST
+oracle checks required-key errors, zero-head division, and 1,280 seeded
+hparam maps; all 1,294 cases pass on Emacs and NeLisp.
+
 The Maincoder override now appends `rope.dimension_count` only when `head_dim`
 is present and non-null, retaining false and zero as values and preserving
 inherited writer calls. The source-AST oracle checks 11 named states and 960
