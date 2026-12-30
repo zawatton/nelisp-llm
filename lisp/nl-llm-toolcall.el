@@ -2438,8 +2438,9 @@ markers remain in content until their call can be parsed."
                                           (if has-max (number-to-string max-length) ""))))))
             (push (format "%s ::= %s %s %s\n" value (funcall quote "\"")
                           repeat (funcall quote "\"")) rules)))
-        (when (and (equal type "string") (equal format-type "date"))
-          (push (format "%s ::= date-string\n" value) rules))
+        (when (and (equal type "string")
+                   (member format-type '("date" "time" "date-time")))
+          (push (format "%s ::= %s-string\n" value format-type) rules))
         (when (and (equal type "object") properties)
           (let* ((required (plist-get schema :required))
                  (keys (cl-loop for (key child) on properties by #'cddr
@@ -2526,11 +2527,20 @@ markers remain in content until their call can be parsed."
                    "char ::= [^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})\n"
                    "string ::= \"\\\"\" char* \"\\\"\"\n")
                 "")
-              (if (member "date" formats)
-                  (concat "date ::= [0-9]{4} \"-\" ( \"0\" [1-9] | \"1\" [0-2] ) "
-                          "\"-\" ( \"0\" [1-9] | [1-2] [0-9] | \"3\" [0-1] )\n"
-                          "date-string ::= \"\\\"\" date \"\\\"\"\n")
-                "")))))
+              (concat
+               (if (or (member "date" formats) (member "date-time" formats))
+                   (concat "date ::= [0-9]{4} \"-\" ( \"0\" [1-9] | \"1\" [0-2] ) "
+                           "\"-\" ( \"0\" [1-9] | [1-2] [0-9] | \"3\" [0-1] )\n") "")
+               (if (or (member "time" formats) (member "date-time" formats))
+                   (concat "time ::= ([01] [0-9] | \"2\" [0-3]) \":\" [0-5] [0-9] \":\" "
+                           "[0-5] [0-9] ( \".\" [0-9]{3} )? ( \"Z\" | ( \"+\" | \"-\" ) "
+                           "( [01] [0-9] | \"2\" [0-3] ) \":\" [0-5] [0-9] )\n") "")
+               (if (member "date-time" formats)
+                   "date-time ::= date \"T\" time\n" "")
+               (if (member "date" formats) "date-string ::= \"\\\"\" date \"\\\"\"\n" "")
+               (if (member "time" formats) "time-string ::= \"\\\"\" time \"\\\"\"\n" "")
+               (if (member "date-time" formats)
+                   "date-time-string ::= \"\\\"\" date-time \"\\\"\"\n" ""))))))
 
 (defun nl-llm-toolcall--json-grammar ()
   "Return shared rules for JSON tool arguments."

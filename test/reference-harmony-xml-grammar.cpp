@@ -226,4 +226,26 @@ int main() {
             if (emitted.insert(line).second) std::cout << line << '\n';
         }
     }
+    for (const auto & entry : {std::pair<std::string, json>{"time", json{{"type", "string"}, {"format", "time"}}},
+                               {"date-time", json{{"type", "string"}, {"format", "date-time"}}}}) {
+        const std::string name = entry.first == "time" ? "harmony-xml-parameter-value-20"
+                                                        : "harmony-xml-parameter-value-21";
+        auto format_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), name, entry.second);
+        });
+        const auto format_grammar = build_grammar([&](const common_grammar_builder & builder) {
+            format_parser.build_grammar(builder);
+        });
+        std::istringstream format_lines(format_grammar);
+        for (std::string line; std::getline(format_lines, line);) {
+            if (line.rfind("date ::= ", 0) == 0 || line.rfind("time ::= ", 0) == 0 ||
+                line.rfind("date-time ::= ", 0) == 0 ||
+                line.rfind("date-string ::= ", 0) == 0 ||
+                line.rfind("time-string ::= ", 0) == 0 ||
+                line.rfind("date-time-string ::= ", 0) == 0 ||
+                line.rfind(name + " ::= ", 0) == 0) {
+                if (emitted.insert(line).second) std::cout << line << '\n';
+            }
+        }
+    }
 }
