@@ -1581,14 +1581,29 @@ Each result is a cons whose car is `raw' or `token'."
           (let ((end i))
             (while (and (< end n) (= (aref text end) ?\s))
               (setq end (1+ end)))
-            (if (or (= end n)
-                    (and (< end n) (nl-llm-unicode-space-p (aref text end))))
-                (progn
-                  (when (< start i)
-                    (setq out (nconc out (list (substring text start i)))))
-                  (setq out (nconc out (list (substring text i end)))
-                        i end start end))
-              (setq i (1+ i)))))
+            (cond
+             ((or (= end n) (nl-llm-unicode-space-p (aref text end)))
+              (when (< start i)
+                (setq out (nconc out (list (substring text start i)))))
+              (setq out (nconc out (list (substring text i end)))
+                    i end start end))
+             (t
+              (when (< start i)
+                (setq out (nconc out (list (substring text start i)))))
+              (cond
+               ((> (- end i) 1)
+                (let ((last (1- end)))
+                  (setq out (nconc out (list (substring text i last)))
+                        start last i last)))
+               ((or (nl-llm-unicode-letter-p (aref text end))
+                    (and (nl-llm-vocab--zonos3-punct-p (aref text end))
+                         (or (= (1+ end) n)
+                             (not (nl-llm-vocab--zonos3-punct-p
+                                   (aref text (1+ end)))))))
+                (setq i end))
+               (t
+                (setq out (nconc out (list (substring text i end)))
+                      i end start end)))))))
          (t (setq i (1+ i))))))
     (when (< start n)
       (setq out (nconc out (list (substring text start n)))))
@@ -1676,7 +1691,7 @@ Each result is a cons whose car is `raw' or `token'."
             (setq i (1+ i))
           (when (< start i)
             (setq out (nconc (reverse (nl-llm-vocab--tekken-chunks
-                                       (substring text start i) nil t)) out)))
+                                       (substring text start i) nil t nil nil t)) out)))
           (let ((end (1+ i)))
             (while (and (< end n)
                         (= class (nl-llm-vocab--youtu-class (aref text end) class)))
@@ -1685,7 +1700,7 @@ Each result is a cons whose car is `raw' or `token'."
             (setq i end start end)))))
     (when (< start n)
       (setq out (nconc (reverse (nl-llm-vocab--tekken-chunks
-                                 (substring text start n) nil t)) out)))
+                                 (substring text start n) nil t nil nil t)) out)))
     (nreverse out)))
 
 (defun nl-llm-vocab--raon-cjk-p (c)
@@ -2673,9 +2688,9 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
                (nl-llm-vocab--qwen-chunks text nil t))
               ((member (nl-llm-vocab-pre v) '("tekken" "pixtral"
                                                 "nemotron-3.5-embed"))
-               (nl-llm-vocab--tekken-chunks text))
+               (nl-llm-vocab--tekken-chunks text nil nil nil nil t))
               ((equal (nl-llm-vocab-pre v) "tekken-num3")
-               (nl-llm-vocab--tekken-chunks text t))
+               (nl-llm-vocab--tekken-chunks text t nil nil nil t))
               ((member (nl-llm-vocab-pre v)
                        '("gpt-4o" "llama4" "kanana2" "talkie" "inkling2"
                          "minimax-m2" "granite-embed-multi-97m"))

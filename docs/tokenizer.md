@@ -637,8 +637,29 @@ not yet been rerun after these ports.
 
 The current Emacs fixture run passes 127 core, 46 WPM, 127 SPM, 16 special,
 1,838 model, and four line-ending cases with zero differences. Its 100 KB
-encode time is 1.680 s. NeLisp passes the same groups with zero differences;
-its 100 KB encode time is 2.033 s. A new 341-configuration matrix (all
+encode time is 1.480 s. NeLisp passes the same groups with zero differences;
+its 100 KB encode time is 2.154 s. A new 341-configuration matrix (all
 pre-tokenizer names across Qwen2, Llama BPE, and GPT-2 plus the phi-3 and
 llama-spm flag combinations) is running with nine generated cases per
 configuration, including malformed UTF-8.
+
+The completed seed 902509 sweep found 40 ID differences per runtime across
+3,042 cases; detokenized bytes matched. Its repeated cases showed that the
+Tekken, Tekken-Num3, Pixtral, Nemotron Embed, and Youtu whitespace alternatives
+also use the shared backtracking rule, while Zonos3 uses a related ASCII-space
+only rule. Those paths have now been ported. All six failing focused
+configurations (Qwen2 / Nemotron Embed, Pixtral, Tekken, Tekken-Num3, Youtu,
+and Zonos3) pass their nine generated cases on both runtimes. The next full
+seed matrix is still needed to establish the overall residual count.
+
+The only configuration skipped by the completed sweep was index 101, Qwen2
+with `pre=whitespace`: the b13726 reference aborts with exit status 134 when
+fed the generated input. Running the reference on the same generated GGUF
+with no input exits successfully, isolating the abort to tokenization. This
+case is named here because the reference itself cannot produce an expected
+vector for it.
+
+The latest measurements after the shared Tekken/Youtu/Zonos3 spacing fixes
+are 1.480 s for 100 KB in Emacs and 2.154 s in NeLisp. The repeated
+902509 whitespace shapes now pass on all six formerly failing configurations;
+the complete 341-configuration sweep must be rerun with the fixes in place.
