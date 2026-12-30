@@ -627,3 +627,8 @@ applying the two source name rewrites in order: terminal
 `e_score_correction_bias` and all `language_model.` path components. Its
 source-extracted test checks 20 hand names and 1,280 seeded names, including
 near matches and repeated components; all 1,300 cases pass on both runtimes.
+
+The CodeShell model override now emits the b13726 GGUF parameter sequence,
+including its fixed FFN multiplier and linear RoPE parameters. Its source-AST
+oracle checks missing-key errors and 1,280 seeded valid hparam sets; all 1,288
+cases pass on Emacs and NeLisp.
