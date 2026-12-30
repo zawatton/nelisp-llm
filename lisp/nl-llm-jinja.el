@@ -3429,10 +3429,17 @@ When CALLER is non-nil, bind it as the macro's caller function."
                   (progn
                     (unless (and (< (1+ position) (length value))
                                  (eq (aref value (1+ position)) ?}))
-                      (error "Jinja format only supports simple '{}' placeholders"))
+                      (signal 'error
+                              (list "NotImplemented: format() only supports simple '{}' placeholders")))
                     (when (>= argument-index (length arguments))
-                      (error "Jinja format is missing a placeholder argument"))
-                    (push (nl-llm-jinja--string (nth argument-index arguments)) parts)
+                      (signal 'error
+                              (list (format "Function 'format' expected at least %d arguments, got %d"
+                                            (+ argument-index 2)
+                                            (1+ (length arguments))))))
+                    (let ((argument (nth argument-index arguments)))
+                      (when (nl-llm-jinja--keyword-argument-p argument)
+                        (error "KwArg is not a string value"))
+                      (push (nl-llm-jinja--string argument) parts))
                     (setq position (+ position 2)
                           argument-index (1+ argument-index)))
                 (push (char-to-string (aref value position)) parts)
