@@ -1908,9 +1908,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                     "St10shared_ptrIN5jinja14value_string_tEE" new-value "replace")))
                new-value))
             (text (nl-llm-jinja--string value))
-            (old (encode-coding-string old-text 'utf-8 t))
-            (new (encode-coding-string new-text 'utf-8 t))
-            (bytes (encode-coding-string text 'utf-8 t))
+            (old (encode-coding-string old-text 'utf-8-unix t))
+            (new (encode-coding-string new-text 'utf-8-unix t))
+            (bytes (encode-coding-string text 'utf-8-unix t))
             (count (if (nthcdr 2 arguments)
                        (if (nl-llm-jinja--keyword-argument-p count-value)
                            (error "KwArg is not an int value")
@@ -1928,7 +1928,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                  (push (substring bytes index (1+ index)) parts)
                  (setq index (1+ index)))
                (when (> insertions (length bytes)) (push new parts))
-               (string-to-multibyte (apply #'concat (nreverse parts))))
+               (decode-coding-string (apply #'concat (nreverse parts))
+                                     'utf-8-unix))
            (let ((case-fold-search nil) (remaining count))
              (while (and (/= remaining 0)
                          (string-match (regexp-quote old) bytes position))
@@ -1937,7 +1938,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                (setq position (match-end 0))
                (when (> remaining 0) (setq remaining (1- remaining))))
              (push (substring bytes position) parts)
-             (string-to-multibyte (apply #'concat (nreverse parts))))))))
+             (decode-coding-string (apply #'concat (nreverse parts))
+                                   'utf-8-unix))))))
     ("reverse"
      (let ((result
             (vconcat
@@ -3221,7 +3223,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
                   (error "Function 'startswith' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")
                 (nl-llm-jinja--typed-argument-error
                  "St10shared_ptrIN5jinja14value_string_tEE" prefix "startswith")))
-            (if (string-prefix-p prefix value) t :false)))
+            (if (string-prefix-p
+                 (encode-coding-string prefix 'utf-8-unix t)
+                 (encode-coding-string value 'utf-8-unix t))
+                t :false)))
          ("endswith"
           (unless (<= 2 (1+ (length arguments)) 999)
             (signal 'error
@@ -3233,7 +3238,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
                   (error "Function 'endswith' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")
                 (nl-llm-jinja--typed-argument-error
                  "St10shared_ptrIN5jinja14value_string_tEE" suffix "endswith")))
-            (if (string-suffix-p suffix value) t :false)))
+            (if (string-suffix-p
+                 (encode-coding-string suffix 'utf-8-unix t)
+                 (encode-coding-string value 'utf-8-unix t))
+                t :false)))
          ((or "split" "rsplit")
           (unless (<= 1 (1+ (length arguments)) 3)
             (signal 'error
@@ -3247,6 +3255,9 @@ When CALLER is non-nil, bind it as the macro's caller function."
                           (error "KwArg is not a string value")
                         (nl-llm-jinja--as-string delimiter-argument))
                     " "))
+                 (bytes (encode-coding-string value 'utf-8-unix t))
+                 (delimiter-bytes
+                  (encode-coding-string delimiter 'utf-8-unix t))
                  (maxsplit -1)
                  (position 0)
                  (splits 0)
@@ -3262,26 +3273,33 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (if (equal name "split")
                 (progn
                   (while (and (or (< maxsplit 0) (< splits maxsplit))
-                              (string-match (regexp-quote delimiter) value position))
-                    (push (substring value position (match-beginning 0)) parts)
+                              (string-match (regexp-quote delimiter-bytes)
+                                            bytes position))
+                    (push (decode-coding-string
+                           (substring bytes position (match-beginning 0))
+                           'utf-8-unix) parts)
                     (setq position (match-end 0) splits (1+ splits)))
-                  (push (substring value position) parts)
+                  (push (decode-coding-string (substring bytes position)
+                                              'utf-8-unix) parts)
                   (vconcat (nreverse parts)))
-              (let ((remaining value) (done nil))
+              (let ((remaining bytes) (done nil))
                 (while (and (or (< maxsplit 0) (< splits maxsplit))
                             (not done))
                   (let ((search 0) (match-start nil) (match-end nil))
-                    (while (string-match (regexp-quote delimiter) remaining search)
+                    (while (string-match (regexp-quote delimiter-bytes)
+                                         remaining search)
                       (setq match-start (match-beginning 0)
                             match-end (match-end 0)
                             search (match-end 0)))
                     (if match-start
                         (progn
-                          (push (substring remaining match-end) parts)
+                          (push (decode-coding-string
+                                 (substring remaining match-end) 'utf-8-unix)
+                                parts)
                           (setq remaining (substring remaining 0 match-start)
                                 splits (1+ splits)))
                       (setq done t))))
-                (push remaining parts)
+                (push (decode-coding-string remaining 'utf-8-unix) parts)
                 (vconcat parts)))))
          ("format"
           (let ((position 0) (argument-index 0) (parts nil))

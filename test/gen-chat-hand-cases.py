@@ -396,6 +396,11 @@ CASES = [
      "{{ 'é😀a'[1]|tojson }}|{{ 'é😀a'[0:2]|tojson }}|"
      "{{ 'é😀a'[::-1]|tojson }}|{% for byte in 'é😀a' %}"
      "{{ byte|tojson }}{% endfor %}", {}),
+    ("string builtins search and replace UTF-8 bytes",
+     "{% set first = value[0] %}{% set last = value[-1] %}"
+     "{{ value.replace(first, 'X')|tojson }}|{{ value.split(first)|tojson }}|"
+     "{{ value.rsplit(last)|tojson }}|{{ value.startswith(first) }}|"
+     "{{ value.endswith(last) }}", {"value": "é😀a"}),
 ]
 
 
