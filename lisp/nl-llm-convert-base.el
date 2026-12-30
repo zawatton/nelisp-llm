@@ -1494,6 +1494,21 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
   (unless (string-match-p "language_model\\." name)
     (nl-llm-convert-model-filter-tensor-name name)))
 
+(defun nl-llm-convert-has-fp8-source-scale-p (name tensor-names)
+  "Apply b13726 `ModelBase._has_fp8_source_scale' to NAME and TENSOR-NAMES."
+  (let* ((without-weight (if (string-suffix-p "weight" name)
+                             (substring name 0 (- (length name) (length "weight"))) name))
+         (without-dot-weight (if (string-suffix-p ".weight" name)
+                                 (substring name 0 (- (length name) (length ".weight"))) name))
+         (scale-names (list (concat name "_scale") (concat name "_scale_inv")
+                            (concat without-weight "qscale_weight")
+                            (concat without-dot-weight ".scale"))))
+    (cl-some (lambda (scale-name)
+               (if (hash-table-p tensor-names)
+                   (not (eq (gethash scale-name tensor-names :missing) :missing))
+                 (member scale-name tensor-names)))
+             scale-names)))
+
 (defun nl-llm-convert--mmproj-find-param (hparams keys optional)
   "Apply b13726 `MmprojModel._find_param' to HPARAMS and KEYS."
   (unless (hash-table-p hparams)

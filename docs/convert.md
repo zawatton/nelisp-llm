@@ -449,3 +449,7 @@ The shared `ModelBase.filter_tensors` suffix rewrite and
 `MmprojModel.filter_tensors` multimodal exclusion now have direct source
 coverage. 520 names exercise suffix rewriting, embedded `language_model.`
 filters, and unmodified names on both runtimes.
+`ModelBase._has_fp8_source_scale` now checks its four b13726 companion-name
+forms (`_scale`, `_scale_inv`, `qscale_weight`, and `.scale`). 542 source
+cases cover each suffix independently and randomized tensor-name sets on both
+runtimes.
