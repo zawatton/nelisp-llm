@@ -567,6 +567,13 @@ the per-layer widths used by the encoder and decision head."
              hparams)
     hparams))
 
+(defun nl-llm-convert-modernbert-decision-checkpoint-p (directory)
+  "Return whether DIRECTORY matches b13726's ModernBERT decision checkpoint.
+The encoder config and at least one decision config must be regular files."
+  (and (file-regular-p (expand-file-name "encoder/config.json" directory))
+       (or (file-regular-p (expand-file-name "rl_agent_config.json" directory))
+           (file-regular-p (expand-file-name "julia_config.json" directory)))))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.

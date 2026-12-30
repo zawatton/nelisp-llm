@@ -275,3 +275,5 @@ unchanged delegation for encoder and classifier tensors.
 The decision hparam loader transformation also matches 1,282 reference runs,
 including both checkpoint config names, layer-count extension, and per-layer
 intermediate widths for ordinary and Julia decision heads.
+The checkpoint detector matches 1,286 reference file-layout cases for the
+encoder config and either or both decision config files.
