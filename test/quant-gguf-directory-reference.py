@@ -432,13 +432,19 @@ int main(int argc, char **argv) {
              architecture-directory {json.dumps(str(filtered_output))} "Q4_0"
              nil (list :excluded-weights (list "blk.0.attn_q.weight"))
              {json.dumps(str(weights_imatrix))}))
+           (plan
+            (nl-llm-quantize-plan-target-candidates
+             (list :target-size 36) 64 0 0
+             (list (list :name
+                         (plist-get (car (plist-get architecture-directory :tensors)) :name)
+                         :boost 1.0
+                         :candidates (list (list :type 2 :bytes 36 :error 0.0))))
+             0 0))
            (planned
             (nl-llm-quantize-convert-gguf-file
              architecture-directory {json.dumps(str(planned_output))} "Q4_0"
-             nil (list :target-bpw 4.0
-                       :target-selections
-                       (list (list :name (plist-get (car (plist-get architecture-directory :tensors)) :name)
-                                   :type 'q4_0)))))
+             nil (list :target-size 36
+                       :target-selections (plist-get plan :candidates))))
            (resolved (plist-get quantized :resolved-types)))
       (unless (and (eq (plist-get (car resolved) :type) 'q4_0)
                    (eq (plist-get (nth 1 resolved) :type) 'q4_0)

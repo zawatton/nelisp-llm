@@ -958,7 +958,10 @@ model traversal remain caller responsibilities."
     (cl-loop for entry in pruned
              for index in (plist-get selected :choices)
              for candidate = (nth index (cdr entry))
-             do (push candidate selected-candidates))
+             do (let ((name (plist-get (car entry) :name))
+                      (copy (copy-sequence candidate)))
+                  (when name (setq copy (plist-put copy :name name)))
+                  (push copy selected-candidates)))
     (setq selected-candidates (nreverse selected-candidates))
     (list :budget budget-info
           :choices (plist-get selected :choices)

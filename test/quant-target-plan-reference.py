@@ -118,6 +118,14 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-target-plan-") as temp:
                  "'((:name \"a\" :type f32)) "
                  "'((:name \"a\" :type q4_0) (:name \"a\" :type q5_0))) nil) "
                  "(error t))) (error \"target plan selection validation\"))")
+    forms.append("(let* ((plan (nl-llm-quantize-plan-target-candidates "
+                 "'(:target-size 36) 64 0 0 "
+                 "'((:name \"tensor.target\" :boost 1.0 "
+                 ":candidates ((:type 2 :bytes 36 :error 0.0)))) 0 0)) "
+                 "(selected (car (plist-get plan :candidates)))) "
+                 "(unless (and (equal (plist-get selected :name) \"tensor.target\") "
+                 "(= (plist-get selected :type) 2)) "
+                 "(error \"target plan lost tensor identity\")))")
     forms.append(f'(princ "TARGET PLAN PASS cases={len(cases)} source=b13726\\n")')
     script = temp / "plan-test.el"; script.write_text("\n".join(forms)+"\n")
     for runtime in (
