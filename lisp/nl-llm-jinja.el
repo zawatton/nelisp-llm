@@ -42,6 +42,37 @@
   (and (stringp name) (string-prefix-p "test_is_" name)
        (nl-llm-jinja--builtin-function-p name)))
 
+(defun nl-llm-jinja--test-in (needle haystack)
+  "Apply b13726's `in' test to NEEDLE and HAYSTACK."
+  (cond
+   ((eq haystack nl-llm-jinja--missing) :false)
+   ((nl-llm-jinja--array-like-p haystack)
+    (if (cl-some (lambda (item)
+                   (nl-llm-jinja--value-equal-p needle item))
+                 (nl-llm-jinja--array-values haystack))
+        t :false))
+   ((stringp haystack)
+    (unless (stringp needle)
+      (signal 'error
+              (list
+               (format "'in' test expects args[1] as string when args[0] is string, got args[1] as %s"
+                       (nl-llm-jinja--value-type-name needle)))))
+    (let ((needle-bytes (encode-coding-string needle 'utf-8-unix t))
+          (haystack-bytes (encode-coding-string haystack 'utf-8-unix t)))
+      (if (string-match-p (regexp-quote needle-bytes) haystack-bytes)
+          t :false)))
+   ((hash-table-p haystack)
+    (if (nl-llm-jinja--object-has-key-p haystack needle) t :false))
+   ((and (consp haystack) (consp (car haystack)))
+    (if (cl-some (lambda (pair)
+                   (nl-llm-jinja--key-equal-p needle (car pair)))
+                 haystack)
+        t :false))
+   (t (signal 'error
+              (list
+               (format "'in' test expects iterable as first argument, got %s"
+                       (nl-llm-jinja--value-type-name haystack)))))))
+
 (defun nl-llm-jinja--make-empty-array ()
   "Return a uniquely identifiable empty Jinja array."
   (let ((array (make-symbol "nl-llm-jinja-empty-array")))
@@ -3369,8 +3400,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                              function-name)))))
             (nl-llm-jinja--eval
              (list 'test test-name first-expression
-                   (and (cadr arguments)
-                        (list 'literal (cadr arguments)))) vars)))
+                   (when (>= count 2)
+                     (list 'literal (cadr arguments)))) vars)))
          ("raise_exception"
           (unless (<= 1 (length arguments) 999)
             (signal 'error
@@ -3812,9 +3843,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
               (nl-llm-jinja--sameas-p
                value (nl-llm-jinja--eval (nth 3 expression) vars)))
              ("in"
-              (eq (nl-llm-jinja--eval
-                   (list 'binary "in" (list 'literal value)
-                         (nth 3 expression)) vars)
+              (eq (nl-llm-jinja--test-in
+                   value (nl-llm-jinja--eval (nth 3 expression) vars))
                   t))
              ((or "eq" "ne" "ge" "gt" "greaterthan" "lt" "lessthan")
               (nl-llm-jinja--compare-test
