@@ -2945,7 +2945,9 @@
                  (input (decode-coding-string (nl-llm-toolcall-test-unhex (car fields)) 'utf-8))
                  (actual (nl-llm-toolcall-parse llm-jp input nil))
                  (content (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8))
-                 (reasoning (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8))
+                 (reasoning (if (equal "-" (nth 3 fields)) ""
+                              (decode-coding-string
+                               (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)))
                  (expected-calls nil) (index 4)
                  (calls (plist-get actual :tool-calls)))
             (while (< index (length fields))
@@ -2965,9 +2967,9 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
-       (and (= count 6) (= mismatches 0))))
+       (and (= count 7) (= mismatches 0))))
     (let* ((source-input
-            "<|start|>assistant<|channel|>analysis<|message|>I'm thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?<|end|>")
+            "<|start|>assistant<|channel|>analysis<|message|>I'm thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?")
            (expected-content nil) (expected-reasoning nil))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-llm-jp-harmony.tsv")
@@ -2985,7 +2987,7 @@
       (dolist (case '((:content "Hello, " "I'm thinking" "world!\nWhat's up?"
                         "LLM-jp content continuation")
                       (:reasoning "" "I'm"
-                       " thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?<|end|>"
+                       " thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?"
                        "LLM-jp reasoning continuation")))
         (let* ((mode (nth 0 case)) (prefix-content (nth 1 case))
                (prefix-reasoning (nth 2 case)) (suffix (nth 3 case))
