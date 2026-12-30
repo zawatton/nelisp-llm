@@ -17,7 +17,7 @@ SEEDS += [13, 37, 503, 4099, 65539, 0x1020304, 0x31415926, 0x27182818,
           0xCAFED00D, 0x1BADB002, 0x600DCAFE, 0x5A5A5A5A, 0x3C3C3C3C,
           0x55AA55AA, 0xAA55AA55, 0x12344321, 0x9E3779B9, 0x7F4A7C15,
           0xD1B54A32, 0x94D049BB, 0x369DEA0F, 0xDB4F0B91]
-KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "computed-call", "builtin-call", "builtin-alias", "spread", "builtin-null", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "object-build", "utf8-bytes", "method-string", "method-array", "method-mapping", "method-int", "method-float", "method-bool", "method-empty")
+KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sum-start", "tuple", "computed-call", "builtin-call", "builtin-alias", "spread", "builtin-null", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records", "range", "string-loop", "object-build", "utf8-bytes", "method-string", "method-array", "method-mapping", "method-int", "method-float", "method-bool", "method-empty")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a", "\u00a0a\u2003b\u202f", "a\u2028b", "a\u2029b"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
 JSON_STRINGS = ["", "Alpha", "é", "ß", "😀", "line\nbreak", "quote\"slash\\", "\x01", "\x00\b\f\t\r\n", "\u2028", "\u2029", "\u0301", "\u2060"]
@@ -321,6 +321,10 @@ def make_cases(seed):
             cases.append({"kind": kind, "rows": rows, "attribute": attribute,
                           "test": rng.choice(tests),
                           "argument": rng.randint(-3, 3)})
+        elif kind == "string-loop":
+            cases.append({"kind": kind,
+                          "text": rng.choice(TEXTS + ["abc", "é", "😀x", "aé😀"]),
+                          "skip": rng.choice(["a", "x", "é", "😀", " "])})
         elif kind == "range":
             argc = rng.randint(1, 3)
             args = [rng.randint(-20, 20)]
