@@ -1558,6 +1558,18 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 
 (defun nl-llm-jinja--filter (value name arguments)
   "Apply filter NAME with evaluated ARGUMENTS to VALUE."
+  ;; `e' is the value.cpp shorthand for `escape', even though that builtin
+  ;; currently has no receiver implementation and reports an unknown filter.
+  (when (equal name "e") (setq name "escape"))
+  (when (equal name "escape")
+    (signal 'error
+            (list (format "Unknown (built-in) filter 'escape' for type %s%s"
+                          (nl-llm-jinja--value-type-name value)
+                          (if (and (eq value nl-llm-jinja--missing)
+                                   nl-llm-jinja--undefined-hint)
+                              (format " (hint: '%s')"
+                                      nl-llm-jinja--undefined-hint)
+                            "")))))
   (when (nl-llm-jinja--keyword-argument-p value)
     (signal 'error (list "KwArg has no builtins")))
   (when (and (stringp value)

@@ -183,7 +183,7 @@ Preserve an omitted tools field as undefined, as the reference does."
                 "get-filter-missing"
                 "get-filter-unknown-type" "dictsort-array" "dictsort-none"
                 "dictsort-number" "dictsort-undefined" "abs-string"
-                "abs-array" "abs-boolean" "abs-none" "abs-undefined"))
+                "abs-array" "abs-boolean" "abs-none" "abs-undefined" "e-alias" "e-alias-undefined"))
   (let ((template (with-temp-buffer
                     (insert-file-contents
                      (format "test/chat-test-%s-error.jinja" name))
