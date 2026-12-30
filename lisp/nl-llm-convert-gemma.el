@@ -122,6 +122,10 @@ metadata lookup."
             (nl-llm-convert-pooling-operations
              modules pooling-configs embedding-config hparams))))
 
+(defun nl-llm-convert-embedding-gemma-dense-prefix (module-path)
+  "Return EmbeddingGemma._get_dense_prefix for MODULE-PATH."
+  (if (equal module-path "2_Dense") "dense_2" "dense_3"))
+
 (defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
   "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
   (when (string-match-p "embed_tokens.weight" name)

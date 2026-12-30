@@ -910,3 +910,7 @@ the inherited pooling and classifier metadata logic. Its source-executed oracle
 covers missing window data, dense layers, pooling modes, and invalid classifier
 settings across 1,152 seeded configurations; all 1,166 cases pass on Emacs and
 NeLisp.
+
+`EmbeddingGemma._get_dense_prefix` returns `dense_2` only for `2_Dense` and
+`dense_3` for every other input; 1,036 source-executed values pass on both
+runtimes.
