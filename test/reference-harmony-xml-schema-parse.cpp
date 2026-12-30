@@ -1,5 +1,5 @@
 // Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors
-// Oracle for declared Harmony XML parameter names.
+// Oracle for declared Harmony XML parameter names and string values.
 #include "chat-peg-parser.h"
 #include <iomanip>
 #include <iostream>
@@ -21,10 +21,15 @@ int main() {
             p.tool_arg_open(p.literal("<rfl:parameter name=\"") +
                             p.tool_arg_name(p.literal("count")) + p.literal("\">\n")) +
             p.tool_arg_json_value(p.schema(p.json(), "count-schema", json{{"type", "integer"}})) + close);
+        auto label_value = p.tool_arg_string_value(p.until_one_of({"\n</rfl:parameter>"}));
+        auto label = p.tool_arg(
+            p.tool_arg_open(p.literal("<rfl:parameter name=\"") +
+                            p.tool_arg_name(p.literal("label")) + p.literal("\">\n")) +
+            p.through(label_value, p.tool_arg_close(p.literal("\n</rfl:parameter>"))));
         auto call = p.tool(
             p.tool_open(p.literal(" to=") + p.tool_name(p.literal("special_function")) +
                         p.literal("<|channel|>analysis <|constrain|>xml<|message|>")) +
-            p.tool_args(p.zero_or_more(count + p.optional(p.literal("\n")))) +
+            p.tool_args(p.zero_or_more(p.choice({count, label}) + p.optional(p.literal("\n")))) +
             p.tool_close(p.optional(p.literal("<|end|>") | eog | p.peek(start))));
         auto choice = p.rule("tool-special", call);
         return start + p.choice({choice, p.content(p.rest())});
@@ -34,6 +39,11 @@ int main() {
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"extra\">\n7\n</rfl:parameter><|call|>",
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"count\">\n7\n</rfl:parameter><rfl:parameter name=\"extra\">\n8\n</rfl:parameter><|call|>",
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"extra\">\n8\n</rfl:parameter><rfl:parameter name=\"count\">\n7\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"label\">\n123\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"label\">\ntrue\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"label\">\nnull\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"label\">\n\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"label\">\nplain text\n</rfl:parameter><|call|>",
     };
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);

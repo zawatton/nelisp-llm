@@ -3408,7 +3408,8 @@
          (format "Harmony XML seeded pattern grammar differential (%d cases; seeds %s)"
                  count (mapconcat #'identity (nreverse seeds) ","))
          (and (= count 773) (= mismatches 0))))
-      (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
+      (let* ((schema '(:type "object" :properties
+                       (:count (:type "integer") :label (:type "string"))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -3446,7 +3447,7 @@
             (forward-line 1)))
         (nl-llm-toolcall-test-check
          (format "Harmony XML declared parameter handling matches b13726 (%d cases)" count)
-         (and (= count 4) (= mismatches 0))))
+         (and (= count 9) (= mismatches 0))))
       (let* ((stream
               " to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"arg1\">\n1\n</rfl:parameter><|call|>")
              (old (list :content "" :reasoning "" :tool-calls nil))
