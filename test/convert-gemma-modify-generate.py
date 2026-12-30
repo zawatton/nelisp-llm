@@ -15,11 +15,13 @@ conversion = Path('/tmp/llama-ref/src/conversion')
 base_tree = ast.parse((conversion / 'base.py').read_text(encoding='utf-8'))
 gemma_tree = ast.parse((conversion / 'gemma.py').read_text(encoding='utf-8'))
 base = next(n for n in base_tree.body if isinstance(n, ast.ClassDef) and n.name == 'ModelBase')
-gemma = next(n for n in gemma_tree.body if isinstance(n, ast.ClassDef) and n.name == 'GemmaModel')
+models = {name: next(n for n in gemma_tree.body if isinstance(n, ast.ClassDef)
+                     and n.name == name) for name in ('GemmaModel', 'Gemma2Model')}
 methods = [next(n for n in base.body if isinstance(n, ast.FunctionDef) and n.name == name)
            for name in ('modify_tensors', 'map_tensor_name')]
-methods.append(next(n for n in gemma.body if isinstance(n, ast.FunctionDef)
-                    and n.name == 'modify_tensors'))
+model_methods = {name: next(n for n in model.body if isinstance(n, ast.FunctionDef)
+                            and n.name == 'modify_tensors') for name, model in models.items()}
+methods.extend(model_methods.values())
 for method in methods:
     for arg in (*method.args.posonlyargs, *method.args.args, *method.args.kwonlyargs):
         arg.annotation = None
@@ -37,16 +39,18 @@ base_node = ast.ClassDef(name='ModelBase', bases=[], keywords=[], body=methods[:
                          decorator_list=[])
 text_node = ast.ClassDef(name='TextModel', bases=[ast.Name(id='ModelBase', ctx=ast.Load())],
                          keywords=[], body=[ast.Pass()], decorator_list=[])
-gemma_node = ast.ClassDef(name='GemmaModel', bases=[ast.Name(id='TextModel', ctx=ast.Load())],
-                          keywords=[], body=[methods[2]], decorator_list=[])
+gemma_nodes = [ast.ClassDef(name=name, bases=[ast.Name(id='TextModel', ctx=ast.Load())],
+                            keywords=[], body=[method], decorator_list=[])
+               for name, method in model_methods.items()]
 scope = {'gguf': gguf, 'torch': object()}
-exec(compile(ast.fix_missing_locations(ast.Module(body=[base_node, text_node, gemma_node],
+exec(compile(ast.fix_missing_locations(ast.Module(body=[base_node, text_node, *gemma_nodes],
                                                   type_ignores=[])),
              str(conversion / 'gemma.py'), 'exec'), scope)
 
 def execute(case):
-    model = object.__new__(scope['GemmaModel'])
-    model.tensor_map = gguf.get_tensor_name_map(gguf.MODEL_ARCH.GEMMA, 4)
+    model = object.__new__(scope[case['model']])
+    arch = gguf.MODEL_ARCH.GEMMA if case['model'] == 'GemmaModel' else gguf.MODEL_ARCH.GEMMA2
+    model.tensor_map = gguf.get_tensor_name_map(arch, 4)
     model.fuse_gate_up_exps = False
     model.fuse_qkv = False
     try:
@@ -58,8 +62,10 @@ def execute(case):
 
 cases = []
 def add(label, name, data, bid=0):
-    case = {'label': label, 'name': name, 'data': data, 'bid': bid}
-    case['expected'] = execute(case); cases.append(case)
+    for model_name in models:
+        case = {'label': label, 'model': model_name, 'name': name,
+                'data': data, 'bid': bid}
+        case['expected'] = execute(case); cases.append(case)
 
 add('attention-norm-shift', 'model.layers.0.input_layernorm.weight', [0, 1, -1])
 add('ffn-norm-shift', 'model.layers.0.post_attention_layernorm.weight', [[0, 2]])
@@ -90,4 +96,4 @@ for seed in range(32):
 
 out = Path(sys.argv[1]); out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(cases, separators=(',', ':')), encoding='utf-8')
-print(f'generated {len(cases)} Gemma modify cases from b13726 source')
+print(f'generated {len(cases)} Gemma-family modify cases from b13726 source')

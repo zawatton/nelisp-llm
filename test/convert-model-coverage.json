@@ -23,6 +23,12 @@
     "test/convert-gemma-vocab-test.el",
     "test/convert-gemma-modify-test.el"
   ],
+  "Gemma2ForCausalLM": [
+    "test/convert-gemma2-test.el",
+    "test/convert-gemma2-vocab-test.el",
+    "test/convert-gemma-filter-test.el",
+    "test/convert-gemma-modify-test.el"
+  ],
   "JanusForConditionalGeneration": [
     "test/convert-januspro-filter-test.el",
     "test/convert-januspro-vision-test.el",

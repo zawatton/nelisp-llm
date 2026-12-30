@@ -13,12 +13,13 @@ root = Path('/tmp/llama-ref/src/conversion')
 base_tree = ast.parse((root / 'base.py').read_text(encoding='utf-8'))
 gemma_tree = ast.parse((root / 'gemma.py').read_text(encoding='utf-8'))
 base = next(n for n in base_tree.body if isinstance(n, ast.ClassDef) and n.name == 'ModelBase')
-gemma = next(n for n in gemma_tree.body if isinstance(n, ast.ClassDef) and n.name == 'GemmaModel')
+models = {name: next(n for n in gemma_tree.body if isinstance(n, ast.ClassDef)
+                     and n.name == name) for name in ('GemmaModel', 'Gemma2Model')}
 base_method = next(n for n in base.body if isinstance(n, ast.FunctionDef)
                    and n.name == 'filter_tensors')
-gemma_method = next(n for n in gemma.body if isinstance(n, ast.FunctionDef)
-                    and n.name == 'filter_tensors')
-for method in (base_method, gemma_method):
+model_methods = {name: next(n for n in model.body if isinstance(n, ast.FunctionDef)
+                            and n.name == 'filter_tensors') for name, model in models.items()}
+for method in (base_method, *model_methods.values()):
     for arg in (*method.args.posonlyargs, *method.args.args, *method.args.kwonlyargs):
         arg.annotation = None
     method.returns = None
@@ -26,20 +27,24 @@ base_node = ast.ClassDef(name='ModelBase', bases=[], keywords=[], body=[base_met
                          decorator_list=[])
 text_node = ast.ClassDef(name='TextModel', bases=[ast.Name(id='ModelBase', ctx=ast.Load())],
                          keywords=[], body=[ast.Pass()], decorator_list=[])
-gemma_node = ast.ClassDef(name='GemmaModel', bases=[ast.Name(id='TextModel', ctx=ast.Load())],
-                          keywords=[], body=[gemma_method], decorator_list=[])
+gemma_nodes = [ast.ClassDef(name=name, bases=[ast.Name(id='TextModel', ctx=ast.Load())],
+                            keywords=[], body=[method], decorator_list=[])
+               for name, method in model_methods.items()]
 scope = {'logger': type('Logger', (), {'debug': staticmethod(lambda *_: None)})}
-module = ast.Module(body=[base_node, text_node, gemma_node], type_ignores=[])
+module = ast.Module(body=[base_node, text_node, *gemma_nodes], type_ignores=[])
 exec(compile(ast.fix_missing_locations(module), str(root / 'gemma.py'), 'exec'), scope)
 
-def execute(name):
+def execute(name, model_name):
     sentinel = object()
-    result = scope['GemmaModel'].filter_tensors((name, sentinel))
+    result = scope[model_name].filter_tensors((name, sentinel))
     if result is None: return {'keep': False}
     return {'keep': result[1] is sentinel, 'name': result[0]}
 
 cases = []
-def add(name): cases.append({'name': name, 'expected': execute(name)})
+def add(name):
+    for model_name in models:
+        cases.append({'model': model_name, 'name': name,
+                      'expected': execute(name, model_name)})
 
 for name in [
     '', 'lm_head.weight', 'LM_HEAD.WEIGHT', 'x.lm_head.weight',
@@ -63,4 +68,4 @@ for seed in range(32):
 
 out = Path(sys.argv[1]); out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(cases, separators=(',', ':')), encoding='utf-8')
-print(f'generated {len(cases)} Gemma filter cases from b13726 source')
+print(f'generated {len(cases)} Gemma-family filter cases from b13726 source')

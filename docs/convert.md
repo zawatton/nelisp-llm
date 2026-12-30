@@ -765,24 +765,25 @@ by zero. The source-AST oracle executes the actual TextModel/Jais2 inheritance
 chain and checks those details plus 1,280 seeded hparam combinations on Emacs
 and NeLisp (1,290 cases total).
 
-Gemma's complete class-specific method set now has proof tests for parameters,
-SentencePiece and special-token vocabulary setup, tensor filtering, and norm
-weight modification. The new filter and modify source suites pass 1,291 and
-1,285 cases respectively on Emacs and NeLisp.
+Gemma and Gemma2 now have source tests for parameters, vocabulary setup, tensor
+filtering, and norm-weight modification. The shared filter and modify oracles
+execute both source classes with their respective tensor maps; each passes
+2,582 filter cases and 2,570 tensor cases across Emacs and NeLisp.
 
-Gemma filtering now skips exactly `lm_head.weight` and otherwise uses the
-ModelBase name normalization. Its source-AST oracle checks exact and near-match
-names plus 1,280 seeded names on Emacs and NeLisp.
+Gemma-family filtering now skips exactly `lm_head.weight` and otherwise uses
+the ModelBase name normalization. Its source-AST oracle checks both classes,
+exact and near-match names, and 1,280 seeded names per class on Emacs and
+NeLisp.
 
 Gemma vocabulary setup now selects SentencePiece, declares the five CodeGemma
 special tokens with their b13726 ids, clears the duplicate chat template, adds
 the special vocabulary, and disables the add-space prefix. Its source-executed
 recording test checks the full ordered call sequence on both runtimes.
 
-Gemma tensor modification adds one to tensors whose source names end in
+Gemma-family tensor modification adds one to tensors whose source names end in
 `norm.weight`, then applies the generic ModelBase mapping. The source runner
-checks both norm groups, ordinary tensors, and 1,280 seeded shapes; all 1,285
-cases pass on Emacs and NeLisp.
+checks both norm groups, ordinary tensors, and 1,280 seeded shapes per class;
+all 2,570 cases pass on Emacs and NeLisp.
 
 Gemma2 vocabulary setup also selects SentencePiece and emits false for the
 add-space prefix flag, verified by executing the source method on both runtimes.

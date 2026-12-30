@@ -9,10 +9,12 @@
        (cases (with-temp-buffer
                 (insert-file-contents path)
                 (json-parse-buffer :object-type 'hash-table :array-type 'list)))
-       (tensor-map (nl-llm-convert-build-tensor-map "GEMMA" 4))
        (count 0))
   (dolist (case cases)
-    (let* ((bid (gethash "bid" case))
+    (let* ((tensor-map (nl-llm-convert-build-tensor-map
+                        (if (equal (gethash "model" case) "GemmaModel")
+                            "GEMMA" "GEMMA2") 4))
+           (bid (gethash "bid" case))
            (bid (if (eq bid :null) nil bid))
            (actual (condition-case err
                        (nl-llm-convert-gemma-modify-step
