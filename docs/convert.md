@@ -544,8 +544,8 @@ mapping and full-model output parity are covered.
 The compressed-tensors NVFP4 preparation rename pass now matches the b13726
 ordered-map collision rules for packed weights, global weight scales, and global
 input scales. Its source-executed oracle covers 9 named states and 512 seeded
-maps on both runtimes. This slice records reciprocal scale-loader handling as a plan. Byte packing is
-covered separately; full NVFP4 orchestration and expert flushing remain open.
+maps on both runtimes. This slice records reciprocal scale-loader handling as
+a plan; byte packing and orchestration are covered below.
 
 The b13726 NVFP4 ModelOpt byte packer now extracts the packed nibble order,
 strips scale sign bits, and emits four-scale / 32-code superblocks with the
@@ -562,7 +562,7 @@ records by expert id, stacks the raw NVFP4 blocks, maps and tags the merged
 A4 tensor, and writes scale vectors after float32 conversion. Its source
 oracle covers four named states and 128 seeded expert counts, row/block
 shapes, projections, layers, arrival orders, and scale values. All 132 cases
-pass on Emacs and NeLisp. End-to-end NVFP4 tensor generation remains open.
+pass on Emacs and NeLisp. The complete generation loop is covered below.
 
 The per-weight gate in the b13726 NVFP4 generation method now distinguishes
 missing uint8 block scales, FP8 and underspecified-scale skips, incompatible
@@ -584,3 +584,10 @@ and leftover KV-scale cleanup paths. Its source-executed oracle checks 7 named
 scenarios and 384 cases across three independent seeds, varying dense/expert/
 mixed/skip shapes and arrival orders. All 391 cases pass on both runtimes. The comparison treats packed
 NVFP4 bytes as opaque here because the packer is checked separately.
+
+
+The final ModelBase writer validation now requires companion scale tensors
+for F8_E4M3 and NVFP4 outputs, preserving the PLE-only exemption and the first
+missing-scale error text. Its source-block oracle checks 7 named states and
+512 seeded sets with multiple writer shards and tensor types; all 519 pass on
+both runtimes.

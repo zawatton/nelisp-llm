@@ -2047,6 +2047,36 @@ N-EXPERTS is the configured expert count, or nil/zero when unknown."
             (list "error" (cadr failed) events remaining)
           (list events remaining))))))
 
+(defun nl-llm-convert-validate-required-scales (tensor-records ple-only)
+  "Apply b13726's final F8/NVFP4 required-scale validation.
+
+TENSOR-RECORDS is an ordered list of (NAME DTYPE-NAME) pairs representing
+all tensors across writer shards. Return nil when every F8_E4M3 and NVFP4
+tensor has its `.scale' companion, or (`error' MESSAGE) for the first
+missing scale. In PLE-ONLY mode, skip the per-layer embedding tensor."
+  (let ((tensor-names (mapcar #'car tensor-records)))
+    (catch 'result
+      (dolist (entry tensor-records)
+        (let ((name (car entry))
+              (dtype (cadr entry)))
+          (unless (and ple-only
+                       (eq t (car (nl-llm-convert-include-ple-tensor
+                                   name t nil))))
+            (when (member dtype '("F8_E4M3" "NVFP4"))
+              (let ((scale-name
+                     (concat (if (string-suffix-p ".weight" name)
+                                 (substring name 0 (- (length name) 7))
+                               name)
+                             ".scale")))
+                (unless (member scale-name tensor-names)
+                  (throw 'result
+                         (list "error"
+                               (format
+                                "Cannot export %s as %s: required scale tensor %s is missing (implicit unit scales are not supported)"
+                                (nl-llm-convert--python-repr name) dtype
+                                (nl-llm-convert--python-repr scale-name))))))))))
+      nil)))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name
