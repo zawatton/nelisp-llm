@@ -2858,7 +2858,20 @@
                                                         (:details (:type "object"
                                                                   :properties
                                                                   (:states (:type "array"
-                                                                           :items (:const "ready")))))))))
+                                                                           :items (:const "ready"))))))
+                                :nested-type-array (:type "object"
+                                                       :properties
+                                                       (:details (:type "object"
+                                                                 :properties
+                                                                 (:values (:type "array"
+                                                                          :items (:type ("string" "integer")))))))
+                                :direct-type-array (:type "array"
+                                                          :items (:type ["string" "integer"]))
+                                :additional-type-array (:type "object"
+                                                              :properties (:name (:type "string"))
+                                                              :additionalProperties
+                                                              (:type "array"
+                                                               :items (:type ("string" "integer")))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

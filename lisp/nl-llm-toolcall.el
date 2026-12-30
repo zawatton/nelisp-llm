@@ -2776,6 +2776,16 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                 (funcall quote "\"") "\n"
                 (apply #'concat (nreverse rules)))))))))
 
+(defun nl-llm-toolcall--harmony-xml-schema-union (schema)
+  "Return SCHEMA's anyOf, oneOf, or expanded type-array alternatives."
+  (or (plist-get schema :anyOf)
+      (plist-get schema :oneOf)
+      (let ((type (plist-get schema :type)))
+        (when (and (plist-member schema :type)
+                   (not (stringp type))
+                   (or (listp type) (vectorp type)))
+          (mapcar (lambda (item) (list :type item)) (append type nil))))))
+
 (defun nl-llm-toolcall--harmony-xml-object-schema-rules (schema name quote)
   "Return b13726-style object rules and primitive types from SCHEMA."
   (let ((properties (plist-get schema :properties))
@@ -2798,8 +2808,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                     (item-enum (and (listp child-items)
                                     (plist-get child-items :enum)))
                     (item-union (and (listp child-items)
-                                     (or (plist-get child-items :anyOf)
-                                         (plist-get child-items :oneOf))))
+                                     (nl-llm-toolcall--harmony-xml-schema-union
+                                      child-items)))
                     (child-value
                      (cond ((and (equal child-type "object") child-properties)
                             (format "%s-%s" name key-name))
@@ -2912,8 +2922,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (value-item-enum (and (listp value-items)
                                    (plist-get value-items :enum)))
              (value-item-union (and (listp value-items)
-                                    (or (plist-get value-items :anyOf)
-                                        (plist-get value-items :oneOf))))
+                                    (nl-llm-toolcall--harmony-xml-schema-union
+                                     value-items)))
              (value-item-pattern (and (listp value-items)
                                       (plist-get value-items :pattern)))
              (value-item-format (and (listp value-items)
@@ -3308,7 +3318,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (item-const-p (plist-member items :const))
                  (item-const (plist-get items :const))
                  (item-enum (plist-get items :enum))
-                 (item-union (or (plist-get items :anyOf) (plist-get items :oneOf)))
+                 (item-union (nl-llm-toolcall--harmony-xml-schema-union items))
                  (item-properties (plist-get items :properties))
                  (item-pattern (plist-get items :pattern))
                  (item-format (plist-get items :format))
