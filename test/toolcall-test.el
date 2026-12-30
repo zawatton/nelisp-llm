@@ -323,6 +323,9 @@
                                                 (:required (:type "string")))
                                                (:const 7))))
                  ("allof-single-enum" . (:allOf ((:enum ("z" "a")))))
+                 ("allof-array-fallback" . (:allOf
+                                             ((:type "array" :items (:type "integer"))
+                                              (:type "array" :items (:type "string")))))
                  ("integer-range" . (:type "integer" :minimum 12 :maximum 34))
                  ("integer-negative" . (:type "integer" :minimum -14 :maximum -3))
                  ("integer-cross-zero" . (:type "integer" :minimum -5 :maximum 7))
@@ -470,7 +473,7 @@
                            (sort reference-primitives #'string<)
                            (sort actual-primitives #'string<)))))
         (forward-line 1))
-    (and (= count 122) (= mismatches 0)))))
+    (and (= count 123) (= mismatches 0)))))
 
 (defun nl-llm-toolcall-test-schema-random-reference-pass-p ()
   "Compare many varied schema grammars with deterministic b13726 outputs."
@@ -1134,7 +1137,7 @@
                    '("a" 2) '(:type "array" :items (:type "string")))))))
     (nl-llm-toolcall-test-check "b13726 schema wrapper parse fixture (6 cases)"
       (nl-llm-toolcall-test-schema-reference-pass-p))
-    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (122 cases)"
+    (nl-llm-toolcall-test-check "b13726 schema const/enum/type/union GBNF fixture (123 cases)"
       (nl-llm-toolcall-test-schema-grammar-reference-pass-p))
     (nl-llm-toolcall-test-check "b13726 randomized schema grammar differential"
         (nl-llm-toolcall-test-schema-random-reference-pass-p))

@@ -135,6 +135,7 @@ int main() {
         {"allof-single-object", R"({"allOf":[{"type":"object","properties":{"optional":{"type":"string"}}}]})"},
         {"allof-object-and-leaf", R"({"allOf":[{"type":"object","properties":{"required":{"type":"string"}}},{"const":7}]})"},
         {"allof-single-enum", R"({"allOf":[{"enum":["z","a"]}]})"},
+        {"allof-array-fallback", R"({"allOf":[{"type":"array","items":{"type":"integer"}},{"type":"array","items":{"type":"string"}}]})"},
         {"integer-range", R"({"type":"integer","minimum":12,"maximum":34})"},
         {"integer-negative", R"({"type":"integer","minimum":-14,"maximum":-3})"},
         {"integer-cross-zero", R"({"type":"integer","minimum":-5,"maximum":7})"},
