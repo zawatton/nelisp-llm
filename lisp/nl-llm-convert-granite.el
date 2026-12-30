@@ -95,6 +95,53 @@ Return nil for discarded multimodal tensors, otherwise the normalized name."
                                   "e_score_correction.bias" name t t)
       name)))
 
+(defun nl-llm-convert--granite4-int (value)
+  "Parse VALUE like Python `int' for Granite4's downsample rate."
+  (let ((text (if (stringp value) (string-trim value) "")))
+    (unless (string-match-p "\\`[+-]?[0-9]+\\'" text)
+      (error "ValueError: invalid literal for int() with base 10: '%s'" text))
+    (string-to-number text)))
+
+(defun nl-llm-convert-granite4-vision-gguf-operations
+    (hparams global-config projector-state)
+  "Return Granite4VisionMmprojModel.set_gguf_parameters writer calls."
+  (let* ((rate (gethash "downsample_rate" global-config :missing))
+         (parts (if (stringp rate) (split-string rate "/" nil) nil))
+         (eps (gethash "layer_norm_eps" hparams 1e-6))
+         (image-size (gethash "image_size" hparams 384))
+         (pinpoints (gethash "image_grid_pinpoints" global-config))
+         (operations nil))
+    (when (eq rate :missing) (error "KeyError: 'downsample_rate'"))
+    (unless (stringp rate)
+      (error "AttributeError: '%s' object has no attribute 'split'"
+             (if (eq rate :null) "NoneType" "int")))
+    (unless (= (length parts) 2)
+      (error "AssertionError: Invalid 'downsample_rate' value: %s" rate))
+    (setq operations
+          (list (list 'add_clip_projector_type "GRANITE4_VISION")
+                (list 'add_vision_attention_layernorm_eps
+                      (if (eq eps :null) nil eps))
+                (list 'add_vision_use_gelu t)
+                (list 'add_vision_preproc_image_size
+                      (if (eq image-size :null) nil image-size))
+                (list 'add_vision_projector_query_side
+                      (nl-llm-convert--granite4-int (car parts)))
+                (list 'add_vision_projector_window_side
+                      (nl-llm-convert--granite4-int (cadr parts)))
+                (list 'add_vision_feature_layers
+                      (plist-get projector-state :vision-feature-layers))
+                (list 'add_vision_spatial_offsets
+                      (plist-get projector-state :spatial-offsets))))
+    (when (and pinpoints (not (eq pinpoints :null)))
+      (setq operations
+            (append operations
+                    (list (list 'add_vision_image_grid_pinpoints
+                                (apply #'append
+                                       (mapcar (lambda (point)
+                                                 (list (cadr point) (car point)))
+                                               pinpoints)))))))
+    operations))
+
 (provide 'nl-llm-convert-granite)
 
 ;;; nl-llm-convert-granite.el ends here

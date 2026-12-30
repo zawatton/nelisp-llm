@@ -127,7 +127,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `GlmOcrForConditionalGeneration` | `Glm4VVisionModel` | `conversion/qwen3vl.py (mmproj:qwen3vl)` | — |
 | not done | `GlmasrModel` | `GlmASRWhisperEncoderModel` | `conversion/ultravox.py (mmproj:ultravox)` | — |
 | not done | `GptOssForCausalLM` | `GptOssModel` | `conversion/gpt_oss.py (text:gpt_oss)` | — |
-| not done | `Granite4VisionForConditionalGeneration` | `Granite4VisionMmprojModel` | `conversion/granite.py (mmproj:granite)` | `test/convert-granite4-projector-map-test.el`<br>`test/convert-granite-filter-test.el` |
+| not done | `Granite4VisionForConditionalGeneration` | `Granite4VisionMmprojModel` | `conversion/granite.py (mmproj:granite)` | `test/convert-granite4-projector-map-test.el`<br>`test/convert-granite-filter-test.el`<br>`test/convert-granite4-gguf-test.el` |
 | not done | `GraniteForCausalLM` | `GraniteModel` | `conversion/granite.py (text:granite)` | `test/convert-granite-filter-test.el` |
 | not done | `GraniteMoeForCausalLM` | `GraniteMoeModel` | `conversion/granite.py (text:granite)` | — |
 | not done | `GraniteMoeHybridForCausalLM` | `GraniteHybridModel` | `conversion/granite.py (text:granite)` | — |

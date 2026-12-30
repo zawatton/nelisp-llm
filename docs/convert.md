@@ -1143,6 +1143,6 @@ three b13726 filters pass 84 fixed and seeded names on both runtimes.
 
 Granite4 vision normalizes layerwise and spatial projector entries, resolves
 negative layer indices against their respective layer counts, assigns stable
-projector indices, and sorts by LLM layer. Its constructor state fields are
-checked from the same source oracle; both methods pass 70 hand and seeded
-configurations on Emacs and NeLisp.
+projector indices, and sorts by LLM layer. Its constructor fields and GGUF
+metadata calls are checked from the source oracle. Both methods pass 70 hand
+and seeded configurations on Emacs and NeLisp.
