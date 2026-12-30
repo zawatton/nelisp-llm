@@ -106,6 +106,8 @@ int main() {
         "<|tool_call>call:get_time{n:1e-2}<tool_call|>",
         "<|tool_call>call:get_time{n:-0}<tool_call|>",
         "<|tool_call>call:get_time{n:1E+2}<tool_call|>",
+        "<|tool_call>call:get_time{x:1,x:2}<tool_call|>",
+        "<|tool_call>call:get_time{\"x\":1,x:2}<tool_call|>",
         "<|tool_call>call:odd name{n:7}<tool_call|>",
         "<|tool_call>call:slash/name{n:8}<tool_call|>",
         "<|tool_call>call:東京{n:9}<tool_call|>",
