@@ -423,3 +423,8 @@ The b13726 Qwen3VL vision tensor method is now ported for deepstack merger
 renames, merger FC/norm renames, temporal patch splitting, patch bias, and the
 ordinary MMPROJ tensor-name mapping path. Its 77 varied reference cases pass on
 both runtimes.
+The Qwen3VL vision tensor filter now drops text and MTP tensors, normalizes
+`model.visual.` names, rejects non-vision entries, and delegates the source
+parent filter behavior. Its generator executes the b13726 method with parent
+filters over 13 named inputs and 512 seeded name shapes; all 525 cases pass on
+Emacs and NeLisp.

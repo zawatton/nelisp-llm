@@ -1470,6 +1470,21 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
             (append operations (list (list 'add_vision_is_deepstack_layers deepstack-layers)))))
     operations))
 
+(defun nl-llm-convert-qwen3vl-filter-tensor-name (name)
+  "Apply b13726 Qwen3VLVisionModel.filter_tensors to NAME."
+  (cond
+   ((or (string-prefix-p "lm_head." name) (string-prefix-p "mtp." name)) nil)
+   (t
+    (let ((name (if (string-prefix-p "model.visual." name)
+                    (concat "visual." (substring name (length "model.visual.")))
+                  name)))
+      (when (string-prefix-p "visual." name)
+        (unless (string-match-p "language_model\\." name)
+          (if (string-suffix-p "e_score_correction_bias" name)
+              (replace-regexp-in-string "e_score_correction_bias"
+                                        "e_score_correction.bias" name t t)
+            name)))))))
+
 (defun nl-llm-convert-bailingmoe3-block-count (hparams no-mtp)
   "Return b13726 BailingMoeV3Model.__init__ block count."
   (+ (gethash "num_hidden_layers" hparams)
