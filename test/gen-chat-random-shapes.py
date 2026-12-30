@@ -93,20 +93,30 @@ def make_cases(seed):
             cases.append({"kind": kind, "name": rng.choice(NAMES),
                           "suffix": rng.choice(["!", "?", "...", "-"])})
         elif kind == "builtin-call":
-            cases.append({"kind": kind, "value": rng.randint(-21, 21),
-                          "other": rng.randint(-21, 21),
-                          "divisor": rng.choice([-7, -3, -2, -1, 1, 2, 3, 7]),
-                          "float": rng.choice([-1.5, -0.0, 0.0, 1.25, 3.5]),
-                          "text": rng.choice(TEXTS),
-                          "lower": rng.choice(["alpha", "ßeta", "é"]),
-                          "upper": rng.choice(["ALPHA", "ẞETA", "É"]),
-                          "sequence": [rng.choice(TEXTS) for _ in range(rng.randint(0, 4))],
-                          "mapping": {key: rng.choice(NAMES)
-                                      for key in rng.sample(["a", "b", "c"],
-                                                            rng.randint(0, 3))},
-                          "testname": rng.choice(["odd", "even", "string", "madeup"]),
-                          "sort": rng.choice([True, False]),
-                          "ascii": rng.choice([True, False])})
+            mapping = {key: rng.choice(NAMES)
+                       for key in rng.sample(["a", "b", "c"],
+                                             rng.randint(0, 3))}
+            case = {"kind": kind, "value": rng.randint(-21, 21),
+                    "other": rng.randint(-21, 21),
+                    "divisor": rng.choice([-7, -3, -2, -1, 1, 2, 3, 7]),
+                    "float": rng.choice([-1.5, -0.0, 0.0, 1.25, 3.5]),
+                    "text": rng.choice(TEXTS),
+                    "lower": rng.choice(["alpha", "ßeta", "é", "ALPHA"]),
+                    "upper": rng.choice(["ALPHA", "ẞETA", "É", "alpha"]),
+                    "mapping": mapping,
+                    "testname": rng.choice(["odd", "even", "string", "madeup"]),
+                    "sort": rng.choice([True, False]),
+                    "ascii": rng.choice([True, False])}
+            container = rng.choice(["array", "array", "string", "mapping",
+                                    "undefined"])
+            if container == "array":
+                case["sequence"] = [rng.choice(TEXTS)
+                                    for _ in range(rng.randint(0, 4))]
+            elif container == "string":
+                case["sequence"] = rng.choice(TEXTS)
+            elif container == "mapping":
+                case["sequence"] = mapping
+            cases.append(case)
         elif kind == "equality":
             scalar = lambda: rng.choice([False, True, 0, 1, 2, -1, 0.0, 1.0, 1.5])
             left = [scalar() for _ in range(rng.randint(0, 5))]
