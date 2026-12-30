@@ -16,6 +16,12 @@
                           (1+ nl-llm-toolcall-test-failures)))
   (princ (format "%-48s %s\n" name (if condition "PASS" "FAIL"))))
 
+(defun nl-llm-toolcall-test-grammar-line-p (prefix substring grammar)
+  "Return non-nil when a GRAMMAR line begins with PREFIX and contains SUBSTRING."
+  (cl-some (lambda (line)
+             (and (string-prefix-p prefix line) (string-search substring line)))
+           (split-string grammar "\n" t)))
+
 (defun nl-llm-toolcall-test-reference-fixture-p (fixture contents)
   "Check the summary in reference FIXTURE text CONTENTS."
   (let ((found
@@ -2833,7 +2839,14 @@
                                 :generic-array-additional (:type "object"
                                                                :properties (:name (:type "string"))
                                                                :additionalProperties
-                                                               (:type "array")))))
+                                                               (:type "array"))
+                                :nested-integer-array (:type "object"
+                                                        :properties
+                                                        (:details (:type "object"
+                                                                  :properties
+                                                                  (:counts (:type "array"
+                                                                           :minItems 1 :maxItems 2
+                                                                           :items (:type "integer")))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2852,34 +2865,34 @@
           (setq pattern-expected (split-string (buffer-string) "\n" t)))
         (nl-llm-toolcall-test-check "Harmony XML scalar parameter grammar matches b13726"
           (and (cl-every (lambda (line) (member line (split-string grammar "\n" t))) expected)
-               (string-match-p "harmony-xml-parameter-0.*integer" grammar)
-               (string-match-p "harmony-xml-parameter-1.*boolean" grammar)
-               (string-match-p "harmony-xml-parameter-2.*null" grammar)
-               (string-match-p "harmony-xml-parameter-3.*number" grammar)
-               (string-match-p "harmony-xml-parameter-4.*harmony-xml-parameter-value-4" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-0" "integer" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-1" "boolean" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-2" "null" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-3" "number" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-4" "harmony-xml-parameter-value-4" grammar)
                (cl-every (lambda (line) (member line pattern-expected))
                          (cl-remove-if-not
                           (lambda (line)
-                            (string-match-p "^harmony-xml-parameter-value-4 ::= " line))
+                            (string-prefix-p "harmony-xml-parameter-value-4 ::= " line))
                           (split-string grammar "\n" t)))
-               (string-match-p "harmony-xml-parameter-5.*harmony-xml-parameter-value-5" grammar)
-               (string-match-p "harmony-xml-parameter-6.*harmony-xml-parameter-value-6" grammar)
-               (string-match-p "harmony-xml-parameter-7.*harmony-xml-parameter-value-7" grammar)
-               (string-match-p "harmony-xml-parameter-8.*harmony-xml-parameter-value-8" grammar)
-               (string-match-p "harmony-xml-parameter-9.*harmony-xml-parameter-value-9" grammar)
-               (string-match-p "harmony-xml-parameter-10.*harmony-xml-parameter-value-10" grammar)
-               (string-match-p "harmony-xml-parameter-11.*harmony-xml-parameter-value-11" grammar)
-               (string-match-p "harmony-xml-parameter-12.*harmony-xml-parameter-value-12" grammar)
-               (string-match-p "harmony-xml-parameter-13.*harmony-xml-parameter-value-13" grammar)
-               (string-match-p "harmony-xml-parameter-14.*harmony-xml-parameter-value-14" grammar)
-               (string-match-p "harmony-xml-parameter-15.*harmony-xml-parameter-value-15" grammar)
-               (string-match-p "harmony-xml-parameter-17.*harmony-xml-parameter-value-17" grammar)
-               (string-match-p "harmony-xml-parameter-18.*harmony-xml-parameter-value-18" grammar)
-               (string-match-p "harmony-xml-parameter-19.*harmony-xml-parameter-value-19" grammar)
-               (string-match-p "harmony-xml-parameter-20.*harmony-xml-parameter-value-20" grammar)
-               (string-match-p "harmony-xml-parameter-21.*harmony-xml-parameter-value-21" grammar)
-               (string-match-p "harmony-xml-parameter-22.*uuid" grammar)
-               (string-match-p "harmony-xml-parameter-23.*harmony-xml-parameter-value-23" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-5" "harmony-xml-parameter-value-5" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-6" "harmony-xml-parameter-value-6" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-7" "harmony-xml-parameter-value-7" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-8" "harmony-xml-parameter-value-8" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-9" "harmony-xml-parameter-value-9" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-10" "harmony-xml-parameter-value-10" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-11" "harmony-xml-parameter-value-11" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-12" "harmony-xml-parameter-value-12" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-13" "harmony-xml-parameter-value-13" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-14" "harmony-xml-parameter-value-14" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-15" "harmony-xml-parameter-value-15" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-17" "harmony-xml-parameter-value-17" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-18" "harmony-xml-parameter-value-18" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-19" "harmony-xml-parameter-value-19" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-20" "harmony-xml-parameter-value-20" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-21" "harmony-xml-parameter-value-21" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-22" "uuid" grammar)
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-23" "harmony-xml-parameter-value-23" grammar)
                (cl-every (lambda (line) (member (cadr (split-string line "\t"))
                                                 (split-string grammar "\n" t)))
                          (cl-remove-if-not
@@ -2889,8 +2902,8 @@
                          (cl-remove-if-not
                           (lambda (line) (string-prefix-p "pattern-format\t" line))
                           pattern-expected))
-               (string-match-p "harmony-xml-parameter-16.*harmony-xml-parameter-value-16" grammar)
-               (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar))))
+               (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-16" "harmony-xml-parameter-value-16" grammar)
+               (not (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-0" "json-value" grammar))))
       (let* ((repeat-schema '(:type "object" :properties
                               (:serial (:type "string" :pattern "^[A-Z]{2}[0-9]{3}$"))))
              (repeat-parser

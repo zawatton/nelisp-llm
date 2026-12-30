@@ -2790,8 +2790,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (let* ((key-name (substring (symbol-name key) 1))
                     (child-type (plist-get child :type))
                     (child-properties (plist-get child :properties))
+                    (child-items (plist-get child :items))
                     (child-value
                      (cond ((and (equal child-type "object") child-properties)
+                            (format "%s-%s" name key-name))
+                           ((and (equal child-type "array") child-items)
                             (format "%s-%s" name key-name))
                            ((equal child-type "integer") "integer")
                            ((equal child-type "number") "number")
@@ -2807,6 +2810,39 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                 child child-value quote)))
                    (dolist (line (car nested)) (push line rules))
                    (setq types (append (cdr nested) types))))
+               (when (and (equal child-type "array") child-items)
+                 (let* ((item-type (plist-get child-items :type))
+                        (item-value (cond ((equal item-type "integer") "integer")
+                                          ((equal item-type "number") "number")
+                                          ((equal item-type "boolean") "boolean")
+                                          ((equal item-type "null") "null")
+                                          ((equal item-type "string") "string")
+                                          (t "json-value")))
+                        (min-items (or (plist-get child :minItems) 0))
+                        (max-items (max min-items (or (plist-get child :maxItems) 2147483647)))
+                        (has-max (/= max-items 2147483647))
+                        (separator (concat "(" (funcall quote ",") " space " item-value ")"))
+                        (repeat-min (if (= min-items 0) 0 (1- min-items)))
+                        (repeat-max (if (= max-items 0) 0
+                                      (if has-max (1- max-items) 2147483647)))
+                        (repeat
+                         (cond ((= repeat-max 0) "")
+                               ((and (= repeat-min 0) (= repeat-max 1)) (concat separator "?"))
+                               ((and (= repeat-min 1) (not has-max)) (concat separator "+"))
+                               ((and (= repeat-min 0) (not has-max)) (concat separator "*"))
+                               (t (format "%s{%d,%s}" separator repeat-min
+                                          (if has-max (number-to-string repeat-max) "")))))
+                        (items-rule
+                         (cond ((= max-items 0) "")
+                               ((and (= min-items 0) (= max-items 1)) (concat item-value "?"))
+                               (t (let ((body (concat item-value
+                                                      (if (string-empty-p repeat) ""
+                                                        (concat " " repeat)))))
+                                    (if (= min-items 0) (concat "(" body ")?") body))))))
+                   (when item-type (push item-type types))
+                   (push (format "%s ::= %s space %s space %s\n"
+                                 child-value (funcall quote "[") items-rule
+                                 (funcall quote "]")) rules)))
                (push (cons key-name child-value) kv-rules)
                (if (member key-name required)
                    (push key-name required-keys)
