@@ -1022,32 +1022,36 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (push (list 'macro name params (car body-result)) nodes)
               (setq index (1+ (nth 1 body-result)))) )
            ((equal tag "set")
-            (if (string-match
-                 "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\(?:[[:space:]]*,[[:space:]]*[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(\\(?:.\\|\n\\)+\\)\\'"
-                 (cdr token))
-                (let ((target (match-string 1 (cdr token)))
-                      (source (match-string 2 (cdr token))))
-                  (push (list 'set
-                              (if (string-match-p "," target)
-                                  (cons 'unpack-target
-                                        (mapcar #'string-trim
-                                                (nl-llm-jinja--split-arguments
-                                                 target)))
-                                (nl-llm-jinja--parse-path target))
-                              (nl-llm-jinja--expression source)) nodes)
-                  (setq index (1+ index)))
-              (if (string-match
-                   "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*\\'"
-                   (cdr token))
-                  (let* ((target (match-string 1 (cdr token)))
-                         (body-result (nl-llm-jinja--parse-sequence
-                                       tokens (1+ index) '("endset"))))
-                    (unless (equal (nth 2 body-result) "endset")
-                      (error "Unexpected token type"))
-                    (push (list 'set-block (nl-llm-jinja--parse-path target)
-                                (car body-result)) nodes)
-                    (setq index (1+ (nth 1 body-result))))
-                (error "Invalid Jinja set statement: %s" (cdr token)))) )
+            (cond
+             ((string-match
+               "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\(?:[[:space:]]*,[[:space:]]*[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*=[[:space:]]*\\(\\(?:.\\|\n\\)+\\)\\'"
+               (cdr token))
+              (let ((target (match-string 1 (cdr token)))
+                    (source (match-string 2 (cdr token))))
+                (push (list 'set
+                            (if (string-match-p "," target)
+                                (cons 'unpack-target
+                                      (mapcar #'string-trim
+                                              (nl-llm-jinja--split-arguments
+                                               target)))
+                              (nl-llm-jinja--parse-path target))
+                            (nl-llm-jinja--expression source)) nodes)
+                (setq index (1+ index))))
+             ((string-match
+               "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*\\'"
+               (cdr token))
+              (let* ((target (match-string 1 (cdr token)))
+                     (body-result (nl-llm-jinja--parse-sequence
+                                   tokens (1+ index) '("endset"))))
+                (unless (equal (nth 2 body-result) "endset")
+                  (error "Unexpected token type"))
+                (push (list 'set-block (nl-llm-jinja--parse-path target)
+                            (car body-result)) nodes)
+                (setq index (1+ (nth 1 body-result)))))
+             ((equal (string-trim (cdr token)) "set")
+              (signal 'error
+                      (list "parser: Parser Error: Expected expression (Got %})")))
+             (t (error "Invalid Jinja set statement: %s" (cdr token)))) )
            (t (error "Unknown statement: %s" tag))))))
     (list (nreverse nodes) index done)))
 
