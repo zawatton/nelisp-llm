@@ -740,12 +740,13 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--muse-parameter-value (raw property root)
   "Convert Muse XML RAW according to PROPERTY within ROOT."
-  (let* ((value (nl-llm-toolcall--value (string-trim raw)))
+  (let* ((trimmed (string-trim raw))
+         (value (nl-llm-toolcall--json-read trimmed))
          (types (plist-get property :type)))
-    (cond ((equal types "string") (string-trim raw))
+    (cond ((and (equal types "string") (not (stringp value))) trimmed)
           ((and (nl-llm-toolcall--schema-valid-p value property) property) value)
           ((and property (nl-llm-toolcall--minimax-may-be-string-p property root))
-           (string-trim raw))
+           (if (stringp value) value trimmed))
           (t value))))
 
 (defun nl-llm-toolcall--muse-next-header (parser text start)

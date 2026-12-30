@@ -1406,7 +1406,8 @@
                                                        (plist-get call :name))
                                                 (equal (json-parse-string
                                                         (nth (+ field-index 2) fields)
-                                                        :object-type 'plist :array-type 'list)
+                                                        :object-type 'plist :array-type 'list
+                                                        :null-object nil :false-object :false)
                                                        (plist-get call :arguments)))))
               (setq mismatches (1+ mismatches))))
           (forward-line 1))))
@@ -1457,37 +1458,54 @@
                   "<atem:function_calls><|eom|>"
                   '(:tools ((:function (:name "special_function"
                                       :parameters (:type "object"
-                                                   :properties (:arg1 (:type "integer")))))
+                                                   :properties (:arg1 (:type "integer")
+                                                                 :arg2 (:type "integer")
+                                                                 :arg3 (:type "integer")
+                                                                 :arg4 (:type "integer")))))
                             (:function (:name "odd name"
                                       :parameters (:type "object"
-                                                   :properties (:arg1 (:type "integer")))))
+                                                   :properties (:arg1 (:type "integer")
+                                                                 :arg2 (:type "integer")
+                                                                 :arg3 (:type "integer")
+                                                                 :arg4 (:type "integer")))))
                             (:function (:name "東京"
                                       :parameters (:type "object"
-                                                   :properties (:arg1 (:type "integer")))))))))
-           (count 0) (mismatches 0))
+                                                   :properties (:arg1 (:type "integer")
+                                                                 :arg2 (:type "integer")
+                                                                 :arg3 (:type "integer")
+                                                                 :arg4 (:type "integer")))))))))
+           (count 0) (mismatches 0) (seeds nil))
       (with-temp-buffer
         (insert-file-contents "test/fixtures/llama-b13726-muse.tsv")
         (goto-char (point-min))
         (while (not (eobp))
           (let* ((fields (split-string (buffer-substring-no-properties
                                         (line-beginning-position) (line-end-position)) "\t"))
+                 (random-case (equal (car fields) "random"))
+                 (input-index (if random-case 3 0))
+                 (status-index (if random-case 4 1))
+                 (content-index (if random-case 5 2))
+                 (reasoning-index (if random-case 6 3))
+                 (count-index (if random-case 7 4))
+                 (call-index-start (if random-case 8 5))
                  (input (decode-coding-string
-                         (nl-llm-toolcall-test-unhex (nth 0 fields)) 'utf-8))
+                         (nl-llm-toolcall-test-unhex (nth input-index fields)) 'utf-8))
                  (actual (nl-llm-toolcall-parse muse input nil)))
+            (when random-case (cl-pushnew (nth 1 fields) seeds :test #'equal))
             (setq count (1+ count))
-            (let ((expected-count (if (> (length fields) 4)
-                                      (string-to-number (nth 4 fields)) 0))
+            (let ((expected-count (if (> (length fields) count-index)
+                                      (string-to-number (nth count-index fields)) 0))
                   (calls (plist-get actual :tool-calls)))
-              (unless (and (equal (nth 1 fields) "success")
+              (unless (and (equal (nth status-index fields) "success")
                            (equal (decode-coding-string
-                                   (nl-llm-toolcall-test-unhex (nth 2 fields)) 'utf-8)
+                                   (nl-llm-toolcall-test-unhex (nth content-index fields)) 'utf-8)
                                   (plist-get actual :content))
                            (equal (decode-coding-string
-                                   (nl-llm-toolcall-test-unhex (nth 3 fields)) 'utf-8)
+                                   (nl-llm-toolcall-test-unhex (nth reasoning-index fields)) 'utf-8)
                                   (plist-get actual :reasoning))
                            (= expected-count (length calls))
                            (cl-loop for call-index from 0 below expected-count
-                                    for field-index = (+ 5 (* call-index 3))
+                                    for field-index = (+ call-index-start (* call-index 3))
                                     for call = (nth call-index calls)
                                     always (and (equal (nth field-index fields)
                                                        (plist-get call :id))
@@ -1495,14 +1513,20 @@
                                                        (plist-get call :name))
                                                 (equal (json-parse-string
                                                         (nth (+ field-index 2) fields)
-                                                        :object-type 'plist :array-type 'list)
+                                                        :object-type 'plist :array-type 'list
+                                                        :null-object nil :false-object :false)
                                                        (plist-get call :arguments)))))
-                (setq mismatches (1+ mismatches))))
+                (setq mismatches (1+ mismatches))
+                (when random-case
+                  (princ (format "Muse mismatch seed=%s case=%s expected-calls=%S actual-calls=%S\n"
+                                 (nth 1 fields) (nth 2 fields)
+                                 (nthcdr call-index-start fields)
+                                 calls)))))
           (forward-line 1))))
       (nl-llm-toolcall-test-check
-       (format "Muse content/reasoning matches b13726 (%d cases)" count)
+       (format "Muse content/reasoning and seeded calls match b13726 (%d cases)" count)
        (and (eq 'muse (nl-llm-toolcall-parser-format muse))
-            (= count 8) (= mismatches 0))))
+            (= count 200) (= (length seeds) 12) (= mismatches 0))))
     (let* ((parser
             (nl-llm-toolcall-parser
              "<atem:function_calls>"

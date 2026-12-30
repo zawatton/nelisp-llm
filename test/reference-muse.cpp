@@ -2,7 +2,10 @@
 // Emit b13726 Muse recipient-message content and reasoning results.
 #include "chat-peg-parser.h"
 #include "json.h"
+#include <algorithm>
+#include <cstdint>
 #include <iostream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -67,6 +70,7 @@ int main() {
         "<atem:parameter name=\"arg1\">1</atem:parameter>\n"
         "</atem:invoke>\n</atem:function_calls>";
     const std::vector<std::string> tool_names = {"special_function", "odd name", "東京"};
+    const std::vector<std::string> argument_names = {"arg1", "arg2", "arg3", "arg4"};
     auto tool_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         auto start_token = p.literal(start);
         auto message_token = p.literal(message);
@@ -80,10 +84,12 @@ int main() {
         auto recipient = p.optional(p.literal(" to=user"));
         auto final_message = p.rule("final", recipient + message_token + p.content(p.until(eom)));
         auto close = p.tool_arg_close(p.literal("</atem:parameter>"));
+        auto argument_name = p.choice();
+        for (const auto & name : argument_names) argument_name |= p.literal(name);
         auto parameter = p.tool_arg(
             p.tool_arg_open(p.literal("<atem:parameter name=\"") +
-                            p.tool_arg_name(p.literal("arg1")) + p.literal("\">")) +
-            p.tool_arg_json_value(p.json_number()) + close);
+                            p.tool_arg_name(argument_name) + p.literal("\">")) +
+            p.tool_arg_json_value(p.json()) + close);
         auto args = p.zero_or_more(p.choice({ parameter }) + p.space());
         auto tool_choice = p.choice();
         for (size_t i = 0; i < tool_names.size(); ++i) {
@@ -129,5 +135,69 @@ int main() {
             std::cout << '\t' << call.id << '\t' << call.name << '\t' << call.arguments;
         }
         std::cout << '\n';
+    }
+
+    const std::vector<uint32_t> random_seeds = {
+        1337, 2025, 24301, 19088743, 124076833, 12648430,
+        833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639,
+    };
+    const std::vector<std::string> json_values = {
+        "0", "-17", "3.25", "true", "false", "null", "\"word\"",
+        "\"line\\nvalue\"", "[1,2]", "{\"nested\":true}",
+    };
+    for (const uint32_t seed : random_seeds) {
+        std::mt19937 rng(seed);
+        for (int case_index = 0; case_index < 16; ++case_index) {
+            std::string output;
+            const uint32_t preamble_shape = rng() % 4;
+            switch (preamble_shape) {
+                case 1:
+                    output += " to=self<|message|>thinking " + std::to_string(rng() % 91) + "<|eom|>";
+                    break;
+                case 2:
+                    output += " to=commentary<|message|>looking up " + std::to_string(rng() % 91) + "<|eom|>";
+                    break;
+                case 3:
+                    output += " to=self<|message|>reason " + std::to_string(rng() % 91) + "<|eom|>"
+                              "<|start|>assistant to=commentary<|message|>status " +
+                              std::to_string(rng() % 91) + "<|eom|>";
+                    break;
+                default: break;
+            }
+            if (preamble_shape != 0) output += "<|start|>assistant";
+            const int call_count = 1 + static_cast<int>(rng() % 3);
+            for (int call_index = 0; call_index < call_count; ++call_index) {
+                const auto & name = tool_names[rng() % tool_names.size()];
+                if (call_index > 0) output += "<|eom|><|start|>assistant";
+                output += " to=" + name + "<|message|><atem:function_calls>\n"
+                          "<atem:invoke name=\"" + name + "\">\n";
+                std::vector<size_t> parameter_order(argument_names.size());
+                for (size_t i = 0; i < parameter_order.size(); ++i) parameter_order[i] = i;
+                std::shuffle(parameter_order.begin(), parameter_order.end(), rng);
+                const size_t parameter_count = rng() % (argument_names.size() + 1);
+                for (size_t i = 0; i < parameter_count; ++i) {
+                    output += "<atem:parameter name=\"" + argument_names[parameter_order[i]] +
+                              "\">" + json_values[rng() % json_values.size()] + "</atem:parameter>\n";
+                }
+                output += "</atem:invoke>\n</atem:function_calls>";
+            }
+            const auto input = start + "assistant" + output;
+            common_peg_parse_context context(input);
+            auto result = tool_parser.parse(context);
+            common_chat_msg parsed;
+            common_chat_peg_mapper mapper(parsed);
+            mapper.from_ast(context.ast, result);
+            std::cout << "random\t" << seed << '\t' << case_index << '\t';
+            hex_text(output);
+            std::cout << '\t' << (result.success() ? "success" : "fail") << '\t';
+            hex_text(parsed.content);
+            std::cout << '\t';
+            hex_text(parsed.reasoning_content);
+            std::cout << '\t' << parsed.tool_calls.size();
+            for (const auto & call : parsed.tool_calls) {
+                std::cout << '\t' << call.id << '\t' << call.name << '\t' << call.arguments;
+            }
+            std::cout << '\n';
+        }
     }
 }
