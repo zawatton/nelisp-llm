@@ -682,3 +682,9 @@ multi-query and decoder-architecture branches, head-key fallback, metadata
 layout, and optional RoPE base. Their source-AST oracle checks missing keys,
 null and false-valued fields, and 1,280 seeded hparam combinations; all 1,290
 cases pass on Emacs and NeLisp.
+
+The Bloom writer now follows the b13726 legacy/current embedding and head
+fallbacks, output-context selection, duplicated KV head count, and assertion
+behavior for missing dimensions. Its source-AST oracle checks missing and
+null values with 1,280 seeded hparam maps; all 1,289 cases pass on Emacs and
+NeLisp.
