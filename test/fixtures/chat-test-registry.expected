@@ -1,1 +1,1 @@
-filter,escaped,sameas
+boolean,callable,defined,divisibleby,eq,equalto,escaped,even,false,filter,float,ge,greaterthan,gt,in,integer,iterable,lessthan,lower,lt,mapping,ne,none,number,odd,sameas,sequence,string,test,true,undefined,upper
