@@ -229,6 +229,17 @@ Return a plist containing :hparams, :block-count, and :rope-parameters."
     (list :hparams normalized :block-count block-count
           :rope-parameters rope-parameters))))
 
+(defun nl-llm-convert-validate-model-subclass (class-name has-own-model-arch)
+  "Validate a ModelBase subclass named CLASS-NAME.
+
+HAS-OWN-MODEL-ARCH represents membership of `model_arch' in the subclass's
+own class dictionary, not an inherited value."
+  (unless (nl-llm-convert--python-truthy-p has-own-model-arch)
+    (error "TypeError: Missing property %s for %s"
+           (concat (string 39) "model_arch" (string 39))
+           (nl-llm-convert--python-repr class-name)))
+  t)
+
 (defun nl-llm-convert-model-registry-new ()
   "Return empty text/mmproj registry for b13726 ModelBase registrations."
   (let ((registry (make-hash-table :test 'equal)))
