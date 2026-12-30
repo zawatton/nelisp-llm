@@ -612,7 +612,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "Harmony XML schema differential seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 23) (= count 219) (= mismatches 0))))
+    (and (= (length seeds) 23) (= count 273) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."
@@ -1876,11 +1876,18 @@
              (text (concat "<ifm|tool_calls><ifm|tool_call>special_function\n"
                            parameters "</ifm|tool_call></ifm|tool_calls>"))
              (result (nl-llm-toolcall-parse k2 text nil))
-             (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+             (arguments (plist-get (car (plist-get result :tool-calls)) :arguments))
+             (passed (and (= 10000 (length arguments))
+                          (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+                          (equal :p4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
+        (unless passed
+          (let ((scan (nl-llm-toolcall--scan-k2-horizon k2 text nil)))
+            (princ (format "K2 scale diagnostic parsed=%d args=%d direct-scan=%d scan-args=%d\n"
+                           (length (plist-get result :tool-calls))
+                           (length arguments) (length (car scan))
+                           (length (plist-get (car (car scan)) :arguments))))))
         (nl-llm-toolcall-test-check "K2 Horizon scales a 5,000-parameter call"
-          (and (= 10000 (length arguments))
-               (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
-               (equal :p4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
+          passed))
       (let* ((stream "I'm thinking</ifm|think><ifm|tool_calls>\n<ifm|tool_call>special_function\n<ifm|arg_key>arg1</ifm|arg_key>\n<ifm|arg_value>1</ifm|arg_value>\n</ifm|tool_call>\n</ifm|tool_calls>")
              (old (list :content "" :reasoning "" :tool-calls nil))
              (content "") (reasoning "") (arguments "") (i 1))
@@ -1894,6 +1901,13 @@
             (setq old current i (1+ i))))
         (let* ((final (nl-llm-toolcall-parse k2 stream nil))
                (call (car (plist-get final :tool-calls))))
+          (unless (and (equal content (plist-get final :content))
+                       (equal reasoning (plist-get final :reasoning))
+                       (equal arguments (json-serialize (plist-get call :arguments))))
+            (princ (format "K2 delta diagnostic content=%S/%S reasoning=%S/%S args=%S/%S calls=%d\n"
+                           content (plist-get final :content) reasoning (plist-get final :reasoning)
+                           arguments (and call (json-serialize (plist-get call :arguments)))
+                           (length (plist-get final :tool-calls)))))
           (nl-llm-toolcall-test-check "K2 Horizon every-prefix deltas match final"
             (and (equal content (plist-get final :content))
                  (equal reasoning (plist-get final :reasoning))

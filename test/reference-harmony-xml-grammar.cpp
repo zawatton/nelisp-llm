@@ -1791,7 +1791,7 @@ int main() {
     };
     for (const uint32_t seed : fuzz_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 8; ++case_index) {
+        for (int case_index = 0; case_index < 16; ++case_index) {
             const json schema = random_schema(rng, 2);
             const std::string name = "harmony-xml-parameter-value-random";
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
