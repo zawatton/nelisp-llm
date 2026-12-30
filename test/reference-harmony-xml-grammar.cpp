@@ -1365,9 +1365,8 @@ int main() {
                                                {"items", json{{"type", "integer"}}}},
                                           json{{"type", "boolean"}}})}}; break;
                 case 15: schema = json{{"type", "object"},
-                                       {"properties", json{{"choice", json{{"anyOf", json::array({
-                                           json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}},
-                                           json{{"type", "integer"}}})}}}}},
+                                       {"properties", json{{"choice", json{{"type", "integer"},
+                                           {"minimum", bound + 4}, {"maximum", bound + 10}}}}},
                                        {"required", json::array({"choice"})}}; break;
                 case 16: schema = json{{"type", "array"},
                                        {"items", json{{"anyOf", json::array({

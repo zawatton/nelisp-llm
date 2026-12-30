@@ -3202,7 +3202,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                             (format "%s-%s" name key-name))
                            ((and (equal child-type "array") child-items)
                             (format "%s-%s" name key-name))
-                           ((equal child-type "integer") "integer")
+                           ((equal child-type "integer")
+                            (if (or (plist-member child :minimum)
+                                    (plist-member child :maximum))
+                                (format "%s-%s" name key-name)
+                              "integer"))
                            ((equal child-type "number") "number")
                            ((equal child-type "boolean") "boolean")
                            ((equal child-type "null") "null")
@@ -3219,6 +3223,14 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                            ((equal child-type "array") "json-value")
                            (t "json-value"))))
                (when child-type (push child-type types))
+               (when (and (equal child-type "integer")
+                          (or (plist-member child :minimum)
+                              (plist-member child :maximum)))
+                 (push (format "%s ::= (%s)\n" child-value
+                               (nl-llm-toolcall--harmony-xml-integer-range
+                                (or (plist-get child :minimum) (- (expt 2 63)))
+                                (or (plist-get child :maximum) (1- (expt 2 63)))))
+                       rules))
                (when child-union
                  (let ((alternatives nil) (branch-rules nil))
                    (cl-loop for branch in child-union for branch-index from 0 do
