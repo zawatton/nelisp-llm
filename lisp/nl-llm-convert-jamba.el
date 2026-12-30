@@ -117,6 +117,87 @@ expert dictionaries. Return nil if empty; otherwise signal the source error."
                               (mapconcat #'nl-llm-convert--python-repr names ", ")
                               "]")))))))
 
+(defun nl-llm-convert--jamba-squeeze-data (data)
+  "Remove singleton dimensions recursively from list-like tensor DATA."
+  (let ((values (cond ((vectorp data) (append data nil))
+                      ((listp data) data))))
+    (if values
+        (if (= (length values) 1)
+            (nl-llm-convert--jamba-squeeze-data (car values))
+          (mapcar #'nl-llm-convert--jamba-squeeze-data values))
+      data)))
+
+(defun nl-llm-convert--jamba-negative-exp (data)
+  "Apply elementwise `-exp' to numeric tensor DATA."
+  (cond ((numberp data) (- (exp data)))
+        ((vectorp data) (mapcar #'nl-llm-convert--jamba-negative-exp
+                                (append data nil)))
+        ((listp data) (mapcar #'nl-llm-convert--jamba-negative-exp data))
+        (t (signal 'error (list "TypeError: exp(): argument must be numeric")))))
+
+(defun nl-llm-convert-jamba-modify-step
+    (name data block-id hparams block-count tensor-map state)
+  "Apply one JambaModel.modify_tensors step from b13726.
+Return a plist with the updated expert STATE and output name/data pairs."
+  (let ((name (replace-regexp-in-string (regexp-quote ".moe.")
+                                        ".feed_forward." name t t)))
+    (when block-id
+      (let ((offset (nl-llm-convert--jamba-required hparams "expert_layer_offset"))
+            (period (nl-llm-convert--jamba-required hparams "expert_layer_period")))
+        (when (or (< block-id offset)
+                  (progn
+                    (when (zerop period)
+                      (signal 'error
+                              (list "ZeroDivisionError: integer modulo by zero")))
+                    (/= (% (- block-id offset) period) 0)))
+          (setq name (replace-regexp-in-string
+                      (regexp-quote ".experts.0.") "." name t t)))))
+    (if (string-match-p (regexp-quote ".feed_forward.experts.") name)
+        (let* ((expert-count (nl-llm-convert--jamba-find-hparam
+                              hparams '("num_local_experts" "num_experts"))))
+          (unless block-id (signal 'error (list "AssertionError: ")))
+          (let* ((experts (or state (make-vector (max 0 block-count) nil)))
+                 (index (if (< block-id 0) (+ block-count block-id) block-id)))
+          (when (or (< index 0) (>= index (length experts)))
+            (signal 'error (list "IndexError: list index out of range")))
+          (let ((bucket (aref experts index)))
+            (let ((cell (assoc-string name bucket)))
+              (if cell (setcdr cell data)
+                (setq bucket (append bucket (list (cons name data))))))
+            (aset experts index bucket)
+            (if (< (length bucket) (* expert-count 3))
+                (list :state experts :outputs nil)
+              (when (<= expert-count 0)
+                (signal 'error
+                        (list "RuntimeError: stack expects a non-empty TensorList")))
+              (let (outputs)
+                (dolist (projection '("down_proj" "gate_proj" "up_proj"))
+                  (let (stacked)
+                    (dotimes (expert-id expert-count)
+                      (let* ((key (format "model.layers.%d.feed_forward.experts.%d.%s.weight"
+                                          block-id expert-id projection))
+                             (entry (assoc-string key bucket)))
+                        (unless entry
+                          (signal 'error
+                                  (list (concat "KeyError: "
+                                                (nl-llm-convert--python-repr key)))))
+                        (push (cdr entry) stacked)
+                        (setq bucket
+                              (cl-delete key bucket :key #'car :test #'equal))))
+                    (let* ((merged (format "model.layers.%d.mlp.experts.%s.weight"
+                                           block-id projection))
+                           (new-name (nl-llm-convert-map-tensor-name tensor-map merged)))
+                      (push (cons new-name (nreverse stacked)) outputs))))
+                (aset experts index bucket)
+                (list :state experts :outputs (nreverse outputs)))))))
+      (let* ((new-name (nl-llm-convert-map-tensor-name tensor-map name))
+             (data (if (nl-llm-convert-match-model-tensor-name
+                        "JAMBA" new-name "SSM_CONV1D" block-id)
+                       (nl-llm-convert--jamba-squeeze-data data) data))
+             (data (if (string-suffix-p ".A_log" name)
+                       (nl-llm-convert--jamba-negative-exp data) data)))
+        (list :state state :outputs (list (cons new-name data)))))))
+
 (provide 'nl-llm-convert-jamba)
 
 ;;; nl-llm-convert-jamba.el ends here

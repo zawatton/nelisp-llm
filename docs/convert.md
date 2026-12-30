@@ -815,3 +815,9 @@ Jamba `prepare_tensors` now reports the remaining expert tensor names in layer
 and insertion order and succeeds when every bucket is empty. The source-AST
 oracle checks no state, empty and partially populated buckets, and 1,280 seeded
 multi-layer states; all 1,289 cases pass on Emacs and NeLisp.
+
+Jamba tensor modification now applies the Mini-Jamba expert-name rewrite,
+buffers and stacks expert projections in down/gate/up order, squeezes mapped
+SSM convolution tensors, and applies `-exp` to `A_log`. Its oracle executes the
+b13726 method against the GGUF tensor map across 1,036 hand and seeded
+multi-shape scenarios (17,577 individual calls); all pass on Emacs and NeLisp.
