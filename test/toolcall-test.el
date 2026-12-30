@@ -2543,6 +2543,51 @@
             (and expected (equal expected content)
                  (equal expected (plist-get old :content))
                  (string-empty-p reasoning))))))
+    (let ((functionary
+           (nl-llm-toolcall-parser
+            ">>>all >>>${recipient}"
+            '(:tools ((:name "special_function") (:name "lookup") (:name "search")))))
+          (streams '("special_function\n{\"arg1\":1}"
+                     "all\nBefore call >>>lookup\n{\"arg1\":5}search\n{\"arg1\":6}"))
+          (ok t))
+      (dolist (stream streams)
+        (let ((old (list :content "" :reasoning "" :tool-calls nil))
+              (content "") (reasoning "")
+              (names (make-hash-table :test 'eql))
+              (arguments (make-hash-table :test 'eql)) (index 0))
+          (while (<= index (length stream))
+            (let* ((current (nl-llm-toolcall-parse functionary (substring stream 0 index)
+                                                   (< index (length stream))))
+                   (delta (nl-llm-toolcall-delta old current)))
+              (setq content (concat content (plist-get delta :content))
+                    reasoning (concat reasoning (plist-get delta :reasoning)))
+              (dolist (call (plist-get delta :tool-calls))
+                (let ((call-index (plist-get call :index)))
+                  (when (plist-get call :name)
+                    (puthash call-index (plist-get call :name) names))
+                  (puthash call-index
+                           (concat (gethash call-index arguments "")
+                                   (plist-get call :arguments))
+                           arguments)))
+              (setq old current index (1+ index))))
+          (let ((final (nl-llm-toolcall-parse functionary stream nil)))
+            (unless (and (equal content (plist-get final :content))
+                         (equal reasoning (plist-get final :reasoning))
+                         (equal (cl-loop for call in (plist-get final :tool-calls)
+                                         for call-index from 0
+                                         collect (gethash call-index names))
+                                (mapcar (lambda (call) (plist-get call :name))
+                                        (plist-get final :tool-calls)))
+                         (equal (cl-loop for call in (plist-get final :tool-calls)
+                                         for call-index from 0
+                                         collect (gethash call-index arguments))
+                                (mapcar (lambda (call) (json-serialize
+                                                        (plist-get call :arguments)))
+                                        (plist-get final :tool-calls))))
+              (setq ok nil)))))
+      (nl-llm-toolcall-test-check
+       "Functionary recipient and mixed-content stream deltas match final parse"
+       ok))
     (let ((functionary (nl-llm-toolcall-parser
                         ">>>all >>>${recipient}"
                         '(:tools ((:name "special_function")) :parallel-tool-calls nil)))

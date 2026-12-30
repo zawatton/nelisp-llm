@@ -13,7 +13,8 @@
 
 (cl-defstruct (nl-llm-toolcall-parser (:constructor nl-llm-toolcall--make-parser))
   template format tools tool-choice parallel-tool-calls reasoning-format thinking-enabled
-  tool-names tool-name-set continue-final-message continuation-content continuation-reasoning)
+  tool-names tool-name-set tool-name-vector continue-final-message continuation-content
+  continuation-reasoning)
 
 (defun nl-llm-toolcall--declared-name (tool)
   "Return TOOL's declared name from a normalized OpenAI-style tool value."
@@ -92,10 +93,14 @@ when omitted.  The returned parser is immutable and safe to reuse."
                            ((string-match-p "\\[TOOL_CALLS\\]" template-text) 'marked-json)
                            ((string-match-p "function_call\\|tool_call_start" template-text) 'python)
                            ((string-match-p "function\\|tool_calls" template-text) 'json)
-                           (t 'generic)))))
+                           (t 'generic))))
+         (tool-name-vector
+          (and (eq format 'functionary-v3-2) tool-names
+               (vconcat (sort (copy-sequence tool-names) #'string<)))))
     (nl-llm-toolcall--make-parser :template template-text :format format
                                   :tools tools :tool-names tool-names
                                   :tool-name-set tool-name-set
+                                  :tool-name-vector tool-name-vector
                                   :tool-choice (plist-get plist :tool-choice)
                                   :parallel-tool-calls
                                   (if (plist-member plist :parallel-tool-calls)
@@ -1484,6 +1489,62 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
              (progn (ignore (json-parse-string (string-trim (substring text (match-end 0))))) t)
            (error nil)))))
 
+(defun nl-llm-toolcall--functionary-name-prefix-p (text parser)
+  "Return non-nil when TEXT prefixes a declared Functionary recipient."
+  (let* ((set (nl-llm-toolcall-parser-tool-name-set parser))
+         (names (nl-llm-toolcall-parser-tool-name-vector parser)))
+    (or (and set (gethash text set))
+        (let* (
+             (low 0) (high (if names (length names) 0)))
+          (while (< low high)
+            (let ((mid (+ low (/ (- high low) 2))))
+              (if (string< (aref names mid) text)
+                  (setq low (1+ mid))
+                (setq high mid))))
+          (and names (< low (length names))
+               (string-prefix-p text (aref names low)))))))
+
+(defun nl-llm-toolcall--functionary-pending-start (text parser)
+  "Return the earliest incomplete Functionary recipient prefix in TEXT."
+  (let ((line-start 0) (start nil))
+    (when (and (> (length text) 0) (string-prefix-p text "all\n"))
+      (setq start 0))
+    (let ((end (length text)) (count 0))
+      (while (and (> end 0) (< count 3) (= (aref text (1- end)) ?>))
+        (setq end (1- end) count (1+ count)))
+      (when (> count 0)
+        (setq start (if start (min start end) end))))
+    (while (< line-start (length text))
+      (let* ((newline (string-match "\n" text line-start))
+             (line-end (or newline (length text)))
+             (line (string-trim-left (substring text line-start line-end)))
+             (line (if (string-prefix-p ">>>" line) (substring line 3) line))
+             (candidate (and (not (string-empty-p line))
+                             (nl-llm-toolcall--functionary-name-prefix-p line parser))))
+        (when candidate
+          (setq start (if start (min start line-start) line-start)))
+        (setq line-start (if newline (1+ newline) (length text)))))
+    ;; In mixed content the recipient follows >>> within a line, and parallel
+    ;; calls may follow a completed JSON object without any separator.
+    (let ((at 0))
+      (while (string-match ">>>" text at)
+        (let* ((begin (match-beginning 0))
+               (body (match-end 0))
+               (newline (string-match "\n" text body))
+               (candidate (substring text body (or newline (length text)))))
+          (when (and (not (string-empty-p candidate))
+                     (nl-llm-toolcall--functionary-name-prefix-p candidate parser))
+            (setq start (if start (min start begin) begin)))
+          (setq at body))))
+    (dolist (span (cadr (nl-llm-toolcall--scan-functionary-v3-2 text t)))
+      (let* ((end (cdr span))
+             (tail (substring text end))
+             (tail (if (string-prefix-p ">>>" tail) (substring tail 3) tail)))
+        (when (and (not (string-empty-p tail))
+                   (nl-llm-toolcall--functionary-name-prefix-p tail parser))
+          (setq start (if start (min start end) end)))))
+    start))
+
 (defun nl-llm-toolcall--pending-start (text format &optional parser)
   "Return the earliest open tool marker or incomplete trigger in TEXT."
   (let ((start nil)
@@ -1661,22 +1722,9 @@ This follows `normalize_quotes_to_json' in llama.cpp's chat-peg-parser.cpp."
           (let ((at (match-beginning 1)))
             (setq start (if start (min start at) at)))))
       (when (and (eq format 'functionary-v3-2) parser)
-        (let ((names (delq nil (mapcar #'nl-llm-toolcall--declared-name
-                                       (nl-llm-toolcall-parser-tools parser))))
-              (line-start 0))
-          (while (< line-start (length text))
-            (let* ((newline (string-match "\n" text line-start))
-                   (line-end (or newline (length text)))
-                   (line (string-trim-left (substring text line-start line-end)))
-                   (line (if (string-prefix-p ">>>" line) (substring line 3) line))
-                   (candidate
-                    (and (not (string-empty-p line))
-                         (or (member line names)
-                             (and (null newline)
-                                  (cl-some (lambda (name) (string-prefix-p line name)) names))))))
-              (when candidate
-                (setq start (if start (min start line-start) line-start)))
-              (setq line-start (if newline (1+ newline) (length text)))))))
+        (let ((pending (nl-llm-toolcall--functionary-pending-start text parser)))
+          (when pending
+            (setq start (if start (min start pending) pending)))))
       (when (eq format 'inkling)
         (let ((search 0) header content-kind)
           (while (and (string-match (regexp-quote "<|message_model|>") text search)
