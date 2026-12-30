@@ -1454,7 +1454,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
    ((member name '("first" "last" "max" "min")) nl-llm-jinja--missing)
    ((member name '("items" "list" "map" "reject" "reverse" "select"
                    "selectattr" "sort" "unique")) [])
-   ((member name '("capitalize" "join" "lower" "replace" "string"
+   ((member name '("capitalize" "join" "lower" "replace" "safe" "string"
+                   "trim"
                    "strip" "title" "truncate" "upper")) "")
    (t nl-llm-jinja--not-handled)))
 
@@ -1669,6 +1670,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (if (and undefined-result
              (not (eq undefined-result nl-llm-jinja--not-handled)))
         undefined-result
+      (when (and (eq value nl-llm-jinja--missing)
+                 (eq undefined-result nl-llm-jinja--not-handled)
+                 (not (equal name "default")))
+        (signal 'error
+                (list (format "Unknown (built-in) filter '%s' for type Undefined%s"
+                              name
+                              (if nl-llm-jinja--undefined-hint
+                                  (format " (hint: '%s')"
+                                          nl-llm-jinja--undefined-hint)
+                                "")))))
       (pcase name
     ("abs" (if (and (integerp value)
                     (= value -9223372036854775808))

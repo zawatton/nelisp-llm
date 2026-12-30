@@ -13,6 +13,8 @@ resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 for name, message in (("tojson-depth", "value is nested more than 128 levels deep"),
                       ("tojson-separator-undefined",
                        "Undefined (hint: 'absent') is not a string value"),
+                      ("tojson-undefined",
+                       "Unknown (built-in) filter 'tojson' for type Undefined (hint: 'absent')"),
                       ("split-too-many",
                        "Function 'split' expected between 1 and 3 arguments, got 4"),
                       ("rsplit-too-many",

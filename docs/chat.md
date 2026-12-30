@@ -19,10 +19,10 @@ program's output bytes rather than the terminal display.
 | Literal text and whitespace | Implemented | Empty and adjacent segments, explicit trim markers, comment delimiters and missing-comment-end diagnostics, `\\b`/`\\f`/`\\v` string escapes, unknown escape errors, valid/invalid/incomplete hexadecimal escape handling, and default comment/block trimming match reference cases |
 | Expressions and operators | Partial | Variables, paths, indexes, literals (including uppercase Python spellings), integer arithmetic with b13726 int64 conversion and Python-style remainder, floating point arithmetic including modulo and `inf`/`nan` division outputs, string repetition, membership, boolean operators, conditional expressions, slices, numeric and string comparisons, and chained comparisons with short circuiting have reference cases; undefined/null operator diagnostics, EOF errors for empty expressions, missing `}}`, and missing operands after `+` or `not`, the unclosed parenthesis diagnostic for `(1 + 2`, the trailing operand diagnostic for `1 + 2 3`, invalid top-level operator diagnostics for `1 ** 2`, unclosed list `[1, 2` and mapping `{'a': 1` diagnostics, and the unterminated string diagnostic for `'abc` match |
 | Statements and control flow | Partial | `if`/`elif`/`else`, `for`/`else`, unpacking, filters, assignments, block `set`, macros, namespaces, loop metadata, caller blocks with caller arguments, saved caller closures, keyword caller arguments, and ignored extra caller arguments have reference fixtures; missing block terminators, `if`/`for` headers missing `%}`, empty `if`/`set`/`call`/`filter`/`macro` headers, missing `for` `in` separators/targets, empty `for` source and `set` value, macro and call headers missing `(`, extra tokens after `else`/`filter`/`if`/`for`/`set`/`call`, incomplete statement expressions, empty macro arguments, invalid binary assignment targets, and unknown `endif`, `else`, `elif`, `endfor`, and `while` statement diagnostics match b13726 |
-| Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; `default` preserves b13726's argument-slot behavior with keywords; string method filters cover split/rsplit argument coercions, keyword-slot/count/type errors, and error order, strip sides with `chars` keywords and b13726's exact Unicode whitespace set, slicing, alphanumeric and prefix/suffix checks, and formatting; `strftime_now` matches empty-argument, non-string, keyword-only, formatting, empty-output, and 100-byte buffer errors; `int` radix parsing, float fallback, Boolean/Float `as_int` coercion, and invalid base/default type errors are covered; float string parsing matches `std::stod` prefixes and range errors, and float defaults use the reference's Boolean/Integer coercions and type errors; float formatting, `replace` count semantics, `tojson` exponent, shortest-digit, nonfinite spellings, keyword/position slots, argument count, indent narrowing, receiver-type errors, and negative-width allocation error, boolean coercions, separator string conversions, undefined separator errors, and the 128-level recursion limit; macro calls match the 128-level recursion error; string rejection diagnostics match for first/last, `safe` on arrays, and 16 sequence/mapping filters; remaining option combinations and errors in `common/jinja/value.cpp` need differential coverage |
+| Filters, tests, functions, errors | Partial | The implemented filter, test, function, and error cases have reference fixtures listed below; `default` preserves b13726's argument-slot behavior with keywords; undefined values return an empty string for `safe`, `trim`, and `strip`, and raise the named-filter error for `tojson`; string method filters cover split/rsplit argument coercions, keyword-slot/count/type errors, and error order, strip sides with `chars` keywords and b13726's exact Unicode whitespace set, slicing, alphanumeric and prefix/suffix checks, and formatting; `strftime_now` matches empty-argument, non-string, keyword-only, formatting, empty-output, and 100-byte buffer errors; `int` radix parsing, float fallback, Boolean/Float `as_int` coercion, and invalid base/default type errors are covered; float string parsing matches `std::stod` prefixes and range errors, and float defaults use the reference's Boolean/Integer coercions and type errors; float formatting, `replace` count semantics, `tojson` exponent, shortest-digit, nonfinite spellings, keyword/position slots, argument count, indent narrowing, receiver-type errors, and negative-width allocation error, boolean coercions, separator string conversions, undefined separator errors, and the 128-level recursion limit; macro calls match the 128-level recursion error; string rejection diagnostics match for first/last, `safe` on arrays, and 16 sequence/mapping filters; remaining option combinations and errors in `common/jinja/value.cpp` need differential coverage |
 | Chat API and built-in templates | Partial | Message plist/alist forms, JSON array indexing/slicing, tools, kwargs, BOS/EOS, thinking, prefill, and continuation are tested; `:add-generation-prompt` defaults to b13726's `true` and explicit nil disables it; all 54 built-in names match; all-template sweeps include `image_url`, `image` blocks, reasoning, empty content, and prefill; a reference-generated variant sweep checks image URL strings, `input_image` objects, image and video placeholders, and separate reasoning fields on every template that inspects image or reasoning data |
 | Model template rendering | Partial | All 89 compile; the default two-message sweep matches 83 successful outputs; direct-Jinja sweeps match 82 multi-turn, 80 tool-cycle, 78 multimodal/reasoning/prefill, 78 image-block, and 32 alternate image/reasoning outputs byte for byte, plus exact diagnostics for all 52 reference errors |
-| Runtime parity and performance | Partial | 168 reference hand outputs, 1,000 seeded arithmetic cases, 2,048 Jinja cases across 32 seeds and 27 random shapes, and 768 random chat messages across 32 seeds and sixteen message shapes pass on both runtimes; the named runtime diagnostics, including `indent` receiver types, are compared byte for byte; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, int64 arithmetic and float formatting have boundary-focused shapes, and the tojson shape generates nested JSON values, non-boolean option coercions, int narrowing, and scalar/container separator conversions; int-string and float-string shapes generate radix prefixes, stod prefixes, fallback and range cases; measured compiled 50-message rendering is under one millisecond |
+| Runtime parity and performance | Partial | 170 reference hand outputs, 1,000 seeded arithmetic cases, 2,048 Jinja cases across 32 seeds and 27 random shapes, and 768 random chat messages across 32 seeds and sixteen message shapes pass on both runtimes; the named runtime diagnostics, including `indent` receiver types, are compared byte for byte; numeric and text random shapes exercise comparison chains, mixed numeric/boolean array and object equality gets a dedicated random shape, int64 arithmetic and float formatting have boundary-focused shapes, and the tojson shape generates nested JSON values, non-boolean option coercions, int narrowing, and scalar/container separator conversions; int-string and float-string shapes generate radix prefixes, stod prefixes, fallback and range cases; measured compiled 50-message rendering is under one millisecond |
 
 The reference strips one final newline from a source template. The compiler
 normalizes CRLF and CR to LF and applies that rule before compiling.
@@ -87,15 +87,15 @@ output string byte for byte.
 
 | Fixture | Hand case | Reference comparison |
 | --- | --- | --- |
-| `chat-hand-01` | empty source | Byte-identical |
-| `chat-hand-02` | plain literal | Byte-identical |
-| `chat-hand-03` | leading spaces | Byte-identical |
-| `chat-hand-04` | literal newline | Byte-identical |
-| `chat-hand-05` | literal tab | Byte-identical |
-| `chat-hand-06` | UTF-8 literal | Byte-identical |
-| `chat-hand-07` | string variable | Byte-identical |
-| `chat-hand-08` | positive integer | Byte-identical |
-| `chat-hand-09` | zero integer | Byte-identical |
+| `chat-hand-1` | empty source | Byte-identical |
+| `chat-hand-2` | plain literal | Byte-identical |
+| `chat-hand-3` | leading spaces | Byte-identical |
+| `chat-hand-4` | literal newline | Byte-identical |
+| `chat-hand-5` | literal tab | Byte-identical |
+| `chat-hand-6` | UTF-8 literal | Byte-identical |
+| `chat-hand-7` | string variable | Byte-identical |
+| `chat-hand-8` | positive integer | Byte-identical |
+| `chat-hand-9` | zero integer | Byte-identical |
 | `chat-hand-10` | negative literal | Byte-identical |
 | `chat-hand-11` | true literal | Byte-identical |
 | `chat-hand-12` | false literal | Byte-identical |
@@ -208,7 +208,7 @@ output string byte for byte.
 | `chat-hand-119` | select reject tests and attribute comparisons | Byte-identical |
 | `chat-hand-120` | select type and missing attribute tests | Byte-identical |
 | `chat-hand-121` | select numeric and boolean compare plus sameas | Byte-identical |
-| `chat-hand-122` | reverse ignores extras and none returns empty array | Byte-identical |
+| `chat-hand-122` | reverse ignores extra arguments | Byte-identical |
 | `chat-hand-123` | first last ignore extras on arrays | Byte-identical |
 | `chat-hand-124` | length counts UTF-8 bytes and object keys | Byte-identical |
 | `chat-hand-125` | list array copy | Byte-identical |
@@ -234,25 +234,29 @@ output string byte for byte.
 | `chat-hand-145` | strip uses b13726 unicode whitespace | Byte-identical |
 | `chat-hand-146` | macro keyword arguments accept out-of-order input | Byte-identical |
 | `chat-hand-147` | macro and filter arguments accept unpacking | Byte-identical |
-| `chat-hand-148` | caller accepts keyword arguments | Byte-identical |
-| `chat-hand-149` | caller ignores extra arguments | Byte-identical |
-| `chat-hand-150` | indent default subsequent lines | Byte-identical |
-| `chat-hand-151` | indent first and subsequent lines | Byte-identical |
-| `chat-hand-152` | indent blank and first lines | Byte-identical |
-| `chat-hand-153` | indent default width | Byte-identical |
-| `chat-hand-154` | indent single line | Byte-identical |
-| `chat-hand-155` | indent trailing newline blank | Byte-identical |
-| `chat-hand-156` | indent leading newline | Byte-identical |
-| `chat-hand-157` | indent leading blank lines | Byte-identical |
-| `chat-hand-158` | indent blank with leading blank lines | Byte-identical |
-| `chat-hand-159` | indent first with leading newline | Byte-identical |
-| `chat-hand-160` | indent first and blank with leading lines | Byte-identical |
-| `chat-hand-161` | indent only newlines | Byte-identical |
-| `chat-hand-162` | indent blank only newlines | Byte-identical |
-| `chat-hand-163` | indent first only newlines | Byte-identical |
-| `chat-hand-164` | indent custom string width | Byte-identical |
-| `chat-hand-165` | reference backspace, form feed, vertical tab escapes | Byte-identical |
-| `chat-hand-166` | reference hex escape consumes exactly two digits | Byte-identical |
+| `chat-hand-148` | macro binding ignores extras and honors first keyword | Byte-identical |
+| `chat-hand-149` | caller accepts keyword arguments | Byte-identical |
+| `chat-hand-150` | caller ignores extra arguments | Byte-identical |
+| `chat-hand-151` | caller argument slots match macro binding | Byte-identical |
+| `chat-hand-152` | indent standard subsequent lines | Byte-identical |
+| `chat-hand-153` | indent first and subsequent lines | Byte-identical |
+| `chat-hand-154` | indent blank and first lines | Byte-identical |
+| `chat-hand-155` | indent default width | Byte-identical |
+| `chat-hand-156` | indent single line | Byte-identical |
+| `chat-hand-157` | indent trailing newline blank | Byte-identical |
+| `chat-hand-158` | indent leading newline | Byte-identical |
+| `chat-hand-159` | indent leading blank lines | Byte-identical |
+| `chat-hand-160` | indent blank with leading blank lines | Byte-identical |
+| `chat-hand-161` | indent first with leading newline | Byte-identical |
+| `chat-hand-162` | indent first and blank with leading lines | Byte-identical |
+| `chat-hand-163` | indent only newlines | Byte-identical |
+| `chat-hand-164` | indent blank only newlines | Byte-identical |
+| `chat-hand-165` | indent first only newlines | Byte-identical |
+| `chat-hand-166` | indent custom string width | Byte-identical |
+| `chat-hand-167` | reference backspace formfeed vertical-tab escapes | Byte-identical |
+| `chat-hand-168` | reference hexadecimal escape consumes two digits | Byte-identical |
+| `chat-hand-169` | safe filter on undefined | Byte-identical |
+| `chat-hand-170` | trim filter on undefined | Byte-identical |
 
 The seeded arithmetic check uses seed `20260608` and compares 1,000 random
 integer additions against b13726. A second differential corpus covers 384 inputs

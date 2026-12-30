@@ -365,6 +365,8 @@ CASES = [
      r"""{{ "\b" }}|{{ "\f" }}|{{ "\v" }}""", {}),
     ("reference hexadecimal escape consumes two digits",
      r"""{{ '\xE9' }}|{{ '\x414' }}""", {}),
+    ("safe filter on undefined", "{{ absent|safe }}", {}),
+    ("trim filter on undefined", "{{ absent|trim }}", {}),
 ]
 
 
