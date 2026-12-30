@@ -75,6 +75,26 @@
       "test/convert-aion-test.el"
     ]
   },
+  "ApertusForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-apertus-test.el"
+    ]
+  },
+  "Apertus1p5ForConditionalGeneration": {
+    "status": "not done",
+    "tests": [
+      "test/convert-apertus1p5-test.el",
+      "test/convert-apertus1p5-vocab-test.el"
+    ]
+  },
+  "Apertus1p5TextForCausalLM": {
+    "status": "not done",
+    "tests": [
+      "test/convert-apertus1p5-test.el",
+      "test/convert-apertus1p5-vocab-test.el"
+    ]
+  },
   "RuGPT3XLForCausalLM": {
     "status": "not done",
     "tests": [

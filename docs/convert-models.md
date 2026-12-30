@@ -10,9 +10,9 @@ The source currently registers 376 unique names (the task brief says
 | --- | --- | --- | --- | --- |
 | not done | `AfmoeForCausalLM` | `AfmoeModel` | `conversion/afmoe.py (text:afmoe)` | — |
 | not done | `AionInstructForCausalLM` | `AionModel` | `conversion/aion.py (text:aion)` | `test/convert-aion-test.el` |
-| not done | `Apertus1p5ForConditionalGeneration` | `Apertus1p5Model` | `conversion/apertus.py (text:apertus)` | — |
-| not done | `Apertus1p5TextForCausalLM` | `Apertus1p5Model` | `conversion/apertus.py (text:apertus)` | — |
-| not done | `ApertusForCausalLM` | `ApertusModel` | `conversion/apertus.py (text:apertus)` | — |
+| not done | `Apertus1p5ForConditionalGeneration` | `Apertus1p5Model` | `conversion/apertus.py (text:apertus)` | `test/convert-apertus1p5-test.el`<br>`test/convert-apertus1p5-vocab-test.el` |
+| not done | `Apertus1p5TextForCausalLM` | `Apertus1p5Model` | `conversion/apertus.py (text:apertus)` | `test/convert-apertus1p5-test.el`<br>`test/convert-apertus1p5-vocab-test.el` |
+| not done | `ApertusForCausalLM` | `ApertusModel` | `conversion/apertus.py (text:apertus)` | `test/convert-apertus-test.el` |
 | not done | `ArceeForCausalLM` | `ArceeModel` | `conversion/llama.py (text:llama)` | — |
 | not done | `ArcticForCausalLM` | `ArcticModel` | `conversion/arctic.py (text:arctic)` | — |
 | not done | `AudioFlamingo3ForConditionalGeneration` | `AudioFlamingo3WhisperEncoderModel` | `conversion/ultravox.py (mmproj:ultravox)` | — |
