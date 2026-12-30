@@ -5,6 +5,15 @@
     "test/convert-jamba-prepare-test.el",
     "test/convert-jamba-modify-test.el"
   ],
+  "JAISLMHeadModel": [
+    "test/convert-jais-test.el",
+    "test/convert-jais-filter-test.el",
+    "test/convert-jais-vocab-test.el",
+    "test/convert-jais-init-test.el",
+    "test/convert-jais-prepare-test.el",
+    "test/convert-jais-alibi-test.el",
+    "test/convert-jais-modify-test.el"
+  ],
   "JanusForConditionalGeneration": [
     "test/convert-januspro-filter-test.el",
     "test/convert-januspro-vision-test.el",

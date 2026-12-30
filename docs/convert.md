@@ -828,8 +828,10 @@ completed registrations and emits their proof-test paths in
 parameter, vocabulary, prepare, and modify methods each gained source-AST
 parity tests. Janus-Pro is also marked done after its text and vision filters,
 vision initialization, GGUF parameters, aligner mapping, and tensor modification
-passed their source-driven Emacs and NeLisp tests; the other registrations
-remain explicitly not done.
+passed their source-driven Emacs and NeLisp tests. Jais now has proof coverage
+for its constructor, vocabulary, GGUF parameters, filter, prepare, ALiBi, and
+tensor modification methods. Other registrations remain explicitly not done
+until their class-specific methods are ported.
 
 Jais filtering now drops names ending in `.attn.bias` and otherwise applies
 the exact `ModelBase.filter_tensors` rewrites. Its source-AST oracle covers
