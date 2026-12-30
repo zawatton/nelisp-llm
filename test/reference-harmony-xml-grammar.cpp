@@ -1317,7 +1317,8 @@ int main() {
                                {"required", json::array({"x"})}};
             json schema;
             switch (shape) {
-                case 0: schema = json{{"type", "integer"}}; break;
+                case 0: schema = json{{"type", "integer"}, {"minimum", bound * 10 + 8},
+                                      {"maximum", bound * 10 + 27}}; break;
                 case 1: schema = json{{"type", "number"}}; break;
                 case 2: schema = json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}}; break;
                 case 3: schema = json{{"type", "string"}, {"minLength", bound},
