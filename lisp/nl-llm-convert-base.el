@@ -2107,6 +2107,23 @@ singleton multi-axis shapes. Return nil for accepted shapes."
           (format "FP8 input scale %s must be a scalar"
                   (nl-llm-convert--python-repr name)))))
 
+(defun nl-llm-convert-fp8-merged-expert-name (weight-name)
+  "Apply the b13726 FP8 expert-pattern substitution to WEIGHT-NAME.
+
+Each path component ending in `experts', including named variants such as
+`shared_experts', has its following numeric expert index removed."
+  (let ((pattern "\\(\\.[^.]*experts\\)\\.[0-9]+\\.")
+        (start 0)
+        (pieces nil))
+    (while (string-match pattern weight-name start)
+      (push (substring weight-name start (match-beginning 0)) pieces)
+      (push (concat (match-string 1 weight-name) ".") pieces)
+      (setq start (match-end 0)))
+    (if pieces
+        (concat (apply #'concat (nreverse pieces))
+                (substring weight-name start))
+      weight-name)))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name

@@ -602,3 +602,9 @@ product is one and reproduces b13726's scalar error for every other shape. Its
 source-branch oracle covers 10 named scalar, singleton, empty, and zero-product
 cases plus 512 seeded shapes of ranks zero through five; all 522 pass on both
 runtimes.
+
+The FP8 expert-name canonicalizer now applies the b13726 expert-pattern
+substitution globally, removing IDs after arbitrary expert path components.
+Its source-regex oracle covers 9 named cases plus 512 seeded names with
+multiple, malformed, and suffixed expert components; all 521 pass on both
+runtimes.
