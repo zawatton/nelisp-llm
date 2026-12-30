@@ -1324,6 +1324,44 @@ Return the rewritten name, or nil when the method drops the tensor."
       (maphash (lambda (key value) (puthash key value result)) text-config))
     result))
 
+(defun nl-llm-convert-bailingmoe3-simple-modify (name data block-id full-attention)
+  "Apply the ordinary tensor rewrite branches in b13726 BailingMoeV3Model.
+Handle convolution reshaping, `A_log' exponentiation, `dt_bias' renaming,
+and attention-dependent `f_proj' and `g_proj' output names."
+  (let ((shape (nl-llm-convert--nested-shape data)))
+    (cond
+     ((and (or (string-suffix-p ".q_conv1d.weight" name)
+               (string-suffix-p ".k_conv1d.weight" name)
+               (string-suffix-p ".v_conv1d.weight" name))
+           (memq (length shape) '(2 3)))
+      (let ((d-inner (car shape)) (d-conv (car (last shape))))
+        (cons name (nl-llm-convert--reshape-list
+                    (nl-llm-convert--flatten-list data)
+                    (list 1 d-inner 1 d-conv)))))
+     ((string-suffix-p ".A_log" name)
+      (cons name
+            (mapcar (lambda (value)
+                      (list (nl-llm-convert--float32 (exp value))))
+                    (nl-llm-convert--flatten-list data))))
+     ((string-suffix-p ".dt_bias" name)
+      (cons (concat (substring name 0 (- (length name) (length ".dt_bias")))
+                    ".dt_proj.bias") data))
+     ((string-suffix-p ".attention.f_proj.weight" name)
+      (unless (integerp block-id) (error "AssertionError"))
+      (when (nl-llm-convert--python-truthy-p full-attention)
+        (error "ValueError: unexpected f_proj on full-attention layer %d" block-id))
+      (cons (concat (nl-llm-convert--format-tensor-template
+                     (cdr (assoc-string "SSM_F_A" nl-llm-convert--tensor-names)) block-id)
+                    ".weight") data))
+     ((string-suffix-p ".attention.g_proj.weight" name)
+      (unless (integerp block-id) (error "AssertionError"))
+      (cons (concat (nl-llm-convert--format-tensor-template
+                     (cdr (assoc-string (if (nl-llm-convert--python-truthy-p full-attention)
+                                            "ATTN_GATE" "SSM_G_A")
+                                        nl-llm-convert--tensor-names)) block-id)
+                    ".weight") data))
+     (t (cons name data)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

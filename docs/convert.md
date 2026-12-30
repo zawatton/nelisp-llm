@@ -363,3 +363,14 @@ head tensors, and malformed projector names. BailingMoeV3's constructor block
 count matches 68 source cases across MTP enabled/disabled, omitted and zero
 next-token layers, and negative counts. Its VL config hoisting behavior
 matches 67 source cases where `text_config` values override top-level values.
+
+The ordinary `BailingMoeV3Model.modify_tensors` branches for q/k/v convolution
+weights, `dt_bias`, and the full-attention dependent `f_proj`/`g_proj` names
+are ported in `nl-llm-convert-bailingmoe3-simple-modify`. Its 73-case source
+runner covers multiple ranks and shapes and compares those branches against
+b13726 in both runtimes. The `A_log` path is structurally implemented, but its
+numeric parity remains open: the reference's float32 vector `exp` can differ by
+one ULP from Lisp `exp` followed by float32 rounding. Experiments with inputs
+-1.25, -1, 1, and 2 show that difference. Current exact fixtures use zero for
+that path; they do not establish arbitrary-value parity. Expert stacking and
+`kv_b_proj` splitting are also not yet ported.
