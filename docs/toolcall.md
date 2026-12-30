@@ -188,6 +188,7 @@ than writing expected output by hand.
 | 128 | Harmony XML arrays with formatted and length-bounded string items (`common/json-schema-to-grammar.cpp`) | Pass | Reference generated arrays with date, UUID, and length-bounded string items match the corresponding shared or named item rules |
 | 129 | Harmony XML arrays with enum and flat union items (`common/json-schema-to-grammar.cpp`) | Pass | Reference generated string enums and `anyOf` string/integer item schemas match their named array item rules |
 | 130 | Harmony XML arrays with constant items (`common/json-schema-to-grammar.cpp`) | Pass | The reference array and its named string-constant item rule match the local grammar |
+| 131 | Harmony XML objects with schema-valued `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | A required declared string property plus arbitrary non-colliding integer-valued keys matches the reference's negative-string key grammar and repeated additional key/value rule |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,

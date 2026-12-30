@@ -75,3 +75,7 @@ harmony-xml-parameter-value-32 ::= "[" space (harmony-xml-parameter-value-32-ite
 harmony-xml-parameter-value-32-item ::= string | integer
 harmony-xml-parameter-value-33 ::= "[" space (harmony-xml-parameter-value-33-item ("," space harmony-xml-parameter-value-33-item)*)? space "]"
 harmony-xml-parameter-value-33-item ::= "\"ready\""
+harmony-xml-parameter-value-34 ::= "{" space harmony-xml-parameter-value-34-name-kv ( "," space ( harmony-xml-parameter-value-34-additional-kv ( "," space harmony-xml-parameter-value-34-additional-kv )* ) )? space "}"
+harmony-xml-parameter-value-34-additional-k ::= ["] ( [n] ([a] ([m] ([e] char+ | [^"e] char*) | [^"m] char*) | [^"a] char*) | [^"n] char* )? ["]
+harmony-xml-parameter-value-34-additional-kv ::= harmony-xml-parameter-value-34-additional-k ":" space integer
+harmony-xml-parameter-value-34-name-kv ::= "\"name\"" space ":" space string

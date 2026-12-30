@@ -2780,6 +2780,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
   "Return b13726-style object rules and primitive types from SCHEMA."
   (let ((properties (plist-get schema :properties))
         (required (plist-get schema :required))
+        (has-additional (plist-member schema :additionalProperties))
+        (additional (plist-get schema :additionalProperties))
         (rules nil) (types nil) (required-keys nil) (optional-keys nil)
         (kv-rules nil))
     (cl-loop for (key child) on properties by #'cddr do
@@ -2810,13 +2812,43 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
     (setq kv-rules (nreverse kv-rules)
           required-keys (nreverse required-keys)
           optional-keys (nreverse optional-keys))
+    (when (and has-additional additional (not (eq additional :false)))
+      (let* ((sub-name (concat name "-additional"))
+             (key-name (concat sub-name "-k"))
+             (value-schema (and (listp additional) (plist-get additional :type)))
+             (value-name
+              (cond ((equal value-schema "integer") "integer")
+                    ((equal value-schema "number") "number")
+                    ((equal value-schema "boolean") "boolean")
+                    ((equal value-schema "null") "null")
+                    ((equal value-schema "string") "string")
+                    (t "json-value"))))
+        (if properties
+            (let ((nl-llm-peg--grammar-definitions nil)
+                  (nl-llm-peg--grammar-seen nil)
+                  (keys (cl-loop for tail on properties by #'cddr
+                                 collect (substring (symbol-name (car tail)) 1))))
+              (save-match-data
+                (nl-llm-peg--grammar-schema-not-strings keys key-name))
+              (dolist (entry (reverse nl-llm-peg--grammar-definitions))
+                (push (format "%s ::= %s\n" (car entry) (cddr entry)) rules)))
+          (setq value-name "string"))
+        (push (cons "*" value-name) kv-rules)
+        (setq optional-keys (append optional-keys (list "*")))
+        (when value-schema (push value-schema types))))
     (cl-labels
-        ((kv-name (key) (format "%s-%s-kv" name key))
+        ((kv-name (key)
+           (if (equal key "*")
+               (concat name "-additional-kv")
+             (format "%s-%s-kv" name key)))
          (optional-reference (keys first-is-optional)
            (let* ((key (car keys))
                   (kv (kv-name key))
                   (comma (concat "( " (funcall quote ",") " space " kv " )"))
-                  (reference (if first-is-optional (concat comma "?") kv)))
+                  (reference (if first-is-optional
+                                 (concat comma (if (equal key "*") "*" "?"))
+                               (if (equal key "*")
+                                   (concat kv " " comma "*") kv))))
              (if (cdr keys)
                  (let ((rest (format "%s-%s-rest" name key)))
                    (push (format "%s ::= %s\n" rest
@@ -2838,10 +2870,15 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                         "")
                       " space " (funcall quote "}") "\n") rules))
       (dolist (entry kv-rules)
-        (push (format "%s ::= %s space %s space %s\n"
-                      (kv-name (car entry))
-                      (funcall quote (concat "\"" (car entry) "\""))
-                      (funcall quote ":") (cdr entry)) rules)))
+        (push (if (equal (car entry) "*")
+                  (format "%s ::= %s %s space %s\n"
+                          (kv-name (car entry)) (concat name "-additional-k")
+                          (funcall quote ":") (cdr entry))
+                (format "%s ::= %s space %s space %s\n"
+                        (kv-name (car entry))
+                        (funcall quote (concat "\"" (car entry) "\""))
+                        (funcall quote ":") (cdr entry)))
+              rules)))
     (cons (nreverse rules) (delete-dups types))))
 
 (defun nl-llm-toolcall--harmony-xml-parameter-rules (parser quote)
