@@ -1303,6 +1303,67 @@ type, tensor name, and category when automatic mix adjustment is enabled."
             (nl-llm-quantize-compatible-type-for chosen columns)
           chosen))))))
 
+(defun nl-llm-quantize-resolve-tensor-list (tensors overrides options)
+  "Resolve ordered TENSORS while maintaining llama.cpp's mix counters.
+Each tensor is a plist with :name, :source-type, and :default-type; an
+optional :category overrides the category inferred from its name. OVERRIDES
+is the ordered tensor-type override list. OPTIONS is passed to
+`nl-llm-quantize-resolve-tensor-type'; its :mix-context may include model
+flags and :ffn-down-count (or :layer-count). Return ordered plists containing
+each :name, :category, and resolved :type. The counters follow model tensor
+order, and attention-v count covers the whole list as in b13726's state init.
+This handles resolver assembly for an already loaded tensor list; it does not
+read or write GGUF model files."
+  (unless (and (listp tensors) (listp overrides) (listp options))
+    (error "Invalid tensor-list resolver arguments"))
+  (let* ((base-context (copy-sequence (plist-get options :mix-context)))
+         (attention-count
+          (cl-count-if
+           (lambda (tensor)
+             (let ((category (or (plist-get tensor :category)
+                                 (nl-llm-quantize-tensor-category
+                                  (plist-get tensor :name)))))
+               (nl-llm-quantize-attention-v-category-p category)))
+           tensors))
+         (down-count
+          (or (plist-get base-context :ffn-down-count)
+              (plist-get base-context :layer-count)
+              (cl-count-if
+               (lambda (tensor)
+                 (eq (or (plist-get tensor :category)
+                         (nl-llm-quantize-tensor-category
+                          (plist-get tensor :name)))
+                     'ffn_down))
+               tensors)))
+         (attention-index 0)
+         (down-index 0)
+         (result nil))
+    (dolist (tensor tensors (nreverse result))
+      (let* ((name (plist-get tensor :name))
+             (category (or (plist-get tensor :category)
+                           (nl-llm-quantize-tensor-category name)))
+             (source-type (plist-get tensor :source-type))
+             (default-type (plist-get tensor :default-type))
+             (context (copy-sequence base-context))
+             (local-options (copy-sequence options)))
+        (unless (and (stringp name) (memq category nl-llm-quantize--tensor-categories)
+                     source-type default-type)
+          (error "Invalid tensor-list entry %S" tensor))
+        (setq context (plist-put context :attention-index attention-index)
+              context (plist-put context :attention-count attention-count)
+              context (plist-put context :ffn-down-index down-index)
+              context (plist-put context :ffn-down-count down-count)
+              local-options (plist-put local-options :mix-context context))
+        (push (list :name name :category category
+                    :type (nl-llm-quantize-resolve-tensor-type
+                           name category source-type default-type overrides
+                           local-options))
+              result)
+        (when (nl-llm-quantize-attention-v-category-p category)
+          (setq attention-index (1+ attention-index)))
+        (when (eq category 'ffn_down)
+          (setq down-index (1+ down-index)))))))
+
 (provide 'nl-llm-quantize-options)
 
 ;;; quantize.el ends here

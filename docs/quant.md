@@ -151,6 +151,10 @@ that adapter.
   `dec.blk.5` against its source-derived mix rule; the category-only generated
   tests leave expert FFN-down resolver calls out because their synthetic
   placeholder names are not valid layer names.
+- `nl-llm-quantize-resolve-tensor-list` now assembles attention-v and FFN-down
+  counters in tensor order for an already loaded metadata list. A source-checked
+  16-tensor sequence covers dense and expert FFN-down names, attention-v
+  ordering, Falcon selection, and unrelated categories on both runtimes.
   Source-extracted predicate and branch checks cover 35,788 boundary and
   seeded varied cases on both runtimes.
 - Q5_K_M's attention-v and FFN-down layer adjustments are ported against the
@@ -779,6 +783,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | GLM5_NEXT, MUSE_SPARK, and RAON1_MINI architecture adjustments | exact results for 11,880 cases on Emacs and NeLisp |
 | Tensor quantization eligibility | exact results for 5,576 cases on Emacs and NeLisp |
 | Q4_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 35,788 cases per path on Emacs and NeLisp |
+| Ordered tensor-list resolver context assembly | exact b13726 Q4_K_M results for 16 tensors across dense and expert sequences on Emacs and NeLisp |
 | Q5_K_M attention-v and FFN-down adjustments plus resolver callback | exact results for 14,104 cases per path on Emacs and NeLisp |
 | Q4_K_S attention-v and FFN-down adjustments plus resolver callback | exact results for 32,096 cases per path on Emacs and NeLisp |
 | Q3_K_M category adjustments and resolver callback | exact results for 12,823 cases per path on Emacs and NeLisp |
