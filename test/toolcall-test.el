@@ -2384,7 +2384,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Gemma 4 b13726 dictionary and random fixture (%d cases)" count)
-       (and (= count 1046) (= mismatches 0)))
+       (and (= count 1055) (= mismatches 0)))
       (let* ((source-input "<|channel>thought\nI'm thinking<channel|>Hello, world!\nWhat's up?")
              (expected-content nil) (expected-reasoning nil)
              (continuation
