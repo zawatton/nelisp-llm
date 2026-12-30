@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Jinja recursion error fixtures from llama.cpp b13726."""
+"""Generate Jinja runtime and parser error fixtures from b13726."""
 
 import os
 import re
@@ -86,6 +86,12 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("indent-number", "Unknown (built-in) filter 'indent' for type Integer"),
                       ("indent-undefined", "Unknown (built-in) filter 'indent' for type Undefined (hint: 'absent')"),
                       ("indent-negative-width", "basic_string::_M_replace_aux"),
+                      ("if-eof", "Unexpected token type"),
+                      ("for-eof", "Unexpected token type"),
+                      ("filter-eof", "Unexpected token type"),
+                      ("call-eof", "Unexpected token type"),
+                      ("macro-eof", "Unexpected token type"),
+                      ("set-eof", "Unexpected token type"),
                       ("first-none", "Unknown (built-in) filter 'first' for type None"),
                       ("last-number", "Unknown (built-in) filter 'last' for type Integer"),
                       ("length-none", "Unknown (built-in) filter 'length' for type None"),
@@ -140,6 +146,8 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
     if not match:
         match = re.search(r"Exception during execution: (.+)$", diagnostic,
                           re.MULTILINE)
+    if not match:
+        match = re.search(r"what\(\):\s*(.+)$", diagnostic, re.MULTILINE)
     expected_abort = name == "indent-negative-width"
     if (result.returncode == 0
             or (expected_abort and result.returncode != -6)
@@ -147,4 +155,4 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
         raise SystemExit(f"reference did not report the expected {name} error")
     (ROOT / f"fixtures/chat-test-{name}-error.expected").write_text(
         match.group(1) + "\n", encoding="utf-8")
-print("reference runtime error fixtures generated")
+print("reference runtime/parser error fixtures generated")
