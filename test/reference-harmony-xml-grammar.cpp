@@ -1361,6 +1361,25 @@ int main() {
         std::cout << "random\t1337\t" << case_index - 1 << '\t' << hex_text(pattern)
                   << '\t' << hex_text(selected) << '\n';
     }
+    for (const std::string & pattern : {"^(?i:a)$", "^(?<=a)a$"}) {
+        const std::string name = "harmony-xml-pattern-random-" + std::to_string(case_index++);
+        auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), name, json{{"type", "string"}, {"pattern", pattern}});
+        });
+        const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+            parser.build_grammar(builder);
+        });
+        std::istringstream grammar_lines(grammar);
+        std::string selected;
+        for (std::string line; std::getline(grammar_lines, line);) {
+            if (line.rfind(name + " ::= ", 0) == 0 || line.rfind(name + "-", 0) == 0 ||
+                line.rfind("dot ::= ", 0) == 0) {
+                selected += line + '\n';
+            }
+        }
+        std::cout << "random\t1337\t" << case_index - 1 << '\t' << hex_text(pattern)
+                  << '\t' << hex_text(selected) << '\n';
+    }
     const std::vector<uint32_t> schema_seeds = {
         1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322U,
     };
