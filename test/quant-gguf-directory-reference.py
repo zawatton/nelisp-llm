@@ -36,7 +36,7 @@ def array(kind, values):
 def make_fixture(path, version, tensors_enabled):
     kvs = b"".join([
         metadata("general.alignment", 4, u32(64)),
-        metadata("general.name", 8, string("directory fixture")),
+        metadata("general.name", 8, string("directory café ☃")),
         metadata("quant.test.enabled", 7, b"\x01"),
         metadata("quant.test.scales", 9, array(6, [
             struct.pack("<f", 1.25), struct.pack("<f", 2.5),
@@ -44,9 +44,9 @@ def make_fixture(path, version, tensors_enabled):
         ])),
     ])
     tensor_defs = ([
-        ("blk.0.attn_q.weight", [4, 2], 0, 0, 32),
-        ("blk.0.ffn_down.weight", [32, 2], 2, 64, 36),
-        ("blk.1.attn_v.weight", [256], 17, 128, 74),
+        ("blk.0.attn_q.weight", [32], 0, 0, 128),
+        ("blk.0.ffn_down.weight", [32, 2], 2, 128, 36),
+        ("blk.1.attn_v.weight", [256], 17, 192, 74),
     ] if tensors_enabled else [])
     table = b""
     for name, dims, type_id, tensor_offset, _payload_size in tensor_defs:
@@ -61,13 +61,16 @@ def make_fixture(path, version, tensors_enabled):
     for name, _dims, type_id, offset, size in tensor_defs:
         for i in range(size):
             payload[offset + i] = (type_id * 19 + len(name) + i * 7) & 255
+        if name == "blk.0.attn_q.weight":
+            values = [(i % 11 - 5) / 3.0 for i in range(32)]
+            payload[offset:offset + size] = struct.pack("<32f", *values)
     path.write_bytes(header + b"\x00" * (data_start - len(header)) + payload)
 
 
 def make_type_fixture(path, type_rows):
     kvs = b"".join([
         metadata("general.alignment", 4, u32(64)),
-        metadata("general.name", 8, string("directory fixture")),
+        metadata("general.name", 8, string("directory café ☃")),
         metadata("quant.test.enabled", 7, b"\x01"),
         metadata("quant.test.scales", 9, array(6, [
             struct.pack("<f", 1.25), struct.pack("<f", 2.5),
@@ -99,7 +102,7 @@ def make_type_fixture(path, type_rows):
 def make_many_fixture(path, count):
     kvs = b"".join([
         metadata("general.alignment", 4, u32(64)),
-        metadata("general.name", 8, string("directory fixture")),
+        metadata("general.name", 8, string("directory café ☃")),
         metadata("quant.test.enabled", 7, b"\x01"),
         metadata("quant.test.scales", 9, array(6, [
             struct.pack("<f", 1.25), struct.pack("<f", 2.5),
@@ -164,6 +167,8 @@ int main(int argc, char **argv) {
         gguf_get_n_tensors(ctx), gguf_get_data_offset(ctx));
     for (int64_t i = 0; i < gguf_get_n_kv(ctx); ++i)
         printf("M %s %d\n", gguf_get_key(ctx, i), gguf_get_kv_type(ctx, i));
+    int64_t name_id = gguf_find_key(ctx, "general.name");
+    if (name_id >= 0) printf("V general.name %s\n", gguf_get_val_str(ctx, name_id));
     for (int64_t i = 0; i < gguf_get_n_tensors(ctx); ++i) {
         const int64_t *ne = gguf_get_tensor_ne(ctx, i);
         printf("T %s %" PRId64 " %" PRId64 " %" PRId64 " %" PRId64
@@ -192,18 +197,20 @@ int main(int argc, char **argv) {
                     "-lggml-base", f"-Wl,-rpath,{LIB}", "-o", str(ref_bin)],
                    check=True)
     for label, model, _version, _tensors_enabled in fixtures:
+      output = directory / f"{label}.copy.gguf"
       expected = subprocess.run([str(ref_bin), str(model)], check=True, text=True,
                                 stdout=subprocess.PIPE).stdout
       lisp.write_text(f''';;; -*- lexical-binding: t; -*-
 (require 'nl-llm-quantize-options)
 (let* ((directory (nl-llm-quantize-read-gguf-directory {json.dumps(str(model))}))
+       (output {json.dumps(str(output))})
        (metadata (plist-get directory :metadata))
        (scale-entry (assoc "quant.test.scales" metadata))
        (scale-array (plist-get (cdr scale-entry) :value)))
   (unless (= (plist-get directory :alignment) 64)
     (error "alignment mismatch"))
   (unless (equal (nl-llm-quantize--gguf-get metadata "general.name")
-                 "directory fixture")
+                 "directory café ☃")
     (error "string metadata mismatch"))
   (unless (eq (nl-llm-quantize--gguf-get metadata "quant.test.enabled") t)
     (error "bool metadata mismatch"))
@@ -215,6 +222,8 @@ int main(int argc, char **argv) {
                  (plist-get directory :data-start)))
   (dolist (entry metadata)
     (princ (format "M %s %d\\n" (car entry) (plist-get (cdr entry) :type))))
+  (princ (format "V general.name %s\\n"
+                 (nl-llm-quantize--gguf-get metadata "general.name")))
   (dolist (tensor (plist-get directory :tensors))
     (let* ((dims (append (plist-get tensor :dimensions) '(1 1 1 1)))
            (size (plist-get tensor :byte-size))
@@ -244,7 +253,8 @@ int main(int argc, char **argv) {
                   (progn (nl-llm-quantize-read-gguf-tensor-range
                           directory tensor 0 (1+ (plist-get tensor :byte-size))) nil)
                 (error t))
-        (error "oversized tensor range accepted")))))
+        (error "oversized tensor range accepted"))))
+  (nl-llm-quantize-write-gguf directory output nil))
 ''')
       for runtime_label, runtime in (
           ("Emacs", [os.environ.get("EMACS", "emacs"), "-Q", "--batch"]),
@@ -259,4 +269,73 @@ int main(int argc, char **argv) {
         if actual != expected:
             raise SystemExit(f"{runtime_label} {label} GGUF directory mismatch\n"
                              f"expected:\n{expected}actual:\n{actual}")
+        written = subprocess.run([str(ref_bin), str(output)], check=True, text=True,
+                                 stdout=subprocess.PIPE).stdout
+        if written != expected:
+            raise SystemExit(f"{runtime_label} {label} GGUF copy mismatch\n"
+                             f"expected:\n{expected}written:\n{written}")
         print(f"{runtime_label} {label} GGUF directory PASS metadata=4")
+      if label == "v3-full":
+        input_floats = directory / "replace-input.f32"
+        expected_quant = directory / "replace-q4_0.reference"
+        values = [(i % 11 - 5) / 3.0 for i in range(32)]
+        input_floats.write_bytes(struct.pack("<32f", *values))
+        with input_floats.open("rb") as source, expected_quant.open("wb") as target:
+            subprocess.run([str(type_adapter), "--encode", "2", "32"],
+                           stdin=source, stdout=target, check=True)
+        for replacement_runtime_label, replacement_runtime in (
+            ("Emacs", [os.environ.get("EMACS", "emacs"), "-Q", "--batch"]),
+            ("NeLisp", [os.environ.get("NELISP", str(ROOT.parent / "nelisp/target/nelisp")),
+                        "-Q", "--batch"]),
+        ):
+          replacement_output = directory / f"{replacement_runtime_label}.replacement.gguf"
+          replacement_script = directory / "replace-tensor.el"
+          replacement_script.write_text(f''';;; -*- lexical-binding: t; -*-
+(require 'nl-llm-quantize-options)
+(let* ((directory (nl-llm-quantize-read-gguf-directory {json.dumps(str(model))}))
+       (tensor (car (plist-get directory :tensors)))
+       (raw (nl-llm-quantize-read-gguf-tensor-range
+             directory tensor 0 (plist-get tensor :byte-size)))
+       (values (nl-llm-ggml-decode 'f32 raw (plist-get tensor :elements)))
+       (bytes (nl-llm-ggml-encode 'q4_0 values))
+       (expected (with-temp-buffer (set-buffer-multibyte nil)
+                   (insert-file-contents-literally {json.dumps(str(expected_quant))})
+                   (buffer-string))))
+  (unless (string= bytes expected)
+    (error "GGUF writer fixture encoder mismatch"))
+  (let ((result (nl-llm-quantize-write-gguf
+                 directory {json.dumps(str(replacement_output))}
+                 (list (cons (plist-get tensor :name)
+                             (list :type 'q4_0 :bytes bytes))))))
+    (let ((first (car (plist-get result :tensors))))
+      (unless (and (eq (plist-get first :type) 'q4_0)
+                   (= (plist-get first :byte-size) (length expected)))
+        (error "GGUF replacement directory mismatch")))
+    (unless (condition-case nil
+                (progn (nl-llm-quantize-write-gguf
+                        directory {json.dumps(str(replacement_output))}
+                        (list (cons "not.a.tensor" (list :type 'q4_0 :bytes bytes))))
+                       nil)
+              (error t))
+      (error "GGUF writer accepted unknown replacement name"))
+    (unless (condition-case nil
+                (progn (nl-llm-quantize-write-gguf
+                        directory {json.dumps(str(replacement_output))}
+                        (list (cons (plist-get tensor :name)
+                                    (list :type 'q4_0 :bytes (substring bytes 1)))))
+                       nil)
+              (error t))
+      (error "GGUF writer accepted malformed replacement size"))))
+''')
+          subprocess.run(replacement_runtime + ["-L", str(ROOT / "lisp"), "-L",
+                                                str(ROOT / "tools"), "-l",
+                                                str(ROOT / "tools/quantize.el"), "-l",
+                                                str(replacement_script)], check=True)
+          replaced = subprocess.run([str(ref_bin), str(replacement_output)], check=True,
+                                    text=True, stdout=subprocess.PIPE).stdout
+          expected_line = f"B blk.0.attn_q.weight {expected_quant.read_bytes().hex()}\n"
+          if expected_line not in replaced:
+              raise SystemExit(f"{replacement_runtime_label} GGUF replacement payload mismatch")
+          if "T blk.0.attn_q.weight 32 1 1 1 2 0 18\n" not in replaced:
+              raise SystemExit(f"{replacement_runtime_label} GGUF replacement type/size mismatch")
+          print(f"{replacement_runtime_label} GGUF replacement PASS type=q4_0 bytes=18")

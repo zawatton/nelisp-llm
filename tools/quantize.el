@@ -1407,22 +1407,34 @@ Signal `Truncated GGUF' when RAW does not yet contain the complete header."
            (n-tensors (nl-llm-quantize--gguf-u64 raw 8))
            (n-kv (nl-llm-quantize--gguf-u64 raw 16))
            (metadata nil) (tensors nil) (seen (make-hash-table :test 'equal))
+           (alignment nil) (expected-tensor-offset 0) (last-tensor-end 0)
            (offset 24))
       (unless (memq version '(2 3))
         (error "Unsupported GGUF version %d" version))
       (when (or (> n-tensors file-size) (> n-kv file-size))
         (error "Invalid GGUF table sizes"))
       (dotimes (_ n-kv)
-        (let* ((key-pair (nl-llm-quantize--gguf-string raw offset))
+        (let* ((entry-start offset)
+               (key-pair (nl-llm-quantize--gguf-string raw offset))
                (key (car key-pair)) (type-offset (cdr key-pair))
                (type (nl-llm-quantize--gguf-directory-u32 raw type-offset))
                (value-pair
                 (nl-llm-quantize--gguf-metadata-value raw (+ type-offset 4) type)))
           (when (assoc key metadata)
             (error "Duplicate GGUF metadata key %s" key))
-          (push (cons key (list :type type :value (car value-pair))) metadata)
+          (push (cons key (list :type type :value (car value-pair)
+                                :raw (substring raw entry-start (cdr value-pair))))
+                metadata)
           (setq offset (cdr value-pair))))
       (setq metadata (nreverse metadata))
+      (setq alignment
+            (or (nl-llm-quantize--gguf-get metadata "general.alignment") 32))
+      (when (and (assoc "general.alignment" metadata)
+                 (/= (nl-llm-quantize--gguf-type metadata "general.alignment") 4))
+        (error "GGUF general.alignment must be UINT32"))
+      (unless (and (integerp alignment) (> alignment 0)
+                   (= (logand alignment (1- alignment)) 0))
+        (error "Invalid GGUF alignment %S" alignment))
       (dotimes (_ n-tensors)
         (let* ((name-pair (nl-llm-quantize--gguf-string raw offset))
                (name (car name-pair)) (cursor (cdr name-pair))
@@ -1446,6 +1458,9 @@ Signal `Truncated GGUF' when RAW does not yet contain the complete header."
               (error "Unknown GGUF tensor type id %d for %s" type-id name))
             (unless (= (% (car dims) block) 0)
               (error "GGUF tensor %s has non-block-aligned first dimension" name))
+            (unless (= tensor-offset expected-tensor-offset)
+              (error "GGUF tensor %s offset %d does not match expected %d"
+                     name tensor-offset expected-tensor-offset))
             (when (or (gethash name seen)
                       (> (+ tensor-offset (* (/ elements block) block-bytes))
                          file-size))
@@ -1455,24 +1470,23 @@ Signal `Truncated GGUF' when RAW does not yet contain the complete header."
                         :type type :type-id type-id :offset tensor-offset
                         :byte-size (* (/ elements block) block-bytes))
                   tensors)
+            (setq last-tensor-end
+                  (+ tensor-offset (* (/ elements block) block-bytes)))
+            (setq expected-tensor-offset
+                  (* (/ (+ tensor-offset (* (/ elements block) block-bytes)
+                           (1- alignment)) alignment)
+                     alignment))
             (setq offset (+ cursor 12)))))
       (setq tensors (nreverse tensors))
-      (let* ((alignment (or (nl-llm-quantize--gguf-get
-                             metadata "general.alignment") 32)))
-        (unless (and (integerp alignment) (> alignment 0))
-          (error "Invalid GGUF alignment %S" alignment))
-        (let ((data-start
-               (if tensors
-                   (* (/ (+ offset (1- alignment)) alignment) alignment)
-                 offset)))
-          (when (and tensors
-                     (cl-some (lambda (tensor)
-                                (> (+ data-start (plist-get tensor :offset)
-                                      (plist-get tensor :byte-size)) file-size))
-                              tensors))
-            (error "GGUF tensor payload exceeds file size"))
-          (list :version version :alignment alignment :metadata metadata
-                :tensors tensors :data-start data-start :file-size file-size))))))
+      (let ((data-start
+             (if tensors
+                 (* (/ (+ offset (1- alignment)) alignment) alignment)
+               offset)))
+        (when (and tensors
+                   (> (+ data-start last-tensor-end) file-size))
+          (error "GGUF tensor payload exceeds file size"))
+        (list :version version :alignment alignment :metadata metadata
+              :tensors tensors :data-start data-start :file-size file-size)))))
 
 (defun nl-llm-quantize-read-gguf-directory (file)
   "Read FILE's GGUF metadata and tensor directory without reading payloads.
@@ -1531,6 +1545,199 @@ caller to process large payloads a piece at a time. Return unibyte bytes."
           (unless (= (length bytes) byte-count)
             (error "Short GGUF tensor range read"))
           bytes)))))
+
+(defun nl-llm-quantize--gguf-pack-uint (value width)
+  "Encode unsigned VALUE in WIDTH little-endian bytes."
+  (unless (and (integerp value) (>= value 0) (< value (ash 1 (* 8 width))))
+    (error "GGUF integer %S does not fit in %d bytes" value width))
+  (let ((bytes (make-string width 0)) (i 0))
+    (while (< i width)
+      (aset bytes i (logand value 255))
+      (setq value (ash value -8) i (1+ i)))
+    (encode-coding-string bytes 'binary)))
+
+(defun nl-llm-quantize--gguf-pack-string (value)
+  "Encode VALUE as a GGUF length-prefixed UTF-8 string."
+  (unless (stringp value) (error "GGUF string value must be a string"))
+  (let ((encoded (encode-coding-string
+                  (encode-coding-string value 'utf-8-unix) 'binary)))
+    (concat (nl-llm-quantize--gguf-pack-uint (length encoded) 8) encoded)))
+
+(defun nl-llm-quantize--gguf-pack-value (type value)
+  "Encode metadata VALUE of GGUF metadata TYPE."
+  (let ((width (and (<= 0 type 12)
+                    (aref [1 1 2 2 4 4 4 1 nil nil 8 8 8] type))))
+    (cond
+     ((= type 8) (nl-llm-quantize--gguf-pack-string value))
+     ((= type 9)
+      (let ((element-type (plist-get value :array-type))
+            (items (plist-get value :items)))
+        (unless (and (integerp element-type) (<= 0 element-type 12)
+                     (/= element-type 9) (listp items))
+          (error "Invalid GGUF metadata array %S" value))
+        (concat (nl-llm-quantize--gguf-pack-uint element-type 4)
+                (nl-llm-quantize--gguf-pack-uint (length items) 8)
+                (mapconcat (lambda (item)
+                             (nl-llm-quantize--gguf-pack-value element-type item))
+                           items ""))))
+     ((and width (= type 6)) (nl-llm-ggml-encode 'f32 (vector value)))
+     ((and width (= type 12)) (nl-llm-ggml-encode 'f64 (vector value)))
+     ((and width (= type 7))
+      (unless (memq value '(nil t)) (error "Invalid GGUF boolean %S" value))
+      (nl-llm-quantize--gguf-pack-uint (if value 1 0) 1))
+     (width
+      (unless (integerp value) (error "Invalid GGUF integer value %S" value))
+      (let* ((bits (* width 8))
+             (signed (memq type '(1 3 5 11)))
+             (minimum (if signed (- (ash 1 (1- bits))) 0))
+             (maximum (if signed (1- (ash 1 (1- bits)))
+                        (1- (ash 1 bits)))))
+        (unless (and (<= minimum value) (<= value maximum))
+          (error "GGUF integer %S is outside the type-%d range" value type))
+        (nl-llm-quantize--gguf-pack-uint
+         (if (< value 0) (+ value (ash 1 bits)) value) width)))
+     (t (error "Invalid GGUF metadata type %S" type)))))
+
+(defun nl-llm-quantize--gguf-pack-directory (directory tensor-records)
+  "Encode DIRECTORY with output TENSOR-RECORDS into a GGUF header string."
+  (let* ((metadata (plist-get directory :metadata))
+         (version (plist-get directory :version))
+         (alignment (plist-get directory :alignment))
+         (tensors (plist-get directory :tensors))
+         (header nil))
+    (setq header (concat "GGUF" (nl-llm-quantize--gguf-pack-uint version 4)
+                         (nl-llm-quantize--gguf-pack-uint (length tensors) 8)
+                         (nl-llm-quantize--gguf-pack-uint (length metadata) 8)))
+    (dolist (entry metadata)
+      (let ((raw (plist-get (cdr entry) :raw)))
+        (setq header
+              (concat header
+                      (or raw
+                          (concat
+                           (nl-llm-quantize--gguf-pack-string (car entry))
+                           (nl-llm-quantize--gguf-pack-uint
+                            (plist-get (cdr entry) :type) 4)
+                           (nl-llm-quantize--gguf-pack-value
+                            (plist-get (cdr entry) :type)
+                            (plist-get (cdr entry) :value))))))))
+    (dolist (record tensor-records)
+      (let ((tensor (plist-get record :source))
+            (type-id (plist-get record :type-id))
+            (offset (plist-get record :output-offset)))
+        (setq header
+              (concat header
+                      (nl-llm-quantize--gguf-pack-string
+                       (plist-get tensor :name))
+                      (nl-llm-quantize--gguf-pack-uint
+                       (length (plist-get tensor :dimensions)) 4)))
+        (dolist (dimension (plist-get tensor :dimensions))
+          (setq header (concat header
+                               (nl-llm-quantize--gguf-pack-uint dimension 8))))
+        (setq header
+              (concat header (nl-llm-quantize--gguf-pack-uint type-id 4)
+                      (nl-llm-quantize--gguf-pack-uint offset 8))))
+      nil)
+    (let ((data-start
+           (if tensors
+               (* (/ (+ (length header) (1- alignment)) alignment) alignment)
+             (length header))))
+      (list :bytes header :data-start data-start))))
+
+(defun nl-llm-quantize--gguf-write-bytes (file bytes append)
+  "Write unibyte BYTES to FILE, replacing it unless APPEND is non-nil."
+  (let ((coding-system-for-write 'binary))
+    (write-region bytes nil file append 'silent)))
+
+(defun nl-llm-quantize-write-gguf (directory output replacements)
+  "Write DIRECTORY to OUTPUT, replacing payloads named by REPLACEMENTS.
+DIRECTORY is returned by `nl-llm-quantize-read-gguf-directory'. REPLACEMENTS
+is an alist of tensor name to plists containing :type and exact unibyte :bytes.
+Tensors without replacements are copied from the source in bounded chunks.
+Return the output's parsed GGUF directory after atomically installing it."
+  (let* ((alignment (plist-get directory :alignment))
+         (tensors (plist-get directory :tensors))
+         (offset 0) (records nil) (temporary nil)
+         (replacement-table (make-hash-table :test 'equal))
+         (used-replacements (make-hash-table :test 'equal)))
+    (unless (and (stringp (plist-get directory :path))
+                 (stringp output) (listp replacements)
+                 (integerp alignment) (> alignment 0)
+                 (= (logand alignment (1- alignment)) 0))
+      (error "Invalid GGUF writer arguments"))
+    (dolist (entry replacements)
+      (unless (and (consp entry) (stringp (car entry))
+                   (listp (cdr entry)) (plist-member (cdr entry) :type)
+                   (plist-member (cdr entry) :bytes)
+                   (not (gethash (car entry) replacement-table)))
+        (error "Invalid or duplicate GGUF tensor replacement %S" entry))
+      (puthash (car entry) (cdr entry) replacement-table))
+    (dolist (tensor tensors)
+      (let* ((name (plist-get tensor :name))
+             (replacement (gethash name replacement-table))
+             (type (if replacement
+                       (plist-get (nl-llm-ggml-type (plist-get replacement :type))
+                                  :name)
+                     (symbol-name (plist-get tensor :type))))
+             (type (intern type))
+             (description (nl-llm-ggml-type type))
+             (block (plist-get description :block))
+             (bytes-per-block (plist-get description :bytes))
+             (dimensions (plist-get tensor :dimensions))
+             (elements (plist-get tensor :elements))
+             (payload (and replacement (plist-get replacement :bytes)))
+             (byte-size (* (/ elements block) bytes-per-block))
+             (type-id (car (rassq type nl-llm-ggml--enum-names))))
+        (unless (and type-id (= (% (car dimensions) block) 0)
+                     (or (not replacement)
+                         (and (stringp payload) (= (length payload) byte-size))))
+          (error "Invalid GGUF replacement for tensor %s" name))
+        (push (list :source tensor :replacement replacement :type type
+                    :type-id type-id :byte-size byte-size :output-offset offset)
+              records)
+        (when replacement (puthash name t used-replacements))
+        (setq offset (* (/ (+ offset byte-size (1- alignment)) alignment)
+                        alignment))))
+    (unless (= (hash-table-count replacement-table)
+               (hash-table-count used-replacements))
+      (error "GGUF replacement names a tensor absent from the directory"))
+    (setq records (nreverse records))
+    (let* ((packed (nl-llm-quantize--gguf-pack-directory directory records))
+           (header (plist-get packed :bytes))
+           (data-start (plist-get packed :data-start)))
+      (setq temporary (make-temp-file (concat output ".gguf-tmp-")))
+      (unwind-protect
+          (progn
+            (nl-llm-quantize--gguf-write-bytes temporary header nil)
+            (when (> data-start (length header))
+              (nl-llm-quantize--gguf-write-bytes
+               temporary (make-string (- data-start (length header)) 0) t))
+            (dolist (record records)
+              (let* ((replacement (plist-get record :replacement))
+                     (tensor (plist-get record :source))
+                     (byte-size (plist-get record :byte-size)))
+                (if replacement
+                    (nl-llm-quantize--gguf-write-bytes
+                     temporary (plist-get replacement :bytes) t)
+                  (let ((position 0))
+                    (while (< position byte-size)
+                      (let ((count (min 1048576 (- byte-size position))))
+                        (nl-llm-quantize--gguf-write-bytes
+                         temporary
+                         (nl-llm-quantize-read-gguf-tensor-range
+                          directory tensor position count)
+                         t)
+                        (setq position (+ position count))))))
+                (let* ((end (+ (plist-get record :output-offset) byte-size))
+                       (padded (* (/ (+ end (1- alignment)) alignment) alignment))
+                       (padding (- padded end)))
+                  (when (> padding 0)
+                    (nl-llm-quantize--gguf-write-bytes
+                     temporary (make-string padding 0) t)))))
+            (rename-file temporary output t)
+            (setq temporary nil)
+            (nl-llm-quantize-read-gguf-directory output))
+        (when (and temporary (file-exists-p temporary))
+          (delete-file temporary))))))
 
 (provide 'nl-llm-quantize-options)
 
