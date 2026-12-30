@@ -123,6 +123,7 @@ int main() {
         {"array-optional", R"({"type":"array","items":{"const":"x"},"maxItems":2})"},
         {"array-unbounded", R"({"type":"array","items":{"const":"x"}})"},
         {"array-empty", R"({"type":"array","items":{"const":"x"},"maxItems":0})"},
+        {"array-nested-bounded", R"({"type":"array","items":{"type":"array","items":{"type":"integer","minimum":1,"maximum":3},"minItems":1,"maxItems":2},"minItems":2,"maxItems":3})"},
         {"array-inferred", R"({"items":{"const":"x"},"minItems":1,"maxItems":2})"},
         {"string-inferred", R"({"minLength":1,"maxLength":3})"},
         {"tuple-two", R"({"type":"array","items":[{"const":"x"},{"const":2}]})"},
