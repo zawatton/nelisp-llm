@@ -725,6 +725,22 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 
 (defalias 'nl-llm-jinja--expression #'nl-llm-jinja--parse-expression)
 
+(defun nl-llm-jinja--statement-expression (source)
+  "Parse statement expression SOURCE with statement delimiter diagnostics."
+  (condition-case err
+      (nl-llm-jinja--expression source)
+    (error
+     (let ((message (error-message-string err)))
+       (cond
+        ((equal message "Unexpected token: }} of type 11")
+         (error "Unexpected token: %%} of type 9"))
+        ((string-match
+          "\\`parser: Parser Error: Expected }} (Got \\(.*\\))\\'"
+          message)
+         (error "parser: Parser Error: Expected %%} (Got %s)"
+                (match-string 1 message)))
+        (t (signal (car err) (cdr err))))))))
+
 (defun nl-llm-jinja--lex (template)
   "Tokenize TEMPLATE into text, expression, and statement nodes."
   (let ((position 0)
@@ -889,7 +905,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (setq else-body (car else-result)
               next-index (nth 1 else-result)
               end-tag (nth 2 else-result)))))
-    (list (nl-llm-jinja--expression expression) (car body-result)
+    (list (nl-llm-jinja--statement-expression expression) (car body-result)
           else-body (+ next-index advance) end-tag)))
 
 (defun nl-llm-jinja--parse-sequence (tokens index stop-tags)
@@ -951,7 +967,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                       (nl-llm-jinja--find-operator expression '(" if ")))
                      (filter-expression
                       (and filter-position
-                           (nl-llm-jinja--parse-expression
+                           (nl-llm-jinja--statement-expression
                             (substring expression
                                        (+ (cdr filter-position) 4)))))
                      (expression
@@ -963,6 +979,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                      (body (car body-result))
                      (else-body nil)
                      (end-result body-result))
+                (when (and (null filter-position)
+                           (string-match-p "[[:space:]]if\\'" expression))
+                  (error "Unexpected token: %%} of type 9"))
                 (when (string-empty-p expression)
                   (error "Unexpected token: %%} of type 9"))
                 (unless (cl-every (lambda (target)
@@ -977,7 +996,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                         else-body (car end-result)))
                 (unless (equal (nth 2 end-result) "endfor")
                     (error "Unexpected token type"))
-                (push (list 'for name (nl-llm-jinja--expression expression)
+                (push (list 'for name (nl-llm-jinja--statement-expression expression)
                             body else-body filter-expression)
                       nodes)
                 (setq index (1+ (nth 1 end-result))))))
@@ -1008,6 +1027,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (let* ((header (string-trim (substring (cdr token) (length "call"))))
                    (_ (when (string-empty-p header)
                         (error "Unexpected token: %%} of type 9")))
+                   (_ (when (string-match
+                             "\\`[[:alpha:]_][[:alnum:]_]*[[:space:]]*(\\(?:.\\|\n\\)*)[[:space:]]+\\(.+\\)\\'"
+                             header)
+                        (error "parser: Parser Error: Expected %%} (Got %s)"
+                               (car (split-string (match-string 1 header))))))
                    (caller-parameters nil)
                    (callee-source header))
               (when (string-match
@@ -1043,7 +1067,12 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                    "\\`macro[[:space:]]+[[:alpha:]_][[:alnum:]_]*[[:space:]]*\\'"
                    (cdr token))
                   (error "parser: Parser Error: Expected ( (Got %%})")
-                  (error "Invalid Jinja macro statement: %s" (cdr token)))))
+                  (if (string-match
+                       "\\`macro[[:space:]]+[[:alpha:]_][[:alnum:]_]*[[:space:]]+\\(.+\\)\\'"
+                       (cdr token))
+                      (error "parser: Parser Error: Expected ( (Got %s)"
+                             (car (split-string (match-string 1 (cdr token)))))
+                    (error "Invalid Jinja macro statement: %s" (cdr token))))))
             (let* ((name (match-string 1 (cdr token)))
                    (source (match-string 2 (cdr token)))
                    (params (if (string-empty-p (string-trim source)) nil
@@ -1069,7 +1098,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                               (nl-llm-jinja--split-arguments
                                                target)))
                               (nl-llm-jinja--parse-path target))
-                            (nl-llm-jinja--expression source)) nodes)
+                            (nl-llm-jinja--statement-expression source)) nodes)
                 (setq index (1+ index))))
              ((string-match
                "\\`set[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\(?:\\.[[:alpha:]_][[:alnum:]_]*\\)*\\)[[:space:]]*\\'"
@@ -1086,6 +1115,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                "\\`set[[:space:]]+[[:alpha:]_][[:alnum:]_]*[[:space:]]*=[[:space:]]*\\'"
                (cdr token))
               (error "parser: Parser Error: Expected expression (Got %%})"))
+             ((string-match
+               "\\`set[[:space:]].*[+*/%][[:space:]].*[[:space:]]*=[[:space:]]*.+\\'"
+               (cdr token))
+              (error "Invalid LHS inside assignment expression: BinaryExpression"))
              ((equal (string-trim (cdr token)) "set")
               (signal 'error
                       (list "parser: Parser Error: Expected expression (Got %})")))
@@ -1096,13 +1129,17 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 (defun nl-llm-jinja--parse-macro-parameter (source)
   "Compile macro parameter SOURCE as a name and optional default."
   (if (string-match
+       "\\`[[:space:]]*[[:alpha:]_][[:alnum:]_]*[[:space:]]*=[[:space:]]*\\'"
+       source)
+      (error "Unexpected token: ) of type 7")
+    (if (string-match
        "\\`[[:space:]]*\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*=[[:space:]]*\\(.+\\)\\'"
        source)
       (cons (match-string 1 source)
             (nl-llm-jinja--parse-expression (match-string 2 source)))
     (if (string-match-p "\\`[[:space:]]*[[:alpha:]_][[:alnum:]_]*[[:space:]]*\\'" source)
         (cons (string-trim source) nl-llm-jinja--missing)
-      (error "Invalid Jinja macro parameter: %s" source))))
+      (error "Invalid Jinja macro parameter: %s" source)))))
 
 (defun nl-llm-jinja-compile (template)
   "Compile TEMPLATE to a reusable vector of literal and expression nodes."
