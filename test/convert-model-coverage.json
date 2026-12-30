@@ -34,6 +34,12 @@
     "test/convert-gemma3-vocab-test.el",
     "test/convert-gemma3-modify-test.el"
   ],
+  "Gemma3ForConditionalGeneration": [
+    "test/convert-gemma3-vision-gguf-test.el",
+    "test/convert-gemma3-vision-filter-test.el",
+    "test/convert-gemma3-vision-force-test.el",
+    "test/convert-gemma3-vision-modify-test.el"
+  ],
   "Gemma3TextModel": [
     "test/convert-embedding-gemma-init-test.el",
     "test/convert-embedding-gemma-test.el",
