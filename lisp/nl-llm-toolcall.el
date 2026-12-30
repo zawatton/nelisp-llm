@@ -4360,9 +4360,11 @@ Return the grammar rules under NAME, falling back to a string rule."
                                    ((equal item-type "string") "string")
                                    ((equal item-type "object") "object")
                                    (t "json-value")))
-                 (min-items (nl-llm-toolcall--harmony-xml-schema-count schema :minItems 0))
+                 (min-items (nl-llm-toolcall--harmony-xml-schema-count
+                             schema :minItems 0 schema-path))
                  (max-items (max min-items
-                                 (nl-llm-toolcall--harmony-xml-schema-count schema :maxItems 2147483647)))
+                                 (nl-llm-toolcall--harmony-xml-schema-count
+                                  schema :maxItems 2147483647 schema-path)))
                  (has-max (/= max-items 2147483647))
                  (separator (concat "(" (funcall quote ",") " space " item-value ")"))
                  (repeat-min (if (= min-items 0) 0 (1- min-items)))
