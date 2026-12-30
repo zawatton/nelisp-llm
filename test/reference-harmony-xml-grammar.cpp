@@ -321,6 +321,23 @@ int main() {
             line.rfind("integer ::= ", 0) == 0 || line.rfind("integral-part ::= ", 0) == 0)
             if (emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto patterned_additional_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-41",
+                        json{{"type", "object"},
+                             {"properties", json{{"name", json{{"type", "string"}}}}},
+                             {"additionalProperties", json{{"type", "string"},
+                                                             {"pattern", "^x{2,3}$"}}}});
+    });
+    const auto patterned_additional_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        patterned_additional_parser.build_grammar(builder);
+    });
+    std::istringstream patterned_additional_lines(patterned_additional_grammar);
+    for (std::string line; std::getline(patterned_additional_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-41", 0) == 0 ||
+            line.rfind("harmony-xml-parameter-value-41-additional", 0) == 0 ||
+            line.rfind("char ::= ", 0) == 0 || line.rfind("string ::= ", 0) == 0)
+            if (emitted.insert(line).second) std::cout << line << '\n';
+    }
     auto const_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-33",
                         json{{"type", "array"}, {"items", json{{"const", "ready"}}}});

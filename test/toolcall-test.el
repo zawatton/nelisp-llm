@@ -2769,7 +2769,11 @@
                                                     :additionalProperties t)
                                 :open-empty-integer-object (:type "object"
                                                              :additionalProperties
-                                                             (:type "integer")))))
+                                                             (:type "integer"))
+                                :patterned-additional (:type "object"
+                                                          :properties (:name (:type "string"))
+                                                          :additionalProperties
+                                                          (:type "string" :pattern "^x{2,3}$")))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
