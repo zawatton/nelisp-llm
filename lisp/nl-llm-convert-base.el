@@ -3952,8 +3952,17 @@ The decorator returns the same loader object, matching b13726
           (append nl-llm-convert-hparams-loaders (list (cons matcher loader))))
     loader))
 
-(defun nl-llm-convert-load-hparams-guess (directory)
-  "Run the first registered non-HF hparams loader matching DIRECTORY."
+(defvar nl-llm-convert-load-all-models-function nil
+  "Optional function that registers conversion models and hparams loaders.")
+
+(defun nl-llm-convert-load-hparams-guess (directory &optional load-models)
+  "Run model loading, then the first matching hparams loader.
+
+LOAD-MODELS, when non-nil, is called first.  Otherwise call
+`nl-llm-convert-load-all-models-function' when configured, matching the
+`load_all_models' import side effect in b13726."
+  (let ((initializer (or load-models nl-llm-convert-load-all-models-function)))
+    (when initializer (funcall initializer)))
   (catch 'nl-llm-convert-loader-result
     (dolist (entry nl-llm-convert-hparams-loaders)
       (when (funcall (car entry) directory)
