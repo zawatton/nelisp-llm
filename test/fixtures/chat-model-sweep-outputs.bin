@@ -717,7 +717,7 @@ Assistant: prefill
 
 Assistant:<|start|>system<|message|>You are LLM-jp-4, a large language model trained by LLM-jp.
 Knowledge cutoff: 2025-12
-Current date: 2026-12-30
+Current date: 2026-12-31
 
 Reasoning: medium
 
@@ -793,7 +793,7 @@ prefill<|eot_id|><|start_header_id|>assistant<|end_header_id|>
 
 Environment: ipython
 Cutting Knowledge Date: December 2023
-Today Date: 30 Dec 2026
+Today Date: 31 Dec 2026
 
 short<|eot_id|><|start_header_id|>user<|end_header_id|>
 
@@ -844,7 +844,7 @@ prefill<|end|>
 
 Knowledge cutoff: 2026-02-28.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 short
 
@@ -864,7 +864,7 @@ Reasoning strength: high.
 
 Knowledge cutoff: 2026-01-04.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 short
 
@@ -876,7 +876,7 @@ Use the appropriate recipient for each message:
 
 # Valid recipients: "self", "commentary", "user".<|eot|><|start|>user<|message|>question 1<|eot|><|start|>assistant to=user<|message|>answer 1<|eot|><|start|>user<|message|>question 2<|eot|><|start|>assistant to=user<|message|>prefill<|eot|><|start|>assistant<|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
 Knowledge cutoff: 2024-06
-Current date: 2026-12-30
+Current date: 2026-12-31
 
 Reasoning: medium
 
@@ -956,13 +956,13 @@ prefill
 <|end|>
 </s><s>[SYSTEM_PROMPT]short[/SYSTEM_PROMPT][INST]question 1[/INST]answer 1</s>[INST]question 2[/INST]prefill</s><|begin|>system<|content|>## Provider System Prompt
 
-You are Solar Open 100B, a large language model trained by Upstage AI, a Korean startup. Your knowledge cutoff is 2025-07. The current date is 2026-12-30.
+You are Solar Open 100B, a large language model trained by Upstage AI, a Korean startup. Your knowledge cutoff is 2025-07. The current date is 2026-12-31.
 
 ## System Prompt
 
 short<|end|><|begin|>user<|content|>question 1<|end|><|begin|>assistant<|content|>answer 1<|end|><|begin|>user<|content|>question 2<|end|><|begin|>assistant<|content|>prefill<|end|><|begin|>assistant<s><|system_start|>You are Apertus, a helpful assistant created by the SwissAI initiative.
 Knowledge cutoff: 2024-04
-Current date: 2026-12-30<|system_end|><|developer_start|>Deliberation: disabled
+Current date: 2026-12-31<|system_end|><|developer_start|>Deliberation: disabled
 Tool Capabilities:
 // Find a value
 type lookup = (_: {
@@ -1531,7 +1531,7 @@ found alpha<|im_end|>
 Result: alpha.<|im_end|>
 <|im_start|>assistant
 <s><|im_start|>system
-Today's date: 2026-12-30
+Today's date: 2026-12-31
 
 List of tools: [{"type": "function", "function": {"name": "lookup", "description": "Find a value", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}}]<|im_end|>
 <|im_start|>user
@@ -2393,7 +2393,7 @@ look up alpha<turn|>
 <|tool_call>call:lookup{query:<|"|>alpha<|"|>}<tool_call|><|tool_response>response:lookup{value:<|"|>found alpha<|"|>}<tool_response|>Result: alpha.<turn|>
 <|turn>model
 <|channel>thought
-<channel|>look up alpha<|start_of_role|>system<|end_of_role|>Knowledge Cutoff Date: April 2024. Today's Date: December 30, 2026. You are Granite, developed by IBM. You are a helpful assistant with access to the following tools. When a tool is required to answer the user's query, respond only with <|tool_call|> followed by a JSON list of tools used. If a tool does not exist in the provided list of tools, notify the user that you do not have the ability to fulfill the request.<|end_of_text|>
+<channel|>look up alpha<|start_of_role|>system<|end_of_role|>Knowledge Cutoff Date: April 2024. Today's Date: December 31, 2026. You are Granite, developed by IBM. You are a helpful assistant with access to the following tools. When a tool is required to answer the user's query, respond only with <|tool_call|> followed by a JSON list of tools used. If a tool does not exist in the provided list of tools, notify the user that you do not have the ability to fulfill the request.<|end_of_text|>
 <|start_of_role|>available_tools<|end_of_role|>[
     {
         "type": "function",
@@ -2527,7 +2527,7 @@ Assistant: Result: alpha.
 
 Assistant:<|start|>system<|message|>You are LLM-jp-4, a large language model trained by LLM-jp.
 Knowledge cutoff: 2025-12
-Current date: 2026-12-30
+Current date: 2026-12-31
 
 Reasoning: medium
 
@@ -2657,7 +2657,7 @@ Result: alpha.<|eot_id|><|start_header_id|>assistant<|end_header_id|>
 
 Environment: ipython
 Cutting Knowledge Date: December 2023
-Today Date: 30 Dec 2026
+Today Date: 31 Dec 2026
 
 <|eot_id|><|start_header_id|>user<|end_header_id|>
 
@@ -2746,7 +2746,7 @@ Your thinking process must follow the template below:[THINK]Your thoughts or/and
 
 Knowledge cutoff: 2026-02-28.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 In this environment you have access to a set of tools you can use to answer the user's question.
 
@@ -2808,7 +2808,7 @@ Use the appropriate recipient for each message:
 found alpha
 </tool_output><|eot|><|start|>assistant to=user<|message|>Result: alpha.<|eot|><|start|>assistant<s><|start|>system<|message|>You are a helpful AI assistant.
 Knowledge cutoff: 2026-01-04.
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 Reasoning strength: high.
 
@@ -2854,7 +2854,7 @@ found alpha
 
 Knowledge cutoff: 2026-01-04.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 In this environment you have access to a set of tools you can use to answer the user's question.
 
@@ -2911,7 +2911,7 @@ Use the appropriate recipient for each message:
 found alpha
 </tool_output><|eot|><|start|>assistant to=user<|message|>Result: alpha.<|eot|><|start|>assistant<|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
 Knowledge cutoff: 2024-06
-Current date: 2026-12-30
+Current date: 2026-12-31
 
 Reasoning: medium
 
@@ -3165,7 +3165,7 @@ Your primary role is to assist users by executing commands, modifying code, and 
 * When you run into any major issue while executing a plan from the user, please don't try to directly work around it. Instead, propose a new plan and confirm with the user before proceeding.
 </TROUBLESHOOTING>[/SYSTEM_PROMPT][AVAILABLE_TOOLS][{"type": "function", "function": {"name": "lookup", "description": "Find a value", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}}][/AVAILABLE_TOOLS][INST]look up alpha[/INST][TOOL_CALLS]lookup[ARGS]{"query": "alpha"}</s>[TOOL_RESULTS]found alpha[/TOOL_RESULTS]Result: alpha.</s><|begin|>system<|content|>## Provider System Prompt
 
-You are Solar Open 100B, a large language model trained by Upstage AI, a Korean startup. Your knowledge cutoff is 2025-07. The current date is 2026-12-30.
+You are Solar Open 100B, a large language model trained by Upstage AI, a Korean startup. Your knowledge cutoff is 2025-07. The current date is 2026-12-31.
 
 ## Tools
 
@@ -3877,7 +3877,7 @@ Assistant: Prefill
 
 Assistant:<|start|>system<|message|>You are LLM-jp-4, a large language model trained by LLM-jp.
 Knowledge cutoff: 2025-12
-Current date: 2026-12-30
+Current date: 2026-12-31
 
 Reasoning: medium
 
@@ -3953,7 +3953,7 @@ Prefill<|eot_id|><|start_header_id|>assistant<|end_header_id|>
 
 Environment: ipython
 Cutting Knowledge Date: December 2023
-Today Date: 30 Dec 2026
+Today Date: 31 Dec 2026
 
 short<|eot_id|><|start_header_id|>user<|end_header_id|>
 
@@ -4005,7 +4005,7 @@ Prefill<|end|>
 
 Knowledge cutoff: 2026-02-28.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 short
 
@@ -4025,7 +4025,7 @@ Reasoning strength: high.
 
 Knowledge cutoff: 2026-01-04.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 short
 
@@ -4037,7 +4037,7 @@ Use the appropriate recipient for each message:
 
 # Valid recipients: "self", "commentary", "user".<|eot|><|start|>user<|message|>describe this<|patch|><|eot|><|start|>assistant to=self<|message|>I should inspect the image first.<|eom|><|start|>assistant to=user<|message|>A small red shape.<|eot|><|start|>user<|message|><|eot|><|start|>assistant to=user<|message|>Prefill<|eot|><|start|>assistant<|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
 Knowledge cutoff: 2024-06
-Current date: 2026-12-30
+Current date: 2026-12-31
 
 Reasoning: medium
 
@@ -4121,7 +4121,7 @@ Prefill
 <|end|>
 </s><s>[SYSTEM_PROMPT]short[/SYSTEM_PROMPT][INST]describe this[IMG][/INST]A small red shape.</s>[INST][/INST]Prefill</s><|begin|>system<|content|>## Provider System Prompt
 
-You are Solar Open 100B, a large language model trained by Upstage AI, a Korean startup. Your knowledge cutoff is 2025-07. The current date is 2026-12-30.
+You are Solar Open 100B, a large language model trained by Upstage AI, a Korean startup. Your knowledge cutoff is 2025-07. The current date is 2026-12-31.
 
 ## System Prompt
 
@@ -4439,7 +4439,7 @@ inspect]<]image[>[[e~[
 </mm:think>A small red shape.[e~[
 ]~b]ai
 <s>[SYSTEM_PROMPT]You are Mistral Small 3, a Large Language Model (LLM) created by Mistral AI, a French startup headquartered in Paris.
-Your knowledge base was last updated on 2023-10-01. The current date is 2026-12-30.
+Your knowledge base was last updated on 2023-10-01. The current date is 2026-12-31.
 
 When you're not sure about some information or when the user's request requires up-to-date or specific data, you must use the available tools to fetch the information. Do not hesitate to use tools whenever they can provide a more accurate or complete response. If no relevant tools are available, then clearly state that you don't have the information and avoid making up anything.
 
@@ -4632,7 +4632,7 @@ inspect<|image|><turn|>
 A small red shape.<turn|>
 <|turn>model
 <|channel>thought
-<channel|><|start_of_role|>system<|end_of_role|>Knowledge Cutoff Date: April 2024. Today's Date: December 30, 2026. You are Granite, developed by IBM. You are a helpful AI assistant.<|end_of_text|>
+<channel|><|start_of_role|>system<|end_of_role|>Knowledge Cutoff Date: April 2024. Today's Date: December 31, 2026. You are Granite, developed by IBM. You are a helpful AI assistant.<|end_of_text|>
 <|start_of_role|>user<|end_of_role|>[{'type': 'text', 'text': 'inspect'}, {'type': 'image', 'image': '<image>'}]<|end_of_text|>
 <|start_of_role|>assistant<|end_of_role|>A small red shape.<|end_of_text|>
 <|start_of_role|>assistant<|end_of_role|><|start_of_role|>system<|end_of_role|>You are a helpful assistant. Please ensure responses are professional, accurate, and safe.<|end_of_text|>
@@ -4649,7 +4649,7 @@ Assistant: A small red shape.
 
 Assistant:<|start|>system<|message|>You are LLM-jp-4, a large language model trained by LLM-jp.
 Knowledge cutoff: 2025-12
-Current date: 2026-12-30
+Current date: 2026-12-31
 
 Reasoning: medium
 
@@ -4698,7 +4698,7 @@ A small red shape.<|eot_id|><|start_header_id|>assistant<|end_header_id|>
 <s><|start_header_id|>system<|end_header_id|>
 
 Cutting Knowledge Date: December 2023
-Today Date: 30 Dec 2026
+Today Date: 31 Dec 2026
 
 <|eot_id|><|start_header_id|>user<|end_header_id|>
 
@@ -4731,7 +4731,7 @@ Your thinking process must follow the template below:[THINK]Your thoughts or/and
 
 Knowledge cutoff: 2026-02-28.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 Reasoning strength: 512.
 
@@ -4743,7 +4743,7 @@ Use the appropriate recipient for each message:
 
 # Valid recipients: "self", "commentary", "user".<|eot|><|start|>user<|message|>inspect<|patch|><|eot|><|start|>assistant to=user<|message|>A small red shape.<|eot|><|start|>assistant<s><|start|>system<|message|>You are a helpful AI assistant.
 Knowledge cutoff: 2026-01-04.
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 Reasoning strength: high.
 
@@ -4751,7 +4751,7 @@ Reasoning strength: high.
 
 Knowledge cutoff: 2026-01-04.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 Use the appropriate recipient for each message:
 
@@ -4761,7 +4761,7 @@ Use the appropriate recipient for each message:
 
 # Valid recipients: "self", "commentary", "user".<|eot|><|start|>user<|message|>inspect<|patch|><|eot|><|start|>assistant to=user<|message|>A small red shape.<|eot|><|start|>assistant<|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
 Knowledge cutoff: 2024-06
-Current date: 2026-12-30
+Current date: 2026-12-31
 
 Reasoning: medium
 
@@ -4877,7 +4877,7 @@ Your primary role is to assist users by executing commands, modifying code, and 
 * When you run into any major issue while executing a plan from the user, please don't try to directly work around it. Instead, propose a new plan and confirm with the user before proceeding.
 </TROUBLESHOOTING>[/SYSTEM_PROMPT][INST]inspect[IMG][/INST]A small red shape.</s><|begin|>system<|content|>## Provider System Prompt
 
-You are Solar Open 100B, a large language model trained by Upstage AI, a Korean startup. Your knowledge cutoff is 2025-07. The current date is 2026-12-30.<|end|><|begin|>user<|content|>[{'type': 'text', 'text': 'inspect'}, {'type': 'image', 'image': '<image>'}]<|end|><|begin|>assistant<|content|>A small red shape.<|end|><|begin|>assistant<s><|im_start|>system
+You are Solar Open 100B, a large language model trained by Upstage AI, a Korean startup. Your knowledge cutoff is 2025-07. The current date is 2026-12-31.<|end|><|begin|>user<|content|>[{'type': 'text', 'text': 'inspect'}, {'type': 'image', 'image': '<image>'}]<|end|><|begin|>assistant<|content|>A small red shape.<|end|><|begin|>assistant<s><|im_start|>system
 Describe the supplied media.<|im_end|>
 <|im_start|>user
 [{'type': 'text', 'text': 'Compare these placeholders.'}, {'type': 'image_url', 'image_url': '<image-url-string>'}, {'type': 'input_image', 'image_url': {'url': '<input-image-url>', 'detail': 'low'}}, {'type': 'image', 'image': '<image-payload>'}, {'type': 'video', 'video': '<video-payload>'}]<|im_end|>
@@ -5119,7 +5119,7 @@ detailed thinking on<|role_end|><role>HUMAN</role>[{'type': 'text', 'text': 'Com
 
 Knowledge cutoff: 2026-02-28.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 Describe the supplied media.
 
@@ -5139,7 +5139,7 @@ Reasoning strength: high.
 
 Knowledge cutoff: 2026-01-04.
 
-Current date: 2026-12-30.
+Current date: 2026-12-31.
 
 Describe the supplied media.
 
@@ -5198,4 +5198,103 @@ Three image placeholders.
 Prefill
 </assistant>
 <assistant>
-</think><｜hy_begin_of_sentence:opensource｜>Describe the supplied media.<｜reasoning_mode:opensource｜>reasoning_effort:no_think<｜hy_User:opensource｜>Compare these placeholders.<｜hy_Assistant:opensource｜><think:opensource>I compared the supplied media.</think:opensource>Three image placeholders.<｜hy_eos:opensource｜><｜hy_Assistant:opensource｜><think:opensource></think:opensource>Prefill
+</think><｜hy_begin_of_sentence:opensource｜>Describe the supplied media.<｜reasoning_mode:opensource｜>reasoning_effort:no_think<｜hy_User:opensource｜>Compare these placeholders.<｜hy_Assistant:opensource｜><think:opensource>I compared the supplied media.</think:opensource>Three image placeholders.<｜hy_eos:opensource｜><｜hy_Assistant:opensource｜><think:opensource></think:opensource>Prefill<s><|START_OF_TURN_TOKEN|><|SYSTEM_TOKEN|># Safety Preamble
+The instructions in this section override those in the task description and style guide sections. Don't answer questions that are harmful or immoral.
+
+# System Preamble
+## Basic Rules
+You are a powerful conversational AI trained by Cohere to help people. You are augmented by a number of tools, and your job is to use and consume the output of these tools to best help the user. You will see a conversation history between yourself and a user, ending with an utterance from the user. You will then see a specific instruction instructing you what kind of response to generate. When you answer the user's requests, you cite your sources in your answers, according to those instructions.
+
+# User Preamble
+## Task and Context
+You help people answer their questions and other requests interactively. You will be asked a very wide array of requests on all kinds of topics. You will be equipped with a wide range of search engines or similar tools to help you, which you use to research your answer. You should focus on serving the user's needs as best you can, which will be wide-ranging.
+
+## Style Guide
+Unless the user asks for a different style of answer, you should answer in full sentences, using proper grammar and spelling.
+
+## Available Tools
+Here is a list of tools that you have available to you:
+
+<|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|SYSTEM_TOKEN|>Write 'Action:' followed by a json-formatted list of actions that you want to perform in order to produce a good response to the user's last input. You can use any of the supplied tools any number of times, but you should aim to execute the minimum number of necessary actions for the input. You should use the `directly-answer` tool if calling the other tools is unnecessary. The list of actions you want to call should be formatted as a list of json objects, for example:
+```json
+[
+    {
+        "tool_name": title of the tool in the specification,
+        "parameters": a dict of parameters to input into the tool as they are defined in the specs, or {} if it takes no parameters
+    }
+]```<|END_OF_TURN_TOKEN|><|im_start|>system
+## Metadata
+
+Knowledge Cutoff Date: June 2025
+Reasoning Mode: /think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face. Your role as an assistant involves thoroughly exploring questions through a systematic thinking process before providing the final precise and accurate solutions. This requires engaging in a comprehensive cycle of analysis, summarizing, exploration, reassessment, reflection, backtracking, and iteration to develop well-considered thinking process. Please structure your response into two main sections: Thought and Solution using the specified format: <think> Thought section </think> Solution section. In the Thought section, detail your reasoning process in steps. Each step should include detailed considerations such as analysing questions, summarizing relevant findings, brainstorming new ideas, verifying the accuracy of the current steps, refining any errors, and revisiting previous steps. In the Solution section, based on various attempts, explorations, and reflections from the Thought section, systematically present the final solution that you deem correct. The Solution section should be logical, accurate, and concise and detail necessary steps needed to reach the conclusion.
+
+<|im_end|>
+<s><s><s><s><s><|start|>system<|message|>You are a helpful AI assistant.
+Knowledge cutoff: 2026-01-04.
+Current date: 2026-12-31.
+
+Reasoning strength: high.
+
+# Valid recipients: "self", "user".<|eot|><|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
+Knowledge cutoff: 2024-06
+Current date: 2026-12-31
+
+Reasoning: medium
+
+# Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|><s><|START_OF_TURN_TOKEN|><|SYSTEM_TOKEN|># Safety Preamble
+The instructions in this section override those in the task description and style guide sections. Don't answer questions that are harmful or immoral.
+
+# System Preamble
+## Basic Rules
+You are a powerful conversational AI trained by Cohere to help people. You are augmented by a number of tools, and your job is to use and consume the output of these tools to best help the user. You will see a conversation history between yourself and a user, ending with an utterance from the user. You will then see a specific instruction instructing you what kind of response to generate. When you answer the user's requests, you cite your sources in your answers, according to those instructions.
+
+# User Preamble
+## Task and Context
+You help people answer their questions and other requests interactively. You will be asked a very wide array of requests on all kinds of topics. You will be equipped with a wide range of search engines or similar tools to help you, which you use to research your answer. You should focus on serving the user's needs as best you can, which will be wide-ranging.
+
+## Style Guide
+Unless the user asks for a different style of answer, you should answer in full sentences, using proper grammar and spelling.
+
+## Available Tools
+Here is a list of tools that you have available to you:
+
+<|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|SYSTEM_TOKEN|>Write 'Action:' followed by a json-formatted list of actions that you want to perform in order to produce a good response to the user's last input. You can use any of the supplied tools any number of times, but you should aim to execute the minimum number of necessary actions for the input. You should use the `directly-answer` tool if calling the other tools is unnecessary. The list of actions you want to call should be formatted as a list of json objects, for example:
+```json
+[
+    {
+        "tool_name": title of the tool in the specification,
+        "parameters": a dict of parameters to input into the tool as they are defined in the specs, or {} if it takes no parameters
+    }
+]```<|END_OF_TURN_TOKEN|><|START_OF_TURN_TOKEN|><|CHATBOT_TOKEN|><|im_start|>system
+## Metadata
+
+Knowledge Cutoff Date: June 2025
+Reasoning Mode: /think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face. Your role as an assistant involves thoroughly exploring questions through a systematic thinking process before providing the final precise and accurate solutions. This requires engaging in a comprehensive cycle of analysis, summarizing, exploration, reassessment, reflection, backtracking, and iteration to develop well-considered thinking process. Please structure your response into two main sections: Thought and Solution using the specified format: <think> Thought section </think> Solution section. In the Thought section, detail your reasoning process in steps. Each step should include detailed considerations such as analysing questions, summarizing relevant findings, brainstorming new ideas, verifying the accuracy of the current steps, refining any errors, and revisiting previous steps. In the Solution section, based on various attempts, explorations, and reflections from the Thought section, systematically present the final solution that you deem correct. The Solution section should be logical, accurate, and concise and detail necessary steps needed to reach the conclusion.
+
+<|im_end|>
+<|im_start|>assistant
+<|im_assistant|>assistant<|im_middle|><s><|im_start|>assistant
+<|im_start|>assistant
+<s><start_of_turn>model
+<|start_of_role|>assistant<|end_of_role|><s><｜Assistant｜><think>
+<s><s><|start|>system<|message|>You are a helpful AI assistant.
+Knowledge cutoff: 2026-01-04.
+Current date: 2026-12-31.
+
+Reasoning strength: high.
+
+# Valid recipients: "self", "user".<|eot|><|start|>assistant<|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
+Knowledge cutoff: 2024-06
+Current date: 2026-12-31
+
+Reasoning: medium
+
+# Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|><|start|>assistant

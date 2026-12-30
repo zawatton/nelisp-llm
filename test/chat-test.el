@@ -32,7 +32,11 @@ Preserve an omitted tools field as undefined, as the reference does."
                          (when (assoc "tools" fields)
                            (list :tools (cdr (assoc "tools" fields))))
                          (list :bos (cdr (assoc "bos_token" fields))
-                               :eos (cdr (assoc "eos_token" fields))))))
+                               :eos (cdr (assoc "eos_token" fields)))
+                         (when (assoc "add_generation_prompt" fields)
+                           (list :add-generation-prompt
+                                 (not (eq (cdr (assoc "add_generation_prompt" fields))
+                                          :false)))))))
     (nl-llm-chat-apply (cdr (assoc "messages" fields)) options)))
 
 (let* ((root (file-name-directory

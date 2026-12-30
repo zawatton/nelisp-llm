@@ -82,10 +82,48 @@ SCENARIOS = {
         "tools": [], "bos_token": "<s>", "eos_token": "</s>",
         "add_generation_prompt": True,
     },
+    "empty-chat-no-prompt": {
+        "messages": [], "tools": [], "bos_token": "<s>", "eos_token": "</s>",
+        "add_generation_prompt": False,
+    },
+    "empty-chat-with-prompt": {
+        "messages": [], "tools": [], "bos_token": "<s>", "eos_token": "</s>",
+        "add_generation_prompt": True,
+    },
 }
 
 SCENARIO_TEMPLATE_TOKENS = {
     "image-reasoning-variants": ("image_url", "input_image", "reasoning_content"),
+}
+SCENARIO_TEMPLATE_NAMES = {
+    "empty-chat-no-prompt": (
+        "CohereForAI-c4ai-command-r-plus-tool_use.jinja",
+        "HuggingFaceTB-SmolLM3-3B.jinja",
+        "Kimi-K2-Instruct.jinja",
+        "LFM2-8B-A1B.jinja",
+        "Qwen-Qwen3-0.6B.jinja",
+        "google-gemma-2-2b-it.jinja",
+        "ibm-granite-granite-4.1.jinja",
+        "llama-cpp-deepseek-r1.jinja",
+        "meta-llama-Llama-3.1-8B-Instruct.jinja",
+        "mistralai-Mistral-Nemo-Instruct-2407.jinja",
+        "muse-glimmer.jinja",
+        "openai-gpt-oss-120b.jinja",
+    ),
+    "empty-chat-with-prompt": (
+        "CohereForAI-c4ai-command-r-plus-tool_use.jinja",
+        "HuggingFaceTB-SmolLM3-3B.jinja",
+        "Kimi-K2-Instruct.jinja",
+        "LFM2-8B-A1B.jinja",
+        "Qwen-Qwen3-0.6B.jinja",
+        "google-gemma-2-2b-it.jinja",
+        "ibm-granite-granite-4.1.jinja",
+        "llama-cpp-deepseek-r1.jinja",
+        "meta-llama-Llama-3.1-8B-Instruct.jinja",
+        "mistralai-Mistral-Nemo-Instruct-2407.jinja",
+        "muse-glimmer.jinja",
+        "openai-gpt-oss-120b.jinja",
+    ),
 }
 
 
@@ -125,6 +163,9 @@ with tempfile.TemporaryDirectory(prefix="llm-chat-sweep-") as temporary:
             templates = [template for template in templates
                          if any(token in template.read_text(encoding="utf-8")
                                 for token in tokens)]
+        names = SCENARIO_TEMPLATE_NAMES.get(scenario)
+        if names:
+            templates = [template for template in templates if template.name in names]
         for template in templates:
             output = work / "output"
             try:
