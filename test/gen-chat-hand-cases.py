@@ -426,6 +426,9 @@ CASES = [
      "{{ [{'name': 'a'}, {'name': 'b'}]|join(d='-', 'name')|tojson }}|"
      "{{ {'b': 1, 'a': 2}.dictsort(case_sensitive=true, 'value')|tojson }}",
      {}),
+    ("string numeric filters retain raw keyword slots",
+     "{{ 'bad'|int(base=8, 12) }}|"
+     "{{ 'bad'|float(ignored=1, 8)|tojson }}", {}),
 ]
 
 

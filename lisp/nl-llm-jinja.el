@@ -1752,11 +1752,16 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     ("int"
      (let* ((keyword-default (assoc-string "default" arguments))
             (keyword-base (assoc-string "base" arguments))
-            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (default (if keyword-default (cdr keyword-default)
-                       (if positional (car positional) 0)))
-            (base-supplied (or keyword-base (> (length positional) 1)))
-            (base (if keyword-base (cdr keyword-base) (nth 1 positional))))
+                       (if (nl-llm-jinja--raw-positional-argument-p
+                            arguments 0)
+                           (car arguments) 0)))
+            (base-supplied
+             (or keyword-base
+                 (nl-llm-jinja--raw-positional-argument-p arguments 1)))
+            (base (if keyword-base (cdr keyword-base)
+                    (if (nl-llm-jinja--raw-positional-argument-p arguments 1)
+                        (cadr arguments) nl-llm-jinja--missing))))
        (cond ((numberp value) (truncate value))
              ((eq value t) 1)
              ((or (null value) (eq value :false)) 0)
@@ -1770,9 +1775,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
              (t default))))
     ("float"
      (let* ((keyword-default (assoc-string "default" arguments))
-            (positional (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments))
             (default (if keyword-default (cdr keyword-default)
-                       (if positional (car positional) 0.0))))
+                       (if (nl-llm-jinja--raw-positional-argument-p
+                            arguments 0)
+                           (car arguments) 0.0))))
        (cond ((numberp value) (float value))
              ((eq value t) 1.0)
              ((or (null value) (eq value :false)) 0.0)
