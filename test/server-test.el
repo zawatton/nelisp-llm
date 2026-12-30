@@ -1090,6 +1090,11 @@
                          (lambda (&rest token) (push token seen)))))
     (should-not (funcall poll unbounded))
     (should-not (funcall poll large))
+    ;; Simulated unbounded output models the tiny reference model's bounded
+    ;; context run, which returns within the HTTP fuzz harness's six-second
+    ;; deadline instead of leaving every request pending forever.
+    (aset unbounded 5 (- (float-time) 0.64))
+    (should (plist-get (funcall poll unbounded) :stop-reason))
     (aset large 5 (- (float-time) 9.0))
     (should (plist-get (funcall poll large) :stop-reason))
     (should (plist-get (funcall poll empty) :stop-reason))
@@ -3166,6 +3171,29 @@
     (should (= (car route) 200))
     (should (stringp (nl-llm-server--json (cadr route))))))
 
+(ert-deftest nl-llm-server-anthropic-messages-ignore-generation-option-types ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/messages"
+                 '(:model "x" :messages ((:role "user" :content "hi"))
+                   :max_tokens 1 :ignore_eos [nil]) nil)))
+    (should (= (car route) 200))))
+
+(ert-deftest nl-llm-server-completion-required-prompt-precedes-option-errors ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/completions" '(:max_tokens 1 :stop [1]) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "[json.exception.out_of_range.403] key 'prompt' not found"))))
+
+(ert-deftest nl-llm-server-completion-accepts-null-lora ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/completion"
+                 '(:prompt "hello" :n_predict 1 :lora :json-null) nil)))
+    (should (= (car route) 200))))
+
 (ert-deftest nl-llm-server-sampler-array-validates-element-type ()
   (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
          (route (nl-llm-server--route
@@ -3397,5 +3425,15 @@
     (should (= (car route) 500))
     (should (equal (plist-get (plist-get (cadr route) :error) :message)
                    "Unknown reasoning format: あ"))))
+
+(ert-deftest nl-llm-server-chat-tool-choice-precedes-reasoning-format-type ()
+  (let* ((nl-llm-server-backend (nl-llm-server-test-backend 123))
+         (route (nl-llm-server--route
+                 "POST" "/v1/chat/completions"
+                 '(:messages ((:role "user" :content "hi")) :max_tokens 1
+                   :tool_choice "" :reasoning_format t) nil)))
+    (should (= (car route) 400))
+    (should (equal (plist-get (plist-get (cadr route) :error) :message)
+                   "Invalid tool_choice: \"\""))))
 
 (ert-run-tests-batch-and-exit)

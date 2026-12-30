@@ -359,11 +359,18 @@ chat-order fix, found four more b13726 200 versus fake-backend timeout cases
 (`/v1/responses` with `ignore_eos: false`, two `/v1/responses` requests without
 an output limit, and `/v1/messages` without `max_tokens`) plus one validation
 precedence difference. The validation difference is now covered by a test for
-`reasoning_format` preceding `top_logprobs`. A deterministic fake backend cannot
-match a model's variable EOS/context completion time across runs from request
-validation alone. The 1,000-request seeds have not been repeated after the
-empty-prompt and schema fixes. Emacs and NeLisp each pass all 136 server tests,
-and strict Emacs byte-compilation passes with warnings treated as errors.
+`reasoning_format` preceding `top_logprobs`. The latest Emacs runs on seeds
+951–955 each completed 1,000 requests with zero differences after the parser
+and backend fixes. The NeLisp run on seed 951 completed all 1,000 requests with
+33 differences; every one was a reference `TimeoutError` versus a successful
+fake-backend response for an otherwise valid request without a generation
+limit. The same `/v1/completions` request `{"prompt":"hello"}` returned 200
+once in 5.992 seconds and timed out twice at 6.01 seconds on the reference
+server. That six-second boundary is variable model runtime, so the deterministic
+fake backend cannot reproduce the exact timeout set. No validation-body or
+status differences remained in that NeLisp run. The Emacs and NeLisp suites now
+pass all 140 tests each; strict Emacs byte-compilation passes with warnings
+treated as errors.
 
 The `/tokenize` route now matches b13726 for absent, scalar, object, and mixed
 string/token-array content. Its fixture covers 17 input shapes, including
@@ -377,13 +384,13 @@ reproduce nlohmann's syntax-specific parse message. Probed reference shapes
 included empty input, truncated objects/arrays, invalid literals, missing
 separators, and trailing data; these remain exact-message differences.
 
-`make test-server` and `make test-server-nelisp` run 133 tests covering HTTP
+`make test-server` and `make test-server-nelisp` run 140 tests covering HTTP
 framing and connection behavior, deterministic backend behavior, and reference
 fixtures for endpoint validation. The tests also replay 80 real HTTP
 comparisons against the reference. The 80 rows vary the
 health routes, query strings, and Accept, User-Agent, Origin, Authorization,
-Connection, and Host headers. The latest full test runs took about 2.1 seconds
-on each runtime. A seeded 1,000-case tokenizer differential suite also runs:
+Connection, and Host headers. The latest full runs took 8.1 seconds on Emacs
+and 53.6 seconds on NeLisp. A seeded 1,000-case tokenizer differential suite also runs:
 `test/generate-server-token-random.py` printed seed `13726`, captured all
 responses from b13726 in `test/fixtures/server-token-random.json` (214 KiB),
 and both runtimes passed every case. The suite took about 90 ms on Emacs and

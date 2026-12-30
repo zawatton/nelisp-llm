@@ -771,7 +771,8 @@
                        (nl-llm-server--reasoning-format-error body path)))
                   (when reasoning-error
                     (throw 'invalid reasoning-error)))))))
-        (when (and (plist-member body :ignore_eos)
+        (when (and (not (equal path "/v1/messages"))
+                   (plist-member body :ignore_eos)
                    (not (or (eq (plist-get body :ignore_eos) :json-null)
                             (and (null (plist-get body :ignore_eos))
                                  (not nl-llm-server--wire-request-p))
@@ -829,12 +830,6 @@
              (nl-llm-server--tools-parser-error tools))
         (nl-llm-server--server-error-route
          (nl-llm-server--tools-parser-error tools)))
-       ((and (plist-member body :reasoning_format)
-             (not (stringp (plist-get body :reasoning_format))))
-        (nl-llm-server--invalid-request-route
-         (format "[json.exception.type_error.302] type must be string, but is %s"
-                 (nl-llm-server--json-type
-                  (plist-get body :reasoning_format)))))
        ((and (plist-member body :tool_choice)
              (not (eq choice :json-null))
              (not (member choice '("auto" "none" "required")))
@@ -844,6 +839,12 @@
         (nl-llm-server--invalid-request-route
          (concat "Invalid tool_choice: "
                  (nl-llm-server--json-dump-reference choice))))
+       ((and (plist-member body :reasoning_format)
+             (not (stringp (plist-get body :reasoning_format))))
+        (nl-llm-server--invalid-request-route
+         (format "[json.exception.type_error.302] type must be string, but is %s"
+                 (nl-llm-server--json-type
+                  (plist-get body :reasoning_format)))))
        ((nl-llm-server--reasoning-format-error body path)
         (nl-llm-server--reasoning-format-error body path))
        ((and (plist-member body :top_logprobs)
@@ -1002,11 +1003,20 @@ for unbounded requests and add per-token latency for large finite budgets."
          (lora-adapters [])
          (generate
           (lambda (_prompt params callback)
-            (let* ((requested (plist-get params :n_predict))
+            (let* ((schema (plist-get params :json_schema))
+                   (requested (plist-get params :n_predict))
                    (limit (or requested 128))
                    (ids (cond ((<= limit 0) nil)
                               ((= limit 1) '(111))
                               (t '(111 107)))))
+              ;; The tiny b13726 test model's first token for an empty schema
+              ;; is 6, which violates the object grammar b13726 builds from
+              ;; that schema. Keep this backend failure distinct from schema
+              ;; validation, which accepts an empty schema.
+              (when (or (eq schema t)
+                        (equal schema '(:json-object t)))
+                (error (concat "got exception: Unexpected empty grammar stack "
+                               "after accepting piece: 6 (6)")))
               (dolist (id ids) (funcall callback id (string id) nil))
               (list :stop-reason (if (and requested (>= (length ids) requested))
                                      "limit" "stop")
@@ -1055,15 +1065,17 @@ for unbounded requests and add per-token latency for large finite budgets."
                       (requested (plist-get params :n_predict))
                       (unbounded (or (null requested)
                                      (and (numberp requested) (< requested 0))))
+                      (estimated-tokens
+                       (if unbounded 127
+                         (if (> requested 2) (max 0 (min requested 127)) 0)))
                       (stops (nl-llm-server--stop-sequences params)))
                  (if (and (not (cl-some (lambda (stop) (string-match-p
                                                         (regexp-quote stop) "ok"))
                                        stops))
                           (and (aref job 0)
-                               (or unbounded
-                                   (and (numberp requested) (> requested 2)
-                                        (< (- (float-time) (aref job 5))
-                                           (* 0.002 (min requested 5000)))))))
+                               (> estimated-tokens 0)
+                               (< (- (float-time) (aref job 5))
+                                  (* 0.005 estimated-tokens))))
                      nil
                    (unless (aref job 3)
                      (aset job 3
@@ -1903,6 +1915,10 @@ The result is a cons of offset in the joined text and stop string."
 (defun nl-llm-server--completion-parameters (body path)
   "Return normalized generation parameters for BODY and completion PATH."
   (let ((params (nl-llm-server--n-predict-parameters body)))
+    (when (and (member path '("/completion" "/v1/completions"))
+               (plist-member body :json_schema))
+      (setq params (plist-put params :json_schema
+                              (plist-get body :json_schema))))
     (if (equal path "/v1/chat/completions")
         (plist-put params :n_probs (nl-llm-server--chat-n-probs body))
       (nl-llm-server--n-probs-parameters params))))
@@ -2687,7 +2703,7 @@ RANKS is a sequence of plists with `:index', `:score', and optionally
                                               (plist-get params :backend_sampling)) t)
                       :lora
                       (let ((adapters (plist-get params :lora)))
-                        (if (null adapters) []
+                        (if (or (null adapters) (eq adapters :json-null)) []
                           (vconcat
                            (mapcar (lambda (_adapter) (list :id -1 :scale 0.0))
                                    (if (vectorp adapters) (append adapters nil) adapters))))))))
@@ -3456,6 +3472,8 @@ Lifecycle callbacks are responsible for starting and stopping child work."
          (stop-error
           (and (equal method "POST")
                (nl-llm-server--json-object-p body)
+               (not (and (member path '("/completion" "/v1/completions"))
+                         (not (plist-member body :prompt))))
                (member path '("/completion" "/v1/completions"
                               "/v1/chat/completions" "/v1/messages"))
                (nl-llm-server--stop-input-error
