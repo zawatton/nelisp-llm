@@ -1814,6 +1814,10 @@ vector; channel rows are stacked in expert order."
           (error "ValueError: all input arrays must have the same shape"))
         arrays))))
 
+(defun nl-llm-convert-fp8-consume-tensor-names (tensor-names consumed)
+  "Return b13726's ordered TENSOR-NAMES after popping CONSUMED names."
+  (cl-remove-if (lambda (name) (member name consumed)) tensor-names))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 
