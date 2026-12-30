@@ -91,6 +91,13 @@
           (list 'add_expert_used_count experts-per-token)
           (list 'add_file_type file-type))))
 
+(defun nl-llm-convert-jamba-vocab-operations (tokenizer-model-present)
+  "Return JambaModel.set_vocab calls for TOKENIZER-MODEL-PRESENT."
+  (if (nl-llm-convert--python-truthy-p tokenizer-model-present)
+      (list (list 'set_vocab_sentencepiece))
+    (list (list 'set_vocab_llama_hf)
+          (list 'add_add_space_prefix :false))))
+
 (provide 'nl-llm-convert-jamba)
 
 ;;; nl-llm-convert-jamba.el ends here

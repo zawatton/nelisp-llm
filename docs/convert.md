@@ -805,3 +805,8 @@ projector mapper, vision tensors through the shared MMProj map, and drops other
 names. Its source-AST oracle uses the b13726 MMProj tensor map and checks 1,280
 seeded route/name combinations plus errors; all 1,296 cases pass on Emacs and
 NeLisp.
+
+Jamba vocabulary setup now selects SentencePiece when `tokenizer.model` exists;
+otherwise it uses the Llama HF vocabulary path and emits false for the space
+prefix flag. Its source-AST oracle checks both branches and 1,280 seeded
+presence values; all 1,282 cases pass on Emacs and NeLisp.
