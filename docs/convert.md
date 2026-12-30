@@ -834,3 +834,6 @@ remain explicitly not done.
 Jais filtering now drops names ending in `.attn.bias` and otherwise applies
 the exact `ModelBase.filter_tensors` rewrites. Its source-AST oracle covers
 1,296 hand and randomized names on Emacs and NeLisp.
+
+Jais vocabulary setup delegates to the shared GPT-2 vocabulary path, matching
+the source method's single call on Emacs and NeLisp.

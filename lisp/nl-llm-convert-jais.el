@@ -19,6 +19,10 @@ Drop attention bias buffers; normalize other names through ModelBase."
   (unless (string-suffix-p ".attn.bias" name)
     (nl-llm-convert-filter-base-tensor-name name)))
 
+(defun nl-llm-convert-jais-vocab-operations ()
+  "Return JaisModel.set_vocab calls from b13726."
+  (list (list 'set_vocab_gpt2)))
+
 (defun nl-llm-convert-jais-gguf-operations (hparams block-count file-type)
   "Return JaisModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--jais-required hparams "n_positions"))
