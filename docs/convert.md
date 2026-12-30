@@ -750,3 +750,8 @@ The MiniCPM3 writer now ports its file-type-first metadata order, optional
 query-LoRA rank, required KV-LoRA rank, and combined QK head width. Its source
 oracle checks missing keys and absent, null, and zero query ranks with 1,280
 seeded configurations; all 1,295 cases pass on Emacs and NeLisp.
+
+The Mamba2 writer now ports its optional aliases and defaults, inner-size and
+head-divisibility assertions, Falcon H1 assertion bypass, and SSM metadata.
+Its source-AST oracle checks both architecture paths and 1,280 seeded layouts;
+all 1,286 cases pass on Emacs and NeLisp.
