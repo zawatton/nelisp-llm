@@ -1531,8 +1531,49 @@ quality multiplier for `nl-llm-quantize-target-score-candidates'."
    (sqrt (nl-llm-quantize--round-f32 value))))
 
 (defun nl-llm-quantize-target--f32-log (value)
-  "Return float32 natural logarithm of positive VALUE."
-  (nl-llm-quantize--round-f32 (log value)))
+  "Return glibc-compatible float32 natural logarithm of positive VALUE.
+This ports glibc 2.41's single-precision table reduction and polynomial."
+  (let* ((x (nl-llm-quantize--round-f32 value))
+         (ix (nl-llm-ggml--float-to-f32-bits x)))
+    (unless (> x 0.0)
+      (error "Float32 logarithm requires a positive value"))
+    (if (= ix #x3f800000)
+        0.0
+      (let* ((ix (if (< ix #x00800000)
+                     (logand (- (nl-llm-ggml--float-to-f32-bits (* x 8388608.0))
+                                (ash 23 23))
+                             #xffffffff)
+                   ix))
+             (tmp (logand (- ix #x3f330000) #xffffffff))
+             (index (% (ash tmp -19) 16))
+             (signed-tmp (if (>= tmp #x80000000) (- tmp #x100000000) tmp))
+             (exponent (ash signed-tmp -23))
+             (iz (logand (- ix (logand tmp #xff800000)) #xffffffff))
+             (z (aref (nl-llm-ggml-decode
+                       'f32 (nl-llm-quantize--gguf-pack-uint iz 4) 1) 0))
+             (invc (aref [1.398907162146528 1.3403141896637998
+                          1.286432210124115 1.2367150214269895
+                          1.1906977166711752 1.1479821020556429
+                          1.1082251448272158 1.0711297413057381
+                          1.036437278977283 1.0
+                          0.9492859795739057 0.8951049428609004
+                          0.8476821620351103 0.8050314851692001
+                          0.7664671008843108 0.731428603316328] index))
+             (logc (aref [-0.33569133332882284 -0.2929040563774074
+                          -0.2518726580937369 -0.21245868807117255
+                          -0.17453945183745634 -0.1380057072319758
+                          -0.10275976698545139 -0.06871392447020525
+                          -0.0357891387398228 0.0
+                          0.05204517742929496 0.11081431298787942
+                          0.1652495223695143 0.21687389031699977
+                          0.2659635028121397 0.3127556664073557] index))
+             (r (- (* (float z) invc) 1.0))
+             (y0 (+ logc (* (float exponent) 0.6931471805599453)))
+             (r2 (* r r))
+             (y (+ (* 0.333456765744066 r) -0.4999997485802103)))
+        (setq y (+ (* -0.25089342214237154 r2) y))
+        (setq y (+ (* y r2) (+ y0 r)))
+        (nl-llm-quantize--round-f32 y)))))
 
 (defun nl-llm-quantize-target--matmul-a (a rows cols b cols-b)
   "Float32 matrix product A * B for row-major A and B."
