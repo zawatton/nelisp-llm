@@ -171,3 +171,8 @@ The `BertForSequenceClassification.filter_tensors` override now runs through
 its exact b13726 inheritance chain on 1,299 generated names. Coverage includes
 one and repeated `pooler.dense` substitutions, BERT gamma/beta rewrites,
 classifier and MLM names, and TextModel multimodal skip rules.
+
+The `BertForSequenceClassification.set_gguf_parameters` override matches
+1,285 reference executions. It only defaults `classifier_activation` to
+`tanh` when the dense classifier weight is present and preserves existing
+values, then emits the inherited BERT writer calls.

@@ -281,6 +281,22 @@ before the inherited BertModel and TextModel tensor filters."
                    name #'nl-llm-convert-filter-text-tensor-name)))
     (when filtered (list filtered generator))))
 
+(defun nl-llm-convert-bert-sequence-classification-gguf-operations
+    (hparams model-tensor-names)
+  "Apply b13726 BertForSequenceClassification metadata to HPARAMS.
+When MODEL-TENSOR-NAMES contains `classifier.dense.weight', set the default
+classifier activation to `tanh', then return the inherited BERT writer calls."
+  (let* ((missing (make-symbol "missing"))
+         (tensor-present
+          (if (hash-table-p model-tensor-names)
+              (not (eq (gethash "classifier.dense.weight" model-tensor-names missing)
+                       missing))
+            (member "classifier.dense.weight" model-tensor-names))))
+    (when (and tensor-present
+               (eq (gethash "classifier_activation" hparams missing) missing))
+      (puthash "classifier_activation" "tanh" hparams))
+    (nl-llm-convert-bert-gguf-operations nil nil)))
+
 (defun nl-llm-convert-bert-modify-tensor-step (name data block-id labels
                                                     parent-transform)
   "Apply BertModel.modify_tensors' classifier rename and parent delegation.
