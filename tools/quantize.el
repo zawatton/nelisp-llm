@@ -1501,7 +1501,36 @@ to cover the directory, so model payloads are not copied into Lisp memory."
                           (eq (car err) 'args-out-of-range)))
                  (setq prefix-size (min file-size (* 2 prefix-size)))
                (signal (car err) (cdr err))))))))
-    result))
+    (plist-put result :path file)))
+
+(defun nl-llm-quantize-read-gguf-tensor-range
+    (directory tensor relative-offset byte-count)
+  "Read BYTE-COUNT bytes from TENSOR at RELATIVE-OFFSET in DIRECTORY.
+DIRECTORY is returned by `nl-llm-quantize-read-gguf-directory'. The range is
+checked against the tensor and fetched directly from the GGUF file, allowing a
+caller to process large payloads a piece at a time. Return unibyte bytes."
+  (let* ((file (plist-get directory :path))
+         (data-start (plist-get directory :data-start))
+         (tensor-size (plist-get tensor :byte-size))
+         (tensor-offset (plist-get tensor :offset)))
+    (unless (and (stringp file) (integerp data-start)
+                 (integerp tensor-size) (integerp tensor-offset)
+                 (integerp relative-offset) (>= relative-offset 0)
+                 (integerp byte-count) (>= byte-count 0)
+                 (<= (+ relative-offset byte-count) tensor-size))
+      (error "Invalid GGUF tensor byte range"))
+    (let ((begin (+ data-start tensor-offset relative-offset))
+          (end (+ data-start tensor-offset relative-offset byte-count)))
+      (when (> end (file-attribute-size (file-attributes file)))
+        (error "GGUF tensor byte range exceeds file size"))
+      (with-temp-buffer
+        (set-buffer-multibyte nil)
+        (let ((coding-system-for-read 'binary))
+          (insert-file-contents-literally file nil begin end))
+        (let ((bytes (buffer-substring-no-properties (point-min) (point-max))))
+          (unless (= (length bytes) byte-count)
+            (error "Short GGUF tensor range read"))
+          bytes)))))
 
 (provide 'nl-llm-quantize-options)
 

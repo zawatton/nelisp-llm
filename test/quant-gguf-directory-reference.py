@@ -57,7 +57,11 @@ def make_fixture(path, version, tensors_enabled):
     data_start = ((len(header) + 63) // 64 * 64) if tensor_defs else 0
     payload_end = max((offset + size for _, _, _, offset, size in tensor_defs),
                       default=0)
-    path.write_bytes(header + b"\x00" * ((data_start - len(header)) + payload_end))
+    payload = bytearray(payload_end)
+    for name, _dims, type_id, offset, size in tensor_defs:
+        for i in range(size):
+            payload[offset + i] = (type_id * 19 + len(name) + i * 7) & 255
+    path.write_bytes(header + b"\x00" * (data_start - len(header)) + payload)
 
 
 def make_type_fixture(path, type_rows):
@@ -85,7 +89,11 @@ def make_type_fixture(path, type_rows):
     data_start = (len(header) + 63) // 64 * 64
     payload_end = max((tensor_offset + size
                        for _, _, _, tensor_offset, size in tensor_defs), default=0)
-    path.write_bytes(header + b"\x00" * ((data_start - len(header)) + payload_end))
+    payload = bytearray(payload_end)
+    for name, _dims, type_id, offset, size in tensor_defs:
+        for i in range(size):
+            payload[offset + i] = (type_id * 19 + len(name) + i * 7) & 255
+    path.write_bytes(header + b"\x00" * (data_start - len(header)) + payload)
 
 
 def make_many_fixture(path, count):
@@ -105,7 +113,11 @@ def make_many_fixture(path, count):
     header = b"GGUF" + u32(3) + u64(count) + u64(4) + kvs + table
     data_start = (len(header) + 63) // 64 * 64
     payload_end = max(offset + size for _, _, _, offset, size in tensor_defs)
-    path.write_bytes(header + b"\x00" * ((data_start - len(header)) + payload_end))
+    payload = bytearray(payload_end)
+    for name, _dims, type_id, offset, size in tensor_defs:
+        for i in range(size):
+            payload[offset + i] = (type_id * 19 + len(name) + i * 7) & 255
+    path.write_bytes(header + b"\x00" * (data_start - len(header)) + payload)
 
 
 with tempfile.TemporaryDirectory(prefix="nl-gguf-directory-") as directory:
@@ -144,7 +156,9 @@ with tempfile.TemporaryDirectory(prefix="nl-gguf-directory-") as directory:
 int main(int argc, char **argv) {
     struct gguf_init_params params = { true, NULL };
     struct gguf_context *ctx = gguf_init_from_file(argv[1], params);
+    FILE *payload = fopen(argv[1], "rb");
     if (!ctx) return 2;
+    if (!payload) return 3;
     printf("H %u %zu %" PRId64 " %" PRId64 " %zu\n",
         gguf_get_version(ctx), gguf_get_alignment(ctx), gguf_get_n_kv(ctx),
         gguf_get_n_tensors(ctx), gguf_get_data_offset(ctx));
@@ -156,7 +170,19 @@ int main(int argc, char **argv) {
                " %d %zu %zu\n", gguf_get_tensor_name(ctx, i),
             ne[0], ne[1], ne[2], ne[3], gguf_get_tensor_type(ctx, i),
             gguf_get_tensor_offset(ctx, i), gguf_get_tensor_size(ctx, i));
+        size_t size = gguf_get_tensor_size(ctx, i);
+        if (fseek(payload, (long)(gguf_get_data_offset(ctx) +
+                                  gguf_get_tensor_offset(ctx, i)), SEEK_SET) != 0)
+            return 4;
+        printf("B %s ", gguf_get_tensor_name(ctx, i));
+        for (size_t j = 0; j < size; ++j) {
+            int value = fgetc(payload);
+            if (value == EOF) return 5;
+            printf("%02x", value);
+        }
+        printf("\n");
     }
+    fclose(payload);
     gguf_free(ctx);
     return 0;
 }
@@ -190,11 +216,35 @@ int main(int argc, char **argv) {
   (dolist (entry metadata)
     (princ (format "M %s %d\\n" (car entry) (plist-get (cdr entry) :type))))
   (dolist (tensor (plist-get directory :tensors))
-    (let ((dims (append (plist-get tensor :dimensions) '(1 1 1 1))))
+    (let* ((dims (append (plist-get tensor :dimensions) '(1 1 1 1)))
+           (size (plist-get tensor :byte-size))
+           (split (/ size 2))
+           (bytes (concat
+                   (nl-llm-quantize-read-gguf-tensor-range directory tensor 0 split)
+                   (nl-llm-quantize-read-gguf-tensor-range
+                    directory tensor split (- size split)))))
       (princ (format "T %s %d %d %d %d %d %d %d\\n"
                      (plist-get tensor :name) (nth 0 dims) (nth 1 dims)
                      (nth 2 dims) (nth 3 dims) (plist-get tensor :type-id)
-                     (plist-get tensor :offset) (plist-get tensor :byte-size))))))
+                     (plist-get tensor :offset) size))
+      (princ (format "B %s %s\\n" (plist-get tensor :name)
+                     (mapconcat (lambda (byte) (format "%02x" byte))
+                                (append bytes nil) "")))))
+  (let ((tensor (car (plist-get directory :tensors))))
+    (when tensor
+      (unless (equal (nl-llm-quantize-read-gguf-tensor-range
+                      directory tensor (plist-get tensor :byte-size) 0) "")
+        (error "empty range mismatch"))
+      (unless (condition-case nil
+                  (progn (nl-llm-quantize-read-gguf-tensor-range
+                          directory tensor -1 1) nil)
+                (error t))
+        (error "negative tensor range accepted"))
+      (unless (condition-case nil
+                  (progn (nl-llm-quantize-read-gguf-tensor-range
+                          directory tensor 0 (1+ (plist-get tensor :byte-size))) nil)
+                (error t))
+        (error "oversized tensor range accepted")))))
 ''')
       for runtime_label, runtime in (
           ("Emacs", [os.environ.get("EMACS", "emacs"), "-Q", "--batch"]),
