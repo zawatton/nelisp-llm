@@ -1129,3 +1129,8 @@ emits one concatenated `attn_qkv` tensor when all three arrive, and reports
 unprocessed parts from `prepare_tensors`. The b13726 sequence methods pass 73
 fixed and seeded order, duplicate, interleaving and incomplete-group cases on
 both runtimes.
+
+GPTNeoX QKV tensors are reshaped from per-head interleaved Q/K/V order and
+concatenated in separate Q, K, V sections for weights and biases. The direct
+b13726 method check covers both layouts, fallback and null hparams, invalid
+reshape sizes, pass-through names, and 64 seeded layouts on both runtimes.

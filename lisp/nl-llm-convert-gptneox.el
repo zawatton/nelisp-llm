@@ -41,6 +41,55 @@
             (when (nl-llm-convert--python-truthy-p hidden-act)
               (list (list 'add_hidden_act hidden-act))))))
 
+(defun nl-llm-convert-gptneox-modify-step (name data hparams &optional tensor-map)
+  "Apply GPTNeoXModel.modify_tensors to flat DATA from b13726.
+DATA is returned in row-major order with the Q, K and V sections grouped
+after the source's head-wise reshape and concatenation."
+  (let* ((raw-head (gethash "n_head" hparams
+                             (gethash "num_attention_heads" hparams)))
+         (raw-embed (gethash "hidden_size" hparams
+                              (gethash "n_embed" hparams)))
+         (n-head (unless (eq raw-head :null) raw-head))
+         (n-embed (unless (eq raw-embed :null) raw-embed))
+         (weight (string-match-p
+                  "\\`gpt_neox\\.layers\\.[0-9]+\\.attention\\.query_key_value\\.weight"
+                  name))
+         (bias (string-match-p
+                "\\`gpt_neox\\.layers\\.[0-9]+\\.attention\\.query_key_value\\.bias"
+                name)))
+    (unless n-head (error "AssertionError: "))
+    (unless n-embed (error "AssertionError: "))
+    (when (or weight bias)
+      (when (zerop n-head)
+        (error "ZeroDivisionError: integer division or modulo by zero")))
+    (let* ((head-width (if (or weight bias) (/ n-embed n-head) 0))
+           (expected-count (cond (weight (* n-head 3 head-width n-embed))
+                                 (bias (* n-head 3 head-width))
+                                 (t nil)))
+           (mapped (if tensor-map
+                       (nl-llm-convert-map-tensor-name tensor-map name)
+                     name)))
+      (when (and expected-count (/= (length data) expected-count))
+        (if weight
+            (error "RuntimeError: shape '[%d, 3, %d, %d]' is invalid for input of size %d"
+                   n-head head-width n-embed (length data))
+          (error "RuntimeError: shape '[%d, 3, %d]' is invalid for input of size %d"
+                 n-head head-width (length data))))
+      (when expected-count
+        (let (result)
+          (dotimes (qkv 3)
+            (dotimes (head n-head)
+              (dotimes (inner head-width)
+                (if weight
+                    (dotimes (column n-embed)
+                      (let ((index (+ (* (+ (* head 3) qkv) head-width n-embed)
+                                      (* inner n-embed) column)))
+                        (push (nth index data) result)))
+                  (let ((index (+ (* (+ (* head 3) qkv) head-width) inner)))
+                    (push (nth index data) result))))))
+          (setq data (nreverse result))))
+      (list :outputs (list (cons mapped data))))))
+
 (provide 'nl-llm-convert-gptneox)
 
 ;;; nl-llm-convert-gptneox.el ends here
