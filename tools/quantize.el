@@ -1333,34 +1333,49 @@ When WCE is non-nil, use the angle-sensitive coefficients."
             value (ash value -1)))
     count))
 
+(defconst nl-llm-quantize--expf-table
+  '(#x3ff0000000000000 #x3fefd9b0d3158574 #x3fefb5586cf9890f
+    #x3fef9301d0125b51 #x3fef72b83c7d517b #x3fef54873168b9aa
+    #x3fef387a6e756238 #x3fef1e9df51fdee1 #x3fef06fe0a31b715
+    #x3feef1a7373aa9cb #x3feedea64c123422 #x3feece086061892d
+    #x3feebfdad5362a27 #x3feeb42b569d4f82 #x3feeab07dd485429
+    #x3feea47eb03a5585 #x3feea09e667f3bcd #x3fee9f75e8ec5f74
+    #x3feea11473eb0187 #x3feea589994cce13 #x3feeace5422aa0db
+    #x3feeb737b0cdc5e5 #x3feec49182a3f090 #x3feed503b23e255d
+    #x3feee89f995ad3ad #x3feeff76f2fb5e47 #x3fef199bdd85529c
+    #x3fef3720dcef9069 #x3fef5818dcfba487 #x3fef7c97337b9b5f
+    #x3fefa4afa2a490da #x3fefd0765b6e4540)
+  "The 32 binary64 table entries used by glibc's single-precision expf.")
+
+(defun nl-llm-quantize--double-from-bits (bits)
+  "Decode the positive normal binary64 value represented by BITS."
+  (let* ((exponent (logand (ash bits -52) #x7ff))
+         (fraction (logand bits #xfffffffffffff)))
+    (* (float (+ (ash 1 52) fraction))
+       (expt 2.0 (- exponent 1023 52)))))
+
 (defun nl-llm-quantize--exp-f32 (value)
-  "Return a correctly rounded binary32 exponential of finite VALUE.
-The fixed-point series avoids double `exp' rounding on rare float midpoint
-cases where b13726's `expf' rounds the other way."
-  (let* ((scaled (frexp (nl-llm-quantize--round-f32 value)))
-         (mantissa (car scaled))
-         (binary-exponent (cdr scaled))
-         (precision 96)
-         (unit (ash 1 precision))
-         (x (ash (round (* mantissa unit)) binary-exponent))
-         (term unit)
-         (sum unit))
-    (dotimes (index 96)
-      (setq term (round (* term x) (* unit (1+ index)))
-            sum (+ sum term)))
-    (let* ((exponent (- (1- (nl-llm-quantize--integer-bit-length sum)) precision))
-           (shift (- (+ precision exponent) 23))
-           (significand (ash sum (- shift)))
-           (remainder (- sum (ash significand shift)))
-           (half (ash 1 (1- shift))))
-      (when (or (> remainder half)
-                (and (= remainder half) (= (% significand 2) 1)))
-        (setq significand (1+ significand)))
-      (when (= significand (ash 1 24))
-        (setq significand (ash significand -1)
-              exponent (1+ exponent)))
-      (nl-llm-quantize--round-f32
-       (* (float significand) (expt 2.0 (- exponent 23)))))))
+  "Return glibc-compatible binary32 `expf' of finite VALUE.
+This follows glibc's 32-entry range-reduction table and cubic polynomial;
+its result can differ by one binary32 ULP from correctly rounded `exp'."
+  (let* ((x (nl-llm-quantize--round-f32 value))
+         (z (* 46.16624130844683 x)) ; 32 / ln(2), binary64 constant
+         ;; The 1.5*2^52 trick rounds to an integer using ties-to-even.
+         (kd (- (+ z 6755399441055744.0) 6755399441055744.0))
+         (ki (truncate kd))
+         (r (- z kd))
+         (table (nth (logand ki 31) nl-llm-quantize--expf-table))
+         (bits (logand (+ table (ash ki 47)) #xffffffffffffffff))
+         (s (nl-llm-quantize--double-from-bits bits))
+         (c0 1.6938359250920212e-6)
+         (c1 0.00023459809789509004)
+         (c2 0.021660849396613134)
+         (poly-z (+ (* c0 r) c1))
+         (r2 (* r r))
+         (y (+ (* c2 r) 1.0)))
+    (setq y (+ (* poly-z r2) y)
+          y (* y s))
+    (nl-llm-quantize--round-f32 y)))
 
 (defun nl-llm-quantize--cnif-ordered (items)
   "Return ITEMS sorted by b13726 CNIF score and name order."
