@@ -190,6 +190,16 @@ paths to decoded config.json objects. Return `(:module-paths PATHS
                                                  (list input output)))))))))))))))))
     (list :module-paths module-paths :dense-features-dims dimensions)))
 
+(defun nl-llm-convert-gemma3-vision-filter-tensor-name (name)
+  "Apply Gemma3VisionModel.filter_tensors from b13726 to NAME."
+  (unless (string-match-p "vision_model\\.head\\." name)
+    (when (or (string-prefix-p "multi_modal_projector." name)
+              (string-prefix-p "vision_tower." name)
+              (string-prefix-p "multimodal_projector." name)
+              (string-prefix-p "vision_model." name))
+      (nl-llm-convert-mmproj-filter-tensor-name
+       (replace-regexp-in-string "_weight" ".weight" name t t)))))
+
 (defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
   "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
   (when (string-match-p "embed_tokens.weight" name)

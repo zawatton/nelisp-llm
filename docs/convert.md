@@ -926,3 +926,8 @@ loading is enabled and the module's safetensors file exists. It records feature
 dimensions only when both config values are present. The source oracle checks
 those file and config combinations, duplicate modules, and malformed entries
 over 896 seeded module lists; all 906 cases pass on Emacs and NeLisp.
+
+Gemma3 vision filtering now keeps only the four b13726 projector and vision
+prefixes, drops `vision_model.head.` tensors, normalizes `_weight`, and applies
+the inherited mmproj filter. All 2,062 hand and seeded source cases pass on
+Emacs and NeLisp.
