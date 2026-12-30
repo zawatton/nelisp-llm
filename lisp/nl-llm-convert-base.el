@@ -717,6 +717,15 @@ dense layer count. Raise b13726 Beam validation messages for invalid inputs."
             (puthash "full_attention" (copy-hash-table normalized) beam-rope)
             (list :rope-parameters beam-rope :dense-leading-count n-dense)))))))
 
+(defun nl-llm-convert-beam-return-token-operation (return-id tokenizer-present)
+  "Return the Beam `set_vocab' EOT writer call for RETURN-ID, or nil.
+Signal the `assert tok is not None' failure when TOKENIZER-PRESENT is nil.
+Match Python's `isinstance(ret_id, int) and ret_id >= 0', including bools."
+  (unless tokenizer-present (error ""))
+  (when (or (and (integerp return-id) (>= return-id 0))
+            (memq return-id '(t :true :false)))
+    (list 'add_eot_token_id (if (eq return-id :true) t return-id))))
+
 (defun nl-llm-convert--object-get (object key &optional default)
   "Read KEY from JSON OBJECT represented by a hash table or association list."
   (if (hash-table-p object)

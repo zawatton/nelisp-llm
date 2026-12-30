@@ -106,6 +106,9 @@ states, including lexical sorting of layer/projection descriptions.
 Beam initializer validation and rope normalization match 1,545 extracted
 `__init__` cases spanning nested and flat rope parameters, rope type checks,
 attention-layer lists, dense-prefix rules, and attention bias.
+Beam `set_vocab`'s `<|return|>` token ID decision and tokenizer assertion
+match 1,295 source-extracted cases, including Python bool-as-int behavior,
+negative and non-integer IDs, and a missing tokenizer result.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.
