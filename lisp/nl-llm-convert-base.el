@@ -1189,6 +1189,63 @@ signal the recursion failure produced by the source method's self-delegation."
       )
     operations))
 
+(defun nl-llm-convert-bailingmoe3-gguf-operations (hparams block-count no-mtp)
+  "Apply b13726 BailingMoeV3Model.set_gguf_parameters to HPARAMS.
+Return subclass GGUF calls and mutate the model's `num_key_value_heads' to 1."
+  (unless (nl-llm-convert--python-truthy-p (gethash "no_kda_lora" hparams))
+    (error "ValueError: BailingMoeV3 KDA LoRA projections are not supported"))
+  (unless (nl-llm-convert--python-truthy-p (gethash "kda_safe_gate" hparams))
+    (error "ValueError: BailingMoeV3 non-safe KDA gates are not supported"))
+  (unless (equal (gethash "gated_attention_proj_granularity_type" hparams) "head_wise")
+    (error "ValueError: BailingMoeV3 requires head-wise attention gates"))
+  (puthash "num_key_value_heads" 1 hparams)
+  (let* ((kv-heads (cl-loop for block below block-count
+                            collect (if (nl-llm-convert-bailingmoe3-is-full-attention-p
+                                        hparams block) 1 0)))
+         (operations (list (list 'add_head_count_kv kv-heads)
+                           (list 'add_vocab_size (gethash "vocab_size" hparams))
+                           (list 'add_ssm_conv_kernel (gethash "short_conv_kernel_size" hparams))
+                           (list 'add_kda_head_dim (gethash "head_dim" hparams))
+                           (list 'add_kda_safe_gate (gethash "kda_safe_gate" hparams))
+                           (list 'add_kda_gate_lower_bound (gethash "kda_lower_bound" hparams))))
+         (q-lora (gethash "q_lora_rank" hparams :missing)))
+    (unless (eq q-lora :missing)
+      (unless (eq q-lora :null)
+        (setq operations (append operations (list (list 'add_q_lora_rank q-lora))))))
+    (setq operations
+          (append operations
+                  (list (list 'add_kv_lora_rank (gethash "kv_lora_rank" hparams))
+                        (list 'add_rope_dimension_count (gethash "qk_rope_head_dim" hparams))
+                        (list 'add_key_length (+ (gethash "kv_lora_rank" hparams)
+                                                 (gethash "qk_rope_head_dim" hparams)))
+                        (list 'add_key_length_mla (+ (gethash "qk_nope_head_dim" hparams)
+                                                     (gethash "qk_rope_head_dim" hparams)))
+                        (list 'add_value_length_mla (gethash "v_head_dim" hparams))
+                        (list 'add_expert_feed_forward_length (gethash "moe_intermediate_size" hparams))
+                        (list 'add_expert_shared_feed_forward_length
+                              (gethash "moe_shared_expert_intermediate_size" hparams))
+                        (list 'add_expert_shared_count (gethash "num_shared_experts" hparams 1))
+                        (list 'add_leading_dense_block_count (gethash "first_k_dense_replace" hparams))
+                        (list 'add_expert_weights_scale (gethash "routed_scaling_factor" hparams))
+                        (list 'add_expert_weights_norm (gethash "norm_topk_prob" hparams)))))
+    (dolist (pair '(("expert_swiglu_limit_list" . add_swiglu_clamp_exp)
+                    ("share_expert_swiglu_limit_list" . add_swiglu_clamp_shexp)))
+      (let ((values (gethash (car pair) hparams :missing)))
+        (unless (or (eq values :missing) (eq values :null))
+          (let ((normalized
+                 (mapcar (lambda (value)
+                           (if (or (eq value :null) (null value)) 0.0
+                             (if (numberp value) (float value)
+                               (string-to-number value))))
+                         (cl-subseq values 0 (min block-count (length values))))))
+            (while (< (length normalized) block-count)
+              (setq normalized (append normalized (list 0.0))))
+            (setq operations (append operations (list (list (cdr pair) normalized))))))))
+    (let ((nextn (gethash "num_nextn_predict_layers" hparams 0)))
+      (when (and (not no-mtp) (nl-llm-convert--python-truthy-p nextn))
+        (setq operations (append operations (list (list 'add_nextn_predict_layers nextn))))))
+    operations))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

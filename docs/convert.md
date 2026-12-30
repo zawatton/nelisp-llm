@@ -349,4 +349,6 @@ prediction metadata.
 
 BailingMoeV3's full-attention block decision matches 289 b13726 executions
 over grouped layer boundaries, the final partial group, MTP layers, and
-negative block IDs.
+negative block IDs. Its GGUF metadata method matches 70 source executions
+over KDA validation, head-count patterns, optional LoRA ranks, expert clamp
+list padding, and MTP export settings.
