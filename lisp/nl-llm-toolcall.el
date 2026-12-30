@@ -4019,6 +4019,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                   ((memq key '(:allOf :anyOf :oneOf :prefixItems))
                                                    (walk-list value scope seen))
                                                   (t value))))))
+                 (when (and (plist-member result :prefixItems)
+                            (not (plist-member result :items)))
+                   (setq result (plist-put result :items
+                                           (plist-get result :prefixItems))))
                  result))))))
     (walk schema root visited)))
 
