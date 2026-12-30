@@ -1139,6 +1139,26 @@ TOTAL-TASKS and N-CORRECT match `EvalState.print_progress'."
               symbol n-correct processed ratio
               (if (and server (not (equal server ""))) server "N/A")))))
 
+(defun nl-llm-cli-eval-state-complete-p (state)
+  "Return whether every task in STATE's `all-tasks' has an ok case."
+  (let ((tasks (nl-llm-cli-eval-state-all-tasks state))
+        (completed 0))
+    (when tasks
+      (maphash (lambda (_task-id row)
+                 (when (equal (plist-get row :status) "ok")
+                   (setq completed (1+ completed))))
+               (nl-llm-cli-eval-state-cases state)))
+    (and tasks (= completed (length tasks)))))
+
+(defun nl-llm-cli-eval-state-pending-tasks (state)
+  "Return STATE's all-tasks whose recorded status is not `ok'."
+  (let ((cases (nl-llm-cli-eval-state-cases state)) pending)
+    (dolist (task (nl-llm-cli-eval-state-all-tasks state))
+      (let ((row (gethash (cdr task) cases)))
+        (unless (and row (equal (plist-get row :status) "ok"))
+          (push task pending))))
+    (nreverse pending)))
+
 (cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
   words index)
 

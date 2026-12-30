@@ -663,8 +663,13 @@ loading and scheduling. `test/random-cli-eval-progress.py` extracts both
 reference methods and compared 10,000 varied rows on each runtime, including
 the three code-suite datasets, malformed/missing JSON task IDs, multiline and
 Unicode text, optional metrics, and server-error status, with zero
-mismatches. Dataset loading and JSON/HTML state dump and resume remain
-unimplemented. The client
+mismatches. Dataset loading, JSON/HTML state dump, and state-file loading and
+resume remain
+unimplemented. Completion detection and pending-task selection port
+`EvalState.is_complete` and `get_pending_tasks`; the random oracle extracted
+both source methods and compared 10,000 varied task lists/status maps on each
+runtime, including empty and duplicated task IDs, extra result rows, missing
+rows, and non-`ok` statuses, with zero mismatches. The client
 accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`
 and `thread-join`; NeLisp currently lacks those functions and uses serial

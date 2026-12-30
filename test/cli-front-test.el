@@ -1322,5 +1322,20 @@
           (string-match-p "4.2    0.8" line)
           (string-match-p "0.500]  fake" line)))))
 
+(let ((state (nl-llm-cli-eval-state-new "fixture")))
+  (setf (nl-llm-cli-eval-state-all-tasks state)
+        '((0 . "fixture_000_000") (1 . "fixture_000_001")))
+  (puthash "fixture_000_000" '(:status "ok") (nl-llm-cli-eval-state-cases state))
+  (nl-llm-cli-front--check
+   "eval resume leaves pending tasks in original order"
+   (and (not (nl-llm-cli-eval-state-complete-p state))
+        (equal (nl-llm-cli-eval-state-pending-tasks state)
+               '((1 . "fixture_000_001")))))
+  (puthash "fixture_000_001" '(:status "ok") (nl-llm-cli-eval-state-cases state))
+  (nl-llm-cli-front--check
+   "eval resume completes only after all tasks have ok rows"
+   (and (nl-llm-cli-eval-state-complete-p state)
+        (null (nl-llm-cli-eval-state-pending-tasks state)))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=65 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=67 failures=%d\n" nl-llm-cli-front--failures))
