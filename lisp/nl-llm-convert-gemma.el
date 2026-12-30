@@ -490,6 +490,29 @@ paths to decoded config.json objects. Return `(:module-paths PATHS
   "Return the b13726 Gemma4Model norm shift, zero for all tensor names."
   0.0)
 
+(defun nl-llm-convert-gemma4-vocab-operations
+    (token-rows vocab-size special-vocab-operations)
+  "Return Gemma4Model.set_vocab calls for decoded TOKEN-ROWS.
+Each row is (TEXT SCORE TOKEN-TYPE); SPECIAL-VOCAB-OPERATIONS are calls
+produced by the common `SpecialVocab.add_to_gguf' port."
+  (unless (= (length token-rows) vocab-size)
+    (error "AssertionError: "))
+  (let* ((visible '("<|channel>" "<channel|>" "<|tool_call>" "<tool_call|>"
+                    "<|tool_response>" "<tool_response|>" "<|\"|>"))
+         (tokens (mapcar #'car token-rows))
+         (scores (mapcar #'cadr token-rows))
+         (types (mapcar (lambda (row)
+                          (if (member (car row) visible) 4 (nth 2 row)))
+                        token-rows)))
+    (append
+     (list (list 'add_tokenizer_model "gemma4")
+           (list 'add_token_list tokens)
+           (list 'add_token_scores scores)
+           (list 'add_token_types types))
+     special-vocab-operations
+     (list (list 'add_add_space_prefix :false)
+           (list 'add_add_bos_token t)))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

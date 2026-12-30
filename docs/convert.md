@@ -990,3 +990,8 @@ NeLisp.
 
 Gemma4 norm shifting returns `0.0` for all names. 1,030 hand and seeded source
 cases pass on Emacs and NeLisp.
+
+Gemma4 vocabulary setup uses `gemma4` tokenizer metadata, keeps token scores,
+and promotes the seven visible channel/tool markers to `USER_DEFINED`. Its
+length assertion and visible/non-visible token rules pass 1,027 source-derived
+cases on Emacs and NeLisp.
