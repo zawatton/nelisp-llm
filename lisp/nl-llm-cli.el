@@ -2,6 +2,7 @@
 ;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors.
 
 (require 'cl-lib)
+(require 'json)
 (require 'subr-x)
 
 (cl-defstruct (nl-llm-cli-session (:constructor nl-llm-cli--session-create))
@@ -995,7 +996,7 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
 
 (cl-defstruct (nl-llm-cli-eval-state
                (:constructor nl-llm-cli--eval-state-create))
-  dataset-type sampling-config model-name cases correct tasks all-tasks)
+  dataset-type sampling-config model-name cases correct tasks all-tasks processed)
 
 (defun nl-llm-cli-eval-state-new (dataset-type &optional sampling-config model-name)
   "Create evaluation state for DATASET-TYPE with optional configuration.
@@ -1003,7 +1004,8 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
 This state layer does not load datasets or issue model requests."
   (nl-llm-cli--eval-state-create
    :dataset-type dataset-type :sampling-config sampling-config
-   :model-name model-name :cases (make-hash-table :test 'equal) :correct 0))
+   :model-name model-name :cases (make-hash-table :test 'equal) :correct 0
+   :processed 0))
 
 (defun nl-llm-cli-eval-state-add-result
     (state task-id prompt expected response answer grader-log correct status
@@ -1073,6 +1075,69 @@ previous row, as Python dictionary assignment does."
          (format "Server errors: %d (not counted in accuracy; run with --resume to retry them)\n"
                  server-errors)
        ""))))
+
+(defun nl-llm-cli-eval-state-display-pair (state task-state)
+  "Return the reference progress columns for STATE and TASK-STATE plist."
+  (let ((dataset-type (nl-llm-cli-eval-state-dataset-type state)))
+    (if (not (member dataset-type '("humaneval" "classeval" "agentic")))
+        (list (plist-get task-state :expected)
+              (let ((answer (plist-get task-state :answer)))
+                (if (and answer (not (equal answer ""))) answer "N/A")))
+      (let ((expected dataset-type)
+            (reason (or (plist-get (plist-get task-state :grader_log) :reason) "")))
+        (condition-case nil
+            (let* ((json-object-type 'alist)
+                   (json-key-type 'symbol)
+                   (decoded (json-read-from-string
+                             (or (plist-get task-state :expected) "")))
+                   (task-id (alist-get 'task_id decoded)))
+              (when task-id (setq expected task-id)))
+          (error nil))
+        (when (plist-get task-state :correct) (setq reason "ok"))
+        (list expected (or (and (> (length reason) 0)
+                                (substring reason 0 (min 28 (length reason)))) "N/A"))))))
+
+(defun nl-llm-cli--eval-left-pad (value width)
+  "Return VALUE followed by spaces to minimum character WIDTH."
+  (concat value (make-string (max 0 (- width (length value))) ? )))
+
+(defun nl-llm-cli-eval-state-progress (state task-state total-tasks &optional n-correct)
+  "Return one llama-eval progress row for TASK-STATE in STATE.
+TOTAL-TASKS and N-CORRECT match `EvalState.print_progress'."
+  (let* ((dataset (nl-llm-cli-eval-state-dataset-type state))
+         (processed (nl-llm-cli-eval-state-processed state))
+         (task-id (plist-get task-state :task_id))
+         (display-pair (nl-llm-cli-eval-state-display-pair state task-state))
+         (display-expected (car display-pair))
+         (display-answer (cadr display-pair))
+         (tokens (plist-get task-state :tokens))
+         (tps (plist-get task-state :tps_gen))
+         (t-gen (plist-get task-state :t_gen_ms))
+         (server (plist-get task-state :server_name))
+         (correct (plist-get task-state :correct))
+         (status (plist-get task-state :status))
+         (question (or (plist-get task-state :question_text) ""))
+         (first-line "")
+         (n-correct (or n-correct 0)))
+    (dolist (line (split-string question "\n"))
+      (when (and (equal first-line "") (string-match-p "[^ \t\r\n]" line))
+        (setq first-line line)))
+    (let* ((short (substring first-line 0 (min 43 (length first-line))))
+           (truncated (concat short (if (> (length first-line) 43) "..."
+                                      (concat (make-string (- 43 (length short)) ? ) "..."))))
+           (symbol (if correct "✓" (if (equal status "server_error") "⚠" "✗")))
+           (ratio (if (> processed 0) (/ (float n-correct) processed) 0.0)))
+      (format "%3d/%3d  %s %s   %s    %s %s %s %s %s %s  [%3d/%3d, %.3f]  %s\n"
+              processed total-tasks (nl-llm-cli--eval-left-pad task-id 20)
+              (upcase dataset) (nl-llm-cli--eval-left-pad truncated 40)
+              (nl-llm-cli--eval-left-pad display-expected 16)
+              (nl-llm-cli--eval-left-pad display-answer 28)
+              (nl-llm-cli--eval-left-pad (if tokens (number-to-string tokens) "N/A") 6)
+              (nl-llm-cli--eval-left-pad (if tps (format "%.1f" tps) "N/A") 6)
+              (nl-llm-cli--eval-left-pad
+               (if t-gen (format "%.1f" (/ t-gen 1000.0)) "N/A") 8)
+              symbol n-correct processed ratio
+              (if (and server (not (equal server ""))) server "N/A")))))
 
 (cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
   words index)

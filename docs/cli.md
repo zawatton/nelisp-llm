@@ -656,8 +656,14 @@ matched exactly on Emacs and NeLisp, including duplicate task IDs, non-`ok`
 statuses, server errors, and summary output. Task ordering ports
 `EvalState.setup_tasks`, using Python-compatible integer-seeded MT19937
 shuffling and the source chunk loop;
-1,000 generated size/count/seed combinations matched on each runtime. Dataset
-loading, per-task progress output, and JSON/HTML state dump and resume remain
+1,000 generated size/count/seed combinations matched on each runtime. The
+portable progress-row layer ports `_display_pair` and `print_progress`, taking
+a task-state plist and state `processed` count; it is independent of dataset
+loading and scheduling. `test/random-cli-eval-progress.py` extracts both
+reference methods and compared 10,000 varied rows on each runtime, including
+the three code-suite datasets, malformed/missing JSON task IDs, multiline and
+Unicode text, optional metrics, and server-error status, with zero
+mismatches. Dataset loading and JSON/HTML state dump and resume remain
 unimplemented. The client
 accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`

@@ -62,6 +62,7 @@ test-cli:
 	python3 test/random-cli-bench-instances.py --runner $(EMACS)
 	python3 test/random-cli-bench-format.py --runner $(EMACS)
 	python3 test/random-cli-bench-md-row.py --runner $(EMACS)
+	python3 test/random-cli-eval-progress.py --runner $(EMACS)
 	python3 test/cli-edge-cases.py
 	python3 test/cli-hand-option-cases.py --runner $(EMACS)
 
@@ -92,6 +93,7 @@ test-cli-nelisp:
 	python3 test/random-cli-bench-instances.py --runner $(NELISP)
 	python3 test/random-cli-bench-format.py --runner $(NELISP)
 	python3 test/random-cli-bench-md-row.py --runner $(NELISP)
+	python3 test/random-cli-eval-progress.py --runner $(NELISP)
 	python3 test/cli-hand-option-cases.py --runner $(NELISP)
 
 # Depends on `lisp-elc' because `load' prefers a .elc to its .el even when the

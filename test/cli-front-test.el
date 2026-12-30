@@ -1307,5 +1307,20 @@
             (progn (nl-llm-cli-batched-bench-run nil parameters) nil)
           (error (string-match-p ":generate-batch" (error-message-string err)))))))
 
+(let ((state (nl-llm-cli-eval-state-new "humaneval"))
+      (task '(:task_id "case-7" :expected "{\"task_id\":\"HumanEval/7\"}"
+              :answer "function" :question_text "  \nImplement the task"
+              :grader_log (:reason "wrong output") :correct nil :status "ok"
+              :tokens 12 :tps_gen 4.25 :t_gen_ms 750.0 :server_name "fake")))
+  (setf (nl-llm-cli-eval-state-processed state) 2)
+  (nl-llm-cli-front--check
+   "llama-eval progress uses code-suite task id and formatted result row"
+   (let ((line (nl-llm-cli-eval-state-progress state task 8 1)))
+     (and (string-match-p "HUMANEVAL   Implement the task" line)
+          (string-match-p "HumanEval/7" line)
+          (string-match-p "wrong output" line)
+          (string-match-p "4.2    0.8" line)
+          (string-match-p "0.500]  fake" line)))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=64 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=65 failures=%d\n" nl-llm-cli-front--failures))
