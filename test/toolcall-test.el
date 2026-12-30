@@ -2879,7 +2879,15 @@
                                                                      (:nodes (:type "array"
                                                                               :items (:type "object"
                                                                                        :properties (:count (:type "integer"))
-                                                                                       :required ("count"))))))))))
+                                                                                       :required ("count")))))))
+                                :nested-array (:type "object"
+                                                    :properties
+                                                    (:details (:type "object"
+                                                              :properties
+                                                              (:matrix (:type "array"
+                                                                       :items (:type "array"
+                                                                                :minItems 1 :maxItems 2
+                                                                                :items (:type "integer"))))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

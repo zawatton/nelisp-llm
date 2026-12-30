@@ -2786,6 +2786,94 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (or (listp type) (vectorp type)))
           (mapcar (lambda (item) (list :type item)) (append type nil))))))
 
+(defun nl-llm-toolcall--harmony-xml-nested-array-rules (schema name quote)
+  "Build recursive GBNF rules for array SCHEMA under NAME."
+  (let* ((items (plist-get schema :items))
+         (item-type (plist-get items :type))
+         (item-const-p (plist-member items :const))
+         (item-const (plist-get items :const))
+         (item-enum (plist-get items :enum))
+         (item-union (nl-llm-toolcall--harmony-xml-schema-union items))
+         (item-properties (plist-get items :properties))
+         (nested-items (plist-get items :items))
+         (item-value
+          (cond ((or item-const-p item-enum item-union
+                     (and (equal item-type "object") item-properties)
+                     (and (equal item-type "array") nested-items))
+                 (concat name "-item"))
+                ((equal item-type "integer") "integer")
+                ((equal item-type "number") "number")
+                ((equal item-type "boolean") "boolean")
+                ((equal item-type "null") "null")
+                ((equal item-type "string") "string")
+                ((equal item-type "object") "object")
+                ((equal item-type "array") "array")
+                (t "json-value")))
+         (min-items (or (plist-get schema :minItems) 0))
+         (max-items (max min-items (or (plist-get schema :maxItems) 2147483647)))
+         (has-max (/= max-items 2147483647))
+         (separator (concat "(" (funcall quote ",") " space " item-value ")"))
+         (repeat-min (if (= min-items 0) 0 (1- min-items)))
+         (repeat-max (if (= max-items 0) 0
+                       (if has-max (1- max-items) 2147483647)))
+         (repeat (cond ((= repeat-max 0) "")
+                       ((and (= repeat-min 0) (= repeat-max 1)) (concat separator "?"))
+                       ((and (= repeat-min 1) (not has-max)) (concat separator "+"))
+                       ((and (= repeat-min 0) (not has-max)) (concat separator "*"))
+                       (t (format "%s{%d,%s}" separator repeat-min
+                                  (if has-max (number-to-string repeat-max) "")))))
+         (items-rule
+          (cond ((= max-items 0) "")
+                ((and (= min-items 0) (= max-items 1)) (concat item-value "?"))
+                (t (let ((body (concat item-value
+                                       (if (string-empty-p repeat) ""
+                                         (concat " " repeat)))))
+                     (if (= min-items 0) (concat "(" body ")?") body)))))
+         (rule (format "%s ::= %s space %s space %s\n" name
+                       (funcall quote "[")
+                       items-rule
+                       (funcall quote "]")))
+         (rules nil) (types nil))
+    (when item-type (push item-type types))
+    (when item-const-p
+      (push (format "%s ::= %s\n" item-value
+                    (funcall quote (nl-llm-toolcall--json-serialize-value item-const)))
+            rules))
+    (when item-enum
+      (push (format "%s ::= (%s)\n" item-value
+                    (mapconcat (lambda (item)
+                                 (funcall quote
+                                          (nl-llm-toolcall--json-serialize-value item)))
+                               item-enum " | "))
+            rules))
+    (when item-union
+      (push (format "%s ::= %s\n" item-value
+                    (mapconcat
+                     (lambda (branch)
+                       (let ((type (plist-get branch :type)))
+                         (cond ((equal type "integer") "integer")
+                               ((equal type "number") "number")
+                               ((equal type "boolean") "boolean")
+                               ((equal type "null") "null")
+                               ((equal type "string") "string")
+                               (t "json-value"))))
+                     item-union " | "))
+            rules)
+      (dolist (branch item-union)
+        (when (plist-get branch :type) (push (plist-get branch :type) types))))
+    (when (and (equal item-type "object") item-properties)
+      (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
+                     items item-value quote)))
+        (setq rules (append (car nested) rules)
+              types (append (cdr nested) types))))
+    (when (and (equal item-type "array") nested-items)
+      (let ((nested (nl-llm-toolcall--harmony-xml-nested-array-rules
+                     items item-value quote)))
+        (setq rules (append (car nested) rules)
+              types (append (cdr nested) types))))
+    (push rule rules)
+    (cons (nreverse rules) types)))
+
 (defun nl-llm-toolcall--harmony-xml-object-schema-rules (schema name quote)
   "Return b13726-style object rules and primitive types from SCHEMA."
   (let ((properties (plist-get schema :properties))
@@ -2809,6 +2897,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                     (plist-get child-items :enum)))
                     (item-properties (and (listp child-items)
                                           (plist-get child-items :properties)))
+                    (item-items (and (listp child-items)
+                                     (plist-get child-items :items)))
                     (item-union (and (listp child-items)
                                      (nl-llm-toolcall--harmony-xml-schema-union
                                       child-items)))
@@ -2835,7 +2925,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (let* ((item-type (plist-get child-items :type))
                         (item-value (if (or item-const-p item-enum item-union
                                             (and (equal item-type "object")
-                                                 item-properties))
+                                                 item-properties)
+                                            (and (equal item-type "array") item-items))
                                         (concat child-value "-item")
                                       (cond ((equal item-type "integer") "integer")
                                           ((equal item-type "number") "number")
@@ -2896,6 +2987,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (when (and (equal item-type "object") item-properties)
                      (let ((item-rules
                             (nl-llm-toolcall--harmony-xml-object-schema-rules
+                             child-items item-value quote)))
+                       (dolist (line (car item-rules)) (push line rules))
+                       (setq types (append (cdr item-rules) types))))
+                   (when (and (equal item-type "array") item-items)
+                     (let ((item-rules
+                            (nl-llm-toolcall--harmony-xml-nested-array-rules
                              child-items item-value quote)))
                        (dolist (line (car item-rules)) (push line rules))
                        (setq types (append (cdr item-rules) types))))
