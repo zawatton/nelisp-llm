@@ -10,3 +10,5 @@ alternate	harmony-xml-pattern-alternate ::= "\"" (("ab" | "cd")) "\""
 class-alternate	harmony-xml-pattern-class-alternate ::= "\"" (([A-Z] | [0-9])) "\""
 uuid	uuid ::= "\"" [0-9a-fA-F]{8} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{12} "\""
 pattern-format	harmony-xml-parameter-value-23 ::= "\"" ([A-Z]) "\""
+lower-open	harmony-xml-pattern-lower-open ::= "\"" (harmony-xml-pattern-lower-open-1{0,3}) "\""
+lower-open	harmony-xml-pattern-lower-open-1 ::= [0-9]

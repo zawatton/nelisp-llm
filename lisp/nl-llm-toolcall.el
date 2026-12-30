@@ -2423,7 +2423,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                              (valid-parts
                               (and (<= 1 (length parts) 2)
                                    (cl-every (lambda (part)
-                                               (string-match-p "\\`[0-9]+\\'" part))
+                                               (or (string-empty-p part)
+                                                   (string-match-p "\\`[0-9]+\\'" part)))
                                              parts))))
                         (if (not valid-parts)
                             (setq valid nil)

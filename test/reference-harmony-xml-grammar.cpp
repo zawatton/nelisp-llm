@@ -372,6 +372,19 @@ int main() {
         if (line.rfind("harmony-xml-parameter-value-23 ::= ", 0) == 0)
             std::cout << "pattern-format\t" << line << '\n';
     }
+    auto lower_open_pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-pattern-lower-open",
+                        json{{"type", "string"}, {"pattern", "^[0-9]{,3}$"}});
+    });
+    const auto lower_open_pattern_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        lower_open_pattern_parser.build_grammar(builder);
+    });
+    std::istringstream lower_open_pattern_lines(lower_open_pattern_grammar);
+    for (std::string line; std::getline(lower_open_pattern_lines, line);) {
+        if (line.rfind("harmony-xml-pattern-lower-open ::= ", 0) == 0 ||
+            line.rfind("harmony-xml-pattern-lower-open-", 0) == 0)
+            std::cout << "lower-open\t" << line << '\n';
+    }
     const std::vector<uint32_t> pattern_seeds = {
         1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322, 3735928559
     };

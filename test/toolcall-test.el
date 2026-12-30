@@ -2862,6 +2862,22 @@
                       #'nl-llm-toolcall--gbnf-literal)))
         (nl-llm-toolcall-test-check "Harmony XML class alternatives match b13726"
           (equal expected-line (and actual (substring actual 0 (1- (length actual)))))))
+      (let* ((fixture-lines
+              (with-temp-buffer
+                (insert-file-contents
+                 "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
+                (split-string (buffer-string) "\n" t)))
+             (expected-lines
+              (sort (mapcar (lambda (line) (cadr (split-string line "\t")))
+                            (cl-remove-if-not
+                             (lambda (line) (string-prefix-p "lower-open\t" line))
+                             fixture-lines)) #'string<))
+             (actual (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                      "^[0-9]{,3}$" "harmony-xml-pattern-lower-open"
+                      #'nl-llm-toolcall--gbnf-literal))
+             (actual-lines (sort (split-string (or actual "") "\n" t) #'string<)))
+        (nl-llm-toolcall-test-check "Harmony XML empty lower repeat bound matches b13726"
+          (equal expected-lines actual-lines)))
       (let ((count 0) (mismatches 0) seeds)
         (with-temp-buffer
           (insert-file-contents
