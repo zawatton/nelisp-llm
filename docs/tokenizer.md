@@ -261,6 +261,10 @@ search, so the Lisp partitioner now binds `case-fold-search` to nil. This
 clears all 120 DeepSeek LLM cases on both runtimes, including the direct `à`
 input.
 
+The same seed's Llama BPE failure used uppercase `YOU'RE`. Ported the
+case-insensitive contraction branch in `unicode_split_llama3`; the model's
+120-case subset now matches exactly on Emacs and NeLisp.
+
 After these ports, broad seed 87333 (59 vocabularies, 120 cases each) reports
 6,960 cases, with Emacs at 187 ID, 5 unparse-detokenization and 5 plain
 detokenization differences; NeLisp has 185, 3 and 3 respectively. This is still

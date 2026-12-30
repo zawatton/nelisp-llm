@@ -1026,12 +1026,22 @@ Each result is a cons whose car is `raw' or `token'."
     (nreverse out))))
 
 (defun nl-llm-vocab--llama3-chunks (text)
-  "Split llama3-no-contractions input with the b13726 callback rules."
+  "Split TEXT with b13726's case-insensitive llama3 contraction callback."
   (let ((i 0) (n (length text)) out)
     (while (< i n)
       (let* ((start i) (c (aref text i))
              (next (and (< (1+ i) n) (aref text (1+ i)))))
         (cond
+         ((and (= c ?') next
+               (member (downcase (char-to-string next)) '("s" "t" "m" "d")))
+          (setq i (+ i 2))
+          (push (substring text start i) out))
+         ((and (= c ?') next (< (+ i 2) n)
+               (member (concat (downcase (char-to-string next))
+                               (downcase (char-to-string (aref text (+ i 2)))))
+                       '("re" "ve" "ll")))
+          (setq i (+ i 3))
+          (push (substring text start i) out))
          ((and (/= c ?\r) (/= c ?\n) (not (nl-llm-unicode-digit-p c))
                (or (nl-llm-unicode-letter-p c)
                    (and next (nl-llm-unicode-letter-p next))))
