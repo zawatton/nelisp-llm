@@ -637,6 +637,8 @@ not yet been rerun after these ports.
 
 The current Emacs fixture run passes 127 core, 46 WPM, 127 SPM, 16 special,
 1,838 model, and four line-ending cases with zero differences. Its 100 KB
-encode time is 1.680 s. NeLisp has passed the same core, WPM, SPM, and special
-groups; its model and line-ending counts are still running at the time of this
-entry.
+encode time is 1.680 s. NeLisp passes the same groups with zero differences;
+its 100 KB encode time is 2.033 s. A new 341-configuration matrix (all
+pre-tokenizer names across Qwen2, Llama BPE, and GPT-2 plus the phi-3 and
+llama-spm flag combinations) is running with nine generated cases per
+configuration, including malformed UTF-8.
