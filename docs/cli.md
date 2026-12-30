@@ -428,8 +428,11 @@ backend hooks.
 Item 2 remains partial. The backend may return `:reasoning-content` and
 `:content` in its generation plist for model-specific reasoning formats; the
 front end stores and displays those fields, and a fake-backend test covers
-them. The remaining open behavior is session replay formats and exact tty
-autodetection on NeLisp. Media encoding remains a backend hook. `/clear` prints the exact `Chat history cleared.`
+them. Prompt-cache options are passed through unchanged to the :generate backend; a
+fake-backend check covers `:prompt-cache` and `:prompt-cache-ro`. The cache
+file stores model-specific token state, so its load/save encoding belongs to
+the backend hook. Exact tty autodetection on NeLisp remains open because the
+batch runtime exposes no tty predicate. Media encoding remains a backend hook. `/clear` prints the exact `Chat history cleared.`
 message; `/quit` and `/help` fall through as prompt text, like the reference.
 Reverse-prompt detection now stops the backend token
 callback as soon as the marker completes, including markers spanning token
@@ -439,7 +442,7 @@ session opens, matching the reference `std::ofstream` construction; the fake
 backend test starts from a nonempty file and checks this behavior. The DeepSeek legacy `<think>...</think>`
 form is split into assistant `reasoning_content` and `content`; session logs
 write the reference `[Start thinking]` and `[End thinking]` markers. Other
-template-specific delimiters and session replay formats remain open.
+template-specific delimiters and cache serialization remain backend work.
 `nl-llm-cli--display-text` accepts an explicit `:isatty` option for callers
 that know the output stream. In the available NeLisp batch runtime,
 `noninteractive` is `t` and `tty-type` is not defined, so automatic color

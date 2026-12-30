@@ -93,6 +93,21 @@
                                 (equal (plist-get (cadr rendered-history) :content)
                                        "hello"))))
 
+(let ((backend (nl-llm-cli-front--backend)) observed)
+  (setq backend
+        (plist-put backend :generate
+                   (lambda (_ids parameters callback)
+                     (setq observed parameters)
+                     (funcall callback 0)
+                     '(:stop-reason "eos"))))
+  (let ((session (nl-llm-cli-session-new
+                  backend '(:prompt-cache "cache.gguf" :prompt-cache-ro t))))
+    (nl-llm-cli-session-turn session "question")
+    (nl-llm-cli-front--check
+     "model cache options reach backend hook"
+     (and (equal (plist-get observed :prompt-cache) "cache.gguf")
+          (plist-get observed :prompt-cache-ro)))))
+
 (let ((backend (nl-llm-cli-front--backend)))
   (setq backend
         (plist-put
@@ -1293,4 +1308,4 @@
           (error (string-match-p ":generate-batch" (error-message-string err)))))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=63 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=64 failures=%d\n" nl-llm-cli-front--failures))
