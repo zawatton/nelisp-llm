@@ -712,5 +712,13 @@ An attempted fresh all-pre matrix (seed 903103, 341 configurations, nine
 cases each) was stopped after 26 configurations in 7m51s because each
 configuration reloads the full vocabulary separately in Emacs and NeLisp. It
 did not produce full-matrix counts, so the exhaustive boolean/pre-tokenizer
-sweep remains unverified. A fresh 59-vocabulary seed is running after the
-Spark2.5 change.
+sweep remains unverified. A fresh 59-vocabulary seed is running after these
+changes.
+
+Seed 903104 completed with 8 ID differences per runtime across 7,080 cases,
+all in the Tiny Aya and AFMOE variants; detokenized bytes matched. Tiny Aya's
+second pass now preserves the `Nd` boundary check after the separate decimal
+`num3` pass. AFMOE's right-grouping pass now applies only to decimal digits,
+so adjacent Roman-number-category characters remain in the following pass.
+The 120-case focused Tiny Aya and AFMOE variants now pass on both runtimes.
+Seed 903105 is running with both regression shapes included.

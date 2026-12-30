@@ -202,7 +202,11 @@ for index, (base, overrides) in enumerate(jobs):
             spark_shapes = (" \n", " \na", " \nword", "  \nword",
                             " \n123", "\t\n", "\n\n...", "   \n𝔷",
                             "\r\n\r\na")
-            if overrides.get("tokenizer.ggml.pre") == "spark2_5" and case_index < len(spark_shapes):
+            if (overrides.get("tokenizer.ggml.pre") == "afmoe"
+                    and case_index == 0):
+                data = "1,000,000Ⅷ3.14".encode()
+            elif (overrides.get("tokenizer.ggml.pre") == "spark2_5"
+                  and case_index < len(spark_shapes)):
                 data = spark_shapes[case_index].encode()
             elif case_index == 1:
                 # Keep a whitespace-before-symbol boundary in every broad

@@ -1440,18 +1440,19 @@ Each result is a cons whose car is `raw' or `token'."
       (and (<= #xac00 c) (<= c #xd7af))))
 
 (defun nl-llm-vocab--afmoe-chunks (text)
-  "Split TEXT with AFMOE digit-run, script-run, and DeepSeek3 callbacks."
+  "Split decimal and AFMOE script runs before DeepSeek3 spans in TEXT."
   (let ((i 0) (start 0) (n (length text)) out)
     (while (< i n)
       (let ((c (aref text i)))
         (cond
-         ((nl-llm-unicode-digit-p c)
+         ((nl-llm-unicode-decimal-p c)
           (when (< start i)
             (setq out (nconc (reverse
                               (nl-llm-vocab--deepseek3-chunks
                                (substring text start i))) out)))
           (let ((end i))
-            (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
+            (while (and (< i n)
+                        (nl-llm-unicode-decimal-p (aref text i)))
               (setq i (1+ i)))
             (let ((remainder (% (- i end) 3)) (first t))
               (when (= remainder 0) (setq remainder 3))
@@ -2107,7 +2108,7 @@ The first Tiny Aya regex requires the decimal run to end at a word boundary."
     (let (chunks)
       (dolist (piece (nreverse decimal-pieces))
         (setq chunks (nconc chunks
-                            (nl-llm-vocab--tekken-chunks piece t t nil))))
+                            (nl-llm-vocab--tekken-chunks piece t t t))))
       chunks)))
 
 (defun nl-llm-vocab--bpe-generic (v text &optional unknown-token)
