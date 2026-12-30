@@ -56,8 +56,10 @@ The b13726 `sequence` test treats objects and undefined values as sequences;
 the reference fixture covers those type edges. `range` argument-count and
 type errors and its zero-step error match reference diagnostics.
 `raise_exception` argument-count and type failures also use reference
-diagnostics. The `default` filter's missing-fallback argument error matches
-the reference too.
+diagnostics. `raise_exception` and `strftime_now` type-check their first raw
+argument slot, so a keyword in slot zero reports b13726's `KwArg` type even if
+a later positional value is present. The `default` filter's missing-fallback
+argument error matches the reference too.
 Assignments made inside nested `if` blocks remain visible afterward, while
 loop variables stay scoped and namespace fields persist across loop iterations.
 `in` and `not in` inspect mapping keys as well as sequence values.

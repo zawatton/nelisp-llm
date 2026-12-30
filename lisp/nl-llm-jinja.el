@@ -3073,29 +3073,28 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (signal 'error
                     (list (format "Function 'raise_exception' expected between 1 and 999 arguments, got %d"
                                   (length arguments)))))
-          (let ((message (if (nl-llm-jinja--keyword-argument-p
-                              (car arguments))
-                             nl-llm-jinja--missing
-                           (car arguments))))
+          (let ((message (car arguments)))
+            (when (nl-llm-jinja--keyword-argument-p message)
+              (signal 'error
+                      (list "Function 'raise_exception' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")))
             (unless (stringp message)
               (nl-llm-jinja--typed-argument-error
                "St10shared_ptrIN5jinja14value_string_tEE"
                message "raise_exception"))
             (error "Jinja Exception: %s" message)))
          ("strftime_now"
-          (let ((positional
-                 (cl-remove-if #'nl-llm-jinja--keyword-argument-p arguments)))
+          (let ((format-argument (car arguments)))
             (unless arguments
               (signal 'error
                       (list "Function 'strftime_now' expected between 1 and 999 arguments, got 0")))
-            (unless positional
+            (when (nl-llm-jinja--keyword-argument-p format-argument)
               (signal 'error
                       (list "Function 'strftime_now' expected value of type St10shared_ptrIN5jinja14value_string_tEE, got KwArg")))
-            (unless (stringp (car positional))
+            (unless (stringp format-argument)
               (nl-llm-jinja--typed-argument-error
                "St10shared_ptrIN5jinja14value_string_tEE"
-               (car positional) "strftime_now"))
-            (let ((formatted (format-time-string (car positional))))
+               format-argument "strftime_now"))
+            (let ((formatted (format-time-string format-argument)))
               (if (or (string-empty-p formatted)
                       (>= (string-bytes formatted) 100))
                   (error "strftime_now: failed to format time")
