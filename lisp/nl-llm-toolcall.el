@@ -330,7 +330,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                   (let ((key (quoted at (char-to-string (aref text at)))))
                     (cons (car key) (cadr key))))
                  (t (let ((end at))
-                      (while (and (< end size) (not (memq (aref text end) '(?: ?, ?} ?\s ?\t ?\n))))
+                      (while (and (< end size) (not (memq (aref text end) '(?: ?}))))
                         (setq end (1+ end)))
                       (when (= end at) (signal 'invalid-read-syntax (list "empty Gemma 4 key")))
                       (cons (substring text at end) end)))))

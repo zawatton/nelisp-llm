@@ -83,6 +83,7 @@ int main() {
         "<|channel>thoughtThinking<|tool_call>call:get_time{city:<|\"|>London<|\"|>, n:2}<tool_call|>",
         "<|tool_call>call:get_time{nested:{\"x\":[1,true,null]}, 'city':<|\"|>Tokyo<|\"|>}<tool_call|>",
         "<|tool_call>call:get_time{n:1}<tool_call|><|tool_call>call:get_time{n:2}<tool_call|>",
+        "<|tool_call>call:get_time{two words:1,comma,key:2}<tool_call|>",
         "<|tool_call>call:shape{edits:[{newText:<|\"|>b<|\"|>,oldText:<|\"|>a<|\"|>}],path:<|\"|>f.c<|\"|>}<tool_call|>",
         "Hello, world!",
         "<|channel>thought\nI'm\nthinking<channel|>Hello, world!\nWhat's up?",
