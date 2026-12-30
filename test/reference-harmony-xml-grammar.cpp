@@ -1418,10 +1418,13 @@ int main() {
                                   {"additionalProperties", json{{"type", "integer"},
                                       {"minimum", bound + 3}, {"maximum", bound + 8}}}};
                     break;
-                case 5: schema = json{{"type", "array"}, {"minItems", bound % 3},
-                                      {"maxItems", bound + 1},
-                                      {"items", json{{"type", "integer"},
-                                          {"minimum", bound + 3}, {"maximum", bound + 8}}}}; break;
+                case 5:
+                    schema = json{{"type", "array"},
+                                  {"minItems", seed == 1337 ? 4294967296LL : bound % 3},
+                                  {"maxItems", seed == 1337 ? 4294967298LL : bound + 1},
+                                  {"items", json{{"type", "integer"},
+                                      {"minimum", bound + 3}, {"maximum", bound + 8}}}};
+                    break;
                 case 6: schema = json{{"type", "array"},
                                       {"items", json{{"anyOf", json::array({
                                           json{{"type", "string"}},
