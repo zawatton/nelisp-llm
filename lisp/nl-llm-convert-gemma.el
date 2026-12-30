@@ -285,6 +285,10 @@ paths to decoded config.json objects. Return `(:module-paths PATHS
     (setq name (concat name ".weight")))
   (nl-llm-convert-filter-text-tensor-name name))
 
+(defun nl-llm-convert-gemma3n-norm-shift (_name)
+  "Return the b13726 Gemma3NModel norm shift, zero for all tensor names."
+  0.0)
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

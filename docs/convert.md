@@ -953,3 +953,7 @@ name mapping, as in b13726.
 Gemma3n tensor filtering appends `.weight` to names ending in `_scale`, then
 uses TextModel and ModelBase filtering. All 2,060 hand and seeded source cases
 pass on Emacs and NeLisp.
+
+Gemma3n norm shifting returns `0.0` for every tensor name. The direct b13726
+source oracle covers 1,032 hand and seeded names, including non-string values;
+all cases pass on Emacs and NeLisp.
