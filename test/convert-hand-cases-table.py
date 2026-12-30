@@ -32,6 +32,7 @@ SOURCES = [
     ('Gemma4 Unified suppress tokens', 'convert-gemma4-unified-suppress-cases.json', 12),
     ('Gemma4 Assistant filter', 'convert-gemma4-assistant-filter-cases.json', 12),
     ('Gemma4 Assistant parameters', 'convert-gemma4-assistant-parameters-cases.json', 12),
+    ('Gemma4 vision/audio force quant', 'convert-gemma4-vision-force-cases.json', 12),
 ]
 
 def compact(value, limit=90):

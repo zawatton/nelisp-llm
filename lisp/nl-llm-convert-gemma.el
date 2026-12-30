@@ -914,6 +914,22 @@ This covers the DSpark method body after inherited DFlash metadata calls."
   (unless (string-match-p (regexp-quote "masked_embedding") name)
     (nl-llm-convert-gemma4-filter-tensor-name name)))
 
+(defun nl-llm-convert-gemma4-vision-audio-is-audio-tensor (name)
+  "Apply Gemma4VisionAudioModel.is_audio_tensor from b13726 to NAME."
+  (or (string-match-p (regexp-quote "audio_tower") name)
+      (string-match-p (regexp-quote "embed_audio") name)))
+
+(defun nl-llm-convert-gemma4-vision-audio-force-quant (name parent-result)
+  "Apply Gemma4VisionAudioModel.tensor_force_quant rules to NAME.
+PARENT-RESULT is the value returned by the inherited quantization policy."
+  (if (or (and (nl-llm-convert-gemma4-vision-audio-is-audio-tensor name)
+               (or (string-match-p (regexp-quote ".conv") name)
+                   (and (string-match-p (regexp-quote "_conv") name)
+                        (string-match-p (regexp-quote ".weight") name))))
+          (string-match-p (regexp-quote "position_embedding_table") name))
+      "F32"
+    parent-result))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

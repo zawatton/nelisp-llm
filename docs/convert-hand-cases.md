@@ -208,3 +208,15 @@ These hand inputs are taken from the Gemma3n and Gemma4 method fixtures. Expecte
 | 202 | Gemma4 Assistant parameters: random-0-6 | `{"block_count":37,"hparams":{"backbone_hidden_size":32},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
 | 203 | Gemma4 Assistant parameters: random-0-7 | `{"block_count":17,"hparams":{},"rope":null}` | `error: "KeyError: 'backbone_hidden_size'"` | match |
 | 204 | Gemma4 Assistant parameters: random-0-8 | `{"block_count":70,"hparams":{"backbone_hidden_size":32},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 205 | Gemma4 vision/audio force quant: hand-0 | `"model.audio_tower.encoder.conv.weight"` | `{"force_quant":"F32","is_audio":true}` | match |
+| 206 | Gemma4 vision/audio force quant: hand-1 | `"audio_tower.proj.bias"` | `{"force_quant":"PARENT","is_audio":true}` | match |
+| 207 | Gemma4 vision/audio force quant: hand-2 | `"model.embed_audio.input.weight"` | `{"force_quant":"PARENT","is_audio":true}` | match |
+| 208 | Gemma4 vision/audio force quant: hand-3 | `"model.audio_tower.block._conv.weight"` | `{"force_quant":"F32","is_audio":true}` | match |
+| 209 | Gemma4 vision/audio force quant: hand-4 | `"model.vision_tower.encoder.position_embedding_table"` | `{"force_quant":"F32","is_audio":false}` | match |
+| 210 | Gemma4 vision/audio force quant: hand-5 | `"model.text.position_embedding_table"` | `{"force_quant":"F32","is_audio":false}` | match |
+| 211 | Gemma4 vision/audio force quant: hand-6 | `"model.audio_tower.block._conv.bias"` | `{"force_quant":"PARENT","is_audio":true}` | match |
+| 212 | Gemma4 vision/audio force quant: hand-7 | `"model.audio_tower.block.linear.weight"` | `{"force_quant":"PARENT","is_audio":true}` | match |
+| 213 | Gemma4 vision/audio force quant: hand-8 | `"ordinary.weight"` | `{"force_quant":"PARENT","is_audio":false}` | match |
+| 214 | Gemma4 vision/audio force quant: random-0-0 | `"block._conv.weight"` | `{"force_quant":"PARENT","is_audio":false}` | match |
+| 215 | Gemma4 vision/audio force quant: random-0-1 | `"model.audio_tower.block._conv.bias"` | `{"force_quant":"PARENT","is_audio":true}` | match |
+| 216 | Gemma4 vision/audio force quant: random-0-2 | `"encoder.conv.weight"` | `{"force_quant":"PARENT","is_audio":false}` | match |
