@@ -995,7 +995,7 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
 
 (cl-defstruct (nl-llm-cli-eval-state
                (:constructor nl-llm-cli--eval-state-create))
-  dataset-type sampling-config model-name cases correct)
+  dataset-type sampling-config model-name cases correct tasks all-tasks)
 
 (defun nl-llm-cli-eval-state-new (dataset-type &optional sampling-config model-name)
   "Create evaluation state for DATASET-TYPE with optional configuration.
@@ -1049,6 +1049,128 @@ previous row, as Python dictionary assignment does."
                    (setq correct (1+ correct)))))
              (nl-llm-cli-eval-state-cases state))
     (nl-llm-cli-wilson-interval correct total)))
+
+(cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
+  words index)
+
+(defconst nl-llm-cli--eval-mt-mask #xffffffff)
+
+(defun nl-llm-cli--eval-mt-seed (seed)
+  "Create Python-compatible MT19937 state for integer SEED."
+  (let* ((seed (abs seed))
+         (key (if (= seed 0) '(0)
+                (let (words)
+                  (while (> seed 0)
+                    (push (logand seed nl-llm-cli--eval-mt-mask) words)
+                    (setq seed (ash seed -32)))
+                  (nreverse words))))
+         (words (make-vector 624 0))
+         (index 1)
+         (key-index 0)
+         (remaining (max 624 (length key))))
+    (aset words 0 19650218)
+    (while (< index 624)
+      (aset words index
+            (logand nl-llm-cli--eval-mt-mask
+                    (+ (* 1812433253
+                          (logxor (aref words (1- index))
+                                  (ash (aref words (1- index)) -30)))
+                       index)))
+      (setq index (1+ index)))
+    (setq index 1)
+    (while (> remaining 0)
+      (aset words index
+            (logand nl-llm-cli--eval-mt-mask
+                    (+ (logxor (aref words index)
+                               (* (logxor (aref words (1- index))
+                                          (ash (aref words (1- index)) -30))
+                                  1664525))
+                       (nth key-index key) key-index)))
+      (setq index (1+ index) key-index (1+ key-index) remaining (1- remaining))
+      (when (= index 624) (aset words 0 (aref words 623)) (setq index 1))
+      (when (= key-index (length key)) (setq key-index 0)))
+    (setq remaining 623)
+    (while (> remaining 0)
+      (aset words index
+            (logand nl-llm-cli--eval-mt-mask
+                    (- (logxor (aref words index)
+                               (* (logxor (aref words (1- index))
+                                          (ash (aref words (1- index)) -30))
+                                  1566083941))
+                       index)))
+      (setq index (1+ index) remaining (1- remaining))
+      (when (= index 624) (aset words 0 (aref words 623)) (setq index 1)))
+    (aset words 0 #x80000000)
+    (nl-llm-cli--eval-mt-create :words words :index 624)))
+
+(defun nl-llm-cli--eval-mt-next (state)
+  "Return the next Python-compatible 32-bit MT19937 value from STATE."
+  (let* ((words (nl-llm-cli--eval-mt-words state))
+         (index (nl-llm-cli--eval-mt-index state)))
+    (when (>= index 624)
+      (dotimes (i 624)
+        (let* ((y (+ (logand (aref words i) #x80000000)
+                     (logand (aref words (mod (1+ i) 624)) #x7fffffff)))
+               (next (logxor (aref words (mod (+ i 397) 624)) (ash y -1))))
+          (when (/= 0 (logand y 1)) (setq next (logxor next #x9908b0df)))
+          (aset words i (logand nl-llm-cli--eval-mt-mask next))))
+      (setq index 0))
+    (let ((value (aref words index)))
+      (setf (nl-llm-cli--eval-mt-index state) (1+ index))
+      (setq value (logxor value (ash value -11)))
+      (setq value (logxor value (logand (ash value 7) #x9d2c5680)))
+      (setq value (logxor value (logand (ash value 15) #xefc60000)))
+      (logand nl-llm-cli--eval-mt-mask (logxor value (ash value -18))))))
+
+(defun nl-llm-cli--eval-randbelow (state maximum)
+  "Return Python `randbelow' in [0, MAXIMUM) using MT STATE."
+  (let ((bits 0) (copy maximum) value)
+    (while (> copy 0)
+      (setq bits (1+ bits) copy (ash copy -1)))
+    (while (progn
+             (setq value (ash (nl-llm-cli--eval-mt-next state) (- bits 32)))
+             (>= value maximum)))
+    value))
+
+(defun nl-llm-cli--eval-shuffle (values state)
+  "Shuffle VALUES in place using Python's integer-seeded `random' method."
+  (let ((index (1- (length values))))
+    (while (> index 0)
+      (let ((other (nl-llm-cli--eval-randbelow state (1+ index))))
+        (let ((value (aref values index)))
+          (aset values index (aref values other))
+          (aset values other value)))
+      (setq index (1- index))))
+  values)
+
+(defun nl-llm-cli-eval-state-setup-tasks (state dataset-size &optional n-cases seed)
+  "Set up STATE task order for DATASET-SIZE and optional N-CASES/SEED.
+
+This ports the chunking and shuffle loop of `EvalState.setup_tasks'."
+  (unless (> dataset-size 0) (error "Dataset size must be positive"))
+  (let* ((n-cases (or n-cases dataset-size))
+         (seed (or seed 1234))
+         (chunks (floor (+ n-cases dataset-size -1) dataset-size))
+         (rng (nl-llm-cli--eval-mt-seed seed))
+         (chunk-index 0)
+         tasks)
+    (while (< chunk-index chunks)
+      (let* ((chunk-size (min dataset-size (- n-cases (* chunk-index dataset-size))))
+             (indices (make-vector dataset-size 0)))
+        (dotimes (index dataset-size) (aset indices index index))
+        (nl-llm-cli--eval-shuffle indices rng)
+        (dotimes (offset chunk-size)
+          (let ((index (aref indices offset)))
+            (push (cons index
+                        (format "%s_%03d_%03d"
+                                (nl-llm-cli-eval-state-dataset-type state)
+                                chunk-index index))
+                  tasks)))
+        (setq chunk-index (1+ chunk-index))))
+    (setq tasks (nreverse tasks))
+    (setf (nl-llm-cli-eval-state-tasks state) tasks
+          (nl-llm-cli-eval-state-all-tasks state) (copy-sequence tasks))
+    tasks))
 
 (defconst nl-llm-cli--float32-powers-of-two
   (let ((powers (make-vector 277 0.0)))

@@ -652,8 +652,11 @@ interval port `EvalState.add_result`, `n_server_errors`, and `accuracy_ci`.
 `test/random-cli-eval-state.py` extracts those methods and `wilson_interval`
 from the b13726 Python source; 1,000 generated state updates across ten seeds
 matched exactly on Emacs and NeLisp, including duplicate task IDs, non-`ok`
-statuses, and server errors. Dataset loading/sampling, progress lines, state
-serialization/resume, and final report output remain unimplemented. The client
+statuses, and server errors. Task ordering ports `EvalState.setup_tasks`, using
+Python-compatible integer-seeded MT19937 shuffling and the source chunk loop;
+1,000 generated size/count/seed combinations matched on each runtime. Dataset
+loading, progress lines, state serialization/resume, and final report output
+remain unimplemented. The client
 accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`
 and `thread-join`; NeLisp currently lacks those functions and uses serial
