@@ -536,8 +536,9 @@ The WinoGrande CSV scanner follows the `parse_csv_row` state machine from
 oracle and compares 3,000 generated rows across nine shapes on each runtime;
 the checked seeds are `104729`, `104743`, and `8675309`.
 Benchmark helpers expand parameter dimensions, run repeated completions, and
-serialize generic result plists as md, csv, json, jsonl, or sql. These paths have
-deterministic numeric tests; they do not yet match all reference output lines.
+serialize generic result plists as md, csv, json, jsonl, or sql. The complete
+serializers are checked against source-derived reference output for generated
+full rows in all five formats.
 The CSV header field order is now checked against b13726 by
 `test/generate-cli-bench-csv.py`, which captures the `llama-bench` CSV output;
 the focused Emacs/NeLisp test compares all 42 header fields. Full benchmark
@@ -545,25 +546,27 @@ rows now reorder their fields to the same 42-column source schema regardless
 of backend plist order. CSV headers
 are unquoted and data cells use the reference's quoted escaping. The SQL
 schema is also captured from b13726 and checked across all 42 columns; its
-INSERT field order and quoted values follow the source printer. The full
-benchmark markdown row schema remains open. The JSON and JSONL
-printers now include separate `samples_ns` and `samples_ts` arrays, preserve
-the reference field typing, and use its indentation and comma layout. Their
+INSERT field order and quoted values follow the source printer. Markdown, CSV,
+JSON, JSONL, and SQL full rows are compared by
+`test/random-cli-bench-format.py`: 200 generated rows across eight seeds on
+each runtime matched the source exactly. The JSON and JSONL printers include
+separate `samples_ns` and `samples_ts` arrays, preserve reference field typing,
+and use its indentation and comma layout. Their
 sample arrays use the six-significant-digit formatting copied from the
 reference `join` stream operator; `test/generate-cli-bench-json-arrays.py`
 compiles that formatter and writes the expected fixture. Numeric average and
 deviation inputs use the six fractional digits from the reference's
-`std::to_string` calls in JSON, CSV, and SQL. Their general output still lacks
-a full benchmark-row fixture.
+`std::to_string` calls in JSON, CSV, and SQL. The remaining benchmark gap is
+constructing and running the complete live parameter matrix against a model.
 Markdown column widths, alignment, abbreviations, and the default CPU header
 now match a reference-captured two-line fixture. The source-derived model size,
 parameter count, task label, and throughput value render from reference-shaped
 row metadata, with five exact field checks covering those conversions. The
 formatter appends the build footer from row metadata and excludes those fields
 from the table. Markdown field selection follows the source's CPU/GPU column
-rules and emits dimensions whose values vary from their defaults. The full
-benchmark parameter matrix and derived input metadata are still needed to feed
-this formatter from a live benchmark run. `test/random-cli-bench-md.py` compares
+rules and emits dimensions whose values vary from their defaults. The full benchmark
+parameter matrix and derived input metadata are still needed to feed this
+formatter from a live benchmark run. `test/random-cli-bench-md.py` compares
 the selected columns against reference `llama-bench` headers across 200 cases,
 eight seeds, and six input shapes over 22 option dimensions, including device
 and tensor-split normalization; Emacs and NeLisp both had zero mismatches.
