@@ -1690,6 +1690,14 @@ int main() {
              json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", json::array({"string", "integer"})},
                                                        {"format", 1}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"anyOf", json::array({
+                      json{{"type", "string"}, {"format", 1}},
+                      json{{"type", "integer"}}})}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"oneOf", json::array({
+                      json{{"type", "string"}, {"format", 1}},
+                      json{{"type", "integer"}}})}}}}}},
          }) {
         std::string reference_error;
         try {
