@@ -3970,6 +3970,57 @@ LOAD-MODELS, when non-nil, is called first.  Otherwise call
                (funcall (cdr entry) directory))))
     nil))
 
+(defun nl-llm-convert-prepare-qkv-fusion-plan
+    (tensor-map model-tensors fuse-qkv has-attn-qkv fp8-as-q8)
+  "Return b13726 `prepare_qkv_fusion' decisions for MODEL-TENSORS.
+
+TENSOR-MAP maps source names to (TYPE . GGUF-NAME) pairs.  Each tensor in
+MODEL-TENSORS is a plist with :name and :dtype.  The result contains sorted
+layer IDs for :weights, :biases, and :fp8-skipped."
+  (let ((weights (make-hash-table :test 'eql))
+        (biases (make-hash-table :test 'eql))
+        (fp8-layers (make-hash-table :test 'eql))
+        (fusable-weights nil)
+        (fusable-biases nil)
+        (fp8-skipped nil)
+        (qkv-types '("ATTN_Q" "ATTN_K" "ATTN_V")))
+    (when (and fuse-qkv has-attn-qkv)
+      (dolist (item model-tensors)
+        (let* ((name (plist-get item :name))
+               (mapped (nl-llm-convert-tensor-type-and-name
+                        tensor-map name '(".weight" ".bias")))
+               (tensor-type (car-safe mapped))
+               (new-name (cdr-safe mapped)))
+          (when (member tensor-type qkv-types)
+            (let ((bid (cl-loop for part in (split-string new-name "\\." t)
+                                when (string-match-p "\\`[0-9]+\\'" part)
+                                return (string-to-number part))))
+              (when bid
+                (cond
+                 ((string-suffix-p ".weight" new-name)
+                  (puthash bid (cons tensor-type (gethash bid weights)) weights)
+                  (when (and (not fp8-as-q8)
+                             (equal (plist-get item :dtype) "float8_e4m3fn"))
+                    (puthash bid t fp8-layers)))
+                 ((string-suffix-p ".bias" new-name)
+                  (puthash bid (cons tensor-type (gethash bid biases)) biases))))))))
+      (maphash
+       (lambda (bid weight-types)
+         (let ((bias-types (gethash bid biases)))
+           (when (and (= (length (delete-dups (copy-sequence weight-types))) 3)
+                      (cl-every (lambda (type) (member type weight-types)) qkv-types)
+                      (or (null bias-types)
+                          (and (= (length (delete-dups (copy-sequence bias-types))) 3)
+                               (cl-every (lambda (type) (member type bias-types)) qkv-types))))
+             (if (gethash bid fp8-layers)
+                 (push bid fp8-skipped)
+               (push bid fusable-weights)
+               (when bias-types (push bid fusable-biases))))))
+       weights))
+    (list :weights (sort fusable-weights #'<)
+          :biases (sort fusable-biases #'<)
+          :fp8-skipped (sort fp8-skipped #'<))))
+
 (defun nl-llm-convert--json-object-file (file)
   "Read JSON FILE to a hash table with arrays as lists."
   (with-temp-buffer
