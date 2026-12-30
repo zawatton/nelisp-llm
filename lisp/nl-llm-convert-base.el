@@ -1318,6 +1318,20 @@ Return the configured `image_emb_dim' value or signal the source error."
       (error "ValueError: BailingMoeV3VL vision config requires out_hidden_size"))
     image-emb-dim))
 
+(defun nl-llm-convert-bailingmoe3vl-vision-modify (vision-hparams name data bid parent-transform)
+  "Apply b13726 BailingMoeV3VLVisionModel.modify_tensors local branches.
+Rename top-level projector and merger norm tensors; call PARENT-TRANSFORM
+with DATA, NAME, and BID for all Qwen3VL parent cases."
+  (unless (hash-table-p vision-hparams)
+    (error "AssertionError"))
+  (cond
+   ((or (string-prefix-p "mm.0." name) (string-prefix-p "mm.2." name))
+    (list (cons name data)))
+   ((or (equal name "visual.merger.norm.weight")
+        (equal name "visual.merger.norm.bias"))
+    (list (cons (concat "mm.input_norm." (car (last (split-string name "\\.")))) data)))
+   (t (funcall parent-transform data name bid))))
+
 (defun nl-llm-convert-bailingmoe3-block-count (hparams no-mtp)
   "Return b13726 BailingMoeV3Model.__init__ block count."
   (+ (gethash "num_hidden_layers" hparams)

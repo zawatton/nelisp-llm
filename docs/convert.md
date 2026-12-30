@@ -404,3 +404,7 @@ runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.
+The BailingMoeV3VL vision tensor method now handles its two direct projector
+branches and merger norm rename, and routes remaining tensors through an
+explicit parent callback. Its 69 cases compare these branches with the b13726
+method; the inherited Qwen3VL tensor rewrites still need their own port.
