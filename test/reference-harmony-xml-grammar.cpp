@@ -1385,7 +1385,7 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 41; case_index++) {
+        for (int case_index = 0; case_index < 42; case_index++) {
             int shape = case_index == 0 ? 3 : case_index == 1 ? 1 : case_index == 2 ? 2 : case_index + 1;
             // The extra-property object union is large; keep its exact reference
             // output once, while sampling an unbounded root integer in the other seeds.
@@ -1640,12 +1640,15 @@ int main() {
                                            json{{"type", "boolean"}}})},
                                        {"enum", json::array()}}; break;
                 case 41: schema = json{{"type", "string"}, {"format", "email"}}; break;
-                case 42: schema = json{{"type", "array"}, {"minItems", 1},
-                                       {"items", json{{"type", "array"}, {"maxItems", 2},
-                                           {"items", json{{"anyOf", json::array({
-                                               object_branch,
-                                               json{{"type", "string"},
-                                                    {"pattern", "^[A-Z]{2}$"}}})}}}}}}; break;
+                case 42:
+                    if (seed == 1337) schema = json{{"type", json::array({"string", "integer"})}};
+                    else if (seed == 2025) schema = json{{"type", json::array({"string", "boolean"})}};
+                    else if (seed == 24301) schema = json{{"type", json::array({"integer", "number"})}};
+                    else if (seed == 19088743) schema = json{{"type", json::array({"string", "null"})}};
+                    else if (seed == 124076833) schema = json{{"type", json::array({"integer", "boolean"})}};
+                    else if (seed == 12648430) schema = json{{"type", json::array({"number", "string"})}};
+                    else schema = json{{"type", json::array({"null", "string"})}};
+                    break;
                 default: schema = json{{"type", "object"},
                                        {"properties", json{{"name", json{{"type", "string"}}}}},
                                        {"additionalProperties", json{{"type", "array"},

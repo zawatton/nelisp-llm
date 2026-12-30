@@ -3014,8 +3014,8 @@ Return the grammar rules under NAME, falling back to a string rule."
 
 (defun nl-llm-toolcall--harmony-xml-schema-union (schema)
   "Return SCHEMA's anyOf, oneOf, or expanded type-array alternatives."
-  (or (plist-get schema :anyOf)
-      (plist-get schema :oneOf)
+  (or (and (not (plist-member schema :properties))
+           (or (plist-get schema :oneOf) (plist-get schema :anyOf)))
       (let ((type (plist-get schema :type)))
         (when (and (plist-member schema :type)
                    (not (stringp type))
@@ -4578,7 +4578,7 @@ Follow b13726 schema-node precedence so shadowed keywords remain ignored."
              (const-p (plist-member schema :const))
              (const-value (plist-get schema :const))
              (enum (plist-get schema :enum))
-             (union (or (plist-get schema :anyOf) (plist-get schema :oneOf)))
+             (union (nl-llm-toolcall--harmony-xml-schema-union schema))
              (properties (plist-get schema :properties))
              (items (nl-llm-toolcall--harmony-xml-unwrapping-allof
                      (plist-get schema :items)))
