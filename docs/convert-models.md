@@ -97,7 +97,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `FishOmniModel` | `Drama3MmprojModel` | `conversion/drama3.py (mmproj:drama3)` | — |
 | not done | `FishRealtimeThinkerModel` | `FishRealtimeThinkerMmprojModel` | `conversion/fish_realtime.py (mmproj:fish_realtime)` | — |
 | not done | `FlintForCausalLM` | `FlintModel` | `conversion/flint.py (text:flint)` | — |
-| not done | `GPT2LMHeadModel` | `GPT2Model` | `conversion/gpt2.py (text:gpt2)` | — |
+| not done | `GPT2LMHeadModel` | `GPT2Model` | `conversion/gpt2.py (text:gpt2)` | `test/convert-gpt2-test.el`<br>`test/convert-gpt2-modify-test.el` |
 | not done | `GPTBigCodeForCausalLM` | `StarCoderModel` | `conversion/starcoder.py (text:starcoder)` | — |
 | not done | `GPTNeoXForCausalLM` | `GPTNeoXModel` | `conversion/gptneox.py (text:gptneox)` | — |
 | not done | `GPTRefactForCausalLM` | `RefactModel` | `conversion/refact.py (text:refact)` | — |

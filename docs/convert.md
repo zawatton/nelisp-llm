@@ -1118,3 +1118,8 @@ name with `model.` and delegates to the Gemma4 vision/audio tensor transforms.
 The b13726 `EmbeddingGemma2VisionAudioModel.modify_tensors` method is executed
 directly by the shared shape generator; the combined Emacs and NeLisp check
 covers 1,033 cases.
+
+GPT-2 tensor modification drops `.attn.bias` and `.attn.masked_bias` tensors,
+transposes the first two axes of attention and MLP projection weights, and
+passes other names and data through the parent mapping path. The b13726 method
+is executed on 776 fixed and seeded shape cases on both runtimes.
