@@ -765,7 +765,8 @@ exposed by the approved Lisp sources.
 | Tensor-type-file parsing acceptance, 16 valid/malformed and whitespace cases (including form-feed and vertical-tab separators) | pass on Emacs and NeLisp against b13726 `llama-quantize` |
 | `--target-bpw`, `--target-size`, and `--target-scoring` parsing, option interactions, and `get_ftype` selection, 1,404 edge/random inputs | pass on Emacs and NeLisp against b13726 |
 | Ordered tensor-list mix context and type selection | exact b13726 results for 1,876 tensors across five seeds on Emacs and NeLisp |
-| Full model loading, output GGUF writing, and quantize CLI integration | not implemented; model I/O hook described below |
+| GGUF metadata and tensor-directory reader | exact b13726 results for v2/v3, empty tables, all 37 GGML types, and a 220-tensor table on Emacs and NeLisp |
+| GGUF tensor payload access, output writing, and quantize CLI integration | not implemented yet; model I/O hook described below |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -807,13 +808,14 @@ exposed by the approved Lisp sources.
 
 ## Hooks wanted
 
-- The approved Lisp sources expose a pure-Lisp GGUF reader for imatrix files,
-  but no full model tensor metadata/payload reader or GGUF writer. The ordered
-  resolver can consume an already loaded tensor list, but the command-line
-  quantizer cannot stream model tensors or emit a converted model without that
-  interface. A model I/O hook must provide ordered tensor names, shapes,
-  source types, raw payloads, model hparams/architecture, metadata copying, and
-  output payload replacement.
+- The approved Lisp sources expose pure-Lisp readers for imatrix GGUF files
+  and for a model's GGUF metadata/tensor directory. The latter returns tensor
+  names, shapes, source types, relative payload offsets, and encoded byte
+  sizes without reading payloads. Payload-range access, model metadata copying,
+  and GGUF output writing are still missing, so the command-line quantizer
+  cannot yet stream model tensors or emit a converted model. The remaining
+  model I/O interface must connect those directory records to raw payload
+  chunks and output payload replacement.
 - Probe metadata and weighted quantizer execution still need integration
   through that model I/O hook before end-to-end `llama-quantize` behavior can
   be compared with b13726.

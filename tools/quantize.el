@@ -6,6 +6,7 @@
 
 (require 'cl-lib)
 (require 'nl-llm-ggml-types)
+(require 'nl-llm-quantize)
 
 (defconst nl-llm-quantize--ftypes
   '(("Q1_0" 40 q1_0) ("Q2_0" 41 q2_0) ("Q4_0" 2 q4_0)
@@ -1388,6 +1389,119 @@ read or write GGUF model files."
             (setq attention-index (1+ attention-index)))
           (when (eq category 'ffn_down)
             (setq down-index (1+ down-index))))))))
+
+(defun nl-llm-quantize--gguf-directory-u32 (raw offset)
+  "Read an unsigned 32-bit value from RAW at OFFSET, checking its extent."
+  (when (> (+ offset 4) (length raw))
+    (error "Truncated GGUF at byte %d" offset))
+  (nl-llm-ggml--read-u32le raw offset))
+
+(defun nl-llm-quantize--gguf-directory-from-prefix (raw file-size)
+  "Parse the GGUF directory in RAW, whose complete file has FILE-SIZE bytes.
+Signal `Truncated GGUF' when RAW does not yet contain the complete header."
+  (let ((size (length raw)))
+    (unless (and (>= size 24) (string= (substring raw 0 4) "GGUF"))
+      (if (< size 24) (error "Truncated GGUF header")
+        (error "Invalid GGUF magic")))
+    (let* ((version (nl-llm-quantize--gguf-directory-u32 raw 4))
+           (n-tensors (nl-llm-quantize--gguf-u64 raw 8))
+           (n-kv (nl-llm-quantize--gguf-u64 raw 16))
+           (metadata nil) (tensors nil) (seen (make-hash-table :test 'equal))
+           (offset 24))
+      (unless (memq version '(2 3))
+        (error "Unsupported GGUF version %d" version))
+      (when (or (> n-tensors file-size) (> n-kv file-size))
+        (error "Invalid GGUF table sizes"))
+      (dotimes (_ n-kv)
+        (let* ((key-pair (nl-llm-quantize--gguf-string raw offset))
+               (key (car key-pair)) (type-offset (cdr key-pair))
+               (type (nl-llm-quantize--gguf-directory-u32 raw type-offset))
+               (value-pair
+                (nl-llm-quantize--gguf-metadata-value raw (+ type-offset 4) type)))
+          (when (assoc key metadata)
+            (error "Duplicate GGUF metadata key %s" key))
+          (push (cons key (list :type type :value (car value-pair))) metadata)
+          (setq offset (cdr value-pair))))
+      (setq metadata (nreverse metadata))
+      (dotimes (_ n-tensors)
+        (let* ((name-pair (nl-llm-quantize--gguf-string raw offset))
+               (name (car name-pair)) (cursor (cdr name-pair))
+               (n-dims (nl-llm-quantize--gguf-directory-u32 raw cursor))
+               (cursor (+ cursor 4)) (dims nil) (elements 1))
+          (unless (and (> n-dims 0) (<= n-dims 4))
+            (error "Invalid GGUF tensor dimensions for %s" name))
+          (dotimes (_ n-dims)
+            (let ((dim (nl-llm-quantize--gguf-u64 raw cursor)))
+              (when (= dim 0) (error "Empty GGUF tensor dimension for %s" name))
+              (push dim dims)
+              (setq elements (* elements dim) cursor (+ cursor 8))))
+          (setq dims (nreverse dims))
+          (let* ((type-id (nl-llm-quantize--gguf-directory-u32 raw cursor))
+                 (tensor-offset (nl-llm-quantize--gguf-u64 raw (+ cursor 4)))
+                 (type (cdr (assq type-id nl-llm-ggml--enum-names)))
+                 (description (and type (nl-llm-ggml-type type)))
+                 (block (and description (plist-get description :block)))
+                 (block-bytes (and description (plist-get description :bytes))))
+            (unless description
+              (error "Unknown GGUF tensor type id %d for %s" type-id name))
+            (unless (= (% (car dims) block) 0)
+              (error "GGUF tensor %s has non-block-aligned first dimension" name))
+            (when (or (gethash name seen)
+                      (> (+ tensor-offset (* (/ elements block) block-bytes))
+                         file-size))
+              (error "Invalid or duplicate GGUF tensor %s" name))
+            (puthash name t seen)
+            (push (list :name name :dimensions dims :elements elements
+                        :type type :type-id type-id :offset tensor-offset
+                        :byte-size (* (/ elements block) block-bytes))
+                  tensors)
+            (setq offset (+ cursor 12)))))
+      (setq tensors (nreverse tensors))
+      (let* ((alignment (or (nl-llm-quantize--gguf-get
+                             metadata "general.alignment") 32)))
+        (unless (and (integerp alignment) (> alignment 0))
+          (error "Invalid GGUF alignment %S" alignment))
+        (let ((data-start
+               (if tensors
+                   (* (/ (+ offset (1- alignment)) alignment) alignment)
+                 offset)))
+          (when (and tensors
+                     (cl-some (lambda (tensor)
+                                (> (+ data-start (plist-get tensor :offset)
+                                      (plist-get tensor :byte-size)) file-size))
+                              tensors))
+            (error "GGUF tensor payload exceeds file size"))
+          (list :version version :alignment alignment :metadata metadata
+                :tensors tensors :data-start data-start :file-size file-size))))))
+
+(defun nl-llm-quantize-read-gguf-directory (file)
+  "Read FILE's GGUF metadata and tensor directory without reading payloads.
+Return version, alignment, metadata entries, tensor shapes/types/relative
+offsets, aligned data-start, and file-size.  Prefix reads grow only as needed
+to cover the directory, so model payloads are not copied into Lisp memory."
+  (unless (file-readable-p file) (error "Cannot read GGUF file %s" file))
+  (let* ((file-size (file-attribute-size (file-attributes file)))
+         (prefix-size (min file-size 4096))
+         (result nil) (done nil))
+    (while (not done)
+      (let ((raw
+             (with-temp-buffer
+               (set-buffer-multibyte nil)
+               (let ((coding-system-for-read 'binary))
+                 (insert-file-contents-literally file nil 0 prefix-size))
+               (buffer-substring-no-properties (point-min) (point-max)))))
+        (condition-case err
+            (setq result
+                  (nl-llm-quantize--gguf-directory-from-prefix raw file-size)
+                  done t)
+          (error
+           (let ((message (error-message-string err)))
+             (if (and (< prefix-size file-size)
+                      (or (string-prefix-p "Truncated GGUF" message)
+                          (eq (car err) 'args-out-of-range)))
+                 (setq prefix-size (min file-size (* 2 prefix-size)))
+               (signal (car err) (cdr err))))))))
+    result))
 
 (provide 'nl-llm-quantize-options)
 
