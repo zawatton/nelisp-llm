@@ -3098,6 +3098,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
   (let* ((items (nl-llm-toolcall--harmony-xml-unwrapping-allof
                  (plist-get schema :items)))
          (item-type (plist-get items :type))
+         (item-ref-name (plist-get items :nl-llm-toolcall-ref-name))
          (item-const-p (plist-member items :const))
          (item-const (plist-get items :const))
          (item-enum (plist-get items :enum))
@@ -3111,7 +3112,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
          (item-minimum (plist-get items :minimum))
          (item-maximum (plist-get items :maximum))
          (item-value
-          (cond ((or item-const-p item-enum item-union
+          (cond (item-ref-name (concat name "-item"))
+                ((or item-const-p item-enum item-union
                      (and (equal item-type "object") item-properties)
                      (and (equal item-type "array") nested-items)
                      (and (equal item-type "string")
@@ -3158,6 +3160,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                        (funcall quote "]")))
          (rules nil) (types nil))
     (when item-type (push item-type types))
+    (when item-ref-name
+      (let ((reference (nl-llm-toolcall--harmony-xml-ref-schema-rules items quote)))
+        (setq rules (append (cadr reference) rules)
+              types (append (nth 2 reference) types))
+        (push (format "%s ::= %s\n" item-value (car reference)) rules)))
     (when item-const-p
       (push (format "%s ::= %s\n" item-value
                     (funcall quote (nl-llm-toolcall--json-serialize-value item-const)))
@@ -3535,6 +3542,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (let* ((sub-name (concat name "-additional"))
              (key-name (concat sub-name "-k"))
              (value-schema (and (listp additional) (plist-get additional :type)))
+             (value-ref-name (and (listp additional)
+                                  (plist-get additional :nl-llm-toolcall-ref-name)))
              (value-minimum (and (listp additional) (plist-get additional :minimum)))
              (value-maximum (and (listp additional) (plist-get additional :maximum)))
              (value-properties (and (listp additional)
@@ -3581,7 +3590,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                (or (plist-get additional :anyOf)
                                    (plist-get additional :oneOf))))
              (value-name
-              (cond ((or value-const-p value-enum value-union)
+              (cond (value-ref-name (concat sub-name "-value"))
+                    ((or value-const-p value-enum value-union)
                      (concat sub-name "-value"))
                     ((and (equal value-schema "object") value-properties)
                      (concat sub-name "-value"))
@@ -3620,6 +3630,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
           (push "string" types))
         (when properties
           (setq additional-key-name key-name))
+        (when value-ref-name
+          (let ((reference
+                 (nl-llm-toolcall--harmony-xml-ref-schema-rules additional quote)))
+            (dolist (line (cadr reference)) (push line rules))
+            (push (format "%s ::= %s\n" value-name (car reference)) rules)
+            (setq types (append (nth 2 reference) types))))
         (push (cons "*" value-name) kv-rules)
         (setq optional-keys (append optional-keys (list "*")))
         (when value-schema (push value-schema types))
@@ -4113,6 +4129,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                 rules))
         (when (and (equal type "array") items)
           (let* ((item-type (plist-get items :type))
+                 (item-ref-name (plist-get items :nl-llm-toolcall-ref-name))
                  (item-const-p (plist-member items :const))
                  (item-const (plist-get items :const))
                  (item-enum (plist-get items :enum))
@@ -4125,7 +4142,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (item-max-length (or (plist-get items :maxLength) 2147483647))
                  (item-minimum (plist-get items :minimum))
                  (item-maximum (plist-get items :maximum))
-                 (item-value (cond ((or item-const-p item-enum item-union
+                 (item-value (cond (item-ref-name (format "%s-item" value))
+                                   ((or item-const-p item-enum item-union
                                         (and (equal item-type "object") item-properties)
                                         (and (equal item-type "array") item-items))
                                     (format "%s-item" value))
@@ -4170,6 +4188,12 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                          item-value)))
                              (if (= min-items 0) (concat "(" body ")?") body))))))
             (when item-type (push item-type types))
+            (when item-ref-name
+              (let ((reference
+                     (nl-llm-toolcall--harmony-xml-ref-schema-rules items quote)))
+                (dolist (line (cadr reference)) (push line rules))
+                (push (format "%s ::= %s\n" item-value (car reference)) rules)
+                (setq types (append (nth 2 reference) types))))
             (when item-const-p
               (push (format "%s ::= %s\n" item-value
                             (funcall quote (nl-llm-toolcall--json-serialize-value item-const)))

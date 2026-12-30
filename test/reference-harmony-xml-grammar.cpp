@@ -1306,8 +1306,8 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 27; case_index++) {
-            const int shape = case_index % 27;
+        for (int case_index = 0; case_index < 29; case_index++) {
+            const int shape = case_index % 29;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1431,9 +1431,18 @@ int main() {
                                                 {"maximum", bound + 10}},
                                            json{{"type", "integer"}, {"minimum", bound + 5},
                                                 {"maximum", bound + 20}}})}}}}; break;
-                default: schema = json{{"type", "object"},
+                case 26: schema = json{{"type", "object"},
                                        {"properties", json{{"choice", json{{"$ref", "#/$defs/choice"}}}}},
                                        {"required", json::array({"choice"})},
+                                       {"$defs", json{{"choice", json{{"type", "integer"},
+                                           {"minimum", bound + 2}, {"maximum", bound + 7}}}}}}; break;
+                case 27: schema = json{{"type", "array"},
+                                       {"items", json{{"$ref", "#/$defs/choice"}}},
+                                       {"$defs", json{{"choice", json{{"type", "integer"},
+                                           {"minimum", bound + 2}, {"maximum", bound + 7}}}}}}; break;
+                default: schema = json{{"type", "object"},
+                                       {"properties", json{{"name", json{{"type", "string"}}}}},
+                                       {"additionalProperties", json{{"$ref", "#/$defs/choice"}}},
                                        {"$defs", json{{"choice", json{{"type", "integer"},
                                            {"minimum", bound + 2}, {"maximum", bound + 7}}}}}}; break;
             }
