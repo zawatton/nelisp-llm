@@ -2538,27 +2538,17 @@ separators.  DEPTH tracks recursive containers."
                  (nconc result (list (nl-llm-jinja--eval argument vars)))))))
     result))
 
-(defun nl-llm-jinja--apply-macro (macro arguments &optional caller)
+(defun nl-llm-jinja--apply-macro (macro arguments &optional caller call-vars)
   "Apply compiled MACRO to evaluated ARGUMENTS and return its output.
 When CALLER is non-nil, bind it as the macro's caller function."
   (when (>= nl-llm-jinja--macro-depth 128)
     (error "macro calls are nested more than 128 levels deep"))
   (let ((nl-llm-jinja--macro-depth (1+ nl-llm-jinja--macro-depth))
         (max-lisp-eval-depth (max max-lisp-eval-depth 10000)))
-    (let* ((params (nth 1 macro))
-         (body (nth 2 macro))
-         (captured (nth 3 macro))
-         (positionals (mapcar (lambda (argument)
-                                (when (eq (car argument) 'pos)
-                                  (cadr argument)))
-                              (cl-remove-if (lambda (argument)
-                                              (eq (car argument) 'kw))
-                                            arguments)))
-         (keywords (mapcar (lambda (argument)
-                             (cons (cadr argument) (nth 2 argument)))
-                           (cl-remove-if-not (lambda (argument)
-                                               (eq (car argument) 'kw))
-                                             arguments)))
+    (let* ((macro-name (nth 1 macro))
+         (params (nth 2 macro))
+         (body (nth 3 macro))
+         (captured (nth 4 macro))
          (vars (if (hash-table-p captured)
                    (copy-hash-table captured)
                  captured))
@@ -2567,19 +2557,26 @@ When CALLER is non-nil, bind it as the macro's caller function."
       (setq vars (nl-llm-jinja--bind vars "caller" caller)))
     (dolist (parameter params)
       (let* ((name (car parameter))
-             (keyword (assoc-string name keywords))
-             (value (cond (keyword (cdr keyword))
-                          ((< index (length positionals)) (nth index positionals))
+             (keyword (cl-find-if
+                       (lambda (argument)
+                         (and (eq (car argument) 'kw)
+                              (equal (cadr argument) name)))
+                       arguments))
+             (argument (nth index arguments))
+             (value (cond (keyword (nth 2 keyword))
+                          ((and argument (eq (car argument) 'pos)
+                                (< index (length arguments)))
+                           (cadr argument))
+                          ((< index (length arguments)) nl-llm-jinja--missing)
                           ((not (eq (cdr parameter) nl-llm-jinja--missing))
-                           (nl-llm-jinja--eval (cdr parameter) captured))
-                          (t (error "Jinja macro missing argument: %s" name)))))
-        (unless keyword
-          (when (< index (length positionals))
-            (setq index (1+ index))))
-        (setq vars (nl-llm-jinja--bind vars name value))))
-    (when (or (< index (length positionals))
-              (> (length keywords) (length params)))
-      (error "Jinja macro received too many arguments"))
+                           (nl-llm-jinja--eval (cdr parameter)
+                                               (or call-vars captured)))
+                          (t (signal 'error
+                                     (list (format
+                                            "Not enough arguments provided to '%s'"
+                                            macro-name)))))))
+        (setq vars (nl-llm-jinja--bind vars name value)))
+      (setq index (1+ index)))
       (nl-llm-jinja--render-nodes body vars))))
 
 (defun nl-llm-jinja--apply-caller (caller arguments)
@@ -2750,7 +2747,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
            (if (eq (car callee) 'nl-llm-jinja-macro)
                (nl-llm-jinja--apply-macro
                 callee (nl-llm-jinja--eval-macro-arguments
-                        (nth 2 expression) vars))
+                        (nth 2 expression) vars) nil vars)
              (nl-llm-jinja--apply-caller
               callee (nl-llm-jinja--eval-call-arguments
                       (nth 2 expression) vars)))
@@ -3781,7 +3778,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
         (setq vars
               (nl-llm-jinja--bind
                vars (nth 1 node)
-               (list 'nl-llm-jinja-macro (nth 2 node) (nth 3 node) vars)))
+               (list 'nl-llm-jinja-macro (nth 1 node) (nth 2 node)
+                     (nth 3 node) vars)))
         "")
        ('call-block
         (let ((macro (nl-llm-jinja--lookup (nth 1 node) vars))
@@ -3792,7 +3790,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
             (error "Jinja call target is not a macro: %s" (nth 1 node)))
           (nl-llm-jinja--apply-macro
            macro (nl-llm-jinja--eval-macro-arguments (nth 2 node) vars)
-           caller)))
+           caller vars)))
        ('break
         (unless (> nl-llm-jinja--loop-depth 0)
           (error "Jinja break outside loop"))

@@ -314,6 +314,11 @@ CASES = [
      "{{ data|tojson(**json_options) }}",
      {"xs": [1, 2], "kw": {"c": 5}, "data": {"z": 2, "a": 1},
       "json_options": {"indent": 1, "sort_keys": True}}),
+    ("macro binding ignores extras and honors first keyword",
+     "{% macro f(x) %}{{ x }}{% endmacro %}"
+     "{{ f(1, 2) }}|{{ f(1, x=2) }}|{{ f(x=1, x=2) }}|"
+     "{% set fallback = 'early' %}{% macro defaulted(x=fallback) %}"
+     "{{ x }}{% endmacro %}{% set fallback = 'late' %}{{ defaulted() }}", {}),
     ("caller accepts keyword arguments",
      "{% macro invoke() %}{{ caller(name='Ada') }}{% endmacro %}"
      "{% call(name) invoke() %}{{ name }}{% endcall %}", {}),
