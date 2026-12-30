@@ -223,6 +223,7 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("join-undefined-too-many", "Function 'join' expected between 1 and 3 arguments, got 4"),
                       ("join-object-filter", "NotImplemented: object join not implemented"),
                       ("append-missing", "Function 'append' expected between 2 and 999 arguments, got 1"),
+                      ("default-keyword-slot", "KwArg has no builtins"),
                       ("pop-too-many", "Function 'pop' expected between 1 and 2 arguments, got 3"),
                       ("pop-keyword-slot",
                        "KwArg is not an int value"),

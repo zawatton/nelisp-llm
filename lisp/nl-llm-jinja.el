@@ -1523,6 +1523,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 
 (defun nl-llm-jinja--filter (value name arguments)
   "Apply filter NAME with evaluated ARGUMENTS to VALUE."
+  (when (nl-llm-jinja--keyword-argument-p value)
+    (signal 'error (list "KwArg has no builtins")))
   (when (and (stringp value)
              (member name '("first" "last" "reverse" "sort" "min" "max"
                             "unique" "select" "reject" "selectattr"
@@ -1848,8 +1850,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
            (t (error "Jinja length filter requires a sequence or mapping"))))
     ((or "default" "d")
      (let* ((fallback-argument (car arguments))
-            (fallback (if (nl-llm-jinja--keyword-argument-p fallback-argument)
-                          "" fallback-argument))
+            (fallback fallback-argument)
             (keyword-boolean (assoc-string "boolean" arguments))
             (argument-count (1+ (length arguments)))
             (boolean-arg (if keyword-boolean (cdr keyword-boolean)
@@ -4275,6 +4276,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
 (defun nl-llm-jinja--string (value)
   "Return Jinja's display string for VALUE in the supported scalar subset."
   (cond ((eq value nl-llm-jinja--missing) "")
+        ((nl-llm-jinja--keyword-argument-p value) "")
         ((eq value t) "True")
         ((eq value :false) "False")
         ((null value) "")
@@ -4324,7 +4326,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
 
 (defun nl-llm-jinja--display (value)
   "Return the text parts b13726 gathers when displaying VALUE directly."
-  (cond ((nl-llm-jinja--array-like-p value)
+  (cond ((nl-llm-jinja--keyword-argument-p value) "")
+        ((nl-llm-jinja--array-like-p value)
          (mapconcat #'nl-llm-jinja--display (nl-llm-jinja--array-values value) ""))
         ((and (consp value) (not (consp (car value))))
          (mapconcat #'nl-llm-jinja--display value ""))
