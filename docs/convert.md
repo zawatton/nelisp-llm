@@ -407,7 +407,13 @@ cases match the constructor's values and failure conditions on both runtimes.
 The BailingMoeV3VL vision tensor method now handles its two direct projector
 branches and merger norm rename, and routes remaining tensors through an
 explicit parent callback. Its 69 cases compare these branches with the b13726
-method; the inherited Qwen3VL tensor rewrites still need their own port.
+method; the inherited Qwen3VL tensor rewrites are covered by the following
+Qwen3VL-specific source cases.
+The Qwen3VL vision constructor now computes a missing image size, aliases
+`num_heads` and `depth`, and builds the deepstack layer mask with Python list
+index behavior. Its test executes the b13726 initializer on 12 named edge
+cases and 512 seeded shapes of config values; all 524 cases pass on Emacs and
+NeLisp.
 The b13726 Qwen3VL vision tensor method is now ported for deepstack merger
 renames, merger FC/norm renames, temporal patch splitting, patch bias, and the
 ordinary MMPROJ tensor-name mapping path. Its 77 varied reference cases pass on

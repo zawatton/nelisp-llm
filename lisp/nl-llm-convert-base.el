@@ -1401,6 +1401,43 @@ Return the mapped name and unchanged DATA, or signal the source map error."
       (error "ValueError: Can not map tensor %s" (nl-llm-convert--python-repr name)))
     (cons mapped data)))
 
+(defun nl-llm-convert-qwen3vl-vision-init (vision-hparams)
+  "Apply b13726 Qwen3VLVisionModel.__init__ vision config changes.
+Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
+  (if (or (null vision-hparams) (eq vision-hparams :null))
+      :null
+    (let* ((result (copy-hash-table vision-hparams))
+           (missing (make-symbol "missing"))
+           (num-pos (gethash "num_position_embeddings" result 2304))
+           (patch-size (gethash "patch_size" result 16))
+           (indices (gethash "deepstack_visual_indexes" result nil))
+           (depth (gethash "depth" result :null))
+           (depth-value (if (or (eq depth :null) (not (nl-llm-convert--python-truthy-p depth)))
+                            0
+                          (if (eq depth t) 1
+                            (if (numberp depth) (truncate depth)
+                            (let ((digits (nl-llm-convert--python-int-text depth)))
+                              (if digits (string-to-number digits)
+                                (error "ValueError: invalid literal for int()")))))))
+           (mask (make-list (max 0 depth-value) :false)))
+      (when (eq (gethash "image_size" result missing) missing)
+        (puthash "image_size" (truncate (* (sqrt num-pos) patch-size)) result))
+      (puthash "num_attention_heads" (gethash "num_heads" result :null) result)
+      (puthash "num_hidden_layers" depth result)
+      (unless (or (null indices) (eq indices :null) (listp indices) (stringp indices))
+        (error "TypeError: deepstack_visual_indexes is not iterable"))
+      (when (eq indices :null)
+        (error "TypeError: 'NoneType' object is not iterable"))
+      (dolist (index (if (stringp indices) (string-to-list indices) indices))
+        (unless (or (integerp index) (eq index t) (eq index :false))
+          (error "TypeError: list indices must be integers or slices, not float"))
+        (let* ((index (if (eq index t) 1 (if (eq index :false) 0 index)))
+               (position (if (< index 0) (+ depth-value index) index)))
+          (unless (and (>= position 0) (< position depth-value))
+            (error "IndexError: list assignment index out of range"))
+          (setcar (nthcdr position mask) t)))
+      (list result mask))))
+
 (defun nl-llm-convert-bailingmoe3-block-count (hparams no-mtp)
   "Return b13726 BailingMoeV3Model.__init__ block count."
   (+ (gethash "num_hidden_layers" hparams)
