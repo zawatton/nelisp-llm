@@ -881,6 +881,16 @@ branch is not selected. WEIGHT is supplied by the safetensors reader."
   (puthash "intermediate_size" (gethash "moe_intermediate_size" hparams) hparams)
   hparams)
 
+(defun nl-llm-convert-bienenelfe1-gguf-operations (hparams)
+  "Return b13726 Bienenelfe1Model.set_gguf_parameters writer calls."
+  (list (list 'add_expert_shared_feed_forward_length
+              (gethash "shared_expert_intermediate_size" hparams))
+        (list 'add_sliding_window_pattern
+              (mapcar (lambda (type)
+                        (if (equal type "sliding_attention") t :false))
+                      (gethash "layer_types" hparams)))
+        (list 'add_expert_gating_func "SIGMOID")))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
