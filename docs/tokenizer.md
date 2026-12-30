@@ -236,6 +236,14 @@ two observed oracle results cannot both follow that source path. I left the
 WPM implementation source-aligned and recorded the exact bytes and outputs
 rather than making an oracle-only branch.
 
+Ported the BPE unknown-piece fallback from `llm_tokenizer_bpe_session`:
+byte-encoded BPE now looks up each byte of an unknown encoded piece as a
+one-byte token string. It no longer looks those bytes up in the `<0xXX>`
+fallback table, which b13726 uses only for non-byte-encoded BPE. Seed 87332,
+Falcon model 6 (120 generated cases), now matches all IDs and both detokenized
+outputs in Emacs and NeLisp. This includes vertical tab and control bytes whose
+encoded symbols have no direct vocabulary entry.
+
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in

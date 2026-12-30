@@ -1957,7 +1957,11 @@ When UNKNOWN-TOKEN is non-nil, retain one -1 for each unrecognized final symbol.
               (dotimes (j (length b))
                 (let ((byte-id
                        (if (nl-llm-vocab-byte-encode v)
-                           (aref (nl-llm-vocab-byte-ids v) (aref b j))
+                           ;; llama.cpp looks up each byte of the encoded BPE
+                           ;; piece as a one-byte token string.  It does not
+                           ;; use the <0xXX> fallback table on byte-encoded
+                           ;; vocabularies.
+                           (nl-llm-vocab--id v (unibyte-string (aref b j)))
                          (nl-llm-vocab--id
                           v (format "<0x%02X>" (aref b j))))))
                   ;; b13726 skips bytes absent from the model's fallback table.
