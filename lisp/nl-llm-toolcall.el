@@ -3334,6 +3334,26 @@ Return the grammar rules under NAME, falling back to a string rule."
               rules)))
     (cons (cons rule (nreverse rules)) types)))
 
+(defun nl-llm-toolcall--harmony-xml-register-property-rule
+    (name key value quote definitions)
+  "Register property KEY's VALUE rule under NAME like b13726."
+  (let* ((base (format "%s-%s-kv" name key))
+         (rule-body
+          (format "%s space %s space %s"
+                  (funcall quote (concat "\"" key "\""))
+                  (funcall quote ":") value))
+         (same (cl-find-if (lambda (entry)
+                             (and (equal key (nth 1 entry))
+                                  (equal rule-body (nth 3 entry))))
+                           definitions)))
+    (if same
+        (list (car same) definitions)
+      (let ((rule-name base) (suffix 0))
+        (while (cl-some (lambda (entry) (equal rule-name (car entry))) definitions)
+          (setq rule-name (format "%s%d" base suffix)
+                suffix (1+ suffix)))
+        (list rule-name (cons (list rule-name key value rule-body) definitions))))))
+
 (defun nl-llm-toolcall--harmony-xml-object-schema-rules (schema name quote)
   "Return b13726-style object rules and primitive types from SCHEMA."
   (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
@@ -3345,7 +3365,8 @@ Return the grammar rules under NAME, falling back to a string rule."
         (open-empty (and (null (plist-get schema :properties))
                          (eq (plist-get schema :additionalProperties) t)))
         (rules nil) (types nil) (required-keys nil) (optional-keys nil)
-        (kv-rules nil) (additional-key-name nil))
+        (kv-rules nil) (kv-definitions nil) (kv-name-map nil)
+        (additional-key-name nil))
     (cl-loop for (key child) on properties by #'cddr do
              (let* ((key-name (substring (symbol-name key) 1))
                     (child (nl-llm-toolcall--harmony-xml-unwrapping-allof child))
@@ -3629,7 +3650,14 @@ Return the grammar rules under NAME, falling back to a string rule."
                    (push (format "%s ::= %s space %s space %s\n"
                                  child-value (funcall quote "[") items-rule
                                  (funcall quote "]")) rules)))
-               (push (cons key-name child-value) kv-rules)
+               (let ((registered
+                      (nl-llm-toolcall--harmony-xml-register-property-rule
+                       name key-name child-value quote kv-definitions)))
+                 (setq kv-definitions (cadr registered)
+                       kv-name-map
+                       (cons (cons key-name (car registered))
+                             (cl-remove key-name kv-name-map
+                                        :key #'car :test #'equal))))
                (if (member key-name required)
                    (push key-name required-keys)
                  (push key-name optional-keys))))
@@ -3973,9 +4001,10 @@ Return the grammar rules under NAME, falling back to a string rule."
             (dolist (line branch-rules) (push line rules))))))
     (cl-labels
         ((kv-name (key)
-           (if (equal key "*")
-               (concat name "-additional-kv")
-             (format "%s-%s-kv" name key)))
+           (or (cdr (assoc key kv-name-map))
+               (if (equal key "*")
+                   (concat name "-additional-kv")
+                 (format "%s-%s-kv" name key))))
          (optional-reference (keys first-is-optional)
            (let* ((key (car keys))
                   (kv (kv-name key))
@@ -4009,17 +4038,18 @@ Return the grammar rules under NAME, falling back to a string rule."
                                                   (if required-keys " )" "") " )?")
                                         "")
                                       " space " (funcall quote "}") "\n"))))))
-      (dolist (entry kv-rules)
-        (push (if (equal (car entry) "*")
-                  (format "%s ::= %s %s space %s\n"
-                          (kv-name (car entry))
-                          (or additional-key-name (concat name "-additional-k"))
-                          (funcall quote ":") (cdr entry))
-                (format "%s ::= %s space %s space %s\n"
-                        (kv-name (car entry))
-                        (funcall quote (concat "\"" (car entry) "\""))
-                        (funcall quote ":") (cdr entry)))
-              rules)))
+      (dolist (entry kv-definitions)
+        (push (format "%s ::= %s space %s space %s\n"
+                      (car entry) (funcall quote (concat "\"" (nth 1 entry) "\""))
+                      (funcall quote ":") (nth 2 entry))
+              rules))
+      (let ((additional-rule (assoc "*" kv-rules)))
+        (when additional-rule
+          (push (format "%s ::= %s %s space %s\n"
+                        (kv-name "*")
+                        (or additional-key-name (concat name "-additional-k"))
+                        (funcall quote ":") (cdr additional-rule))
+                rules))))
     (cons (sort (nreverse rules) #'string<) (delete-dups types))))
 
 (defun nl-llm-toolcall--harmony-xml-expand-local-refs (schema root &optional visited)

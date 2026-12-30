@@ -1503,11 +1503,13 @@ int main() {
                     const json right{{"type", "object"},
                                      {"properties", json{{"right", json{{"type", "string"}}}}},
                                      {"required", json::array({"right"})}};
+                    const json third{{"type", "object"},
+                                     {"properties", json{
+                                         {"left", json{{"type", "string"}}},
+                                         {"count", json{{"type", "integer"}}}}},
+                                     {"required", json::array({"left", "count"})}};
                     if (seed == 1337) {
-                        schema = json{{"allOf", json::array({left, right,
-                            json{{"type", "object"},
-                                 {"properties", json{{"count", json{{"type", "integer"}}}}},
-                                 {"required", json::array({"count"})}}})}};
+                        schema = json{{"allOf", json::array({left, right, third})}};
                     } else {
                         schema = json{{"allOf", json::array({left, right})}};
                     }
