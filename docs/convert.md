@@ -248,6 +248,8 @@ XLM-RoBERTa `set_vocab` dispatch now matches the source call to
 
 XLM-RoBERTa `set_type` matches 67 direct source traces, including empty,
 single, and multi-adapter writer order followed by the inherited model type.
+XLM-RoBERTa `write` also matches 67 traces for zero or several adapters,
+including the base writer call, adapter file writes, progress flag, and close.
 
 JinaBertV2 `set_vocab` now matches 1,287 source-executed cases across
 BertTokenizer delegation, RobertaTokenizer whitespace/GPT-2 dispatch, missing

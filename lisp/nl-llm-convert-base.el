@@ -424,6 +424,18 @@ writer receives the base model type."
                   lora-names))
    (list (list "model" 'add_type "model"))))
 
+(defun nl-llm-convert-xlmr-write-operations (lora-names)
+  "Return b13726 XLMRobertaModel.write call order for LORA-NAMES."
+  (append
+   (list (list "model" 'parent-write))
+   (apply #'append
+          (mapcar (lambda (name)
+                    (list (list name 'write_header_to_file)
+                          (list name 'write_kv_data_to_file)
+                          (list name 'write_tensors_to_file t)
+                          (list name 'close)))
+                  lora-names))))
+
 (defun nl-llm-convert-jina-bert-v2-vocab-dispatch (tokenizer-class
                                                   tokenizer-json-present
                                                   pre-tokenizer-type)
