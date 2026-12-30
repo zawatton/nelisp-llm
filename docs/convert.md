@@ -1052,6 +1052,11 @@ inherited target vocabulary setup: an explicit DFlash mask ID is handled by
 the parent, otherwise the top-level mask ID is written. Missing and null IDs
 follow the source error. 1,031 source-executed cases pass on Emacs and NeLisp.
 
+Gemma4 DSpark tensor modification rewrites post-attention and pre-feedforward
+norm names through their GGUF tensor names and passes ordinary names and data
+through. 1,030 source-executed values, shapes, layer IDs, and missing-ID cases
+pass on Emacs and NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.

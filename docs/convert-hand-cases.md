@@ -160,3 +160,15 @@ These hand inputs are taken from the Gemma3n and Gemma4 method fixtures. Expecte
 | 154 | Gemma4 DSpark vocabulary: random-0-2 | `{"block_count":null,"hparams":{"mask_token_id":false},"rope":null}` | `["add_mask_token_id"]` | match |
 | 155 | Gemma4 DSpark vocabulary: random-0-3 | `{"block_count":null,"hparams":{"mask_token_id":false},"rope":null}` | `["add_mask_token_id"]` | match |
 | 156 | Gemma4 DSpark vocabulary: random-0-4 | `{"block_count":null,"hparams":{"mask_token_id":false},"rope":null}` | `[]` | match |
+| 157 | Gemma4 DSpark tensor modification: hand-0 | `"model.layers.0.post_attention_layernorm.weight"` | `[["blk.0.post_attention_norm.weight",[[0.25,-0.5],[0,1]]]]` | match |
+| 158 | Gemma4 DSpark tensor modification: hand-1 | `"model.layers.0.pre_feedforward_layernorm.weight"` | `[["blk.0.ffn_norm.weight",[[1.25,-1.5],[0,1]]]]` | match |
+| 159 | Gemma4 DSpark tensor modification: hand-2 | `"model.layers.4.self_attn.q_proj.weight"` | `[["model.layers.4.self_attn.q_proj.weight",[[2.25,-2.5],[0,1]]]]` | match |
+| 160 | Gemma4 DSpark tensor modification: hand-3 | `"model.layers.2.mlp.down_proj.weight"` | `[["model.layers.2.mlp.down_proj.weight",[[3.25,-3.5],[0,1]]]]` | match |
+| 161 | Gemma4 DSpark tensor modification: missing-bid-post-attention | `"model.layers.0.post_attention_layernorm.weight"` | `error: "AssertionError: "` | match |
+| 162 | Gemma4 DSpark tensor modification: missing-bid-pre-feedforward | `"model.layers.0.pre_feedforward_layernorm.weight"` | `error: "AssertionError: "` | match |
+| 163 | Gemma4 DSpark tensor modification: random-0-0 | `"model.layers.0.post_attention_layernorm.weight"` | `[["blk.0.post_attention_norm.weight",[[[-1.25,0.0],[-1.25,-2.0]]]]]` | match |
+| 164 | Gemma4 DSpark tensor modification: random-0-1 | `"model.layers.1.pre_feedforward_layernorm.weight"` | `[["blk.1.ffn_norm.weight",[-1.5]]]` | match |
+| 165 | Gemma4 DSpark tensor modification: random-0-2 | `"model.layers.2.post_attention_layernorm.weight"` | `[["blk.2.post_attention_norm.weight",[[1.25,1.75,1.0],[-1.75,-2.0,1.25],[-1.75,2.0,2.0]...` | match |
+| 166 | Gemma4 DSpark tensor modification: random-0-3 | `"model.layers.3.post_attention_layernorm.weight"` | `error: "AssertionError: "` | match |
+| 167 | Gemma4 DSpark tensor modification: random-0-4 | `"model.layers.4.post_attention_layernorm.weight"` | `[["blk.4.post_attention_norm.weight",[[0.75,-0.5,1.25],[-1.0,1.5,-1.0],[1.25,-1.25,1.75...` | match |
+| 168 | Gemma4 DSpark tensor modification: random-0-5 | `"model.layers.5.post_attention_layernorm.weight"` | `[["blk.5.post_attention_norm.weight",[[-2.25,0.25],[-1.0,0.0]]]]` | match |

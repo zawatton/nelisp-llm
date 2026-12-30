@@ -877,6 +877,18 @@ This covers the DSpark method body after inherited DFlash metadata calls."
       (error "ValueError: Gemma4 DSpark requires mask_token_id"))
     (unless present (list (list 'add_mask_token_id mask-id)))))
 
+(defun nl-llm-convert-gemma4-dspark-modify-step (name data bid)
+  "Apply Gemma4DSparkModel.modify_tensors name rewrites from b13726."
+  (let ((output-name
+         (cond ((string-suffix-p ".post_attention_layernorm.weight" name)
+                (when (or (null bid) (eq bid :null)) (error "AssertionError: "))
+                (format "blk.%s.post_attention_norm.weight" bid))
+               ((string-suffix-p ".pre_feedforward_layernorm.weight" name)
+                (when (or (null bid) (eq bid :null)) (error "AssertionError: "))
+                (format "blk.%s.ffn_norm.weight" bid))
+               (t name))))
+    (list :outputs (list (cons output-name data)))))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))
