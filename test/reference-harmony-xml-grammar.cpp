@@ -1308,8 +1308,8 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 16; case_index++) {
-            const int shape = case_index % 16;
+        for (int case_index = 0; case_index < 20; case_index++) {
+            const int shape = case_index % 20;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1362,11 +1362,31 @@ int main() {
                                           json{{"type", "array"}, {"minItems", 1}, {"maxItems", 2},
                                                {"items", json{{"type", "integer"}}}},
                                           json{{"type", "boolean"}}})}}; break;
-                default: schema = json{{"type", "object"},
+                case 15: schema = json{{"type", "object"},
                                        {"properties", json{{"choice", json{{"anyOf", json::array({
                                            json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}},
                                            json{{"type", "integer"}}})}}}}},
                                        {"required", json::array({"choice"})}}; break;
+                case 16: schema = json{{"type", "array"},
+                                       {"items", json{{"anyOf", json::array({
+                                           json{{"const", "ready"}},
+                                           json{{"type", "integer"}}})}}}}; break;
+                case 17: schema = json{{"type", "array"},
+                                       {"items", json{{"oneOf", json::array({
+                                           json{{"enum", json::array({"red", "blue"})}},
+                                           json{{"type", "integer"}}})}}}}; break;
+                case 18: schema = json{{"type", "object"},
+                                       {"properties", json{{"items", json{{"type", "array"},
+                                           {"items", json{{"anyOf", json::array({
+                                               object_branch,
+                                               json{{"type", "integer"}}})}}}}}}},
+                                       {"required", json::array({"items"})}}; break;
+                default: schema = json{{"type", "object"},
+                                       {"properties", json{{"name", json{{"type", "string"}}}}},
+                                       {"additionalProperties", json{{"type", "array"},
+                                           {"items", json{{"anyOf", json::array({
+                                               json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}},
+                                               json{{"type", "integer"}}})}}}}}}; break;
             }
             auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
                 return p.schema(p.json(), name, schema);
