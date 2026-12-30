@@ -252,6 +252,25 @@ Return the rewritten name, or nil when the tensor is multimodal and skipped."
                name)))
         (replace-regexp-in-string "language_model\\." "" rewritten t t)))))
 
+(defun nl-llm-convert-bert-filter-tensor-name (name &optional parent-filter)
+  "Apply the b13726 BertModel.filter_tensors rewrite to NAME.
+When PARENT-FILTER is a function, pass the rewritten name through the
+TextModel/ModelBase filter chain; otherwise return the BERT-local result."
+  (when (string-prefix-p "bert." name)
+    (setq name (substring name 5)))
+  (when (string-suffix-p ".gamma" name)
+    (setq name (concat (substring name 0 -6) ".weight")))
+  (when (string-suffix-p ".beta" name)
+    (setq name (concat (substring name 0 -5) ".bias")))
+  (if (or (member name '("embeddings.position_ids" "pooler.dense.weight"
+                         "pooler.dense.bias"))
+          (string-prefix-p "cls.predictions" name)
+          (string-prefix-p "cls.seq_relationship" name))
+      nil
+    (if (functionp parent-filter)
+        (funcall parent-filter name)
+      name)))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

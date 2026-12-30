@@ -28,6 +28,8 @@ repository. The model registration inventory is generated separately in
   lookup behavior;
 * `BertModel.set_gguf_parameters` causal-attention, pooling, and sorted
   classifier output-label calls;
+* the BERT-local `filter_tensors` prefix, gamma/beta, and drop rules before
+  the shared TextModel/ModelBase filter chain;
 * `TextModel.does_token_look_special` over string and UTF-8 byte inputs;
 * the token assembly loop from `TextModel.get_vocab_base`, including holes,
   added-token normalization, special classification, and token types;
@@ -122,6 +124,8 @@ The BERT initializer label cleanup matches 1,547 source-extracted mappings,
 lists, strings, and absent/false label configurations.
 The BERT `set_gguf_parameters` override matches 1,285 source-extracted label
 maps and pooling-operation combinations, including mixed-key sorting errors.
+The BERT-local tensor filter matches 1,548 source-extracted names across its
+rewrite, skip, and pass-through branches.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.
