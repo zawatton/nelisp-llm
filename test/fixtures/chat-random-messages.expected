@@ -382,3 +382,387 @@
 {"role": "tool", "tool_call_id": "call-21", "name": "epsilon", "content": ""}
 {"content": "hello", "extra": {"seed": 3735928559, "index": 22}}
 {"role": "tool", "tool_call_id": "call-23", "name": "delta", "content": "ßeta"}
+{"role": "assistant", "channel": "final", "content": "<|x|>"}
+{"role": "tool", "content": {"ok": true, "value": 1}}
+{"content": "😀", "extra": {"seed": 0, "index": 2}}
+{"role": "user", "content": [{"type": "text", "text": "a b"}, {"type": "image_url", "image_url": {"url": "<beta>"}}]}
+{"role": "user", "content": null}
+{"role": "assistant", "content": {"kind": "alpha", "text": ""}}
+{"role": "developer", "content": "epsilon:ßeta"}
+{"content": "ßeta", "extra": {"seed": 0, "index": 7}}
+{"role": "user", "content": 1}
+{"role": "user", "content": null}
+{"role": "assistant", "tool_calls": [{"id": "call-0-10", "type": "function", "function": {"name": "delta", "arguments": {"q": "line\nbreak", "n": 2.5}}}]}
+{"role": "user", "content": "😀"}
+{"role": "assistant", "content": true}
+{"role": "user", "content": -1}
+{"role": "user", "content": [{"type": "text", "text": "<|x|>"}, {"type": "image_url", "image_url": {"url": "<epsilon>"}}]}
+{"role": "assistant", "tool_calls": [{"id": "call-0-15", "type": "function", "function": {"name": "gamma", "arguments": {"q": "", "n": 17}}}]}
+{"role": "tool", "content": {"ok": true, "value": 17}}
+{"role": "assistant", "content": {"kind": "alpha", "text": "line\nbreak"}}
+{"role": "developer", "content": "epsilon:<|x|>"}
+{"role": "assistant", "content": {"kind": "alpha", "text": "ßeta"}}
+{"role": "assistant", "channel": "final", "content": "a b"}
+{"role": "assistant", "content": "hello", "reasoning_content": "think:beta"}
+{"role": "user", "content": null}
+{"role": "user", "content": [{"type": "text", "text": "hello"}, {"type": "image_url", "image_url": {"url": "<alpha>"}}]}
+{"role": "user", "content": [{"type": "text", "text": "😀"}, {"type": "image_url", "image_url": {"url": "<alpha>"}}]}
+{"role": "tool", "tool_call_id": "call-1", "name": "delta", "content": "ßeta"}
+{"role": "assistant", "channel": "final", "content": "<|x|>"}
+{"role": "user", "content": "<|x|>"}
+{"role": "user", "content": "line\nbreak"}
+{"role": "assistant", "content": true}
+{"role": "user", "content": ""}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "assistant", "content": true}
+{"content": "hello", "extra": {"seed": 1, "index": 9}}
+{"role": "assistant", "content": {"kind": "delta", "text": ""}}
+{"role": "tool", "tool_call_id": "call-11", "name": "gamma", "content": "hello"}
+{"role": "developer", "content": "epsilon:line\nbreak"}
+{"role": "user", "content": 17}
+{"role": "tool", "content": {"ok": true, "value": 1}}
+{"role": "assistant", "content": ""}
+{"role": "assistant", "channel": "final", "content": "ßeta"}
+{"role": "assistant", "tool_calls": [{"id": "call-1-17", "type": "function", "function": {"name": "epsilon", "arguments": {"q": "ßeta", "n": -9}}}]}
+{"role": "assistant", "content": "😀", "reasoning_content": "think:delta"}
+{"role": "tool", "content": {"ok": true, "value": 1}}
+{"role": "assistant", "content": ""}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "user", "content": "<|x|>"}
+{"role": "assistant", "content": false}
+{"role": "assistant", "content": ""}
+{"role": "assistant", "content": "line\nbreak", "reasoning_content": "think:gamma"}
+{"role": "user", "content": 17}
+{"role": "assistant", "content": "ßeta", "reasoning_content": "think:delta"}
+{"content": "😀", "extra": {"seed": 2, "index": 4}}
+{"role": "user", "content": null}
+{"role": "assistant", "content": "prefill delta"}
+{"role": "assistant", "content": "😀", "reasoning_content": "think:beta"}
+{"role": "assistant", "content": true}
+{"role": "user", "content": [{"type": "text", "text": "😀"}, {"type": "image_url", "image_url": {"url": "<epsilon>"}}]}
+{"role": "assistant", "content": "ßeta", "reasoning_content": "think:delta"}
+{"content": "<|x|>", "extra": {"seed": 2, "index": 11}}
+{"content": "<|x|>", "extra": {"seed": 2, "index": 12}}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "tool", "content": {"ok": true, "value": 17}}
+{"content": "line\nbreak", "extra": {"seed": 2, "index": 15}}
+{"content": "😀", "extra": {"seed": 2, "index": 16}}
+{"role": "assistant", "content": "prefill beta"}
+{"role": "assistant", "content": "😀", "reasoning_content": "think:gamma"}
+{"role": "assistant", "content": {"kind": "epsilon", "text": "a b"}}
+{"role": "user", "content": ["a b", 1, {"tag": "beta"}]}
+{"content": "line\nbreak", "extra": {"seed": 2, "index": 21}}
+{"role": "developer", "content": "alpha:line\nbreak"}
+{"role": "tool", "tool_call_id": "call-23", "name": "epsilon", "content": ""}
+{"role": "assistant", "content": false}
+{"role": "tool", "content": {"ok": true, "value": -9}}
+{"role": "user", "content": "<|x|>"}
+{"role": "assistant", "content": false}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "assistant", "content": "<|x|>", "reasoning_content": "think:epsilon"}
+{"role": "assistant", "content": {"kind": "alpha", "text": "<|x|>"}}
+{"role": "tool", "content": {"ok": true, "value": 2.5}}
+{"role": "user", "content": ["ßeta", 1, {"tag": "epsilon"}]}
+{"role": "user", "content": [{"type": "text", "text": "a b"}, {"type": "image_url", "image_url": {"url": "<alpha>"}}]}
+{"role": "user", "content": [{"type": "text", "text": "ßeta"}, {"type": "image_url", "image_url": {"url": "<beta>"}}]}
+{"role": "user", "content": ["<|x|>", 1, {"tag": "gamma"}]}
+{"role": "assistant", "channel": "final", "content": "😀"}
+{"role": "assistant", "content": true}
+{"role": "developer", "content": "epsilon:😀"}
+{"role": "tool", "tool_call_id": "call-16", "name": "beta", "content": "line\nbreak"}
+{"role": "user", "content": null}
+{"role": "tool", "content": {"ok": true, "value": -9}}
+{"content": "<|x|>", "extra": {"seed": 3, "index": 19}}
+{"role": "user", "content": [{"type": "text", "text": ""}, {"type": "image_url", "image_url": {"url": "<gamma>"}}]}
+{"role": "user", "content": ["<|x|>", -9, {"tag": "alpha"}]}
+{"role": "assistant", "content": ""}
+{"role": "user", "content": null}
+{"role": "user", "content": null}
+{"role": "user", "content": "<|x|>"}
+{"role": "assistant", "content": ""}
+{"role": "tool", "content": {"ok": true, "value": 1}}
+{"role": "tool", "tool_call_id": "call-4", "name": "beta", "content": "😀"}
+{"role": "user", "content": -1}
+{"role": "assistant", "channel": "final", "content": "hello"}
+{"role": "user", "content": [{"type": "text", "text": "hello"}, {"type": "image_url", "image_url": {"url": "<alpha>"}}]}
+{"role": "user", "content": -1}
+{"role": "assistant", "content": "a b", "reasoning_content": "think:gamma"}
+{"role": "user", "content": 1}
+{"role": "assistant", "content": {"kind": "gamma", "text": ""}}
+{"role": "assistant", "content": "hello", "reasoning_content": "think:gamma"}
+{"role": "developer", "content": "epsilon:a b"}
+{"role": "user", "content": "😀"}
+{"role": "assistant", "content": {"kind": "gamma", "text": "a b"}}
+{"role": "developer", "content": "delta:hello"}
+{"role": "assistant", "content": "", "reasoning_content": "think:gamma"}
+{"content": "<|x|>", "extra": {"seed": 5, "index": 18}}
+{"role": "user", "content": ["a b", 17, {"tag": "delta"}]}
+{"role": "user", "content": "ßeta"}
+{"role": "assistant", "content": "😀", "reasoning_content": "think:beta"}
+{"role": "assistant", "content": false}
+{"role": "user", "content": null}
+{"role": "assistant", "content": "prefill epsilon"}
+{"role": "assistant", "content": "prefill epsilon"}
+{"role": "assistant", "content": "<|x|>", "reasoning_content": "think:epsilon"}
+{"role": "assistant", "content": "", "reasoning_content": "think:delta"}
+{"role": "user", "content": [{"type": "text", "text": ""}, {"type": "image_url", "image_url": {"url": "<epsilon>"}}]}
+{"role": "assistant", "content": ""}
+{"role": "assistant", "content": "😀", "reasoning_content": "think:alpha"}
+{"role": "assistant", "tool_calls": [{"id": "call-b-7", "type": "function", "function": {"name": "alpha", "arguments": {"q": "", "n": -1}}}]}
+{"role": "assistant", "content": false}
+{"role": "assistant", "content": "prefill beta"}
+{"role": "assistant", "content": true}
+{"role": "assistant", "tool_calls": [{"id": "call-b-11", "type": "function", "function": {"name": "gamma", "arguments": {"q": "ßeta", "n": 1}}}]}
+{"role": "assistant", "tool_calls": [{"id": "call-b-12", "type": "function", "function": {"name": "gamma", "arguments": {"q": "line\nbreak", "n": 0}}}]}
+{"role": "assistant", "content": true}
+{"role": "tool", "tool_call_id": "call-14", "name": "alpha", "content": "ßeta"}
+{"role": "assistant", "channel": "analysis", "content": ""}
+{"role": "user", "content": 1}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "user", "content": 0}
+{"role": "assistant", "tool_calls": [{"id": "call-b-19", "type": "function", "function": {"name": "gamma", "arguments": {"q": "a b", "n": -9}}}]}
+{"role": "user", "content": ["<|x|>", -1, {"tag": "alpha"}]}
+{"role": "assistant", "content": true}
+{"role": "assistant", "content": "prefill delta"}
+{"role": "user", "content": -1}
+{"role": "assistant", "content": {"kind": "alpha", "text": "<|x|>"}}
+{"role": "assistant", "content": {"kind": "delta", "text": "ßeta"}}
+{"content": "hello", "extra": {"seed": 23, "index": 2}}
+{"role": "assistant", "content": "prefill beta"}
+{"role": "assistant", "content": "prefill alpha"}
+{"role": "tool", "content": {"ok": true, "value": 17}}
+{"role": "user", "content": ["a b", -1, {"tag": "alpha"}]}
+{"role": "assistant", "content": ""}
+{"role": "assistant", "content": "😀", "reasoning_content": "think:beta"}
+{"content": "😀", "extra": {"seed": 23, "index": 9}}
+{"role": "assistant", "content": {"kind": "gamma", "text": "line\nbreak"}}
+{"role": "assistant", "tool_calls": [{"id": "call-17-11", "type": "function", "function": {"name": "delta", "arguments": {"q": "<|x|>", "n": -1}}}]}
+{"role": "tool", "content": {"ok": true, "value": 2.5}}
+{"role": "assistant", "content": "hello", "reasoning_content": "think:beta"}
+{"role": "developer", "content": "epsilon:line\nbreak"}
+{"role": "tool", "tool_call_id": "call-15", "name": "alpha", "content": ""}
+{"role": "assistant", "content": ""}
+{"role": "user", "content": null}
+{"role": "tool", "tool_call_id": "call-18", "name": "gamma", "content": "a b"}
+{"role": "assistant", "content": {"kind": "delta", "text": "<|x|>"}}
+{"role": "user", "content": -9}
+{"role": "tool", "tool_call_id": "call-21", "name": "delta", "content": "line\nbreak"}
+{"role": "developer", "content": "beta:😀"}
+{"role": "tool", "tool_call_id": "call-23", "name": "beta", "content": "ßeta"}
+{"role": "user", "content": 1}
+{"role": "assistant", "content": ""}
+{"role": "assistant", "content": true}
+{"role": "developer", "content": "alpha:ßeta"}
+{"role": "user", "content": 1}
+{"content": "hello", "extra": {"seed": 101, "index": 5}}
+{"role": "assistant", "content": true}
+{"role": "assistant", "tool_calls": [{"id": "call-65-7", "type": "function", "function": {"name": "delta", "arguments": {"q": "ßeta", "n": 0}}}]}
+{"role": "user", "content": 2.5}
+{"role": "developer", "content": "gamma:line\nbreak"}
+{"role": "assistant", "channel": "final", "content": "hello"}
+{"role": "user", "content": ["", -1, {"tag": "delta"}]}
+{"role": "tool", "tool_call_id": "call-12", "name": "alpha", "content": "a b"}
+{"content": "", "extra": {"seed": 101, "index": 13}}
+{"role": "user", "content": [{"type": "text", "text": ""}, {"type": "image_url", "image_url": {"url": "<delta>"}}]}
+{"role": "user", "content": null}
+{"content": "line\nbreak", "extra": {"seed": 101, "index": 16}}
+{"role": "assistant", "content": "ßeta", "reasoning_content": "think:epsilon"}
+{"role": "assistant", "content": "line\nbreak", "reasoning_content": "think:epsilon"}
+{"role": "user", "content": ""}
+{"content": "😀", "extra": {"seed": 101, "index": 20}}
+{"role": "assistant", "content": "prefill beta"}
+{"role": "assistant", "content": "<|x|>", "reasoning_content": "think:beta"}
+{"role": "assistant", "content": "prefill alpha"}
+{"role": "assistant", "content": true}
+{"role": "tool", "content": {"ok": true, "value": 0}}
+{"role": "assistant", "content": "ßeta", "reasoning_content": "think:epsilon"}
+{"role": "user", "content": "<|x|>"}
+{"role": "user", "content": "a b"}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "assistant", "content": {"kind": "delta", "text": "a b"}}
+{"role": "assistant", "content": false}
+{"role": "assistant", "content": {"kind": "delta", "text": ""}}
+{"role": "tool", "content": {"ok": true, "value": -9}}
+{"role": "user", "content": [{"type": "text", "text": "😀"}, {"type": "image_url", "image_url": {"url": "<delta>"}}]}
+{"role": "assistant", "content": ""}
+{"role": "user", "content": -1}
+{"role": "user", "content": [{"type": "text", "text": "<|x|>"}, {"type": "image_url", "image_url": {"url": "<delta>"}}]}
+{"role": "user", "content": "<|x|>"}
+{"role": "assistant", "content": "", "reasoning_content": "think:delta"}
+{"role": "user", "content": null}
+{"role": "assistant", "content": "", "reasoning_content": "think:beta"}
+{"role": "developer", "content": "beta:"}
+{"role": "user", "content": [{"type": "text", "text": "line\nbreak"}, {"type": "image_url", "image_url": {"url": "<gamma>"}}]}
+{"role": "user", "content": "line\nbreak"}
+{"role": "user", "content": "<|x|>"}
+{"role": "assistant", "content": "", "reasoning_content": "think:delta"}
+{"role": "assistant", "channel": "final", "content": "<|x|>"}
+{"role": "assistant", "content": "prefill alpha"}
+{"content": "<|x|>", "extra": {"seed": 2271560481, "index": 1}}
+{"content": "line\nbreak", "extra": {"seed": 2271560481, "index": 2}}
+{"role": "assistant", "content": {"kind": "delta", "text": "ßeta"}}
+{"role": "assistant", "content": {"kind": "beta", "text": ""}}
+{"role": "tool", "tool_call_id": "call-5", "name": "gamma", "content": "a b"}
+{"role": "tool", "content": {"ok": true, "value": 2.5}}
+{"role": "assistant", "content": ""}
+{"role": "assistant", "content": "line\nbreak", "reasoning_content": "think:delta"}
+{"content": "", "extra": {"seed": 2271560481, "index": 9}}
+{"role": "user", "content": null}
+{"role": "assistant", "channel": "analysis", "content": "a b"}
+{"content": "😀", "extra": {"seed": 2271560481, "index": 12}}
+{"role": "assistant", "channel": "final", "content": "hello"}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "assistant", "content": "hello", "reasoning_content": "think:gamma"}
+{"role": "assistant", "tool_calls": [{"id": "call-87654321-16", "type": "function", "function": {"name": "gamma", "arguments": {"q": "😀", "n": 1}}}]}
+{"content": "😀", "extra": {"seed": 2271560481, "index": 17}}
+{"role": "assistant", "tool_calls": [{"id": "call-87654321-18", "type": "function", "function": {"name": "beta", "arguments": {"q": "ßeta", "n": 17}}}]}
+{"role": "assistant", "tool_calls": [{"id": "call-87654321-19", "type": "function", "function": {"name": "gamma", "arguments": {"q": "", "n": 1}}}]}
+{"role": "assistant", "content": "prefill beta"}
+{"role": "assistant", "content": ""}
+{"role": "user", "content": ["", 0, {"tag": "epsilon"}]}
+{"role": "user", "content": "hello"}
+{"role": "user", "content": null}
+{"role": "tool", "tool_call_id": "call-1", "name": "epsilon", "content": "hello"}
+{"content": "line\nbreak", "extra": {"seed": 2779096485, "index": 2}}
+{"role": "user", "content": [{"type": "text", "text": "line\nbreak"}, {"type": "image_url", "image_url": {"url": "<epsilon>"}}]}
+{"role": "assistant", "content": {"kind": "alpha", "text": "hello"}}
+{"role": "assistant", "content": {"kind": "delta", "text": "😀"}}
+{"role": "tool", "tool_call_id": "call-6", "name": "delta", "content": "line\nbreak"}
+{"role": "tool", "content": {"ok": true, "value": 0}}
+{"role": "tool", "tool_call_id": "call-8", "name": "gamma", "content": "ßeta"}
+{"role": "assistant", "content": {"kind": "delta", "text": ""}}
+{"role": "assistant", "content": "prefill alpha"}
+{"role": "assistant", "channel": "analysis", "content": "a b"}
+{"role": "assistant", "content": {"kind": "epsilon", "text": "<|x|>"}}
+{"role": "user", "content": null}
+{"role": "user", "content": [{"type": "text", "text": "<|x|>"}, {"type": "image_url", "image_url": {"url": "<epsilon>"}}]}
+{"role": "user", "content": "line\nbreak"}
+{"role": "assistant", "content": "hello", "reasoning_content": "think:gamma"}
+{"role": "user", "content": [{"type": "text", "text": "ßeta"}, {"type": "image_url", "image_url": {"url": "<alpha>"}}]}
+{"role": "assistant", "content": false}
+{"role": "assistant", "tool_calls": [{"id": "call-a5a5a5a5-19", "type": "function", "function": {"name": "gamma", "arguments": {"q": "😀", "n": -9}}}]}
+{"role": "tool", "tool_call_id": "call-20", "name": "beta", "content": "a b"}
+{"role": "user", "content": null}
+{"role": "user", "content": -1}
+{"role": "user", "content": [{"type": "text", "text": "line\nbreak"}, {"type": "image_url", "image_url": {"url": "<delta>"}}]}
+{"role": "user", "content": 2.5}
+{"role": "assistant", "content": "prefill delta"}
+{"role": "developer", "content": "beta:<|x|>"}
+{"role": "user", "content": ["😀", -1, {"tag": "delta"}]}
+{"role": "developer", "content": "alpha:<|x|>"}
+{"role": "user", "content": -9}
+{"role": "user", "content": null}
+{"role": "tool", "content": {"ok": true, "value": -9}}
+{"role": "user", "content": [{"type": "text", "text": "ßeta"}, {"type": "image_url", "image_url": {"url": "<beta>"}}]}
+{"content": "<|x|>", "extra": {"seed": 324508639, "index": 9}}
+{"role": "user", "content": [{"type": "text", "text": "ßeta"}, {"type": "image_url", "image_url": {"url": "<alpha>"}}]}
+{"role": "assistant", "content": false}
+{"role": "assistant", "tool_calls": [{"id": "call-13579bdf-12", "type": "function", "function": {"name": "gamma", "arguments": {"q": "😀", "n": -9}}}]}
+{"role": "assistant", "content": "prefill delta"}
+{"role": "user", "content": [{"type": "text", "text": "a b"}, {"type": "image_url", "image_url": {"url": "<gamma>"}}]}
+{"role": "developer", "content": "alpha:a b"}
+{"role": "user", "content": ""}
+{"role": "user", "content": 0}
+{"role": "assistant", "channel": "final", "content": "<|x|>"}
+{"role": "assistant", "content": "😀", "reasoning_content": "think:delta"}
+{"role": "user", "content": [{"type": "text", "text": "line\nbreak"}, {"type": "image_url", "image_url": {"url": "<epsilon>"}}]}
+{"role": "user", "content": "<|x|>"}
+{"role": "user", "content": [{"type": "text", "text": "😀"}, {"type": "image_url", "image_url": {"url": "<alpha>"}}]}
+{"role": "assistant", "content": ""}
+{"role": "tool", "tool_call_id": "call-0", "name": "epsilon", "content": ""}
+{"role": "assistant", "content": "prefill epsilon"}
+{"role": "assistant", "channel": "analysis", "content": "ßeta"}
+{"role": "developer", "content": "beta:a b"}
+{"content": "", "extra": {"seed": 610839776, "index": 4}}
+{"role": "user", "content": "😀"}
+{"role": "tool", "content": {"ok": true, "value": -1}}
+{"role": "developer", "content": "beta:a b"}
+{"role": "assistant", "content": {"kind": "delta", "text": ""}}
+{"role": "user", "content": ["<|x|>", -1, {"tag": "alpha"}]}
+{"role": "user", "content": [{"type": "text", "text": "😀"}, {"type": "image_url", "image_url": {"url": "<epsilon>"}}]}
+{"role": "assistant", "content": "😀", "reasoning_content": "think:gamma"}
+{"role": "assistant", "tool_calls": [{"id": "call-2468ace0-12", "type": "function", "function": {"name": "gamma", "arguments": {"q": "a b", "n": -1}}}]}
+{"role": "developer", "content": "alpha:line\nbreak"}
+{"role": "tool", "tool_call_id": "call-14", "name": "beta", "content": ""}
+{"role": "user", "content": -9}
+{"role": "user", "content": [{"type": "text", "text": "😀"}, {"type": "image_url", "image_url": {"url": "<alpha>"}}]}
+{"role": "assistant", "content": {"kind": "gamma", "text": "a b"}}
+{"role": "user", "content": null}
+{"role": "user", "content": ["", 0, {"tag": "alpha"}]}
+{"role": "user", "content": -9}
+{"role": "assistant", "content": {"kind": "epsilon", "text": ""}}
+{"role": "tool", "content": {"ok": true, "value": 1}}
+{"role": "assistant", "content": false}
+{"role": "assistant", "content": false}
+{"role": "developer", "content": "epsilon:hello"}
+{"content": "hello", "extra": {"seed": 4027431614, "index": 2}}
+{"content": "", "extra": {"seed": 4027431614, "index": 3}}
+{"role": "assistant", "tool_calls": [{"id": "call-f00dbabe-4", "type": "function", "function": {"name": "delta", "arguments": {"q": "", "n": -1}}}]}
+{"role": "assistant", "channel": "analysis", "content": "ßeta"}
+{"role": "assistant", "content": {"kind": "delta", "text": "<|x|>"}}
+{"role": "assistant", "content": {"kind": "delta", "text": "😀"}}
+{"role": "user", "content": "ßeta"}
+{"role": "user", "content": "hello"}
+{"role": "assistant", "content": true}
+{"role": "assistant", "content": false}
+{"role": "tool", "content": {"ok": true, "value": 17}}
+{"role": "assistant", "channel": "final", "content": "😀"}
+{"role": "assistant", "content": true}
+{"role": "user", "content": 17}
+{"role": "assistant", "tool_calls": [{"id": "call-f00dbabe-16", "type": "function", "function": {"name": "delta", "arguments": {"q": "😀", "n": 2.5}}}]}
+{"role": "tool", "content": {"ok": true, "value": 0}}
+{"role": "assistant", "content": ""}
+{"role": "assistant", "channel": "final", "content": ""}
+{"role": "assistant", "content": {"kind": "gamma", "text": "line\nbreak"}}
+{"role": "assistant", "channel": "analysis", "content": "😀"}
+{"role": "assistant", "tool_calls": [{"id": "call-f00dbabe-22", "type": "function", "function": {"name": "epsilon", "arguments": {"q": "ßeta", "n": 2.5}}}]}
+{"role": "tool", "tool_call_id": "call-23", "name": "beta", "content": "hello"}
+{"role": "assistant", "content": false}
+{"role": "developer", "content": "beta:<|x|>"}
+{"role": "tool", "content": {"ok": true, "value": 2.5}}
+{"role": "tool", "tool_call_id": "call-3", "name": "epsilon", "content": "line\nbreak"}
+{"role": "assistant", "tool_calls": [{"id": "call-facefeed-4", "type": "function", "function": {"name": "beta", "arguments": {"q": "<|x|>", "n": 17}}}]}
+{"role": "assistant", "content": {"kind": "alpha", "text": "hello"}}
+{"role": "tool", "content": {"ok": true, "value": 17}}
+{"role": "assistant", "content": {"kind": "epsilon", "text": ""}}
+{"role": "assistant", "channel": "analysis", "content": ""}
+{"role": "tool", "tool_call_id": "call-9", "name": "epsilon", "content": "<|x|>"}
+{"content": "<|x|>", "extra": {"seed": 4207869677, "index": 10}}
+{"role": "assistant", "tool_calls": [{"id": "call-facefeed-11", "type": "function", "function": {"name": "alpha", "arguments": {"q": "😀", "n": 1}}}]}
+{"role": "assistant", "content": {"kind": "gamma", "text": "a b"}}
+{"role": "assistant", "content": {"kind": "delta", "text": "a b"}}
+{"role": "assistant", "channel": "analysis", "content": "line\nbreak"}
+{"role": "assistant", "content": true}
+{"content": "😀", "extra": {"seed": 4207869677, "index": 16}}
+{"role": "tool", "tool_call_id": "call-17", "name": "gamma", "content": "hello"}
+{"role": "assistant", "content": {"kind": "alpha", "text": "hello"}}
+{"role": "user", "content": ""}
+{"role": "developer", "content": "delta:a b"}
+{"role": "user", "content": ["line\nbreak", 17, {"tag": "alpha"}]}
+{"role": "assistant", "content": {"kind": "gamma", "text": "line\nbreak"}}
+{"role": "user", "content": -1}
+{"role": "developer", "content": "alpha:<|x|>"}
+{"role": "assistant", "content": {"kind": "gamma", "text": "line\nbreak"}}
+{"role": "user", "content": 17}
+{"role": "assistant", "content": "prefill epsilon"}
+{"content": "😀", "extra": {"seed": 2147483647, "index": 4}}
+{"role": "user", "content": [{"type": "text", "text": ""}, {"type": "image_url", "image_url": {"url": "<delta>"}}]}
+{"role": "assistant", "channel": "analysis", "content": ""}
+{"role": "user", "content": "<|x|>"}
+{"role": "user", "content": ["", -1, {"tag": "beta"}]}
+{"role": "assistant", "channel": "final", "content": "line\nbreak"}
+{"role": "assistant", "tool_calls": [{"id": "call-7fffffff-10", "type": "function", "function": {"name": "gamma", "arguments": {"q": "ßeta", "n": 1}}}]}
+{"role": "developer", "content": "gamma:<|x|>"}
+{"role": "assistant", "content": "", "reasoning_content": "think:delta"}
+{"role": "assistant", "content": "hello", "reasoning_content": "think:beta"}
+{"role": "assistant", "content": "<|x|>", "reasoning_content": "think:alpha"}
+{"role": "assistant", "content": "prefill beta"}
+{"role": "tool", "content": {"ok": true, "value": 2.5}}
+{"role": "assistant", "content": false}
+{"role": "user", "content": null}
+{"role": "user", "content": "<|x|>"}
+{"role": "assistant", "channel": "analysis", "content": "a b"}
+{"role": "user", "content": ["line\nbreak", 1, {"tag": "beta"}]}
+{"role": "developer", "content": "epsilon:a b"}
+{"role": "user", "content": ["ßeta", 1, {"tag": "gamma"}]}

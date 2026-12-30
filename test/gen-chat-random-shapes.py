@@ -8,6 +8,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SEEDS = [42, 1729, 271828, 314159, 8675309, 20260517, 20260608, 0xC0FFEE,
          7, 99, 65537, 1234567, 9876543, 0xBAD5EED, 0x5EED, 0xDEADBEEF]
+SEEDS += [0, 1, 2, 3, 5, 11, 23, 101, 0x1234, 0x87654321,
+          0xA5A5A5A5, 0x13579BDF, 0x2468ACE0, 0xF00DBABE,
+          0xFACEFEED, 0x7FFFFFFF]
 KINDS = ("numeric", "text", "sequence", "mapping", "records", "slice", "macro", "caller", "equality", "float", "int64", "undefined", "string-filter", "json-options", "int-string", "float-string", "sum", "sort-values", "sort-records", "minmax-values", "minmax-records", "unique-values", "unique-records", "map-values", "map-records", "select-values", "select-records")
 TEXTS = ["", "Alpha", "a_b", "  spaced  ", "x-y", "line\nbreak", "ßeta", "😀", "a_a_a"]
 NAMES = ["Ada", "Lin", "Kai", "Mina", "Jo", "Uma"]
