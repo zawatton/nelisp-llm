@@ -6001,6 +6001,26 @@ PREFIX is a shard filename prefix; SPLIT-NO is zero-based."
      output)
    0 1))
 
+(defconst nl-llm-quantize--b13726-reference-build
+  '(:version "1.2.0-dev" :build-number 1 :commit "5ddea81"
+    :compiler "GNU 14.2.0" :target "Linux x86_64")
+  "Build fields from the pinned b13726 reference build used by this task.")
+
+(defun nl-llm-quantize-build-info (&optional fields)
+  "Format b13726 build FIELDS like `llama_print_build_info'.
+When FIELDS is nil, use the pinned reference-build fields in this file."
+  (let ((fields (or fields nl-llm-quantize--b13726-reference-build)))
+    (unless (and (stringp (plist-get fields :version))
+                 (integerp (plist-get fields :build-number))
+                 (stringp (plist-get fields :commit))
+                 (stringp (plist-get fields :compiler))
+                 (stringp (plist-get fields :target)))
+      (error "Invalid quantize build information"))
+    (format "version: %s (build %d, commit %s)\nbuilt with %s for %s\n"
+            (plist-get fields :version) (plist-get fields :build-number)
+            (plist-get fields :commit) (plist-get fields :compiler)
+            (plist-get fields :target))))
+
 (defun nl-llm-quantize-dispatch-command (arguments)
   "Parse and execute a supported GGUF request from command-line ARGUMENTS.
 The adapter runs `nl-llm-quantize-gguf-file' in-process for ordinary GGUF

@@ -10,6 +10,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
 LIB = LLAMA / "build/bin"
+REFERENCE_BUILD_INFO = subprocess.run(
+    [str(LIB / "llama-cli"), "--version"], check=True, text=True,
+    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    env=os.environ.copy()).stdout
 
 
 def u32(n):
@@ -419,6 +423,9 @@ int main() {
                       (insert-file-contents-literally {json.dumps(str(weights_path))})
                       (buffer-string)))
        (weights (nl-llm-ggml-decode 'f32 weights-raw 32)))
+  (unless (string= (nl-llm-quantize-build-info)
+                   {json.dumps(REFERENCE_BUILD_INFO)})
+    (error "Pinned b13726 build information mismatch"))
   (unless (and (string= bytes expected)
                (string= bytes-thread-one expected)
                (string= bytes-thread-two expected))
