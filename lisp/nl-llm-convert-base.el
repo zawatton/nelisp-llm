@@ -1757,6 +1757,49 @@ Existing destinations win; source scale values need reciprocal loaders."
                                         (if inverse t :false))))))))))
     entries))
 
+(defun nl-llm-convert-nvfp4-weight-action
+    (name weight-dtype weight-shape scale-shape scale2-present)
+  "Return b13726 `_generate_nvfp4_tensors' action for one WEIGHT.
+
+WEIGHT-DTYPE is a string such as `uint8', `float8_e4m3fn', `float8_e5m2',
+or `float16'.  SCALE-SHAPE is nil when `.weight_scale' is absent.  The
+result is `skip', (`error' MESSAGE), (`repack' `dense'), or (`repack'
+`expert')."
+  (let ((scale-name (replace-regexp-in-string
+                     (regexp-quote ".weight") ".weight_scale" name t t)))
+    (cond
+     ((null scale-shape)
+      (if (equal weight-dtype "uint8")
+          (list "error"
+                (format "Cannot convert NVFP4 weight '%s': source block scale '%s' is missing"
+                        name scale-name))
+        "skip"))
+     ((or (member weight-dtype '("float8_e4m3fn" "float8_e5m2"))
+          (< (length scale-shape) 2))
+      "skip")
+     ((or (/= (length weight-shape) 2)
+          (/= (nth 0 scale-shape) (nth 0 weight-shape))
+          (/= (* (nth 1 scale-shape) 8) (nth 1 weight-shape)))
+      (list "error"
+            (format "NVFP4 weight '%s' has incompatible shapes: weight %s, scale %s"
+                    name (nl-llm-convert--python-list-string weight-shape)
+                    (nl-llm-convert--python-list-string scale-shape))))
+     ((not scale2-present)
+      (list "error"
+            (format "Cannot convert NVFP4 weight '%s': source weight scale is missing ('%s')"
+                    name (replace-regexp-in-string
+                          (regexp-quote ".weight") ".weight_scale_2" name t t))))
+     (t (list "repack"
+              (if (string-match-p
+                   "\\.experts\\.[0-9]+\\.\\(gate_proj\\|up_proj\\|down_proj\\|w1\\|w2\\|w3\\)\\.weight\\'"
+                   name)
+                  "expert"
+                "dense"))))))
+
+(defun nl-llm-convert--python-list-string (values)
+  "Return VALUES as a Python-style integer list string."
+  (concat "[" (mapconcat #'number-to-string values ", ") "]"))
+
 (defun nl-llm-convert-nvfp4-pack (weight scale)
   "Apply b13726 ModelBase._nvfp4_pack to byte-list WEIGHT and SCALE.
 

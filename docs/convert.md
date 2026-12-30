@@ -563,3 +563,11 @@ A4 tensor, and writes scale vectors after float32 conversion. Its source
 oracle covers four named states and 128 seeded expert counts, row/block
 shapes, projections, layers, arrival orders, and scale values. All 132 cases
 pass on Emacs and NeLisp. End-to-end NVFP4 tensor generation remains open.
+
+The per-weight gate in the b13726 NVFP4 generation method now distinguishes
+missing uint8 block scales, FP8 and underspecified-scale skips, incompatible
+weight/scale shapes, missing second scales, dense repacks, and the six expert
+projection names (including w1/w2/w3 aliases). The source-executed oracle
+covers 13 named branches and 256 seeded dtype, rank, shape, and name
+combinations; all 269 cases pass on both runtimes. The remaining generation
+loop, consumption bookkeeping, and end-to-end write path remain open.
