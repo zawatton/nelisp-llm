@@ -894,7 +894,7 @@ def reference_gguf_split_argument_kinds():
     return result
 
 
-def reference_llama_bench_options(device_names):
+def reference_llama_bench_options(device_names, tensor_buffer_types):
     """Read option fields and value handlers from llama-bench's parser."""
     source = (DEFAULT_REF.parents[2] / "tools/llama-bench/llama-bench.cpp").read_text(
         encoding="utf-8")
@@ -971,6 +971,9 @@ def reference_llama_bench_options(device_names):
             value_transform = "bench-tensor-split"
         elif parameter == "devices" and "parse_devices_arg(combo)" in body:
             value_transform = "bench-device-list"
+        elif parameter == "tensor_buft_overrides" and "buft_list.find(buffer_type)" in body:
+            validator, allowed = "tensor-buffer", tensor_buffer_types
+            value_transform = "bench-tensor-buffer-overrides"
         elif "parse_int_range" in body:
             value_transform = ("bench-int-range-negative" if "allow_negative" in body
                                else "bench-int-range")
@@ -1116,8 +1119,8 @@ def main():
     numeric_kinds, numeric_parsers = reference_numeric_kinds()
     custom_validators = reference_custom_validators()
     device_names = reference_device_names(args.ref)
-    llama_bench_options = reference_llama_bench_options(device_names)
     tensor_buffer_types = reference_tensor_buffer_types(args.ref)
+    llama_bench_options = reference_llama_bench_options(device_names, tensor_buffer_types)
     rpc_supported = reference_rpc_supported(args.ref)
     max_devices = reference_max_devices()
     value_transforms = reference_value_transforms()
@@ -2111,13 +2114,24 @@ def main():
                (/= (length (nl-llm-args--csv-fields value)) 1))
       (user-error "Only one device is allowed for %s: %s" label value))
     (when (and (equal validator "tensor-buffer")
-               (not (and (not (string-empty-p value))
-                         (cl-every
-                     (lambda (item)
-                       (let ((equals (string-match "=" item)))
-                         (and equals
-                              (member (substring item (1+ equals)) allowed))))
-                          (split-string value "," nil)))))
+               (not (if (equal (plist-get row :value-transform)
+                               "bench-tensor-buffer-overrides")
+                        (cl-every
+                         (lambda (group)
+                           (cl-every
+                            (lambda (item)
+                              (let ((equals (string-match "=" item)))
+                                (and equals
+                                     (member (substring item (1+ equals)) allowed))))
+                            (split-string group ";" t)))
+                         (split-string value "," nil))
+                      (and (not (string-empty-p value))
+                           (cl-every
+                            (lambda (item)
+                              (let ((equals (string-match "=" item)))
+                                (and equals
+                                     (member (substring item (1+ equals)) allowed))))
+                            (split-string value "," nil))))))
       (user-error "Invalid tensor buffer override for %s: %s" label value))
     (when (equal validator "kv-override")
       (let* ((items (nl-llm-args--csv-fields value))
@@ -2769,6 +2783,15 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                            (t (vconcat (mapcar #'string-trim",
         "                                               (split-string combo \"/\" nil))))))",
         "                    (split-string validated \",\" nil)))",
+        "           ((equal transform \"bench-tensor-buffer-overrides\")",
+        "            (mapcar (lambda (group)",
+        "                      (vconcat",
+        "                       (mapcar (lambda (item)",
+        "                                 (let ((equals (string-match \"=\" item)))",
+        "                                   (vector (substring item 0 equals)",
+        "                                           (substring item (1+ equals)))))",
+        "                               (split-string group \";\" t))))",
+        "                    (split-string validated \",\" nil)))",
         "           ((equal transform \"reciprocal-float\")",
         "            (let ((number (nl-llm-args--number-value row validated name)))",
         "              (cond ((not (= number number)) number)",
@@ -2868,7 +2891,14 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                    (dotimes (_ count)",
         "                      (let ((value (pop remaining)))",
         '                        (unless value (user-error "error while handling argument \\\"%s\\\": expected value for argument" name))',
-        "                        (setq value (nl-llm-args--parse-option-value row value name program))",
+        "                        (setq value",
+        "                              (if (and (equal program \"llama-bench\")",
+        "                                       (equal (plist-get row :value-transform)",
+        "                                              \"bench-tensor-buffer-overrides\")",
+        "                                       (or (member \"-h\" remaining)",
+        "                                           (member \"--help\" remaining)))",
+        "                                  value",
+        "                                (nl-llm-args--parse-option-value row value name program)))",
         "                        (push value values)))",
         "                    (setq values (nreverse values))",
         "                    (setq handler-value (if (= count 1) (car values) values))",

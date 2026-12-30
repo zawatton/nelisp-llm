@@ -55,7 +55,8 @@ for line in main_table.splitlines():
     for program in programs:
         actual_program_names.setdefault(program, set()).update(names)
 bench_options = generator.reference_llama_bench_options(
-    generator.reference_device_names(generator.DEFAULT_REF))
+    generator.reference_device_names(generator.DEFAULT_REF),
+    generator.reference_tensor_buffer_types(generator.DEFAULT_REF))
 bench_rows = [line for line in main_table.splitlines()
               if '"llama-bench"' in line]
 bench_help_names = {name for names, _syntax, _description in

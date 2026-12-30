@@ -323,7 +323,7 @@
    (:names ("-lzm" "--lazy-mode") :negated () :source-order 419 :argument-kind "string" :parameter :lazy_mode :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-lzm, --lazy-mode <on|auto|off>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-enum" :value-transform "bench-enum-csv" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "auto" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("on" "auto" "off") :description "            (default: auto)")
    (:names ("-embd" "--embeddings") :negated () :source-order 420 :argument-kind "string" :parameter :embeddings :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-embd, --embeddings <0|1>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-bool-csv" :value-transform "bench-bool-list" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "0" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("0" "1") :description "            (default: 0)")
    (:names ("-ts" "--tensor-split") :negated () :source-order 421 :argument-kind "string" :parameter :tensor_split :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-ts, --tensor-split <ts0/ts1/..>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-stof" :value-transform "bench-tensor-split" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "0" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "            (default: 0)")
-   (:names ("-ot" "--override-tensor") :negated () :source-order 422 :argument-kind "string" :parameter :tensor_buft_overrides :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-ot --override-tensor <tensor name pattern>=<buffer type>;..." :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator nil :value-transform nil :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "disabled" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values () :description "\n            (default: disabled)")
+   (:names ("-ot" "--override-tensor") :negated () :source-order 422 :argument-kind "string" :parameter :tensor_buft_overrides :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-ot --override-tensor <tensor name pattern>=<buffer type>;..." :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "tensor-buffer" :value-transform "bench-tensor-buffer-overrides" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "disabled" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("CPU") :description "\n            (default: disabled)")
    (:names ("-nopo" "--no-op-offload") :negated () :source-order 423 :argument-kind "string" :parameter :no_op_offload :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "-nopo, --no-op-offload <0|1>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-bool-csv" :value-transform "bench-bool-list" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "0" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("0" "1") :description "            (default: 0)")
    (:names ("--no-host") :negated () :source-order 424 :argument-kind "string" :parameter :no_host :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "--no-host <0|1>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-bool-csv" :value-transform "bench-bool-list" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "0" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("0" "1") :description "            (default: 0)")
    (:names ("--repack") :negated () :source-order 425 :argument-kind "string" :parameter :repack :parameter-keys nil :append-values t :constant-assignments () :side-effect-assignments () :callback-effects () :handler-errors () :programs ("llama-bench") :value-count 1 :syntax "--repack <0|1>" :local-parser t :value-hint "VALUE" :numeric-kind nil :numeric-parser nil :validator "bench-bool-csv" :value-transform "bench-bool-list" :positive-value t :takes-value t :program "llama-cli" :environment nil :default-text "1" :value-range nil :value-min nil :value-limit nil :value-forbidden () :allowed-values ("0" "1") :description "            (default: 1)")
@@ -1096,13 +1096,24 @@
                (/= (length (nl-llm-args--csv-fields value)) 1))
       (user-error "Only one device is allowed for %s: %s" label value))
     (when (and (equal validator "tensor-buffer")
-               (not (and (not (string-empty-p value))
-                         (cl-every
-                     (lambda (item)
-                       (let ((equals (string-match "=" item)))
-                         (and equals
-                              (member (substring item (1+ equals)) allowed))))
-                          (split-string value "," nil)))))
+               (not (if (equal (plist-get row :value-transform)
+                               "bench-tensor-buffer-overrides")
+                        (cl-every
+                         (lambda (group)
+                           (cl-every
+                            (lambda (item)
+                              (let ((equals (string-match "=" item)))
+                                (and equals
+                                     (member (substring item (1+ equals)) allowed))))
+                            (split-string group ";" t)))
+                         (split-string value "," nil))
+                      (and (not (string-empty-p value))
+                           (cl-every
+                            (lambda (item)
+                              (let ((equals (string-match "=" item)))
+                                (and equals
+                                     (member (substring item (1+ equals)) allowed))))
+                            (split-string value "," nil))))))
       (user-error "Invalid tensor buffer override for %s: %s" label value))
     (when (equal validator "kv-override")
       (let* ((items (nl-llm-args--csv-fields value))
@@ -2029,6 +2040,15 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
                             (t (vconcat (mapcar #'string-trim
                                                (split-string combo "/" nil))))))
                     (split-string validated "," nil)))
+           ((equal transform "bench-tensor-buffer-overrides")
+            (mapcar (lambda (group)
+                      (vconcat
+                       (mapcar (lambda (item)
+                                 (let ((equals (string-match "=" item)))
+                                   (vector (substring item 0 equals)
+                                           (substring item (1+ equals)))))
+                               (split-string group ";" t))))
+                    (split-string validated "," nil)))
            ((equal transform "reciprocal-float")
             (let ((number (nl-llm-args--number-value row validated name)))
               (cond ((not (= number number)) number)
@@ -2128,7 +2148,14 @@ Value options are converted when their reference hint is numeric.
                     (dotimes (_ count)
                       (let ((value (pop remaining)))
                         (unless value (user-error "error while handling argument \"%s\": expected value for argument" name))
-                        (setq value (nl-llm-args--parse-option-value row value name program))
+                        (setq value
+                              (if (and (equal program "llama-bench")
+                                       (equal (plist-get row :value-transform)
+                                              "bench-tensor-buffer-overrides")
+                                       (or (member "-h" remaining)
+                                           (member "--help" remaining)))
+                                  value
+                                (nl-llm-args--parse-option-value row value name program)))
                         (push value values)))
                     (setq values (nreverse values))
                     (setq handler-value (if (= count 1) (car values) values))

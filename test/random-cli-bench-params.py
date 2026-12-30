@@ -26,7 +26,9 @@ def load_generator():
 
 def source_rows(generator):
     """Return deduplicated local string-vector options derived from llama-bench."""
-    options = generator.reference_llama_bench_options([])
+    options = generator.reference_llama_bench_options(
+        generator.reference_device_names(generator.DEFAULT_REF),
+        generator.reference_tensor_buffer_types(generator.DEFAULT_REF))
     rows = {}
     for option in options.values():
         transform = option.get("value_transform")
@@ -35,7 +37,7 @@ def source_rows(generator):
                 or option["parameter"] in ("reps", "prio", "delay", "numa",
                                            "hf_token", "offline", "verbose",
                                            "progress", "no_warmup", "tensor_split",
-                                           "devices")
+                                           "devices", "tensor_buft_overrides")
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
                                  "bench-pg-pair", "bench-bool-list",
@@ -69,6 +71,10 @@ def make_cases(rows, seed, count):
                        if item not in ("auto", "none")]
             values = ("auto", "none", "auto,none", "none,auto",
                       *(devices + [f"{item}/{item}" for item in devices]))
+        elif row["parameter"] == "tensor_buft_overrides":
+            types = row.get("allowed_values", ())
+            values = ("", ",", *(f"tensor={kind}" for kind in types),
+                      *(f"tensor={kind};other={kind},layer.*={kind}" for kind in types))
         elif transform == "bench-int-range-negative":
             values = ("-1", "-2-2+1", "-2-4*2", "-3,0-2")
         elif transform == "bench-int-range":
@@ -227,6 +233,21 @@ int main(int argc, char ** argv) {
         }
     }
     std::cout << ']';
+    std::cout << ",\"tensor_buft_overrides\":[";
+    for (size_t i = 0; i < params.tensor_buft_overrides.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << '[';
+        bool first_override = true;
+        for (const auto & override : params.tensor_buft_overrides[i]) {
+            if (!override.pattern) break;
+            if (!first_override) std::cout << ',';
+            first_override = false;
+            std::cout << '[' << quote(override.pattern) << ','
+                      << quote(ggml_backend_buft_name(override.buft)) << ']';
+        }
+        std::cout << ']';
+    }
+    std::cout << ']';
     std::cout << ",\"n_pg\":[";
     for (size_t i = 0; i < params.n_pg.size(); ++i) {
         if (i) std::cout << ',';
@@ -332,6 +353,7 @@ def lisp_expression(cases):
                       (if (plist-get parsed :no_warmup) t :json-false)
                       (or (plist-get parsed :tensor_split) [])
                       (or (plist-get parsed :devices) [])
+                      (or (plist-get parsed :tensor_buft_overrides) [])
                       (or (plist-get parsed :n_prompt) [])
                       (or (plist-get parsed :n_gen) [])
                       (or (plist-get parsed :n_depth) [])
@@ -413,7 +435,8 @@ def main():
             for index, (want, got) in enumerate(zip(expected, actual)):
                 field_order = ("model", "hf_repo", "hf_file", "reps", "hf_token",
                                "offline", "verbose", "progress", "no_warmup",
-                               "tensor_split", "devices", "n_prompt",
+                               "tensor_split", "devices", "tensor_buft_overrides",
+                               "n_prompt",
                                "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
                                "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
