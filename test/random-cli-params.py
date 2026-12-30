@@ -25,7 +25,7 @@ def load_generator():
     return module
 
 
-def source_parameter_rows(generator):
+def source_parameter_rows(generator, example):
     """Return source-order arg.cpp rows and their concrete common_params paths."""
     source = generator.COMMON_ARG_SOURCE.read_text(encoding="utf-8")
     result = []
@@ -57,19 +57,19 @@ def source_parameter_rows(generator):
                                   option_block)
         examples = (set(re.findall(r"LLAMA_EXAMPLE_[A-Z0-9_]+", example_match.group(1)))
                     if example_match else {"LLAMA_EXAMPLE_COMMON"})
-        if not examples.intersection({"LLAMA_EXAMPLE_COMMON", "LLAMA_EXAMPLE_CLI"}):
+        if not examples.intersection({"LLAMA_EXAMPLE_COMMON", example}):
             continue
         result.append({"names": names, "paths": paths, "kind": kind})
     return result
 
 
-def cxx_probe_source(paths):
+def cxx_probe_source(paths, example):
     """Make a read-only parser probe with JSON output for source-owned fields."""
     emitters = []
     for flat, path in paths.items():
         emitters.append(
             f'    emit(first, "{flat}", params.{path}); first = false;')
-    return r'''#include "arg.h"
+    return (r'''#include "arg.h"
 #include "common.h"
 #include <cmath>
 #include <iomanip>
@@ -120,13 +120,13 @@ template<class T> void emit(bool first, const char * key, const T & value) {
 }
 int main(int argc, char ** argv) {
     common_params params;
-    bool ok = common_params_parse(argc, argv, params, LLAMA_EXAMPLE_CLI);
+    bool ok = common_params_parse(argc, argv, params, EXAMPLE_ENUM);
     std::cout << "{\"accepted\":" << (ok ? "true" : "false") << ",\"values\":{";
     bool first = true;
 ''' + "\n".join(emitters) + r'''
     std::cout << "}}\n";
 }
-'''
+''').replace("EXAMPLE_ENUM", example)
 
 
 def make_cases(rows, seed, count):
@@ -204,7 +204,7 @@ def make_cases(rows, seed, count):
     return cases
 
 
-def lisp_expression(cases):
+def lisp_expression(cases, program):
     def elisp_list(values):
         return "(" + " ".join(json.dumps(value, ensure_ascii=True)
                               for value in values) + ")"
@@ -217,7 +217,7 @@ def lisp_expression(cases):
     (let* ((arguments (append '("-m" "probe.gguf") (car case)))
            (parsed (condition-case nil
                        (let ((standard-output (get-buffer-create " *cli-params-log*")))
-                         (nl-llm-args-parse arguments "llama-cli"))
+                         (nl-llm-args-parse arguments PROGRAM-NAME))
                      (error nil)))
            (fields (mapcar
                     (lambda (name)
@@ -233,7 +233,8 @@ def lisp_expression(cases):
                                 nil))))
                     (cadr case))))
       (push (vector (if parsed t :json-false) fields) rows)))
-  (princ (json-encode (vconcat (nreverse rows)))))'''.replace("CASE-DATA", encoded)
+      (princ (json-encode (vconcat (nreverse rows)))))'''.replace("CASE-DATA", encoded).replace(
+          "PROGRAM-NAME", json.dumps(program))
 
 
 def main():
@@ -241,9 +242,18 @@ def main():
     parser.add_argument("--runner", required=True)
     parser.add_argument("--cases", type=int, default=400)
     parser.add_argument("--seeds", default=",".join(map(str, SEEDS)))
+    parser.add_argument("--program", choices=("llama-cli", "llama-completion",
+                                               "llama-perplexity", "llama-imatrix"),
+                        default="llama-cli")
     args = parser.parse_args()
     generator = load_generator()
-    rows = source_parameter_rows(generator)
+    example = {
+        "llama-cli": "LLAMA_EXAMPLE_CLI",
+        "llama-completion": "LLAMA_EXAMPLE_COMPLETION",
+        "llama-perplexity": "LLAMA_EXAMPLE_PERPLEXITY",
+        "llama-imatrix": "LLAMA_EXAMPLE_IMATRIX",
+    }[args.program]
+    rows = source_parameter_rows(generator, example)
     paths = {}
     for row in rows:
         for path in row["paths"]:
@@ -253,7 +263,7 @@ def main():
         directory = Path(temporary)
         source = directory / "probe.cpp"
         binary = directory / "probe"
-        source.write_text(cxx_probe_source(paths), encoding="utf-8")
+        source.write_text(cxx_probe_source(paths, example), encoding="utf-8")
         compile_command = [
             "g++", "-std=c++17", "-O1", "-DCPPHTTPLIB_OPENSSL_SUPPORT",
             "-DGGML_BACKEND_SHARED", "-DGGML_SHARED", "-DGGML_USE_CPU",
@@ -279,7 +289,7 @@ def main():
                 except json.JSONDecodeError:
                     expected.append({"accepted": False, "values": {}})
             lisp_cases = [(argv, fields) for argv, fields in cases]
-            expression = lisp_expression(lisp_cases)
+            expression = lisp_expression(lisp_cases, args.program)
             lisp_environment = os.environ.copy()
             lisp_environment = {key: value for key, value in lisp_environment.items()
                                 if not key.startswith("LLAMA_ARG_")}

@@ -332,10 +332,21 @@ Ten seeds of 1,000 `llama-gguf-split` argv cases matched acceptance on Emacs
 and NeLisp (20,000 cases, zero differences). The source-table test also checks
 that `--split-max-size` retains its M/G suffix validation.
 
+`test/random-cli-params.py` now selects its parser example from each common
+frontend and derives option rows and `common_params` fields from `arg.cpp`.
+The randomized resulting-parameter comparison covers `llama-cli`,
+`llama-completion`, `llama-perplexity`, and `llama-imatrix`; the Make targets
+run 10 seeds of 1,000 argv cases for each frontend on both runtimes. All
+80,000 comparisons in the current sweep passed with zero differences. The C++
+reference probe and Lisp parser receive the same frontend enum, including its
+frontend-specific common options. The local parsers for `llama-bench`,
+`llama-gguf-split`, and `llama-batched-bench` are still covered for acceptance
+by the random argv sweep, but do not yet have resulting-parameter oracles.
+
 `--docker-repo` is tested with a missing value only because a supplied value
 can start a real model download. Huge layer-count values that can exhaust
 memory are excluded. Diagnostic behavior for a supplied `--docker-repo` value
-and resulting-parameter parity remain untested.
+remains untested.
 
 ## Chat and completion slices
 
