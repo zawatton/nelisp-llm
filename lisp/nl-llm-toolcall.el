@@ -3660,6 +3660,9 @@ Return the grammar rules under NAME, falling back to a string rule."
                      (plist-get schema :additionalProperties)))
         (open-empty (and (null (plist-get schema :properties))
                          (eq (plist-get schema :additionalProperties) t)))
+        (closed-empty (and (null (plist-get schema :properties))
+                           (plist-member schema :additionalProperties)
+                           (eq (plist-get schema :additionalProperties) :false)))
         (rules nil) (types nil) (required-keys nil) (optional-keys nil)
         (kv-rules nil) (kv-definitions nil) (kv-name-map nil)
         (additional-key-name nil))
@@ -3677,6 +3680,9 @@ Return the grammar rules under NAME, falling back to a string rule."
                        child-schema))
                     (child-ref-name (plist-get child :nl-llm-toolcall-ref-name))
                     (child-type (plist-get child :type))
+                    (child-const-p (plist-member child :const))
+                    (child-const (plist-get child :const))
+                    (child-enum (plist-get child :enum))
                     (child-union (nl-llm-toolcall--harmony-xml-schema-union child))
                     (child-properties (plist-get child :properties))
                     (child-items (plist-get child :items))
@@ -3709,6 +3715,8 @@ Return the grammar rules under NAME, falling back to a string rule."
                                       child-items)))
                     (child-value
                      (cond (child-ref-name (format "%s-%s" name key-name))
+                           (child-const-p (format "%s-%s" name key-name))
+                           (child-enum (format "%s-%s" name key-name))
                            (child-union (format "%s-%s" name key-name))
                            ((and (equal child-type "object") child-properties)
                             (format "%s-%s" name key-name))
@@ -3735,6 +3743,18 @@ Return the grammar rules under NAME, falling back to a string rule."
                            ((equal child-type "array") "json-value")
                            (t "json-value"))))
                (when child-type (push child-type types))
+               (when child-const-p
+                 (push (format "%s ::= %s\n" child-value
+                               (funcall quote
+                                        (nl-llm-toolcall--json-serialize-value child-const)))
+                       rules))
+               (when child-enum
+                 (push (format "%s ::= (%s)\n" child-value
+                               (mapconcat (lambda (item)
+                                            (funcall quote
+                                                     (nl-llm-toolcall--json-serialize-value item)))
+                                          child-enum " | "))
+                       rules))
                (when child-ref-name
                  (let ((reference
                         (nl-llm-toolcall--harmony-xml-ref-schema-rules child quote)))
@@ -3991,6 +4011,8 @@ Return the grammar rules under NAME, falling back to a string rule."
       (push "object" types)
       (push "object ::= \"{\" space ( string \":\" space value (\",\" space string \":\" space value)* )? space \"}\"\n" rules)
       (push "value ::= object | array | string | number | boolean | null\n" rules))
+    (when (and (eq additional t) (not open-empty))
+      (push "value ::= object | array | string | number | boolean | null\n" rules))
     (when (and has-additional additional (not (eq additional :false))
                (not open-empty))
       (let* ((sub-name (concat name "-additional"))
@@ -4032,8 +4054,14 @@ Return the grammar rules under NAME, falling back to a string rule."
                                       (plist-get value-items :maximum)))
              (value-pattern (and (listp additional) (plist-get additional :pattern)))
              (value-format (and (listp additional) (plist-get additional :format)))
-             (value-min-length (nl-llm-toolcall--harmony-xml-schema-count additional :minLength 0))
-             (value-max-length (nl-llm-toolcall--harmony-xml-schema-count additional :maxLength 2147483647))
+             (value-min-length (if (listp additional)
+                                   (nl-llm-toolcall--harmony-xml-schema-count
+                                    additional :minLength 0)
+                                 0))
+             (value-max-length (if (listp additional)
+                                   (nl-llm-toolcall--harmony-xml-schema-count
+                                    additional :maxLength 2147483647)
+                                 2147483647))
              (value-const-p (and (listp additional)
                                  (plist-member additional :const)))
              (value-const (and (listp additional) (plist-get additional :const)))
@@ -4068,6 +4096,7 @@ Return the grammar rules under NAME, falling back to a string rule."
                     ((equal value-schema "boolean") "boolean")
                     ((equal value-schema "null") "null")
                     ((equal value-schema "string") "string")
+                    ((eq additional t) "value")
                     (t "json-value"))))
         (if properties
             (let ((nl-llm-peg--grammar-definitions nil)
@@ -4353,8 +4382,12 @@ Return the grammar rules under NAME, falling back to a string rule."
                       collect (optional-reference tail nil))))
         (setq rules
               (append rules
-                      (list (if open-empty
-                                (format "%s ::= object\n" name)
+             (list (cond
+                     (open-empty (format "%s ::= object\n" name))
+                     (closed-empty
+                      (format "%s ::= %s space %s\n"
+                              name (funcall quote "{") (funcall quote "}")))
+                     (t
                               (concat name " ::= " (funcall quote "{") " space "
                                       (mapconcat #'kv-name required-keys
                                                  (concat " " (funcall quote ",") " space "))
@@ -4366,7 +4399,7 @@ Return the grammar rules under NAME, falling back to a string rule."
                                                   (mapconcat #'identity alternatives " | ")
                                                   (if required-keys " )" "") " )?")
                                         "")
-                                      " space " (funcall quote "}") "\n"))))))
+                                      " space " (funcall quote "}") "\n")))))))
       (dolist (entry kv-definitions)
         (push (format "%s ::= %s space %s space %s\n"
                       (car entry) (funcall quote (concat "\"" (nth 1 entry) "\""))

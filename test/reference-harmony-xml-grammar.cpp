@@ -22,6 +22,81 @@ static std::string hex_text(const std::string & text) {
     return result;
 }
 
+static common_json random_schema(std::mt19937 & rng, int depth) {
+    using json = common_json;
+    const auto pick = [&rng](uint32_t count) { return rng() % count; };
+    if (depth <= 0) {
+        switch (pick(6)) {
+            case 0: return json{{"type", "integer"}};
+            case 1: return json{{"type", "number"}};
+            case 2: return json{{"type", "boolean"}};
+            case 3: return json{{"type", "null"}};
+            case 4: return json{{"type", "string"}};
+            default: return json{{"enum", json::array({"ready", "idle"})}};
+        }
+    }
+    switch (pick(9)) {
+        case 0: {
+            const int minimum = static_cast<int>(pick(15)) - 7;
+            return json{{"type", "integer"}, {"minimum", minimum},
+                        {"maximum", minimum + static_cast<int>(pick(8))}};
+        }
+        case 1: {
+            const std::vector<std::string> formats = {
+                "date", "time", "date-time", "uuid", "email", "ipv4", "hostname",
+            };
+            json schema{{"type", "string"}, {"format", formats[pick(formats.size())]}};
+            if (pick(3) == 0) schema["pattern"] = "^[a-z]{1,3}$";
+            return schema;
+        }
+        case 2:
+            return json{{"const", pick(2) == 0 ? json("on") : json("off")}};
+        case 3:
+            return json{{"enum", json::array({"red", "blue", "green"})}};
+        case 4: {
+            json schema{{"type", "array"}, {"items", random_schema(rng, depth - 1)}};
+            if (pick(2) == 0) {
+                const int minimum = static_cast<int>(pick(2));
+                schema["minItems"] = minimum;
+                schema["maxItems"] = minimum + static_cast<int>(pick(3));
+            }
+            return schema;
+        }
+        case 5: {
+            json properties = json::object();
+            json required = json::array();
+            const int count = static_cast<int>(pick(3));
+            for (int index = 0; index < count; ++index) {
+                const std::string key = "field" + std::to_string(index);
+                properties[key] = random_schema(rng, depth - 1);
+                if (pick(2) == 0) required.push_back(key);
+            }
+            json schema{{"type", "object"}, {"properties", properties}};
+            if (!required.empty()) schema["required"] = required;
+            switch (pick(3)) {
+                case 0: schema["additionalProperties"] = true; break;
+                case 1: schema["additionalProperties"] = false; break;
+                default: schema["additionalProperties"] = random_schema(rng, depth - 1); break;
+            }
+            return schema;
+        }
+        case 6: {
+            json items = json::array();
+            const int count = 1 + static_cast<int>(pick(3));
+            for (int index = 0; index < count; ++index)
+                items.push_back(random_schema(rng, depth - 1));
+            return json{{pick(2) == 0 ? "anyOf" : "oneOf", items}};
+        }
+        case 7:
+            return json{{"type", json::array({"string", "null"})}};
+        default: {
+            const int minimum = static_cast<int>(pick(3));
+            return json{{"type", "string"}, {"minLength", minimum},
+                        {"maxLength", minimum + static_cast<int>(pick(4))}};
+        }
+    }
+}
+
 int main() {
     using json = common_json;
     std::set<std::string> emitted;
@@ -1705,6 +1780,33 @@ int main() {
                 }
             }
             std::cout << "schema-random\t" << seed << '\t' << case_index << '\t'
+                      << hex_text(schema.dump()) << '\t'
+                      << hex_text(selected.empty() ? "-" : selected) << '\n';
+        }
+    }
+    const std::vector<uint32_t> fuzz_seeds = {
+        833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639,
+        610839776, 3735928559U, 826366246, 655894552, 2882400001U, 1985229328,
+        4207869677U, 3221344269U, 2416832525U, 1806154430,
+    };
+    for (const uint32_t seed : fuzz_seeds) {
+        std::mt19937 rng(seed);
+        for (int case_index = 0; case_index < 8; ++case_index) {
+            const json schema = random_schema(rng, 2);
+            const std::string name = "harmony-xml-parameter-value-random";
+            auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+                return p.schema(p.json(), name, schema);
+            });
+            const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+                parser.build_grammar(builder);
+            });
+            std::istringstream grammar_lines(grammar);
+            std::string selected;
+            for (std::string line; std::getline(grammar_lines, line);) {
+                if (line.rfind(name + " ::= ", 0) == 0 || line.rfind(name + "-", 0) == 0)
+                    selected += line + '\n';
+            }
+            std::cout << "schema-random\t" << seed << '\t' << (100 + case_index) << '\t'
                       << hex_text(schema.dump()) << '\t'
                       << hex_text(selected.empty() ? "-" : selected) << '\n';
         }

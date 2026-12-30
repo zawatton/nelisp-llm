@@ -466,8 +466,8 @@ Return the rule name."
             (unless edge
               (setq edge (cons character (list nil nil)))
               (setcar node (sort (cons edge (car node))
-                                 (lambda (left right) (< (car left) (car right)))))
-            (setq node (cdr edge))))
+                                 (lambda (left right) (< (car left) (car right))))))
+            (setq node (cdr edge)))
         (setcar (cdr node) t))))
     (let ((body
            (concat "[\"] ( "
