@@ -1512,6 +1512,40 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
     (list (gethash vision-key global-config :null)
           (gethash audio-key global-config :null))))
 
+(defun nl-llm-convert--mmproj-fill-template (filename output-type)
+  "Apply b13726 GGUF output-type substitutions in FILENAME."
+  (let* ((lower (downcase output-type))
+         (upper (upcase output-type))
+         (left-token "__NL_LBRACE_ESC__")
+         (right-token "__NL_RBRACE_ESC__")
+         (result (replace-regexp-in-string "{{" left-token filename t t)))
+    (setq result (replace-regexp-in-string "}}" right-token result t t))
+    (let ((case-fold-search nil))
+      (dolist (pair `(("{}" . ,lower) ("{0}" . ,lower) ("{outtype}" . ,lower)
+                      ("{ftype}" . ,lower) ("{OUTTYPE}" . ,upper) ("{FTYPE}" . ,upper)))
+        (setq result (replace-regexp-in-string (regexp-quote (car pair))
+                                               (cdr pair) result t t))))
+    (when (string-match "{\\([^{}]*\\)}" result)
+      (error "KeyError: '%s'" (match-string 1 result)))
+    (when (string-match "[{}]" result)
+      (error "ValueError: Single '%s' encountered in format string"
+             (match-string 0 result)))
+    (setq result (replace-regexp-in-string left-token "{" result t t))
+    (replace-regexp-in-string right-token "}" result t t)))
+
+(defun nl-llm-convert-mmproj-output-filename
+    (fname-out directory-p ftype-name model-name base-name finetune version)
+  "Return b13726 `MmprojModel.prepare_metadata' output filename."
+  (let* ((underscore (string-match "_" ftype-name))
+         (output-type (if underscore (substring ftype-name (1+ underscore)) "")))
+    (if (nl-llm-convert--python-truthy-p directory-p)
+        (let ((stem (nl-llm-convert-gguf-naming-convention
+                     model-name base-name finetune version nil output-type nil)))
+          (concat (file-name-as-directory fname-out) "mmproj-" stem ".gguf"))
+      (let* ((directory (or (file-name-directory fname-out) ""))
+             (basename (file-name-nondirectory fname-out)))
+        (concat directory (nl-llm-convert--mmproj-fill-template basename output-type))))))
+
 (defun nl-llm-convert-mmproj-gguf-operations
     (ftype has-vision has-audio vision-hparams audio-hparams n-embd-text
            n-block-keys is-mistral preprocessor-config mistral-image-mean mistral-image-std)

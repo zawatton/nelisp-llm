@@ -436,3 +436,7 @@ writer test covers vision-only, audio-only, dual-encoder and invalid cases plus
 The shared `MmprojModel.get_vision_config` and `get_audio_config` lookups now
 select the Mistral vision key and the Whisper versus generic audio key exactly
 as b13726 does. 516 varied config shapes pass on Emacs and NeLisp.
+The shared `MmprojModel.prepare_metadata` path now matches b13726 directory
+naming and non-directory output-type templates, including positional, lower
+case, upper case, and escaped brace forms. Its oracle executes the source
+method against 260 directory and filename cases; all pass on both runtimes.
