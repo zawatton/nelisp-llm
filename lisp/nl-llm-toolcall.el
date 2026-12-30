@@ -2341,6 +2341,7 @@ markers remain in content until their call can be parsed."
          (rules nil)
          (names nil)
          (types nil)
+         (formats nil)
          (index 0))
     (dolist (parameter parameters)
       (let* ((name (car parameter)) (schema (cdr parameter))
@@ -2349,12 +2350,15 @@ markers remain in content until their call can be parsed."
              (union (or (plist-get schema :anyOf) (plist-get schema :oneOf)))
              (properties (plist-get schema :properties))
              (items (plist-get schema :items))
+             (format-type (plist-get schema :format))
              (min-length (or (plist-get schema :minLength) 0))
              (max-length (or (plist-get schema :maxLength) 2147483647))
              (value (if enum (format "harmony-xml-parameter-value-%d" index)
                       (if union (format "harmony-xml-parameter-value-%d" index)
                         (if (or (and (equal type "object") properties)
                                 (and (equal type "array") items)
+                                (and (equal type "string")
+                                     (member format-type '("date" "time" "date-time")))
                                 (and (equal type "string")
                                      (or (> min-length 0) (/= max-length 2147483647))))
                             (format "harmony-xml-parameter-value-%d" index)
@@ -2365,7 +2369,9 @@ markers remain in content until their call can be parsed."
                               ((equal type "string") "string")
                               ((member type '("object" "array")) "json-value")
                               (t "( json-value | [^<]+ )")))))))
-        (when type (push type types))
+        (when (and type (not (and (equal type "string") format-type)))
+          (push type types))
+        (when format-type (push format-type formats))
         (dolist (branch union)
           (when (plist-get branch :type) (push (plist-get branch :type) types)))
         (push (format "harmony-xml-parameter-%d" index) names)
@@ -2432,6 +2438,8 @@ markers remain in content until their call can be parsed."
                                           (if has-max (number-to-string max-length) ""))))))
             (push (format "%s ::= %s %s %s\n" value (funcall quote "\"")
                           repeat (funcall quote "\"")) rules)))
+        (when (and (equal type "string") (equal format-type "date"))
+          (push (format "%s ::= date-string\n" value) rules))
         (when (and (equal type "object") properties)
           (let* ((required (plist-get schema :required))
                  (keys (cl-loop for (key child) on properties by #'cddr
@@ -2517,6 +2525,11 @@ markers remain in content until their call can be parsed."
                   (concat
                    "char ::= [^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})\n"
                    "string ::= \"\\\"\" char* \"\\\"\"\n")
+                "")
+              (if (member "date" formats)
+                  (concat "date ::= [0-9]{4} \"-\" ( \"0\" [1-9] | \"1\" [0-2] ) "
+                          "\"-\" ( \"0\" [1-9] | [1-2] [0-9] | \"3\" [0-1] )\n"
+                          "date-string ::= \"\\\"\" date \"\\\"\"\n")
                 "")))))
 
 (defun nl-llm-toolcall--json-grammar ()
