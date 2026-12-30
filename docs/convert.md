@@ -693,3 +693,8 @@ The GPT-2 parameter writer now ports the exact b13726 metadata order and
 four-times embedding FFN calculation. Its source-AST oracle checks each
 required-key failure and 1,280 seeded hparam maps; all 1,288 cases pass on
 Emacs and NeLisp.
+
+Both T5 parameter setters now follow the shared b13726 writer sequence, with
+the decoder variant’s optional decoder-layer count and start-token metadata.
+Their source-AST oracle checks default context, required-key errors, and 1,280
+seeded model/config combinations; all 1,299 cases pass on Emacs and NeLisp.
