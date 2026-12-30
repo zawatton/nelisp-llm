@@ -436,6 +436,34 @@ writer receives the base model type."
                           (list name 'close)))
                   lora-names))))
 
+(defun nl-llm-convert-xlmr-lora-parameter-operations
+    (lora-names lora-alpha task-instructions)
+  "Return b13726 XLMRobertaModel.set_gguf_parameters LoRA writer calls.
+TASK-INSTRUCTIONS is a hash table or association list keyed by adapter name."
+  (when (nl-llm-convert--python-truthy-p task-instructions)
+    (unless (and lora-names
+                 (cl-every (lambda (name)
+                             (if (hash-table-p task-instructions)
+                                 (not (eq (gethash name task-instructions :missing)
+                                          :missing))
+                               (assoc name task-instructions)))
+                           lora-names))
+      (error "AssertionError")))
+  (apply #'append
+         (mapcar
+          (lambda (name)
+            (append
+             (list (list name 'add_float32 "adapter.lora.alpha"
+                         (if (or (eq lora-alpha :missing) (eq lora-alpha :null))
+                             1.0 lora-alpha))
+                   (list name 'add_string "adapter.lora.task_name" name))
+             (when (nl-llm-convert--python-truthy-p task-instructions)
+               (list (list name 'add_string "adapter.lora.prompt_prefix"
+                           (if (hash-table-p task-instructions)
+                               (gethash name task-instructions)
+                             (cdr (assoc name task-instructions))))))))
+          lora-names)))
+
 (defun nl-llm-convert-jina-bert-v2-vocab-dispatch (tokenizer-class
                                                   tokenizer-json-present
                                                   pre-tokenizer-type)
