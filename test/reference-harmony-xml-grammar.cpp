@@ -1407,7 +1407,8 @@ int main() {
                 case 3: schema = json{{"type", "array"},
                                       {"items", json{{"anyOf", json::array({
                                           json{{"type", "string"}, {"format", "date-time"}},
-                                          json{{"type", "string"}, {"format", "uuid4"}}})}}}}; break;
+                                          json{{"type", "string"}, {"format", "uuid4"}},
+                                          json{{"type", "string"}, {"format", "uuid6"}}})}}}}; break;
                 case 4: schema = json{{"type", "object"},
                                       {"properties", json{{"name", json{{"type", "string"}}}}},
                                       {"additionalProperties", json{{"type", "integer"},
