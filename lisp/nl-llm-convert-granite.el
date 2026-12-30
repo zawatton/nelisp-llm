@@ -142,6 +142,40 @@ Return nil for discarded multimodal tensors, otherwise the normalized name."
                                                pinpoints)))))))
     operations))
 
+(defun nl-llm-convert-granite4-mmproj-modify-step
+    (name data bid tensor-prefix-map)
+  "Apply Granite4VisionMmprojModel.modify_tensors name rewriting from b13726.
+TENSOR-PREFIX-MAP is an ordered alist of projector-name prefixes to IDs."
+  (let ((projector-id nil)
+        (position 0)
+        (matches nil))
+    (catch 'matched
+      (dolist (entry tensor-prefix-map)
+        (when (string-prefix-p (car entry) name)
+          (setq projector-id (cdr entry))
+          (throw 'matched t))))
+    (when projector-id
+      (while (string-match "\\.\\([0-9]+\\)\\." name position)
+        (push (list (match-beginning 0) (match-end 0)
+                    (match-beginning 1) (match-end 1)
+                    (string-to-number (match-string 1 name))) matches)
+        (setq position (match-end 0)))
+      (setq matches (nreverse matches))
+      (unless (and (>= (length matches) 1) (<= (length matches) 2))
+        (error "AssertionError: Must have at least 1 and at most 2 ids in tensor names"))
+      (setq name
+            (if (= (length matches) 1)
+                (concat (substring name 0 (nth 2 (car matches)))
+                        (number-to-string projector-id)
+                        (substring name (nth 3 (car matches))))
+              (concat (substring name 0 (nth 0 (car matches)))
+                      (substring name (nth 3 (car matches))
+                                 (nth 2 (cadr matches)))
+                      (number-to-string projector-id)
+                      (substring name (nth 3 (cadr matches))))))
+      (setq bid projector-id))
+    (list :outputs (list (cons name data)) :bid bid)))
+
 (provide 'nl-llm-convert-granite)
 
 ;;; nl-llm-convert-granite.el ends here

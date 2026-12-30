@@ -1146,3 +1146,8 @@ negative layer indices against their respective layer counts, assigns stable
 projector indices, and sorts by LLM layer. Its constructor fields and GGUF
 metadata calls are checked from the source oracle. Both methods pass 70 hand
 and seeded configurations on Emacs and NeLisp.
+
+Granite4 projector tensor names use the ordered prefix map to replace one or
+two path IDs and pass the resulting alias block ID to the parent converter.
+The source method's one-ID, two-ID, pass-through and invalid-ID-count cases
+pass across 70 fixed and seeded names on both runtimes.
