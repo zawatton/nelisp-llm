@@ -209,9 +209,10 @@ for `--api-key`: `parse_csv_row` discards empty fields. The generated transform
 now filters those fields for both command-line and environment inputs, and a
 guaranteed repeated-value case covers an empty key after a nonempty key. Fresh
 ten-seed, 1,000-case parameter runs for CLI, completion, perplexity, imatrix,
-and server matched all 50,000 C++ handler results on Emacs. The earlier
-multi-seed parameter harness reused its temporary working-directory names;
-seed-scoped directories now let every seed run independently.
+and server matched all 50,000 C++ handler results on both Emacs and NeLisp,
+with zero mismatches on each runtime. The earlier multi-seed parameter harness
+reused its temporary working-directory names; seed-scoped directories now let
+every seed run independently.
 The new `random-cli-bench-params.py` oracle compares `llama-bench` model and
 HF-file string vectors, scalar repetitions, integer-range vectors, CSV enum
 vectors for cache types, split mode, load mode, and lazy mode, and repeated
