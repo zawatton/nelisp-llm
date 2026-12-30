@@ -4025,6 +4025,25 @@
              (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
              (equal :p4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
     (let* ((ns "]<]minimax[>[")
+           (schema '(:type "object" :properties (:config (:type "object"))))
+           (parser (nl-llm-toolcall-parser
+                    (concat ns "<tool_call> <invoke name=")
+                    (list :tools (list (list :name "many" :parameters schema)))))
+           (properties
+            (mapconcat (lambda (index)
+                         (format "%s<p%04d>%d%s</p%04d>" ns index index ns index))
+                       (number-sequence 0 4999) ""))
+           (text (concat ns "<tool_call>" ns "<invoke name=\"many\">"
+                         ns "<config>" properties ns "</config>"
+                         ns "</invoke>" ns "</tool_call>"))
+           (result (nl-llm-toolcall-parse parser text nil))
+           (arguments (plist-get (car (plist-get result :tool-calls)) :arguments))
+           (config (plist-get arguments :config)))
+      (nl-llm-toolcall-test-check "MiniMax M3 scales a 5,000-property nested object"
+        (and (= 10000 (length config))
+             (equal :p0000 (nth 0 config)) (= 0 (nth 1 config))
+             (equal :p4999 (nth 9998 config)) (= 4999 (nth 9999 config)))))
+    (let* ((ns "]<]minimax[>[")
            (schema '(:type "object" :properties
                      (:city (:type "string")
                       :location (:type "object" :properties (:zip (:type "integer"))))))
