@@ -618,10 +618,11 @@ Invalid bytes each become U+FFFD; scanning resumes at the next byte."
                               (setq j (1+ j)))
                             value)))
             (setq valid
-                  (or (= width 1)
-                      (and (= width 2) (>= codepoint #x80))
-                      (and (= width 3) (>= codepoint #x800))
-                      (and (= width 4) (<= #x10000 codepoint #x10ffff))))))
+                  (and (or (= width 1)
+                           (and (= width 2) (>= codepoint #x80))
+                           (and (= width 3) (>= codepoint #x800))
+                           (and (= width 4) (<= #x10000 codepoint #x10ffff)))
+                       (not (and (<= #xd800 codepoint) (<= codepoint #xdfff)))))))
         (if valid
             (push (char-to-string codepoint) parts)
           (setq width 1)
@@ -660,10 +661,11 @@ normalizer, which must bypass charsmap lookup for those bytes."
                               (setq j (1+ j)))
                             value)))
             (setq valid
-                  (or (= width 1)
-                      (and (= width 2) (>= codepoint #x80))
-                      (and (= width 3) (>= codepoint #x800))
-                      (and (= width 4) (<= #x10000 codepoint #x10ffff))))))
+                  (and (or (= width 1)
+                           (and (= width 2) (>= codepoint #x80))
+                           (and (= width 3) (>= codepoint #x800))
+                           (and (= width 4) (<= #x10000 codepoint #x10ffff)))
+                       (not (and (<= #xd800 codepoint) (<= codepoint #xdfff)))))))
         (if valid
             (if (= codepoint nl-llm-vocab--ugm-invalid-marker)
                 (push (string codepoint codepoint) parts)

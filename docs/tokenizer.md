@@ -294,6 +294,14 @@ source-aligned fixes above but still do not meet the zero-difference gate.
 Nomic UGM and Spark2.5 remain visible in the failure list; no completion claim
 is made.
 
+The seed 87334 Nomic BERT-MoE failure used a UTF-8 encoded surrogate (`ed a0
+80`) before an invalid trailing sequence. The Lisp UTF-8 readers accepted that
+surrogate even though b13726 rejects it byte by byte. In UGM this also shifted
+the cursor used for escaped malformed-byte markers. Both UTF-8 readers now
+reject the surrogate code point; the focused Nomic 120-case subset is exact on
+Emacs and NeLisp. The 7,080-case totals above predate this fix and have not yet
+been rerun.
+
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in
