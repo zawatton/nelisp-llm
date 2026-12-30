@@ -698,3 +698,8 @@ Both T5 parameter setters now follow the shared b13726 writer sequence, with
 the decoder variant’s optional decoder-layer count and start-token metadata.
 Their source-AST oracle checks default context, required-key errors, and 1,280
 seeded model/config combinations; all 1,299 cases pass on Emacs and NeLisp.
+
+The Refact writer now ports b13726’s FFN derivation and 256-value rounding,
+including negative boundary behavior. Its source-AST oracle checks each
+required-key failure and 1,280 seeded embedding and metadata combinations;
+all 1,305 cases pass on Emacs and NeLisp.
