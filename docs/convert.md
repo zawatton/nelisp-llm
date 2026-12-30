@@ -424,6 +424,10 @@ on both runtimes.
 and preserves float32 flattened payloads for the other scale names. Its source
 oracle checks six named boundary cases and 512 seeded names and value shapes;
 all 518 pass on both runtimes.
+`ModelBase._write_scales_tensor` now applies NumPy `allclose` (including its
+default relative tolerance) before omitting trivial per-expert `.input_scale`
+arrays. Its oracle covers six named edge cases plus 512 seeded tensor names
+and value shapes; all 518 pass on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.

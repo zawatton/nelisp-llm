@@ -1538,6 +1538,18 @@ nil when b13726 omits a trivial `.input_scale', otherwise return (NAME VALUES)."
                 (length values) (apply #'+ values)))
     (list scale-name values)))
 
+(defun nl-llm-convert-scales-tensor-write-plan (scale-name values)
+  "Return the b13726 `_write_scales_tensor' payload for SCALE-NAME and VALUES.
+
+VALUES are flattened single-precision numbers.  b13726 omits an
+`.input_scale' tensor when every value is NumPy-allclose to 1.0."
+  (unless (and (string-suffix-p ".input_scale" scale-name)
+               (cl-every (lambda (value)
+                           (and (numberp value) (= value value)
+                                (<= (abs (- value 1.0)) 1.1e-5)))
+                         values))
+    (list scale-name values)))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 
