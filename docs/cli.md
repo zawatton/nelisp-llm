@@ -705,10 +705,13 @@ deterministic client checks in `test/cli-front-test.el`.
 
 ## Hooks wanted
 
-The batched-bench path needs a backend `:generate-batch` hook that accepts
-multiple prompt-id sequences and identifies the sequence for each callback.
-The current backend contract only defines one prompt-id sequence per
-`:generate` call, so exact batched-bench behavior cannot be expressed.
+The batched-bench runner calls an optional backend `:generate-batch` hook with
+the parameter plist and each planned workload row. The hook returns
+`:t-pp-us` and `:t-tg-us` timings in microseconds; the Lisp runner applies the
+reference output formatter for Markdown or JSONL. A deterministic fake-backend
+test checks the hook arguments, row formatting, JSONL output, and missing-hook
+error. A real batch backend must provide parallel sequence scheduling and
+measurement; this repository does not include a model runtime.
 
 The `/image`, `/audio`, and `/video` commands call `:encode-image`,
 `:encode-audio`, and `:encode-video` hooks on the backend. Each hook receives

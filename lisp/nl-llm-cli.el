@@ -1415,6 +1415,29 @@ settings. T-PP-US and T-TG-US are measured microseconds."
    "------" "------" "----" "------" "--------" "--------" "--------"
    "--------" "--------" "--------"))
 
+(defun nl-llm-cli-batched-bench-run (backend parameters &optional format)
+  "Run a batched benchmark through BACKEND and return formatted output.
+
+BACKEND must provide :generate-batch, called with PARAMETERS and each
+workload row. It returns a plist with :t-pp-us and :t-tg-us timings in
+microseconds. FORMAT is `md' (the default) or `jsonl'."
+  (let ((generate-batch (plist-get backend :generate-batch))
+        (format (or format 'md))
+        (rows (nl-llm-cli-batched-bench-plan parameters)))
+    (unless (functionp generate-batch)
+      (error "Backend lacks :generate-batch hook for batched-bench"))
+    (unless (memq format '(md jsonl))
+      (error "Unsupported batched benchmark format: %S" format))
+    (concat
+     (if (eq format 'md) (nl-llm-cli-batched-bench-md-header) "")
+     (mapconcat
+      (lambda (row)
+        (let ((timings (funcall generate-batch parameters row)))
+          (nl-llm-cli-batched-bench-format-row
+           parameters row (plist-get timings :t-pp-us)
+           (plist-get timings :t-tg-us) format)))
+      rows ""))))
+
 (defvar nl-llm-cli-bench-csv-reference-fields)
 
 (defun nl-llm-cli--bench-keys (row)

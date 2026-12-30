@@ -1265,5 +1265,32 @@
         (equal (plist-get large :final-result)
                "Final Winogrande score(100 tasks): 100.0000 +/- 0.0000\n"))))
 
+(let* ((parameters '(:n-pp (1) :n-tg (1) :n-pl (1) :n-kv-max 8
+                    :is-pp-shared nil :kv-unified nil :n-batch 16
+                    :n-ubatch 8 :flash-attn 0 :n-gpu-layers 0
+                    :n-threads 1 :n-threads-batch 1))
+       (row (car (nl-llm-cli-batched-bench-plan parameters)))
+       (calls nil)
+       (backend (list :generate-batch
+                      (lambda (received-parameters received-row)
+                        (push (list received-parameters received-row) calls)
+                        '(:t-pp-us 250000 :t-tg-us 500000))))
+       (actual (nl-llm-cli-batched-bench-run backend parameters))
+       (expected (concat (nl-llm-cli-batched-bench-md-header)
+                         (nl-llm-cli-batched-bench-format-row
+                          parameters row 250000 500000 'md))))
+  (nl-llm-cli-front--check
+   "batched bench calls fake batch backend"
+   (and (equal actual expected)
+        (= (length calls) 1)
+        (equal (cadar calls) row)
+        (equal (caar calls) parameters)))
+  (nl-llm-cli-front--check
+   "batched bench emits JSONL and rejects missing hook"
+   (and (string-prefix-p "{" (nl-llm-cli-batched-bench-run backend parameters 'jsonl))
+        (condition-case err
+            (progn (nl-llm-cli-batched-bench-run nil parameters) nil)
+          (error (string-match-p ":generate-batch" (error-message-string err)))))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=61 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=63 failures=%d\n" nl-llm-cli-front--failures))
