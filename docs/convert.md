@@ -671,3 +671,8 @@ shared-expert ratio, and emits the source layer-type sliding-window and
 no-RoPE patterns. Its source-AST oracle checks malformed dense prefixes,
 required-key errors, zero divisor, and 1,280 seeded hparam layouts; all 1,295
 cases pass on Emacs and NeLisp.
+
+The MPT parameter writer now follows the b13726 source order for context,
+embedding, FFN, block and head metadata, plus optional KV heads, QKV clipping,
+and ALiBi. Its source-AST oracle checks missing nested keys and diverse optional
+attention configurations; all 1,291 cases pass on Emacs and NeLisp.
