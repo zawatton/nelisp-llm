@@ -2133,10 +2133,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (default-keyword (assoc-string "default" arguments))
             (attribute (if attribute-keyword (cdr attribute-keyword)
                          (if (and (not filter-mode)
-                                  (consp (cdr arguments))
-                                  (not (nl-llm-jinja--keyword-argument-p
-                                        (cadr arguments))))
-                             (cadr arguments)
+                                  (nl-llm-jinja--raw-positional-argument-p
+                                   arguments 0))
+                             (car arguments)
                            nl-llm-jinja--missing)))
             (default (if default-keyword (cdr default-keyword)
                        nl-llm-jinja--missing))

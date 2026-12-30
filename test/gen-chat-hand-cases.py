@@ -429,6 +429,8 @@ CASES = [
     ("string numeric filters retain raw keyword slots",
      "{{ 'bad'|int(base=8, 12) }}|"
      "{{ 'bad'|float(ignored=1, 8)|tojson }}", {}),
+    ("map attribute reads its original argument slot",
+     "{{ [{'name': 'Ada'}]|map(unexpected=1, 'name')|tojson }}", {}),
 ]
 
 
