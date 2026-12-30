@@ -1567,6 +1567,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                     nl-llm-jinja--undefined-hint)
                           "")))))
 
+(defun nl-llm-jinja--unknown-method-error (name value)
+  "Signal the undefined-callee error for NAME on VALUE."
+  (signal 'error
+          (list (format "Callee is not a function: got Undefined (hint: '%s')"
+                        (if (eq value nl-llm-jinja--missing)
+                            "object_property"
+                          name)))))
+
 (defun nl-llm-jinja--filter (value name arguments)
   "Apply filter NAME with evaluated ARGUMENTS to VALUE."
   ;; `e' is the value.cpp shorthand for `escape', even though that builtin
@@ -3343,7 +3351,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
                         (eq (car member) 'nl-llm-jinja-caller))
                    (nl-llm-jinja--apply-caller member arguments)
                  (nl-llm-jinja--mapping-method value name arguments))))
-            ((or (nl-llm-jinja--array-like-p value) (listp value))
+            ((or (nl-llm-jinja--array-like-p value)
+                 (and (consp value) (listp value)))
              (pcase name
                ((or "append" "pop")
                 (nl-llm-jinja--array-mutation value (nth 1 expression)
@@ -3377,7 +3386,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                            (aref value (1- (length value)))
                          (if (consp value) (car (last value))
                            nl-llm-jinja--missing)))
-               ((or "reverse" "sort" "min" "max" "unique" "sum"
+               ((or "default" "reverse" "sort" "min" "max" "unique" "sum"
                     "join" "map" "select" "reject" "selectattr"
                     "rejectattr")
                 (nl-llm-jinja--filter value name arguments))
@@ -3385,9 +3394,36 @@ When CALLER is non-nil, bind it as the macro's caller function."
                           (list (format
                                  "Callee is not a function: got Undefined (hint: '%s')"
                                  name))))))
-            (t (error "Jinja method %s requires a string or sequence" name)))
+            ((or (integerp value) (floatp value)
+                 (memq value '(t :false)))
+             (let ((methods
+                    (cond
+                     ((integerp value)
+                      '("default" "abs" "int" "float" "safe" "string" "tojson"))
+                     ((floatp value)
+                      '("default" "abs" "int" "float" "safe" "string" "tojson"))
+                     (t '("default" "int" "float" "safe" "string" "tojson")))))
+               (if (member name methods)
+                   (nl-llm-jinja--filter value name arguments)
+                 (nl-llm-jinja--unknown-method-error name value))))
+            ((or (null value) (eq value nl-llm-jinja--missing))
+             (let ((methods
+                    (if (null value)
+                        '("default" "tojson" "string" "safe" "items" "map"
+                          "reject" "rejectattr" "select" "selectattr" "unique")
+                      '("default" "capitalize" "first" "items" "join" "last"
+                        "length" "list" "lower" "map" "max" "min" "reject"
+                        "rejectattr" "replace" "reverse" "safe" "select"
+                        "selectattr" "sort" "string" "strip" "sum" "title"
+                        "truncate" "unique" "upper" "wordcount"))))
+               (if (member name methods)
+                   (nl-llm-jinja--filter value name arguments)
+                 (nl-llm-jinja--unknown-method-error name value))))
+            (t (nl-llm-jinja--unknown-method-error name value)))
          (pcase name
-         ("length" (string-bytes value))
+         ((or "default" "length")
+          (if (equal name "length") (string-bytes value)
+            (nl-llm-jinja--filter value name arguments)))
          ((or "upper" "lower" "title" "capitalize")
           (nl-llm-jinja--filter value name arguments))
          ("replace" (nl-llm-jinja--filter value "replace" arguments))
@@ -3542,7 +3578,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                 (push (char-to-string (aref value position)) parts)
                 (setq position (1+ position))))
             (apply #'concat (nreverse parts))))
-         (_ (error "Unknown Jinja string method: %s" name))))))
+         (_ (nl-llm-jinja--unknown-method-error name value))))))
     ('kw (cons (cadr expression)
                (nl-llm-jinja--eval (nth 2 expression) vars)))
     ('test
@@ -4278,7 +4314,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                        (if reverse
                            (nl-llm-jinja--value-less-p b a)
                          (nl-llm-jinja--value-less-p a b)))))))))
-      (_ (error "Unknown Jinja object method: %s" name)))))
+      (_ (nl-llm-jinja--unknown-method-error name mapping)))))
 
 (defun nl-llm-jinja--object-string (pairs)
   "Return the b13726 string representation for mapping PAIRS."

@@ -461,3 +461,9 @@ The `abs` filter likewise uses the source's Integer and Float receiver table;
 other types report the typed unknown-filter error instead of a generic numeric
 conversion error. Seeded float and int64 shapes exercise `abs` on negative
 zero and signed minimum values.
+Jinja methods on Integer, Float, Boolean, `None`, and undefined receivers now
+follow the per-type built-in tables in b13726 `value.cpp`. Numeric `abs`,
+`int`, `float`, `safe`, `string`, and `tojson`, Boolean conversions, `None`'s
+empty `items`, and array/string `default` methods have reference fixtures.
+Unknown method calls on string, numeric, Boolean, `None`, object, array, and
+undefined receivers compare their exact b13726 callee diagnostics.
