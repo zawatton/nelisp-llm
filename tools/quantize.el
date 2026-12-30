@@ -5245,6 +5245,111 @@ The b13726 target-state hash substitutes its HASH_MAGIC when the result is 0."
             index (1+ index)))
     (if (= hash 0) nl-llm-quantize--state-hash-magic hash)))
 
+(defun nl-llm-quantize--state-map-items (state key)
+  "Return sorted map entries for STATE's KEY, or nil when KEY is absent."
+  (when (plist-member state key)
+    (let ((items (plist-get state key)))
+      (unless (and (listp items)
+                   (cl-every (lambda (entry)
+                               (and (consp entry) (stringp (car entry))
+                                    (stringp (cdr entry))
+                                    (not (multibyte-string-p (cdr entry)))
+                                    (= (% (length (cdr entry)) 4) 0)))
+                             items))
+        (error "Invalid raw float-vector map %S" key))
+      (sort (copy-sequence items) (lambda (a b) (string< (car a) (car b)))))))
+
+(defun nl-llm-quantize-model-id (state)
+  "Compute b13726's target checkpoint model ID from hash inputs in STATE.
+STATE has raw unibyte :metadata and optional :values-data, :activations-data,
+:statistics-data alists mapping names to raw little-endian f32 vectors,
+:stats-schema, :mapped layer mapping, and :probe-rows.  Alist values use the
+same bytes consumed by C++; this function does not reinterpret float vectors."
+  (let* ((metadata (plist-get state :metadata))
+         (hash (if (and (stringp metadata) (not (multibyte-string-p metadata)))
+                   (nl-llm-quantize-djb2-hash metadata)
+                 (error "Model hash metadata must be raw bytes"))))
+    (dolist (key '(:values-data :activations-data :statistics-data))
+      (let ((items (nl-llm-quantize--state-map-items state key)))
+        (setq hash (nl-llm-quantize-djb2-hash
+                    (nl-llm-quantize--gguf-pack-uint
+                     (if (plist-member state key) 1 0) 1) hash))
+        (when (plist-member state key)
+          (setq hash (nl-llm-quantize-djb2-hash
+                      (nl-llm-quantize--gguf-pack-uint (length items) 8) hash))
+          (dolist (entry items)
+            (let ((name (encode-coding-string (car entry) 'utf-8-unix))
+                  (values (cdr entry)))
+              (setq hash (nl-llm-quantize-djb2-hash
+                          (nl-llm-quantize--gguf-pack-uint (length name) 8) hash)
+                    hash (nl-llm-quantize-djb2-hash name hash)
+                    hash (nl-llm-quantize-djb2-hash
+                          (nl-llm-quantize--gguf-pack-uint (/ (length values) 4) 8)
+                          hash)
+                    hash (nl-llm-quantize-djb2-hash values hash)))))))
+    (setq hash
+          (nl-llm-quantize-djb2-hash
+           (nl-llm-quantize--gguf-pack-uint
+            (if (plist-member state :stats-schema) 1 0) 1) hash))
+    (when (plist-member state :stats-schema)
+      (let ((schema (plist-get state :stats-schema)))
+        (unless (and (listp schema) (cl-every #'stringp schema))
+          (error "Invalid quantization statistics schema"))
+        (setq hash (nl-llm-quantize-djb2-hash
+                    (nl-llm-quantize--gguf-pack-uint (length schema) 8) hash))
+        (dolist (item schema)
+          (let ((name (encode-coding-string item 'utf-8-unix)))
+            (setq hash (nl-llm-quantize-djb2-hash
+                        (nl-llm-quantize--gguf-pack-uint (length name) 8) hash)
+                  hash (nl-llm-quantize-djb2-hash name hash))))))
+    (let ((mapped (plist-get state :mapped)))
+      (unless (and (listp mapped)
+                   (cl-every (lambda (entry)
+                               (and (consp entry) (integerp (car entry))
+                                    (<= (- (ash 1 31)) (car entry))
+                                    (< (car entry) (ash 1 31))
+                                    (stringp (cdr entry)))) mapped))
+        (error "Invalid quantization layer mapping"))
+      (dolist (entry (sort (copy-sequence mapped)
+                           (lambda (a b) (< (car a) (car b)))))
+        (let ((block (car entry))
+              (name (encode-coding-string (cdr entry) 'utf-8-unix)))
+          (setq hash (nl-llm-quantize-djb2-hash
+                      (nl-llm-quantize--gguf-pack-uint
+                       (if (< block 0) (+ block (ash 1 32)) block) 4) hash)
+                hash (nl-llm-quantize-djb2-hash
+                      (nl-llm-quantize--gguf-pack-uint (length name) 8) hash)
+                hash (nl-llm-quantize-djb2-hash name hash)))))
+    (let ((probes (plist-get state :probe-rows)))
+      (unless (and (listp probes)
+                   (cl-every (lambda (probe)
+                               (and (stringp (plist-get probe :name))
+                                    (stringp (plist-get probe :type-name))
+                                    (integerp (plist-get probe :type-id))
+                                    (numberp (plist-get probe :dkl)))) probes))
+        (error "Invalid quantization probe rows"))
+      (dolist (probe (sort (copy-sequence probes)
+                           (lambda (a b)
+                             (let ((an (plist-get a :name))
+                                   (bn (plist-get b :name))
+                                   (at (plist-get a :type-id))
+                                   (bt (plist-get b :type-id)))
+                               (if (string= an bn) (< at bt)
+                                 (string< an bn))))))
+        (let ((name (encode-coding-string (plist-get probe :name) 'utf-8-unix))
+              (type (encode-coding-string
+                     (plist-get probe :type-name) 'utf-8-unix))
+              (dkl (plist-get probe :dkl)))
+          (setq hash (nl-llm-quantize-djb2-hash
+                      (nl-llm-quantize--gguf-pack-uint (length name) 8) hash)
+                hash (nl-llm-quantize-djb2-hash name hash)
+                hash (nl-llm-quantize-djb2-hash
+                      (nl-llm-quantize--gguf-pack-uint (length type) 8) hash)
+                hash (nl-llm-quantize-djb2-hash type hash)
+                hash (nl-llm-quantize-djb2-hash
+                      (nl-llm-quantize--gguf-pack-value 12 dkl) hash))))
+    hash)))
+
 (defconst nl-llm-quantize--state-type-names
   '(iq1_s iq1_m iq2_xxs iq2_xs iq2_s iq3_xxs iq3_s iq4_xs iq4_nl
     q2_k q3_k q4_0 q4_1 q4_k q5_0 q5_1 q5_k q6_k q8_0 f16 bf16)
