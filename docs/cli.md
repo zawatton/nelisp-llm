@@ -671,8 +671,14 @@ loading and scheduling. `test/random-cli-eval-progress.py` extracts both
 reference methods and compared 10,000 varied rows on each runtime, including
 the three code-suite datasets, malformed/missing JSON task IDs, multiline and
 Unicode text, optional metrics, and server-error status, with zero mismatches.
-Dataset loading, HTML state dump, and state-file loading and resume remain
-unimplemented. `nl-llm-cli-eval-state-dump-data` ports the reference dump's
+Real dataset loading and HTML state dump remain unimplemented. The
+state-file loader restores task ids, sampled config, case rows, totals, timing,
+and the full saved task-state object through an injected dataset-loader hook.
+`test/random-cli-eval-load.py` writes each fixture with the b13726 `dump`
+method, loads it through the reference `load` and Lisp loader, and compared
+10,000 varied files on each runtime, including duplicate tasks, null and false
+values, empty objects, and fallback totals, with zero differences.
+`nl-llm-cli-eval-state-dump-data` ports the reference dump's
 JSON-ready state contents, including pending-case materialization, existing
 rows, totals, and Wilson bounds. Its source-extracted oracle calls the actual
 `EvalState.dump` with HTML writing stubbed and compared 10,000 varied state

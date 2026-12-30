@@ -20,6 +20,10 @@
     (let ((coding-system-for-read 'utf-8-unix)) (insert-file-contents path))
     (buffer-string)))
 
+(defun nl-llm-cli--json-read-file (path)
+  "Read and parse JSON from PATH."
+  (json-read-from-string (nl-llm-cli--read-file path)))
+
 (defun nl-llm-cli--read-prompt-file (path)
   "Read prompt PATH and remove one final line feed like common/arg.cpp."
   (let ((text (nl-llm-cli--read-file path)))
@@ -996,17 +1000,17 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
 
 (cl-defstruct (nl-llm-cli-eval-state
                (:constructor nl-llm-cli--eval-state-create))
-  dataset-type sampling-config model-name dataset cases correct tasks all-tasks processed
-  total total-time)
+  dataset-type sampling-config model-name output-file dataset cases correct tasks all-tasks processed
+  total total-time task-state-data)
 
-(defun nl-llm-cli-eval-state-new (dataset-type &optional sampling-config model-name dataset)
+(defun nl-llm-cli-eval-state-new (dataset-type &optional sampling-config model-name dataset output-file)
   "Create evaluation state for DATASET-TYPE with optional configuration.
 
 This state layer does not load datasets or issue model requests."
   (nl-llm-cli--eval-state-create
    :dataset-type dataset-type :sampling-config sampling-config
    :model-name model-name :cases (make-hash-table :test 'equal) :correct 0
-   :dataset dataset :processed 0 :total 0 :total-time 0.0))
+   :dataset dataset :output-file output-file :processed 0 :total 0 :total-time 0.0))
 
 (defun nl-llm-cli-eval-state-get-case (state index)
   "Return question text, prompt, and expected answer at dataset INDEX.
@@ -1213,6 +1217,74 @@ Pending rows are built through STATE's dataset hook."
                 :ci_lower (car interval) :ci_upper (cadr interval)
                 :cases saved-cases)
           :sampling_config (nl-llm-cli-eval-state-sampling-config state))))
+
+(defun nl-llm-cli--eval-json-plist (object)
+  "Convert JSON alist OBJECT recursively into a keyword plist."
+  (let (result)
+    (dolist (pair object)
+      (setq result
+            (plist-put result
+                       (intern (concat ":" (if (symbolp (car pair))
+                                                (symbol-name (car pair))
+                                              (car pair))))
+                       (let ((value (cdr pair)))
+                         (cond
+                          ((and (memq (car pair) '(grader_log cases)) (null value))
+                           (make-hash-table :test 'equal))
+                          ((and (listp value) value (consp (car value))
+                                (or (symbolp (caar value)) (stringp (caar value))))
+                           (nl-llm-cli--eval-json-plist value))
+                          (t value))))))
+    (or result (make-hash-table :test 'equal))))
+
+(defun nl-llm-cli-eval-state-load (path &optional dataset-loader)
+  "Load saved llama-eval state from PATH using optional DATASET-LOADER.
+DATASET-LOADER receives the dataset type and returns a dataset plist accepted
+by `nl-llm-cli-eval-state-get-case'."
+  (let* ((json-object-type 'alist)
+         (json-key-type 'symbol)
+         (json-array-type 'list)
+         (json-false nil)
+         (json-null nil)
+         (data (nl-llm-cli--json-read-file path))
+         (dataset-type (alist-get 'id data))
+         (state (nl-llm-cli-eval-state-new
+                 dataset-type (nl-llm-cli--eval-json-plist
+                               (alist-get 'sampling_config data))
+                 (alist-get 'model_name data)
+                 (and dataset-loader (funcall dataset-loader dataset-type)) path))
+         (tasks (alist-get 'tasks data))
+         (task-states (alist-get 'task_states data))
+         (saved-cases (or (alist-get 'cases task-states) nil))
+         all-tasks cases)
+    (dolist (task-id tasks)
+      (let* ((parts (split-string task-id "_" nil))
+             (index-text (if (>= (length parts) 3) (car (last parts)) "0"))
+             (index (if (string-match-p "\\`[+-]?[0-9]+\\'" index-text)
+                        (string-to-number index-text)
+                      (error "Invalid problem index in task id: %s" task-id))))
+        (push (cons index task-id) all-tasks)))
+    (setq all-tasks (nreverse all-tasks))
+    (dolist (pair saved-cases)
+      (puthash (if (symbolp (car pair)) (symbol-name (car pair)) (car pair))
+               (nl-llm-cli--eval-json-plist (cdr pair))
+               (or cases (setq cases (make-hash-table :test 'equal)))))
+    (setf (nl-llm-cli-eval-state-tasks state) (copy-tree all-tasks)
+          (nl-llm-cli-eval-state-all-tasks state) (copy-tree all-tasks)
+          (nl-llm-cli-eval-state-cases state) (or cases (make-hash-table :test 'equal))
+          (nl-llm-cli-eval-state-task-state-data state)
+          (nl-llm-cli--eval-json-plist task-states)
+          (nl-llm-cli-eval-state-total state) (or (alist-get 'total task-states) 0)
+          (nl-llm-cli-eval-state-correct state) (or (alist-get 'correct task-states) 0)
+          (nl-llm-cli-eval-state-total-time state) (or (alist-get 'total_time task-states) 0.0))
+    (when (= (nl-llm-cli-eval-state-total state) 0)
+      (setf (nl-llm-cli-eval-state-total state) (hash-table-count (nl-llm-cli-eval-state-cases state)))
+      (let ((correct 0))
+        (maphash (lambda (_id row)
+                   (when (plist-get row :correct) (setq correct (1+ correct))))
+                 (nl-llm-cli-eval-state-cases state))
+        (setf (nl-llm-cli-eval-state-correct state) correct)))
+    state))
 
 (cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
   words index)
