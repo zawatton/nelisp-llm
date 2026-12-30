@@ -607,18 +607,18 @@ from the reference functions compared 1,000 varied sample vectors on each
 runtime over eight seeds with zero mismatches. The full `make test-cli` run
 took about 35 seconds on Emacs; the NeLisp target took about 35 seconds.
 
-Item 4 remains partial. Failing cases are full reference dataset coverage and
-task sampling, quantized base-log-prob KL path and summary statistics,
-and llama-perplexity's model-backed integration. CSV, JSON, JSONL, and SQL now
-have full 42-field randomized reference comparisons. Markdown header selection
+Item 4 remains partial. Remaining cases are full reference dataset coverage
+and task sampling, and llama-perplexity's model-backed integration. The quantized KL path now has a separate exact reference differential section
+below. CSV, JSON, JSONL, and SQL now have full 42-field randomized reference comparisons. Markdown header selection
 is compared against `llama-bench` over eight seeds, and a source-derived C++
 oracle now checks complete Markdown headers, separators, and randomized rows
 across all header selections (96 rows on each runtime, zero mismatches). This
 found and fixed the `t/s` column's UTF-8 padding discrepancy. The batched-bench
 workload planner and markdown/JSONL row formulas are ported, including prompt
 sharing, unified KV capacity, context filtering, and b13726 float32 arithmetic.
-Current benchmark generation calls :generate serially; the specified backend
-has no multi-sequence decode operation. A source-derived C++ harness checks
+The regular llama-bench runner calls :generate for each prompt; batched-bench
+uses the documented :generate-batch backend hook and has a deterministic fake
+backend test. A source-derived C++ harness checks
 the exact Markdown header and separator, all JSONL metadata fields, and both
 Markdown and JSONL rows. It compared 1,000 random workload configurations and
 70,343 output rows on Emacs, then 200 configurations and 13,940 output rows on
