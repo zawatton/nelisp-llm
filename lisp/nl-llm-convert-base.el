@@ -3931,11 +3931,15 @@ Only the first tensor with rank at least two can select BF16 or F16."
 (defvar nl-llm-convert-hparams-loaders nil
   "Ordered (MATCHER . LOADER) pairs for non-HF checkpoint configs.")
 
-(defun nl-llm-convert-register-hparams-loader (matcher loader)
-  "Register LOADER after MATCHER, following b13726 registration order."
-  (setq nl-llm-convert-hparams-loaders
-        (append nl-llm-convert-hparams-loaders (list (cons matcher loader))))
-  loader)
+(defun nl-llm-convert-register-hparams-loader (matcher)
+  "Return a decorator that registers its loader after MATCHER.
+
+The decorator returns the same loader object, matching b13726
+`ModelBase.register_hparams_loader'."
+  (lambda (loader)
+    (setq nl-llm-convert-hparams-loaders
+          (append nl-llm-convert-hparams-loaders (list (cons matcher loader))))
+    loader))
 
 (defun nl-llm-convert-load-hparams-guess (directory)
   "Run the first registered non-HF hparams loader matching DIRECTORY."
