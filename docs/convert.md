@@ -253,6 +253,9 @@ including the base writer call, adapter file writes, progress flag, and close.
 Its LoRA metadata method matches 68 source traces for default/explicit alpha,
 ordered task names, optional prompt prefixes, and the assertion for missing
 prompt entries.
+The XLM-RoBERTa LoRA writer setup matches 67 source cases for adapter names,
+output filename prefixes, GGUF architecture names, endianess, temporary-file,
+and dry-run settings.
 
 JinaBertV2 `set_vocab` now matches 1,287 source-executed cases across
 BertTokenizer delegation, RobertaTokenizer whitespace/GPT-2 dispatch, missing

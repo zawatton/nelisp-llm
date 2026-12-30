@@ -464,6 +464,21 @@ TASK-INSTRUCTIONS is a hash table or association list keyed by adapter name."
                              (cdr (assoc name task-instructions))))))))
           lora-names)))
 
+(defun nl-llm-convert-xlmr-extra-writer-configs
+    (fname-out lora-names model-arch-name arch-names endianess use-temp-file dry-run)
+  "Return XLMRobertaModel.generate_extra_tensors adapter writer configs.
+ARCH-NAMES maps model architecture identifiers to GGUF architecture strings."
+  (when lora-names
+    (let ((architecture (if (hash-table-p arch-names)
+                            (gethash model-arch-name arch-names)
+                          (cdr (assoc model-arch-name arch-names)))))
+      (mapcar (lambda (name)
+                (list name
+                      (nl-llm-convert-add-prefix-to-filename
+                       fname-out (concat "lora-" name "-"))
+                      architecture endianess use-temp-file dry-run))
+              lora-names))))
+
 (defun nl-llm-convert-jina-bert-v2-vocab-dispatch (tokenizer-class
                                                   tokenizer-json-present
                                                   pre-tokenizer-type)
