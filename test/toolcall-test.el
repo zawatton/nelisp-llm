@@ -810,6 +810,20 @@
     (nl-llm-toolcall-test-check "PEG repeat boundary"
       (= 4 (plist-get (nl-llm-peg-parse (nl-llm-peg-one-or-more
                                          (nl-llm-peg-chars "0-9")) "1234x") :end)))
+    (let* ((token (nl-llm-peg-tag 'item (nl-llm-peg-literal "x")))
+           (input (make-string 5000 ?x))
+           (repeat-result (nl-llm-peg-parse (nl-llm-peg-repeat token 5000 5000) input))
+           (repeat-nodes (plist-get repeat-result :nodes))
+           (sequence-result
+            (nl-llm-peg-parse
+             (apply #'nl-llm-peg-sequence (make-list 5000 token)) input))
+           (sequence-nodes (plist-get sequence-result :nodes)))
+      (nl-llm-toolcall-test-check "PEG repeat scales 5,000 tagged nodes"
+        (and (= 5000 (length repeat-nodes))
+             (= 4999 (plist-get (car (last repeat-nodes)) :start))))
+      (nl-llm-toolcall-test-check "PEG sequence scales 5,000 tagged nodes"
+        (and (= 5000 (length sequence-nodes))
+             (= 4999 (plist-get (car (last sequence-nodes)) :start)))))
     (nl-llm-toolcall-test-check "PEG start/end"
       (and (eq 'success (plist-get (nl-llm-peg-parse
                                     (nl-llm-peg-sequence (nl-llm-peg-start)
