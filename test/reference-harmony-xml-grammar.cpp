@@ -333,4 +333,17 @@ int main() {
         if (line.rfind("harmony-xml-pattern-class-alternate ::= ", 0) == 0)
             std::cout << "class-alternate\t" << line << '\n';
     }
+    auto uuid_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-22",
+                        json{{"type", "string"}, {"format", "uuid"}});
+    });
+    const auto uuid_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        uuid_parser.build_grammar(builder);
+    });
+    std::istringstream uuid_lines(uuid_grammar);
+    for (std::string line; std::getline(uuid_lines, line);) {
+        if (line.rfind("uuid ::= ", 0) == 0 ||
+            line.rfind("harmony-xml-parameter-value-22 ::= ", 0) == 0)
+            std::cout << "uuid\t" << line << '\n';
+    }
 }

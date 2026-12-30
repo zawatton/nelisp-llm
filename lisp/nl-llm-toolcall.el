@@ -2492,10 +2492,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (value
               (cond
                ((or enum union) (format "harmony-xml-parameter-value-%d" index))
+               ((and (equal type "string") (equal format-type "uuid")) "uuid")
                ((or (and (equal type "object") properties)
                     (and (equal type "array") items)
                     (and (equal type "string")
-                         (member format-type '("date" "time" "date-time")))
+                         (member format-type '("date" "time" "date-time" "uuid")))
                     (and (equal type "string")
                          (or (> min-length 0) (/= max-length 2147483647)))
                     (and (equal type "string")
@@ -2579,8 +2580,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
             (push (format "%s ::= %s %s %s\n" value (funcall quote "\"")
                           repeat (funcall quote "\"")) rules)))
         (when (and (equal type "string")
-                   (member format-type '("date" "time" "date-time")))
-          (push (format "%s ::= %s-string\n" value format-type) rules))
+                   (member format-type '("date" "time" "date-time" "uuid")))
+          (unless (equal format-type "uuid")
+            (push (format "%s ::= %s-string\n" value format-type) rules)))
         (when (and (equal type "string") pattern)
           (let ((pattern-rule
                  (nl-llm-toolcall--harmony-xml-simple-pattern-rule pattern value quote)))
@@ -2672,6 +2674,9 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    "string ::= \"\\\"\" char* \"\\\"\"\n")
                 "")
               (concat
+               (if (member "uuid" formats)
+                   "uuid ::= \"\\\"\" [0-9a-fA-F]{8} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{4} \"-\" [0-9a-fA-F]{12} \"\\\"\"\n"
+                 "")
                (if (or (member "date" formats) (member "date-time" formats))
                    (concat "date ::= [0-9]{4} \"-\" ( \"0\" [1-9] | \"1\" [0-2] ) "
                            "\"-\" ( \"0\" [1-9] | [1-2] [0-9] | \"3\" [0-1] )\n") "")
