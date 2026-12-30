@@ -524,3 +524,6 @@ both Emacs and NeLisp.
 The next FP8 preparation branch now decides whether a scale layout is accepted,
 skipped for ModelOpt inverse scales or compressed-tensors, or rejected with the
 b13726 error text. Ten named and 512 seeded cases pass on both runtimes.
+The FP8 preservation filter now drops norm tensors and mapped tensors whose
+forced quantization is not `F8_E4M3`. Its direct source-expression oracle checks
+7 named cases and 512 seeded name/type combinations on both runtimes.

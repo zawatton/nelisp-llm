@@ -1715,6 +1715,16 @@ quantization path, or the exact ValueError message for an unsupported layout."
                        (concat "[" (mapconcat #'number-to-string weight-shape ", ") "]"))))
     :accept))
 
+(defun nl-llm-convert-fp8-can-preserve-p (new-names forced-types)
+  "Return whether b13726 permits preserving all NEW-NAMES as FP8 tensors.
+
+FORCED-TYPES is an alist mapping each new tensor name to its forced type."
+  (cl-every (lambda (new-name)
+              (and (not (string-suffix-p "_norm.weight" new-name))
+                   (equal (or (cadr (assoc-string new-name forced-types)) :false)
+                          "F8_E4M3")))
+            new-names))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name
