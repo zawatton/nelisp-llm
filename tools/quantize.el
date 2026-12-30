@@ -780,6 +780,44 @@ count, drops non-improving errors, then removes non-convex interior points."
               (setq hull (append hull (list candidate))))
             hull))))))
 
+(defconst nl-llm-quantize--target-type-pool
+  '("iq1_s" "iq1_m" "iq2_xxs" "iq2_xs" "iq2_s" "iq3_xxs" "iq3_s"
+    "iq4_xs" "iq4_nl" "q2_k" "q3_k" "q4_0" "q4_1" "q4_k"
+    "q5_0" "q5_1" "q5_k" "q6_k" "q8_0" "f16" "bf16")
+  "b13726 `target_bpw_type' type pool in source order.")
+
+(defun nl-llm-quantize-target-dense-ffn-fill-type (median-bpw ignored-types)
+  "Choose the b13726 dense FFN-down cap type for MEDIAN-BPW.
+IGNORED-TYPES is a list of GGML type names, symbols, or IDs. Return a plist
+with :type (lowercase GGML type name) and :bpw, or nil when the fallback
+Q8_0 is ignored and no pool type reaches the median."
+  (unless (and (numberp median-bpw) (listp ignored-types))
+    (error "Invalid dense FFN fill type inputs"))
+  (let* ((ignored (mapcar (lambda (type)
+                            (downcase (plist-get (nl-llm-ggml-type type) :name)))
+                          ignored-types))
+         (is-iq '("iq1_s" "iq1_m" "iq2_xxs" "iq2_xs" "iq2_s"
+                  "iq3_xxs" "iq3_s" "iq4_nl" "iq4_xs"))
+         (best-type "q8_0") (best-bpw 1.0e+300) (best-rank 3))
+    (dolist (name nl-llm-quantize--target-type-pool)
+      (unless (or (member name '("f16" "bf16")) (member name ignored))
+        (let* ((descriptor (nl-llm-ggml-type name))
+               (bpw (/ (* 8.0 (plist-get descriptor :bytes))
+                       (float (plist-get descriptor :block))))
+               (rank (cond ((member name '("q2_k" "q3_k" "q4_k" "q5_k" "q6_k")) 0)
+                           ((member name is-iq) 1)
+                           (t 2))))
+          (when (and (>= bpw median-bpw)
+                     (or (< bpw best-bpw)
+                         (and (= bpw best-bpw) (< rank best-rank))))
+            (setq best-type name best-bpw bpw best-rank rank)))))
+    (if (= best-bpw 1.0e+300)
+        (unless (member "q8_0" ignored)
+          (list :type "q8_0" :bpw
+                (/ (* 8.0 (plist-get (nl-llm-ggml-type "q8_0") :bytes))
+                   (float (plist-get (nl-llm-ggml-type "q8_0") :block)))))
+      (list :type best-type :bpw best-bpw))))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
