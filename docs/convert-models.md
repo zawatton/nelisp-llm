@@ -333,7 +333,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `RicursiveForCausalLM` | `RicursiveModel` | `conversion/ricursive.py (text:ricursive)` | — |
 | not done | `RobertaForSequenceClassification` | `RobertaModel` | `conversion/bert.py (text:bert)` | — |
 | not done | `RobertaModel` | `RobertaModel` | `conversion/bert.py (text:bert)` | — |
-| not done | `RuGPT3XLForCausalLM` | `RuGPT3XLModel` | `conversion/gpt2.py (text:gpt2)` | — |
+| not done | `RuGPT3XLForCausalLM` | `RuGPT3XLModel` | `conversion/gpt2.py (text:gpt2)` | `test/convert-rugpt3xl-test.el` |
 | not done | `Rwkv6ForCausalLM` | `Rwkv6Model` | `conversion/rwkv.py (text:rwkv)` | — |
 | not done | `Rwkv7ForCausalLM` | `Rwkv7Model` | `conversion/rwkv.py (text:rwkv)` | — |
 | not done | `RwkvHybridForCausalLM` | `ARwkv7Model` | `conversion/rwkv.py (text:rwkv)` | — |

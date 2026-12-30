@@ -60,6 +60,73 @@ identity for method-level tests."
                      name)))
       (list :outputs (list (cons mapped data))))))
 
+(defun nl-llm-convert-rugpt3xl-modify-sequence (events block-count)
+  "Execute RuGPT3XLModel.modify_tensors and prepare_tensors on EVENTS.
+Each event is a plist with :name, :data and :bid, and result pairs preserve
+the b13726 generator's output order."
+  (let ((parts (make-vector block-count nil))
+        (orders (make-vector block-count nil))
+        (outputs nil))
+    (dolist (event events)
+      (let* ((name (plist-get event :name))
+             (data (plist-get event :data))
+             (bid (plist-get event :bid)))
+        (if (or (string-match-p "\\.self_attn\\.q_proj\\." name)
+                (string-match-p "\\.self_attn\\.k_proj\\." name)
+                (string-match-p "\\.self_attn\\.v_proj\\." name))
+            (progn
+              (unless bid (error "AssertionError: "))
+              (unless (integerp bid)
+                (error "TypeError: list indices must be integers or slices, not %s"
+                       (cond ((stringp bid) "str") ((floatp bid) "float")
+                             (t "NoneType"))))
+              (let ((slot (if (< bid 0) (+ block-count bid) bid)))
+              (unless (and (<= 0 slot) (< slot block-count))
+                (error "IndexError: list index out of range"))
+              (let* ((suffix (if (string-suffix-p ".weight" name) "weight" "bias"))
+                     (part (cond ((string-match-p "\\.q_proj\\." name) "q")
+                                 ((string-match-p "\\.k_proj\\." name) "k")
+                                 (t "v")))
+                     (key (concat part "." suffix))
+                     (table (or (aref parts slot)
+                                (let ((new (make-hash-table :test 'equal)))
+                                  (aset parts slot new)
+                                  new))))
+                (unless (member key (aref orders slot))
+                  (aset orders slot (append (aref orders slot) (list key))))
+                (puthash key data table)
+                (let ((q-key (concat "q." suffix))
+                      (k-key (concat "k." suffix))
+                      (v-key (concat "v." suffix)))
+                  (when (and (gethash q-key table)
+                             (gethash k-key table)
+                             (gethash v-key table))
+                    (let* ((fused (append (gethash q-key table)
+                                          (gethash k-key table)
+                                          (gethash v-key table)))
+                           (fused-name
+                            (nl-llm-convert-format-model-tensor-name
+                             "GPT2" "ATTN_QKV" bid (concat "." suffix))))
+                      (dolist (key (list q-key k-key v-key))
+                        (remhash key table))
+                      (aset orders slot
+                            (cl-remove-if (lambda (key)
+                                            (member key (list q-key k-key v-key)))
+                                          (aref orders slot)))
+                      (push (cons fused-name fused) outputs)))))))
+          (push (cons name data) outputs))))
+    (let ((pending nil))
+      (dotimes (bid block-count)
+        (dolist (key (aref orders bid))
+          (push (format "(%d)%s" bid key) pending)))
+      (when pending
+        (error "ValueError: Unprocessed Q/K/V parts: %s"
+               (concat "["
+                       (mapconcat #'nl-llm-convert--python-repr
+                                  (nreverse pending) ", ")
+                       "]"))))
+    (list :outputs (nreverse outputs))))
+
 (provide 'nl-llm-convert-gpt2)
 
 ;;; nl-llm-convert-gpt2.el ends here

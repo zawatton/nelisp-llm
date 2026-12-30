@@ -1123,3 +1123,9 @@ GPT-2 tensor modification drops `.attn.bias` and `.attn.masked_bias` tensors,
 transposes the first two axes of attention and MLP projection weights, and
 passes other names and data through the parent mapping path. The b13726 method
 is executed on 776 fixed and seeded shape cases on both runtimes.
+
+RuGPT3XL buffers Q, K and V projections independently by block and suffix,
+emits one concatenated `attn_qkv` tensor when all three arrive, and reports
+unprocessed parts from `prepare_tensors`. The b13726 sequence methods pass 73
+fixed and seeded order, duplicate, interleaving and incomplete-group cases on
+both runtimes.
