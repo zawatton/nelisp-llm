@@ -162,3 +162,7 @@ and writer call order. Its generated comparison runs 1,287 token arrays
 through both Lisp runtimes, including continuation pieces (`##`), control
 pieces, user-defined and unused types, and the reference's mismatched-array
 assertion.
+
+BERT's `_xlmroberta_tokenizer_init` position offset now matches 1,288 cases
+executed from the b13726 method, covering absent and null padding IDs, zero
+and nonzero IDs, negative values, boolean IDs, and optional position limits.

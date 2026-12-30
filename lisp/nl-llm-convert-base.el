@@ -694,6 +694,40 @@ the BERT phantom-space mapping and retain the writer call order."
           (list 'add_token_types token-types)
           (list 'add_special_vocab (length tokens)))))
 
+(defun nl-llm-convert-bert-xlmr-tokenizer-init (hparams)
+  "Apply b13726 BertModel._xlmroberta_tokenizer_init to HPARAMS.
+Return the resulting `_position_offset' value.  The configuration hash is
+mutated when `max_position_embeddings' is present, matching the Python model."
+  (let ((pad (gethash "pad_token_id" hparams)))
+    (if (or (null pad) (eq pad :null))
+        nil
+      (unless (or (numberp pad) (eq pad t) (eq pad :true) (eq pad :false))
+        (error "unsupported operand type(s) for +: 'int' and '%s'"
+               (cond ((stringp pad) "str")
+                     ((or (eq pad :false) (eq pad :true) (eq pad t)) "bool")
+                     ((or (consp pad) (and (vectorp pad) (not (stringp pad)))) "list")
+                     ((hash-table-p pad) "dict") (t "NoneType"))))
+      (let ((offset (+ 1 (cond ((or (eq pad :true) (eq pad t)) 1)
+                               ((eq pad :false) 0)
+                               (t pad)))))
+        (unless (eq (gethash "max_position_embeddings" hparams :missing) :missing)
+          (let ((maximum (gethash "max_position_embeddings" hparams)))
+            (unless (or (numberp maximum) (eq maximum :true) (eq maximum :false)
+                        (eq maximum t))
+              (error "unsupported operand type(s) for -=: '%s' and 'int'"
+                     (cond ((stringp maximum) "str")
+                           ((or (eq maximum :false) (eq maximum :true)
+                                (eq maximum t)) "bool")
+                           ((or (consp maximum)
+                                (and (vectorp maximum) (not (stringp maximum)))) "list")
+                           ((hash-table-p maximum) "dict") (t "NoneType"))))
+            (puthash "max_position_embeddings"
+                     (- (cond ((or (eq maximum :true) (eq maximum t)) 1)
+                              ((eq maximum :false) 0)
+                              (t maximum))
+                        offset) hparams)))
+        offset))))
+
 (defun nl-llm-convert-beam-gguf-operations (hparams dense-leading-count)
   "Return b13726 BeamModel.set_gguf_parameters calls after parent calls.
 HPARAMS is the model configuration and DENSE-LEADING-COUNT is the value
