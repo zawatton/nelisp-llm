@@ -8,15 +8,19 @@
 
 int main() {
     using json = common_json;
-    auto parser = build_chat_peg_parser([](common_chat_peg_builder & p) {
-        return p.schema(p.json(), "count-schema", json{{"type", "integer"}});
-    });
-    const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
-        parser.build_grammar(builder);
-    });
-    std::istringstream lines(grammar);
-    for (std::string line; std::getline(lines, line);) {
-        if (line.rfind("integer ::= ", 0) == 0 || line.rfind("integral-part ::= ", 0) == 0)
-            std::cout << line << '\n';
+    for (const std::string type : {"integer", "boolean", "null"}) {
+        auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), "schema", json{{"type", type}});
+        });
+        const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+            parser.build_grammar(builder);
+        });
+        std::istringstream lines(grammar);
+        for (std::string line; std::getline(lines, line);) {
+            if (line.rfind("integer ::= ", 0) == 0 ||
+                line.rfind("integral-part ::= ", 0) == 0 ||
+                line.rfind("boolean ::= ", 0) == 0 || line.rfind("null ::= ", 0) == 0)
+                std::cout << line << '\n';
+        }
     }
 }

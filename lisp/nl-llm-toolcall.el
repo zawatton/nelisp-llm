@@ -2310,10 +2310,8 @@ markers remain in content until their call can be parsed."
       (let* ((name (car parameter)) (type (cdr parameter))
              (value (cond ((equal type "integer") "integer")
                           ((equal type "number") "number")
-                          ((equal type "boolean")
-                           (concat "( " (funcall quote "true") " | "
-                                   (funcall quote "false") " )"))
-                          ((equal type "null") (funcall quote "null"))
+                          ((equal type "boolean") "boolean")
+                          ((equal type "null") "null")
                           ((member type '("object" "array")) "json-value")
                           (t "( json-value | [^<]+ )"))))
         (push (format "harmony-xml-parameter-%d" index) names)
@@ -2325,7 +2323,13 @@ markers remain in content until their call can be parsed."
     (when parameters
       (concat "harmony-xml-parameter ::= " (mapconcat #'identity (nreverse names) " | ") "\n"
               (apply #'concat (nreverse rules))
-              "integer ::= (\"-\"? integral-part)\nintegral-part ::= [0] | [1-9] [0-9]{0,15}\n"))))
+              (if (cl-some (lambda (parameter) (equal "boolean" (cdr parameter))) parameters)
+                  "boolean ::= (\"true\" | \"false\")\n" "")
+              (if (cl-some (lambda (parameter) (equal "null" (cdr parameter))) parameters)
+                  "null ::= \"null\"\n" "")
+              (if (cl-some (lambda (parameter) (equal "integer" (cdr parameter))) parameters)
+                  "integer ::= (\"-\"? integral-part)\nintegral-part ::= [0] | [1-9] [0-9]{0,15}\n"
+                "")))))
 
 (defun nl-llm-toolcall--json-grammar ()
   "Return shared rules for JSON tool arguments."

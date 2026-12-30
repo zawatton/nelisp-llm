@@ -2674,7 +2674,10 @@
         (and (eq 'harmony-xml (nl-llm-toolcall-parser-format harmony-xml))
              (member "<|start|>assistant to=" (nl-llm-toolcall-trigger-words harmony-xml))
              (string-match-p "harmony-xml-tool-call" (nl-llm-toolcall-grammar harmony-xml))))
-      (let* ((integer-schema '(:type "object" :properties (:count (:type "integer"))))
+      (let* ((integer-schema
+              '(:type "object" :properties (:count (:type "integer")
+                                :enabled (:type "boolean")
+                                :optional-null (:type "null"))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2686,10 +2689,12 @@
         (with-temp-buffer
           (insert-file-contents
            "test/fixtures/llama-b13726-harmony-xml-integer-grammar.txt")
-          (setq expected (buffer-string)))
-        (nl-llm-toolcall-test-check "Harmony XML integer parameter grammar matches b13726"
-          (and (string-match-p (regexp-quote expected) grammar)
+          (setq expected (split-string (buffer-string) "\n" t)))
+        (nl-llm-toolcall-test-check "Harmony XML scalar parameter grammar matches b13726"
+          (and (cl-every (lambda (line) (string-match-p (regexp-quote line) grammar)) expected)
                (string-match-p "harmony-xml-parameter-0.*integer" grammar)
+               (string-match-p "harmony-xml-parameter-1.*boolean" grammar)
+               (string-match-p "harmony-xml-parameter-2.*null" grammar)
                (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar)))))
       (let* ((stream
               " to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"arg1\">\n1\n</rfl:parameter><|call|>")
