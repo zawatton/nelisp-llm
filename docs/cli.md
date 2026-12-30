@@ -163,7 +163,10 @@ source-derived handler fields and each tool's own help inventory. The all-tool
 sweep checks parser acceptance and diagnostics. Random resulting-parameter
 parity now uses the `common_params` oracle for `llama-cli`, `llama-completion`,
 `llama-perplexity`, and `llama-imatrix`. Dedicated reference-result oracles
-cover `llama-gguf-split` and `llama-batched-bench`. Full metadata and
+cover `llama-gguf-split` and `llama-batched-bench`. The batched parameter
+probe calls b13726 `common_params_parse` and compares prompt, generation,
+parallelism, sharing, output-format, batch-size, GPU-layer, and thread fields;
+ten seeds of 100 cases matched exactly on each runtime. Full metadata and
 parser behavior for other program-specific options remain open.
 The new `random-cli-bench-params.py` oracle compares `llama-bench` model and
 HF-file string vectors, scalar repetitions, integer-range vectors, CSV enum
@@ -184,8 +187,10 @@ both runtimes. The comparison also covers empty parsed ranges falling back to
 reference defaults. HF-repo values are not passed to the parameter oracle
 because `parse_cmd_params` invokes the model handler and starts a remote
 Hugging Face download; this remains a named, network-dependent case. The
-remaining deterministic parser-result work is now limited to the
-batched-bench frontend.
+The llama-batched-bench-specific parameter result is now covered by
+`test/random-cli-batched-params.py`; the broad common parser still has
+program-specific metadata and handler cases outside the four common-parameter
+oracles listed above.
 
 Windows startup config discovery and
 legacy user-config migration now follow `common_params_apply_system_config`:
