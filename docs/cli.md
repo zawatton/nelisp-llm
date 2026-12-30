@@ -411,9 +411,10 @@ result and are excluded from the randomized oracle; malformed suffixes and
 nonpositive, in-range values remain compared.
 
 `--docker-repo` is tested with a missing value only because a supplied value
-can start a real model download. Huge layer-count values that can exhaust
-memory are excluded. Diagnostic behavior for a supplied `--docker-repo` value
-remains untested.
+starts Docker Hub resolution during the reference parse. The experiment
+`llama-cli --docker-repo probe --help` returned HTTP 401 before printing help,
+so parameter/diagnostic fuzzing for supplied values is network-dependent and
+excluded. Huge layer-count values that can exhaust memory are also excluded.
 
 ## Chat and completion slices
 

@@ -152,8 +152,8 @@ def make_cases(rows, seed, count):
                 if (row["kind"] == "void" or row["kind"].startswith("int ")
                     or row["kind"].startswith("bool ")
                     or "std::string" in row["kind"])
-                # common_params_parse resolves this option through Docker Hub,
-                # so comparing the CLI wrapper would depend on network state.
+                # common_params_parse resolves this through Docker Hub; a
+                # random value makes the oracle depend on network state.
                 and "--docker-repo" not in row["names"]
                 and not any(name in ("--help", "--usage", "--completion-bash")
                             for name in row["names"])]
