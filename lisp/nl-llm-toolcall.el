@@ -1322,13 +1322,13 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                          branches))))
        (t nil)))))
 
-(defun nl-llm-toolcall--harmony-xml-declared-string-p (parser tool-name parameter-name)
-  "Whether PARAMETER-NAME for TOOL-NAME is a string-only schema in PARSER."
+(defun nl-llm-toolcall--harmony-xml-parameter-schema (parser tool-name parameter-name)
+  "Return PARAMETER-NAME's declared schema for TOOL-NAME in PARSER."
   (let* ((schema (nl-llm-toolcall--schema-for parser tool-name))
          (properties (and (listp schema) (plist-get schema :properties)))
-         (parameter (and (listp properties)
-                         (plist-get properties (intern (concat ":" parameter-name))))))
-    (nl-llm-toolcall--harmony-xml-string-only-schema-p parameter)))
+         (key (intern (concat ":" parameter-name))))
+    (and (listp properties) (plist-member properties key)
+         (plist-get properties key))))
 
 (defun nl-llm-toolcall--scan-harmony-xml (parser text partial)
   "Scan Harmony XML assistant tool messages in TEXT using PARSER's tools."
@@ -1376,14 +1376,34 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                  (closed (and close (< close bound) (= close value-end)))
                  (raw (substring text value-start value-end))
                  (clean (string-trim-right raw))
-                 (value (if (nl-llm-toolcall--harmony-xml-declared-string-p
-                             parser name param-name)
-                            raw
-                          (condition-case nil (nl-llm-toolcall--json-read clean)
-                            (error clean)))))
+                 (tool-schema (nl-llm-toolcall--schema-for parser name))
+                 (properties (and (listp tool-schema)
+                                  (plist-get tool-schema :properties)))
+                 (key (intern (concat ":" param-name)))
+                 (known-property (and (listp properties) (plist-member properties key)))
+                 (known-properties (and (listp properties) properties))
+                 (parameter-schema (and known-property (plist-get properties key)))
+                 (parsed
+                  (cond
+                   ((nl-llm-toolcall--harmony-xml-string-only-schema-p parameter-schema)
+                    (cons t raw))
+                   ((null known-properties)
+                    (cons t (condition-case nil
+                                (json-parse-string
+                                 clean :object-type 'plist :array-type 'list
+                                 :null-object nil :false-object :false)
+                              (error clean))))
+                   ((not known-property) nil)
+                   (t (condition-case nil
+                          (cons t (json-parse-string
+                                   clean :object-type 'plist :array-type 'list
+                                   :null-object nil :false-object :false))
+                        (error nil))))))
             (if (or closed (not partial))
-                (setq calls-args (plist-put calls-args (intern (concat ":" param-name)) value)
-                      at (if closed (+ close (length "\n</rfl:parameter>")) value-end))
+                (if parsed
+                    (setq calls-args (append calls-args (list key (cdr parsed)))
+                          at (if closed (+ close (length "\n</rfl:parameter>")) value-end))
+                  (setq complete nil))
               (setq complete nil))))
         (when (and (or eog next (not partial))
                    (or calls-args (not partial)))

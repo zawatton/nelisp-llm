@@ -44,6 +44,10 @@ int main() {
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"label\">\nnull\n</rfl:parameter><|call|>",
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"label\">\n\n</rfl:parameter><|call|>",
         "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"label\">\nplain text\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"count\">\nnot-json\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"count\">\n\"seven\"\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"count\">\ntrue\n</rfl:parameter><|call|>",
+        "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name=\"count\">\n7\n</rfl:parameter><rfl:parameter name=\"count\">\n\"seven\"\n</rfl:parameter><|call|>",
     };
     for (const auto & input : inputs) {
         common_peg_parse_context context(input);
