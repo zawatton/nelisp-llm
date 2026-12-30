@@ -1145,6 +1145,15 @@ signal the recursion failure produced by the source method's self-delegation."
           (list 'add_expert_shared_count (gethash "num_shared_experts" hparams))
           (list 'add_expert_weights_norm (gethash "norm_topk_prob" hparams)))))
 
+(defun nl-llm-convert-bailingmoe-vocab-operations ()
+  "Return the b13726 BailingMoeModel.set_vocab delegation."
+  (list (list 'set_vocab_gpt2)))
+
+(defun nl-llm-convert-bailingmoe-permute (weights n-head n-head-kv)
+  "Apply b13726 BailingMoeModel.permute to nested-list WEIGHTS."
+  (nl-llm-convert-baichuan-reverse-hf-permute
+   weights (if (and n-head-kv (/= n-head n-head-kv)) n-head-kv n-head) nil))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

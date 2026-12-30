@@ -341,3 +341,5 @@ raises `RecursionError` as the reference does.
 
 BailingMoe v1's model-specific GGUF parameters match 66 source executions,
 including explicit versus derived rotary dimensions and its expert metadata.
+Its GPT-2 vocabulary delegation and static tensor permutation match 67 source
+executions, including a reduced KV head count and varied tensor ranks.
