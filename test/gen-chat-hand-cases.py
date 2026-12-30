@@ -387,6 +387,10 @@ CASES = [
      "{{ 'x' if () else 'empty' }}|{{ ()|reverse == () }}|"
      "{{ ()|sort == () }}|{{ ()|slice(0, 0, 1) == () }}|"
      "{{ ()|unique == [] }}|{{ ()|unique == () }}", {}),
+    ("integer parser Unicode whitespace",
+     "{{ '\u00a01'|int }}|{{ '\u008542\u0085'|int }}|"
+     "{{ '\u200342\u202f'|int }}|{{ '\u3000'|int(5) }}|"
+     "{{ '\u001c7\u001f'|int }}", {}),
 ]
 
 

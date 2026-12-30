@@ -2297,11 +2297,30 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
        (error "Unknown Jinja filter: %s" name)))
     (_ (error "Unknown Jinja filter: %s" name))))))
 
+(defun nl-llm-jinja--unicode-space-p (character)
+  "Return non-nil when CHARACTER is Python-compatible Unicode whitespace."
+  (or (and (<= #x09 character) (<= character #x0d))
+      (and (<= #x1c character) (<= character #x20))
+      (memq character '(#x85 #xa0 #x1680 #x2028 #x2029 #x202f #x205f #x3000))
+      (and (<= #x2000 character) (<= character #x200a))))
+
+(defun nl-llm-jinja--strip-unicode-whitespace (string)
+  "Strip b13726/Python Unicode whitespace from both ends of STRING."
+  (let ((start 0)
+        (end (length string)))
+    (while (and (< start end)
+                (nl-llm-jinja--unicode-space-p (aref string start)))
+      (setq start (1+ start)))
+    (while (and (< start end)
+                (nl-llm-jinja--unicode-space-p (aref string (1- end))))
+      (setq end (1- end)))
+    (substring string start end)))
+
 (defun nl-llm-jinja--parse-integer (string base)
   "Parse STRING as an integer using Jinja integer BASE semantics."
   (unless (and (integerp base) (or (= base 0) (<= 2 base 36)))
     (error "int() base must be 0 or between 2 and 36"))
-  (let* ((string (string-trim string))
+  (let* ((string (nl-llm-jinja--strip-unicode-whitespace string))
          (sign (if (and (> (length string) 0)
                         (memq (aref string 0) '(?+ ?-)))
                    (prog1 (if (= (aref string 0) ?-) -1 1)
@@ -2340,7 +2359,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
 
 (defun nl-llm-jinja--parse-int-float (string default)
   "Parse floating numeric STRING for int conversion, otherwise DEFAULT."
-  (let ((value-string (string-trim string)))
+  (let ((value-string (nl-llm-jinja--strip-unicode-whitespace string)))
     (when (and (not (string-match-p "[xX]" value-string))
                (string-match-p
                 "\\`\\(?:[-+]?[0-9]+\\(?:\\.[0-9]*\\)?\\|[-+]?\\.[0-9]+\\)\\(?:[eE][-+]?[0-9]+\\)?\\'"
