@@ -238,3 +238,7 @@ EuroBERT's vocabulary, GGUF-parameter, and tensor-filter overrides match
 1,537 source-executed cases. They cover unconditional GPT-2 vocabulary setup,
 encoder causal flag and RoPE type, configured pooling calls, model-prefix
 removal, and inherited multimodal filtering.
+
+The XLM-RoBERTa filter matches 1,291 source-generated names across the
+`roberta.` prefix, Jina parametrization wrappers, BERT gamma/beta handling,
+classifier-head skips, and inherited TextModel exclusions.

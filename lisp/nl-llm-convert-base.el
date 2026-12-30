@@ -397,6 +397,17 @@ names through the inherited BERT and TextModel filters."
     (setq name (substring name 6)))
   (nl-llm-convert-filter-text-tensor-name name))
 
+(defun nl-llm-convert-xlmr-filter-tensor-name (name)
+  "Apply b13726 XLMRobertaModel.filter_tensors to NAME."
+  (when (string-prefix-p "roberta." name)
+    (setq name (substring name 8)))
+  (setq name (replace-regexp-in-string (regexp-quote ".parametrizations.")
+                                       "." name t t))
+  (when (string-suffix-p ".original" name)
+    (setq name (substring name 0 -9)))
+  (nl-llm-convert-bert-filter-tensor-name
+   name #'nl-llm-convert-filter-text-tensor-name))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
