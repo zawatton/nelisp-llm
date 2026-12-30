@@ -637,3 +637,9 @@ The Maincoder override now appends `rope.dimension_count` only when `head_dim`
 is present and non-null, retaining false and zero as values and preserving
 inherited writer calls. The source-AST oracle checks 11 named states and 960
 seeded hparam/parent-call combinations; all 971 cases pass on both runtimes.
+
+The Nanbeige override now applies Python integer conversion and truthiness to
+`num_loops` and `skip_loop_final_norm`, clamps loop counts below one, and
+preserves the parent writer sequence. Its source-AST oracle covers invalid
+integer values, Unicode digits, booleans, empty and populated containers, and
+960 seeded states; all 976 cases pass on Emacs and NeLisp.
