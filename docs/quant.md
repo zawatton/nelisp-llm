@@ -353,9 +353,11 @@ that adapter.
   `from_float_ref` callbacks are null, and the direct chunk quantizers assert
   when passed no weights. `nl-llm-ggml-encode` now rejects calls for those
   three types when the matrix is omitted, checked against the b13726 predicate
-  table for all 37 types on both runtimes. Quantize tensor mixes and full
-  command-line execution remain open. The legacy imatrix reader and legacy sum normalization are
-  implemented. Legacy and modern entry merging plus b13726 vector statistics are
+  table for all 37 types on both runtimes. The family mix functions and an
+  ordered tensor-list resolver are implemented and compared against b13726;
+  full command-line model execution remains open. The legacy imatrix reader
+  and legacy sum normalization are implemented. Legacy and modern entry
+  merging plus b13726 vector statistics are
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
   with tensor sums, activations, counts, stats, datasets, chunk metadata, and
   probe arrays/scalars. Full quantizer integration remains open.
@@ -749,10 +751,11 @@ name parser; `parse_tensor_type_file` reads whitespace-separated assignments;
 duplicates; `parse_target_scoring` accepts `auto`, `estimated`, and `measured`
 case-insensitively. Override matching preserves tensor-name case and returns
 the first case-sensitive regex match, as `tensor_type_override_for` does. The
-current differential test checks all 37 type names and
-enum values reported by the b13726 adapter on both Emacs and NeLisp. This is
-parser coverage only: the command-line planner, tensor selection/mixes,
-imatrix file handling, and llama-quantize execution are still open.
+current differential test checks all 37 type names and enum values reported by
+the b13726 adapter on both Emacs and NeLisp. This covers parsing plus direct
+tensor-type and ordered tensor-list mix helpers. Full model planning and
+`llama-quantize` execution remain open because model tensor payload I/O is not
+exposed by the approved Lisp sources.
 
 | Check | Result |
 | --- | --- |
@@ -761,7 +764,8 @@ imatrix file handling, and llama-quantize execution are still open.
 | b13726 `test-quantize-target` baseline | pass, 32 test groups / 228 assertions |
 | Tensor-type-file parsing acceptance, 16 valid/malformed and whitespace cases (including form-feed and vertical-tab separators) | pass on Emacs and NeLisp against b13726 `llama-quantize` |
 | `--target-bpw`, `--target-size`, and `--target-scoring` parsing, option interactions, and `get_ftype` selection, 1,404 edge/random inputs | pass on Emacs and NeLisp against b13726 |
-| Mix-context assembly from a loaded model and quantize CLI integration | not implemented |
+| Ordered tensor-list mix context and type selection | exact b13726 results for 1,876 tensors across five seeds on Emacs and NeLisp |
+| Full model loading, output GGUF writing, and quantize CLI integration | not implemented; model I/O hook described below |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -799,7 +803,7 @@ imatrix file handling, and llama-quantize execution are still open.
 | IQ4_NL/IQ4_XS category adjustments, model conditions, and resolver callback | exact results for 5,556 cases per path on Emacs and NeLisp |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |
-| Option parser timing | not measured |
+| `--target-exclude` type-name parser, 100,000 repeated parses | Emacs 0.692 s (144,551 parses/s); NeLisp 7.601 s (13,156 parses/s), excluding runtime startup |
 
 ## Hooks wanted
 
