@@ -242,3 +242,6 @@ removal, and inherited multimodal filtering.
 The XLM-RoBERTa filter matches 1,291 source-generated names across the
 `roberta.` prefix, Jina parametrization wrappers, BERT gamma/beta handling,
 classifier-head skips, and inherited TextModel exclusions.
+
+XLM-RoBERTa `set_vocab` dispatch now matches the source call to
+`_xlmroberta_set_vocab`.

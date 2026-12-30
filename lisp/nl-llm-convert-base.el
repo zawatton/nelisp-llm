@@ -408,6 +408,10 @@ names through the inherited BERT and TextModel filters."
   (nl-llm-convert-bert-filter-tensor-name
    name #'nl-llm-convert-filter-text-tensor-name))
 
+(defun nl-llm-convert-xlmr-vocab-dispatch ()
+  "Return the b13726 XLMRobertaModel.set_vocab delegated operation."
+  (list 'xlmroberta-set-vocab))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.
