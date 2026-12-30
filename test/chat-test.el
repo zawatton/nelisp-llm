@@ -450,6 +450,23 @@ Preserve an omitted tools field as undefined, as the reference does."
       (insert-file-contents expected-file)
       (buffer-string)))))
 
+(let ((expected-file "test/fixtures/chat-kwargs-reserved.expected"))
+  (nl-llm-chat-test-check
+   "chat API kwargs override messages tools and tokens; true generation flag wins"
+   (equal
+    (nl-llm-chat-apply nil
+                       '(:template "{{ bos_token }}|{{ eos_token }}|{{ messages[0].content }}|{{ tools[0] }}|{% if add_generation_prompt %}on{% else %}off{% endif %}|{{ label }}"
+                         :tools ["base-tool"]
+                         :bos "[base-bos]" :eos "[base-eos]"
+                         :add-generation-prompt t
+                         :kwargs (:messages [((role . "assistant") (content . "from-kwargs"))]
+                                  :bos_token "[kw-bos]" :eos_token "[kw-eos]"
+                                  :tools ["kw-tool"] :add_generation_prompt :false
+                                  :label "kw-label")))
+    (with-temp-buffer
+      (insert-file-contents expected-file)
+      (buffer-string)))))
+
 (let ((template "{% if add_generation_prompt %}yes{% else %}no{% endif %}"))
   (nl-llm-chat-test-check
    "chat API defaults generation prompt on"
@@ -608,7 +625,7 @@ Preserve an omitted tools field as undefined, as the reference does."
    (equal
     (nl-llm-jinja-render
      (nl-llm-jinja-compile
-      "{% for item in items %}{{ loop.index }}:{{ loop.first }}:{{ loop.last }}:{{ loop.length }}:{{ loop.revindex }}:{{ loop.revindex0 }}:{{ loop.previtem }}:{{ loop.nextitem }}={{ item }};{% endfor %}")
+      "{% for item in items %}{{ loop.index }}:{{ loop.index0 }}:{{ loop.first }}:{{ loop.last }}:{{ loop.length }}:{{ loop.revindex }}:{{ loop.revindex0 }}:{{ loop.previtem }}:{{ loop.nextitem }}={{ item }};{% endfor %}")
      '(("items" . ["a" "b"])))
     (with-temp-buffer
       (insert-file-contents expected-file)

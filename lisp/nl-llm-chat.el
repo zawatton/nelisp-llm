@@ -70,6 +70,16 @@ and :eos. MESSAGES may contain plists or alists in OpenAI form."
          (fixed (if (plist-member plist :tools)
                     (cons (cons "tools" (plist-get plist :tools)) fixed)
                   fixed))
+         ;; llama.cpp applies extra context before the final generation-prompt
+         ;; flag.  A true API flag therefore overrides a same-named kwarg.
+         (generation-prompt (if (plist-member plist :add-generation-prompt)
+                                (plist-get plist :add-generation-prompt)
+                              t))
+         (kwargs (if generation-prompt
+                     (cl-remove-if (lambda (entry)
+                                     (equal (car entry) "add_generation_prompt"))
+                                   kwargs)
+                   kwargs))
          (vars (append kwargs
                        (cl-remove-if (lambda (entry)
                                        (assoc-string (car entry) kwargs))

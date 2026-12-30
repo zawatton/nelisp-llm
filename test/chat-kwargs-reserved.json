@@ -1,0 +1,8 @@
+{
+  "messages": [{"role": "assistant", "content": "from-kwargs"}],
+  "bos_token": "[kw-bos]",
+  "eos_token": "[kw-eos]",
+  "tools": ["kw-tool"],
+  "add_generation_prompt": true,
+  "label": "kw-label"
+}
