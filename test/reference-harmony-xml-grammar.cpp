@@ -1,0 +1,22 @@
+// Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors
+// Emit the b13726 integer-schema PEG rules used by Harmony XML parameters.
+#include "chat-peg-parser.h"
+#include "json-schema-to-grammar.h"
+#include <iostream>
+#include <sstream>
+#include <string>
+
+int main() {
+    using json = common_json;
+    auto parser = build_chat_peg_parser([](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "count-schema", json{{"type", "integer"}});
+    });
+    const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+        parser.build_grammar(builder);
+    });
+    std::istringstream lines(grammar);
+    for (std::string line; std::getline(lines, line);) {
+        if (line.rfind("integer ::= ", 0) == 0 || line.rfind("integral-part ::= ", 0) == 0)
+            std::cout << line << '\n';
+    }
+}

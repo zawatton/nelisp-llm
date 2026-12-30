@@ -2290,6 +2290,43 @@ markers remain in content until their call can be parsed."
                                      collect (substring (symbol-name key) 1))))))
     (or (delete-dups names) '("ARG"))))
 
+(defun nl-llm-toolcall--harmony-xml-parameter-rules (parser quote)
+  "Build typed Harmony XML parameter rules for PARSER with QUOTE."
+  (let* ((selected (nl-llm-toolcall--selected-name
+                    (nl-llm-toolcall-parser-tool-choice parser)))
+         (parameters
+          (cl-loop for tool in (nl-llm-toolcall-parser-tools parser)
+                   when (or (null selected)
+                            (equal selected (nl-llm-toolcall--declared-name tool)))
+                   append (let* ((schema (nl-llm-toolcall--schema-for
+                                         parser (nl-llm-toolcall--declared-name tool)))
+                                 (properties (and (listp schema)
+                                                  (plist-get schema :properties))))
+                            (cl-loop for (key child) on properties by #'cddr
+                                     collect (cons (substring (symbol-name key) 1)
+                                                   (plist-get child :type))))))
+         (rules nil) (names nil) (index 0))
+    (dolist (parameter parameters)
+      (let* ((name (car parameter)) (type (cdr parameter))
+             (value (cond ((equal type "integer") "integer")
+                          ((equal type "number") "number")
+                          ((equal type "boolean")
+                           (concat "( " (funcall quote "true") " | "
+                                   (funcall quote "false") " )"))
+                          ((equal type "null") (funcall quote "null"))
+                          ((member type '("object" "array")) "json-value")
+                          (t "( json-value | [^<]+ )"))))
+        (push (format "harmony-xml-parameter-%d" index) names)
+        (push (format "harmony-xml-parameter-%d ::= %s %s %s %s ( %s | %s )\n"
+                      index (funcall quote "<rfl:parameter name=\"")
+                      (funcall quote name) (funcall quote ">\n")
+                      value (funcall quote "\n</rfl:parameter>") (funcall quote "\n")) rules)
+        (setq index (1+ index))))
+    (when parameters
+      (concat "harmony-xml-parameter ::= " (mapconcat #'identity (nreverse names) " | ") "\n"
+              (apply #'concat (nreverse rules))
+              "integer ::= (\"-\"? integral-part)\nintegral-part ::= [0] | [1-9] [0-9]{0,15}\n"))))
+
 (defun nl-llm-toolcall--json-grammar ()
   "Return shared rules for JSON tool arguments."
   (concat
@@ -2710,16 +2747,18 @@ rule."
                    "harmony-xml-tool-call ::= " (funcall quote "<|start|>assistant to=")
                    " name " (funcall quote "<|channel|>analysis <|constrain|>xml<|message|>")
                    " harmony-xml-parameter* ( "
-                   (mapconcat quote '("<|call|>" "<|return|>" "<|endoftext|>" "<|im_end|>"
+                   (mapconcat quote '("<|end|>" "<|call|>" "<|return|>" "<|endoftext|>" "<|im_end|>"
                                     "<|fim_pad|>" "<|repo_name|>" "<|file_sep|>") " | ")
                    " )?\n"
-                   "harmony-xml-parameter ::= " (funcall quote "<rfl:parameter name=\\\"")
-                   (if parameter-names " parameter-name " " [^\\\"\\n<]+ ")
-                   (funcall quote "\\\">\\n") " ( json-value | [^<]+ ) "
-                   (funcall quote "\\n</rfl:parameter>") "\n"
-                   (if parameter-names
-                       (concat "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
-                     ""))
+                   (or (nl-llm-toolcall--harmony-xml-parameter-rules parser quote)
+                       (concat
+                        "harmony-xml-parameter ::= " (funcall quote "<rfl:parameter name=\"")
+                        (if parameter-names " parameter-name " " [^\\\"\\n<]+ ")
+                        (funcall quote ">\n") " ( json-value | [^<]+ ) "
+                        (funcall quote "\n</rfl:parameter>") "\n"
+                        (if parameter-names
+                            (concat "parameter-name ::= " (mapconcat quote parameter-names " | ") "\n")
+                          ""))))
                 "")
               (if (eq format 'muse)
                   (concat
