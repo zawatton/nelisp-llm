@@ -2990,6 +2990,35 @@
                 (split-string (buffer-string) "\n" t))))
         (nl-llm-toolcall-test-check "Harmony XML union array object branch matches b13726"
           (equal rules expected-lines)))
+      (let* ((array-schema
+              '(:type "array" :items
+                (:anyOf ((:type "object" :properties (:x (:type "integer"))
+                          :required ("x"))
+                         (:type "integer")))))
+             (parser
+              (nl-llm-toolcall-parser
+               "<|constrain|>xml <rfl:parameter name=\"values\">"
+               (list :tools
+                     (list (list :type "function"
+                                 :function
+                                 (list :name "union_array_function"
+                                       :parameters
+                                       (list :type "object"
+                                             :properties (list :values array-schema))))))))
+             (grammar (nl-llm-toolcall-grammar parser))
+             (actual-lines
+              (cl-remove-if-not
+               (lambda (line) (string-prefix-p "harmony-xml-parameter-value-0" line))
+               (split-string grammar "\n" t)))
+             (expected-lines
+              (mapcar (lambda (line)
+                        (replace-regexp-in-string "value-66" "value-0" line t t))
+                      (with-temp-buffer
+                        (insert-file-contents
+                         "test/fixtures/llama-b13726-harmony-xml-union-object-parameter.txt")
+                        (split-string (buffer-string) "\n" t)))))
+        (nl-llm-toolcall-test-check "Harmony XML parameter array object union matches b13726"
+          (equal actual-lines expected-lines)))
       (let* ((repeat-schema '(:type "object" :properties
                               (:serial (:type "string" :pattern "^[A-Z]{2}[0-9]{3}$"))))
              (repeat-parser

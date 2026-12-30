@@ -3613,20 +3613,43 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                   (nl-llm-toolcall--json-serialize-value item)))
                                        item-enum " | ")) rules))
             (when item-union
-              (push (format "%s ::= %s\n" item-value
-                            (mapconcat (lambda (branch)
-                                         (let ((branch-type (plist-get branch :type)))
-                                           (cond ((equal branch-type "integer") "integer")
-                                                 ((equal branch-type "number") "number")
-                                                 ((equal branch-type "boolean") "boolean")
-                                                 ((equal branch-type "null") "null")
-                                                 ((equal branch-type "string") "string")
-                                                 ((equal branch-type "object") "object")
-                                                 (t "json-value"))))
-                                       item-union " | ")) rules)
-              (dolist (branch item-union)
-                (when (plist-get branch :type)
-                  (push (plist-get branch :type) types))))
+              (let ((alternatives nil) (branch-rules nil))
+                (cl-loop for branch in item-union for branch-index from 0 do
+                         (let* ((branch-type (plist-get branch :type))
+                                (branch-name (format "%s-%d" item-value branch-index))
+                                (branch-properties (plist-get branch :properties))
+                                (branch-items (plist-get branch :items))
+                                (branch-value
+                                 (cond ((equal branch-type "integer") "integer")
+                                       ((equal branch-type "number") "number")
+                                       ((equal branch-type "boolean") "boolean")
+                                       ((equal branch-type "null") "null")
+                                       ((equal branch-type "string") "string")
+                                       ((and (equal branch-type "object") branch-properties)
+                                        (let ((nested
+                                               (nl-llm-toolcall--harmony-xml-object-schema-rules
+                                                branch branch-name quote)))
+                                          (setq branch-rules
+                                                (append branch-rules (car nested))
+                                                types (append (cdr nested) types))
+                                          branch-name))
+                                       ((and (equal branch-type "array") branch-items)
+                                        (let ((nested
+                                               (nl-llm-toolcall--harmony-xml-nested-array-rules
+                                                branch branch-name quote)))
+                                          (setq branch-rules
+                                                (append branch-rules (car nested))
+                                                types (append (cdr nested) types))
+                                          branch-name))
+                                       ((equal branch-type "object") "object")
+                                       ((equal branch-type "array") "array")
+                                       (t "json-value"))))
+                           (push branch-value alternatives)
+                           (when branch-type (push branch-type types))))
+                (push (format "%s ::= %s\n" item-value
+                              (mapconcat #'identity (nreverse alternatives) " | "))
+                      rules)
+                (dolist (line branch-rules) (push line rules))))
             (when (and (equal item-type "object") item-properties)
               (let ((item-rules
                      (nl-llm-toolcall--harmony-xml-object-schema-rules
@@ -3654,8 +3677,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                               (if has-maximum (number-to-string maximum) ""))))))
                 (push (format "%s ::= %s %s %s\n" item-value (funcall quote "\"")
                               repeat (funcall quote "\"")) rules)))
-            (push (format "%s ::= %s space %s space %s\n"
-                          value (funcall quote "[") items-rule (funcall quote "]")) rules)
+            (setq rules
+                  (append rules
+                          (list (format "%s ::= %s space %s space %s\n"
+                                        value (funcall quote "[") items-rule
+                                        (funcall quote "]")))))
             (let ((space-rule "space ::= | \" \" | \"\\n\"{1,2} [ \\t]{0,20}\n"))
               (unless (member space-rule rules) (push space-rule rules)))))
         (when (and (equal type "string")
