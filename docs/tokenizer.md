@@ -301,12 +301,13 @@ characters. The UGM normalizer now advances its source cursor by one code point
 for surrogates, keeping following malformed-byte markers aligned. The focused
 Nomic 120-case subset is exact on Emacs and NeLisp.
 
-Fresh broad seed 87335 (57 loadable vocabularies, 120 inputs each) reported
-6,840 cases before the surrogate cursor correction: 327 ID and 153
-detokenization differences per runtime. Focused reruns of its first eight
-failing models (Aquila, command-r, DeepSeek Coder, DeepSeek LLM, Falcon,
-Gemma-4, and Nomic BERT-MoE) now report zero differences on both runtimes.
-The broad seed has not yet been rerun after this correction.
+Fresh broad seed 87335 (57 loadable vocabularies, 120 inputs each) reports
+6,840 cases after the surrogate cursor correction: 179 ID differences per
+runtime and zero detokenization differences. Seven previously identified
+malformed-UTF-8 models (Aquila, command-r, DeepSeek Coder, DeepSeek LLM,
+Falcon, Gemma-4, and Nomic BERT-MoE) now pass their focused 120-case reruns on
+both runtimes. Remaining ID mismatches include AFMOE,
+BailingMoe2, and Hunyuan-Dense. No completion claim is made.
 
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
