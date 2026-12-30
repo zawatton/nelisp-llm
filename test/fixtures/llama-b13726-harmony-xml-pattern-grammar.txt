@@ -19,3 +19,5 @@ class-escaped-hyphen	harmony-xml-pattern-class-escaped-hyphen ::= "\"" ([A\-Z]) 
 class-escaped-close	harmony-xml-pattern-class-escaped-close ::= "\"" ([\]]) "\""
 class-escaped-hex	harmony-xml-pattern-class-escaped-hex ::= "\"" ([\x41-\x5A]) "\""
 nested	harmony-xml-pattern-nested ::= "\"" (("ab" | ("cd" | "ef"))) "\""
+group-bounded	harmony-xml-pattern-group-bounded ::= "\"" (harmony-xml-pattern-group-bounded-1{2,3}) "\""
+group-bounded	harmony-xml-pattern-group-bounded-1 ::= ("ab" | "cd")

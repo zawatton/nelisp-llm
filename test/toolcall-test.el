@@ -2938,6 +2938,23 @@
              (expected-lines
               (sort (mapcar (lambda (line) (cadr (split-string line "\t")))
                             (cl-remove-if-not
+                             (lambda (line) (string-prefix-p "group-bounded\t" line))
+                             fixture-lines)) #'string<))
+             (actual
+              (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+               "^(?:ab|cd){2,3}$" "harmony-xml-pattern-group-bounded"
+               #'nl-llm-toolcall--gbnf-literal))
+             (actual-lines (sort (split-string (or actual "") "\n" t) #'string<)))
+        (nl-llm-toolcall-test-check "Harmony XML bounded group repeats match b13726"
+          (equal expected-lines actual-lines)))
+      (let* ((fixture-lines
+              (with-temp-buffer
+                (insert-file-contents
+                 "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
+                (split-string (buffer-string) "\n" t)))
+             (expected-lines
+              (sort (mapcar (lambda (line) (cadr (split-string line "\t")))
+                            (cl-remove-if-not
                              (lambda (line) (string-prefix-p "lower-open\t" line))
                              fixture-lines)) #'string<))
              (actual (nl-llm-toolcall--harmony-xml-simple-pattern-rule

@@ -2532,6 +2532,36 @@ markers remain in content until their call can be parsed."
         (cons (substring line (+ start (length prefix)) end)
               (if (cdr lines) (concat (mapconcat #'identity (cdr lines) "\n") "\n") ""))))))
 
+(defun nl-llm-toolcall--harmony-xml-pattern-bounds (suffix)
+  "Parse a numeric bounded-repeat SUFFIX, returning end, minimum, and maximum."
+  (when (string-prefix-p "{" suffix)
+    (let ((end (string-match "}" suffix)))
+      (when end
+        (let* ((parts (split-string (substring suffix 1 end) "," nil))
+               (valid (and (<= 1 (length parts) 2)
+                           (or (= (length parts) 2)
+                               (not (string-empty-p (car parts))))
+                           (cl-every (lambda (part)
+                                       (or (string-empty-p part)
+                                           (string-match-p "\\`[0-9]+\\'" part)))
+                                     parts))))
+          (when valid
+            (let* ((minimum (if (string-empty-p (car parts)) 0
+                              (string-to-number (car parts))))
+                   (maximum (cond ((= (length parts) 1) minimum)
+                                  ((string-empty-p (cadr parts)) nil)
+                                  (t (string-to-number (cadr parts))))))
+              (when (and maximum (< maximum minimum)) (setq maximum minimum))
+              (list (1+ end) minimum maximum))))))))
+
+(defun nl-llm-toolcall--harmony-xml-pattern-repeat-text (minimum maximum)
+  "Return b13726's GBNF repetition suffix for MINIMUM and MAXIMUM."
+  (cond ((equal maximum 0) "")
+        ((and (= minimum 0) (equal maximum 1)) "?")
+        ((and (= minimum 1) (null maximum)) "+")
+        ((and (= minimum 0) (null maximum)) "*")
+        (t (format "{%d,%s}" minimum (if maximum (number-to-string maximum) "")))))
+
 (defun nl-llm-toolcall--harmony-xml-pattern-fragment (pattern name quote depth)
   "Compile unanchored PATTERN to an expression and helper rules."
   (when (and (<= depth 128) (stringp pattern))
@@ -2550,7 +2580,11 @@ markers remain in content until their call can be parsed."
                (quantifier (and (not (string-empty-p suffix))
                                 (memq (aref suffix 0) '(?* ?+ ??))
                                 (char-to-string (aref suffix 0))))
-               (tail (if quantifier (substring suffix 1) suffix))
+               (repeat-bounds (and (null quantifier)
+                                   (nl-llm-toolcall--harmony-xml-pattern-bounds suffix)))
+               (tail (cond (quantifier (substring suffix 1))
+                           (repeat-bounds (substring suffix (car repeat-bounds)))
+                           (t suffix)))
                (prefix-part (and (not (string-empty-p prefix))
                                  (nl-llm-toolcall--harmony-xml-pattern-fragment
                                   prefix (concat name "-prefix") quote (1+ depth))))
@@ -2573,12 +2607,20 @@ markers remain in content until their call can be parsed."
              (mapconcat #'identity
                         (delq nil
                               (list (and prefix-part (car prefix-part))
-                                    (concat "("
-                                            (mapconcat #'car branch-parts " | ") ")"
-                                            (or quantifier ""))
+                                    (if repeat-bounds
+                                        (if (equal (nth 2 repeat-bounds) 0) ""
+                                          (concat name "-1"
+                                                  (nl-llm-toolcall--harmony-xml-pattern-repeat-text
+                                                   (cadr repeat-bounds) (nth 2 repeat-bounds))))
+                                      (concat "("
+                                              (mapconcat #'car branch-parts " | ") ")"
+                                              (or quantifier "")))
                                     (and tail-part (car tail-part))))
                         " ")
-             (concat (or (and prefix-part (cdr prefix-part)) "")
+             (concat (or (and repeat-bounds
+                              (format "%s-1 ::= (%s)\n" name
+                                      (mapconcat #'car branch-parts " | "))) "")
+                     (or (and prefix-part (cdr prefix-part)) "")
                      (mapconcat #'cdr branch-parts "")
                      (or (and tail-part (cdr tail-part)) "")))))))))
 

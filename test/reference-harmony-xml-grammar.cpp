@@ -402,6 +402,19 @@ int main() {
         if (line.rfind("harmony-xml-pattern-nested ::= ", 0) == 0)
             std::cout << "nested\t" << line << '\n';
     }
+    auto bounded_group_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-pattern-group-bounded",
+                        json{{"type", "string"}, {"pattern", "^(?:ab|cd){2,3}$"}});
+    });
+    const auto bounded_group_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        bounded_group_parser.build_grammar(builder);
+    });
+    std::istringstream bounded_group_lines(bounded_group_grammar);
+    for (std::string line; std::getline(bounded_group_lines, line);) {
+        if (line.rfind("harmony-xml-pattern-group-bounded ::= ", 0) == 0 ||
+            line.rfind("harmony-xml-pattern-group-bounded-", 0) == 0)
+            std::cout << "group-bounded\t" << line << '\n';
+    }
     auto uuid_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-22",
                         json{{"type", "string"}, {"format", "uuid"}});
@@ -465,11 +478,14 @@ int main() {
                 for (int level = 0; level < nesting; level++)
                     group = "(?:" + nested_atom() + "|" + group + ")";
                 pattern = "^" + group;
-                const int ending = choose(5);
+                const int ending = choose(8);
                 pattern += ending == 0 ? ".*$" :
                            ending == 1 ? "+$" :
                            ending == 2 ? "*$" :
-                           ending == 3 ? "?$" : "$";
+                           ending == 3 ? "?$" :
+                           ending == 4 ? "$" :
+                           ending == 5 ? "{2}$" :
+                           ending == 6 ? "{1,3}$" : "{,3}$";
             } else if (choose(4) == 0) {
                 const int branch_count = 2 + choose(2);
                 pattern = choose(2) == 0 ? "^(?:" : "^(";
@@ -485,11 +501,14 @@ int main() {
                             pattern += quantifiers[choose(4)];
                     }
                 }
-                const int ending = choose(5);
+                const int ending = choose(8);
                 pattern += ending == 0 ? ").*$" :
                            ending == 1 ? ")+$" :
                            ending == 2 ? ")*$" :
-                           ending == 3 ? ")?$" : ")$";
+                           ending == 3 ? ")?$" :
+                           ending == 4 ? ")$" :
+                           ending == 5 ? "){2}$" :
+                           ending == 6 ? "){1,3}$" : "){,3}$";
             } else {
                 pattern = "^";
                 const int atom_count = 1 + choose(5);
