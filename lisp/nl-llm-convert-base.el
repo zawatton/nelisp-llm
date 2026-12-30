@@ -1725,6 +1725,58 @@ FORCED-TYPES is an alist mapping each new tensor name to its forced type."
                           "F8_E4M3")))
             new-names))
 
+(defun nl-llm-convert-fp8-expert-group-plan
+    (names weight-dtypes scaled-weights candidates preserved)
+  "Apply b13726's expert-group consistency pass to one expert group.
+
+NAMES are the group's weight names.  WEIGHT-DTYPES maps names to dtype
+symbols (the FP8 dtype is `float8_e4m3fn').  SCALED-WEIGHTS, CANDIDATES, and
+PRESERVED are lists of names; CANDIDATES is an alist mapping candidate
+names to the product of their scale shape.  Return a plist containing the
+candidate, preserved, and dequantized names after the pass."
+  (let* ((dtypes (mapcar (lambda (name) (cdr (assoc-string name weight-dtypes)))
+                         names))
+         (has-fp8 (member 'float8_e4m3fn dtypes))
+         (all-fp8 (and dtypes (cl-every (lambda (dtype)
+                                          (eq dtype 'float8_e4m3fn))
+                                        dtypes)))
+         (fallback nil)
+         (projection-sizes nil)
+         (new-candidates (copy-sequence candidates))
+         (new-preserved (copy-sequence preserved))
+         (dequantized nil))
+    (when (and has-fp8 (not (and all-fp8
+                                (not (cl-some (lambda (name)
+                                               (member name scaled-weights))
+                                             names)))))
+      (dolist (name names)
+        (let ((size (cdr (assoc-string name candidates))))
+          (when size
+            (let* ((parts (split-string name "\\." t))
+                   (projection (and (> (length parts) 1)
+                                    (nth (- (length parts) 2) parts)))
+                   (entry (assoc-string projection projection-sizes)))
+              (if entry
+                  (unless (member size (cdr entry))
+                    (setcdr entry (cons size (cdr entry))))
+                (push (cons projection (list size)) projection-sizes))))))
+      (setq fallback
+            (or (not (cl-every (lambda (name)
+                                 (assoc-string name candidates))
+                               names))
+                (cl-some (lambda (entry) (> (length (cdr entry)) 1))
+                         projection-sizes)))
+      (when fallback
+        (dolist (name names)
+          (setq new-candidates (cl-remove name new-candidates
+                                          :key #'car :test #'equal)
+                new-preserved (delete name new-preserved))
+          (unless (member name scaled-weights)
+            (push name dequantized)))))
+    (list :candidates (mapcar #'car new-candidates)
+          :preserved new-preserved
+          :dequantized (nreverse dequantized))))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 
