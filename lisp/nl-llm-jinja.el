@@ -15,6 +15,7 @@
 (defvar nl-llm-jinja--loop-control nil)
 (defvar nl-llm-jinja--loop-depth 0)
 (defvar nl-llm-jinja--macro-depth 0)
+(defvar nl-llm-jinja--expression-at-eof nil)
 (defvar nl-llm-jinja--undefined-hint nil)
 
 (defun nl-llm-jinja--find-operator (expression operators &optional direction)
@@ -260,6 +261,14 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                    " not in " " in ")
                   ("~") ("+" "-") ("*" "//" "/" "%")))
         (match (nl-llm-jinja--find-operator expression '(" if ") :first)))
+    (when (string-empty-p expression)
+      (error (if nl-llm-jinja--expression-at-eof
+                 "parser: Parser Error: Unexpected EOF"
+               "Unexpected token: }} of type 11")))
+    (when (equal expression "not")
+      (error (if nl-llm-jinja--expression-at-eof
+                 "parser: Parser Error: Unexpected EOF"
+               "Unexpected token: }} of type 11")))
     (when (and (not (nl-llm-jinja--find-operator expression '(" and " " or ")))
                (string-match
                 "\\`\\(.+?\\)[[:space:]]+is[[:space:]]+not[[:space:]]+in[[:space:]]+\\(.+\\)\\'"
@@ -630,12 +639,15 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                 ;; The reference parser checks the expression before it asks
                 ;; for the closing delimiter.  Let the same expression parser
                 ;; reject malformed content, then report its missing closer.
-                (nl-llm-jinja--expression
-                 (string-trim (substring template content-start)))
+                (let ((nl-llm-jinja--expression-at-eof t))
+                  (nl-llm-jinja--expression
+                   (string-trim (substring template content-start))))
                 (error "parser: Parser Error: Expected }} (Got )"))))
             (unless comment
               (let ((content (string-trim
                               (substring template content-start close))))
+                (when (and (not statement) (string-empty-p content))
+                  (error "parser: Parser Error: Expected expression (Got }})"))
                 (push (if statement (cons 'stmt content)
                         (nl-llm-jinja--expression content)) tokens)))
             (setq position (+ close (if trim-right 3 2)))
