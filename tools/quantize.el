@@ -1715,64 +1715,77 @@ This ports glibc 2.41's single-precision table reduction and polynomial."
                       (nl-llm-quantize--round-f32 (* (aref v i) inverse)))))))))
     q))
 
-(defun nl-llm-quantize-target--jacobi-diagonalize (matrix dimension)
-  "Diagonalize symmetric float32 MATRIX in place with b13726 Jacobi sweeps."
+(defun nl-llm-quantize-target--jacobi-diagonalize (matrix dimension &optional trace)
+  "Diagonalize symmetric float32 MATRIX in place with b13726 Jacobi sweeps.
+When TRACE is a cons cell, add each completed sweep and a matrix copy to its
+cdr for differential debugging."
   (let ((epsilon (nl-llm-quantize--round-f32 1.0e-12))
         (f32 #'nl-llm-quantize--round-f32))
     (catch 'jacobi-converged
-      (dotimes (_sweep 20)
+      (dotimes (sweep 20)
         (let ((converged t))
           (dotimes (p (1- dimension))
             (cl-loop for q from (1+ p) below dimension do
                      (let* ((pp (+ (* p dimension) p))
-                          (qq (+ (* q dimension) q))
-                          (pq (+ (* p dimension) q))
-                          (app (aref matrix pp))
-                          (aqq (aref matrix qq))
-                          (apq (aref matrix pq)))
-                     (when (> (abs apq) epsilon)
-                       (setq converged nil)
-                       (let* ((tau (funcall f32
-                                            (/ (funcall f32 (- aqq app))
-                                               (funcall f32 (* 2.0 apq)))))
-                              (tau-squared (funcall f32 (* tau tau)))
-                              (root (nl-llm-quantize-target--f32-sqrt
-                                     (funcall f32 (+ 1.0 tau-squared))))
-                              (t-value
-                               (if (>= tau 0.0)
-                                   (funcall f32 (/ 1.0
-                                                   (funcall f32 (+ tau root))))
-                                 (funcall f32 (/ -1.0
-                                                 (funcall f32 (+ (- tau) root))))))
-                              (t-squared (funcall f32 (* t-value t-value)))
-                              (c (funcall f32
-                                          (/ 1.0
-                                             (nl-llm-quantize-target--f32-sqrt
-                                              (funcall f32 (+ 1.0 t-squared))))))
-                              (s (funcall f32 (* c t-value))))
-                         (aset matrix pp
-                               (funcall f32 (- app (funcall f32 (* t-value apq)))))
-                         (aset matrix qq
-                               (funcall f32 (+ aqq (funcall f32 (* t-value apq)))))
-                         (aset matrix pq 0.0)
-                         (aset matrix (+ (* q dimension) p) 0.0)
-                         (dotimes (r dimension)
-                           (unless (or (= r p) (= r q))
-                             (let* ((rp (+ (* r dimension) p))
-                                    (rq (+ (* r dimension) q))
-                                    (arp (aref matrix rp))
-                                    (arq (aref matrix rq))
-                                    (new-rp (funcall f32
-                                                     (- (funcall f32 (* c arp))
-                                                        (funcall f32 (* s arq)))))
-                                    (new-rq (funcall f32
-                                                     (+ (funcall f32 (* s arp))
-                                                        (funcall f32 (* c arq))))))
-                               (aset matrix rp new-rp)
-                               (aset matrix (+ (* p dimension) r) new-rp)
+                            (qq (+ (* q dimension) q))
+                            (pq (+ (* p dimension) q))
+                            (app (aref matrix pp))
+                            (aqq (aref matrix qq))
+                            (apq (aref matrix pq)))
+                       (when (> (abs apq) epsilon)
+                         (setq converged nil)
+                         (let* ((tau (funcall f32
+                                              (/ (funcall f32 (- aqq app))
+                                                 (funcall f32 (* 2.0 apq)))))
+                                (tau-squared (funcall f32 (* tau tau)))
+                                (root
+                                 (nl-llm-quantize-target--f32-sqrt
+                                  (funcall f32 (+ 1.0 tau-squared))))
+                                (t-value
+                                 (if (>= tau 0.0)
+                                     (funcall f32 (/ 1.0
+                                                     (funcall f32 (+ tau root))))
+                                   (funcall f32 (/ -1.0
+                                                   (funcall f32 (+ (- tau) root))))))
+                                (t-squared (funcall f32 (* t-value t-value)))
+                                (c (funcall f32
+                                            (/ 1.0
+                                               (nl-llm-quantize-target--f32-sqrt
+                                                (funcall f32 (+ 1.0 t-squared))))))
+                                (s (funcall f32 (* c t-value))))
+                           (aset matrix pp
+                                 (funcall f32 (- app (funcall f32 (* t-value apq)))))
+                           (aset matrix qq
+                                 (funcall f32 (+ aqq (funcall f32 (* t-value apq)))))
+                           (aset matrix pq 0.0)
+                           (aset matrix (+ (* q dimension) p) 0.0)
+                           (dotimes (r dimension)
+                             (unless (or (= r p) (= r q))
+                               (let* ((rp (+ (* r dimension) p))
+                                      (rq (+ (* r dimension) q))
+                                      (arp (aref matrix rp))
+                                      (arq (aref matrix rq))
+                                      (new-rp
+                                       (funcall f32
+                                                (- (funcall f32 (* c arp))
+                                                   (funcall f32 (* s arq)))))
+                                      (new-rq
+                                       (funcall f32
+                                                (+ (funcall f32 (* s arp))
+                                                   (funcall f32 (* c arq))))))
+                                 (aset matrix rp new-rp)
+                                 (aset matrix (+ (* p dimension) r) new-rp)
                                  (aset matrix rq new-rq)
-                                 (aset matrix (+ (* q dimension) r) new-rq))))))))
-          (when converged (throw 'jacobi-converged nil))))))
+                                 (aset matrix (+ (* q dimension) r) new-rq))))
+                           (when trace
+                             (setcdr trace
+                                     (cons (list :rotation sweep p q
+                                                 (copy-sequence matrix))
+                                           (cdr trace)))))))))
+          (when trace
+            (setcdr trace (cons (list :sweep sweep (copy-sequence matrix))
+                                (cdr trace))))
+          (when converged (throw 'jacobi-converged nil)))))
   matrix))
 
 (defun nl-llm-quantize-target--condition-from-eigenvalues (eigenvalues)
