@@ -1654,6 +1654,38 @@ OVERRIDDEN-MODIFIER indicates that a subclass overrides `modify_tensors'."
         ((and fp8-as-q8 (>= n-dims 2) (member name fp8-dequantized)) "Q8_0")
         (t :false)))
 
+(defun nl-llm-convert-fp8-layout-state (hparams preserve-fp8)
+  "Apply the opening b13726 `_prepare_fp8_e4m3_tensors' config pass."
+  (if (not preserve-fp8)
+      :null
+    (let* ((quant-value (gethash "quantization_config" hparams))
+           (quant-config (if (nl-llm-convert--python-truthy-p quant-value)
+                             quant-value (make-hash-table :test 'equal)))
+           (group-value (gethash "config_groups" quant-config))
+           (groups (if (nl-llm-convert--python-truthy-p group-value)
+                       group-value (make-hash-table :test 'equal)))
+           (fp8-configs nil)
+           (block-size (gethash "weight_block_size" quant-config :missing))
+           (unsupported (and (not (eq block-size :missing)) (not (eq block-size :null)))))
+      (maphash
+       (lambda (_key group)
+         (when (and (hash-table-p group)
+                    (hash-table-p (gethash "weights" group))
+                    (equal (gethash "type" (gethash "weights" group)) "float")
+                    (equal (gethash "num_bits" (gethash "weights" group)) 8))
+           (push (gethash "weights" group) fp8-configs)
+           (let* ((weights (gethash "weights" group))
+                  (strategy (gethash "strategy" weights))
+                  (block-structure (gethash "block_structure" weights :missing))
+                  (group-size (gethash "group_size" weights :missing)))
+             (when (or (not (or (null strategy) (eq strategy :null)
+                                (member strategy '("tensor" "channel"))))
+                       (and (not (eq block-structure :missing)) (not (eq block-structure :null)))
+                       (and (not (eq group-size :missing)) (not (eq group-size :null))))
+               (setq unsupported t)))))
+       groups)
+      (list quant-config (nreverse fp8-configs) (if unsupported t :false)))))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 
