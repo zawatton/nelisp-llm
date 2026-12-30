@@ -1036,6 +1036,12 @@ derived DFlash config and RoPE parameters match 1,044 source-executed cases,
 including invalid field types and cases with multiple competing failures, on
 Emacs and NeLisp.
 
+Gemma4 DSpark GGUF metadata adds shared KV-head count, key/value and RoPE
+lengths, embedding and attention scales, the activation, anchor sampling, and
+confidence-head presence. It validates target-layer IDs, unsupported final
+logit softcapping, and positive SWA windows after the source's metadata calls.
+1,035 source-executed configurations pass on Emacs and NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.
