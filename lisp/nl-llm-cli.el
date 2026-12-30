@@ -996,16 +996,28 @@ Z defaults to 1.96, as in `examples/llama-eval/llama-eval.py'."
 
 (cl-defstruct (nl-llm-cli-eval-state
                (:constructor nl-llm-cli--eval-state-create))
-  dataset-type sampling-config model-name cases correct tasks all-tasks processed)
+  dataset-type sampling-config model-name dataset cases correct tasks all-tasks processed)
 
-(defun nl-llm-cli-eval-state-new (dataset-type &optional sampling-config model-name)
+(defun nl-llm-cli-eval-state-new (dataset-type &optional sampling-config model-name dataset)
   "Create evaluation state for DATASET-TYPE with optional configuration.
 
 This state layer does not load datasets or issue model requests."
   (nl-llm-cli--eval-state-create
    :dataset-type dataset-type :sampling-config sampling-config
    :model-name model-name :cases (make-hash-table :test 'equal) :correct 0
-   :processed 0))
+   :dataset dataset :processed 0))
+
+(defun nl-llm-cli-eval-state-get-case (state index)
+  "Return question text, prompt, and expected answer at dataset INDEX.
+STATE's dataset is a plist with :get-question, :get-question-text, :get-prompt,
+and :get-answer functions."
+  (let ((dataset (nl-llm-cli-eval-state-dataset state)))
+    (unless dataset (error "Dataset not loaded."))
+    (let* ((question (funcall (plist-get dataset :get-question) index))
+           (question-text (funcall (plist-get dataset :get-question-text) question))
+           (prompt (funcall (plist-get dataset :get-prompt) question))
+           (expected (funcall (plist-get dataset :get-answer) question)))
+      (list question-text prompt expected))))
 
 (defun nl-llm-cli-eval-state-add-result
     (state task-id prompt expected response answer grader-log correct status

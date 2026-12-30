@@ -1337,5 +1337,20 @@
    (and (nl-llm-cli-eval-state-complete-p state)
         (null (nl-llm-cli-eval-state-pending-tasks state)))))
 
+(let* ((question (list :text "Q" :prompt "P" :answer "A"))
+       (dataset (list :get-question (lambda (index) (and (= index 4) question))
+                      :get-question-text (lambda (value) (plist-get value :text))
+                      :get-prompt (lambda (value) (plist-get value :prompt))
+                      :get-answer (lambda (value) (plist-get value :answer))))
+       (state (nl-llm-cli-eval-state-new "fixture" nil nil dataset)))
+  (nl-llm-cli-front--check
+   "eval get-case uses fake dataset question prompt and answer hooks"
+   (equal (nl-llm-cli-eval-state-get-case state 4) '("Q" "P" "A")))
+  (nl-llm-cli-front--check
+   "eval get-case reports missing dataset"
+   (condition-case err
+       (progn (nl-llm-cli-eval-state-get-case (nl-llm-cli-eval-state-new "fixture") 0) nil)
+     (error (equal (error-message-string err) "Dataset not loaded.")))))
+
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=67 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=69 failures=%d\n" nl-llm-cli-front--failures))

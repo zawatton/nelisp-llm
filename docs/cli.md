@@ -669,8 +669,14 @@ unimplemented. Completion detection and pending-task selection port
 `EvalState.is_complete` and `get_pending_tasks`; the random oracle extracted
 both source methods and compared 10,000 varied task lists/status maps on each
 runtime, including empty and duplicated task IDs, extra result rows, missing
-rows, and non-`ok` statuses, with zero mismatches. The client
-accepts `:threads` and dispatches prompt
+rows, and non-`ok` statuses, with zero mismatches.
+`nl-llm-cli-eval-state-get-case` ports the reference question, prompt, and
+expected-answer calls through a dataset plist hook. `test/random-cli-eval-case.py`
+uses the source method with a fake dataset over 10,000 varied indices and
+Unicode, multiline, empty, and long field values on each runtime; there were
+zero differences. Real dataset loading stays open because the reference's
+dataset classes require packaged data and external grader setups. The OpenAI
+client accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`
 and `thread-join`; NeLisp currently lacks those functions and uses serial
 requests. The fake request test checks request count, stable result order,
