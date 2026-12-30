@@ -25,7 +25,28 @@
         (unless (and (eq (car-safe actual) :map)
                      (equal (cadr actual) (gethash "map" expected)))
           (error "Granite4 projector-map case %s expected %S, got %S"
-                 (gethash "label" case) (gethash "map" expected) actual))))
+                 (gethash "label" case) (gethash "map" expected) actual))
+        (let* ((state (nl-llm-convert-granite4-projector-state
+                       (gethash "config" case)))
+               (expected-prefixes (gethash "tensor_prefix_map" expected))
+               (actual-prefixes (plist-get state :tensor-prefix-map))
+               (prefixes-match
+                (= (hash-table-count expected-prefixes)
+                   (hash-table-count actual-prefixes))))
+          (maphash (lambda (key value)
+                     (unless (equal value (gethash key actual-prefixes :missing))
+                       (setq prefixes-match nil)))
+                   expected-prefixes)
+          (unless (and (= (plist-get state :n-proj) (gethash "n_proj" expected))
+                       prefixes-match
+                       (equal (plist-get state :vision-feature-layers)
+                              (gethash "vision_feature_layers" expected))
+                       (equal (plist-get state :spatial-offsets)
+                              (gethash "spatial_offsets" expected)))
+            (error "Granite4 projector state case %s expected %S/%S/%S/%S, got %S"
+                   (gethash "label" case) (gethash "n_proj" expected)
+                   expected-prefixes (gethash "vision_feature_layers" expected)
+                   (gethash "spatial_offsets" expected) state)))))
     (setq count (1+ count)))
   (princ (format "Granite4 projector-map parity: %d cases passed\n" count)))
 

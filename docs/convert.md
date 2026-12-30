@@ -1142,5 +1142,6 @@ filter methods pass 80 fixed and seeded names on both runtimes.
 
 Granite4 vision normalizes layerwise and spatial projector entries, resolves
 negative layer indices against their respective layer counts, assigns stable
-projector indices, and sorts by LLM layer. The direct b13726 map method passes
-70 hand and seeded configurations on both runtimes.
+projector indices, and sorts by LLM layer. Its constructor state fields are
+checked from the same source oracle; both methods pass 70 hand and seeded
+configurations on Emacs and NeLisp.

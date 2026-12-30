@@ -16,21 +16,32 @@ klass = next(node for node in tree.body
 method = next(node for node in klass.body
               if isinstance(node, ast.FunctionDef)
               and node.name == 'get_normalized_projector_map')
-for arg in (*method.args.posonlyargs, *method.args.args, *method.args.kwonlyargs):
-    arg.annotation = None
-method.returns = None
+init_method = next(node for node in klass.body
+                   if isinstance(node, ast.FunctionDef) and node.name == '__init__')
+for found in (method, init_method):
+    for arg in (*found.args.posonlyargs, *found.args.args, *found.args.kwonlyargs):
+        arg.annotation = None
+    found.returns = None
 stub = ast.parse('''
-class Granite4VisionMmprojModel:
+class MmprojModel:
+    def __init__(self, *args, **kwargs):
+        self.global_config = kwargs['global_config']
+class Granite4VisionMmprojModel(MmprojModel):
     pass
 ''')
-stub.body[0].body = [method]
+stub.body[1].body = [method, init_method]
 scope = {}
 exec(compile(ast.fix_missing_locations(stub), str(source), 'exec'), scope)
 
 def execute(config):
     try:
-        values = scope['Granite4VisionMmprojModel'].get_normalized_projector_map(config)
-        return {'map': values}
+        model = scope['Granite4VisionMmprojModel'](global_config=config)
+        values = model.get_normalized_projector_map(config)
+        return {'map': values,
+                'n_proj': model._n_proj,
+                'tensor_prefix_map': model._tensor_prefix_map,
+                'vision_feature_layers': model._vision_feature_layers,
+                'spatial_offsets': model._spatial_offsets}
     except Exception as error:
         return {'error': f'{type(error).__name__}: {error}'}
 

@@ -66,6 +66,24 @@ Return nil for discarded multimodal tensors, otherwise the normalized name."
                                        spatial-index)))))
     (cl-stable-sort result (lambda (a b) (< (cadr a) (cadr b))))))
 
+(defun nl-llm-convert-granite4-projector-state (global-config)
+  "Return Granite4VisionMmprojModel.__init__'s projector fields from b13726."
+  (let* ((projectors
+          (nl-llm-convert-granite4-normalized-projector-map global-config))
+         (prefix-map (make-hash-table :test 'equal))
+         (vision-layers nil)
+         (spatial-offsets nil))
+    (cl-loop for (vision-layer _llm-layer type type-index) in projectors
+             for project-index from 0 do
+             (puthash (format "model.%s_projectors.%d" type type-index)
+                      project-index prefix-map)
+             (push vision-layer vision-layers)
+             (push (if (equal type "spatial") type-index -1) spatial-offsets))
+    (list :n-proj (length projectors)
+          :tensor-prefix-map prefix-map
+          :vision-feature-layers (nreverse vision-layers)
+          :spatial-offsets (nreverse spatial-offsets))))
+
 (provide 'nl-llm-convert-granite)
 
 ;;; nl-llm-convert-granite.el ends here
