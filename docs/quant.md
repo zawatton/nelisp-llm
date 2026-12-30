@@ -155,7 +155,8 @@ that adapter.
   counters in tensor order for an already loaded metadata list. A source-checked
   1,461-tensor sequence covers dense and expert FFN-down names, attention-v
   ordering, Falcon selection, eight-expert attention-v/K, and unrelated
-  categories on both runtimes.
+  categories on both runtimes. Manual tensor overrides do not consume mix
+  counters, and `:pure` skips automatic mixes as in `llama_tensor_get_type`.
   Source-extracted predicate and branch checks cover 35,788 boundary and
   seeded varied cases on both runtimes.
 - Q5_K_M's attention-v and FFN-down layer adjustments are ported against the

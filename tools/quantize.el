@@ -1348,11 +1348,31 @@ read or write GGUF model files."
                            (nl-llm-quantize-tensor-category name)))
              (source-type (plist-get tensor :source-type))
              (default-type (plist-get tensor :default-type))
+             (manual (nl-llm-quantize-tensor-type-override name overrides))
+             (target-bpw (plist-get options :target-bpw))
+             (target-size (plist-get options :target-size))
+             (target-active
+              (or (plist-get options :target-active)
+                  (and (numberp target-bpw) (/= target-bpw -1.0))
+                  (and (numberp target-size) (/= target-size -1))))
+             (allows
+              (if (plist-member tensor :allows-quantization)
+                  (plist-get tensor :allows-quantization)
+                (if (plist-member options :allows-quantization)
+                    (plist-get options :allows-quantization)
+                  t)))
+             (automatic
+              (and allows (not target-active) (not (plist-get options :pure))
+                   (memq default-type nl-llm-quantize--quantized-types)
+                   (not manual)))
              (context (copy-sequence base-context))
              (local-options (copy-sequence options)))
         (unless (and (stringp name) (memq category nl-llm-quantize--tensor-categories)
                      source-type default-type)
           (error "Invalid tensor-list entry %S" tensor))
+        (when (plist-member tensor :allows-quantization)
+          (setq local-options
+                (plist-put local-options :allows-quantization allows)))
         (setq context (plist-put context :attention-index attention-index)
               context (plist-put context :attention-count attention-count)
               context (plist-put context :ffn-down-index down-index)
@@ -1363,10 +1383,11 @@ read or write GGUF model files."
                            name category source-type default-type overrides
                            local-options))
               result)
-        (when (nl-llm-quantize-attention-v-category-p category)
-          (setq attention-index (1+ attention-index)))
-        (when (eq category 'ffn_down)
-          (setq down-index (1+ down-index)))))))
+        (when automatic
+          (when (nl-llm-quantize-attention-v-category-p category)
+            (setq attention-index (1+ attention-index)))
+          (when (eq category 'ffn_down)
+            (setq down-index (1+ down-index))))))))
 
 (provide 'nl-llm-quantize-options)
 

@@ -125,6 +125,10 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-resolve-list-") as directory:
         (name, category, types[int(value)])
         for (_experts, _count, _falcon, name, category), value in zip(tensors, got)
     ]
+    manual_expected = subprocess.run(
+        [str(exe)], input="0 0 2 0 1\n", text=True, capture_output=True,
+        check=True,
+    ).stdout.strip()
     script = temp / "test.el"
     # Run separate model contexts so the reference receives the same expert and
     # Falcon metadata as each scenario.
@@ -157,6 +161,25 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-resolve-list-") as directory:
             "                   (eq (plist-get got :type) (nth 2 want)))\n"
             "        (error \"ordered mix context mismatch: wanted=%S got=%S\" want got)))))"
         )
+    forms.append(
+        "(let ((actual (nl-llm-quantize-resolve-tensor-list\n"
+        "               '((:name \"blk.0.attn_v.weight\" :source-type f16 :default-type q4_K)\n"
+        "                 (:name \"blk.1.attn_v.weight\" :source-type f16 :default-type q4_K))\n"
+        "               '((\"blk\\\\.0\\\\.attn_v\" . q8_0))\n"
+        "               '(:ftype q4_k_m :mix-context (:expert-count 1 :ffn-down-count 8)))))\n"
+        f"  (unless (equal (mapcar (lambda (entry) (plist-get entry :type)) actual)\n"
+        f"                 '(q8_0 {types[int(manual_expected)]}))\n"
+        "    (error \"manual tensor override did not preserve reference counters: %S\" actual)))"
+    )
+    forms.append(
+        "(let ((actual (nl-llm-quantize-resolve-tensor-list\n"
+        "               '((:name \"blk.0.attn_v.weight\" :source-type f16 :default-type q4_K)\n"
+        "                 (:name \"blk.1.attn_v.weight\" :source-type f16 :default-type q4_K))\n"
+        "               nil '(:pure t :ftype q4_k_m :mix-context (:expert-count 1 :ffn-down-count 8)))))\n"
+        "  (unless (equal (mapcar (lambda (entry) (plist-get entry :type)) actual)\n"
+        "                 '(q4_K q4_K))\n"
+        "    (error \"pure mode incorrectly ran the tensor mix: %S\" actual)))"
+    )
     forms.append(f'(princ "ordered tensor-list mix PASS seed={RANDOM_SEED} cases={len(tensors)} each\\n")')
     script.write_text("\n".join(forms) + "\n")
     for runtime in (
