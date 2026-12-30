@@ -372,6 +372,7 @@ int main() {
           weighted_output = directory / f"{replacement_runtime_label}.weighted.gguf"
           filtered_output = directory / f"{replacement_runtime_label}.filtered.gguf"
           planned_output = directory / f"{replacement_runtime_label}.planned.gguf"
+          cli_output = directory / f"{replacement_runtime_label}.cli.gguf"
           replacement_script = directory / "replace-tensor.el"
           replacement_script.write_text(f''';;; -*- lexical-binding: t; -*-
 (require 'nl-llm-quantize-options)
@@ -465,6 +466,10 @@ int main() {
              architecture-directory {json.dumps(str(planned_output))} "Q4_0"
              nil (list :target-size 36
                        :target-selections (plist-get plan :candidates))))
+           (cli
+            (nl-llm-quantize-dispatch-command
+             (list "--override-kv" "quant.test.cli=int:42"
+                   architecture-input {json.dumps(str(cli_output))} "Q4_0")))
            (resolved (plist-get quantized :resolved-types)))
       (unless (and (eq (plist-get (car resolved) :type) 'q4_0)
                    (eq (plist-get (nth 1 resolved) :type) 'q4_0)
@@ -473,7 +478,10 @@ int main() {
       (unless (eq (plist-get (car (plist-get filtered :resolved-types)) :type) 'q4_0)
         (error "Filtered GGUF file-level tensor choice mismatch"))
       (unless (eq (plist-get (car (plist-get planned :resolved-types)) :type) 'q4_0)
-        (error "Target plan GGUF selected type mismatch")))))
+        (error "Target plan GGUF selected type mismatch"))
+      (unless (and (equal (plist-get cli :path) {json.dumps(str(cli_output))})
+                   (eq (plist-get (car (plist-get cli :resolved-types)) :type) 'q4_0))
+        (error "CLI GGUF dispatch conversion mismatch")))))
 ''')
           subprocess.run(replacement_runtime + ["-L", str(ROOT / "lisp"), "-L",
                                                 str(ROOT / "tools"), "-l",
@@ -522,6 +530,16 @@ int main() {
               if key_value not in weighted_file:
                   raise SystemExit(f"{replacement_runtime_label} GGUF imatrix metadata mismatch: "
                                    f"{key_value!r}")
+          cli_file = subprocess.run([str(ref_bin), str(cli_output)], check=True,
+                                    text=True, stdout=subprocess.PIPE).stdout
+          cli_line = f"B blk.0.attn_q.weight {expected_quant.read_bytes().hex()}\n"
+          cli_payload_ok = cli_line in cli_file
+          cli_metadata_ok = "M quant.test.cli 11\n" in cli_file
+          if not cli_payload_ok or not cli_metadata_ok:
+              raise SystemExit(f"{replacement_runtime_label} CLI dispatch output mismatch "
+                               f"payload={cli_payload_ok} metadata={cli_metadata_ok} "
+                               f"lines={[line for line in cli_file.splitlines() if 'quant.test.cli' in line]}")
+          print(f"{replacement_runtime_label} quantize CLI dispatch PASS file_type=q4_0 kv=true")
           print(f"{replacement_runtime_label} file quantization PASS type=q4_0 weighted=true")
           filtered_file = subprocess.run([str(ref_bin), str(filtered_output)],
                                          check=True, text=True,

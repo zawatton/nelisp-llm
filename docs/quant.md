@@ -780,9 +780,12 @@ now accepts a GGUF directory and parsed or on-disk imatrix, uses the
 b13726-derived candidate pool, normalizes and filters tensor weights and
 activations, applies usable probe scales, and returns named selections for
 conversion. GGUF metadata and payload I/O, per-row conversion, tensor-list
-resolution, and imatrix file loading are implemented. Full CLI dispatch,
-complete option-to-side-data wiring, output/report behavior, and probe
-metadata updates remain open.
+resolution, and imatrix file loading are implemented. The b13726 argument
+parser is ported as a pure-Lisp request adapter, including ftype/output
+resolution, all 20 options, KV overrides, repeated side-data flags, and target
+interactions. It does not launch a process or claim to reproduce the complete
+CLI reporting/state-checkpoint workflow; those remaining command behaviors
+are listed under Hooks wanted.
 
 | Check | Result |
 | --- | --- |
@@ -818,13 +821,14 @@ metadata updates remain open.
 | Target candidate compatibility and IQ gating | exact block-size fallback, deduplication, ignore-list application, and no-values IQ exclusion for 1,500 generated candidate sets across 25 seeds on Emacs and NeLisp |
 | Model-level GGUF target planner | the llama.cpp b13726 candidate pool, legacy-imatrix weights, measured DKL scaling, and inverse pruned-layer name mapping feed named converter selections within the requested byte budget on Emacs and NeLisp |
 | `remap_imatrix` layer-name mapping | exact b13726 results and error cases for 1,259 names/maps across 25 seeds; model planner rekeys weight/probe lookup from a mapped model layer back to its original imatrix layer on both runtimes |
+| llama-quantize command-line request parsing | all 20 option spellings checked against `quantize.cpp`; 68 hand cases cover path/ftype resolution, target defaults and conflicts, overrides, KV data, state file, side data, switches, thread and buffer parsing on Emacs and NeLisp |
 | Target condition-number score squash | exact float32 `log`/`tanh` scaling for 1,258 raw-f32 inputs across 25 seeds, including subnormal, boundary, and infinite inputs on Emacs and NeLisp |
 | Target float32 math helpers | `sqrtf` and glibc 2.41 `logf` bit matches for 3,010 shared raw-f32 values on Emacs and NeLisp |
 | Randomized SVD condition estimator | exact raw-f32 b13726 differential results for 210 shapes across 25 seeds on Emacs and NeLisp, covering Gram and both HMT branches. The sweep convergence check now runs after all column rotations, matching the reference control flow; the previous one-ULP mismatch at case 60, shape `19x30` (transpose HMT), is cleared. |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
-| Full quantize CLI planning and probe-metadata updates | the model-level planner now composes imatrix normalization/filtering, the source-derived candidate pool, probe scaling, GGUF scoring, byte budgeting, and named conversion selections. Full CLI side-data wiring, command dispatch, and target probe metadata updates remain open. |
+| Full quantize CLI planning and probe-metadata updates | model-level planner and file converter are connected; CLI argument parsing is implemented. Process launch, full dry-run/report behavior, checkpoint state, and `--allow-requantize` workflow remain open. |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -876,11 +880,14 @@ metadata updates remain open.
   optional imatrix weights. Target scoring now has a GGUF tensor entry point
   that samples rows, applies compatibility and IQ gating, and scores the
   candidates with per-slice values and activation side data. Wiring this API
-  into the CLI remains open.
+  into the CLI remains open. A pure-Lisp CLI argument adapter now resolves
+  options and positional output/ftype arguments, but it does not spawn or
+  replace the complete `llama-quantize` executable.
 - DKL probe rows now have a pure-Lisp filter and target-scoring preparation
   helper. The model-level planner applies usable probe scales to sampled
   candidate scores before budget planning. Full CLI side-data wiring and
-  command dispatch remain open. Target error scoring has reference-tested
+  process dispatch, dry-run/report handling, checkpoint state, and target
+  probe metadata updates remain open. Target error scoring has reference-tested
   unweighted, values-only, and activation-aware normalized MSE, plus weighted
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
   200 rows. Sampled rows can now be quantized, dequantized, and scored for each

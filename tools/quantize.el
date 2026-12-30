@@ -4726,6 +4726,217 @@ top-level Lisp GGUF quantization entry point; it does not spawn a process."
         (setq converted (plist-put converted :target-plan plan)))
       converted)))
 
+(defun nl-llm-quantize-parse-kv-override (text)
+  "Parse one `--override-kv' TEXT as b13726 key/type/value data."
+  (unless (stringp text) (error "KV override must be a string"))
+  (let ((separator (string-match "=" text)))
+    (unless (and separator (< separator 128))
+      (error "Malformed KV override %S" text))
+    (let ((key (substring text 0 separator))
+          (value (substring text (1+ separator))))
+      (cond
+       ((string-prefix-p "int:" value)
+        (setq value (substring value 4))
+        (list :key key :type 'int :value
+              (if (string-match "^[ \t\n\r]*[+-]?[0-9]+" value)
+                  (string-to-number (match-string 0 value)) 0)))
+       ((string-prefix-p "float:" value)
+        (setq value (substring value 6))
+        (list :key key :type 'float
+              :value (if (string-match
+                          "^[ \t\n\r]*[+-]?\\(?:[0-9]+\\.?[0-9]*\\|\\.[0-9]+\\)\\(?:[eE][+-]?[0-9]+\\)?"
+                          value)
+                         (string-to-number (match-string 0 value)) 0.0)))
+       ((string-prefix-p "bool:" value)
+        (setq value (substring value 5))
+        (unless (member value '("true" "false"))
+          (error "Invalid boolean KV override %S" text))
+        (list :key key :type 'bool :value (string= value "true")))
+       ((string-prefix-p "str:" value)
+        (setq value (substring value 4))
+        (when (> (length value) 127)
+          (error "KV override string value exceeds 127 characters"))
+        (list :key key :type 'str :value value))
+       (t (error "Invalid KV override type in %S" text))))))
+
+(defun nl-llm-quantize-parse-command-line (arguments)
+  "Parse llama-quantize b13726 ARGUMENTS into a Lisp request plist.
+ARGUMENTS is a list of command-line strings excluding argv[0].  Options must
+precede positional arguments, matching the source parser.  The result carries
+`:input', `:output', `:ftype', `:options', `:overrides', and `:imatrices'.
+This function parses and resolves the invocation; it does not launch a
+process."
+  (unless (and (listp arguments) (cl-every #'stringp arguments))
+    (error "Command-line arguments must be a list of strings"))
+  (let ((args arguments) (options nil) (overrides nil) (imatrix nil)
+        (included nil) (excluded nil) (prune nil) (kv nil) (positionals nil)
+        (done nil))
+    (cl-labels ((need-value (option)
+                  (unless args (error "Missing value for %s" option))
+                  (prog1 (car args) (setq args (cdr args))))
+                (put (key value)
+                  (setq options (plist-put options key value))))
+      (while (and args (not done))
+        (let ((arg (car args)))
+          (setq args (cdr args))
+          (if (not (string-prefix-p "--" arg))
+              (progn (setq positionals (cons arg positionals) done t))
+            (cond
+             ((string= arg "--leave-output-tensor") (put :quantize-output nil))
+             ((string= arg "--output-tensor-type")
+              (put :output-tensor-type
+                   (nl-llm-quantize-parse-ggml-type (need-value arg))))
+             ((string= arg "--token-embedding-type")
+              (put :token-embedding-type
+                   (nl-llm-quantize-parse-ggml-type (need-value arg))))
+             ((string= arg "--tensor-type")
+              (setq overrides (append overrides
+                                      (list (nl-llm-quantize-parse-tensor-type
+                                             (need-value arg))))))
+             ((string= arg "--tensor-type-file")
+              (setq overrides
+                    (append overrides
+                            (nl-llm-quantize-parse-tensor-type-file
+                             (need-value arg)))))
+             ((string= arg "--target-bpw")
+              (put :target-bpw
+                   (nl-llm-quantize-parse-target-bpw (need-value arg))))
+             ((string= arg "--target-size")
+              (put :target-size
+                   (nl-llm-quantize-parse-target-size (need-value arg))))
+             ((string= arg "--target-exclude")
+              (put :target-exclude
+                   (nl-llm-quantize-parse-target-exclude (need-value arg))))
+             ((string= arg "--target-scoring")
+              (put :target-scoring
+                   (nl-llm-quantize-parse-target-scoring (need-value arg))))
+             ((string= arg "--state-file")
+              (if (and args (not (string-prefix-p "-" (car args))))
+                  (put :state-file (prog1 (car args) (setq args (cdr args))))
+                (put :state-file "")))
+             ((string= arg "--prune-layers")
+              (let ((parts (split-string (need-value arg) "," nil)))
+                (when (null parts) (error "No layer pruning ids provided"))
+                (dolist (part parts)
+                  (let* ((digits (if (string-match "^[ \t\n\r]*[+-]?[0-9]+" part)
+                                     (match-string 0 part) ""))
+                         (id (if (string= digits "") -1 (string-to-number digits))))
+                    (when (< id 0) (error "Invalid layer id %S" part))
+                    (push id prune)))
+                (put :prune-layers (cl-delete-duplicates (sort prune #'<)
+                                                        :test #'=))))
+             ((string= arg "--override-kv")
+              (push (nl-llm-quantize-parse-kv-override (need-value arg)) kv))
+             ((string= arg "--dry-run") (put :dry-run t))
+             ((string= arg "--allow-requantize") (put :allow-requantize t))
+             ((string= arg "--pure") (put :pure t))
+             ((string= arg "--imatrix") (setq imatrix (need-value arg)))
+             ((string= arg "--include-weights") (push (need-value arg) included))
+             ((string= arg "--exclude-weights") (push (need-value arg) excluded))
+             ((string= arg "--keep-split") (put :keep-split t))
+             ((string= arg "--max-buffer-size")
+              (let* ((text (need-value arg))
+                     (prefix (if (string-match "^[ \t\n\r]*[+-]?[0-9]+" text)
+                                 (match-string 0 text) ""))
+                     (mib (if (string= prefix "") 0 (string-to-number prefix))))
+                (when (<= mib 0) (error "Invalid --max-buffer-size %S" text))
+                (put :max-buffer-size (* mib 1024 1024))))
+             (t (error "Unknown quantize option %s" arg))))))
+      (setq positionals (append (nreverse positionals) args))
+      (when (and included excluded)
+        (error "Cannot combine --include-weights and --exclude-weights"))
+      (when (and (plist-member options :target-bpw)
+                 (plist-member options :target-size))
+        (error "Cannot combine --target-bpw and --target-size"))
+      (when (and (plist-member options :target-scoring)
+                 (not (or (plist-member options :target-bpw)
+                          (plist-member options :target-size))))
+        (error "--target-scoring needs --target-bpw or --target-size"))
+      (when (< (length positionals) 2)
+        (error "Bad quantize arguments"))
+      (let* ((input (nth 0 positionals))
+             (second (nth 1 positionals))
+             (rest (nthcdr 2 positionals))
+             (target-active
+              (or (and (numberp (plist-get options :target-bpw))
+                       (/= (plist-get options :target-bpw) -1.0))
+                  (and (numberp (plist-get options :target-size))
+                       (/= (plist-get options :target-size) -1))))
+             (direct-ftype (condition-case nil
+                               (nl-llm-quantize-parse-ftype second)
+                             (error nil)))
+             (output nil) (ftype nil) (threads nil))
+        (if direct-ftype
+            (let* ((chosen direct-ftype)
+                   (dir (file-name-directory input))
+                   (keep (plist-get options :keep-split)))
+              (setq ftype chosen
+                    output (concat (or dir "") "ggml-model-"
+                                   (plist-get chosen :name)
+                                   (if keep "" ".gguf"))))
+          (setq output second)
+          (when (and (plist-get options :keep-split)
+                     (string-match-p "\\.gguf" output))
+            (setq output (substring output 0 (max 0 (- (length output) 5)))))
+          (setq ftype
+                (if target-active
+                    (if (plist-member options :target-bpw)
+                        (nl-llm-quantize-ftype-for-target-bpw
+                         (plist-get options :target-bpw))
+                      (nl-llm-quantize-parse-ftype "F16"))
+                  (unless rest (error "Missing ftype"))
+                  (nl-llm-quantize-parse-ftype (car rest))))
+          (when rest (setq rest (cdr rest))))
+        (when rest
+          (let* ((thread-text (car rest))
+                 (prefix (if (string-match "^[ \t\n\r]*[+-]?[0-9]+" thread-text)
+                             (match-string 0 thread-text) "")))
+            (unless (string= prefix "") (setq threads (string-to-number prefix)))))
+        (list :input input :output output :ftype ftype
+              :options (append options
+                               (when included (list :included-weights (nreverse included)))
+                               (when excluded (list :excluded-weights (nreverse excluded)))
+                               (when prune (list :prune-layers (plist-get options :prune-layers)))
+                               (when kv (list :kv-overrides (nreverse kv)))
+                               (when threads (list :threads threads)))
+              :overrides overrides :imatrix imatrix)))))
+
+(defun nl-llm-quantize-dispatch-command (arguments)
+  "Parse and execute a supported GGUF request from command-line ARGUMENTS.
+The adapter runs `nl-llm-quantize-gguf-file' in-process for ordinary GGUF
+conversion.  `--dry-run' returns the resolved request without writing output;
+it does not reproduce the executable's model-load report or checkpoint file."
+  (let* ((request (nl-llm-quantize-parse-command-line arguments))
+         (options (copy-sequence (plist-get request :options)))
+         (ftype (plist-get request :ftype))
+         (kv (plist-get options :kv-overrides)))
+    (when (equal (plist-get ftype :name) "COPY")
+      (setq options (plist-put options :only-copy t)))
+    (when kv
+      (setq options
+            (plist-put
+             options :metadata-overrides
+             (append
+              (plist-get options :metadata-overrides)
+              (mapcar
+               (lambda (entry)
+                 (cons (plist-get entry :key)
+                       (list :type (pcase (plist-get entry :type)
+                                     ('int 11) ('float 12) ('bool 7) ('str 8))
+                             :value (plist-get entry :value))))
+               kv)))))
+    (if (plist-get options :dry-run)
+        (list :dry-run t :input (plist-get request :input)
+              :output (plist-get request :output) :ftype ftype
+              :options options :overrides (plist-get request :overrides)
+              :imatrix (plist-get request :imatrix))
+      (let ((result
+             (nl-llm-quantize-gguf-file
+              (plist-get request :input) (plist-get request :output)
+              (plist-get ftype :name) (plist-get request :overrides) options
+              (plist-get request :imatrix))))
+        (plist-put result :command-request request)))))
+
 (provide 'nl-llm-quantize-options)
 
 ;;; quantize.el ends here

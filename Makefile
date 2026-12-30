@@ -623,6 +623,7 @@ test-student-soft: lisp-elc
 
 .PHONY: test-quant test-quant-nelisp
 test-quant:
+	LLAMA_REF=/tmp/llama-ref python3 test/quantize-cli-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quantize-options-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-type-file-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-options-reference.py
@@ -713,6 +714,7 @@ test-quant:
 	$(EMACS) -Q --batch -L lisp -l test/quant-test.el
 
 test-quant-nelisp:
+	LLAMA_REF=/tmp/llama-ref python3 test/quantize-cli-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quantize-options-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-tensor-type-file-reference.py
 	LLAMA_REF=/tmp/llama-ref python3 test/quant-target-options-reference.py
