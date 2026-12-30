@@ -710,8 +710,14 @@ rows, and non-`ok` statuses, with zero mismatches.
 expected-answer calls through a dataset plist hook. `test/random-cli-eval-case.py`
 uses the source method with a fake dataset over 10,000 varied indices and
 Unicode, multiline, empty, and long field values on each runtime; there were
-zero differences. Real dataset loading stays open because the reference's
-dataset classes require packaged data and external grader setups. The OpenAI
+zero differences. `nl-llm-cli-eval-normalize-number` ports the reference's
+leading Unicode-decimal `\\d+` parse, suffix handling, and Python's 4,300-digit
+integer conversion limit. Its source-extracted oracle compared 10,000 varied
+strings on each runtime, including every Unicode 15.0 decimal range, non-
+decimal numerals, signs, whitespace, suffixes, and 4,300/4,301/5,000-digit
+boundaries, with zero differences. Real dataset loading stays open because
+the reference's dataset classes require packaged data and external grader
+setups. The OpenAI
 client accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`
 and `thread-join`; NeLisp currently lacks those functions and uses serial

@@ -1619,6 +1619,52 @@ by `nl-llm-cli-eval-state-get-case'."
          output)))
     (concat prefix (apply #'concat (nreverse output)) "\n")))
 
+(defconst nl-llm-cli--eval-decimal-ranges
+  '((#x30 . #x39) (#x660 . #x669) (#x6f0 . #x6f9) (#x7c0 . #x7c9)
+    (#x966 . #x96f) (#x9e6 . #x9ef) (#xa66 . #xa6f) (#xae6 . #xaef)
+    (#xb66 . #xb6f) (#xbe6 . #xbef) (#xc66 . #xc6f) (#xce6 . #xcef)
+    (#xd66 . #xd6f) (#xde6 . #xdef) (#xe50 . #xe59) (#xed0 . #xed9)
+    (#xf20 . #xf29) (#x1040 . #x1049) (#x1090 . #x1099) (#x17e0 . #x17e9)
+    (#x1810 . #x1819) (#x1946 . #x194f) (#x19d0 . #x19d9) (#x1a80 . #x1a89)
+    (#x1a90 . #x1a99) (#x1b50 . #x1b59) (#x1bb0 . #x1bb9) (#x1c40 . #x1c49)
+    (#x1c50 . #x1c59) (#xa620 . #xa629) (#xa8d0 . #xa8d9) (#xa900 . #xa909)
+    (#xa9d0 . #xa9d9) (#xa9f0 . #xa9f9) (#xaa50 . #xaa59) (#xabf0 . #xabf9)
+    (#xff10 . #xff19) (#x104a0 . #x104a9) (#x10d30 . #x10d39)
+    (#x11066 . #x1106f) (#x110f0 . #x110f9) (#x11136 . #x1113f)
+    (#x111d0 . #x111d9) (#x112f0 . #x112f9) (#x11450 . #x11459)
+    (#x114d0 . #x114d9) (#x11650 . #x11659) (#x116c0 . #x116c9)
+    (#x11730 . #x11739) (#x118e0 . #x118e9) (#x11950 . #x11959)
+    (#x11c50 . #x11c59) (#x11d50 . #x11d59) (#x11da0 . #x11da9)
+    (#x11f50 . #x11f59) (#x16a60 . #x16a69) (#x16ac0 . #x16ac9)
+    (#x16b50 . #x16b59) (#x1d7ce . #x1d7ff) (#x1e140 . #x1e149)
+    (#x1e2f0 . #x1e2f9) (#x1e4f0 . #x1e4f9) (#x1e950 . #x1e959)
+    (#x1fbf0 . #x1fbf9))
+  "Unicode 15.0 Nd ranges used by Python `re`'s `\\d' and `int'.")
+
+(defun nl-llm-cli--eval-decimal-digit-value (character)
+  "Return Python-compatible decimal digit value for CHARACTER, or nil."
+  (catch 'digit
+    (dolist (range nl-llm-cli--eval-decimal-ranges)
+      (when (<= (car range) character (cdr range))
+        (throw 'digit (if (> (cdr range) (+ (car range) 9))
+                          (% (- character (car range)) 10)
+                        (- character (car range))))))))
+
+(defun nl-llm-cli-eval-normalize-number (text)
+  "Return the integer parsed from the initial Unicode decimal digits in TEXT.
+This follows b13726 `normalize_number': it uses the leading `\\d+' match,
+ignores a later suffix, and returns nil when TEXT does not start with a digit."
+  (unless (stringp text) (signal 'wrong-type-argument (list 'stringp text)))
+  (let ((index 0) (value 0) (digit t) (matched nil))
+    (while (and digit (< index (length text)))
+      (setq digit (nl-llm-cli--eval-decimal-digit-value (aref text index)))
+      (when digit
+        (setq value (+ (* value 10) digit) matched t index (1+ index))))
+    (when (> index 4300)
+      (error "Exceeds the limit (4300 digits) for integer string conversion: value has %d digits; use sys.set_int_max_str_digits() to increase the limit"
+             index))
+    (and matched value)))
+
 (cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
   words index)
 
