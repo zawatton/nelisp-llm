@@ -574,6 +574,28 @@ The encoder config and at least one decision config must be regular files."
        (or (file-regular-p (expand-file-name "rl_agent_config.json" directory))
            (file-regular-p (expand-file-name "julia_config.json" directory)))))
 
+(defun nl-llm-convert-modernbert-decision-template (class-token separator-token
+                                                              mask-token julia-p)
+  "Return b13726 ModernBertDecisionModel's `systemone' Jinja template.
+CLASS-TOKEN, SEPARATOR-TOKEN, and MASK-TOKEN come from tokenizer config;
+JULIA-P selects the Julia decision option rendering branch."
+  (let* ((description "{{ o.description if o.description is string else o.description | tojson }}")
+         (instructions "{{ instructions if instructions is string else instructions | tojson }}")
+         (state "{{ state if state is string else state | tojson }}")
+         (option
+          (if julia-p
+              (concat "{% if o.description %}" description
+                      "{% else %}{{ o.key }}{% endif %}")
+            (concat "{% if type == 'choice' %}{{ o.key }}{% if o.description %}: "
+                    description "{% endif %}"
+                    "{% elif type == 'score' %}level {{ o.key }}: " description
+                    "{% else %}{{ o.key }}: {% if o.description %}" description
+                    "{% elif o.key == 'true' %}yes, the statement holds"
+                    "{% else %}no, the statement does not hold{% endif %}{% endif %}"))))
+    (concat class-token "{{ type }} question: " instructions separator-token
+            "{% for o in options %}" mask-token " " option "{% endfor %}"
+            separator-token state separator-token)))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.

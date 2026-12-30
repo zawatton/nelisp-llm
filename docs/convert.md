@@ -277,3 +277,6 @@ including both checkpoint config names, layer-count extension, and per-layer
 intermediate widths for ordinary and Julia decision heads.
 The checkpoint detector matches 1,286 reference file-layout cases for the
 encoder config and either or both decision config files.
+The decision model's `systemone` template method matches 1,282 source executions
+for Laya and Julia variants and tokenizer-provided class, separator, and mask
+tokens.
