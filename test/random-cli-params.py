@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Compare common option parameter values with b13726's common parser."""
+
+import argparse
+import importlib.util
+import json
+import os
+import random
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+GENERATOR = ROOT / "test/generate-cli-options.py"
+SEEDS = (9384212, 7717, 20260712, 31337, 86753091,
+         1729, 65537, 424242, 9007199, 314159265)
+
+
+def load_generator():
+    spec = importlib.util.spec_from_file_location("cli_option_generator", GENERATOR)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def source_parameter_rows(generator):
+    """Return source-order arg.cpp rows and their concrete common_params paths."""
+    source = generator.COMMON_ARG_SOURCE.read_text(encoding="utf-8")
+    result = []
+    for found in re.finditer(r"add_opt\s*\(\s*common_arg\s*\(", source):
+        opening = found.end() - 1
+        closing = generator.cpp_matching_delimiter(source, opening)
+        block = generator.cpp_without_comments(source[opening + 1:closing])
+        arguments = generator.cpp_split_top_level(block)
+        names = generator.cpp_string_literals(arguments[0]) if arguments else []
+        if not names or not re.search(r"\[\]\s*\(\s*common_params\s*&\s*params\b", block):
+            continue
+        paths = list(dict.fromkeys(re.findall(
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\s*=",
+            block)))
+        for pattern in (
+                r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.(?:emplace_back|push_back|clear|insert)\s*\(",
+                r"parse_tensor_buffer_overrides\s*\(\s*value\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
+                r"string_parse_kv_override\s*\(\s*item\.c_str\(\)\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)"):
+            for path in re.findall(pattern, block):
+                if path not in paths:
+                    paths.append(path)
+        signature = re.search(
+            r"\[\]\s*\(\s*common_params\s*&\s*params\s*(?:,\s*([^)]*))?\)",
+            block)
+        kind = (signature.group(1) or "void").strip() if signature else "unknown"
+        block_end = source.find("));", closing)
+        option_block = source[found.start():block_end + 3 if block_end >= 0 else closing + 1]
+        example_match = re.search(r"\.set_examples\s*\(\s*(\{[^}]*\}|[A-Za-z_][A-Za-z_0-9]*)",
+                                  option_block)
+        examples = (set(re.findall(r"LLAMA_EXAMPLE_[A-Z0-9_]+", example_match.group(1)))
+                    if example_match else {"LLAMA_EXAMPLE_COMMON"})
+        if not examples.intersection({"LLAMA_EXAMPLE_COMMON", "LLAMA_EXAMPLE_CLI"}):
+            continue
+        result.append({"names": names, "paths": paths, "kind": kind})
+    return result
+
+
+def cxx_probe_source(paths):
+    """Make a read-only parser probe with JSON output for source-owned fields."""
+    emitters = []
+    for flat, path in paths.items():
+        emitters.append(
+            f'    emit(first, "{flat}", params.{path}); first = false;')
+    return r'''#include "arg.h"
+#include "common.h"
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <vector>
+
+static std::string quote(const std::string & value) {
+    std::ostringstream out;
+    out << '"';
+    for (unsigned char ch : value) {
+        if (ch == '"' || ch == '\\') out << '\\' << ch;
+        else if (ch < 0x20) out << "\\u00" << std::hex << std::setw(2)
+                                << std::setfill('0') << (unsigned) ch << std::dec;
+        else out << ch;
+    }
+    out << '"';
+    return out.str();
+}
+template<class T> struct is_vector : std::false_type {};
+template<class T, class A> struct is_vector<std::vector<T, A>> : std::true_type {};
+template<class T> std::string value_json(const T & value) {
+    if constexpr (std::is_same_v<T, std::string>) return quote(value);
+    else if constexpr (std::is_same_v<T, bool>) return value ? "true" : "false";
+    else if constexpr (std::is_enum_v<T>) return std::to_string((long long) value);
+    else if constexpr (std::is_integral_v<T>) return std::to_string((long long) value);
+    else if constexpr (std::is_floating_point_v<T>) {
+        if (!std::isfinite(value)) return "null";
+        std::ostringstream out;
+        out << std::setprecision(17) << value;
+        return out.str();
+    } else if constexpr (is_vector<T>::value) {
+        std::string out = "[";
+        bool first = true;
+        for (const auto & item : value) {
+            if (!first) out += ",";
+            first = false;
+            out += value_json(item);
+        }
+        return out + "]";
+    } else return "null";
+}
+template<class T> void emit(bool first, const char * key, const T & value) {
+    if (!first) std::cout << ',';
+    std::cout << quote(key) << ':' << value_json(value);
+}
+int main(int argc, char ** argv) {
+    common_params params;
+    bool ok = common_params_parse(argc, argv, params, LLAMA_EXAMPLE_CLI);
+    std::cout << "{\"accepted\":" << (ok ? "true" : "false") << ",\"values\":{";
+    bool first = true;
+''' + "\n".join(emitters) + r'''
+    std::cout << "}}\n";
+}
+'''
+
+
+def make_cases(rows, seed, count):
+    rng = random.Random(seed)
+    eligible = [row for row in rows
+                if (row["kind"] == "void" or row["kind"].startswith("int ")
+                    or row["kind"].startswith("bool ")
+                    or "std::string" in row["kind"])
+                # common_params_parse resolves this option through Docker Hub,
+                # so comparing the CLI wrapper would depend on network state.
+                and "--docker-repo" not in row["names"]
+                and not any(name in ("--help", "--usage", "--completion-bash")
+                            for name in row["names"])]
+
+    def one(row, alias=False):
+        name = row["names"][-1 if alias else 0]
+        kind = row["kind"]
+        if kind == "void" or kind.startswith("bool "):
+            return [name]
+        if kind.startswith("int "):
+            return [name, rng.choice(("0", "1", "2", "4", "-1", "17"))]
+        if kind.count("std::string") > 1:
+            return [name, "probe", "1"]
+        hint = row.get("value_hint") or ""
+        enum_values = re.findall(r"[A-Za-z][A-Za-z0-9_-]*", hint)
+        if hint.startswith("{") and enum_values:
+            value = rng.choice(enum_values)
+        elif "=" in hint and "," in hint:
+            value = "probe=CPU"
+        elif "SCALE" in hint.upper():
+            value = "probe:1"
+        elif any("file" in alias for alias in row["names"]):
+            value = "nl-llm-probe-missing"
+        else:
+            value = rng.choice(("probe", "1", "", "none"))
+        return [name, value]
+
+    cases = []
+    for row in eligible:
+        cases.append((one(row), row["paths"]))
+        if len(cases) >= count:
+            break
+        if (row["kind"] == "void" or row["kind"].startswith("bool ")) and len(row["names"]) > 1:
+            cases.append((one(row, alias=True), row["paths"]))
+        elif row["kind"].startswith("int "):
+            cases.append((one(row), row["paths"]))
+        elif "std::string" in row["kind"]:
+            cases.append((one(row), row["paths"]))
+        if len(cases) >= count:
+            break
+    while len(cases) < count:
+        row = rng.choice(eligible)
+        name = rng.choice(row["names"])
+        if (row["kind"] == "void" or row["kind"].startswith(("bool ", "int "))
+                or "std::string" in row["kind"]):
+            argv = one(row)
+        cases.append((argv, row["paths"]))
+    return cases
+
+
+def lisp_expression(cases):
+    def elisp_list(values):
+        return "(" + " ".join(json.dumps(value, ensure_ascii=True)
+                              for value in values) + ")"
+    encoded = "(" + " ".join(
+        "(" + elisp_list(argv) + " " +
+        elisp_list([path.replace(".", "_") for path in paths]) + ")"
+        for argv, paths in cases) + ")"
+    return r'''(let ((cases 'CASE-DATA) (rows nil))
+  (dolist (case cases)
+    (let* ((arguments (append '("-m" "probe.gguf") (car case)))
+           (parsed (condition-case nil
+                       (let ((standard-output (get-buffer-create " *cli-params-log*")))
+                         (nl-llm-args-parse arguments "llama-cli"))
+                     (error nil)))
+           (fields (mapcar
+                    (lambda (name)
+                      (let ((key (intern (concat ":" name))))
+                        (cons name
+                              (if (and parsed (plist-member parsed key))
+                                  (let ((value (plist-get parsed key)))
+                                    (if (null value) :json-false value))
+                                nil))))
+                    (cadr case))))
+      (push (vector (if parsed t :json-false) fields) rows)))
+  (princ (json-encode (vconcat (nreverse rows)))))'''.replace("CASE-DATA", encoded)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--runner", required=True)
+    parser.add_argument("--cases", type=int, default=400)
+    parser.add_argument("--seeds", default=",".join(map(str, SEEDS)))
+    args = parser.parse_args()
+    generator = load_generator()
+    rows = source_parameter_rows(generator)
+    paths = {}
+    for row in rows:
+        for path in row["paths"]:
+            paths.setdefault(path.replace(".", "_"), path)
+    total = failures = 0
+    with tempfile.TemporaryDirectory(prefix="llm-cli-params-") as temporary:
+        directory = Path(temporary)
+        source = directory / "probe.cpp"
+        binary = directory / "probe"
+        source.write_text(cxx_probe_source(paths), encoding="utf-8")
+        compile_command = [
+            "g++", "-std=c++17", "-O1", "-DCPPHTTPLIB_OPENSSL_SUPPORT",
+            "-DGGML_BACKEND_SHARED", "-DGGML_SHARED", "-DGGML_USE_CPU",
+            "-DLLAMA_SHARED", "-DLLAMA_SUBPROCESS",
+            "-I" + str(generator.COMMON_ARG_SOURCE.parents[0]),
+            "-I" + str(Path(os.environ["LLAMA_REF"]) / "include"),
+            "-I" + str(Path(os.environ["LLAMA_REF"]) / "ggml/include"),
+            str(source), "-L" + str(Path(os.environ["LLAMA_REF"]) / "build/bin"),
+            "-Wl,-rpath," + str(Path(os.environ["LLAMA_REF"]) / "build/bin"),
+            "-lllama-common", "-lllama", "-o", str(binary)]
+        compiled = subprocess.run(compile_command, text=True, capture_output=True)
+        if compiled.returncode:
+            raise SystemExit(compiled.stderr)
+        for seed in map(int, args.seeds.split(",")):
+            cases = make_cases(rows, seed, args.cases)
+            expected = []
+            for argv, fields in cases:
+                run = subprocess.run([str(binary), "-m", "probe.gguf", *argv],
+                                     cwd=directory, text=True, errors="replace",
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                try:
+                    expected.append(json.loads(run.stdout))
+                except json.JSONDecodeError:
+                    expected.append({"accepted": False, "values": {}})
+            lisp_cases = [(argv, fields) for argv, fields in cases]
+            expression = lisp_expression(lisp_cases)
+            lisp_environment = os.environ.copy()
+            lisp_environment = {key: value for key, value in lisp_environment.items()
+                                if not key.startswith("LLAMA_ARG_")}
+            lisp_environment["XDG_CONFIG_HOME"] = str(directory / "config")
+            command = [args.runner, "-Q", "--batch", "-L", str(ROOT / "lisp"),
+                       "--eval", "(require 'nl-llm-args)", "--eval", expression]
+            actual_run = subprocess.run(command, env=lisp_environment, text=True,
+                                        errors="replace",
+                                        capture_output=True, cwd=directory)
+            try:
+                actual = json.loads(actual_run.stdout)
+            except json.JSONDecodeError as error:
+                raise SystemExit("Lisp parameter probe failed: " +
+                                 actual_run.stdout[:400] + " ...tail... " +
+                                 actual_run.stdout[-500:] + " stderr=" +
+                                 actual_run.stderr[-500:] + " " + str(error))
+            mismatches = []
+            for index, (reference, lisp) in enumerate(zip(expected, actual)):
+                if bool(reference.get("accepted")) != bool(lisp[0]):
+                    mismatches.append((index, cases[index][0], "acceptance",
+                                       reference.get("accepted"), lisp[0]))
+                    continue
+                if not reference.get("accepted"):
+                    continue
+                compared_fields = {path.replace(".", "_")
+                                   for path in cases[index][1]}
+                for key, value in reference.get("values", {}).items():
+                    if key not in compared_fields or value is None:
+                        continue
+                    # The C++ serializer intentionally marks opaque vector
+                    # elements null.  They are not a value comparison.
+                    if isinstance(value, list) and all(item is None for item in value):
+                        continue
+                    lisp_value = dict(lisp[1] or []).get(key)
+                    if value != lisp_value:
+                        mismatches.append((index, cases[index][0], key, value, lisp_value))
+                        break
+            total += len(cases)
+            failures += len(mismatches)
+            print(f"parameter_cases={len(cases)} seed={seed} mismatches={len(mismatches)}")
+            for mismatch in mismatches[:30]:
+                rendered = repr(mismatch)
+                print("  " + (rendered[:240] + " ..." if len(rendered) > 240 else rendered))
+    print(f"parameter_total={total} mismatches={failures}")
+    if failures:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

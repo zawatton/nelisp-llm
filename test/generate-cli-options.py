@@ -200,10 +200,15 @@ def reference_source_options():
         block_end = len(source) if block_end < 0 else block_end + 3
         block = source[found.start():block_end]
         lambda_match = re.search(r"\[[^\]]*\]\s*\(\s*common_params", construct)
+        callback_body = ""
         argument_kind = "unknown"
         if lambda_match:
             paren = construct.find("(", lambda_match.start())
             signature_end = cpp_matching_delimiter(construct, paren)
+            body_start = construct.find("{", signature_end)
+            if body_start >= 0:
+                body_end = cpp_matching_delimiter(construct, body_start)
+                callback_body = construct[body_start + 1:body_end]
             parameters = cpp_split_top_level(construct[paren + 1:signature_end])
             parameters = [re.sub(r"/\*.*?\*/", "", item, flags=re.S).strip()
                           for item in parameters]
@@ -243,16 +248,128 @@ def reference_source_options():
         handler_errors = []
         for literal in re.findall(
                 r"throw\s+std::(?:invalid_argument|runtime_error|out_of_range)\s*"
-                r"\(\s*(\"(?:\\.|[^\"\\])*\")", cpp_without_comments(block)):
+                r"\(\s*(\"(?:\\.|[^\"\\])*\")", cpp_without_comments(callback_body)):
             error_text = json.loads(literal)
             if "%" not in error_text:
                 handler_errors.append(error_text)
         constant_assignments = []
         for assignment in re.finditer(
                 r"params\.([A-Za-z0-9_.]+)\s*=\s*(\"(?:\\.|[^\"\\])*\")",
-                cpp_without_comments(block)):
+                cpp_without_comments(callback_body)):
             constant_assignments.append((assignment.group(1).replace(".", "_"),
                                          json.loads(assignment.group(2))))
+        side_effect_assignments = []
+        for assignment in re.finditer(
+                r"params\.([A-Za-z0-9_.]+)\s*=\s*(true|false|-?[0-9]+)\s*;",
+                cpp_without_comments(callback_body)):
+            path, literal = assignment.groups()
+            value = (literal == "true" if literal in ("true", "false")
+                     else int(literal))
+            side_effect_assignments.append((path.replace(".", "_"), value))
+        side_effect_groups = {}
+        for path, value in side_effect_assignments:
+            side_effect_groups.setdefault(path, set()).add(value)
+        side_effect_assignments = [(path, value) for path, value in side_effect_assignments
+                                   if len(side_effect_groups[path]) == 1]
+        # Keep the small, common callback transformations that assign a
+        # second parameter.  They are source-derived so the Lisp table does
+        # not silently omit effects when a C++ handler updates more than one
+        # field.
+        callback_effects = []
+        cleared_paths = re.findall(
+            r"params\.([A-Za-z0-9_.]+)\.clear\s*\(\s*\)",
+            cpp_without_comments(callback_body))
+        appended_paths = set(re.findall(
+            r"params\.([A-Za-z0-9_.]+)\.(?:emplace_back|push_back)\s*\(",
+            cpp_without_comments(callback_body)))
+        callback_effects.extend((path.replace(".", "_"), "clear")
+                                for path in cleared_paths if path not in appended_paths)
+        for assignment in re.finditer(
+                r"params\.([A-Za-z0-9_.]+)\s*=\s*([^;]+);",
+                cpp_without_comments(callback_body)):
+            path, expression = assignment.groups()
+            expression = expression.strip()
+            if expression in ("value", "!value"):
+                callback_effects.append((path.replace(".", "_"),
+                                         "value"))
+            elif re.fullmatch(
+                    r"std::max\(params\.([A-Za-z0-9_.]+),\s*"
+                    r"params\.([A-Za-z0-9_.]+)\)", expression):
+                first, second = re.fullmatch(
+                    r"std::max\(params\.([A-Za-z0-9_.]+),\s*"
+                    r"params\.([A-Za-z0-9_.]+)\)", expression).groups()
+                callback_effects.append((path.replace(".", "_"),
+                                         "max:" + first.replace(".", "_") + ":" +
+                                         second.replace(".", "_")))
+            elif re.fullmatch(r"\(size_t\)\s*value\s*\*\s*1024\s*\*\s*1024",
+                              expression):
+                callback_effects.append((path.replace(".", "_"), "mib-to-bytes"))
+            elif expression == "INT_MAX":
+                callback_effects.append((path.replace(".", "_"), "constant:2147483647"))
+            elif expression == "UINT32_MAX":
+                callback_effects.append((path.replace(".", "_"), "zero-only:-1"))
+            elif re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?[fF]?", expression):
+                number = float(expression.rstrip("fF"))
+                if expression.endswith(("f", "F")):
+                    import struct
+                    number = struct.unpack("f", struct.pack("f", number))[0]
+                callback_effects.append((path.replace(".", "_"),
+                                         "constant:" + repr(number)))
+            elif re.fullmatch(r'"(?:\\.|[^"\\])*"', expression):
+                callback_effects.append((path.replace(".", "_"),
+                                         "constant-string:" + json.loads(expression)))
+            elif re.fullmatch(r"[0-9]+\s*\*\s*params\.[A-Za-z0-9_.]+", expression):
+                factor, field = re.fullmatch(
+                    r"([0-9]+)\s*\*\s*params\.([A-Za-z0-9_.]+)", expression).groups()
+                callback_effects.append((path.replace(".", "_"),
+                                         "multiply:" + factor + ":" + field.replace(".", "_")))
+        pushed_enums = re.findall(
+            r"params\.([A-Za-z0-9_.]+)\.push_back\s*\(\s*"
+            r"(COMMON_SPECULATIVE_TYPE_[A-Z0-9_]+)\s*\)",
+            cpp_without_comments(callback_body))
+        speculative_values = {
+            "COMMON_SPECULATIVE_TYPE_NONE": 0,
+            "COMMON_SPECULATIVE_TYPE_NGRAM_MOD": 11,
+        }
+        callback_effects.extend(
+            (path.replace(".", "_"), "push-constant:" + str(speculative_values[enum]))
+            for path, enum in pushed_enums if enum in speculative_values)
+        callback_constants = {}
+        for path, effect in callback_effects:
+            if isinstance(effect, str) and effect.startswith("constant:"):
+                callback_constants.setdefault(path, set()).add(effect)
+        callback_effects = [(path, effect) for path, effect in callback_effects
+                            if not (isinstance(effect, str) and effect.startswith("constant:")
+                                    and len(callback_constants.get(path, ())) > 1)]
+        callback_transform = None
+        if "LLAMA_SPLIT_MODE_" in callback_body:
+            callback_transform = "split-mode"
+        elif "LLAMA_ROPE_SCALING_TYPE_" in callback_body:
+            callback_transform = "rope-scaling"
+        elif "GGML_NUMA_STRATEGY_" in callback_body:
+            callback_transform = "numa"
+        elif "common_reasoning_format_from_name" in callback_body:
+            callback_transform = "reasoning-format"
+        elif "LLAMA_LOAD_MODE_" in callback_body:
+            callback_transform = "load-mode"
+        elif "common_sampler_types_from_chars" in callback_body:
+            callback_transform = "sampler-seq"
+        elif "params.sampling.dry_sequence_breakers" in callback_body:
+            callback_transform = "dry-sequence-breaker"
+        elif "is_truthy(value)" in callback_body and "params.enable_reasoning" in callback_body:
+            callback_transform = "reasoning-toggle"
+        elif "is_truthy(value)" in callback_body and "params.use_color" in callback_body:
+            callback_transform = "truthy-auto-bool"
+        elif "is_truthy(value)" in callback_body and "params.flash_attn_type" in callback_body:
+            callback_transform = "flash-attn"
+        elif "is_truthy(value)" in callback_body and "params.fit_params" in callback_body:
+            callback_transform = "truthy-bool"
+        elif "common_speculative_types_from_names" in callback_body:
+            callback_transform = "spec-types"
+        elif "params.n_gpu_layers" in callback_body and 'value == "auto"' in callback_body:
+            callback_transform = "gpu-layers"
+        elif "std::vector<double> rates" in callback_body:
+            callback_transform = "float-list"
         result.append({
             "names": names,
             "negated": cpp_string_literals(args[1]) if len(args) > 1 and args[1].lstrip().startswith("{") else [],
@@ -260,6 +377,9 @@ def reference_source_options():
             "value_hint": value_hint,
             "value_hint_2": value_hint_2,
             "constant_assignments": constant_assignments,
+            "side_effect_assignments": side_effect_assignments,
+            "callback_effects": callback_effects,
+            "callback_transform": callback_transform,
             "handler_errors": handler_errors,
             "environment": env_match.group(1) if env_match else None,
             "examples": source_examples,
@@ -786,12 +906,11 @@ def reference_llama_bench_options(device_names):
             allowed = re.findall(r'\b(?:m|v|type)\s*==\s*"([^"]+)"', body)
         else:
             validator, allowed = None, []
-        append_values = bool(re.search(r"params\.[A-Za-z_][A-Za-z0-9_]*\.(?:insert|push_back)\s*\(", body))
         row = {"names": names, "argument_kind": "string" if takes_value else "void",
                "takes_value": takes_value, "value_count": 1,
                "value_hint": "VALUE" if takes_value else None,
                "value_hint_2": None, "parameter": parameter,
-               "append_values": append_values, "validator": validator,
+               "validator": validator,
                "allowed_values": allowed, "local_parser": True,
                "value_range": None, "value_transform": None,
                "numeric_kind": ("int" if validator == "bench-stoi" else None),
@@ -861,6 +980,17 @@ def lisp_string(value):
     return json.dumps(value, ensure_ascii=False)
 
 
+def lisp_literal(value):
+    """Encode a primitive source assignment as one Lisp literal."""
+    if isinstance(value, bool):
+        return "t" if value else "nil"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        return lisp_string(value)
+    raise TypeError(f"unsupported generated Lisp literal: {type(value).__name__}")
+
+
 def source_option_lisp_rows(source_options):
     """Format every common_arg declaration, preserving its source position."""
     rows = []
@@ -873,12 +1003,16 @@ def source_option_lisp_rows(source_options):
                             for name in option["excludes"])
         environment = (lisp_string(option["environment"])
                        if option["environment"] else "nil")
+        side_effects = " ".join(
+            f"(:{key} . {lisp_literal(value)})"
+            for key, value in option["side_effect_assignments"])
         rows.append(
             f"   (:source-order {source_order} :names ({names}) :negated ({negated}) "
             f":environment {environment} :argument-kind {lisp_string(option['argument_kind'])} "
             f":value-hint {lisp_string(option['value_hint']) if option['value_hint'] else 'nil'} "
             f":value-hint-2 {lisp_string(option['value_hint_2']) if option['value_hint_2'] else 'nil'} "
             f":constant-assignments ({' '.join(f'(:{key} . {lisp_string(value)})' for key, value in option['constant_assignments'])}) "
+            f":side-effect-assignments ({side_effects}) "
             f":handler-errors ({' '.join(lisp_string(value) for value in option['handler_errors'])}) "
             f":examples ({examples}) :excludes ({excludes}) "
             f":sampling {'t' if option['sampling'] else 'nil'} "
@@ -1047,6 +1181,7 @@ def main():
         value_transform = (source_option.get("value_transform") if source_option.get("local_parser") else
                            next((value_transforms[name] for name in names
                                  if name in value_transforms), None))
+        value_transform = value_transform or source_option.get("callback_transform")
         if validator == "int-list":
             value_transform = "int-list"
         if validator == "rpc-capability" and not rpc_supported:
@@ -1164,6 +1299,12 @@ def main():
             validator = "cpu-mask"
         parameter_keys_lisp = ("(" + " ".join(":" + key for key in parameter_keys) + ")"
                                if parameter_keys else "nil")
+        side_effects_lisp = " ".join(
+            f"(:{key} . {lisp_literal(value)})"
+            for key, value in source_option.get("side_effect_assignments", []))
+        callback_effects_lisp = " ".join(
+            f"(:{key} . {lisp_string(effect)})"
+            for key, effect in source_option.get("callback_effects", []))
         append_flag = ":append-values t " if append_values else ""
         programs = table_option["programs"]
         programs_lisp = "(" + " ".join(lisp_string(program) for program in programs) + ")"
@@ -1175,6 +1316,8 @@ def main():
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
             f"{append_flag}"
             f":constant-assignments ({' '.join(f'(:{key} . {lisp_string(value)})' for key, value in source_option['constant_assignments'])}) "
+            f":side-effect-assignments ({side_effects_lisp}) "
+            f":callback-effects ({callback_effects_lisp}) "
             f":handler-errors ({' '.join(lisp_string(value) for value in source_option.get('handler_errors', []))}) "
             f":programs {programs_lisp} "
             f":value-count {value_count} :syntax {lisp_string(syntax)} "
@@ -2316,6 +2459,23 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '',
         '(defun nl-llm-args--final-checks (result &optional program)',
         '  "Apply post-parse checks from common_params_parse_ex to RESULT."',
+        "  (dolist (fields '((:cpuparams_batch_n_threads :cpuparams :cpuparams_batch)",
+        "                   (:speculative_draft_cpuparams_n_threads :cpuparams :speculative_draft_cpuparams)",
+        "                   (:speculative_draft_cpuparams_batch_n_threads :cpuparams_batch :speculative_draft_cpuparams_batch)))",
+        "    (when (or (null (plist-get result (car fields)))",
+        "              (< (plist-get result (car fields)) 0))",
+        "      (dolist (pair '((:strict_cpu 0) (:priority 0) (:poll 50) (:mask_valid nil)))",
+        "        (let* ((source (cadr fields)) (target (caddr fields))",
+        "               (suffix (car pair))",
+        "               (primary (intern (format \":%s_%s\" (substring (symbol-name source) 1) (substring (symbol-name suffix) 1))))",
+        "               (batch (intern (format \":%s_%s\" (substring (symbol-name target) 1) (substring (symbol-name suffix) 1))))",
+        "               (value (if (plist-member result primary) (plist-get result primary) (cadr pair))))",
+        "          (setq result (plist-put result batch value))))))",
+        '  (when (and (plist-member result :model_path)',
+        '             (string-empty-p (or (plist-get result :model_path) ""))',
+        '             (not (plist-get result :model_hf_repo)))',
+        '    (user-error "error: --model or -hf is required"))',
+        '  (ignore program)',
         '  (when (and (plist-get result :prompt_cache_all)',
         '             (or (plist-get result :interactive)',
         '                 (plist-get result :interactive_first)))',
@@ -2328,12 +2488,6 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '      (when (and repo (not (string-empty-p repo))',
         '                 (not (string-match-p "\\\\`[^/]+/[^/:]+\\\\(:[^/]+\\\\)?" repo)))',
         '        (user-error "error: invalid HF repo format, expected <user>/<model>[:quant]\\n"))))',
-        '  (let ((template (plist-get result :chat_template)))',
-        '    (when (and template (not (string-empty-p template))',
-        '               (not (and (equal program "llama-cli") (plist-get result :help)))',
-        '               (not (plist-get result :use_jinja))',
-        '               (not (member template nl-llm-args--builtin-chat-templates)))',
-        '      (user-error "error: the supplied chat template is not supported: %s\\n\\nnote: llama.cpp was started without --jinja, we only support commonly used templates" template)))',
         "  (dolist (key '(:model_url :mmproj_url))",
         '    (let ((url (plist-get result key)))',
         '      (when (and url (not (string-empty-p url)))',
@@ -2350,9 +2504,62 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '  "Convert VALUE for option ROW and report source-style errors under NAME."',
         "  (condition-case err",
         "      (let ((validated (nl-llm-args--validate-value row value name)))",
-        "        (if (nl-llm-args--numeric-row-p row)",
-        "            (nl-llm-args--number-value row validated name)",
-        "          validated))",
+        "        (let ((transform (plist-get row :value-transform)))",
+        "          (cond",
+        "           ((member transform '(\"split-mode\" \"rope-scaling\" \"numa\" \"reasoning-format\" \"load-mode\"))",
+        "            (or (cdr (assoc validated (pcase transform",
+        "                  (\"split-mode\" '((\"none\" . 0) (\"layer\" . 1) (\"row\" . 2) (\"tensor\" . 3)))",
+        "                  (\"rope-scaling\" '((\"none\" . 0) (\"linear\" . 1) (\"yarn\" . 2)))",
+        "                  (\"numa\" '((\"\" . 1) (\"distribute\" . 1) (\"isolate\" . 2) (\"numactl\" . 3) (\"disabled\" . 0) (\"mirror\" . 4)))",
+        "                  (\"reasoning-format\" '((\"none\" . 0) (\"auto\" . 1) (\"deepseek-legacy\" . 2) (\"deepseek\" . 3)))",
+        "                  (\"load-mode\" '((\"auto\" . -1) (\"none\" . 0) (\"mmap\" . 1) (\"mlock\" . 2) (\"mmap+mlock\" . 3) (\"dio\" . 4))))))",
+        "                (user-error \"error: invalid value\")))",
+        "           ((equal transform \"gpu-layers\")",
+        "            (cond ((equal validated \"auto\") -1) ((equal validated \"all\") -2)",
+        "                  (t (nl-llm-args--number-value (plist-put row :numeric-kind \"int\") validated name))))",
+        "           ((equal transform \"dry-sequence-breaker\")",
+        "            validated)",
+        "           ((equal transform \"reasoning-toggle\")",
+        "            (cond ((member validated '(\"on\" \"yes\" \"true\" \"1\")) 1)",
+        "                  ((member validated '(\"off\" \"no\" \"false\" \"0\")) 0)",
+        "                  ((member validated '(\"auto\" \"default\" \"-1\")) -1)",
+        "                  (t (user-error \"error: unknown value for --reasoning: '%s'\" validated))))",
+        "           ((equal transform \"truthy-bool\")",
+        "            (cond ((member validated '(\"on\" \"yes\" \"true\" \"1\")) t)",
+        "                  ((member validated '(\"off\" \"no\" \"false\" \"0\")) nil)",
+        "                  (t (user-error \"error: unknown boolean value: '%s'\" validated))))",
+        "           ((equal transform \"truthy-auto-bool\")",
+        "            (cond ((member validated '(\"on\" \"yes\" \"true\" \"1\")) t)",
+        "                  ((member validated '(\"off\" \"no\" \"false\" \"0\" \"auto\" \"default\")) nil)",
+        "                  (t (user-error \"error: unknown boolean value: '%s'\" validated))))",
+        "           ((equal transform \"flash-attn\")",
+        "            (cond ((member validated '(\"on\" \"yes\" \"true\" \"1\")) 1)",
+        "                  ((member validated '(\"off\" \"no\" \"false\" \"0\")) 0)",
+        "                  ((member validated '(\"auto\" \"default\")) -1)",
+        "                  (t (user-error \"error: unknown value for --flash-attn: '%s'\" validated))))",
+        "           ((equal transform \"spec-types\")",
+        "            (let ((map '((\"none\" . 0) (\"draft-simple\" . 1) (\"draft-eagle3\" . 2)",
+        "                         (\"draft-mtp\" . 3) (\"draft-dflash\" . 4) (\"draft-dspark\" . 5)",
+        "                         (\"draft-dflash2\" . 6) (\"draft-lilicorr\" . 7) (\"ngram-simple\" . 8)",
+        "                         (\"ngram-map-k\" . 9) (\"ngram-map-k4v\" . 10) (\"ngram-mod\" . 11)",
+        "                         (\"ngram-cache\" . 12)))",
+        "                  (types (split-string validated \",\" nil)) out)",
+        "              (dolist (type types)",
+        "                (let ((item (assoc type map)))",
+        "                  (unless item (user-error \"unknown speculative type: %s\" type))",
+        "                  (if (= (cdr item) 0) (setq out '(0) types nil)",
+        "                    (push (cdr item) out))))",
+        "              (nreverse out)))",
+        "           ((equal transform \"sampler-seq\")",
+        "            (let ((map '((?d . 1) (?k . 2) (?y . 6) (?p . 3) (?s . 11)",
+        "                         (?m . 4) (?t . 7) (?x . 8) (?i . 9) (?e . 10) (?a . 12))) out)",
+        "              (dolist (char (string-to-list validated) (nreverse out))",
+        "                (let ((item (assq char map))) (when item (push (cdr item) out))))))",
+        "           ((equal transform \"float-list\")",
+        "            (mapcar (lambda (part) (string-to-number (string-trim part))) (split-string validated \",\" t)))",
+        "           ((nl-llm-args--numeric-row-p row)",
+        "            (nl-llm-args--number-value row validated name))",
+        "           (t validated))))",
         "    (error",
         "     (let* ((detail (nl-llm-args--reference-error-detail",
         "                     row value (error-message-string err)))",
@@ -2381,9 +2588,13 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "  (let ((remaining arguments)",
         "        (seen-args (make-hash-table :test 'equal))",
         "        (positionals nil)",
+        "        (side-effects nil)",
+        "        (handler-value nil)",
         "        (result (nl-llm-args--environment-defaults",
         "                 (nl-llm-args--system-ini-defaults))))",
+        "    (setq result (plist-put result :fit_params_min_ctx 4096))",
         "    (while remaining",
+        "      (setq side-effects nil)",
         "      (let* ((arg (pop remaining))",
         "             (name (if (string-prefix-p \"--\" arg)",
         "                        (replace-regexp-in-string \"_\" \"-\" arg) arg))",
@@ -2413,6 +2624,9 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                       (not (string-prefix-p \"--\" name)))",
         "              (setq positionals (cons arg remaining) remaining nil row nil))",
         "            (when row",
+        "            (setq handler-value nil)",
+        "            (setq side-effects (append (plist-get row :side-effect-assignments)",
+        "                                       (plist-get row :callback-effects)))",
         "            (when (gethash name seen-args)",
         "              (unless (equal name \"--spec-type\")",
         "                (princ (format \"DEPRECATED: argument '%s' specified multiple times, use comma-separated values instead (only last value will be used)\\n\" name))))",
@@ -2429,31 +2643,65 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                        (setq value (nl-llm-args--parse-option-value row value name program))",
         "                        (push value values)))",
         "                    (setq values (nreverse values))",
+        "                    (setq handler-value (if (= count 1) (car values) values))",
         "                    (if (plist-get row :parameter-keys)",
         "                        (cl-mapc (lambda (key value)",
         "                                  (setq result (plist-put result key value)))",
         "                                (plist-get row :parameter-keys) values)",
         "                      (let ((parsed-values (if (= count 1) (car values) values)))",
-        "                        (if (plist-get row :append-values)",
-        "                            (let ((previous (plist-get result parameter))",
-        "                                  (new-values (if (and (listp parsed-values) parsed-values)",
-        "                                                  parsed-values (list parsed-values))))",
+        "                        (if (or (plist-get row :append-values)",
+        "                                (member (plist-get row :value-transform)",
+        "                                        '(\"spec-types\" \"dry-sequence-breaker\")))",
+        "                            (let ((previous (or (plist-get result parameter)",
+        "                                                (and (equal (plist-get row :value-transform) \"spec-types\") '(0))))",
+        "                                  (new-values (if (equal (plist-get row :value-transform) \"dry-sequence-breaker\")",
+        "                                                  (if (equal parsed-values \"none\") nil (list parsed-values))",
+        "                                                (if (and (listp parsed-values) parsed-values)",
+        "                                                  parsed-values (list parsed-values)))))",
         "                              (setq result",
         "                                    (plist-put result parameter",
-        "                                               (if previous",
-        "                                                   (append (if (listp previous) previous (list previous))",
-        "                                                           new-values)",
-        "                                                 parsed-values))))",
+        "                                               (if (equal (plist-get row :value-transform) \"dry-sequence-breaker\")",
+        "                                                   (if (equal parsed-values \"none\") nil",
+        "                                                     (append (or previous nil) new-values))",
+        "                                                 (if previous",
+        "                                                     (append (if (listp previous) previous (list previous))",
+        "                                                             new-values)",
+        "                                                   new-values)))))",
         "                          (setq result (plist-put result parameter parsed-values))))))",
         "                (let ((assignments (plist-get row :constant-assignments)))",
         "                  (if assignments",
         "                      (dolist (assignment assignments)",
         "                        (setq result (plist-put result (car assignment)",
         "                                               (cdr assignment))))",
-        "                    (setq result (plist-put result parameter",
-        "                                           (if (member name (plist-get row :negated))",
-        "                                               (not (plist-get row :positive-value))",
-        "                                             (plist-get row :positive-value)))))))))))",
+        "                    (let ((value (if (member name (plist-get row :negated))",
+        "                                     (not (plist-get row :positive-value))",
+        "                                   (plist-get row :positive-value))))",
+        "                      (setq handler-value value)",
+        "                      (setq result (plist-put result parameter value)))))))))",
+        "      (dolist (assignment side-effects)",
+        "        (let* ((target (car assignment)) (effect (cdr assignment))",
+        "               (value (cond ((not (stringp effect)) effect)",
+        "                            ((equal effect \"value\") handler-value)",
+        "                            ((equal effect \"not-value\") (not handler-value))",
+        "                            ((equal effect \"mib-to-bytes\") (* handler-value 1048576))",
+        "                            ((equal effect \"clear\") (if (string-match-p \"json_schema\\\\'\" (symbol-name target)) \"\" []))",
+        "                            ((string-prefix-p \"constant:\" effect) (string-to-number (substring effect 9)))",
+        "                            ((string-prefix-p \"constant-string:\" effect) (substring effect 16))",
+        "                            ((equal effect \"zero-only:-1\") (if (= handler-value 0) -1 :skip))",
+        "                            ((string-prefix-p \"max:\" effect)",
+        "                             (let ((fields (split-string effect \":\")))",
+        "                               (max (or (plist-get result (intern (concat \":\" (nth 1 fields))))",
+        "                                        (if (equal (nth 1 fields) \"sampling_n_prev\") 64 0))",
+        "                                    (or (plist-get result (intern (concat \":\" (nth 2 fields)))) 0))))",
+        "                            ((string-prefix-p \"multiply:\" effect)",
+        "                             (let ((fields (split-string effect \":\")))",
+        "                               (* (string-to-number (nth 1 fields))",
+        "                                  (or (plist-get result (intern (concat \":\" (nth 2 fields)))) 0))))",
+        "                            ((string-prefix-p \"push-constant:\" effect)",
+        "                             (let ((previous (or (plist-get result target) '(0))))",
+        "                               (append previous (list (string-to-number (substring effect 14))))))",
+        "                            (t effect))))",
+        "          (unless (eq value :skip) (setq result (plist-put result target value))))))",
         "    (when (equal program \"llama-gguf-split\")",
         "      (unless (or (gethash \"--help\" seen-args)",
         "                  (gethash \"--version\" seen-args)",

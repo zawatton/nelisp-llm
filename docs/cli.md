@@ -40,8 +40,9 @@ aliases and values against a selected reference tool. Ten seeds
 `104729`) ran 1,000 cases for every one of the seven tools on Emacs and
 NeLisp with zero acceptance or first-error-line differences (70,000 cases per
 runtime). The earlier ten-seed acceptance-only matrix also passed on both
-runtimes. The harness does not yet compare resulting parameter plists. Use `--program`,
-`--seed`, and `--cases` to select a tool and corpus.
+runtimes. The source-handler parameter oracle below checks fields written by
+common handlers; it does not compare a fully defaulted parameter plist. Use
+`--program`, `--seed`, and `--cases` to select a tool and corpus.
 
 Option and environment names use generated hash indexes. On this 351-spelling
 table, 1,000 parser cases took about 75–100 ms on Emacs and 2.76 s on NeLisp;
@@ -102,8 +103,8 @@ of 1,000 random cases each produced zero integer-list diagnostic
 differences on Emacs and NeLisp. Ten further seeds of 1,000 cases each had zero
 empty `--override-kv` diagnostic differences on both runtimes. The same seed
 set had zero `--seed` diagnostic differences. The ten-seed, all-tool
-diagnostic matrix above covers the broader option corpus; resulting parameter
-plists remain untested.
+diagnostic matrix above covers the broader option corpus. The parameter oracle
+below now covers source-handler results separately.
 The option table now carries direct literal handler errors and the exact
 `std::sto*` conversion name extracted from each source handler. Ten seeds of
 1,000 imatrix cases each had zero `--output-format` and `--in-file` diagnostic
@@ -111,8 +112,31 @@ differences on both runtimes. The common error wrapper signals a preformatted
 string to preserve b13726 ASCII quotes. A separate
 acceptance-only sweep for the code in `cfbb086` ran ten seeds of 1,000 argv
 cases for each of the seven tools on each runtime (70,000 cases per
-runtime). Emacs and NeLisp both had zero acceptance differences. This
-sweep does not establish exact error-text or resulting-parameter parity.
+runtime). Emacs and NeLisp both had zero acceptance differences. This sweep does not establish exact error-text or fully defaulted parameter parity; the source-handler oracle below covers its extracted handler fields.
+
+`test/generate-cli-options.py` now extracts the common handler callback
+assignments and small transformations into the generated table. The parser
+applies those effects in source order, including CPU-role inheritance,
+conditional context-fit defaults, presets, enum conversions, vector appends,
+and byte-size conversion. `test/random-cli-params.py` compiles a probe against
+the pinned b13726 libraries and compares accepted state plus every extracted
+handler field. Ten seeds of 1,000 varied argv cases matched exactly on Emacs
+and NeLisp (10,000 cases per runtime). The probe omits `--docker-repo` because
+`common_params_parse` resolves it through Docker Hub and its acceptance result
+depends on network state; Lisp still records its source handler parameter.
+Tool-local handlers and non-CLI program contexts remain outside this common
+handler parameter matrix.
+
+`make test-cli` and `make test-cli-nelisp` still fail the existing exact-plist
+checks for the following named groups: help/version/completion aliases; chat
+template validation and early help; integer, string, boolean, priority, and
+enum result shapes; CPU-mask option-family shapes; logit-bias and two-value
+options; nested parameter flattening and thread postprocessing; repeated
+reverse prompts, logit biases, tensor overrides, adapters, KV overrides, and
+batched-bench integer lists; device-list sentinels; and environment precedence.
+The source-handler oracle passes the fields touched by all generated common
+handlers, but it does not validate the complete plist shape or option-specific
+postprocessing represented by those existing assertions.
 
 ## Remaining cases for item 1
 
