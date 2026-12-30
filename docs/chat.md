@@ -364,19 +364,12 @@ printed seeds. Empty vectors
 need a boundary: Emacs gives separate `[]` literals the same `eq` identity, so
 a deep identity walk would replace unrelated empty arrays. A targeted nested
 empty payload is stored by its `var`/`member`/`index` path and has a passing
-reference fixture. Independent empty arrays still expose a representation gap.
-This template renders `[1]|[1]|[]` in b13726 and `[1]|[1]|[1]` locally:
-
-```jinja
-{% set left = [] %}{% set right = [] %}{% set alias = left %}{{ alias.append(1)|tojson }}|{{ left|tojson }}|{{ right|tojson }}
-```
-
-Empty list literals use per-render identity markers because Emacs represents
-separate empty vectors with the same `eq` identity. The reference fixture now
-checks that mutating an alias updates the original while a separately created
-empty array stays empty; it also checks empty-array length and identity. The
-marker is recognized by array tests, equality, truthiness, `dict`, membership,
-concatenation, serialization, and array mutation.
+reference fixture. Empty list literals use per-render identity markers because
+Emacs represents separate empty vectors with the same `eq` identity. The
+reference fixture checks that mutating an alias updates the original while a
+separately created empty array stays empty; it also checks empty-array length
+and identity. The marker is recognized by array tests, equality, truthiness,
+`dict`, membership, concatenation, serialization, and array mutation.
 
 The `max` filter now has reference-generated `attribute` and `case_sensitive` fixtures, complementing the corresponding `min` option cases. Both Emacs and NeLisp suites pass these cases.
 
@@ -385,7 +378,7 @@ may be positional or named, `start` is converted through `as_float`, array
 members must be Integer or Float values, and mixed numeric inputs return a
 Float. Coverage includes integer and float starts, record attributes, empty
 arrays, invalid starts, missing attributes, unexpected keywords, and Boolean
-members. The 32-seed shape generator also varies numeric arrays, record arrays,
+members. The 64-seed shape generator also varies numeric arrays, record arrays,
 and integer or float starts; all outputs come from the b13726 reference. The sequence
 mutations also exercise direct aliases and mapping-held aliases across the generated values.
 
@@ -413,7 +406,7 @@ the seeded corpus varies heterogeneous scalar and record arrays.
 `select`, `reject`, `selectattr`, and `rejectattr` now use the b13726 test
 registry, argument positions, attribute types, equality semantics, and error
 paths. Covered tests include type predicates, odd/even, divisibility, comparison,
-membership, `sameas`, and registered-test lookup. A 32-seed corpus varies scalar
+membership, `sameas`, and registered-test lookup. A 64-seed corpus varies scalar
 and record inputs, test names, and both inclusion and rejection paths.
 
 The `map` filter distinguishes a filter name from keyword-driven attribute
