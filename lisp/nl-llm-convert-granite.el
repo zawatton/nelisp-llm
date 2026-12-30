@@ -18,6 +18,11 @@ Return nil for discarded multimodal tensors, otherwise the normalized name."
                                       "e_score_correction.bias" name t t)))
     (replace-regexp-in-string "language_model\\." "" name t t)))
 
+(defun nl-llm-convert-granite-swa-filter-tensor-name (name)
+  "Apply GraniteSWAModel.filter_tensors from b13726 to NAME."
+  (nl-llm-convert-granite-filter-tensor-name
+   (if (string-suffix-p "sinks" name) (concat name ".weight") name)))
+
 (provide 'nl-llm-convert-granite)
 
 ;;; nl-llm-convert-granite.el ends here

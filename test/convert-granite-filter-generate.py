@@ -23,6 +23,7 @@ def method(path, class_name, method_name):
     return found
 
 granite = method(root / 'conversion/granite.py', 'GraniteModel', 'filter_tensors')
+granite_swa = method(root / 'conversion/granite.py', 'GraniteSWAModel', 'filter_tensors')
 llama = method(root / 'conversion/llama.py', 'LlamaModel', 'filter_tensors')
 base = method(root / 'conversion/base.py', 'ModelBase', 'filter_tensors')
 stub = ast.parse('''
@@ -32,15 +33,23 @@ class LlamaModel(ModelBase):
     pass
 class GraniteModel(LlamaModel):
     pass
+class GraniteSWAModel(GraniteModel):
+    pass
 ''')
 stub.body[0].body = [base]
 stub.body[1].body = [llama]
 stub.body[2].body = [granite]
+stub.body[3].body = [granite_swa]
 scope = {}
 exec(compile(ast.fix_missing_locations(stub), str(root / 'conversion/granite.py'), 'exec'), scope)
 
 def execute(name):
     result = scope['GraniteModel'].filter_tensors((name, lambda: None))
+    return {'kept': result is not None,
+            'name': result[0] if result is not None else None}
+
+def execute_swa(name):
+    result = scope['GraniteSWAModel'].filter_tensors((name, lambda: None))
     return {'kept': result is not None,
             'name': result[0] if result is not None else None}
 
@@ -57,6 +66,10 @@ cases = [
     'text_model.e_score_correction_bias.extra',
     'text_model.text_model.layers.0.weight',
     'prefix.image_suffix.weight',
+    'model.layers.0.attention.sinks',
+    'encoder.layers.0.sinks',
+    'text_model.model.layers.1.attention.sinks',
+    'model.layerwise_projectors.0.sinks',
 ]
 
 for seed in range(64):
@@ -72,7 +85,8 @@ for seed in range(64):
 out = []
 for index, name in enumerate(cases):
     out.append({'label': f'hand-{index}' if index < 12 else f'random-{index - 12}',
-                'name': name, 'expected': execute(name)})
+                'name': name, 'expected': execute(name),
+                'swa_expected': execute_swa(name)})
 path = Path(sys.argv[1])
 path.write_text(json.dumps(out, separators=(',', ':')), encoding='utf-8')
 print(f'generated {len(out)} Granite filter cases from b13726 source')

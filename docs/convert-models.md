@@ -133,7 +133,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `GraniteMoeHybridForCausalLM` | `GraniteHybridModel` | `conversion/granite.py (text:granite)` | — |
 | not done | `GraniteMoeSWAForCausalLM` | `GraniteMoeSWAModel` | `conversion/granite.py (text:granite)` | — |
 | not done | `GraniteMoeSharedForCausalLM` | `GraniteMoeModel` | `conversion/granite.py (text:granite)` | — |
-| not done | `GraniteSWAForCausalLM` | `GraniteSWAModel` | `conversion/granite.py (text:granite)` | — |
+| not done | `GraniteSWAForCausalLM` | `GraniteSWAModel` | `conversion/granite.py (text:granite)` | `test/convert-granite-filter-test.el` |
 | not done | `GraniteSpeechForConditionalGeneration` | `GraniteSpeechMmprojModel` | `conversion/granite.py (mmproj:granite)` | — |
 | not done | `GraniteSpeechPlusForConditionalGeneration` | `GraniteSpeechPlusMmprojModel` | `conversion/granite.py (mmproj:granite)` | — |
 | not done | `GraniteSwitchForCausalLM` | `GraniteSwitchModel` | `conversion/granite.py (text:granite)` | — |
