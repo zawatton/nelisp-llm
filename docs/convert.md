@@ -250,6 +250,7 @@ XLM-RoBERTa `set_type` matches 67 direct source traces, including empty,
 single, and multi-adapter writer order followed by the inherited model type.
 XLM-RoBERTa `write` also matches 67 traces for zero or several adapters,
 including the base writer call, adapter file writes, progress flag, and close.
+XLM-RoBERTa initialization matches 68 source executions for supplied and loaded hparams, the BERT versus JinaBertV3 architecture switch, and tokenizer init delegation.
 Its LoRA metadata method matches 68 source traces for default/explicit alpha,
 ordered task names, optional prompt prefixes, and the assertion for missing
 prompt entries.

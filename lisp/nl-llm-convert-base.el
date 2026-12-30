@@ -464,6 +464,20 @@ TASK-INSTRUCTIONS is a hash table or association list keyed by adapter name."
                              (cdr (assoc name task-instructions))))))))
           lora-names)))
 
+(defun nl-llm-convert-xlmr-init-state (provided-hparams loaded-hparams)
+  "Return XLMRobertaModel.__init__ state from provided or loaded hparams.
+PROVIDED-HPARAMS is :null when omitted or explicitly None; LOADED-HPARAMS is
+the value returned by ModelBase.load_hparams in that branch."
+  (let* ((load-p (eq provided-hparams :null))
+         (hparams (if load-p loaded-hparams provided-hparams))
+         (lora-names (gethash "lora_adaptations" hparams))
+         (lora-p (nl-llm-convert--python-truthy-p lora-names)))
+    (list hparams
+          (if lora-p "JINA_BERT_V3" "BERT")
+          (if lora-p lora-names nil)
+          load-p
+          '("tokenizer-init"))))
+
 (defun nl-llm-convert-xlmr-extra-writer-configs
     (fname-out lora-names model-arch-name arch-names endianess use-temp-file dry-run)
   "Return XLMRobertaModel.generate_extra_tensors adapter writer configs.
