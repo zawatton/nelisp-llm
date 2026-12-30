@@ -25,7 +25,7 @@ int main() {
         auto constraint_type = p.chars("[A-Za-z0-9_-]", 1, -1);
         auto constraint = p.optional(p.space() + p.optional(p.literal("<|constrain|>") + sp) + constraint_type);
         auto choice = p.choice();
-        for (const auto & name : {"special_function", "search"}) {
+        for (const auto & name : {"special_function", "search", "odd name", "東京"}) {
             auto recipient = p.literal(" to=functions.") + p.tool_name(p.literal(name));
             auto args = p.tool_args(p.schema(p.json(), std::string("tool-schema-") + name, schema));
             auto role = p.tool(p.tool_open(recipient + channel + constraint + message) + args);
@@ -41,6 +41,8 @@ int main() {
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking<|end|><|start|> assistant<|channel|> final<|message|> Hello, world!\nWhat's up?",
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking<|end|><|start|> assistant to=functions.special_function<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 1}",
         "<|start|> assistant<|channel|> commentary to=functions.special_function<|message|> {\"arg1\": 1}",
+        "<|start|> assistant to=functions.odd name<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 2}",
+        "<|start|> assistant<|channel|> commentary to=functions.東京<|message|> {\"arg1\": 3}",
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking<|end|><|start|> assistant to=functions.special_function<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 1}<|end|><|start|> assistant to=functions.special_function<|channel|> commentary <|constrain|>  json<|message|> {\"arg1\": 2}",
         "<|start|> assistant<|channel|> analysis<|message|> I'm\nthinking",
         "<|start|>assistant<|channel|>analysis<|message|>I'm thinking<|end|><|start|>assistant<|channel|>final<|message|>Hello, world!\nWhat's up?",

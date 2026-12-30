@@ -3625,7 +3625,9 @@
                         always (equal (gethash call-index args)
                                       (json-serialize (plist-get call :arguments))))))))
     (let* ((llm-jp (nl-llm-toolcall-parser "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
-                                            '(:tools ((:name "special_function")))))
+                                            '(:tools ((:name "special_function")
+                                                     (:name "search") (:name "odd name")
+                                                     (:name "東京")))))
            (text "<|start|> assistant<|channel|> analysis<|message|>Think<|end|><|start|> assistant<|channel|> final<|message|>Hi<|end|>")
            (plain (nl-llm-toolcall-parse llm-jp text nil))
            (tool (nl-llm-toolcall-parse
@@ -3637,7 +3639,8 @@
              (equal "special_function" (plist-get (car (plist-get tool :tool-calls)) :name))
              (equal '(:arg1 1) (plist-get (car (plist-get tool :tool-calls)) :arguments)))))
     (let ((llm-jp (nl-llm-toolcall-parser "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>"
-                                           '(:tools ((:name "special_function") (:name "search"))
+                                           '(:tools ((:name "special_function") (:name "search")
+                                                     (:name "odd name") (:name "東京"))
                                              :parallel-tool-calls t)))
           (count 0) (mismatches 0))
       (with-temp-buffer
@@ -3671,7 +3674,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "LLM-jp Harmony b13726 fixture (%d cases)" count)
-       (and (= count 136) (= mismatches 0))))
+       (and (= count 138) (= mismatches 0))))
     (let* ((parser (nl-llm-toolcall-parser
                     "chat_format=llm-jp-harmony-v1 <|start|> <|channel|>" nil))
            (text "<|start|> assistant<|channel|> analysis<|message|> unfinished")

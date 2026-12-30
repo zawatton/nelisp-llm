@@ -1219,10 +1219,16 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
             (setq cursor (+ block-end (length close-tag)))))))
     (list (nreverse calls) (nreverse spans))))
 
-(defun nl-llm-toolcall--scan-harmony (text &optional partial)
-  "Scan Harmony-style `to=NAME' assistant headers in TEXT."
-  (let ((i 0) calls spans)
-    (while (string-match "<|assistant[^|]*[ \t]to=\\([[:alnum:]_.-]+\\)[^|]*|>" text i)
+(defun nl-llm-toolcall--scan-harmony (parser text &optional partial)
+  "Scan Harmony-style `to=NAME' assistant headers in TEXT using PARSER tools."
+  (let* ((names (nl-llm-toolcall-parser-tool-names parser))
+         (name-regexp
+          (if names
+              (regexp-opt (sort (copy-sequence names)
+                                (lambda (left right) (> (length left) (length right)))) t)
+            "\\([[:alnum:]_.-]+\\)"))
+         (i 0) calls spans)
+    (while (string-match (concat "<|assistant[^|]*[ \t]to=" name-regexp "[^|]*|>") text i)
       (let* ((start (match-beginning 0)) (header-end (match-end 0))
              (name (match-string 1 text))
              (end-match (string-match "<|\\(?:call\\|im_end\\|fim_suffix\\)|>" text header-end))
@@ -1237,7 +1243,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
     ;; GPT-OSS writes the recipient before a channel marker or inside a
     ;; channel header, then uses `<|message|>' rather than a `|>' header end.
     (let ((cursor 0))
-      (while (string-match "to=functions\\.\\([[:alnum:]_.-]+\\)" text cursor)
+      (while (string-match (concat "to=functions\\." name-regexp) text cursor)
         (let* ((at (match-beginning 0))
                (header-start (match-end 0))
                (name (match-string 1 text))
@@ -2036,7 +2042,7 @@ markers remain in content until their call can be parsed."
                         ((and (eq format 'llm-jp-harmony)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
-                         (nl-llm-toolcall--scan-harmony text stream-partial))
+                         (nl-llm-toolcall--scan-harmony parser text stream-partial))
                         ((and (eq format 'functionary-v3-2)
                               (nl-llm-toolcall-parser-tools parser)
                               (not (memq (nl-llm-toolcall-parser-tool-choice parser) '(:none none))))
@@ -2062,7 +2068,7 @@ markers remain in content until their call can be parsed."
                         ((eq format 'cohere-markdown)
                          (nl-llm-toolcall--scan-cohere-markdown text))
                         ((memq format '(harmony llm-jp-harmony))
-                         (nl-llm-toolcall--scan-harmony text stream-partial))
+                         (nl-llm-toolcall--scan-harmony parser text stream-partial))
                         ((eq format 'lfm2) (nl-llm-toolcall--scan-lfm2 text stream-partial))
                         ((eq format 'kimi-k2) (nl-llm-toolcall--scan-kimi-k2 text stream-partial))
                         ((eq format 'minicpm5) (nl-llm-toolcall--scan-minicpm5 parser text stream-partial))
