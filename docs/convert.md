@@ -569,8 +569,8 @@ missing uint8 block scales, FP8 and underspecified-scale skips, incompatible
 weight/scale shapes, missing second scales, dense repacks, and the six expert
 projection names (including w1/w2/w3 aliases). The source-executed oracle
 covers 13 named branches and 256 seeded dtype, rank, shape, and name
-combinations; all 269 cases pass on both runtimes. The remaining generation
-loop, consumption bookkeeping, and end-to-end write path remain open.
+combinations; all 269 cases pass on both runtimes. This decision helper is
+composed into the generation loop below.
 
 NVFP4 expert-name parsing now returns the layer index, normalized projection,
 and expert ID for the b13726 expression. Its oracle extracts the regular
