@@ -101,7 +101,7 @@ static common_json random_composed_schema(std::mt19937 & rng, int shape) {
     using json = common_json;
     const json left = random_schema(rng, 1);
     const json right = random_schema(rng, 1);
-    switch (shape % 16) {
+    switch (shape % 24) {
         case 0: {
             json schema = json::object();
             schema["type"] = "array";
@@ -245,7 +245,7 @@ static common_json random_composed_schema(std::mt19937 & rng, int shape) {
             schema["properties"] = json{{"payload", child}};
             return schema;
         }
-        default: {
+        case 15: {
             json item = json::object();
             item["type"] = "array";
             item["items"] = json{{"anyOf", json::array({left, right})}};
@@ -257,6 +257,54 @@ static common_json random_composed_schema(std::mt19937 & rng, int shape) {
             schema["type"] = "object";
             schema["additionalProperties"] = additional;
             return schema;
+        }
+        case 16: {
+            json array{{"type", "array"}, {"items", json{{"allOf", json::array({left, right})}}}};
+            return json{{"type", "object"}, {"properties", json{{"values", array}}},
+                        {"required", json::array({"values"})}};
+        }
+        case 17: {
+            json branch_a{{"type", "object"}, {"properties", json{{"left", left}}}};
+            json branch_b{{"type", "object"}, {"additionalProperties", right}};
+            return json{{"type", "array"},
+                        {"items", json{{"anyOf", json::array({branch_a, branch_b})}}}};
+        }
+        case 18: {
+            json item{{"type", "array"}, {"items", json{{"oneOf", json::array({left, right})}}},
+                      {"minItems", 1}, {"maxItems", 2}};
+            return json{{"type", "array"}, {"items", item}, {"maxItems", 3}};
+        }
+        case 19: {
+            json first{{"type", "object"}, {"properties", json{{"value", left}}},
+                       {"additionalProperties", false}};
+            json second{{"type", "object"}, {"properties", json{{"value", right}}}};
+            return json{{"allOf", json::array({first, second})}};
+        }
+        case 20: {
+            json tuple{{"type", "array"},
+                       {"prefixItems", json::array({left, json{{"anyOf", json::array({left, right})}}})},
+                       {"items", json{{"oneOf", json::array({left, right})}}}};
+            return json{{"type", "object"}, {"properties", json{{"tuple", tuple}}}};
+        }
+        case 21: {
+            json nested{{"type", "object"}, {"properties", json{{"value", right}}},
+                        {"required", json::array({"value"})}};
+            json branch{{"type", "array"}, {"items", nested}};
+            return json{{"oneOf", json::array({branch, json{{"type", "null"}}})}};
+        }
+        case 22: {
+            json schema{{"type", json::array({"object", "array"})},
+                        {"properties", json{{"payload", left}}},
+                        {"items", json{{"allOf", json::array({left, right})}}}};
+            schema["anyOf"] = json::array({json{{"type", "string"}}, json{{"type", "null"}}});
+            return schema;
+        }
+        default: {
+            json nested{{"type", "object"},
+                        {"additionalProperties", json{{"type", "array"},
+                                                   {"items", json{{"anyOf", json::array({left, right})}}}}}};
+            return json{{"type", "object"}, {"properties", json{{"records", nested}}},
+                        {"required", json::array({"records"})}};
         }
     }
 }
@@ -1993,6 +2041,27 @@ int main() {
                 selected += line + '\n';
         }
         std::cout << "schema-random\t" << seed << '\t' << (200 + composed_index - 1) << '\t'
+                  << hex_text(schema.dump()) << '\t'
+                  << hex_text(selected.empty() ? "-" : selected) << '\n';
+    }
+    for (int shape = 16; shape < 24; ++shape) {
+        const uint32_t seed = fuzz_seeds[shape - 16];
+        std::mt19937 rng(seed ^ 0x85ebca6bU);
+        const json schema = random_composed_schema(rng, shape);
+        const std::string name = "harmony-xml-parameter-value-random";
+        auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+            return p.schema(p.json(), name, schema);
+        });
+        const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+            parser.build_grammar(builder);
+        });
+        std::istringstream grammar_lines(grammar);
+        std::string selected;
+        for (std::string line; std::getline(grammar_lines, line);) {
+            if (line.rfind(name + " ::= ", 0) == 0 || line.rfind(name + "-", 0) == 0)
+                selected += line + '\n';
+        }
+        std::cout << "schema-random\t" << seed << '\t' << (200 + composed_index++) << '\t'
                   << hex_text(schema.dump()) << '\t'
                   << hex_text(selected.empty() ? "-" : selected) << '\n';
     }

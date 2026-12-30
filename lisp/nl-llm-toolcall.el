@@ -3024,7 +3024,13 @@ Return the grammar rules under NAME, falling back to a string rule."
       (when (and (plist-member schema :type)
                  (not (stringp type))
                  (or (listp type) (vectorp type)))
-        (mapcar (lambda (item) (list :type item)) (append type nil))))))
+        (mapcar (lambda (item)
+                  (let ((branch (copy-sequence schema)))
+                    (setq branch (plist-put branch :type item)
+                          branch (plist-put branch :oneOf nil)
+                          branch (plist-put branch :anyOf nil))
+                    branch))
+                (append type nil))))))
 
 (defun nl-llm-toolcall--harmony-xml-integer-schema-bounds (schema)
   "Fold integer SCHEMA exclusive bounds into inclusive b13726 bounds."
@@ -3127,6 +3133,36 @@ Return the grammar rules under NAME, falling back to a string rule."
            (cl-loop for tail on schema by #'cddr
                     always (memq (car tail) '(:allOf :title :description :$schema :$id))))
       (nl-llm-toolcall--harmony-xml-unwrapping-allof (car children)))
+     ((and children
+           (not (cl-some
+                 (lambda (child)
+                   (let ((child (nl-llm-toolcall--harmony-xml-allof-component child)))
+                     (or (equal (plist-get child :type) "object")
+                         (plist-member child :properties)
+                         (and (plist-member child :additionalProperties)
+                              (not (eq (plist-get child :additionalProperties) t))))))
+                 children))
+           (= 1 (cl-count-if-not
+                 (lambda (child)
+                   (let ((child (nl-llm-toolcall--harmony-xml-allof-component child)))
+                     (or (nl-llm-toolcall--harmony-xml-schema-union child)
+                         (plist-member child :enum)
+                         (equal (plist-get child :type) "object")
+                         (plist-member child :properties)
+                         (and (plist-member child :additionalProperties)
+                              (not (eq (plist-get child :additionalProperties) t))))))
+                 children)))
+      (nl-llm-toolcall--harmony-xml-unwrapping-allof
+       (cl-find-if-not
+        (lambda (child)
+          (let ((child (nl-llm-toolcall--harmony-xml-allof-component child)))
+            (or (nl-llm-toolcall--harmony-xml-schema-union child)
+                (plist-member child :enum)
+                (equal (plist-get child :type) "object")
+                (plist-member child :properties)
+                (and (plist-member child :additionalProperties)
+                     (not (eq (plist-get child :additionalProperties) t))))))
+        children)))
      ((and children
            (cl-every
             (lambda (child)
@@ -3669,9 +3705,18 @@ Return the grammar rules under NAME, falling back to a string rule."
                            (eq (plist-get schema :additionalProperties) :false)))
         (rules nil) (types nil) (required-keys nil) (optional-keys nil)
         (kv-rules nil) (kv-definitions nil) (kv-name-map nil)
-        (additional-key-name nil))
+        (additional-key-name nil) (child-name-counts nil))
     (cl-loop for (key child) on properties by #'cddr do
              (let* ((key-name (substring (symbol-name key) 1))
+                    (child-name-index (or (cdr (assoc key-name child-name-counts)) 0))
+                    (child-value-name
+                     (if (= child-name-index 0)
+                         (format "%s-%s" name key-name)
+                       (format "%s-%s%d" name key-name (1- child-name-index))))
+                    (_ (setq child-name-counts
+                             (cons (cons key-name (1+ child-name-index))
+                                   (cl-remove key-name child-name-counts
+                                              :key #'car :test #'equal))))
                     (child-path (concat path "/properties/" key-name))
                     (child
                      (let ((child-schema
@@ -3689,7 +3734,9 @@ Return the grammar rules under NAME, falling back to a string rule."
                     (child-enum (plist-get child :enum))
                     (child-union (nl-llm-toolcall--harmony-xml-schema-union child))
                     (child-properties (plist-get child :properties))
-                    (child-items (plist-get child :items))
+                    (child-items
+                     (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                      (plist-get child :items)))
                     (child-pattern (plist-get child :pattern))
                     (child-format (plist-get child :format))
                     (child-min-length (nl-llm-toolcall--harmony-xml-schema-count
@@ -3718,18 +3765,21 @@ Return the grammar rules under NAME, falling back to a string rule."
                                      (nl-llm-toolcall--harmony-xml-schema-union
                                       child-items)))
                     (child-value
-                     (cond (child-ref-name (format "%s-%s" name key-name))
-                           (child-const-p (format "%s-%s" name key-name))
-                           (child-enum (format "%s-%s" name key-name))
-                           (child-union (format "%s-%s" name key-name))
-                           ((and (equal child-type "object") child-properties)
-                            (format "%s-%s" name key-name))
+                     (cond (child-ref-name child-value-name)
+                           (child-const-p child-value-name)
+                           (child-enum child-value-name)
+                           (child-union child-value-name)
+                           ((and (equal child-type "object")
+                                 (or child-properties
+                                     (and (plist-member child :additionalProperties)
+                                          (not (eq (plist-get child :additionalProperties) t)))))
+                            child-value-name)
                            ((and (equal child-type "array") (plist-member child :items))
-                            (format "%s-%s" name key-name))
+                            child-value-name)
                            ((equal child-type "integer")
                             (if (or (plist-member child :minimum)
                                     (plist-member child :maximum))
-                                (format "%s-%s" name key-name)
+                                child-value-name
                               "integer"))
                            ((equal child-type "number") "number")
                            ((equal child-type "boolean") "boolean")
@@ -3741,7 +3791,7 @@ Return the grammar rules under NAME, falling back to a string rule."
                                      (member child-format '("date" "time" "date-time"))
                                      (> child-min-length 0)
                                      (/= child-max-length 2147483647)))
-                            (format "%s-%s" name key-name))
+                            child-value-name)
                            ((equal child-type "string") "string")
                            ((equal child-type "object") "object")
                            ((equal child-type "array") "json-value")
@@ -3847,7 +3897,10 @@ Return the grammar rules under NAME, falling back to a string rule."
                                  (mapconcat #'identity (nreverse alternatives) " | "))
                          rules)
                    (dolist (line branch-rules) (push line rules))))
-               (when (and (equal child-type "object") child-properties)
+               (when (and (equal child-type "object")
+                          (or child-properties
+                              (and (plist-member child :additionalProperties)
+                                   (not (eq (plist-get child :additionalProperties) t)))))
                  (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
                                 child child-value quote child-path)))
                    (dolist (line (car nested)) (push line rules))
@@ -3879,7 +3932,10 @@ Return the grammar rules under NAME, falling back to a string rule."
                          rules)))
                (when (and (equal child-type "array") (plist-member child :items))
                  (let* ((item-type (plist-get child-items :type))
-                        (item-value (if (or item-const-p item-enum item-union
+                 (item-value (if (or item-const-p item-enum item-union
+                                    (and (equal item-type "integer")
+                                         (or (plist-member child-items :minimum)
+                                             (plist-member child-items :maximum)))
                                             (and (equal item-type "object")
                                                  (or item-properties
                                                      (and
@@ -3957,6 +4013,14 @@ Return the grammar rules under NAME, falling back to a string rule."
                                      (mapconcat #'identity (nreverse alternatives) " | "))
                              rules)
                        (dolist (line branch-rules) (push line rules))))
+                   (when (and (equal item-type "integer")
+                              (or (plist-member child-items :minimum)
+                                  (plist-member child-items :maximum)))
+                     (push (format "%s ::= (%s)\n" item-value
+                                   (nl-llm-toolcall--harmony-xml-integer-range
+                                    (or (plist-get child-items :minimum) (- (expt 2 63)))
+                                    (or (plist-get child-items :maximum) (1- (expt 2 63)))))
+                           rules))
                    (when (and (equal item-type "object")
                               (or item-properties
                                   (and (plist-member child-items :additionalProperties)
