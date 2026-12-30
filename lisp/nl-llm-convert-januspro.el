@@ -82,6 +82,19 @@
                  "MMPROJ" "V_MMPROJ" mm-index suffix)
                 data))))
 
+(defun nl-llm-convert-januspro-vision-filter-tensor (item)
+  "Apply JanusProVisionModel.filter_tensors to (NAME . GENERATOR) ITEM."
+  (let* ((name (car item))
+         (generator (cdr item))
+         (skip-prefixes '("model.vqmodel." "vqmodel."
+                          "model.generation_embeddings." "generation_embeddings."
+                          "model.generation_aligner." "generation_aligner."
+                          "model.generation_head." "generation_head.")))
+    (unless (cl-some (lambda (prefix) (string-prefix-p prefix name))
+                     skip-prefixes)
+      (let ((filtered (nl-llm-convert-mmproj-filter-tensor-name name)))
+        (when filtered (cons filtered generator))))))
+
 (provide 'nl-llm-convert-januspro)
 
 ;;; nl-llm-convert-januspro.el ends here

@@ -793,3 +793,9 @@ Janus-Pro aligner tensor names now map `fc1` to projector slot zero and
 objects. Its source-AST oracle checks both supported prefixes, malformed and
 unsupported names, integer parsing, and 1,280 seeded names; all 1,302 cases
 pass on Emacs and NeLisp.
+
+Janus-Pro vision filtering now drops VQ and generation-only prefixes, then
+applies the MMProj and ModelBase filters while preserving tensor loaders. Its
+source-AST oracle checks each prefix and near miss, language-model filtering,
+base name rewrites, and 1,280 seeded names; all 1,299 cases pass on Emacs and
+NeLisp.
