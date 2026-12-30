@@ -351,6 +351,7 @@ int main(int argc, char **argv) {
           replacement_output = directory / f"{replacement_runtime_label}.replacement.gguf"
           weighted_output = directory / f"{replacement_runtime_label}.weighted.gguf"
           filtered_output = directory / f"{replacement_runtime_label}.filtered.gguf"
+          planned_output = directory / f"{replacement_runtime_label}.planned.gguf"
           replacement_script = directory / "replace-tensor.el"
           replacement_script.write_text(f''';;; -*- lexical-binding: t; -*-
 (require 'nl-llm-quantize-options)
@@ -431,13 +432,22 @@ int main(int argc, char **argv) {
              architecture-directory {json.dumps(str(filtered_output))} "Q4_0"
              nil (list :excluded-weights (list "blk.0.attn_q.weight"))
              {json.dumps(str(weights_imatrix))}))
+           (planned
+            (nl-llm-quantize-convert-gguf-file
+             architecture-directory {json.dumps(str(planned_output))} "Q4_0"
+             nil (list :target-bpw 4.0
+                       :target-selections
+                       (list (list :name (plist-get (car (plist-get architecture-directory :tensors)) :name)
+                                   :type 'q4_0)))))
            (resolved (plist-get quantized :resolved-types)))
       (unless (and (eq (plist-get (car resolved) :type) 'q4_0)
                    (eq (plist-get (nth 1 resolved) :type) 'q4_0)
                    (eq (plist-get (nth 2 resolved) :type) 'iq2_xs))
         (error "GGUF file-level tensor choices mismatch: %S" resolved))
       (unless (eq (plist-get (car (plist-get filtered :resolved-types)) :type) 'q4_0)
-        (error "Filtered GGUF file-level tensor choice mismatch")))))
+        (error "Filtered GGUF file-level tensor choice mismatch"))
+      (unless (eq (plist-get (car (plist-get planned :resolved-types)) :type) 'q4_0)
+        (error "Target plan GGUF selected type mismatch")))))
 ''')
           subprocess.run(replacement_runtime + ["-L", str(ROOT / "lisp"), "-L",
                                                 str(ROOT / "tools"), "-l",
@@ -450,6 +460,11 @@ int main(int argc, char **argv) {
               raise SystemExit(f"{replacement_runtime_label} GGUF replacement payload mismatch")
           if "T blk.0.attn_q.weight 32 2 1 1 2 0 36\n" not in replaced:
               raise SystemExit(f"{replacement_runtime_label} GGUF replacement type/size mismatch")
+          planned_file = subprocess.run([str(ref_bin), str(planned_output)], check=True,
+                                        text=True, stdout=subprocess.PIPE).stdout
+          planned_line = f"B blk.0.attn_q.weight {expected_quant.read_bytes().hex()}\n"
+          if planned_line not in planned_file or "T blk.0.attn_q.weight 32 2 1 1 2 0 36\n" not in planned_file:
+              raise SystemExit(f"{replacement_runtime_label} target plan GGUF conversion mismatch")
           output_header = replaced.splitlines()[0].split()
           if (output_header[:5] != ["H", "3", "128", "8", "3"] or
                   int(output_header[5]) % 128 != 0):

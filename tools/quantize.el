@@ -8,6 +8,8 @@
 (require 'nl-llm-ggml-types)
 (require 'nl-llm-quantize)
 
+(defvar nl-llm-quantize--quantized-types)
+
 (defconst nl-llm-quantize--ftypes
   '(("Q1_0" 40 q1_0) ("Q2_0" 41 q2_0) ("Q4_0" 2 q4_0)
     ("Q4_1" 3 q4_1) ("MXFP4_MOE" 38 mxfp4) ("Q5_0" 8 q5_0)
@@ -965,6 +967,45 @@ model traversal remain caller responsibilities."
           :total-bytes (+ (plist-get budget-info :fixed-bytes)
                           (plist-get selected :bytes))
           :cost total-error)))
+
+(defun nl-llm-quantize-target-apply-selections (resolved selections)
+  "Apply named target-plan SELECTIONS to RESOLVED tensor records.
+Each selection is a plist with :name and a GGML :type (name, symbol, or ID).
+Signal an error for duplicate or unknown names and return copied records in
+their original order.  This connects planner choices to the file converter."
+  (unless (and (listp resolved) (listp selections)
+               (cl-every (lambda (entry)
+                           (and (stringp (plist-get entry :name))
+                                (plist-get entry :type))) resolved))
+    (error "Invalid target plan selection arguments"))
+  (let ((records (make-hash-table :test 'equal))
+        (selected (make-hash-table :test 'equal)))
+    (dolist (record resolved)
+      (let ((name (plist-get record :name)))
+        (when (gethash name records)
+          (error "Duplicate resolved tensor name %s" name))
+        (puthash name record records)))
+    (dolist (selection selections)
+      (unless (and (stringp (plist-get selection :name))
+                   (plist-get selection :type))
+        (error "Malformed target plan selection %S" selection))
+      (let* ((name (plist-get selection :name))
+             (descriptor (nl-llm-ggml-type (plist-get selection :type)))
+             (type (intern (downcase (plist-get descriptor :name)))))
+        (unless (gethash name records)
+          (error "Target plan selected unknown tensor %s" name))
+        (when (gethash name selected)
+          (error "Target plan selected tensor %s more than once" name))
+        (unless (memq type nl-llm-quantize--quantized-types)
+          (error "Target plan selected non-quantized type %s" type))
+        (puthash name type selected)))
+    (mapcar (lambda (record)
+              (let ((type (gethash (plist-get record :name) selected)))
+                (if type
+                    (let ((copy (copy-sequence record)))
+                      (plist-put copy :type type))
+                  record)))
+            resolved)))
 
 (defun nl-llm-quantize-target-apply-boosts (tensors budget tied-embeddings
                                                    &optional probed-names)
@@ -4171,6 +4212,42 @@ directory with :resolved-types attached."
     (setq resolved
           (nl-llm-quantize-resolve-tensor-list
            (nreverse tensor-list) (or overrides nil) resolved-options))
+    (when (plist-get options :target-selections)
+      (unless (or (plist-get options :target-active)
+                  (and (numberp (plist-get options :target-bpw))
+                       (/= (plist-get options :target-bpw) -1.0))
+                  (and (numberp (plist-get options :target-size))
+                       (/= (plist-get options :target-size) -1)))
+        (error ":target-selections requires active target sizing"))
+      (setq resolved
+            (nl-llm-quantize-target-apply-selections
+             resolved (plist-get options :target-selections)))
+      (dolist (selection (plist-get options :target-selections))
+        (let* ((name (plist-get selection :name))
+               (tensor (cl-find name (plist-get directory :tensors)
+                                :key (lambda (item) (plist-get item :name))
+                                :test #'string=))
+               (type (intern (downcase
+                              (plist-get
+                               (nl-llm-ggml-type (plist-get selection :type))
+                               :name)))))
+          (unless tensor
+            (error "Target plan selected unknown tensor %s" name))
+          (unless (nl-llm-quantize-tensor-allows-quantization
+                   name (length (plist-get tensor :dimensions))
+                   (plist-get context :architecture)
+                   (plist-get options :only-copy)
+                   (plist-get options :quantize-output)
+                   (or (plist-get options :position-embedding-name)
+                       (plist-get context :position-embedding-name))
+                   (or (plist-get options :token-types-name)
+                       (plist-get context :token-types-name)))
+            (error "Target plan selected non-quantizable tensor %s" name))
+          (unless (eq type
+                      (nl-llm-quantize-compatible-type-for
+                       type (car (plist-get tensor :dimensions))))
+            (error "Target plan selected incompatible type %s for %s"
+                   type name)))))
     (cl-loop for tensor in (plist-get directory :tensors)
              for choice in resolved
              for name = (plist-get tensor :name)

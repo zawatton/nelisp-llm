@@ -818,7 +818,8 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Randomized SVD condition estimator | code and raw-f32 b13726 differential test cover Gram and both HMT branches. The glibc 2.41 `logf` table reduction and polynomial now port the projection normal sequence; the previous first mismatch at shape `24x32` case 7 is cleared. Case 60, shape `19x30` (transpose HMT branch), remains one ULP off after Jacobi: Lisp `0x45abddb8` versus reference `0x45abddb7` on both runtimes. Its normalized input, random projection, QR basis, B matrix, and pre-Jacobi Gram matrix match bit for bit. |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
-| Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
+| Named target-plan selections in GGUF output conversion | precomputed target choices are validated for name, quantizability, and block compatibility, then encoded into the output; fixture conversion matches Q4_0 reference bytes on Emacs and NeLisp |
+| Full quantize CLI planning and probe-metadata updates | still open; whole-model score/candidate traversal, budget computation from the input model, target CLI dispatch, and probe-metadata updates remain unimplemented |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |

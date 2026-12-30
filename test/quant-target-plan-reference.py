@@ -104,6 +104,20 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-target-plan-") as temp:
                      f"(plist-get actual :candidates)))))) "
                      f"(unless (equal got {expected_form}) "
                      f"(error \"target plan case {ix}: %S expected=%S\" got {expected_form}))))")
+    forms.append("(let ((resolved (nl-llm-quantize-target-apply-selections "
+                 "'((:name \"a\" :type f32) (:name \"b\" :type q8_0)) "
+                 "'((:name \"b\" :type 2))))) "
+                 "(unless (and (eq (plist-get (car resolved) :type) 'f32) "
+                 "(eq (plist-get (cadr resolved) :type) 'q4_0)) "
+                 "(error \"target plan selection mapping\")))")
+    forms.append("(unless (and (condition-case nil "
+                 "(progn (nl-llm-quantize-target-apply-selections "
+                 "'((:name \"a\" :type f32)) '((:name \"missing\" :type q4_0))) nil) "
+                 "(error t)) (condition-case nil "
+                 "(progn (nl-llm-quantize-target-apply-selections "
+                 "'((:name \"a\" :type f32)) "
+                 "'((:name \"a\" :type q4_0) (:name \"a\" :type q5_0))) nil) "
+                 "(error t))) (error \"target plan selection validation\"))")
     forms.append(f'(princ "TARGET PLAN PASS cases={len(cases)} source=b13726\\n")')
     script = temp / "plan-test.el"; script.write_text("\n".join(forms)+"\n")
     for runtime in (
