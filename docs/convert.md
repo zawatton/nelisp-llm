@@ -316,3 +316,9 @@ blocked in this container:
 `python3` has no `torch` module (`ModuleNotFoundError: No module named 'torch'`),
 so no generated outputs are claimed for quantization yet. Float16, bfloat16,
 non-finite, and subnormal tensor cases also remain unverified.
+
+## Bloom
+
+Bloom's GGUF metadata method matches 68 b13726 source executions, including
+the `hidden_size`/`n_embed` and `n_head`/`num_attention_heads` fallbacks,
+sequence-length defaulting, and missing-parameter assertions.

@@ -972,6 +972,30 @@ canonical GGUF weight suffix."
              (and name (equal mapped-name (concat name ".weight")))))))
      types)))
 
+(defun nl-llm-convert-bloom-gguf-operations (hparams block-count file-type)
+  "Return b13726 BloomModel.set_gguf_parameters writer calls.
+Resolve hidden size and head count aliases with the same primary-key
+precedence as Bloom's Python dictionary lookups."
+  (let* ((missing (make-symbol "missing"))
+         (n-embed (gethash "hidden_size" hparams
+                           (gethash "n_embed" hparams missing)))
+         (n-head (gethash "n_head" hparams
+                          (gethash "num_attention_heads" hparams missing))))
+    (when (or (eq n-head missing) (eq n-embed missing)
+              (eq n-head :null) (eq n-embed :null))
+      (error "AssertionError"))
+    (let ((epsilon (gethash "layer_norm_epsilon" hparams missing)))
+      (when (eq epsilon missing)
+        (error "KeyError: 'layer_norm_epsilon'"))
+      (list (list 'add_context_length (gethash "seq_length" hparams n-embed))
+            (list 'add_embedding_length n-embed)
+            (list 'add_feed_forward_length (* 4 n-embed))
+            (list 'add_block_count block-count)
+            (list 'add_head_count n-head)
+            (list 'add_head_count_kv n-head)
+            (list 'add_layer_norm_eps epsilon)
+            (list 'add_file_type file-type)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
