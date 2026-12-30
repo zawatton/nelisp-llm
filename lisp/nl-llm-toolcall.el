@@ -2675,7 +2675,7 @@ markers remain in content until their call can be parsed."
 
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
   "Compile anchored PATTERN made of literals, classes, dots, and repeats.
-Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
+Return the grammar rules under NAME, falling back to a string rule."
   (save-match-data
     (or (nl-llm-toolcall--harmony-xml-escaped-pattern-rule pattern name quote)
         (nl-llm-toolcall--harmony-xml-pattern-alternation-dot-star-rule pattern name quote)
@@ -2774,7 +2774,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (concat name " ::= " (funcall quote "\"") " ("
                 (mapconcat #'identity (nreverse pieces) " ") ") "
                 (funcall quote "\"") "\n"
-                (apply #'concat (nreverse rules)))))))))
+                (apply #'concat (nreverse rules))))))
+        (when (stringp pattern) (format "%s ::= string\n" name)))))
 
 (defun nl-llm-toolcall--harmony-xml-schema-union (schema)
   "Return SCHEMA's anyOf, oneOf, or expanded type-array alternatives."
