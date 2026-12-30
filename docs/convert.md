@@ -221,3 +221,7 @@ BERT vocabulary method for WordPiece tokenizers.
 NeoBERT's `set_gguf_parameters` override matches 1,284 reference executions
 for the two-thirds feed-forward length, fixed RoPE base and scaling, RMS norm
 epsilon default/override, CLS pooling, and inherited BERT metadata order.
+
+NeoBERT's tensor filter matches 1,292 source-generated names, covering decoder
+head drops, `model.` prefix removal, BERT renames and skips, and multimodal
+filter behavior inherited from TextModel.

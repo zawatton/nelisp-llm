@@ -371,6 +371,16 @@ Append MoE interval and expert-used metadata when MOE-P is true."
                   (list 'add_layer_norm_rms_eps norm-eps)
                   (list 'add_pooling_type "CLS")))))
 
+(defun nl-llm-convert-neobert-filter-tensor-name (name)
+  "Apply b13726 NeoBert.filter_tensors to NAME.
+Drop decoder tensors, strip a leading `model.' wrapper, and pass remaining
+names through the inherited BERT and TextModel filters."
+  (unless (string-prefix-p "decoder." name)
+    (when (string-prefix-p "model." name)
+      (setq name (substring name 6)))
+    (nl-llm-convert-bert-filter-tensor-name
+     name #'nl-llm-convert-filter-text-tensor-name)))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)
