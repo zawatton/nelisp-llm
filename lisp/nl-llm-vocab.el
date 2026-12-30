@@ -1567,69 +1567,49 @@ Each result is a cons whose car is `raw' or `token'."
        (not (nl-llm-unicode-digit-p c))))
 
 (defun nl-llm-vocab--zonos3-chunks (text)
-  "Split TEXT with Zonos3's whole-text regex and left-grouped number runs."
-  (let ((i 0) (start 0) (n (length text)) out)
+  "Split TEXT with Zonos3's ordered regex alternatives."
+  (let ((i 0) (pending 0) (n (length text)) out)
     (while (< i n)
-      (let* ((c (aref text i))
-             (prefix (and (= c ?\s) (< (1+ i) n)
-                          (nl-llm-vocab--zonos3-punct-p (aref text (1+ i)))))
-             (punct-start (if prefix (1+ i) i))
-             (punct-end punct-start))
-        (cond
-         ((nl-llm-unicode-digit-p c)
-          (when (< start i)
-            (setq out (nconc out (list (substring text start i)))))
-          (let ((end i))
-            (while (and (< i n) (nl-llm-unicode-digit-p (aref text i)))
-              (setq i (1+ i)))
-            (while (< end i)
-              (let ((next (min i (+ end 3))))
-                (setq out (nconc out (list (substring text end next))))
-                (setq end next)))
-            (setq start i)))
-         ((progn
+      (let* ((c (aref text i)) (end nil))
+        ;; First alternative: N{1,3}, greedily taking at most three numbers.
+        (when (nl-llm-unicode-digit-p c)
+          (setq end (1+ i))
+          (while (and (< end n) (< (- end i) 3)
+                      (nl-llm-unicode-digit-p (aref text end)))
+            (setq end (1+ end))))
+        ;; Second alternative: optional ASCII space, then at least two
+        ;; non-space/non-letter/non-number characters and CR/LF/slash suffix.
+        (unless end
+          (let* ((punct-start (if (and (= c ?\s) (< (1+ i) n))
+                                  (1+ i) i))
+                 (punct-end punct-start))
             (while (and (< punct-end n)
                         (nl-llm-vocab--zonos3-punct-p (aref text punct-end)))
               (setq punct-end (1+ punct-end)))
-            (>= (- punct-end punct-start) 2))
-          (when (< start i)
-            (setq out (nconc out (list (substring text start i)))
-                  start i))
-          (setq i punct-end)
-          (while (and (< i n) (memq (aref text i) '(?\r ?\n ?/)))
-            (setq i (1+ i)))
-          (setq out (nconc out (list (substring text start i))) start i))
-         ((= c ?\s)
-          (let ((end i))
-            (while (and (< end n) (= (aref text end) ?\s))
-              (setq end (1+ end)))
+            (when (>= (- punct-end punct-start) 2)
+              (setq end punct-end)
+              (while (and (< end n) (memq (aref text end) '(?\r ?\n ?/)))
+                (setq end (1+ end))))))
+        ;; Third alternative: ASCII spaces+(?!\S). Greedy matching backs
+        ;; off one space when the run is followed by a non-space character.
+        (when (and (not end) (= c ?\s))
+          (let ((space-end (1+ i)))
+            (while (and (< space-end n) (= (aref text space-end) ?\s))
+              (setq space-end (1+ space-end)))
             (cond
-             ((or (= end n) (nl-llm-unicode-space-p (aref text end)))
-              (when (< start i)
-                (setq out (nconc out (list (substring text start i)))))
-              (setq out (nconc out (list (substring text i end)))
-                    i end start end))
-             (t
-              (when (< start i)
-                (setq out (nconc out (list (substring text start i)))))
-              (cond
-               ((> (- end i) 1)
-                (let ((last (1- end)))
-                  (setq out (nconc out (list (substring text i last)))
-                        start last i last)))
-               ((or (nl-llm-unicode-letter-p (aref text end))
-                    (and (nl-llm-vocab--zonos3-punct-p (aref text end))
-                         (or (= (1+ end) n)
-                             (not (nl-llm-vocab--zonos3-punct-p
-                                   (aref text (1+ end)))))))
-                (setq i end))
-               (t
-                (setq out (nconc out (list (substring text i end)))
-                      i end start end)))))))
-         (t (setq i (1+ i))))))
-    (when (< start n)
-      (setq out (nconc out (list (substring text start n)))))
-    out))
+             ((or (= space-end n)
+                  (nl-llm-unicode-space-p (aref text space-end)))
+              (setq end space-end))
+             ((> (- space-end i) 1)
+              (setq end (1- space-end))))))
+        (if end
+            (progn
+              (when (< pending i) (push (substring text pending i) out))
+              (push (substring text i end) out)
+              (setq i end pending end))
+          (setq i (1+ i)))))
+    (when (< pending n) (push (substring text pending n) out))
+    (nreverse out)))
 
 (defun nl-llm-vocab--flint-cjk-p (c)
   "Return non-nil for the CJK ranges in the Flint regex."

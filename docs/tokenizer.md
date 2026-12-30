@@ -721,4 +721,10 @@ second pass now preserves the `Nd` boundary check after the separate decimal
 `num3` pass. AFMOE's right-grouping pass now applies only to decimal digits,
 so adjacent Roman-number-category characters remain in the following pass.
 The 120-case focused Tiny Aya and AFMOE variants now pass on both runtimes.
-Seed 903105 is running with both regression shapes included.
+Seed 903105 completed with 7 ID differences per runtime across 7,080 cases,
+all in Zonos3; detokenized bytes matched. Zonos3's three regex alternatives
+are now scanned in source order: up to three numbers, a punctuation run with
+its optional space and CR/LF/slash suffix, then ASCII-space backtracking.
+The 120-case variants for Qwen2 and GPT-2 now pass with zero ID and
+detokenized-byte differences on both runtimes. The generator includes nine
+Zonos3 whitespace and line-ending regression shapes. A fresh seed is pending.

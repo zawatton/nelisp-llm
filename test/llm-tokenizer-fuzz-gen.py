@@ -199,10 +199,18 @@ for index, (base, overrides) in enumerate(jobs):
     (outdir / (str(index) + ".gguf")).write_bytes(build(raw, kv, overrides))
     with (outdir / (str(index) + ".in")).open("w", encoding="ascii") as stream:
         for case_index in range(ncase):
+            zonos3_shapes = (
+                "\n \n \n \n \n D`Tm", "\n\n\n\n\n2807475你好",
+                "    ∙▭⛓ⓥhello\n camelCase", "\n main()ค๔艛殇the",
+                "                        \n \n ⁇a", "a \n\nword",
+                "\r\n\nword", "😀 \n\n word", "======\n \n=====")
             spark_shapes = (" \n", " \na", " \nword", "  \nword",
                             " \n123", "\t\n", "\n\n...", "   \n𝔷",
                             "\r\n\r\na")
-            if (overrides.get("tokenizer.ggml.pre") == "afmoe"
+            if (overrides.get("tokenizer.ggml.pre") == "zonos3"
+                    and case_index < len(zonos3_shapes)):
+                data = zonos3_shapes[case_index].encode()
+            elif (overrides.get("tokenizer.ggml.pre") == "afmoe"
                     and case_index == 0):
                 data = "1,000,000Ⅷ3.14".encode()
             elif (overrides.get("tokenizer.ggml.pre") == "spark2_5"
