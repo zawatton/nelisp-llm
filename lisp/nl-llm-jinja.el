@@ -3980,6 +3980,24 @@ When CALLER is non-nil, bind it as the macro's caller function."
       (when pair (setcdr pair value)))))
   value)
 
+(defun nl-llm-jinja--store-array-aliases (vars old new)
+  "Replace direct bindings to OLD array with NEW in VARS."
+  (cond
+   ((hash-table-p vars)
+    (maphash (lambda (key value)
+               (when (eq value old) (puthash key new vars)))
+             vars))
+   ((and (listp vars) (keywordp (car-safe vars)))
+    (let ((tail vars))
+      (while tail
+        (when (eq (cadr tail) old) (setcar (cdr tail) new))
+        (setq tail (cddr tail)))))
+   ((listp vars)
+    (dolist (pair vars)
+      (when (and (consp pair) (eq (cdr pair) old))
+        (setcdr pair new)))))
+  new)
+
 (defun nl-llm-jinja--store-object-value (vars object-expression value)
   "Store a method's updated VALUE through variable OBJECT-EXPRESSION."
   (when (and (consp object-expression) (eq (car object-expression) 'var))
@@ -4003,6 +4021,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
       (signal 'error (list "Attempting to modify immutable type")))
      (let ((updated (vconcat array (vector (car arguments)))))
        (nl-llm-jinja--store-object-value vars object-expression updated)
+      (nl-llm-jinja--store-array-aliases vars array updated)
        updated))
     ("pop"
      (when (> (length arguments) 1)
@@ -4026,6 +4045,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
                (updated (vconcat (cl-subseq (append array nil) 0 index)
                                  (cl-subseq (append array nil) (1+ index)))))
            (nl-llm-jinja--store-object-value vars object-expression updated)
+           (nl-llm-jinja--store-array-aliases vars array updated)
            item)))
     (_ (error "Unknown Jinja array mutation: %s" name))))
 
