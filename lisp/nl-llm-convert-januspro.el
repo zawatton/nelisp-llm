@@ -37,6 +37,21 @@
                      skip-prefixes)
       (cons (nl-llm-convert-modelbase-filter-tensor-name name) generator))))
 
+(defun nl-llm-convert-januspro-vision-initialize-hparams (hparams)
+  "Apply JanusProVisionModel.__init__'s intermediate-size fallback to HPARAMS."
+  (unless (hash-table-p hparams)
+    (signal 'error (list "AssertionError: ")))
+  (let ((missing (make-symbol "missing")))
+    (when (eq (gethash "intermediate_size" hparams missing) missing)
+      (let ((mlp-ratio (gethash "mlp_ratio" hparams missing))
+            (hidden-size (gethash "hidden_size" hparams missing)))
+        (unless (or (eq mlp-ratio missing) (eq mlp-ratio :null)
+                    (eq hidden-size missing) (eq hidden-size :null))
+          (puthash "intermediate_size"
+                   (nl-llm-convert--round-to-even (* hidden-size mlp-ratio))
+                   hparams))))
+    hparams))
+
 (provide 'nl-llm-convert-januspro)
 
 ;;; nl-llm-convert-januspro.el ends here

@@ -781,3 +781,9 @@ auxiliary-generation prefixes, then applies the shared ModelBase name rewrites
 while retaining each loader. The source-AST oracle checks the prefixes, near
 misses, name rewrites, and 1,280 seeded names; all 1,295 cases pass on Emacs
 and NeLisp.
+
+Janus-Pro vision initialization now preserves an existing `intermediate_size`
+and derives it only when both `hidden_size` and `mlp_ratio` are present and
+non-null. The derived value uses Python ties-to-even rounding; the source-AST
+oracle checks the fallback and no-op branches, including explicit null and
+halfway values, and all 1,293 cases pass on Emacs and NeLisp.
