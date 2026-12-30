@@ -197,3 +197,7 @@ slice offsets, and delegates all names and resulting tensors to the parent.
 RoBERTa `filter_tensors` matches 1,292 source-generated inputs through its
 prefix removal, BERT rewrite and skip rules, and the TextModel multimodal
 filter chain.
+
+The RoBERTa initializer now matches 1,285 source-executed cases for pad token
+IDs and position embedding limits, including missing/null pad IDs and negative,
+zero, and positive IDs.
