@@ -229,6 +229,40 @@ Return a plist containing :hparams, :block-count, and :rope-parameters."
     (list :hparams normalized :block-count block-count
           :rope-parameters rope-parameters))))
 
+(defun nl-llm-convert-model-registry-new ()
+  "Return empty text/mmproj registry for b13726 ModelBase registrations."
+  (let ((registry (make-hash-table :test 'equal)))
+    (puthash "TEXT" (make-hash-table :test 'equal) registry)
+    (puthash "MMPROJ" (make-hash-table :test 'equal) registry)
+    registry))
+
+(defun nl-llm-convert-model-registry-register
+    (registry model-arch class-value names)
+  "Register NAMES for CLASS-VALUE in REGISTRY using b13726 class routing.
+
+MODEL-ARCH equal to `MMPROJ' routes to the mmproj table; all other model
+architectures route to text.  Return CLASS-VALUE like the decorator."
+  (unless names (error "AssertionError: "))
+  (let ((table (gethash (if (equal model-arch "MMPROJ") "MMPROJ" "TEXT")
+                        registry)))
+    (dolist (name names) (puthash name class-value table)))
+  class-value)
+
+(defun nl-llm-convert-model-registry-lookup (registry architecture
+                                                      &optional model-type)
+  "Return ARCHITECTURE's registered class from REGISTRY.
+
+MODEL-TYPE defaults to `TEXT'.  Missing entries signal b13726's
+`NotImplementedError' message."
+  (let* ((type (or model-type "TEXT"))
+         (table (gethash type registry))
+         (missing (make-symbol "missing"))
+         (value (and table (gethash architecture table missing))))
+    (if (eq value missing)
+        (error "NotImplementedError: Architecture %s not supported!"
+               (nl-llm-convert--python-repr architecture))
+      value)))
+
 (defun nl-llm-convert-textmodel-initial-state (hparams model-arch
                                                      &optional mistral-format)
   "Return b13726 TextModel.__init__ state for HPARAMS and MODEL-ARCH.
