@@ -431,6 +431,8 @@ CASES = [
      "{{ 'bad'|float(ignored=1, 8)|tojson }}", {}),
     ("map attribute reads its original argument slot",
      "{{ [{'name': 'Ada'}]|map(unexpected=1, 'name')|tojson }}", {}),
+    ("divisibleby -1 with INT64_MIN",
+     "{{ x is divisibleby(-1) }}", {"x": -(1 << 63)}),
 ]
 
 
