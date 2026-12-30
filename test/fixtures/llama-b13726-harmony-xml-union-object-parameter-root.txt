@@ -1,0 +1,3 @@
+harmony-xml-parameter-value-67 ::= harmony-xml-parameter-value-67-0 | integer
+harmony-xml-parameter-value-67-0 ::= "{" space harmony-xml-parameter-value-67-0-x-kv space "}"
+harmony-xml-parameter-value-67-0-x-kv ::= "\"x\"" space ":" space integer
