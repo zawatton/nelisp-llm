@@ -98,6 +98,8 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("for-tag-eof", "parser: Parser Error: Expected %} (Got )"),
                       ("expr-operator-eof", "parser: Parser Error: Unexpected EOF"),
                       ("expr-operator-closed", "Unexpected token: }} of type 11"),
+                      ("expr-unclosed-group",
+                       "parser: Parser Error: Expected ) (Got }})"),
                       ("expr-empty-closed", "parser: Parser Error: Expected expression (Got }})"),
                       ("expr-not-closed", "Unexpected token: }} of type 11"),
                       ("expr-not-eof", "parser: Parser Error: Unexpected EOF"),

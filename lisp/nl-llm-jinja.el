@@ -288,6 +288,23 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                suffix)
           (list object (match-string 1 suffix) (match-string 2 suffix)))))))
 
+(defun nl-llm-jinja--unclosed-parenthesis-p (expression)
+  "Return non-nil when EXPRESSION has an unclosed parenthesis outside strings."
+  (let ((position 0) (depth 0) (quote-char nil) (escaped nil))
+    (while (< position (length expression))
+      (let ((character (aref expression position)))
+        (cond
+         (quote-char
+          (cond (escaped (setq escaped nil))
+                ((eq character ?\\) (setq escaped t))
+                ((eq character quote-char) (setq quote-char nil))))
+         ((memq character '(39 34)) (setq quote-char character))
+         ((eq character ?\() (setq depth (1+ depth)))
+         ((and (eq character ?\)) (> depth 0))
+          (setq depth (1- depth)))))
+      (setq position (1+ position)))
+    (> depth 0)))
+
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
   (catch 'nl-llm-jinja--comparison-chain
@@ -296,6 +313,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                    " not in " " in ")
                   ("~") ("+" "-") ("*" "//" "/" "%")))
         (match (nl-llm-jinja--find-operator expression '(" if ") :first)))
+    (when (and (not nl-llm-jinja--expression-at-eof)
+               (nl-llm-jinja--unclosed-parenthesis-p expression))
+      (error "parser: Parser Error: Expected ) (Got }})"))
     (when (string-empty-p expression)
       (error (if nl-llm-jinja--expression-at-eof
                  "parser: Parser Error: Unexpected EOF"
