@@ -254,6 +254,13 @@ Sorted the ranges in code point order to match the source range set. The
 DeepSeek LLM 120-case subset then matched all IDs and detokenized bytes on both
 runtimes.
 
+After these ports, broad seed 87333 (59 vocabularies, 120 cases each) reports
+6,960 cases, with Emacs at 187 ID, 5 unparse-detokenization and 5 plain
+detokenization differences; NeLisp has 185, 3 and 3 respectively. This is still
+far from the required zero-difference result. The runner output includes the
+failing model summaries and first examples; these totals are retained here so
+future fixes can be measured against this seed.
+
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in
