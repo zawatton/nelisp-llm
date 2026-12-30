@@ -1344,9 +1344,8 @@ Each result is a cons whose car is `raw' or `token'."
             (setq j (1+ i) matched t)))
         (unless matched
           (when (nl-llm-unicode-space-p c)
-            (let ((end (1+ i)) line-end non-ascii-space)
+            (let ((end (1+ i)) line-end)
               (while (and (< end n) (nl-llm-unicode-space-p (aref text end)))
-                (when (> (aref text end) #x7f) (setq non-ascii-space t))
                 (setq end (1+ end)))
               (let ((k i))
                 (while (< k end)
@@ -1354,16 +1353,18 @@ Each result is a cons whose car is `raw' or `token'."
                     (setq line-end (1+ k)))
                   (setq k (1+ k))))
               (setq j (if spark end (or line-end end)))
-              ;; Non-ASCII separators stay together under the source space
-              ;; class; ASCII runs can reserve the final optional prefix.
-              (if (or line-end non-ascii-space)
-                  (setq matched t)
-                (unless (and (> (- j i) 1) (< j n)
-                             (or (nl-llm-unicode-letter-p (aref text j))
-                                 (nl-llm-unicode-mark-p (aref text j))
-                                 (nl-llm-unicode-punct-p (aref text j))
-                                 (nl-llm-unicode-symbol-p (aref text j))))
-                  (setq matched t))))))
+              ;; CJK runs were isolated by the preceding regex pass, so a
+              ;; whitespace run before CJK is at the end of this chunk.
+              (let ((cjk-next
+                     (and (< j n)
+                          (let ((next (aref text j)))
+                            (or (and (<= #x4e00 next) (<= next #x9fa5))
+                                (and (<= #x3040 next) (<= next #x309f))
+                                (and (<= #x30a0 next) (<= next #x30ff)))))))
+                (cond
+                 ((or line-end cjk-next (= j n)) (setq matched t))
+                 ((> (- j i) 1) (setq j (1- j) matched t))
+                 (t (setq matched t)))))))
         (if matched
             (progn
               (when (< pending i) (push (substring text pending i) out))
