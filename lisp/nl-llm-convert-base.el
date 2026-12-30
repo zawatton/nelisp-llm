@@ -1575,6 +1575,25 @@ OVERRIDDEN-MODIFIER indicates that a subclass overrides `modify_tensors'."
         (list scale)
       :null)))
 
+(defun nl-llm-convert-tag-prec-a4 (hf-name gguf-name global-algo layer-algos prec-a4)
+  "Apply b13726 `ModelBase._tag_prec_a4' to the supplied quantization state."
+  (let ((name (replace-regexp-in-string "\\.weight\\'" "" hf-name))
+        (table (or prec-a4 (make-hash-table :test 'equal)))
+        (algo global-algo)
+        (found nil))
+    (setq name (replace-regexp-in-string "\\.bias\\'" "" name))
+    (while (and name (> (length name) 0) (not found))
+      (unless (eq (gethash name layer-algos :missing) :missing)
+        (setq algo (gethash name layer-algos))
+        (setq found t))
+      (unless found
+        (if (string-match "\\.[^.]*\\'" name)
+            (setq name (substring name 0 (match-beginning 0)))
+          (setq name ""))))
+    (when (equal algo "W4A16_NVFP4")
+      (puthash gguf-name :false table))
+    table))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 

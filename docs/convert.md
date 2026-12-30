@@ -437,6 +437,9 @@ architectures and varied names pass on Emacs and NeLisp.
 `ModelBase._transform_fp8_scale` now preserves a scale only for the base
 `modify_tensors` implementation and one mapped weight. Its source test covers
 base and override types across 2,422 architecture/name cases on both runtimes.
+`ModelBase._tag_prec_a4` now selects the closest quantized-layer algorithm and
+adds the GGUF tensor tag for `W4A16_NVFP4`. Its source method passes 5 named
+precedence cases and 512 seeded module trees on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.
