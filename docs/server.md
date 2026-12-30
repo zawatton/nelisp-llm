@@ -364,11 +364,11 @@ precedence difference. The validation difference is now covered by a test for
 and backend fixes. The initial NeLisp run on seed 951 used a six-second client
 timeout and reported 33 reference-side timeouts for otherwise valid requests
 without a generation limit. The fuzzer now gives both HTTP clients a 60-second
-timeout. With that timeout, seed 951 completed 1,000 comparisons on Emacs and
-1,000 on NeLisp: each runtime matched all 650 successful responses and all 350
-error responses, with zero differences. The Emacs and NeLisp suites pass all
-140 tests each; strict Emacs byte-compilation passes with warnings treated as
-errors.
+timeout. With that timeout, seeds 951–955 each completed 1,000 comparisons on
+both Emacs and NeLisp. Each runtime matched 3,182 successful response statuses
+and 1,818 complete error responses across the 5,000 requests, with zero
+differences. The Emacs and NeLisp suites pass all 140 tests each; strict Emacs
+byte-compilation passes with warnings treated as errors.
 
 The `/tokenize` route now matches b13726 for absent, scalar, object, and mixed
 string/token-array content. Its fixture covers 17 input shapes, including
