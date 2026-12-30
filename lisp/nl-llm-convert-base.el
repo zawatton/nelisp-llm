@@ -955,6 +955,23 @@ mean absolute input value, clamped to a minimum scale of 1e-5."
                (inverse (nl-llm-convert--float32 (/ 1.0 scale))))
           (transform weight inverse))))))
 
+(defun nl-llm-convert-bitnet-should-quantize-p (mapped-name block-id)
+  "Return whether BitnetModel.modify_tensors quantizes MAPPED-NAME.
+Match the seven b13726 projection tensor kinds with BLOCK-ID and the
+canonical GGUF weight suffix."
+  (let ((types '("ATTN_Q" "ATTN_K" "ATTN_V" "ATTN_OUT"
+                 "FFN_UP" "FFN_DOWN" "FFN_GATE")))
+    (cl-some
+     (lambda (type)
+       (let ((template (cdr (assoc-string type nl-llm-convert--tensor-names))))
+         (when template
+           (let ((name (if (string-match-p "{bid}" template)
+                           (and (integerp block-id)
+                                (nl-llm-convert--format-tensor-template template block-id))
+                         (and (null block-id) template))))
+             (and name (equal mapped-name (concat name ".weight")))))))
+     types)))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

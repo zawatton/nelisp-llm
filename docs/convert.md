@@ -307,10 +307,12 @@ Bienenelfe1's GGUF method matches 66 source executions for shared expert width, 
 
 BitNet's SentencePiece vocabulary delegation and its model-specific linear
 RoPE scaling metadata (`LINEAR`, factor `1.0`) now match the b13726 methods in
-Emacs and NeLisp tests. The full weight quantization and tensor path remains
-outside this method-level increment. A nested-list float32 implementation of
-the ternary weight quantizer is present and passes a hand smoke check in both
-runtimes. Its source-generated tensor suite is blocked in this container:
+Emacs and NeLisp tests. Its `modify_tensors` selector matches 94 source
+executions spanning the seven quantized tensor kinds, bias suffixes, missing
+block ids, unrelated tensors, and 64 varied random cases. A nested-list
+float32 implementation of the ternary weight quantizer is present and passes
+a hand smoke check in both runtimes. Its source-generated tensor suite is
+blocked in this container:
 `python3` has no `torch` module (`ModuleNotFoundError: No module named 'torch'`),
 so no generated outputs are claimed for quantization yet. Float16, bfloat16,
 non-finite, and subnormal tensor cases also remain unverified.
