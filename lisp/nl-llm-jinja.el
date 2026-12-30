@@ -964,6 +964,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                 (setq index (1+ (nth 1 end-result))))))
            ((equal tag "filter")
             (let* ((filter-source (string-trim (substring (cdr token) (length "filter"))))
+                   (_ (when (string-empty-p filter-source)
+                        (error "Unexpected token: %%} of type 9")))
                    (filter-spec (nl-llm-jinja--parse-filter filter-source))
                    (body-result (nl-llm-jinja--parse-sequence
                                  tokens (1+ index) '("endfilter"))))
@@ -980,6 +982,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                     index (1+ (nth 1 body-result)))))
            ((equal tag "call")
             (let* ((header (string-trim (substring (cdr token) (length "call"))))
+                   (_ (when (string-empty-p header)
+                        (error "Unexpected token: %%} of type 9")))
                    (caller-parameters nil)
                    (callee-source header))
               (when (string-match
@@ -1009,7 +1013,11 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (unless (string-match
                      "\\`macro[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\)[[:space:]]*(\\(\\(?:.\\|\n\\)*\\))[[:space:]]*\\'"
                      (cdr token))
-              (error "Invalid Jinja macro statement: %s" (cdr token)))
+              (if (string-match
+                   "\\`macro[[:space:]]+[[:alpha:]_][[:alnum:]_]*[[:space:]]*\\'"
+                   (cdr token))
+                  (error "parser: Parser Error: Expected ( (Got %%})")
+                (error "Invalid Jinja macro statement: %s" (cdr token))))
             (let* ((name (match-string 1 (cdr token)))
                    (source (match-string 2 (cdr token)))
                    (params (if (string-empty-p (string-trim source)) nil
