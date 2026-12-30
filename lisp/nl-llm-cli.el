@@ -1128,6 +1128,261 @@ Ampersands are replaced first so newly inserted entities are not re-escaped."
     (setq text (replace-regexp-in-string "\"" "&quot;" text t t))
     (replace-regexp-in-string "'" "&#39;" text t t)))
 
+(defun nl-llm-cli--eval-json-escape-ascii (text)
+  "Return a JSON string for TEXT with Python `json.dumps' ASCII escaping."
+  (let ((encoded (json-encode-string text)) (index 0) (out ""))
+    (while (< index (length encoded))
+      (let ((char (aref encoded index)))
+        (if (<= char 127)
+            (setq out (concat out (char-to-string char)))
+          (setq out
+                (concat out
+                        (if (<= char #xffff)
+                            (format "\\u%04x" char)
+                          (let* ((value (- char #x10000))
+                                 (high (+ #xd800 (ash value -10)))
+                                 (low (+ #xdc00 (logand value #x3ff))))
+                            (format "\\u%04x\\u%04x" high low))))))
+      (setq index (1+ index))))
+    out))
+
+(defun nl-llm-cli--eval-json-pairs (object)
+  "Return ordered key/value pairs for JSON OBJECT."
+  (cond
+   ((hash-table-p object)
+    (let (pairs)
+      (maphash (lambda (key value) (push (cons key value) pairs)) object)
+      (nreverse pairs)))
+   ((and (listp object) object (keywordp (car object)))
+    (let (pairs)
+      (while object
+        (push (cons (substring (symbol-name (pop object)) 1) (pop object)) pairs))
+      (nreverse pairs)))
+   ((and (listp object) (or (null object) (consp (car object)))) object)
+   (t nil)))
+
+(defun nl-llm-cli--eval-json-pretty (value &optional depth)
+  "Format VALUE like Python `json.dumps(value, indent=2)'."
+  (let ((depth (or depth 0)))
+    (cond
+     ((stringp value) (nl-llm-cli--eval-json-escape-ascii value))
+     ((equal value '(:json-empty-object)) "{}")
+     ((or (eq value t) (eq value :true)) "true")
+     ((or (null value) (eq value :null)) "null")
+     ((eq value :false) "false")
+     ((numberp value) (format "%s" value))
+     ((or (hash-table-p value)
+          (and (listp value) value
+               (or (keywordp (car value)) (consp (car value)))))
+      (let ((pairs (nl-llm-cli--eval-json-pairs value)))
+        (if (null pairs) "{}"
+          (concat "{\n"
+                  (mapconcat
+                   (lambda (pair)
+                     (concat (make-string (* 2 (1+ depth)) ? )
+                             (nl-llm-cli--eval-json-escape-ascii
+                              (format "%s" (car pair)))
+                             ": " (nl-llm-cli--eval-json-pretty (cdr pair) (1+ depth))))
+                   pairs ",\n")
+                  "\n" (make-string (* 2 depth) ? ) "}"))))
+     ((or (vectorp value) (listp value))
+      (let ((items (append value nil)))
+        (if (null items) "[]"
+          (concat "[\n"
+                  (mapconcat (lambda (item)
+                               (concat (make-string (* 2 (1+ depth)) ? )
+                                       (nl-llm-cli--eval-json-pretty item (1+ depth))))
+                             items ",\n")
+                  "\n" (make-string (* 2 depth) ? ) "]"))))
+     (t "null"))))
+
+(defun nl-llm-cli-eval-state-dump-html (state tasks-to-save all-cases)
+  "Render and write the llama-eval HTML report for STATE.
+TASKS-TO-SAVE is a list of (INDEX . TASK-ID) pairs and ALL-CASES maps ids to
+result plists.  Return the exact document written beside STATE's output file."
+  (let* ((completed 0) (n-correct 0) (n-server-errors 0) (rows nil)
+         (n-pending 0) (accuracy 0.0) (ci '(0.0 1.0)) (groups nil)
+         (sampling (nl-llm-cli-eval-state-sampling-config state))
+         (sampling-parts nil) (summary-rows "") (rows-html "") html-content)
+    (maphash (lambda (_id row)
+               (let ((status (plist-get row :status)))
+                 (when (equal status "ok")
+                   (setq completed (1+ completed))
+                   (when (plist-get row :correct) (setq n-correct (1+ n-correct))))
+                 (when (equal status "server_error")
+                   (setq n-server-errors (1+ n-server-errors)))))
+             all-cases)
+    (setq n-pending (- (length tasks-to-save) completed n-server-errors))
+    (when (> completed 0)
+      (setq accuracy (* 100.0 (/ (float n-correct) completed))
+            ci (nl-llm-cli-wilson-interval n-correct completed)))
+    (when (and (listp sampling) (keywordp (car sampling)))
+      (while sampling
+        (let ((key (substring (symbol-name (pop sampling)) 1))
+              (value (pop sampling)))
+          (unless (null value)
+            (push (format "%s=%s" key value) sampling-parts))))
+      (setq sampling-parts (nreverse sampling-parts)))
+    (let ((sampling-str (if sampling-parts (mapconcat #'identity sampling-parts ", ") "default")))
+      (dolist (task tasks-to-save)
+        (let* ((task-id (cdr task))
+               (case (gethash task-id all-cases))
+               (case (or case nil))
+               (status (or (plist-get case :status) "pending"))
+               (expected (or (plist-get case :expected) ""))
+               (answer (if (and (equal status "ok") (plist-get case :answer))
+                           (plist-get case :answer) ""))
+               (correct (and (equal status "ok") (plist-get case :correct)))
+               (response (or (plist-get case :response) ""))
+               (prompt (or (plist-get case :prompt) ""))
+               (grader (or (plist-get case :grader_log) (make-hash-table :test 'equal)))
+               (tokens (plist-get case :tokens))
+               (tps (plist-get case :tps_gen))
+               (t-gen (plist-get case :t_gen_ms))
+               (reasoning (or (plist-get case :reasoning_content) ""))
+               (server (or (plist-get case :server_name) ""))
+               (status-class (cond ((equal status "ok") (if correct "correct" "incorrect"))
+                                   ((equal status "pending") "pending")
+                                   ((equal status "server_error") "server-error")
+                                   (t "error")))
+               (status-text (cond ((equal status "ok") (if correct "✓" "✗"))
+                                  ((equal status "pending") "–")
+                                  ((equal status "server_error") "⚠") (t "!")))
+               (transcript (plist-get grader :transcript))
+               (transcript-link
+                (if (and (stringp transcript) (string-suffix-p ".json" transcript))
+                    (let ((base (substring transcript 0 -5)))
+                      (format "<b>Transcript</b> <a href=\"%s.html\">%s.html</a><br>"
+                              (nl-llm-cli-eval-escape-html base)
+                              (nl-llm-cli-eval-escape-html base)))
+                  "")))
+          (push
+           (format
+            (concat "<tr class=\"task-row\" onclick=\"toggleDetails('%s')\">\n"
+                    "                <td>%s</td>\n                <td class=\"%s\">%s</td>\n"
+                    "                <td>%s</td>\n                <td class=\"%s\">%s</td>\n"
+                    "                <td>%s</td>\n                <td>%s</td>\n"
+                    "                <td>%s</td>\n                <td>%s</td>\n"
+                    "            </tr>\n            <tr id=\"details-%s\" class=\"details-row\">\n"
+                    "                <td colspan=\"8\">\n                    <div class=\"details-content\">\n"
+                    "                        %s\n                        <b>Prompt</b><pre>%s</pre>\n"
+                    "                        <b>Response</b><pre>%s</pre>\n                        %s\n"
+                    "                        <b>Grader</b><pre>%s</pre>\n"
+                    "                    </div>\n                </td>\n            </tr>")
+            task-id task-id status-class status-text
+            (nl-llm-cli-eval-escape-html expected)
+            (if (equal status "ok") status-class "")
+            (nl-llm-cli-eval-escape-html answer)
+            (if tokens (format "%s" tokens) "")
+            (if tps (format "%.1f" tps) "")
+            (if t-gen (format "%.1f" (/ t-gen 1000.0)) "")
+            (nl-llm-cli-eval-escape-html server) task-id transcript-link
+            (nl-llm-cli-eval-escape-html prompt)
+            (nl-llm-cli-eval-escape-html response)
+            (if (> (length reasoning) 0)
+                (format "<b>Reasoning</b><pre>%s</pre>"
+                        (nl-llm-cli-eval-escape-html reasoning)) "")
+            (nl-llm-cli-eval-escape-html (nl-llm-cli--eval-json-pretty grader)))
+           rows)))
+      (setq rows-html (mapconcat #'identity (nreverse rows) "\n"))
+      (maphash
+       (lambda (task-id case)
+         (when (equal (plist-get case :status) "ok")
+           (let* ((pidx (or (plist-get case :problem_idx)
+                            (let* ((parts (split-string task-id "_"))
+                                   (count (length parts)))
+                              (if (>= count 3)
+                                  (string-to-number (car (last parts))) 0))))
+                  (found (assoc pidx groups)))
+             (if found (setcdr found (cons case (cdr found)))
+               (push (cons pidx (list case)) groups)))))
+       all-cases)
+      (when groups
+        (setq groups (sort groups (lambda (a b) (< (car a) (car b)))))
+        (setq summary-rows
+              (mapconcat
+               (lambda (group)
+                 (let* ((cases (cdr group)) (runs (length cases)) (n-ok 0)
+                        (tokens nil) (tps nil) (tg nil))
+                   (dolist (case cases)
+                     (when (plist-get case :correct) (setq n-ok (1+ n-ok)))
+                     (when (plist-get case :tokens) (push (plist-get case :tokens) tokens))
+                     (when (plist-get case :tps_gen) (push (plist-get case :tps_gen) tps))
+                     (when (plist-get case :t_gen_ms)
+                       (push (/ (plist-get case :t_gen_ms) 1000.0) tg)))
+                   (let ((stat
+                          (lambda (values integer-p)
+                            (if (null values) '("–" "–" "–")
+                              (list (if integer-p (format "%.0f" (apply #'min values))
+                                      (format "%.1f" (apply #'min values)))
+                                    (if integer-p (format "%.0f" (/ (apply #'+ values) (float (length values))))
+                                      (format "%.1f" (/ (apply #'+ values) (float (length values)))))
+                                    (if integer-p (format "%.0f" (apply #'max values))
+                                      (format "%.1f" (apply #'max values))))))))
+                     (let ((tk (funcall stat tokens t)) (tp (funcall stat tps nil))
+                           (ts (funcall stat tg nil)))
+                       (format
+                        (concat "<tr class=\"summary-row\">\n"
+                                "                    <td>%03d</td>\n                    <td>%d</td>\n"
+                                "                    <td>%d/%d</td>\n                    <td>%s</td><td>%s</td><td>%s</td>\n"
+                                "                    <td>%s</td><td>%s</td><td>%s</td>\n"
+                                "                    <td>%s</td><td>%s</td><td>%s</td>\n                </tr>")
+                        (car group) runs n-ok runs
+                        (nth 0 tk) (nth 1 tk) (nth 2 tk)
+                        (nth 0 tp) (nth 1 tp) (nth 2 tp)
+                        (nth 0 ts) (nth 1 ts) (nth 2 ts))))))
+               groups "\n")))
+      (setq html-content
+            (concat
+             "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n<title>"
+             (upcase (nl-llm-cli-eval-state-dataset-type state)) " Eval</title>\n"
+             "<style>\n        body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #fff; color: #222; }\n"
+             "        .bar { padding: 8px 0; font-size: 13px; color: #555; font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 12px; align-items: baseline; }\n"
+             "        .bar .label { color: #888; }\n        .bar .value { color: #222; }\n"
+             "        table { width: 100%; border-collapse: collapse; font-size: 13px; font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; }\n"
+             "        th { text-align: left; padding: 6px 8px; border-bottom: 2px solid #ccc; font-weight: 600; }\n"
+             "        td { padding: 4px 8px; border-bottom: 1px solid #eee; vertical-align: top; }\n"
+             "        .task-row { cursor: pointer; }\n        .task-row:hover { background: #f5f5f5; }\n"
+             "        .correct { color: #1a7f37; }\n        .incorrect { color: #cf222e; }\n"
+             "        .pending { color: #888; }\n        .error { color: #9a6700; }\n"
+             "        .server-error { color: #8250df; }\n        .details-row { display: none; }\n"
+             "        .details-row.open { display: table-row; }\n        .details-content { padding: 8px 16px; background: #f6f8fa; font-size: 12px; }\n"
+             "        .details-content b { color: #555; }\n        .details-content pre { background: #fff; border: 1px solid #e1e4e8; padding: 8px; overflow-x: auto; white-space: pre-wrap; word-wrap: break-word; margin: 4px 0 8px; }\n"
+             "        .summary-table { margin-bottom: 16px; font-size: 13px; width: 100%; }\n"
+             "        .summary-row { background: #fafbfc; }\n        .summary-row:hover { background: #f5f5f5; }\n"
+             "        .summary-table th { text-align: right; font-weight: 600; }\n        .summary-table th:first-child { text-align: left; }\n"
+             "        .summary-table th[colspan] { text-align: center; }\n        .summary-table td { text-align: right; }\n        .summary-table td:first-child { text-align: left; }\n"
+             "        .tabs { display: flex; border-bottom: 2px solid #ddd; margin: 12px 0 0; }\n"
+             "        .tab-btn { padding: 6px 16px; border: none; background: none; font-size: 13px; cursor: pointer; color: #555; border-bottom: 2px solid transparent; margin-bottom: -2px; font-weight: 500; }\n"
+             "        .tab-btn:hover { color: #222; }\n        .tab-btn.active { color: #222; border-bottom-color: #222; font-weight: 600; }\n"
+             "        .tab-content { display: none; }\n        .tab-content.active { display: block; }\n</style>\n</head>\n<body>\n"
+             "    <div class=\"bar\">\n        <div class=\"label\">Dataset</div><div class=\"value\"><b>"
+             (upcase (nl-llm-cli-eval-state-dataset-type state)) "</b></div>\n"
+             "        <div class=\"label\">Model</div><div class=\"value\"><b>"
+             (or (nl-llm-cli-eval-state-model-name state) "N/A") "</b></div>\n"
+             (format "        <div class=\"label\">Accuracy</div><div class=\"value\"><b>%.1f%%</b> [%.1f%%, %.1f%%]</div>\n" accuracy (* 100.0 (car ci)) (* 100.0 (cadr ci)))
+             (format "        <div class=\"label\">Correct</div><div class=\"value\"><span class=\"correct\">%d</span> / %d</div>\n" n-correct completed)
+             (format "        <div class=\"label\">Pending</div><div class=\"value\">%d</div>\n" n-pending)
+             (format "        <div class=\"label\">Server errors</div><div class=\"value\"><span class=\"server-error\">%d</span></div>\n" n-server-errors)
+             (format "        <div class=\"label\">Time</div><div class=\"value\">%.1fs</div>\n" (or (nl-llm-cli-eval-state-total-time state) 0.0))
+             "        <div class=\"label\">Sampling</div><div class=\"value\">" sampling-str "</div>\n    </div>\n"
+             "    <div class=\"tabs\">\n        <button class=\"tab-btn active\" data-tab=\"detailed\" onclick=\"switchTab(this)\">Detailed</button>\n"
+             "        <button class=\"tab-btn\" data-tab=\"summary\" onclick=\"switchTab(this)\">Summary</button>\n    </div>\n"
+             "    <div id=\"tab-detailed\" class=\"tab-content active\">\n        <table>\n            <thead>\n                <tr>\n"
+             "                    <th>ID</th>\n                    <th></th>\n                    <th>Gold</th>\n                    <th>Answer</th>\n                    <th>Tokens</th>\n                    <th>T/s</th>\n                    <th>Gen s</th>\n                    <th>Server</th>\n"
+             "                </tr>\n            </thead>\n            <tbody>\n                " rows-html "\n            </tbody>\n        </table>\n    </div>\n"
+             "    <div id=\"tab-summary\" class=\"tab-content\">\n        <table class=\"summary-table\">\n            <thead>\n                <tr>\n"
+             "                    <th>Problem</th>\n                    <th>Runs</th>\n                    <th>Correct</th>\n                    <th colspan=\"3\">Tokens</th>\n                    <th colspan=\"3\">T/s</th>\n                    <th colspan=\"3\">Gen s</th>\n"
+             "                </tr>\n                <tr>\n                    <th></th>\n                    <th></th>\n                    <th></th>\n                    <th>min</th><th>avg</th><th>max</th>\n                    <th>min</th><th>avg</th><th>max</th>\n                    <th>min</th><th>avg</th><th>max</th>\n                </tr>\n            </thead>\n            <tbody>\n                " summary-rows "\n            </tbody>\n        </table>\n    </div>\n"
+             "    <script>\n        function toggleDetails(id) { document.getElementById('details-'+id).classList.toggle('open'); }\n"
+             "        function switchTab(btn) {\n            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));\n"
+             "            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));\n            btn.classList.add('active');\n"
+             "            document.getElementById('tab-'+btn.dataset.tab).classList.add('active');\n        }\n    </script>\n</body>\n</html>"))
+    (when (nl-llm-cli-eval-state-output-file state)
+      (let ((path (concat (nl-llm-cli-eval-state-output-file state) ".html")))
+        (with-temp-file path (insert html-content))))
+    html-content)))
+
 (defun nl-llm-cli-eval-state-progress (state task-state total-tasks &optional n-correct)
   "Return one llama-eval progress row for TASK-STATE in STATE.
 TOTAL-TASKS and N-CORRECT match `EvalState.print_progress'."
