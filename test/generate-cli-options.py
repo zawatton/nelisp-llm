@@ -950,8 +950,10 @@ def reference_llama_bench_options(device_names):
             allowed = re.findall(r'\b(?:m|v|type)\s*==\s*"([^"]+)"', body)
         else:
             validator, allowed = None, []
-        vector_string_params = {"model", "hf_repo", "hf_file"}
-        if parameter in vector_string_params and "string_split<std::string>" in body:
+        vector_string_params = {"model", "hf_repo", "hf_file", "cpu_mask"}
+        if validator == "bench-bool-csv":
+            value_transform = "bench-bool-list"
+        elif parameter in vector_string_params and "string_split<std::string>" in body:
             value_transform = "bench-string-list"
         elif validator == "bench-enum" and "string_split<std::string>" in body:
             value_transform = "bench-enum-csv"
@@ -2216,6 +2218,10 @@ def main():
        ((member (plist-get row :value-transform)
                 '("bench-enum-csv" "bench-kv-type-csv"))
         (split-string validated "," nil))
+       ((equal (plist-get row :value-transform) "bench-bool-list")
+        (mapcar (lambda (item)
+                  (if (equal (string-trim item) "1") "true" "false"))
+                (split-string validated "," nil)))
        ((equal (plist-get row :value-transform) "bench-pg-pair")
         (vconcat (mapcar #'string-to-number (split-string validated "," nil))))
        ((member (plist-get row :value-transform)

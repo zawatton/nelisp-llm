@@ -35,7 +35,8 @@ def source_rows(generator):
                 or option["parameter"] == "reps"
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
-                                 "bench-pg-pair")):
+                                 "bench-pg-pair", "bench-bool-list")
+                or option["parameter"] == "cpu_mask"):
             rows[option["parameter"]] = option
     return list(rows.values())
 
@@ -57,6 +58,8 @@ def make_cases(rows, seed, count):
                 f"{left},{right}" for left, right in zip(allowed, allowed[1:]))
         elif transform == "bench-pg-pair":
             values = ("0,0", "1,2", "3,5", "10,20")
+        elif transform == "bench-bool-list":
+            values = ("0", "1", "0,1", "1,0", "1,1,0")
         else:
             values = ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9")
         return rng.choice(values)
@@ -123,6 +126,14 @@ static void emit(const std::vector<int> & values) {
     }
     std::cout << ']';
 }
+static void emit(const std::vector<bool> & values) {
+    std::cout << '[';
+    for (size_t i = 0; i < values.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << std::quoted(values[i] ? "true" : "false");
+    }
+    std::cout << ']';
+}
 int main(int argc, char ** argv) {
     const cmd_params params = parse_cmd_params(argc, argv);
     std::cout << "{\"model\":";
@@ -147,7 +158,14 @@ int main(int argc, char ** argv) {
         if (i) std::cout << ',';
         std::cout << '[' << params.n_pg[i].first << ',' << params.n_pg[i].second << ']';
     }
-    std::cout << "],\"type_k\":[";
+    std::cout << "],\"cpu_mask\":"; emit(params.cpu_mask);
+    std::cout << ",\"cpu_strict\":"; emit(params.cpu_strict);
+    std::cout << ",\"no_kv_offload\":"; emit(params.no_kv_offload);
+    std::cout << ",\"embeddings\":"; emit(params.embeddings);
+    std::cout << ",\"no_op_offload\":"; emit(params.no_op_offload);
+    std::cout << ",\"no_host\":"; emit(params.no_host);
+    std::cout << ",\"repack\":"; emit(params.repack);
+    std::cout << ",\"type_k\":[";
     for (size_t i = 0; i < params.type_k.size(); ++i) {
         if (i) std::cout << ',';
         std::cout << std::quoted(ggml_type_name(params.type_k[i]));
@@ -221,6 +239,13 @@ def lisp_expression(cases):
                       (or (plist-get parsed :n_cpu_moe) [])
                       (or (plist-get parsed :main_gpu) [])
                       (or (plist-get parsed :n_pg) [])
+                      (or (plist-get parsed :cpu_mask) [])
+                      (or (plist-get parsed :cpu_strict) [])
+                      (or (plist-get parsed :no_kv_offload) [])
+                      (or (plist-get parsed :embeddings) [])
+                      (or (plist-get parsed :no_op_offload) [])
+                      (or (plist-get parsed :no_host) [])
+                      (or (plist-get parsed :repack) [])
                       (or (plist-get parsed :type_k) [])
                       (or (plist-get parsed :type_v) [])
                       (or (plist-get parsed :split_mode) [])
@@ -275,7 +300,9 @@ def main():
                 field_order = ("model", "hf_repo", "hf_file", "reps", "n_prompt",
                                "n_gen", "n_depth", "n_batch", "n_ubatch", "n_threads",
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
-                               "n_pg", "type_k", "type_v", "split_mode", "load_mode",
+                               "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
+                               "embeddings", "no_op_offload", "no_host", "repack",
+                               "type_k", "type_v", "split_mode", "load_mode",
                                "lazy_mode")
                 converted = (dict(zip(field_order, got))
                              if isinstance(got, list) and len(got) == len(field_order)
