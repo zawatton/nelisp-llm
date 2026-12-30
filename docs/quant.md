@@ -902,8 +902,10 @@ checkpoint workflow, which remain under Hooks wanted.
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
   200 rows. Sampled rows can now be quantized, dequantized, and scored for each
   candidate type, including the source's activation-value winsorization and
-  inner-product multiplier. Deterministic row sampling is also ported. Model
-  candidate orchestration and complete command-line quantization remain open.
+  inner-product multiplier. Deterministic row sampling and model-level
+  candidate orchestration are also ported. Complete executable parity remains
+  open for checkpoint resume, multi-file split output, buffer/thread controls,
+  and timing/build reporting.
 
 ## Hand-picked type option cases
 
