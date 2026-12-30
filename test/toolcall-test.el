@@ -2804,7 +2804,13 @@
                                                             :properties (:name (:type "string"))
                                                             :additionalProperties
                                                             (:type "array"
-                                                             :items (:const "ready"))))))
+                                                             :items (:const "ready")))
+                                :union-array-additional (:type "object"
+                                                            :properties (:name (:type "string"))
+                                                            :additionalProperties
+                                                            (:type "array"
+                                                             :items (:anyOf ((:type "string")
+                                                                             (:type "integer"))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

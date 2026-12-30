@@ -201,6 +201,7 @@ than writing expected output by hand.
 | 141 | Harmony XML bounded integer-array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Extra array values reproduce b13726's item list and bounded comma repetition production |
 | 142 | Harmony XML enum-item array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Extra array values use a named enum item production and the reference's optional repeated item list |
 | 143 | Harmony XML constant-item array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | The extra array's item production matches the b13726 string constant and list rule |
+| 144 | Harmony XML primitive-union item array `additionalProperties` (`common/json-schema-to-grammar.cpp`) | Pass | Extra array values use the reference's item union and repeated list production |
 | 75 | LFM2 nested Python and JSON literals (`test-chat.cpp`, `Nested Python literal` and `JSON literals are accepted too`) | Pass | Match: fixture is emitted by `python_style_tool_calls` and both nested argument objects match after JSON decoding |
 
 Tool selection accepts `:tools` as OpenAI-style plist declarations,
