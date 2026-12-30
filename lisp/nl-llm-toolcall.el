@@ -4024,7 +4024,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (setq result (plist-put result :items
                                            (plist-get result :prefixItems))))
                  result))))))
-    (walk schema root visited)))
+    (save-match-data (walk schema root visited))))
 
 (defun nl-llm-toolcall--harmony-xml-parameter-rules (parser quote)
   "Build typed Harmony XML parameter rules for PARSER with QUOTE."
