@@ -596,3 +596,9 @@ The FP8 input-scale lookup now follows the four b13726 candidate suffixes in
 priority order. Its source-expression oracle covers 8 named priority cases and
 512 seeded tensor-name sets, including non-weight names and competing matches;
 all 520 cases pass on Emacs and NeLisp.
+
+The FP8 input-scale validation now accepts exactly the shapes whose dimension
+product is one and reproduces b13726's scalar error for every other shape. Its
+source-branch oracle covers 10 named scalar, singleton, empty, and zero-product
+cases plus 512 seeded shapes of ranks zero through five; all 522 pass on both
+runtimes.

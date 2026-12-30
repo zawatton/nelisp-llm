@@ -2097,6 +2097,16 @@ Return nil when none of the four names exists."
                     (member name model-tensor-names))
              return name)))
 
+(defun nl-llm-convert-fp8-input-scale-shape-error (name shape)
+  "Return the b13726 FP8 input-scale error for NAME and tensor SHAPE.
+
+Any shape with exactly one element is accepted, including scalar and
+singleton multi-axis shapes. Return nil for accepted shapes."
+  (unless (= (apply #'* shape) 1)
+    (list "error"
+          (format "FP8 input scale %s must be a scalar"
+                  (nl-llm-convert--python-repr name)))))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name
