@@ -883,7 +883,7 @@ parity remain open.
 | IQ4_NL/IQ4_XS category adjustments, model conditions, and resolver callback | exact results for 5,556 cases per path on Emacs and NeLisp |
 | Legacy and modern imatrix entry merge and vector statistics | exact reference results on Emacs and NeLisp for legacy/modern, constant, invalid-count, and invalid-shape cases |
 | Modern GGUF imatrix tensors, core metadata, and probe arrays/scalars | exact `common_imatrix_load` values on Emacs and NeLisp; probe, no-probe, and partial-array rejection fixtures |
-| `--target-exclude` type-name parser, 100,000 repeated parses | recent Emacs runs 0.692–0.748 s; NeLisp 7.601–8.187 s, excluding runtime startup |
+| `--target-exclude` type-name parser, 100,000 repeated parses | current run: Emacs 1.236 s; NeLisp 20.474 s, excluding runtime startup |
 
 ## Hooks wanted
 
@@ -931,10 +931,14 @@ behaviors:
   quantizer reference on Emacs and NeLisp. Both modes produce byte-identical
   output in the `quant-gguf-directory` integration test.
 - `nthread` and timing/build report: b13726 passes `nthread` into the native
-  quantizer and prints native build/version plus wall-clock timing. The Lisp
-  path has no native backend identity and does not run a parallel worker pool;
-  the command adapter parses the thread count but does not reproduce those
-  reports.
+  quantizer and calls `llama_print_build_info` before conversion, then prints
+  wall-clock timing (`src/tools/quantize/quantize.cpp`, lines 993 and
+  1049–1055 in b13726). The build report includes the compiled commit,
+  compiler, and target; the timing values depend on the host and the actual
+  run. This Lisp adapter has no native build identity and does not reproduce
+  those executable-only reports. `nthread` is parsed and preserved in the
+  request, but the pure-Lisp converter runs rows sequentially; exact thread
+  scheduling and matching performance are not implemented.
 - Target DKL probes are input-only in b13726. `llama-quant.cpp` consumes
   `dkl_probes` while scoring and has no output metadata writes for probe rows;
   the source check in `test/quantize-cli-reference.py` guards that finding.
