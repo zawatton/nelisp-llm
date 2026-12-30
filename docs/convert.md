@@ -765,6 +765,10 @@ by zero. The source-AST oracle executes the actual TextModel/Jais2 inheritance
 chain and checks those details plus 1,280 seeded hparam combinations on Emacs
 and NeLisp (1,290 cases total).
 
+Gemma filtering now skips exactly `lm_head.weight` and otherwise uses the
+ModelBase name normalization. Its source-AST oracle checks exact and near-match
+names plus 1,280 seeded names on Emacs and NeLisp.
+
 The Jamba GGUF parameter writer now follows b13726's Mamba defaults, alias
 lookup order, Python false-value fallbacks, and per-layer KV-head schedule. Its
 source-AST oracle checks missing aliases, zero-period boundary behavior,

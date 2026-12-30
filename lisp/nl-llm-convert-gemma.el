@@ -12,6 +12,11 @@
                                      (nl-llm-convert--python-repr key))))
       value)))
 
+(defun nl-llm-convert-gemma-filter-tensor-name (name)
+  "Apply b13726 GemmaModel.filter_tensors to NAME."
+  (unless (equal name "lm_head.weight")
+    (nl-llm-convert-filter-base-tensor-name name)))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))
