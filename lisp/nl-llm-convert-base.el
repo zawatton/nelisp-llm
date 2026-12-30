@@ -1438,6 +1438,38 @@ Return (UPDATED-HPARAMS DEEPSTACK-MASK), with :null for absent config."
           (setcar (nthcdr position mask) t)))
       (list result mask))))
 
+(defun nl-llm-convert-qwen3vl-vision-gguf-operations
+    (has-audio-encoder vision-hparams global-config deepstack-layers)
+  "Return b13726 Qwen3VLVisionModel.set_gguf_parameters writer calls."
+  (unless (hash-table-p global-config)
+    (error "AttributeError: 'NoneType' object has no attribute 'get'"))
+  (let* ((text-config (gethash "text_config" global-config (make-hash-table :test 'equal)))
+         (operations (append
+                      (unless (nl-llm-convert--python-truthy-p has-audio-encoder)
+                        (list (list 'add_clip_projector_type "qwen3vl_merger")))
+                      (list (list 'add_vision_use_gelu t)))))
+    (unless (or (null vision-hparams) (eq vision-hparams :null))
+      (let ((merge-size (gethash "spatial_merge_size" vision-hparams :null)))
+        (unless (eq merge-size :null)
+          (let ((value (if (numberp merge-size) (truncate merge-size)
+                         (let ((digits (nl-llm-convert--python-int-text merge-size)))
+                           (if digits (string-to-number digits)
+                             (error "ValueError: invalid literal for int()"))))))
+            (setq operations
+                  (append operations (list (list 'add_vision_spatial_merge_size value))))))))
+    (when (or (null text-config) (eq text-config :null))
+      (error "AttributeError: 'NoneType' object has no attribute 'get'"))
+    (setq operations
+          (append operations
+                  (list (list 'add_vision_attention_layernorm_eps
+                              (if (hash-table-p text-config)
+                                  (gethash "rms_norm_eps" text-config 1e-6)
+                                1e-6)))))
+    (when (nl-llm-convert--python-truthy-p deepstack-layers)
+      (setq operations
+            (append operations (list (list 'add_vision_is_deepstack_layers deepstack-layers)))))
+    operations))
+
 (defun nl-llm-convert-bailingmoe3-block-count (hparams no-mtp)
   "Return b13726 BailingMoeV3Model.__init__ block count."
   (+ (gethash "num_hidden_layers" hparams)

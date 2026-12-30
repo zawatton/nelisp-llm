@@ -378,6 +378,11 @@ The BailingMoeV3 `kv_b_proj` split is now ported as well: b13726 reshapes
 transposes K, and emits the K and V B tensors. Its reference runner compares
 136 varied head and dimension shapes, including invalid first dimensions, on
 both runtimes.
+Qwen3VL's `set_gguf_parameters` override now emits the projector kind only
+without an audio encoder, always emits GELU, conditionally emits the spatial
+merge size, uses the text config's RMS epsilon (default `1e-6`), and emits a
+nonempty deepstack mask. The source-executed writer stub compares 519 cases on
+both runtimes.
 
 The BailingMoeV3 expert collector is ported as `nl-llm-convert-bailingmoe3-expert-step`.
 It caches the three projection tensors per expert until the configured expert
