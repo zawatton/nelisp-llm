@@ -1518,6 +1518,89 @@ def main():
     (concat (if (= (length bytes) 0) (substring prefix 0 -1) prefix)
             last-byte)))
 
+(defun nl-llm-args--gguf-split-tensor-count (value)
+  "Parse VALUE like the atoi call in b13726 gguf-split."
+  (if (string-match "\\`[[:space:]]*\\([+-]?[0-9]+\\)" value)
+      (let ((number (string-to-number (match-string 1 value))))
+        (if (or (< number -2147483648) (> number 2147483647))
+            (logand number #xffffffff)
+          number))
+    0))
+
+(defun nl-llm-args--parse-gguf-split (arguments)
+  "Parse the local gguf-split argv loop from b13726."
+  (let ((remaining arguments)
+        (operation "split")
+        (mode "tensor")
+        (n-bytes 0)
+        (n-tensors 128)
+        (no-first nil)
+        (dry-run nil)
+        (delete-splits nil)
+        (invalid-parameter nil)
+        (explicit-split nil)
+        (explicit-size nil)
+        (explicit-tensors nil)
+        (help nil)
+        (version nil))
+    (while (and remaining (string-prefix-p "--" (car remaining))
+                (not help) (not version) (not invalid-parameter))
+      (let ((name (replace-regexp-in-string "_" "-" (pop remaining))))
+        (cond
+         ((equal name "--help") (setq help t))
+         ((equal name "--version") (setq version t))
+         ((equal name "--dry-run") (setq dry-run t))
+         ((equal name "--no-tensor-first-split") (setq no-first t))
+         ((equal name "--delete-splits") (setq delete-splits t))
+         ((equal name "--merge")
+          (when explicit-split
+            (user-error "error: either --split or --merge can be specified, but not both"))
+          (setq operation "merge"))
+         ((equal name "--split")
+          (when (equal operation "merge")
+            (user-error "error: either --split or --merge can be specified, but not both"))
+          (setq explicit-split t)
+          (setq operation "split"))
+         ((member name '("--split-max-tensors" "--split-max-size"))
+          (if (null remaining)
+              (setq invalid-parameter name)
+            (let ((value (pop remaining)))
+              (if (equal name "--split-max-tensors")
+                  (progn
+                    (when explicit-size
+                      (user-error "error: either --split-max-tensors or --split-max-size can be specified, but not both"))
+                    (setq explicit-tensors t)
+                    (setq mode "tensor"
+                          n-tensors (nl-llm-args--gguf-split-tensor-count value)))
+                (when explicit-tensors
+                  (user-error "error: either --split-max-tensors or --split-max-size can be specified, but not both"))
+                (setq explicit-size t)
+                (setq mode "size")
+                (let* ((last (and (> (length value) 0) (aref value (1- (length value)))))
+                       (multiplier (cond ((= (or last 0) ?M) 1000000)
+                                         ((= (or last 0) ?G) 1000000000)
+                                         (t nil)))
+                       (number (if (string-match "^[[:space:]]*\\([+-]?[0-9]+\\)" value)
+                                   (string-to-number (match-string 1 value))
+                                 0)))
+                  (unless multiplier
+                    (user-error "%s" (nl-llm-args--gguf-size-error value)))
+                  (when (<= number 0)
+                    (user-error "error: size must be a positive value"))
+                  (setq n-bytes (* number multiplier)))))))
+         (t (user-error "error: unknown argument: %s" name)))))
+    (cond
+     (help (list :help t))
+     (version (list :version t))
+     (invalid-parameter
+      (user-error "error: invalid parameter for argument: %s" invalid-parameter))
+     ((/= (length remaining) 2)
+      (user-error "error: bad arguments"))
+     (t (list :operation operation :mode mode :n_bytes_split n-bytes
+              :n_split_tensors n-tensors :input (car remaining)
+              :output (cadr remaining) :no_tensor_first_split no-first
+              :dry_run dry-run :delete_splits delete-splits)))))
+
 (defun nl-llm-args--bench-error-detail (row value name)
   "Return the b13726 llama-bench parser error for ROW and VALUE."
   (let ((validator (plist-get row :validator))
@@ -2829,7 +2912,7 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         '                     (t (format "error while handling argument \\\"%s\\\": %s"',
         "                               name detail))))))))))",
         "",
-        "(defun nl-llm-args-parse (arguments &optional program)",
+        "(cl-defun nl-llm-args-parse (arguments &optional program)",
         '  "Parse the generated llama-cli option subset from ARGUMENTS.',
         "Return a plist on success, or signal `user-error' for an unknown option.",
         "When PROGRAM is non-nil, accept only its generated reference option names.",
@@ -2842,6 +2925,13 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "        (handler-value nil)",
         "        (result (nl-llm-args--environment-defaults",
         "                 (nl-llm-args--system-ini-defaults))))",
+        "    (when (equal program \"llama-gguf-split\")",
+        "      (let ((parsed (nl-llm-args--parse-gguf-split arguments)))",
+        "        (when (and (plist-get parsed :input)",
+        "                   (not (file-readable-p (plist-get parsed :input))))",
+        "          (user-error \"gguf_split:  failed to open input GGUF from %s\"",
+        "                      (plist-get parsed :input)))",
+        "        (cl-return-from nl-llm-args-parse parsed)))",
         "    (unless (equal program \"llama-bench\")",
         "      (setq result (plist-put result :fit_params_min_ctx 4096)))",
         "    (while remaining",

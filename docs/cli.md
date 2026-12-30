@@ -365,8 +365,27 @@ run 10 seeds of 1,000 argv cases for each frontend on both runtimes. All
 80,000 comparisons in the current sweep passed with zero differences. The C++
 reference probe and Lisp parser receive the same frontend enum, including its
 frontend-specific common options. The local parsers for `llama-bench`,
-`llama-gguf-split`, and `llama-batched-bench` are still covered for acceptance
-by the random argv sweep, but do not yet have resulting-parameter oracles.
+`llama-gguf-split`, and `llama-batched-bench` are covered by dedicated
+resulting-parameter oracles: the split parser now compares operation, split
+mode, byte/tensor limits, positional paths, all three flags, and exact parser
+error text. The batched-bench oracle compares workload planning and formatted
+rows.
+
+`test/random-cli-gguf-split.py` compiles a probe against
+`tools/gguf-split/gguf-split.cpp` and compares 10 seeds of 1,000 argv shapes
+on each runtime. Cases include repeated and conflicting operation/mode options,
+the `atoi` tensor-count behavior, M/G units, invalid suffixes, missing values,
+unknown options, and positional tails. Emacs and NeLisp each matched all
+10,000 cases. The parser loop follows the source's `--` prefix rule: a
+single-dash token is positional, and options after the first positional are
+not parsed. The 76-row hand-case table below continues to compare acceptance
+against each reference executable.
+
+The reference's local split parser has undefined C++ behavior when
+`split_str_to_n_bytes` sees an M/G suffix but cannot scan an integer prefix,
+and when `atoi` overflows its `int`. Those cases have no stable expected
+result and are excluded from the randomized oracle; malformed suffixes and
+nonpositive, in-range values remain compared.
 
 `--docker-repo` is tested with a missing value only because a supplied value
 can start a real model download. Huge layer-count values that can exhaust
