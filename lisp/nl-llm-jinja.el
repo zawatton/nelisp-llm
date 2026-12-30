@@ -2946,15 +2946,15 @@ When CALLER is non-nil, bind it as the macro's caller function."
               (dolist (pair (append iterable nil))
                 (unless (and (or (vectorp pair) (listp pair))
                              (= (length pair) 2))
-                  (error "Jinja %s iterable items must be pairs"
-                         (cadr expression)))
+                  (error "namespace/dict() iterable argument must consist of tuples, not %s"
+                         (nl-llm-jinja--value-type-name pair)))
                 (push (cons (nl-llm-jinja--string
                              (if (vectorp pair) (aref pair 0) (car pair)))
                             (if (vectorp pair) (aref pair 1) (cadr pair)))
                       fields)))
              (positionals
-              (error "Jinja %s positional argument must be a mapping or pairs"
-                     (cadr expression))))
+              (error "namespace/dict() arguments must be kwargs, dict and/or iterable of tuples, not %s"
+                     (nl-llm-jinja--value-type-name iterable))))
             (when reverse-fields (setq fields (nreverse fields)))
             (setq fields
                   (nl-llm-jinja--merge-object-fields
