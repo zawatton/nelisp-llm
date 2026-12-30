@@ -552,3 +552,24 @@ on both runtimes. The rest of the 902501 matrix has not yet been rerun with
 this change. The `deepseek-v3` variant is still a named mismatch: two ID
 differences on case 0, involving a long punctuation run; its detokenized bytes
 match. Overall parity remains unproved.
+
+After the optional-prefix fix, `make test-tokenizer` and
+`make test-tokenizer-nelisp` both pass: 1,838 model cases, 127 core cases, 46
+WPM cases, 127 SPM cases, 16 special cases, and four line-ending cases all
+match the oracle. The observed 100 KB encode times in this run were 8.987 s
+(Emacs) and 10.073 s (NeLisp), above the requested few-second target and still
+needing optimization or a lower-noise timing rerun.
+
+The Qwen2 / `cohere2moe` subset of seed 902501 now passes all eight cases on
+both runtimes. Qwen2 / `gemma4` still has four ID differences in eight cases
+on both runtimes; the first is case 1, with input hex
+`7d31323334353637202036373333390ff09f9babf09fa484f09f988cf09fa1a9e1bfa5e1b889e1bfa9e1bc840a0a5b5041443135313832365d5b504144313531383534e185a4e186ace184a4e1babbe1bda5e1bd92e1bf9b`.
+The reference and Lisp detokenized bytes match for those cases.
+
+The remaining DeepSeek3 whitespace defect has a small reproducible input:
+`U+3000 U+3000 U+FFE9` with `add_special=0` and `parse_special=0`. For Qwen2
+with `pre=deepseek-v3`, b13726 returns IDs `22441,22441,147362`; the current
+implementation returns `43429,147362`. Detokenized bytes are equal. A trial
+that split a trailing non-ASCII whitespace character fixed this case but
+broke the JoyAI two-NBSP fixture, so it was reverted; the source-level
+whitespace matching still needs a faithful port that handles both shapes.
