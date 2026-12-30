@@ -1594,6 +1594,41 @@ OVERRIDDEN-MODIFIER indicates that a subclass overrides `modify_tensors'."
       (puthash gguf-name :false table))
     table))
 
+(defconst nl-llm-convert--f32-model-tensor-types
+  '("FFN_GATE_INP" "FFN_GATE_INP_SHEXP" "POS_EMBD" "TOKEN_TYPES"
+    "SSM_CONV1D" "SHORTCONV_CONV" "TIME_MIX_FIRST" "TIME_MIX_W1"
+    "TIME_MIX_W2" "TIME_MIX_DECAY_W1" "TIME_MIX_DECAY_W2"
+    "TIME_MIX_LERP_FUSED" "POSNET_NORM1" "POSNET_NORM2"
+    "V_ENC_EMBD_POS" "A_ENC_EMBD_POS" "ALTUP_CORRECT_COEF"
+    "ALTUP_PREDICT_COEF" "SSM_CONV1D_Q" "SSM_CONV1D_K" "SSM_CONV1D_V"
+    "INDEXER_PROJ")
+  "b13726 `ModelBase._tensor_requires_f32' tensor types.")
+
+(defun nl-llm-convert-match-model-tensor-name (architecture name tensor-type bid)
+  "Match NAME against ARCHITECTURE's TENSOR-TYPE at BID, as b13726 does."
+  (let* ((supported (cdr (assoc-string architecture nl-llm-convert--model-tensors)))
+         (template (cdr (assoc-string tensor-type nl-llm-convert--tensor-names))))
+    (when (and (member tensor-type supported) template)
+      (if (string-match-p (regexp-quote "{bid}") template)
+          (and bid
+               (equal name
+                      (concat (nl-llm-convert--format-tensor-template template bid)
+                              ".weight")))
+        (and (null bid) (equal name (concat template ".weight")))))))
+
+(defun nl-llm-convert-tensor-requires-f32-p (architecture new-name bid n-dims)
+  "Apply b13726 `ModelBase._tensor_requires_f32' to these tensor fields."
+  (or (<= n-dims 1)
+      (string-suffix-p "_norm.weight" new-name)
+      (cl-some (lambda (tensor-type)
+                 (nl-llm-convert-match-model-tensor-name
+                  architecture new-name tensor-type bid))
+               nl-llm-convert--f32-model-tensor-types)
+      (not (member (if (> (length new-name) 7)
+                       (substring new-name (- (length new-name) 7))
+                     new-name)
+                   '(".weight" ".lora_a" ".lora_b")))))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 

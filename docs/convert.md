@@ -440,6 +440,10 @@ base and override types across 2,422 architecture/name cases on both runtimes.
 `ModelBase._tag_prec_a4` now selects the closest quantized-layer algorithm and
 adds the GGUF tensor tag for `W4A16_NVFP4`. Its source method passes 5 named
 precedence cases and 512 seeded module trees on both runtimes.
+`ModelBase._tensor_requires_f32` now forces F32 for b13726's explicit tensor
+types, one-dimensional values, norm weights, and unrecognized output suffixes.
+The extracted source method passes 2,228 architecture, name, block, and rank
+cases on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.
