@@ -14,6 +14,9 @@
     "test/convert-jais-alibi-test.el",
     "test/convert-jais-modify-test.el"
   ],
+  "Jais2ForCausalLM": [
+    "test/convert-jais2-test.el"
+  ],
   "JanusForConditionalGeneration": [
     "test/convert-januspro-filter-test.el",
     "test/convert-januspro-vision-test.el",

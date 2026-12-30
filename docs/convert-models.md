@@ -160,7 +160,7 @@ The source currently registers 376 unique names (the task brief says
 | not done | `InternLM3ForCausalLM` | `InternLM3Model` | `conversion/internlm.py (text:internlm)` | — |
 | not done | `InternVisionModel` | `InternVisionModel` | `conversion/internvl.py (mmproj:internvl)` | — |
 | done | `JAISLMHeadModel` | `JaisModel` | `conversion/jais.py (text:jais)` | `test/convert-jais-test.el`<br>`test/convert-jais-filter-test.el`<br>`test/convert-jais-vocab-test.el`<br>`test/convert-jais-init-test.el`<br>`test/convert-jais-prepare-test.el`<br>`test/convert-jais-alibi-test.el`<br>`test/convert-jais-modify-test.el` |
-| not done | `Jais2ForCausalLM` | `Jais2Model` | `conversion/jais.py (text:jais)` | — |
+| done | `Jais2ForCausalLM` | `Jais2Model` | `conversion/jais.py (text:jais)` | `test/convert-jais2-test.el` |
 | done | `JambaForCausalLM` | `JambaModel` | `conversion/jamba.py (text:jamba)` | `test/convert-jamba-test.el`<br>`test/convert-jamba-vocab-test.el`<br>`test/convert-jamba-prepare-test.el`<br>`test/convert-jamba-modify-test.el` |
 | done | `JanusForConditionalGeneration` | `JanusProVisionModel` | `conversion/januspro.py (mmproj:januspro)` | `test/convert-januspro-filter-test.el`<br>`test/convert-januspro-vision-test.el`<br>`test/convert-januspro-init-test.el`<br>`test/convert-januspro-aligner-test.el`<br>`test/convert-januspro-vision-filter-test.el`<br>`test/convert-januspro-modify-test.el` |
 | not done | `JinaBertForMaskedLM` | `JinaBertV2Model` | `conversion/bert.py (text:bert)` | — |
