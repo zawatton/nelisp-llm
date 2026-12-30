@@ -26,6 +26,8 @@ repository. The model registration inventory is generated separately in
   flag precedence, embedding-config fallback, and classifier pooling/activation;
 * `BertModel.__init__` id2label dummy-output cleanup, including its integer-key
   lookup behavior;
+* `BertModel.set_gguf_parameters` causal-attention, pooling, and sorted
+  classifier output-label calls;
 * `TextModel.does_token_look_special` over string and UTF-8 byte inputs;
 * the token assembly loop from `TextModel.get_vocab_base`, including holes,
   added-token normalization, special classification, and token types;
@@ -118,6 +120,8 @@ layer rejection, expert buffering, duplicate detection, and base transform
 yielding, matches 1,295 source-extracted multi-event streams.
 The BERT initializer label cleanup matches 1,547 source-extracted mappings,
 lists, strings, and absent/false label configurations.
+The BERT `set_gguf_parameters` override matches 1,285 source-extracted label
+maps and pooling-operation combinations, including mixed-key sorting errors.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.

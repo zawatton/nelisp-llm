@@ -607,6 +607,38 @@ maps to `LABEL_0'; preserve other falsey label values as in Python."
             (setq labels nil))))))
   labels)
 
+(defun nl-llm-convert-bert-gguf-operations (labels pooling-operations)
+  "Return BertModel.set_gguf_parameters calls for LABELS and POOLING-OPERATIONS.
+LABELS is a hash table or ordered association list.  Sorted classifier label
+values follow Python key ordering, including mixed int/str comparison errors."
+  (let ((operations (list (list 'add_causal_attention :false)))
+        (entries nil))
+    (if (hash-table-p labels)
+        (maphash (lambda (key value) (push (cons key value) entries)) labels)
+      (setq entries (copy-sequence labels)))
+    (setq operations (append operations pooling-operations))
+    (when (nl-llm-convert--python-truthy-p labels)
+      (let* ((keys (mapcar #'car entries))
+             (sorted
+              (sort keys
+                    (lambda (left right)
+                      (cond ((and (numberp left) (numberp right)) (< left right))
+                            ((and (stringp left) (stringp right))
+                             (string< left right))
+                            (t
+                             (signal 'error
+                                     (list
+                                      (format "'<' not supported between instances of '%s' and '%s'"
+                                              (if (stringp left) "str" "int")
+                                              (if (stringp right) "str" "int")))))))))
+             (values (mapcar (lambda (key)
+                               (cdr (or (assoc key entries)
+                                        (cons key (gethash key labels)))))
+                             sorted)))
+        (setq operations
+              (append operations (list (list 'add_classifier_output_labels values))))))
+    operations))
+
 (defun nl-llm-convert-beam-gguf-operations (hparams dense-leading-count)
   "Return b13726 BeamModel.set_gguf_parameters calls after parent calls.
 HPARAMS is the model configuration and DENSE-LEADING-COUNT is the value
