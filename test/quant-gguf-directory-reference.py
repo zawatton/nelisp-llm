@@ -374,6 +374,8 @@ int main() {
           planned_output = directory / f"{replacement_runtime_label}.planned.gguf"
           cli_output = directory / f"{replacement_runtime_label}.cli.gguf"
           streamed_cli_output = directory / f"{replacement_runtime_label}.streamed-cli.gguf"
+          kept_split_prefix = directory / f"{replacement_runtime_label}.kept-split.gguf"
+          kept_split_output = directory / f"{replacement_runtime_label}.kept-split-00001-of-00001.gguf"
           pruned_output = directory / f"{replacement_runtime_label}.pruned.gguf"
           requantized_input = directory / f"{replacement_runtime_label}.requantized-input.gguf"
           requantized_output = directory / f"{replacement_runtime_label}.requantized-output.gguf"
@@ -496,6 +498,10 @@ int main() {
                    "--override-kv" "quant.test.string=str:hello"
                    "--max-buffer-size" "1" architecture-input
                    {json.dumps(str(streamed_cli_output))} "Q4_0")))
+           (kept-split
+            (nl-llm-quantize-dispatch-command
+             (list "--keep-split" architecture-input
+                   {json.dumps(str(kept_split_prefix))} "Q4_0")))
            (prune-info
             (nl-llm-quantize-prune-gguf-directory architecture-directory '(1)))
            (pruned
@@ -552,6 +558,10 @@ int main() {
       (unless (equal (quant-test-read-bytes {json.dumps(str(cli_output))})
                      (quant-test-read-bytes {json.dumps(str(streamed_cli_output))}))
         (error "max-buffer streamed quantization changed output bytes"))
+      (unless (and (equal (plist-get kept-split :path)
+                          {json.dumps(str(kept_split_output))})
+                   (file-exists-p {json.dumps(str(kept_split_output))}))
+        (error "--keep-split one-shard output path mismatch"))
       (unless (and blocked
                    (eq (plist-get (car (plist-get allowed :resolved-types)) :type)
                        'f16))
@@ -626,6 +636,13 @@ int main() {
               raise SystemExit(f"{replacement_runtime_label} CLI dispatch output mismatch "
                                f"payload={cli_payload_ok} metadata={cli_metadata_ok} "
                                f"lines={[line for line in cli_file.splitlines() if 'quant.test.cli' in line]}")
+          kept_split_file = subprocess.run([str(ref_bin), str(kept_split_output)],
+                                            check=True, text=True,
+                                            stdout=subprocess.PIPE).stdout
+          if (f"B blk.0.attn_q.weight {expected_quant.read_bytes().hex()}\n" not in kept_split_file or
+                  any(f"M {key} " in kept_split_file for key in
+                      ("split.no", "split.count", "split.tensors.count"))):
+              raise SystemExit(f"{replacement_runtime_label} keep-split single-shard output mismatch")
           print(f"{replacement_runtime_label} quantize CLI dispatch PASS file_type=q4_0 kv=true")
           print(f"{replacement_runtime_label} file quantization PASS type=q4_0 weighted=true")
           filtered_file = subprocess.run([str(ref_bin), str(filtered_output)],

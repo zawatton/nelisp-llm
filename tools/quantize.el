@@ -5098,6 +5098,26 @@ process."
                                (when threads (list :threads threads)))
               :overrides overrides :imatrix imatrix)))))
 
+(defun nl-llm-quantize--split-path (prefix split-no split-count)
+  "Return a path using b13726's `llama_split_path' rule.
+PREFIX is a shard filename prefix; SPLIT-NO is zero-based."
+  (unless (and (stringp prefix) (integerp split-no) (>= split-no 0)
+               (integerp split-count) (> split-count split-no)
+               (<= split-count 65535))
+    (error "Invalid GGUF split path arguments"))
+  (format "%s-%05d-of-%05d.gguf" prefix (1+ split-no) split-count))
+
+(defun nl-llm-quantize--split-output-path (output)
+  "Return b13726's one-shard output path for OUTPUT.
+`llama-quantize' strips a trailing five-character `.gguf' suffix when
+`--keep-split' is active, then `llama_split_path' appends the shard numbers."
+  (unless (stringp output)
+    (error "Split output path must be a string"))
+  (let ((prefix (if (string-match-p (regexp-quote ".gguf") output)
+                    (substring output 0 (max 0 (- (length output) 5)))
+                  output)))
+    (nl-llm-quantize--split-path prefix 0 1)))
+
 (defun nl-llm-quantize-dispatch-command (arguments)
   "Parse and execute a supported GGUF request from command-line ARGUMENTS.
 The adapter runs `nl-llm-quantize-gguf-file' in-process for ordinary GGUF
@@ -5107,6 +5127,13 @@ it does not reproduce the executable's model-load report or checkpoint file."
          (options (copy-sequence (plist-get request :options)))
          (ftype (plist-get request :ftype))
          (kv (plist-get options :kv-overrides)))
+    (when (and (plist-get options :keep-split)
+               (not (plist-get options :dry-run))
+               (stringp (plist-get request :output)))
+      (setq request
+            (plist-put request :output
+                       (nl-llm-quantize--split-output-path
+                        (plist-get request :output)))))
     (when (equal (plist-get ftype :name) "COPY")
       (setq options (plist-put options :only-copy t)))
     (when kv

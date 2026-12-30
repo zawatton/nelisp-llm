@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the Lisp quantize argv adapter against b13726's CLI source."""
 import json
+import ctypes
 import os
 from pathlib import Path
 import re
@@ -83,7 +84,37 @@ for index, (args, predicate, label, expects_error) in enumerate(cases):
     else:
         form = f'(let ((r {call})) (unless {predicate} (error "CLI case {index} failed: {label}: %S" r)))'
     forms.append(form)
-forms.append(f'(princ "quantize CLI argv PASS hand-cases={len(cases)} source-options={len(reference_options)}\\n")')
+
+split_lib = ctypes.CDLL(str(LLAMA / "build/bin/libllama.so"))
+split_path = split_lib.llama_split_path
+split_path.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p,
+                       ctypes.c_int32, ctypes.c_int32]
+split_path.restype = ctypes.c_int32
+split_case_count = 0
+for prefix in ("model", "dir/model", "/tmp/model-q4_0", "café/model.gguf", "x" * 180):
+    for split_count in (1, 2, 3, 17, 100):
+        for split_no in sorted({0, split_count // 2, split_count - 1}):
+            buffer = ctypes.create_string_buffer(1024)
+            written = split_path(buffer, len(buffer), prefix.encode(), split_no,
+                                 split_count)
+            if written <= 0:
+                raise SystemExit("llama_split_path rejected test case")
+            expected = buffer.value.decode()
+            split_case_count += 1
+            forms.append(
+                f'(unless (equal (nl-llm-quantize--split-path {q(prefix)} '
+                f'{split_no} {split_count}) {q(expected)}) '
+                f'(error "llama_split_path case {split_case_count} mismatch"))')
+for output in ("out.gguf", "out", "dir/out.gguf", "model-Q4_K_M", "x" * 180 + ".gguf"):
+    prefix = output[:-5] if ".gguf" in output else output
+    buffer = ctypes.create_string_buffer(1024)
+    split_path(buffer, len(buffer), prefix.encode(), 0, 1)
+    expected = buffer.value.decode()
+    forms.append(
+        f'(unless (equal (nl-llm-quantize--split-output-path {q(output)}) '
+        f'{q(expected)}) (error "keep-split path mismatch for {output}"))')
+
+forms.append(f'(princ "quantize CLI argv PASS hand-cases={len(cases)} source-options={len(reference_options)} split-path-cases={split_case_count}\\n")')
 with tempfile.TemporaryDirectory(prefix="nl-quant-cli-") as directory:
     script = Path(directory) / "cli.el"
     script.write_text("\n".join(forms) + "\n")

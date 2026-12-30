@@ -883,10 +883,13 @@ behaviors:
   `throw_if_aborted`). The Lisp target planner has no interruption callback
   or resume-state representation, so parsing the option does not claim
   checkpoint parity.
-- `--keep-split`: b13726 preserves split indexes and writes one output per
-  input split. The Lisp GGUF directory reader and writer operate on one file
-  path, so current dispatch handles a single GGUF file and removes split
-  metadata from the output.
+- `--keep-split`: b13726 strips a trailing `.gguf' from the requested output
+  prefix and uses `llama_split_path` for each shard. Lisp dispatch now matches
+  the one-shard `-00001-of-00001.gguf` naming rule, verified against the
+  b13726 library for 60 prefix/index/count combinations and through file
+  conversion on both runtimes. Multi-file input loading and output shard
+  partitioning remain open because the directory reader/writer currently
+  accepts one GGUF path and tensor list.
 - `--max-buffer-size`: b13726 `llama-quant.cpp` uses this value to choose row
   slabs from source/destination bytes per row. The Lisp path streams changed
   tensor rows directly into the temporary GGUF, retaining at most one source
