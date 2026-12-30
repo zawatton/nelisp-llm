@@ -1566,6 +1566,15 @@ Return (INCLUDE HAS-PLE), using explicit `:false' for Python false values."
   (let ((mapped (nl-llm-convert-tensor-name tensor-map name '(".weight"))))
     (if mapped (list mapped) nil)))
 
+(defun nl-llm-convert-transform-fp8-scale (tensor-map name scale overridden-modifier)
+  "Apply b13726 `ModelBase._transform_fp8_scale' to NAME and SCALE.
+
+OVERRIDDEN-MODIFIER indicates that a subclass overrides `modify_tensors'."
+  (let ((mapped (nl-llm-convert-map-fp8-weight-names tensor-map name)))
+    (if (and (not overridden-modifier) (= (length mapped) 1))
+        (list scale)
+      :null)))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 

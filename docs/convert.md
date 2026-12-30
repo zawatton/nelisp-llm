@@ -434,6 +434,9 @@ combinations and 512 seeded names; all 536 pass on both runtimes.
 `ModelBase._map_fp8_weight_names` now maps an FP8 source weight with the
 reference `.weight` suffix fallback. All 2,422 source cases across registered
 architectures and varied names pass on Emacs and NeLisp.
+`ModelBase._transform_fp8_scale` now preserves a scale only for the base
+`modify_tensors` implementation and one mapped weight. Its source test covers
+base and override types across 2,422 architecture/name cases on both runtimes.
 The BailingMoeV3VL vision constructor checks non-null vision config,
 `disable_merger_proj=true`, and a present `out_hidden_size`. Its 68 source
 cases match the constructor's values and failure conditions on both runtimes.
