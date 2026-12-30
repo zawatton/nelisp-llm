@@ -1796,6 +1796,24 @@ packed expert projections receive one scale value per leading dimension."
       (dotimes (_ repeats) (push value result)))
     (nreverse result)))
 
+(defun nl-llm-convert-fp8-merge-expert-scale-arrays (expert-values)
+  "Apply b13726's FP8 per-expert scale sort and merge to EXPERT-VALUES.
+
+EXPERT-VALUES contains (EXPERT-ID VALUES) pairs.  Scalar rows become a
+vector; channel rows are stacked in expert order."
+  (let* ((ordered (cl-stable-sort (copy-sequence expert-values)
+                                  (lambda (left right) (< (car left) (car right)))))
+         (arrays (mapcar (lambda (entry)
+                           (mapcar #'nl-llm-convert--float32
+                                   (nl-llm-convert--flatten-list (cadr entry))))
+                         ordered)))
+    (if (cl-every (lambda (array) (= (length array) 1)) arrays)
+        (mapcar #'car arrays)
+      (let ((size (and arrays (length (car arrays)))))
+        (unless (cl-every (lambda (array) (= (length array) size)) arrays)
+          (error "ValueError: all input arrays must have the same shape"))
+        arrays))))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 
