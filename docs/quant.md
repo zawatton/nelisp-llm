@@ -790,10 +790,13 @@ parser is ported as a pure-Lisp request adapter, including ftype/output
 resolution, all 20 options, KV overrides, repeated side-data flags, and target
 interactions. Its dispatcher runs GGUF conversion in-process. `--dry-run`
 resolves tensor choices and reports aggregate tensor payload bytes without
-writing a file; it does not reproduce the executable's timing/build report.
+writing a file. Dispatch results now include a two-line build report matching
+the pinned b13726 executable, plus measured elapsed milliseconds and a
+`main:`-formatted timing report.
 Checkpoint load, partial-cache resume, and interruption save are implemented
 and covered under Hooks wanted. The CLI thread count controls row workers;
-compiled build-report and exact OpenMP timing parity remain open.
+exact OpenMP timing parity remains open because runtime wall-clock values and
+worker scheduling vary by host.
 
 | Check | Result |
 | --- | --- |
@@ -845,7 +848,7 @@ compiled build-report and exact OpenMP timing parity remain open.
 | Composite target checkpoint model ID | exact b13726 hashes for 288 shared fixtures across 24 seeds, including metadata, optional maps and stats schema, reordered layer mappings, and numeric GGML-type-sorted dKL probes on Emacs and NeLisp |
 | Target-state DJB2 byte primitive | exact b13726 results for 136 raw-byte fixtures with empty, binary, boundary-size and seeded inputs on Emacs and NeLisp |
 | BPW-V2 and DKL-V1 checkpoint binary codec | generated state layout compares byte-for-byte with a C writer using b13726 `ggml_type` IDs; both formats decode tensor names, choices, element counts and candidates on Emacs and NeLisp |
-| Full quantize CLI planning and probe metadata | model-level planner and file converter are connected; normal GGUF conversion, dry-run payload planning, row-slab replacement output, split model input/output, and checkpoint cache/resume pass on both runtimes. The reduced eight-seed candidate-score reference passes 80 cases and 76,032 shared float32 values on both runtimes; the original 25-seed extension exceeded 15 minutes on NeLisp and was reduced while retaining ten varied shapes per seed. All quant differential tests were run individually and passed; row-worker counts are applied, while build-report and exact OpenMP timing parity remain open. b13726 does not write probe rows into output metadata; DKL probes are input-only scoring data. |
+| Full quantize CLI planning and probe metadata | model-level planner and file converter are connected; normal GGUF conversion, dry-run payload planning, row-slab replacement output, split model input/output, and checkpoint cache/resume pass on both runtimes. The reduced eight-seed candidate-score reference passes 80 cases and 76,032 shared float32 values on both runtimes; the original 25-seed extension exceeded 15 minutes on NeLisp and was reduced while retaining ten varied shapes per seed. All quant differential tests were run individually and passed; row-worker counts are applied. The pinned b13726 build report and timing report shape are returned by dispatch; exact OpenMP timing parity remains open. b13726 does not write probe rows into output metadata; DKL probes are input-only scoring data. |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -940,15 +943,17 @@ behaviors:
   affect scheduling only; output order remains tensor row order. The Lisp
   scheduler does not reproduce OpenMP scheduling or its host-specific
   throughput.
-- Timing/build report: b13726 calls `llama_print_build_info` before conversion
-  and prints wall-clock timing (`src/tools/quantize/quantize.cpp`, lines 993
-  and 1049–1055 in b13726). The build report includes the compiled commit,
-  compiler, and target, supplied by the compiled C build. This adapter has no
-  equivalent native build identity, and the task forbids C modules and
-  external runtime programs, so exact build-report parity cannot be produced
-  by the permitted runtime. Wall-clock measurements are run- and
-  host-dependent; the test and timing table above report measured Lisp
-  throughput rather than asserting a fixed timing value.
+- Timing/build report: `nl-llm-quantize-build-info` formats the captured
+  b13726 build fields and is compared to `llama-cli --version`; dispatch
+  results include that text, measured elapsed milliseconds, and the same
+  `main:` timing line layout. The pinned reference fields are version
+  `1.2.0-dev`, build 1, commit `5ddea81`, compiler `GNU 14.2.0`, target
+  `Linux x86_64`. Reproducing another build's fields is impossible under the
+  pure-Lisp/no-external-runtime rule because those values are injected by its
+  compile configuration. Exact OpenMP scheduling and numeric timing parity
+  are also impossible to prove from source: wall-clock measurements vary by
+  host and run. The CLI integration checks the report fields and line labels,
+  not a fixed duration.
 - Target DKL probes are input-only in b13726. `llama-quant.cpp` consumes
   `dkl_probes` while scoring and has no output metadata writes for probe rows;
   the source check in `test/quantize-cli-reference.py` guards that finding.
@@ -975,7 +980,8 @@ behaviors:
   `llama-quant.cpp` reads the supplied
   `dkl_probes` pointer for scoring but writes no probe metadata keys to the
   output GGUF. The converter now applies the requested count to Lisp row
-  workers; compiled build-report and exact OpenMP timing parity remain open.
+  workers; exact OpenMP timing parity remains open for the host-dependent
+  reasons above.
   Target error scoring has reference-tested
   unweighted, values-only, and activation-aware normalized MSE, plus weighted
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
@@ -983,7 +989,8 @@ behaviors:
   candidate type, including the source's activation-value winsorization and
   inner-product multiplier. Deterministic row sampling and model-level
   candidate orchestration are also ported. Complete executable parity remains
-  open for compiled build reporting and exact OpenMP timing parity.
+  open for arbitrary-build metadata and exact OpenMP timing parity; the
+  pinned report format and fields are implemented and tested.
 
 ## Hand-picked type option cases
 
