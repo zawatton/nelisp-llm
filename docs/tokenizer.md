@@ -271,6 +271,15 @@ letter run. The chunker previously attached only a space. Ported the general
 prefix condition; the 120-case `exaone-moe` subset now matches exactly on both
 runtimes, including incomplete `[PAD…` spellings.
 
+Spark2.5 shares b13726's `unicode_split_cjk`; replaced the broad range in the
+DeepSeek3 callback with its exact Han, Hiragana, and Katakana ranges. That
+fixes the generated case containing U+200B U+200B followed by `The`. The seed
+87333 Spark2.5 variant still has eight ID mismatches on each runtime, at case
+indices 8, 15, 29, 46, 50, 54, 88, and 106. Their input prefixes are `eda0805b`,
+`e3839b383633`, `20202020d985`, `5b504144313531383235`, `313233e38087`,
+`e0b8b7e0b8ab`, `eda0802020`, and `0de2808be2819d`. Those cases remain open
+for the remaining Spark2.5 regex boundaries.
+
 After these ports, broad seed 87333 (59 vocabularies, 120 cases each) reports
 6,960 cases, with Emacs at 187 ID, 5 unparse-detokenization and 5 plain
 detokenization differences; NeLisp has 185, 3 and 3 respectively. This is still
