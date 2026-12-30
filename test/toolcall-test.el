@@ -1855,6 +1855,19 @@
        (and (eq 'kimi-k3 (nl-llm-toolcall-parser-format k3)) (= count 3) (= mismatches 0)
             (member "<|open|>tools<|sep|>" (nl-llm-toolcall-trigger-words k3))
             (string-match-p "index=" (nl-llm-toolcall-grammar k3))))
+      (let* ((parameters
+              (mapconcat (lambda (index)
+                           (format "<|open|>argument key=\"p%04d\" type=\"number\"<|sep|>%d<|close|>argument<|sep|>"
+                                   index index))
+                         (number-sequence 0 4999) ""))
+             (text (concat "<|open|>tools<|sep|><|open|>call tool=\"special_function\"<|sep|>"
+                           parameters "<|close|>call<|sep|><|close|>tools<|sep|>"))
+             (result (nl-llm-toolcall-parse k3 text nil))
+             (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+        (nl-llm-toolcall-test-check "Kimi K3 scales a 5,000-parameter call"
+          (and (= 10000 (length arguments))
+               (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+               (equal :p4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
       (let* ((stream (concat "<|open|>message role=\"assistant\"<|sep|><|open|>think<|sep|>Plan"
                              "<|close|>think<|sep|><|open|>response<|sep|>On it."
                              "<|close|>response<|sep|><|open|>tools<|sep|>"
