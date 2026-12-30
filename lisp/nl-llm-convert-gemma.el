@@ -1052,6 +1052,22 @@ When TENSOR-MAP is non-nil, use it for the final GGUF name mapping."
                  ".output_max" ".output_min")))))
     (list :outputs (list (cons new-name data)))))
 
+(defun nl-llm-convert-gemma4-unified-vision-audio-init-hparams
+    (vision-hparams audio-hparams)
+  "Return Gemma4UnifiedVisionAudioModel's post-parent hparam dictionaries."
+  (when (or (null vision-hparams) (eq vision-hparams :null))
+    (error "AssertionError: "))
+  (when (or (null audio-hparams) (eq audio-hparams :null))
+    (error "AssertionError: "))
+  (let ((text-embedding (nl-llm-convert--gemma-required vision-hparams "mm_embed_dim"))
+        (audio-embedding (nl-llm-convert--gemma-required audio-hparams "audio_embed_dim")))
+    (puthash "hidden_size" text-embedding vision-hparams)
+    (puthash "hidden_size" audio-embedding audio-hparams)
+    (dolist (key '("intermediate_size" "num_layers" "num_attention_heads"))
+      (puthash key 0 vision-hparams)
+      (puthash key 0 audio-hparams))
+    (list :vision-hparams vision-hparams :audio-hparams audio-hparams)))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))
