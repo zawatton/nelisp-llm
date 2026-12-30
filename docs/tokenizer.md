@@ -244,6 +244,12 @@ Falcon model 6 (120 generated cases), now matches all IDs and both detokenized
 outputs in Emacs and NeLisp. This includes vertical tab and control bytes whose
 encoded symbols have no direct vocabulary entry.
 
+Seed 87332's DeepSeek LLM mismatch came from its punctuation range endpoints
+being stored out of order even though the range lookup uses binary search.
+Sorted the ranges in code point order to match the source range set. The
+DeepSeek LLM 120-case subset then matched all IDs and detokenized bytes on both
+runtimes.
+
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in

@@ -29,7 +29,8 @@
    #x118a0 #x118df #x1e900 #x1e943])
 
 (defconst nl-llm-vocab--deepseek-llm-punct-ranges
-  [#x21 #x2f #x3a #x7e #xff01 #xff0f #xff1a #xff5e #x2018 #x201f #x3000 #x3002])
+  [#x21 #x2f #x3a #x7e #x2018 #x201f #x3000 #x3002
+   #xff01 #xff0f #xff1a #xff5e])
 
 (cl-defstruct (nl-llm-vocab (:constructor nl-llm-vocab--make))
   model pre pieces scores attrs ids merges pair-ranks byte-ids eog special special-trie special-ids
