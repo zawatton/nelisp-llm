@@ -1415,6 +1415,24 @@
        (format "Muse content/reasoning matches b13726 (%d cases)" count)
        (and (eq 'muse (nl-llm-toolcall-parser-format muse))
             (= count 8) (= mismatches 0))))
+    (let* ((parser
+            (nl-llm-toolcall-parser
+             "<atem:function_calls>"
+             '(:format muse :tools ((:name "many" :parameters (:type "object"))))))
+           (parameters
+            (mapconcat (lambda (index)
+                         (format "<atem:parameter name=\"p%04d\">%d</atem:parameter>"
+                                 index index))
+                       (number-sequence 0 9999) ""))
+           (text (concat "<|start|>assistant to=many<|message|>"
+                         "<atem:function_calls><atem:invoke name=\"many\">"
+                         parameters "</atem:invoke></atem:function_calls>"))
+           (result (nl-llm-toolcall-parse parser text nil))
+           (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+      (nl-llm-toolcall-test-check "Muse scales a 10,000-parameter call"
+        (and (= 20000 (length arguments))
+             (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+             (equal :p9999 (nth 19998 arguments)) (= 9999 (nth 19999 arguments)))))
     (let ((grammar (nl-llm-toolcall-grammar
                     (nl-llm-toolcall-parser "<atem:function_calls><|eom|>" nil))))
       (nl-llm-toolcall-test-check "Muse call-forcing grammar uses recipient and ATEM calls"

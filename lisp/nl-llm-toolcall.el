@@ -728,10 +728,10 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                             (let* ((property (plist-get properties (intern (concat ":" key))))
                                    (value (nl-llm-toolcall--muse-parameter-value
                                            (substring body value-start value-end) property schema)))
-                              (setq arguments
-                                    (append arguments (list (intern (concat ":" key)) value)))
+                              (push (intern (concat ":" key)) arguments)
+                              (push value arguments)
                               (setq param-at (+ value-end (length "</atem:parameter>")))))))
-                      (push (nl-llm-toolcall--call nil name arguments) calls)
+                      (push (nl-llm-toolcall--call nil name (nreverse arguments)) calls)
                       (push (cons start span-end) spans)))
                   (setq at (+ invoke-end (length "</atem:invoke>"))))))
             (setq cursor span-end)))))))
