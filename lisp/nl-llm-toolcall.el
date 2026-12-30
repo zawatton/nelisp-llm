@@ -508,21 +508,38 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--minimax-children (text ns schema &optional root-schema)
   "Parse direct namespaced XML children in TEXT using namespace NS."
-  (let ((prefix (regexp-quote ns)) (cursor 0) children)
-    (while (string-match (concat prefix "<\\([[:alnum:]_.-]+\\)>") text cursor)
-      (let* ((key (match-string 1 text)) (value-start (match-end 0))
-             (close (string-match (concat prefix "</" (regexp-quote key) ">") text value-start)))
-        (if close
-            (progn
-              (push (cons (intern (concat ":" key))
-                          (nl-llm-toolcall--minimax-value
-                           (substring text value-start close) ns
-                           (if (equal key "item") (plist-get schema :items)
-                             (plist-get (plist-get schema :properties)
-                                        (intern (concat ":" key))))
-                           root-schema)) children)
-              (setq cursor (+ close (length ns) (length key) 3)))
-          (setq cursor (length text)))))
+  (let ((prefix (concat ns "<")) (cursor 0) children start)
+    (while (setq start (string-search prefix text cursor))
+      (let* ((name-start (+ start (length prefix)))
+             (name-end name-start))
+        (while (and (< name-end (length text))
+                    (let ((char (aref text name-end)))
+                      (or (and (>= char ?a) (<= char ?z))
+                          (and (>= char ?A) (<= char ?Z))
+                          (and (>= char ?0) (<= char ?9))
+                          (memq char '(?. ?_ ?-))
+                          (and (> char 127)
+                               (string-match-p "\\`[[:alnum:]]\\'"
+                                               (char-to-string char))))))
+          (setq name-end (1+ name-end)))
+        (if (and (> name-end name-start) (< name-end (length text))
+                 (= (aref text name-end) ?>))
+            (let* ((key (substring text name-start name-end))
+                   (value-start (1+ name-end))
+                   (closing (concat ns "</" key ">"))
+                   (close (string-search closing text value-start)))
+              (if close
+                  (progn
+                    (push (cons (intern (concat ":" key))
+                                (nl-llm-toolcall--minimax-value
+                                 (substring text value-start close) ns
+                                 (if (equal key "item") (plist-get schema :items)
+                                   (plist-get (plist-get schema :properties)
+                                              (intern (concat ":" key))))
+                                 root-schema)) children)
+                    (setq cursor (+ close (length closing))))
+                (setq cursor (length text))))
+          (setq cursor name-end))))
     (nreverse children)))
 
 (defun nl-llm-toolcall--minimax-schema-pointer (root ref)
@@ -585,7 +602,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
   (let ((value (string-trim text)))
     (let ((children (and (not (nl-llm-toolcall--minimax-may-be-string-p
                                schema (or root-schema schema)))
-                         (string-match-p (regexp-quote (concat ns "<")) value)
+                         (string-search (concat ns "<") value)
                          (nl-llm-toolcall--minimax-children
                           value ns schema (or root-schema schema)))))
       (cond (children
@@ -615,38 +632,38 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
 
 (defun nl-llm-toolcall--scan-minimax-m3 (parser text)
   "Scan MiniMax M3 namespaced invoke calls in TEXT."
-  (let* ((ns-text "]<]minimax[>[") (ns (regexp-quote ns-text))
+  (let* ((ns-text "]<]minimax[>[")
          (start-text (concat ns-text "<tool_call>"))
          (end-text (concat ns-text "</tool_call>"))
+         (invoke-text (concat ns-text "<invoke name=\""))
+         (invoke-close (concat ns-text "</invoke>"))
          (at 0) start calls spans)
     (while (setq start (string-search start-text text at))
       (let* ((body (+ start (length start-text)))
              (end (string-search end-text text body))
-             (cursor body))
+             (cursor body) invoke-start)
         (if (null end) (setq at (length text))
-          (while (string-match (concat ns "<invoke name=\"\\([^\"]+\\)\">") text cursor)
-            (let* ((name (match-string 1 text)) (arg-start (match-end 0))
-                   (invoke-end (string-search (concat ns-text "</invoke") text arg-start))
-                   (schema (nl-llm-toolcall--schema-for parser name))
-                   (args nil) (arg-cursor arg-start))
-              (when (and invoke-end (< invoke-end end))
-                (while (string-match (concat ns "<\\([[:alnum:]_.-]+\\)>") text arg-cursor)
-                  (let* ((key (match-string 1 text)) (value-start (match-end 0))
-                         (close (string-match (concat ns "</" (regexp-quote key) ">") text value-start)))
-                    (if (and close (< close invoke-end))
+          (while (setq invoke-start (string-search invoke-text text cursor))
+            (let* ((name-start (+ invoke-start (length invoke-text)))
+                   (name-end (string-search "\"" text name-start)))
+              (if (and name-end (< (1+ name-end) (length text))
+                       (= (aref text (1+ name-end)) ?>))
+                  (let* ((name (substring text name-start name-end))
+                         (arg-start (+ name-end 2))
+                         (invoke-end (string-search invoke-close text arg-start))
+                         (schema (nl-llm-toolcall--schema-for parser name)))
+                    (if (and invoke-end (< invoke-end end))
                         (progn
-                          (push (intern (concat ":" key)) args)
-                          (push (nl-llm-toolcall--minimax-value
-                                 (substring text value-start close) ns-text
-                                 (plist-get (plist-get schema :properties)
-                                            (intern (concat ":" key)))
-                                 schema)
-                                args)
-                          (setq arg-cursor (+ close (length ns-text) (length key) 3)))
-                      (setq arg-cursor (length text)))))
-                (push (nl-llm-toolcall--call nil name (nreverse args)) calls)
-                (setq cursor (+ invoke-end (length ns-text) (length "</invoke>"))))
-              (unless (and invoke-end (< invoke-end end)) (setq cursor end))))
+                          (push (nl-llm-toolcall--call
+                                 nil name
+                                 (let ((arguments (substring text arg-start invoke-end)))
+                                   (unless (string-empty-p (string-trim arguments))
+                                     (nl-llm-toolcall--minimax-value
+                                      arguments ns-text schema schema))))
+                                calls)
+                          (setq cursor (+ invoke-end (length invoke-close))))
+                      (setq cursor end)))
+                (setq cursor (1+ invoke-start)))))
           (push (cons start (min (length text) (+ end (length end-text)))) spans)
           (setq at (min (length text) (+ end (length end-text)))))))
     (list (nreverse calls) (nreverse spans))))
