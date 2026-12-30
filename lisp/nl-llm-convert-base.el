@@ -1275,6 +1275,21 @@ Return the rewritten name, or nil when the method drops the tensor."
         (error "ValueError: mrope_section counts must sum to qk_rope_head_dim / 2"))
       (list (list 'add_rope_dimension_sections (append first-three '(0)))))))
 
+(defun nl-llm-convert-bailingmoe3vl-vision-gguf-operations (vision-hparams global-config)
+  "Return b13726 BailingMoeV3VLVisionModel metadata writer calls."
+  (unless (hash-table-p vision-hparams)
+    (error "AssertionError"))
+  (let ((merge-size (gethash "spatial_merge_size" vision-hparams))
+        (text-config (gethash "text_config" global-config)))
+    (append (list (list 'add_clip_projector_type "ling3vl")
+                  (list 'add_vision_use_gelu t))
+            (unless (or (null merge-size) (eq merge-size :null))
+              (list (list 'add_vision_spatial_merge_size (truncate merge-size))))
+            (list (list 'add_vision_attention_layernorm_eps
+                        (if (hash-table-p text-config)
+                            (gethash "rms_norm_eps" text-config 1e-6)
+                          1e-6))))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

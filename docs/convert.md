@@ -355,4 +355,6 @@ list padding, and MTP export settings. Its tensor filter matches 68 source
 executions for MTP boundaries, `no_mtp` and `mtp_only` behavior, shared tensor
 exceptions, and expert-bias suffix rewriting. The VL text writer's rope
 section validation and padded output match 69 source cases, including
-missing configuration, valid short lists, and mismatched dimensions.
+missing configuration, valid short lists, and mismatched dimensions. The VL
+vision writer's projector type, GELU flag, merge size, and text-config norm
+epsilon match 67 source executions.
