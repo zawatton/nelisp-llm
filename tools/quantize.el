@@ -5228,6 +5228,23 @@ process."
                                (when threads (list :threads threads)))
               :overrides overrides :imatrix imatrix)))))
 
+(defconst nl-llm-quantize--state-hash-magic #xeabada55cafed00d
+  "Fallback b13726 target-state DJB2 hash when the computed value is zero.")
+
+(defun nl-llm-quantize-djb2-hash (raw &optional seed)
+  "Hash raw byte string RAW like `llama-quant.cpp`'s DJB2 helper.
+SEED defaults to 5381.  RAW must be unibyte; arithmetic wraps modulo 2^64.
+The b13726 target-state hash substitutes its HASH_MAGIC when the result is 0."
+  (unless (and (stringp raw) (not (multibyte-string-p raw))
+               (or (null seed) (and (integerp seed) (>= seed 0)
+                                    (< seed (ash 1 64)))))
+    (error "Invalid DJB2 hash input"))
+  (let ((hash (or seed 5381)) (index 0))
+    (while (< index (length raw))
+      (setq hash (logand (+ (* hash 33) (aref raw index)) #xffffffffffffffff)
+            index (1+ index)))
+    (if (= hash 0) nl-llm-quantize--state-hash-magic hash)))
+
 (defconst nl-llm-quantize--state-type-names
   '(iq1_s iq1_m iq2_xxs iq2_xs iq2_s iq3_xxs iq3_s iq4_xs iq4_nl
     q2_k q3_k q4_0 q4_1 q4_k q5_0 q5_1 q5_k q6_k q8_0 f16 bf16)
