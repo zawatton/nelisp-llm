@@ -134,12 +134,16 @@ int main() {
         "<|channel>thought\n<channel|>Hello, world!\nWhat's up?<|channel>thought\n<channel|><channel|>",
         "<|channel><|channel>thought\n<channel|>Hello, world!\nWhat's up?",
     };
-    const uint32_t seeds[] = { 0x00000539, 0x000007e9, 0x5eed1234, 0xc0ffee11 };
-    std::cerr << "Gemma 4 random seeds: 1337,2025,1592594996,3237998097\n";
+    const uint32_t seeds[] = {
+        833697574, 270544960, 1592594996, 2130750037, 195936478, 324508639,
+        610839776, 3735928559, 826366246, 655894552, 2882400001, 1985229328,
+        4207869677, 3221344269, 2416832525, 1806154430,
+    };
+    std::cerr << "Gemma 4 random seeds: 833697574,270544960,1592594996,2130750037,195936478,324508639,610839776,3735928559,826366246,655894552,2882400001,1985229328,4207869677,3221344269,2416832525,1806154430\n";
     for (uint32_t seed : seeds) {
         std::mt19937 rng(seed);
-        for (int i = 0; i < 250; ++i) {
-            const int shape = (int)(rng() % 6);
+        for (int i = 0; i < 64; ++i) {
+            const int shape = (int)(rng() % 12);
             const int n = (int)(rng() % 10000);
             const std::string token_string = "<|\"|>s" + std::to_string(n) + "<|\"|>";
             const std::string scalar = shape % 3 == 0 ? std::to_string(n) :
@@ -149,11 +153,20 @@ int main() {
                 shape == 2 ? "[" + std::to_string(n) + ",true,null]" :
                 shape == 3 ? "{child:" + scalar + ",arr:[1,2]}" :
                 shape == 4 ? "{'quoted':" + token_string + ",nested:{x:" + std::to_string(n) + "}}" :
-                             "[" + token_string + ",{x:false}]";
-            const std::string key = shape % 4 == 0 ? "'k" + std::to_string(i) + "'" :
-                                    shape % 4 == 1 ? "\"k" + std::to_string(i) + "\"" :
-                                    shape % 4 == 2 ? "k" + std::to_string(i) :
-                                                     "<|\"|>k" + std::to_string(i) + "<|\"|>";
+                shape == 5 ? "[" + token_string + ",{x:false}]" :
+                shape == 6 ? "[]" :
+                shape == 7 ? "{}" :
+                shape == 8 ? "{first:" + std::to_string(n) + ",second:" + token_string + "}" :
+                shape == 9 ? "[[" + std::to_string(n) + "],[]]" :
+                shape == 10 ? "{flag:false,values:[-" + std::to_string(n) + "]}" :
+                              "[{a:" + scalar + "},[" + token_string + "]]";
+            const std::string key = shape % 8 == 0 ? "'k" + std::to_string(i) + "'" :
+                                    shape % 8 == 1 ? "\"k" + std::to_string(i) + "\"" :
+                                    shape % 8 == 2 ? "k" + std::to_string(i) :
+                                    shape % 8 == 3 ? "<|\"|>k" + std::to_string(i) + "<|\"|>" :
+                                    shape % 8 == 4 ? "two words" :
+                                    shape % 8 == 5 ? "comma,key" :
+                                    shape % 8 == 6 ? "a_b" : "<|\"|>";
             const std::string body = "call:get_time{" + key + ":" + value + "}";
             const std::string prefix = rng() % 2 ? "<|channel>thoughtr" + std::to_string(n) : "";
             inputs.push_back(prefix + "<|tool_call>" + body + "<tool_call|>");
