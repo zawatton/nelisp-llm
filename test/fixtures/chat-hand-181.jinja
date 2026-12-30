@@ -1,1 +1,1 @@
-{{ true in namespace([[1, 'one']]) }}|{{ 1 in namespace([[true, 'true']]) }}|{{ 1.0 in namespace([[1, 'one']]) }}|{{ '1' in namespace([[1, 'one']]) }}
+{{ true in namespace([[1, 'one']]) }}|{{ 1 in namespace([[true, 'true']]) }}|{{ 1.0 in namespace([[1, 'one']]) }}|{{ '1' in namespace([[1, 'one']]) }}|{{ namespace([[1, 'one']])[true] }}|{{ namespace([[true, 'true']])[1] }}|{{ namespace([[1, 'one']])[1.0] }}

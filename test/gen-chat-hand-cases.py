@@ -406,11 +406,14 @@ CASES = [
      "{{ value[2] in value }}|{{ 'é' in value }}|{{ value in value }}|"
      "{{ 'z' in value }}|{{ value[0] not in value }}",
      {"value": "é😀a"}),
-    ("hash membership uses numeric and Boolean key equality",
+    ("hash membership and lookup use numeric and Boolean key equality",
      "{{ true in namespace([[1, 'one']]) }}|"
      "{{ 1 in namespace([[true, 'true']]) }}|"
      "{{ 1.0 in namespace([[1, 'one']]) }}|"
-     "{{ '1' in namespace([[1, 'one']]) }}", {}),
+     "{{ '1' in namespace([[1, 'one']]) }}|"
+     "{{ namespace([[1, 'one']])[true] }}|"
+     "{{ namespace([[true, 'true']])[1] }}|"
+     "{{ namespace([[1, 'one']])[1.0] }}", {}),
 ]
 
 

@@ -1262,7 +1262,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (cond
    ((eq value nl-llm-jinja--missing) nl-llm-jinja--missing)
    ((hash-table-p value)
-    (gethash key value nl-llm-jinja--missing))
+    (nl-llm-jinja--object-table-get value key nl-llm-jinja--missing))
    ((and (or (integerp key) (eq key t) (eq key :false)) (stringp value))
     (let* ((bytes (encode-coding-string value 'utf-8-unix t))
            (index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
@@ -2857,6 +2857,12 @@ When CALLER is non-nil, bind it as the macro's caller function."
 
 (defun nl-llm-jinja--object-has-key-p (object key)
   "Return whether OBJECT contains hashable KEY using b13726 key equality."
+  (not (eq (nl-llm-jinja--object-table-get
+            object key nl-llm-jinja--missing)
+           nl-llm-jinja--missing)))
+
+(defun nl-llm-jinja--object-table-get (object key default)
+  "Look up KEY in hash-table OBJECT using b13726 key equality or DEFAULT."
   (let ((bucket (nl-llm-jinja--object-key-bucket key)))
     (unless bucket
       (error "Object key of unhashable type: %s"
@@ -2879,12 +2885,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
                              (nl-llm-jinja--object-key-bucket integer-key))
                   (append (cond ((= integer-key 0) (list :false))
                                 ((= integer-key 1) (list t)))
-                          (list integer-key))))))))
-      (or (not (eq direct nl-llm-jinja--missing))
-          (cl-some (lambda (candidate)
-                     (not (eq (gethash candidate object nl-llm-jinja--missing)
-                              nl-llm-jinja--missing)))
-                   equivalents)))))
+                          (list integer-key)))))))
+           (found direct))
+      (while (and (eq found nl-llm-jinja--missing) equivalents)
+        (setq found (gethash (pop equivalents) object nl-llm-jinja--missing)))
+      (if (eq found nl-llm-jinja--missing) default found))))
 
 (defun nl-llm-jinja--eval-macro-arguments (arguments vars)
   "Evaluate macro ARGUMENTS in VARS while preserving keyword boundaries."
