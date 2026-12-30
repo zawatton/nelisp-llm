@@ -597,14 +597,55 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                         (not (nl-llm-toolcall--minimax-schema-any-p child)))
                       (plist-get schema :allOf))))))
 
+(defun nl-llm-toolcall--minimax-schema-matches-p (schema text ns root)
+  "Return whether MiniMax schema SCHEMA describes the XML value TEXT."
+  (let* ((type (plist-get schema :type))
+         (children (and (string-search (concat ns "<") text)
+                        (nl-llm-toolcall--minimax-children text ns schema root)))
+         (names (mapcar #'car children))
+         (required (plist-get schema :required)))
+    (cond
+     ((equal type "array")
+      (and (or (null names) (cl-every (lambda (name) (eq name :item)) names))
+           (or names (not (numberp (plist-get schema :minItems)))
+               (<= (plist-get schema :minItems) 0))))
+     ((equal type "object")
+      (or (and names (not (cl-every (lambda (name) (eq name :item)) names)))
+          (and (null names) (null required))))
+     ((equal type "string") t)
+     ((equal type "integer")
+      (string-match-p "\\`[-+]?[0-9]+\\'" (string-trim text)))
+     ((equal type "number")
+      (string-match-p "\\`[-+]?[0-9]+\\(?:\\.[0-9]+\\)?\\(?:[eE][-+]?[0-9]+\\)?\\'"
+                      (string-trim text)))
+     ((equal type "boolean") (member (string-trim text) '("true" "false")))
+     ((equal type "null") (equal (string-trim text) "null"))
+     ((and (listp type) type)
+      (cl-some (lambda (candidate)
+                 (nl-llm-toolcall--minimax-schema-matches-p
+                  (plist-put (copy-sequence schema) :type candidate) text ns root)) type))
+     (t t))))
+
+(defun nl-llm-toolcall--minimax-select-schema (schema text ns root)
+  "Select the branch of SCHEMA that matches MiniMax XML value TEXT."
+  (let ((ref (plist-get schema :$ref)))
+    (if ref
+        (or (nl-llm-toolcall--minimax-schema-pointer root ref) schema)
+      (let ((choices (append (plist-get schema :oneOf) (plist-get schema :anyOf))))
+        (or (and choices
+                 (cl-find-if (lambda (choice)
+                               (nl-llm-toolcall--minimax-schema-matches-p
+                                choice text ns root)) choices))
+            schema)))))
+
 (defun nl-llm-toolcall--minimax-value (text ns &optional schema root-schema)
   "Convert MiniMax M3 XML TEXT to a scalar, object, or repeated-item array."
-  (let ((value (string-trim text)))
-    (let ((children (and (not (nl-llm-toolcall--minimax-may-be-string-p
-                               schema (or root-schema schema)))
-                         (string-search (concat ns "<") value)
-                         (nl-llm-toolcall--minimax-children
-                          value ns schema (or root-schema schema)))))
+  (let* ((value (string-trim text))
+         (root (or root-schema schema))
+         (schema (nl-llm-toolcall--minimax-select-schema schema value ns root))
+         (children (and (not (nl-llm-toolcall--minimax-may-be-string-p schema root))
+                        (string-search (concat ns "<") value)
+                        (nl-llm-toolcall--minimax-children value ns schema root))))
       (cond (children
              (if (cl-every (lambda (child) (eq (car child) :item)) children)
                  (mapcar #'cdr children)
@@ -613,6 +654,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                    (push (car child) object)
                    (push (cdr child) object))
                  (nreverse object))))
+            ((member (plist-get schema :type) '("object" "array")) nil)
             ((string-empty-p value) "")
             ((equal (plist-get schema :type) "string") value)
             ((equal (plist-get schema :type) "integer")
@@ -628,7 +670,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
            (nl-llm-toolcall--value value))
           ((or (string-prefix-p "{" value) (string-prefix-p "[" value))
            (condition-case nil (nl-llm-toolcall--json-read value) (error value)))
-            (t value)))))
+            (t value))))
 
 (defun nl-llm-toolcall--scan-minimax-m3 (parser text)
   "Scan MiniMax M3 namespaced invoke calls in TEXT."

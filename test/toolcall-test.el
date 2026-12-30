@@ -52,6 +52,19 @@
             index (+ index 2)))
     bytes))
 
+(defun nl-llm-toolcall-test-minimax-expand (text)
+  "Expand compact MiniMax fixture TEXT namespace and newline markers."
+  (let ((cursor 0) (start 0) (length (length text)) pieces)
+    (while (< cursor length)
+      (let ((char (aref text cursor)))
+        (when (memq char '(1 2))
+          (when (> cursor start) (push (substring text start cursor) pieces))
+          (push (if (= char 1) "]<]minimax[>[" "\n") pieces)
+          (setq start (1+ cursor)))
+        (setq cursor (1+ cursor))))
+    (when (< start length) (push (substring text start length) pieces))
+    (apply #'concat (nreverse pieces))))
+
 (defun nl-llm-toolcall-test-node-signature (nodes)
   "Return a pre-order signature for NODES, including text and spans."
   (let (items)
@@ -4129,42 +4142,68 @@
            (minimax (nl-llm-toolcall-parser
                      (concat "]<]minimax[>[<tool_call> <invoke name=")
                      (list :tools
-                           (append '((:name "get_time") (:name "get_weather")
-                                     (:name "special_function") (:name "empty_args")
-                                     (:name "magic_int") (:name "amount") (:name "toggle")
-                                     (:name "imaginary_number") (:name "nested_args"))
+                           (append '((:name "get_time" :parameters
+                                      (:type "object" :properties (:city (:type "string"))))
+                                     (:name "get_weather" :parameters
+                                      (:type "object" :properties (:city (:type "string"))))
+                                     (:name "special_function" :parameters
+                                      (:type "object" :properties
+                                       (:arg1 (:type "integer") :name (:type "string"))))
+                                     (:name "empty_args" :parameters (:type "object"))
+                                     (:name "magic_int" :parameters
+                                      (:type "object" :properties (:ref (:type "integer"))))
+                                     (:name "amount" :parameters
+                                      (:type "object" :properties (:orig (:type "number"))))
+                                     (:name "toggle" :parameters
+                                      (:type "object" :properties (:enabled (:type "boolean"))))
+                                     (:name "imaginary_number" :parameters
+                                      (:type "object" :properties
+                                       (:number (:type "object" :properties
+                                                (:real (:type "number")
+                                                 :imaginary (:type "number"))))))
+                                     (:name "nested_args" :parameters
+                                      (:type "object" :properties
+                                       (:tags (:type "array" :items (:type "string"))
+                                        :entries (:type "array" :items
+                                                 (:type "object" :properties
+                                                  (:id (:type "integer")
+                                                   :label (:type "string"))))))))
                                    (list (list :name "union_args" :parameters union-schema))))))
           (mismatches 0) (count 0))
-      (with-temp-buffer
-        (insert-file-contents "test/fixtures/llama-b13726-minimax-m3.tsv")
-        (goto-char (point-min))
-        (while (not (eobp))
-          (let* ((row (split-string (buffer-substring-no-properties
-                                     (line-beginning-position) (line-end-position)) "\t"))
-                 (input (decode-coding-string (nl-llm-toolcall-test-unhex (nth 0 row)) 'utf-8))
-                 (result (nl-llm-toolcall-parse minimax input nil))
-                 (calls (plist-get result :tool-calls))
-                 (expected-arguments
-                  (if (> (length row) 5)
-                      (mapcar (lambda (text)
-                                (json-parse-string text :object-type 'plist :array-type 'list
-                                                   :null-object nil :false-object :false))
-                              (split-string (nth 5 row) ";" t)))))
-            (setq count (1+ count))
-            (unless (and (equal "success" (nth 1 row))
-                         (equal (decode-coding-string (nl-llm-toolcall-test-unhex (nth 2 row)) 'utf-8)
-                                (plist-get result :content))
-                         (equal (decode-coding-string (nl-llm-toolcall-test-unhex (nth 3 row)) 'utf-8)
-                                (plist-get result :reasoning))
-                         (equal (if (> (length row) 4) (nth 4 row) "")
-                                (mapconcat (lambda (call) (plist-get call :name)) calls ","))
-                         (equal expected-arguments
-                                (mapcar (lambda (call) (plist-get call :arguments)) calls)))
-              (setq mismatches (1+ mismatches))))
-          (forward-line 1)))
+      (dolist (fixture '("test/fixtures/llama-b13726-minimax-m3-1.tsv"
+                         "test/fixtures/llama-b13726-minimax-m3-2.tsv"))
+        (with-temp-buffer
+          (insert-file-contents fixture)
+          (goto-char (point-min))
+          (while (not (eobp))
+            (let* ((row (split-string (buffer-substring-no-properties
+                                       (line-beginning-position) (line-end-position)) "\t"))
+                   (input (nl-llm-toolcall-test-minimax-expand (nth 0 row)))
+                   (result (nl-llm-toolcall-parse minimax input nil))
+                   (calls (plist-get result :tool-calls))
+                   (expected-arguments
+                    (if (> (length row) 5)
+                        (mapcar (lambda (text)
+                                  (json-parse-string text :object-type 'plist :array-type 'list
+                                                     :null-object nil :false-object :false))
+                                (split-string (nth 5 row) ";" t)))))
+              (setq count (1+ count))
+              (unless (and (equal "success" (nth 1 row))
+                           (equal (decode-coding-string
+                                   (nl-llm-toolcall-test-unhex (nth 2 row)) 'utf-8)
+                                  (plist-get result :content))
+                           (equal (decode-coding-string
+                                   (nl-llm-toolcall-test-unhex (nth 3 row)) 'utf-8)
+                                  (plist-get result :reasoning))
+                           (equal (if (> (length row) 4) (nth 4 row) "")
+                                  (mapconcat (lambda (call) (plist-get call :name)) calls ","))
+                           (equal expected-arguments
+                                  (mapcar (lambda (call) (plist-get call :arguments)) calls)))
+                (setq mismatches (1+ mismatches))))
+            (forward-line 1))))
       (nl-llm-toolcall-test-check
-       (format "MiniMax M3 b13726 tool fixture (%d cases)" count)
-       (and (= count 22) (= mismatches 0))))
+       (format "MiniMax M3 b13726 tool fixture (%d cases; seed 2025, 1,000 randomized shapes)" count)
+       (and (= count 1022) (= mismatches 0))))
     (let* ((source-input "<mm:think>I'm thinking</mm:think>Hello, world!\nWhat's up?")
            (expected-content nil) (expected-reasoning nil))
       (with-temp-buffer

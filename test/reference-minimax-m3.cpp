@@ -3,7 +3,9 @@
 #include "chat-peg-parser.h"
 #include <iomanip>
 #include <iostream>
+#include <random>
 #include <string>
+#include <vector>
 
 int main() {
     const std::string ns = "]<]minimax[>[";
@@ -309,13 +311,90 @@ int main() {
         "]<]minimax[>[</invoke>\n"
         "]<]minimax[>[</tool_call>"
     };
-    for (const auto & input : inputs) {
+    std::vector<std::string> all_inputs(inputs, inputs + sizeof(inputs) / sizeof(inputs[0]));
+    constexpr uint32_t random_seed = 2025;
+    std::mt19937 rng(random_seed);
+    const std::string values[] = {"a", "0", "Paris", "x_y", "two words", "Z9"};
+    auto value = [&]() { return values[rng() % (sizeof(values) / sizeof(values[0]))]; };
+    for (int case_index = 0; case_index < 1000; ++case_index) {
+        const std::string v1 = value();
+        const std::string v2 = value();
+        const int number = static_cast<int>(rng() % 201) - 100;
+        const std::string number_text = std::to_string(number);
+        const std::string open = "]<]minimax[>[";
+        std::string body;
+        switch (rng() % 10) {
+            case 0:
+                body = open + "<invoke name=\"get_time\">" + open + "<city>" + v1 + open +
+                    "</city>" + open + "</invoke>";
+                break;
+            case 1:
+                body = open + "<invoke name=\"get_weather\">" + open + "<city>" + v1 + open +
+                    "</city>" + open + "</invoke>";
+                break;
+            case 2:
+                body = open + "<invoke name=\"special_function\">" + open + "<arg1>" +
+                    number_text + open + "</arg1>" + (case_index % 2 ? " " + open + "<name>" + v1 +
+                    open + "</name>" : "") + open + "</invoke>";
+                break;
+            case 3:
+                body = open + "<invoke name=\"amount\">" + open + "<orig>" + number_text +
+                    ".5" + open + "</orig>" + open + "</invoke>";
+                break;
+            case 4:
+                body = open + "<invoke name=\"toggle\">" + open + "<enabled>" +
+                    (case_index % 2 ? "true" : "false") + open + "</enabled>" + open + "</invoke>";
+                break;
+            case 5:
+                body = open + "<invoke name=\"union_args\">" + open + "<label>" + v1 +
+                    open + "</label>" + open + "</invoke>";
+                break;
+            case 6:
+                body = open + "<invoke name=\"union_args\">" + open + "<filter>";
+                for (int item = 0; item < case_index % 4; ++item) {
+                    body += open + "<item>" + value() + open + "</item>";
+                }
+                body += open + "</filter>" + open + "</invoke>";
+                break;
+            case 7:
+                body = open + "<invoke name=\"union_args\">" + open + "<filter>" + open + "<field>" +
+                    v1 + open + "</field>" + open + "<op>" + v2 + open + "</op>" + open + "</filter>" +
+                    open + "</invoke>";
+                break;
+            case 8:
+                body = open + "<invoke name=\"union_args\">" + open + "<limit>" + open + "<max>" +
+                    number_text + open + "</max>" + open + "</limit>" + open + "</invoke>";
+                break;
+            default:
+                body = open + "<invoke name=\"nested_args\">" + open + "<tags>" + open + "<item>" +
+                    v1 + open + "</item>" + open + "<item>" + v2 + open + "</item>" + open + "</tags>" +
+                    open + "<entries>" + open + "<item>" + open + "<id>" + number_text + open + "</id>" +
+                    open + "<label>" + v1 + open + "</label>" + open + "</item>" + open + "</entries>" +
+                    open + "</invoke>";
+                break;
+        }
+        std::string prefix;
+        if (case_index % 3 == 0) prefix = "<mm:think>thinking " + v2 + "</mm:think>";
+        else if (case_index % 3 == 1) prefix = "before call: ";
+        all_inputs.push_back(prefix + open + "<tool_call>\n" + body + "\n" + open + "</tool_call>");
+    }
+    for (const auto & input : all_inputs) {
         common_peg_parse_context context(input);
         auto result = parser.parse(context);
         common_chat_msg message;
         common_chat_peg_minimax_m3_mapper mapper(message);
         mapper.from_ast(context.ast, result);
-        for (unsigned char c : input) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
+        for (size_t i = 0; i < input.size();) {
+            if (input.compare(i, ns.size(), ns) == 0) {
+                std::cout << static_cast<char>(1);
+                i += ns.size();
+            } else if (input[i] == '\n') {
+                std::cout << static_cast<char>(2);
+                ++i;
+            } else {
+                std::cout << input[i++];
+            }
+        }
         std::cout << std::dec << '\t' << (result.success() ? "success" : "fail") << '\t';
         for (unsigned char c : message.content) std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
         std::cout << std::dec << '\t';
