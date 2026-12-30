@@ -1,1 +1,1 @@
-{{ data|indent(2) }}
+{% macro invoke() %}{{ caller(1, 2) }}|{{ caller(1, 2, 3) }}|{{ caller(1, first=2) }}|{{ caller(first=1, first=2) }}{% endmacro %}{% call(first) invoke() %}{{ first }}{% endcall %}

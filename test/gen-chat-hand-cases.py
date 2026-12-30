@@ -325,6 +325,10 @@ CASES = [
     ("caller ignores extra arguments",
      "{% macro invoke() %}{{ caller('ignored') }}{% endmacro %}"
      "{% call invoke() %}body{% endcall %}", {}),
+    ("caller argument slots match macro binding",
+     "{% macro invoke() %}{{ caller(1, 2) }}|{{ caller(1, 2, 3) }}|"
+     "{{ caller(1, first=2) }}|{{ caller(first=1, first=2) }}"
+     "{% endmacro %}{% call(first) invoke() %}{{ first }}{% endcall %}", {}),
     # Direct cases from src/tests/test-jinja.cpp's indent section.
     ("indent standard subsequent lines",
      "{{ data|indent(2) }}", {"data": "foo\nbar"}),
