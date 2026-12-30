@@ -228,10 +228,11 @@ that adapter.
   each runtime, counting one full input traversal per tested type; the number
   includes Lisp startup and reference byte comparison.
 - Observed on 2026-12-29 for 16 encoder types and a 256,000-float shared input:
-  Emacs 1.88 MiB/s (8.32 s); NeLisp 0.22 MiB/s (70.53 s). On 2026-12-30, the
-  24-type all-encoder matrix at 100 blocks/type (25,600 floats) measured
-  Emacs 0.05 MiB/s (48.57 s) and NeLisp 0.01 MiB/s (370.40 s). These are
-  end-to-end differential harness measurements, not isolated kernel rates.
+  Emacs 1.88 MiB/s (8.32 s); NeLisp 0.22 MiB/s (70.53 s). The 24-type
+  all-encoder matrix at 100 blocks/type (25,600 floats) measured 0.05 MiB/s
+  (48.35–49.07 s) in Emacs and 0.01 MiB/s (365.19–370.96 s) in NeLisp across
+  the two full targets on 2026-12-30. These are end-to-end differential harness
+  measurements, not isolated kernel rates.
 - 290 hand-selected edge comparisons generated from the GGML layouts and
   compared byte-for-byte by `test/quant-edge-reference.py`.
 - Reference-generated fixtures for F16 normal, negative, subnormal, and large
@@ -757,8 +758,10 @@ the first case-sensitive regex match, as `tensor_type_override_for` does. The
 current differential test checks all 37 type names and enum values reported by
 the b13726 adapter on both Emacs and NeLisp. This covers parsing plus direct
 tensor-type and ordered tensor-list mix helpers. Full model planning and
-`llama-quantize` execution remain open because model tensor payload I/O is not
-exposed by the approved Lisp sources.
+`llama-quantize` execution remain open. GGUF metadata and payload I/O, per-row
+conversion, tensor-list resolution, and imatrix file loading are implemented;
+the remaining integration work is to port the command's complete option and
+model-planning flow, probe metadata updates, and output/report behavior.
 
 | Check | Result |
 | --- | --- |
