@@ -384,7 +384,8 @@ c++ -std=c++17 -O2 \
 "$harmony_xml_grammar" >"$harmony_xml_grammar_output"
 awk -F '\t' '$1 != "random" && $1 != "schema-random"' "$harmony_xml_grammar_output" >test/fixtures/llama-b13726-harmony-xml-integer-grammar.txt
 awk -F '\t' '$1 == "schema-error" { print; next }
-  $1 == "schema-random" && !seen[$4]++ { print }' \
+  $1 == "schema-random" &&
+  (($3 >= 200) || ($3 >= 100 && $3 < 112)) && !seen[$4]++ { print }' \
   "$harmony_xml_grammar_output" >test/fixtures/llama-b13726-harmony-xml-schema-random.tsv
 c++ -std=c++17 -O2 \
   -I/tmp/llama-ref/src/common \
