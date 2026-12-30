@@ -257,14 +257,16 @@ def make_cases(seed):
                           "third": args[2] if argc > 2 else None})
         elif kind == "object-build":
             keys = ["a", "b", "extra", "z"]
-            pair_keys = rng.sample(keys, rng.randint(0, 4))
+            pair_keys = [rng.choice(keys + [0, 1, 2, True, False, None])
+                         for _ in range(rng.randint(0, 5))]
             mapping_keys = rng.sample(keys, rng.randint(0, 4))
             scalar = lambda: rng.choice([None, False, True, rng.randint(-9, 9),
                                          rng.choice(NAMES)])
             cases.append({"kind": kind,
                           "pairs": [[key, scalar()] for key in pair_keys],
                           "mapping": {key: scalar() for key in mapping_keys},
-                          "extra": scalar()})
+                          "extra": scalar(),
+                          "lookup": rng.choice(pair_keys) if pair_keys else "missing"})
         else:
             cases.append({"kind": kind})
     return cases

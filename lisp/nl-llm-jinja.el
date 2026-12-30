@@ -1209,8 +1209,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
   (cond
    ((eq value nl-llm-jinja--missing) nl-llm-jinja--missing)
    ((hash-table-p value)
-    (gethash (if (stringp key) key (number-to-string key))
-             value nl-llm-jinja--missing))
+    (gethash key value nl-llm-jinja--missing))
    ((and (or (integerp key) (eq key t) (eq key :false)) (stringp value))
     (let* ((bytes (encode-coding-string value 'utf-8-unix))
            (index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
@@ -1231,7 +1230,10 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (if (and (>= index 0) (< index (length value))) (nth index value)
         nl-llm-jinja--missing)))
    ((listp value)
-    (let ((pair (if (stringp key) (assoc-string key value) (assq key value))))
+    (let ((pair (cl-find-if
+                 (lambda (field)
+                   (nl-llm-jinja--key-equal-p key (car field)))
+                 value)))
       (if pair (cdr pair) nl-llm-jinja--missing)))
    (t nl-llm-jinja--missing)))
 
@@ -2422,6 +2424,17 @@ NONZERO-MANTISSA says whether a zero result came from nonzero input."
            (string-to-list string) "")
           "\""))
 
+(defun nl-llm-jinja--json-object-key (key)
+  "Return KEY's string value as b13726 does for JSON object keys."
+  (cond
+   ((eq key nl-llm-jinja--missing)
+    (error "%s is not a string value"
+           (if nl-llm-jinja--undefined-hint
+               (format "Undefined (hint: '%s')" nl-llm-jinja--undefined-hint)
+             "Undefined")))
+   ((null key) "None")
+   (t (nl-llm-jinja--string key))))
+
 (defun nl-llm-jinja--json (value &optional ensure-ascii sort-keys)
   "Serialize VALUE with the default spacing used by llama.cpp tojson."
   (cond
@@ -2434,7 +2447,7 @@ NONZERO-MANTISSA says whether a zero result came from nonzero input."
    ((hash-table-p value)
     (let (pairs)
       (maphash (lambda (key item)
-                 (push (cons (if (stringp key) key (format "%s" key)) item)
+                 (push (cons (nl-llm-jinja--json-object-key key) item)
                        pairs)) value)
       (when sort-keys
         (setq pairs (sort pairs (lambda (a b) (string< (car a) (car b))))))
@@ -2454,10 +2467,8 @@ NONZERO-MANTISSA says whether a zero result came from nonzero input."
     (concat "{" (mapconcat
                  (lambda (pair)
                    (concat (nl-llm-jinja--json-string
-                            (cond ((symbolp (car pair))
-                                   (symbol-name (car pair)))
-                                  ((stringp (car pair)) (car pair))
-                                  (t (format "%s" (car pair)))) ensure-ascii) ": "
+                            (nl-llm-jinja--json-object-key (car pair))
+                            ensure-ascii) ": "
                            (nl-llm-jinja--json (cdr pair) ensure-ascii sort-keys)))
                  pairs ", ") "}")))
    ((vectorp value)
@@ -2493,7 +2504,7 @@ separators.  DEPTH tracks recursive containers."
         (cond
          ((hash-table-p value)
           (maphash (lambda (key item)
-                     (push (cons (if (stringp key) key (format "%s" key)) item)
+                     (push (cons (nl-llm-jinja--json-object-key key) item)
                            pairs)) value)
           (setq pairs (nreverse pairs)))
          (t (setq pairs (copy-sequence value))))
@@ -2510,10 +2521,7 @@ separators.  DEPTH tracks recursive containers."
                      (concat prefix
                              (if (> indent 0) (make-string indent ?\s) "")
                              (nl-llm-jinja--json-string
-                              (cond ((symbolp (car pair))
-                                     (symbol-name (car pair)))
-                                    ((stringp (car pair)) (car pair))
-                                    (t (format "%s" (car pair))))
+                              (nl-llm-jinja--json-object-key (car pair))
                               ensure-ascii)
                              key-separator
                              (nl-llm-jinja--json-formatted
@@ -2708,17 +2716,35 @@ When CALLER is non-nil, bind it as the macro's caller function."
 
 (defun nl-llm-jinja--merge-object-fields (fields)
   "Return ordered object FIELDS with later duplicate keys replacing values."
-  (let ((seen (make-hash-table :test 'equal))
-        (values (make-hash-table :test 'equal))
-        (keys nil))
+  (let ((index (make-hash-table :test 'equal))
+        (result nil))
     (dolist (field fields)
-      (let ((key (car field)))
-        (unless (gethash key seen)
-          (puthash key t seen)
-          (push key keys))
-        (puthash key (cdr field) values)))
-    (mapcar (lambda (key) (cons key (gethash key values)))
-            (nreverse keys))))
+      (let* ((key (car field))
+             (bucket (nl-llm-jinja--object-key-bucket key))
+             (existing (gethash bucket index)))
+        (unless bucket
+          (error "Object key of unhashable type: %s"
+                 (nl-llm-jinja--value-type-name key)))
+        (if existing
+            (setcdr existing (cdr field))
+          (let ((copy (cons key (cdr field))))
+            (puthash bucket copy index)
+            (push copy result)))))
+    (nreverse result)))
+
+(defun nl-llm-jinja--object-key-bucket (key)
+  "Return a hashable canonical bucket for primitive Jinja object KEY."
+  (cond
+   ((or (eq key t) (eq key :false))
+    (list :number (if (eq key t) 1 0)))
+   ((integerp key) (list :number key))
+   ((floatp key)
+    (if (condition-case nil (= key (truncate key)) (error nil))
+        (list :number (truncate key))
+      (list :number key)))
+   ((stringp key) (list :string key))
+   ((null key) '(:none))
+   (t nil)))
 
 (defun nl-llm-jinja--eval-macro-arguments (arguments vars)
   "Evaluate macro ARGUMENTS in VARS while preserving keyword boundaries."
@@ -2789,6 +2815,10 @@ When CALLER is non-nil, bind it as the macro's caller function."
                            (lambda (field)
                              (nl-llm-jinja--key-equal-p key (car field)))
                            fields)))
+           (nl-llm-jinja--as-string key)
+           (unless (nl-llm-jinja--object-key-bucket key)
+             (error "Object key of unhashable type: %s"
+                    (nl-llm-jinja--value-type-name key)))
            (if existing
                (setcdr existing value)
              (push (cons key value) fields))))
@@ -2934,7 +2964,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ((hash-table-p iterable)
               (setq reverse-fields t)
               (maphash (lambda (key item)
-                         (push (cons (nl-llm-jinja--string key) item) fields))
+                         (nl-llm-jinja--as-string key)
+                         (push (cons key item) fields))
                        iterable))
              ((and (consp iterable) (consp (car iterable)))
               (setq fields
@@ -2948,10 +2979,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
                              (= (length pair) 2))
                   (error "namespace/dict() iterable argument must consist of tuples, not %s"
                          (nl-llm-jinja--value-type-name pair)))
-                (push (cons (nl-llm-jinja--string
-                             (if (vectorp pair) (aref pair 0) (car pair)))
-                            (if (vectorp pair) (aref pair 1) (cadr pair)))
-                      fields)))
+                (let ((key (if (vectorp pair) (aref pair 0) (car pair))))
+                  (nl-llm-jinja--as-string key)
+                  (push (cons key (if (vectorp pair) (aref pair 1)
+                                    (cadr pair)))
+                        fields))))
              (positionals
               (error "namespace/dict() arguments must be kwargs, dict and/or iterable of tuples, not %s"
                      (nl-llm-jinja--value-type-name iterable))))
