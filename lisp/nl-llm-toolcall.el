@@ -2776,6 +2776,73 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                 (funcall quote "\"") "\n"
                 (apply #'concat (nreverse rules)))))))))
 
+(defun nl-llm-toolcall--harmony-xml-object-schema-rules (schema name quote)
+  "Return b13726-style object rules and primitive types from SCHEMA."
+  (let ((properties (plist-get schema :properties))
+        (required (plist-get schema :required))
+        (rules nil) (types nil) (required-keys nil) (optional-keys nil)
+        (kv-rules nil))
+    (cl-loop for (key child) on properties by #'cddr do
+             (let* ((key-name (substring (symbol-name key) 1))
+                    (child-type (plist-get child :type))
+                    (child-properties (plist-get child :properties))
+                    (child-value
+                     (cond ((and (equal child-type "object") child-properties)
+                            (format "%s-%s" name key-name))
+                           ((equal child-type "integer") "integer")
+                           ((equal child-type "number") "number")
+                           ((equal child-type "boolean") "boolean")
+                           ((equal child-type "null") "null")
+                           ((equal child-type "string") "string")
+                           ((member child-type '("object" "array")) "json-value")
+                           (t "json-value"))))
+               (when child-type (push child-type types))
+               (when (and (equal child-type "object") child-properties)
+                 (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
+                                child child-value quote)))
+                   (dolist (line (car nested)) (push line rules))
+                   (setq types (append (cdr nested) types))))
+               (push (cons key-name child-value) kv-rules)
+               (if (member key-name required)
+                   (push key-name required-keys)
+                 (push key-name optional-keys))))
+    (setq kv-rules (nreverse kv-rules)
+          required-keys (nreverse required-keys)
+          optional-keys (nreverse optional-keys))
+    (cl-labels
+        ((kv-name (key) (format "%s-%s-kv" name key))
+         (optional-reference (keys first-is-optional)
+           (let* ((key (car keys))
+                  (kv (kv-name key))
+                  (comma (concat "( " (funcall quote ",") " space " kv " )"))
+                  (reference (if first-is-optional (concat comma "?") kv)))
+             (if (cdr keys)
+                 (let ((rest (format "%s-%s-rest" name key)))
+                   (push (format "%s ::= %s\n" rest
+                                 (optional-reference (cdr keys) t)) rules)
+                   (concat reference " " rest))
+               reference))))
+      (let ((alternatives
+             (cl-loop for tail on optional-keys
+                      collect (optional-reference tail nil))))
+        (push (concat name " ::= " (funcall quote "{") " space "
+                      (mapconcat #'kv-name required-keys
+                                 (concat " " (funcall quote ",") " space "))
+                      (if optional-keys
+                          (concat " ("
+                                  (if required-keys
+                                      (concat " " (funcall quote ",") " space ( ") "")
+                                  (mapconcat #'identity alternatives " | ")
+                                  (if required-keys " )" "") " )?")
+                        "")
+                      " space " (funcall quote "}") "\n") rules))
+      (dolist (entry kv-rules)
+        (push (format "%s ::= %s space %s space %s\n"
+                      (kv-name (car entry))
+                      (funcall quote (concat "\"" (car entry) "\""))
+                      (funcall quote ":") (cdr entry)) rules)))
+    (cons (nreverse rules) (delete-dups types))))
+
 (defun nl-llm-toolcall--harmony-xml-parameter-rules (parser quote)
   "Build typed Harmony XML parameter rules for PARSER with QUOTE."
   (let* ((selected (nl-llm-toolcall--selected-name
@@ -2907,64 +2974,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (nl-llm-toolcall--harmony-xml-simple-pattern-rule pattern value quote)))
             (push (or pattern-rule (format "%s ::= string\n" value)) rules)))
         (when (and (equal type "object") properties)
-          (let* ((required (plist-get schema :required))
-                 (keys (cl-loop for (key child) on properties by #'cddr
-                                collect (cons (substring (symbol-name key) 1) child)))
-                 (required-keys nil) (optional-keys nil) (kv-rules nil))
-            (dolist (pair keys)
-              (let* ((key (car pair)) (child (cdr pair))
-                     (child-type (plist-get child :type))
-                     (child-value (cond ((equal child-type "integer") "integer")
-                                        ((equal child-type "number") "number")
-                                        ((equal child-type "boolean") "boolean")
-                                        ((equal child-type "null") "null")
-                                        ((equal child-type "string") "string")
-                                        ((member child-type '("object" "array")) "json-value")
-                                        (t "json-value"))))
-                (when child-type (push child-type types))
-                (push (cons key child-value) kv-rules)
-                (if (member key required)
-                    (push key required-keys)
-                  (push key optional-keys))))
-            (setq kv-rules (nreverse kv-rules)
-                  required-keys (nreverse required-keys)
-                  optional-keys (nreverse optional-keys))
-            (cl-labels
-                ((kv-name (key) (format "%s-%s-kv" value key))
-                 (optional-reference (keys first-is-optional)
-                   (let* ((key (car keys))
-                          (kv (kv-name key))
-                          (comma (concat "( " (funcall quote ",") " space " kv " )"))
-                          (reference (if first-is-optional
-                                         (concat comma "?") kv)))
-                     (if (cdr keys)
-                         (let ((rest (format "%s-%s-rest" value key)))
-                           (push (format "%s ::= %s\n" rest
-                                         (optional-reference (cdr keys) t)) rules)
-                           (concat reference " " rest))
-                       reference))))
-              (let ((alternatives
-                     (cl-loop for tail on optional-keys
-                              collect (optional-reference tail nil))))
-                (push (concat value " ::= " (funcall quote "{") " space "
-                              (mapconcat #'kv-name required-keys
-                                         (concat " " (funcall quote ",") " space "))
-                              (if optional-keys
-                                  (concat " ("
-                                          (if required-keys
-                                              (concat " " (funcall quote ",")
-                                                      " space ( ") "")
-                                          (mapconcat #'identity alternatives " | ")
-                                          (if required-keys " )" "") " )?")
-                                "")
-                              " space " (funcall quote "}") "\n") rules))
-              (dolist (entry kv-rules)
-                (push (format "%s ::= %s space %s space %s\n"
-                              (kv-name (car entry))
-                              (funcall quote (concat "\"" (car entry) "\""))
-                              (funcall quote ":") (cdr entry)) rules))
-              (let ((space-rule "space ::= | \" \" | \"\\n\"{1,2} [ \\t]{0,20}\n"))
-                (unless (member space-rule rules) (push space-rule rules))))))
+          (let ((object-rules
+                 (nl-llm-toolcall--harmony-xml-object-schema-rules schema value quote)))
+            (dolist (line (car object-rules)) (push line rules))
+            (setq types (append (cdr object-rules) types))))
         (push (format "harmony-xml-parameter-%d ::= %s %s %s %s ( %s | %s )\n"
                       index (funcall quote "<rfl:parameter name=\"")
                       (funcall quote name) (funcall quote ">\n")

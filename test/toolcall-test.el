@@ -2712,7 +2712,16 @@
                                 :date-time (:type "string" :format "date-time")
                                 :uuid (:type "string" :format "uuid")
                                 :pattern-format (:type "string" :pattern "^[A-Z]$"
-                                                       :format "uuid"))))
+                                                       :format "uuid")
+                                :nested-details (:type "object"
+                                                 :properties (:child (:type "object"
+                                                                            :properties (:flag (:type "integer")
+                                                                                         :meta (:type "object"
+                                                                                                  :properties (:enabled (:type "boolean"))
+                                                                                                  :required ("enabled")))
+                                                                            :required ("flag"))
+                                                               :count (:type "integer"))
+                                                 :required ("child")))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
