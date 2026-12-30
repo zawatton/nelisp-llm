@@ -412,6 +412,18 @@ names through the inherited BERT and TextModel filters."
   "Return the b13726 XLMRobertaModel.set_vocab delegated operation."
   (list 'xlmroberta-set-vocab))
 
+(defun nl-llm-convert-xlmr-set-type-operations (lora-names)
+  "Return b13726 XLMRobertaModel.set_type calls for LORA-NAMES.
+Each adapter receives its adapter type metadata before the inherited model
+writer receives the base model type."
+  (append
+   (apply #'append
+          (mapcar (lambda (name)
+                    (list (list name 'add_type "adapter")
+                          (list name 'add_string "adapter.type" "lora")))
+                  lora-names))
+   (list (list "model" 'add_type "model"))))
+
 (defun nl-llm-convert-jina-bert-v2-vocab-dispatch (tokenizer-class
                                                   tokenizer-json-present
                                                   pre-tokenizer-type)
