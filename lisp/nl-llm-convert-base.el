@@ -4021,6 +4021,37 @@ layer IDs for :weights, :biases, and :fp8-skipped."
           :biases (sort fusable-biases #'<)
           :fp8-skipped (sort fp8-skipped #'<))))
 
+(defun nl-llm-convert-prepare-gate-up-fusion-plan
+    (tensor-map model-tensors fuse-gate-up fp8-as-q8)
+  "Return b13726 `prepare_gate_up_fusion' layer decisions.
+
+MODEL-TENSORS is a list of plists with :name and :dtype.  TENSOR-MAP is an
+`nl-llm-convert-tensor-map' used after merging expert indices in source names.
+Return the sorted layer IDs that must not be fused because their FP8 weights
+are preserved."
+  (let ((unfusable nil)
+        (expert-types '("FFN_GATE_EXP" "FFN_UP_EXP" "FFN_GATE_UP_EXP")))
+    (when (and fuse-gate-up (not fp8-as-q8))
+      (dolist (item model-tensors)
+        (let* ((name (plist-get item :name))
+               (merged-name
+                (replace-regexp-in-string
+                 "\\(\\.experts\\)\\.[0-9]+\\." "\\1." name))
+               (mapped (nl-llm-convert-tensor-type-and-name
+                        tensor-map merged-name '(".weight")))
+               (tensor-type (car-safe mapped))
+               (new-name (cdr-safe mapped)))
+          (when (and (member tensor-type expert-types)
+                     (string-suffix-p ".weight" new-name)
+                     (equal (plist-get item :dtype) "float8_e4m3fn"))
+            (let ((bid (cl-loop for part in (split-string new-name "\\." t)
+                                when (string-match-p "\\`[0-9]+\\'" part)
+                                return (string-to-number part))))
+              (if bid
+                  (cl-pushnew bid unfusable :test #'eql)
+                (error "StopIteration")))))))
+    (sort unfusable #'<)))
+
 (defun nl-llm-convert--json-object-file (file)
   "Read JSON FILE to a hash table with arrays as lists."
   (with-temp-buffer
