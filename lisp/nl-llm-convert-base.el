@@ -4077,6 +4077,18 @@ matching the cached set behavior of b13726 `hadamard_folded_names'."
         ((numberp value) (format "%s" value))
         (t (nl-llm-convert--python-repr (nl-llm-convert--python-str value)))))
 
+(defun nl-llm-convert-filter-base-tensor-name (name)
+  "Return b13726 `ModelBase.filter_tensors' name normalization for NAME."
+  (let ((result name))
+    (when (string-suffix-p "e_score_correction_bias" result)
+      (setq result
+            (replace-regexp-in-string "e_score_correction_bias"
+                                      "e_score_correction.bias" result t t)))
+    (when (string-match-p "language_model\\." result)
+      (setq result
+            (replace-regexp-in-string "language_model\\." "" result t t)))
+    result))
+
 (defun nl-llm-convert-hadamard-metadata-operations
     (manifest architecture tensor-map qkv-layers hparams model-tensor-names
                &optional gdn-v-grouped manifest-path)
@@ -4158,11 +4170,7 @@ Return ordered writer operations, or nil when there is no manifest."
         (let* ((source (gethash "name" record))
                (axis (gethash "axis" record))
                (role (gethash "role" record "fold-before-matmul"))
-               (filtered (replace-regexp-in-string
-                          "language_model." "" source t t))
-               (filtered (replace-regexp-in-string
-                          "e_score_correction_bias" "e_score_correction.bias"
-                          filtered t t))
+               (filtered (nl-llm-convert-filter-base-tensor-name source))
                (mapped (nl-llm-convert-map-tensor-name tensor-map filtered)))
           (unless (eql axis -1)
             (error "ValueError: Unsupported Hadamard tensor axis for %s"

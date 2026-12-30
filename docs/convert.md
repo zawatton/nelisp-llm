@@ -621,3 +621,9 @@ QKV fusion completeness, tied output embeddings, and grouped GDN metadata. Its
 oracle executes b13726 `add_hadamard_metadata` directly and compares exact
 writer calls or errors across 33 hand cases and 1,152 seeded manifests; all
 1,185 cases pass on Emacs and NeLisp.
+
+The reusable ModelBase tensor filter now preserves loader callbacks while
+applying the two source name rewrites in order: terminal
+`e_score_correction_bias` and all `language_model.` path components. Its
+source-extracted test checks 20 hand names and 1,280 seeded names, including
+near matches and repeated components; all 1,300 cases pass on both runtimes.
