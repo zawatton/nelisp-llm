@@ -982,3 +982,8 @@ configured vocabulary size, and collects each set of three AltUp projection
 matrices before emitting a stacked tensor. The source oracle exercises order,
 missing and zero-element matrices, shape errors, and embedding sizes in 1,036
 cases on Emacs and NeLisp.
+
+Gemma3n initialization requires `altup_num_inputs == 4` and creates three empty
+slots in each AltUp matrix group. 1,029 source-derived hparam cases cover the
+four-input success path and missing, false, and unsupported values on Emacs and
+NeLisp.

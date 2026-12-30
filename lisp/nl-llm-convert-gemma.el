@@ -67,6 +67,15 @@ TOKENIZER-MODEL-PRESENT selects the inherited Gemma3 tokenizer branch."
    (lambda (_effective-hparams)
      (nl-llm-convert-gemma3-vocab-operations tokenizer-model-present))))
 
+(defun nl-llm-convert-gemma3n-init-state (hparams)
+  "Apply Gemma3NModel's custom __init__ invariant to HPARAMS.
+Return the initially empty three-slot AltUp projection groups."
+  (let ((count (nl-llm-convert--gemma-required hparams "altup_num_inputs")))
+    (unless (and (numberp count) (= count 4))
+      (error "AssertionError: Current conversion only supports 4 altup inputs"))
+    (list :altup-proj (list nil nil nil)
+          :altup-unembd (list nil nil nil))))
+
 (defun nl-llm-convert--normal-icdf (probability)
   "Return the standard normal inverse CDF for float32 PROBABILITY.
 This uses Acklam's rational approximation; PyTorch and this approximation may
