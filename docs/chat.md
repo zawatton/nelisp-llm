@@ -343,7 +343,8 @@ members must be Integer or Float values, and mixed numeric inputs return a
 Float. Coverage includes integer and float starts, record attributes, empty
 arrays, invalid starts, missing attributes, unexpected keywords, and Boolean
 members. The 32-seed shape generator also varies numeric arrays, record arrays,
-and integer or float starts; all outputs come from the b13726 reference.
+and integer or float starts; all outputs come from the b13726 reference. The sequence
+mutations also exercise direct aliases and mapping-held aliases across the generated values.
 
 The `sort` filter enforces b13726's receiver and argument-count checks, ignores
 unrecognized keywords as the source does, keeps stable order for incomparable
