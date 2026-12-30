@@ -551,3 +551,8 @@ The b13726 NVFP4 ModelOpt byte packer now extracts the packed nibble order,
 strips scale sign bits, and emits four-scale / 32-code superblocks with the
 reference logical shape. Its source-executed NumPy oracle covers 5 named cases
 and 128 seeded row/block shapes on both runtimes.
+
+The b13726 `_repack_nvfp4` step now combines tensor-name mapping, NVFP4 byte
+packing, the A4 tagging call, and the scale and input-scale write decisions.
+Its source-method oracle checks 4 named cases and 128 seeded tensor/map/scale
+combinations on both runtimes.

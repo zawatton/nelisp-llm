@@ -1805,6 +1805,29 @@ one original E4M3 byte per block. Return (RAW-DATA LOGICAL-SHAPE)."
                                         append (pack-super row super)))
               (list out-features (* n-super 64)))))))
 
+(defun nl-llm-convert-nvfp4-repack-plan
+    (tensor-map name weight scale scale2 input-scale)
+  "Return the b13726 `_repack_nvfp4' writer plan for the supplied tensors.
+
+Return mapped raw NVFP4 bytes, the A4 tag call, and optional scale writes."
+  (let* ((new-name (nl-llm-convert-map-tensor-name tensor-map name))
+         (packed (nl-llm-convert-nvfp4-pack weight scale))
+         (raw (car packed))
+         (scale-name (replace-regexp-in-string (regexp-quote ".weight") ".scale"
+                                               new-name t t))
+         (input-name (replace-regexp-in-string
+                      (regexp-quote ".weight") ".input_scale" new-name t t))
+         (scale-values (mapcar #'nl-llm-convert--float32
+                               (nl-llm-convert--flatten-list scale2)))
+         (input-values (mapcar #'nl-llm-convert--float32
+                               (nl-llm-convert--flatten-list input-scale))))
+    (list (list new-name raw "NVFP4")
+          (list name new-name)
+          (or (nl-llm-convert-scale-tensor-write-plan scale-name scale-values)
+              :null)
+          (or (nl-llm-convert-scale-tensor-write-plan input-name input-values)
+              :null))))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name
