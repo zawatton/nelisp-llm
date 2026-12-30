@@ -429,6 +429,10 @@ seeded sequence shapes cover its ordering and receiver cases.
 `first` and `last` return the undefined sentinel for empty arrays, ignore extra
 arguments, and reject receivers that are not arrays. Reference fixtures cover
 both non-empty and empty arrays plus `None` and numeric receiver errors.
+String iteration follows b13726's UTF-8 byte behavior. Reference-generated cases
+cover loop metadata on ASCII strings, an empty-string `else`, a multibyte
+string whose loop length is two bytes, filtered-loop length recomputation, and
+nested string loops; the Emacs and NeLisp outputs match byte for byte.
 
 `length` and its `count` alias now count UTF-8 string bytes and object keys,
 accept arrays, and use b13726's unknown-filter diagnostic for `None` and numeric
