@@ -1352,7 +1352,10 @@ Each result is a cons whose car is `raw' or `token'."
                   (when (memq (aref text k) '(?\r ?\n))
                     (setq line-end (1+ k)))
                   (setq k (1+ k))))
-              (setq j (if spark end (or line-end end))))
+              (setq j (if spark end (or line-end end)))
+              ;; DeepSeek3's first whitespace alternative is \s* followed by
+              ;; one or more line breaks, so keep a prefix space with them.
+              (when (and (not spark) line-end) (setq matched t)))
             ;; Let the one-character optional prefix attach to a following
             ;; letter when a whitespace run has a final space before it.
             (unless (and (> (- j i) 1) (< j n)

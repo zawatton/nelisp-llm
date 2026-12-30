@@ -315,6 +315,14 @@ to any non-CR/LF, non-letter, non-number prefix character. Its focused 120-case
 subset now matches all IDs and detokenized bytes on Emacs and NeLisp; the full
 seed totals above predate this prefix port.
 
+The DeepSeek3 whitespace callback preserves a leading space with a newline run,
+matching the source regex's `\s*[\r\n]+` alternative. The AFMOE 120-case
+subset is exact after this change on both runtimes. Hunyuan-Dense still has two
+ID mismatches in that same seed (case 12, a mixed-script text with tabs and
+newlines, and case 56, three spaces before `世界`); both detokenized outputs
+match. A broader whitespace-run change was tested and reverted because it
+raised those focused subsets to 19 and 23 ID mismatches respectively.
+
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in
