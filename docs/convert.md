@@ -976,3 +976,9 @@ Gemma3n matrix stacking returns no tensor as soon as a matrix has zero
 `numel()`. Otherwise it stacks tensors along a new leading axis, including the
 source error for an empty list or mismatched shapes. 1,029 hand and seeded
 shape cases pass on Emacs and NeLisp.
+
+Gemma3n tensor modification pads token and per-layer embedding matrices to the
+configured vocabulary size, and collects each set of three AltUp projection
+matrices before emitting a stacked tensor. The source oracle exercises order,
+missing and zero-element matrices, shape errors, and embedding sizes in 1,036
+cases on Emacs and NeLisp.

@@ -164,6 +164,76 @@ otherwise return a stacked tensor plist with a new leading dimension."
               :data (mapcar (lambda (matrix) (copy-tree (plist-get matrix :data)))
                             matrices))))))
 
+(defun nl-llm-convert-gemma3n-modify-step
+    (name tensor tensor-map hparams state)
+  "Apply one Gemma3NModel.modify_tensors step from b13726.
+TENSOR is a plist with :shape and :data. STATE stores pending AltUp matrix
+groups under :altup-proj and :altup-unembd. Return :outputs and :state."
+  (let* ((shape (plist-get tensor :shape))
+         (data (plist-get tensor :data))
+         (state (copy-tree state))
+         (missing (make-symbol "missing"))
+         (vocab-size (gethash "vocab_size" hparams missing)))
+    (when (eq vocab-size missing) (setq vocab-size 262400))
+    (cond
+     ((or (string-match-p "embed_tokens\\.weight" name)
+          (string-match-p "embed_tokens_per_layer" name))
+      (let ((current-size (car shape)))
+        (when (< current-size vocab-size)
+          (let ((padding-size (- vocab-size current-size))
+                (width (cadr shape)))
+            (setq data
+                  (append data
+                          (make-list padding-size (make-list width 0))))
+            (setq shape (list vocab-size width)))))
+      (list :outputs
+            (list (cons (nl-llm-convert-map-tensor-name tensor-map name)
+                        (list :shape shape :data data)))
+            :state state))
+     ((string-match-p "altup_unembed_projections" name)
+      (let ((index (cond ((string-match-p "\\.0\\." name) 0)
+                         ((string-match-p "\\.1\\." name) 1)
+                         ((string-match-p "\\.2\\." name) 2))))
+        (unless index (error "ValueError: Unknown name: %s" name))
+        (let* ((group (or (plist-get state :altup-unembd) (list nil nil nil)))
+               (group (copy-sequence group)))
+          (setf (nth index group) (list :shape shape :data data))
+          (setq state (plist-put state :altup-unembd group))
+          (let ((stacked (and (cl-every #'identity group)
+                              (nl-llm-convert-gemma3n-stack-matrices group))))
+            (list :outputs
+                  (if stacked
+                      (list (cons
+                             (nl-llm-convert-map-tensor-name
+                              tensor-map "model.altup_unembed_projections.weight")
+                             stacked))
+                    nil)
+                  :state state)))))
+     ((string-match-p "altup_projections" name)
+      (let ((index (cond ((string-match-p "\\.0\\." name) 0)
+                         ((string-match-p "\\.1\\." name) 1)
+                         ((string-match-p "\\.2\\." name) 2))))
+        (unless index (error "ValueError: Unknown name: %s" name))
+        (let* ((group (or (plist-get state :altup-proj) (list nil nil nil)))
+               (group (copy-sequence group)))
+          (setf (nth index group) (list :shape shape :data data))
+          (setq state (plist-put state :altup-proj group))
+          (let ((stacked (and (cl-every #'identity group)
+                              (nl-llm-convert-gemma3n-stack-matrices group))))
+            (list :outputs
+                  (if stacked
+                      (list (cons
+                             (nl-llm-convert-map-tensor-name
+                              tensor-map "model.altup_projections.weight")
+                             stacked))
+                    nil)
+                  :state state)))))
+     (t
+      (list :outputs
+            (list (cons (nl-llm-convert-map-tensor-name tensor-map name)
+                        (list :shape shape :data data)))
+            :state state)))))
+
 (defun nl-llm-convert-gemma3-gguf-operations
     (hparams block-count rope-parameters file-type)
   "Return Gemma3Model.set_gguf_parameters calls from b13726."
