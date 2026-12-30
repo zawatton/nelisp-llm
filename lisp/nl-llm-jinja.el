@@ -1732,6 +1732,20 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                               (format " (hint: '%s')"
                                       nl-llm-jinja--undefined-hint)
                             "")))))
+  (when (eq value nl-llm-jinja--missing)
+    (cond
+     ((member name '("capitalize" "lower" "title" "upper"))
+      (nl-llm-jinja--ensure-no-keywords name arguments)
+      (unless (null arguments)
+        (signal 'error
+                (list (format "Function '%s' expected between 1 and 1 arguments, got %d"
+                              name (1+ (length arguments)))))))
+     ((member name '("trim" "strip"))
+      (nl-llm-jinja--ensure-keywords "strip" arguments '("chars"))
+      (unless (<= (1+ (length arguments)) 2)
+        (signal 'error
+                (list (format "Function 'strip' expected between 1 and 2 arguments, got %d"
+                              (1+ (length arguments)))))))))
   (let ((undefined-result
          (cond ((and (equal name "unique") (null value)) [])
                ((and (equal name "map") (null value)) [])
