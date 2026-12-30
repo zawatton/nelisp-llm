@@ -1513,6 +1513,14 @@ int main() {
                                       {"required", json::array({"left"})}};
                     if (seed == 1337) {
                         schema = json{{"allOf", json::array({left, right, third, fourth})}};
+                    } else if (seed == 2025) {
+                        schema = json{{"allOf", json::array({
+                            json{{"type", "object"},
+                                 {"properties", json{{"left", json{{"type", "integer"}}}}}},
+                            right,
+                            json{{"type", "object"},
+                                 {"properties", json{{"left", json{{"type", "string"}}},
+                                                     {"count", json{{"type", "integer"}}}}}}})}};
                     } else {
                         schema = json{{"allOf", json::array({left, right})}};
                     }
