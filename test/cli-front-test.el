@@ -778,6 +778,26 @@
                                        "again")
                                 (equal output "ready STOP"))))
 
+(let* ((log-file (make-temp-file "nl-llm-cli-regen-log-"))
+       (session (nl-llm-cli-session-new
+                 (nl-llm-cli-front--backend) (list :session-log log-file)))
+       (log-text nil))
+  (unwind-protect
+      (progn
+        (nl-llm-cli-session-turn session "again")
+        (nl-llm-cli--command session "/regen" #'ignore)
+        (setq log-text (nl-llm-cli-front--read-file log-file))
+        (nl-llm-cli-front--check "regen log omits duplicate user line"
+                                 (and (= (with-temp-buffer
+                                           (insert log-text)
+                                           (how-many "^User:" (point-min) (point-max)))
+                                         1)
+                                      (= (with-temp-buffer
+                                           (insert log-text)
+                                           (how-many "^Assistant:" (point-min) (point-max)))
+                                         2))))
+    (delete-file log-file)))
+
 (let* ((session (nl-llm-cli-session-new (nl-llm-cli-front--backend)
                                        '(:system-prompt "keep")))
        output)
@@ -1414,4 +1434,4 @@
           (equal (plist-get pending :status) "pending")))))
 
 (when (> nl-llm-cli-front--failures 0) (kill-emacs 1))
-(princ (format "checks=71 failures=%d\n" nl-llm-cli-front--failures))
+(princ (format "checks=72 failures=%d\n" nl-llm-cli-front--failures))

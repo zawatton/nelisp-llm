@@ -486,7 +486,9 @@ front end. The fake-backend front-end suite checks every model/image-encoder
 hook without requiring a model or media runtime. The no-model session command
 surface is covered, including a loop test that confirms `/help` and `/quit`
 become ordinary user turns because the reference has no handlers for them;
-model-specific reasoning and media encoding stay behind backend hooks.
+`/regen` also omits a duplicate `User:` line in the append-only session log,
+matching the reference path where regeneration skips `push_user_message`.
+Model-specific reasoning and media encoding stay behind backend hooks.
 
 Item 2 remains partial. The backend may return `:reasoning-content` and
 `:content` in its generation plist for model-specific reasoning formats; the

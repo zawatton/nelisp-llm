@@ -232,10 +232,12 @@ glob metacharacter, or `default-directory' when there is no such prefix."
           (cons (expand-file-name root default-directory) match-pattern))
       (cons default-directory pattern))))
 
-(defun nl-llm-cli-session-turn (session user-text &optional callback)
-  "Generate one turn for USER-TEXT in SESSION and return display text.
+(defun nl-llm-cli-session-turn (session user-text &optional callback suppress-user-log)
+"Generate one turn for USER-TEXT in SESSION and return display text.
 
-CALLBACK, when non-nil, receives each generated token id."
+CALLBACK, when non-nil, receives each generated token id. When
+SUPPRESS-USER-LOG is non-nil, omit the replayed user text from the session
+log, as the `/regen' command does in the reference CLI."
   (let* ((backend (nl-llm-cli-session-backend session))
          (options (nl-llm-cli-session-options session))
          (messages (nl-llm-cli-session-messages session))
@@ -318,8 +320,9 @@ CALLBACK, when non-nil, receives each generated token id."
       (when path
         (let ((coding-system-for-write 'utf-8-unix))
           (write-region
-           (format "User:\n%s\n\nAssistant:\n%s%s%s\n"
-                   user
+           (format "%sAssistant:\n%s%s%s\n"
+                   (if suppress-user-log ""
+                     (format "User:\n%s\n\n" user))
                    (if (string-empty-p reasoning) ""
                      (concat "[Start thinking]\n\n" reasoning
                              "[End thinking]\n\n"))
@@ -356,7 +359,7 @@ READER defaults to `read-string' and is injectable for tests."
                (equal (plist-get (cadr messages) :role) "user"))
           (let ((user (plist-get (cadr messages) :content)))
             (setf (nl-llm-cli-session-messages session) (cddr messages))
-            (funcall writer (nl-llm-cli-session-turn session user))
+            (funcall writer (nl-llm-cli-session-turn session user nil t))
             t)
         (funcall writer "No message to regenerate.") t)))
    ((string-prefix-p "/read " input)
