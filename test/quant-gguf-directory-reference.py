@@ -398,15 +398,19 @@ int main() {
 (let* ((directory (nl-llm-quantize-read-gguf-directory {json.dumps(str(model))}))
        (tensor (car (plist-get directory :tensors)))
        (bytes (nl-llm-quantize-convert-gguf-tensor directory tensor 'q4_0))
+       (bytes-thread-one
+        (nl-llm-quantize-convert-gguf-tensor directory tensor 'q4_0 nil 1))
+       (bytes-thread-two
+        (nl-llm-quantize-convert-gguf-tensor directory tensor 'q4_0 nil 2))
        (slab-one
         (progn
           (nl-llm-quantize-convert-gguf-tensor-to-file
-           directory tensor 'q4_0 {json.dumps(str(slab_one_output))} nil 146)
+           directory tensor 'q4_0 {json.dumps(str(slab_one_output))} nil 146 1)
           (quant-test-read-bytes {json.dumps(str(slab_one_output))})) )
        (slab-two
         (progn
           (nl-llm-quantize-convert-gguf-tensor-to-file
-           directory tensor 'q4_0 {json.dumps(str(slab_two_output))} nil 292)
+           directory tensor 'q4_0 {json.dumps(str(slab_two_output))} nil 292 2)
           (quant-test-read-bytes {json.dumps(str(slab_two_output))})) )
        (expected (with-temp-buffer (set-buffer-multibyte nil)
                    (insert-file-contents-literally {json.dumps(str(expected_quant))})
@@ -415,7 +419,9 @@ int main() {
                       (insert-file-contents-literally {json.dumps(str(weights_path))})
                       (buffer-string)))
        (weights (nl-llm-ggml-decode 'f32 weights-raw 32)))
-  (unless (string= bytes expected)
+  (unless (and (string= bytes expected)
+               (string= bytes-thread-one expected)
+               (string= bytes-thread-two expected))
     (error "GGUF writer fixture encoder mismatch"))
   (unless (and (string= slab-one expected) (string= slab-two expected)
                (= (nl-llm-quantize--gguf-rows-per-slab 2 145 146) 1)
@@ -550,8 +556,8 @@ int main() {
                    "--override-kv" "quant.test.float=float:1.25"
                    "--override-kv" "quant.test.bool=bool:true"
                    "--override-kv" "quant.test.string=str:hello"
-                   "--max-buffer-size" "1" architecture-input
-                   {json.dumps(str(streamed_cli_output))} "Q4_0")))
+                   "--max-buffer-size" "292" architecture-input
+                   {json.dumps(str(streamed_cli_output))} "Q4_0" "2")))
            (kept-split
             (nl-llm-quantize-dispatch-command
              (list "--keep-split" architecture-input
@@ -612,6 +618,11 @@ int main() {
       (unless (equal (quant-test-read-bytes {json.dumps(str(cli_output))})
                      (quant-test-read-bytes {json.dumps(str(streamed_cli_output))}))
         (error "max-buffer streamed quantization changed output bytes"))
+      (unless (= (plist-get
+                  (plist-get (plist-get streamed-cli :command-request) :options)
+                  :threads)
+                 2)
+        (error "GGUF CLI did not preserve the requested thread count"))
       (unless (and (equal (plist-get kept-split :path)
                           {json.dumps(str(kept_split_output))})
                    (file-exists-p {json.dumps(str(kept_split_output))}))
