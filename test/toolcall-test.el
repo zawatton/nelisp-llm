@@ -2799,7 +2799,12 @@
                                                            :properties (:name (:type "string"))
                                                            :additionalProperties
                                                            (:type "array"
-                                                            :items (:enum ("red" "blue")))))))
+                                                            :items (:enum ("red" "blue"))))
+                                :const-array-additional (:type "object"
+                                                            :properties (:name (:type "string"))
+                                                            :additionalProperties
+                                                            (:type "array"
+                                                             :items (:const "ready"))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
