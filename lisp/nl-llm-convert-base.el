@@ -1528,6 +1528,16 @@ TENSOR-DTYPES is an ordered list of (NAME . DTYPE-NAME) pairs."
   (and (<= numel 1)
        (< (abs (- (float float-sum) 1.0)) 1e-6)))
 
+(defun nl-llm-convert-scale-tensor-write-plan (scale-name values)
+  "Return the b13726 `_write_scale_tensor' payload for SCALE-NAME and VALUES.
+
+VALUES are already represented as flattened single-precision numbers.  Return
+nil when b13726 omits a trivial `.input_scale', otherwise return (NAME VALUES)."
+  (unless (and (string-suffix-p ".input_scale" scale-name)
+               (nl-llm-convert-scale-is-trivial-p
+                (length values) (apply #'+ values)))
+    (list scale-name values)))
+
 (defun nl-llm-convert-prepare-kv-cache-scales (tensor-map tensor-records)
   "Plan b13726 `ModelBase._prepare_kv_cache_scales' for TENSOR-RECORDS.
 
