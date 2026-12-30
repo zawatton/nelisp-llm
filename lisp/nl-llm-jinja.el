@@ -4236,6 +4236,7 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((integerp value) "Integer")
         ((floatp value) "Float")
         ((stringp value) "String")
+        ((nl-llm-jinja--keyword-argument-p value) "KwArg")
         ((hash-table-p value) "Object")
         ((nl-llm-jinja--tuple-p value) "Tuple")
         ((nl-llm-jinja--array-like-p value) "Array")
