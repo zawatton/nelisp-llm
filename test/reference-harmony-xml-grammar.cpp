@@ -679,6 +679,30 @@ int main() {
             line.rfind("char ::= ", 0) == 0 || line.rfind("string ::= ", 0) == 0)
             if (emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto nested_format_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-63",
+                        json{{"type", "object"},
+                             {"properties", json{{"details", json{{"type", "object"},
+                                 {"properties", json{
+                                     {"dates", json{{"type", "array"},
+                                         {"items", json{{"type", "string"}, {"format", "date"}}}}},
+                                     {"uuids", json{{"type", "array"},
+                                         {"items", json{{"type", "string"}, {"format", "uuid"}}}}},
+                                     {"tags", json{{"type", "array"},
+                                         {"items", json{{"type", "string"},
+                                             {"minLength", 2}, {"maxLength", 4}}}}}}}}}}}});
+    });
+    const auto nested_format_array_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        nested_format_array_parser.build_grammar(builder);
+    });
+    std::istringstream nested_format_array_lines(nested_format_array_grammar);
+    for (std::string line; std::getline(nested_format_array_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-63", 0) == 0 ||
+            line.rfind("uuid ::= ", 0) == 0 || line.rfind("date ::= ", 0) == 0 ||
+            line.rfind("date-string ::= ", 0) == 0 || line.rfind("char ::= ", 0) == 0 ||
+            line.rfind("string ::= ", 0) == 0)
+            if (emitted.insert(line).second) std::cout << line << '\n';
+    }
     auto const_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-33",
                         json{{"type", "array"}, {"items", json{{"const", "ready"}}}});

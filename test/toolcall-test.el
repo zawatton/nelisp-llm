@@ -2894,7 +2894,20 @@
                                                                       :properties
                                                                       (:codes (:type "array"
                                                                                :items (:type "string"
-                                                                                        :pattern "^[A-Z]{2}$")))))))))
+                                                                                        :pattern "^[A-Z]{2}$"))))))
+                                :nested-format-array (:type "object"
+                                                            :properties
+                                                            (:details (:type "object"
+                                                                      :properties
+                                                                      (:dates (:type "array"
+                                                                               :items (:type "string"
+                                                                                        :format "date"))
+                                                                       :uuids (:type "array"
+                                                                                :items (:type "string"
+                                                                                         :format "uuid"))
+                                                                       :tags (:type "array"
+                                                                              :items (:type "string"
+                                                                                       :minLength 2 :maxLength 4)))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
