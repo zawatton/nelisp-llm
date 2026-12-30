@@ -2324,9 +2324,11 @@ markers remain in content until their call can be parsed."
     (or (delete-dups names) '("ARG"))))
 
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule (pattern name quote)
-  "Compile one anchored noncapturing alternation of simple PATTERN branches."
-  (let ((prefix "^(?:") (suffix ")$"))
-    (when (and (stringp pattern) (string-prefix-p prefix pattern)
+  "Compile one anchored grouped alternation of simple PATTERN branches."
+  (let* ((prefix (cond ((and (stringp pattern) (string-prefix-p "^(?:" pattern)) "^(?:")
+                       ((and (stringp pattern) (string-prefix-p "^(" pattern)) "^(")))
+         (suffix ")$"))
+    (when (and prefix (string-suffix-p suffix pattern)
                (string-suffix-p suffix pattern))
       (let* ((body (substring pattern (length prefix) (- (length pattern) (length suffix))))
              (branches (split-string body "|" nil)))

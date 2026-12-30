@@ -7,3 +7,4 @@ literal	harmony-xml-pattern-literal ::= "\"" ("alpha-42") "\""
 dot	dot ::= [^\x0A\x0D]
 dot	harmony-xml-pattern-dot ::= "\"" ("a" dot "b") "\""
 alternate	harmony-xml-pattern-alternate ::= "\"" (("ab" | "cd")) "\""
+class-alternate	harmony-xml-pattern-class-alternate ::= "\"" (([A-Z] | [0-9])) "\""
