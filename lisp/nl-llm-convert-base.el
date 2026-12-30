@@ -1162,6 +1162,33 @@ signal the recursion failure produced by the source method's self-delegation."
         (zerop (mod (1+ block-id) group-size))
         (>= block-id (* (/ layers group-size) group-size)))))
 
+(defun nl-llm-convert-bailingmoe2-gguf-operations (hparams partial-rotary-factor)
+  "Return b13726 BailingMoeV2Model.set_gguf_parameters writer calls."
+  (let* ((rope-dim (gethash "head_dim" hparams))
+         (shared-width (gethash "moe_shared_expert_intermediate_size" hparams
+                                (* (gethash "moe_intermediate_size" hparams)
+                                   (gethash "num_shared_experts" hparams))))
+         (operations nil))
+    (when (or (null rope-dim) (eq rope-dim :null))
+      (setq rope-dim (/ (gethash "hidden_size" hparams)
+                        (gethash "num_attention_heads" hparams))))
+    (setq operations
+          (list (list 'add_rope_dimension_count
+                      (truncate (* rope-dim (if (eq partial-rotary-factor :missing)
+                                                 0.5 partial-rotary-factor))))
+                (list 'add_leading_dense_block_count (gethash "first_k_dense_replace" hparams))
+                (list 'add_vocab_size (gethash "vocab_size" hparams))
+                (list 'add_expert_feed_forward_length (gethash "moe_intermediate_size" hparams))
+                (list 'add_expert_shared_feed_forward_length shared-width)
+                (list 'add_expert_weights_scale (gethash "routed_scaling_factor" hparams))
+                (list 'add_expert_shared_count (gethash "num_shared_experts" hparams))
+                (list 'add_expert_weights_norm (gethash "norm_topk_prob" hparams))))
+    (let ((nextn (gethash "num_nextn_predict_layers" hparams :missing)))
+      (unless (eq nextn :missing)
+        (setq operations (append operations (list (list 'add_nextn_predict_layers nextn)))))
+      )
+    operations))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

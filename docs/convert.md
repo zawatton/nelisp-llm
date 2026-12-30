@@ -343,6 +343,9 @@ BailingMoe v1's model-specific GGUF parameters match 66 source executions,
 including explicit versus derived rotary dimensions and its expert metadata.
 Its GPT-2 vocabulary delegation and static tensor permutation match 67 source
 executions, including a reduced KV head count and varied tensor ranks.
+BailingMoeV2's GGUF metadata method matches 67 source executions for partial
+rotary factors, shared-expert width defaults, and optional next-token
+prediction metadata.
 
 BailingMoeV3's full-attention block decision matches 289 b13726 executions
 over grouped layer boundaries, the final partial group, MTP layers, and
