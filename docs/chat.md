@@ -80,7 +80,8 @@ Mapping `get` and membership match string keys against alists whose keys are
 symbols, as produced by Emacs JSON parsing. Global `test_is_in` uses b13726
 array, string, mapping, and undefined cases plus the reference diagnostics for
 invalid haystacks and non-string needles; global test calls preserve explicit
-`none` arguments in their positional slots.
+`none` arguments in their positional slots and include the global function name
+in source type diagnostics.
 Compound `is not` tests now retain test precedence when joined by `and`/`or`.
 Parenthesized `not(...)` expressions retain their grouping around compound
 conditions and method calls.

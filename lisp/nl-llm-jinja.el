@@ -31,6 +31,7 @@
 (defvar nl-llm-jinja--empty-array-identities nil)
 (defvar nl-llm-jinja--undefined-hint nil)
 (defvar nl-llm-jinja--render-time nil)
+(defvar nl-llm-jinja--test-function-name nil)
 (defconst nl-llm-jinja--empty-tuple (make-symbol "nl-llm-jinja-empty-tuple"))
 
 (defun nl-llm-jinja--builtin-function-p (name)
@@ -3398,10 +3399,11 @@ When CALLER is non-nil, bind it as the macro's caller function."
                       (list (format
                              "Function '%s' expected between 1 and 999 arguments, got 0"
                              function-name)))))
-            (nl-llm-jinja--eval
-             (list 'test test-name first-expression
-                   (when (>= count 2)
-                     (list 'literal (cadr arguments)))) vars)))
+            (let ((nl-llm-jinja--test-function-name function-name))
+              (nl-llm-jinja--eval
+               (list 'test test-name first-expression
+                     (when (>= count 2)
+                       (list 'literal (cadr arguments)))) vars))))
          ("raise_exception"
           (unless (<= 1 (length arguments) 999)
             (signal 'error
@@ -3778,7 +3780,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ("test"
               (unless (stringp value)
                 (nl-llm-jinja--typed-argument-error
-                 "St10shared_ptrIN5jinja14value_string_tEE" value))
+                 "St10shared_ptrIN5jinja14value_string_tEE" value
+                 nl-llm-jinja--test-function-name))
               (member value
                       '("boolean" "callable" "odd" "even" "false"
                         "true" "divisibleby" "string" "integer" "float"
@@ -3796,12 +3799,14 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ("lower"
               (unless (stringp value)
                 (nl-llm-jinja--typed-argument-error
-                 "St10shared_ptrIN5jinja14value_string_tEE" value))
+                 "St10shared_ptrIN5jinja14value_string_tEE" value
+                 nl-llm-jinja--test-function-name))
               (equal value (nl-llm-jinja--ascii-case value nil)))
              ("upper"
               (unless (stringp value)
                 (nl-llm-jinja--typed-argument-error
-                 "St10shared_ptrIN5jinja14value_string_tEE" value))
+                 "St10shared_ptrIN5jinja14value_string_tEE" value
+                 nl-llm-jinja--test-function-name))
               (equal value (nl-llm-jinja--ascii-case value t)))
              ("mapping" (or (hash-table-p value)
                             (and (consp value) (consp (car value)))))
@@ -3818,21 +3823,25 @@ When CALLER is non-nil, bind it as the macro's caller function."
              ("odd"
               (unless (integerp value)
                 (nl-llm-jinja--typed-argument-error
-                 "St10shared_ptrIN5jinja11value_int_tEE" value))
+                 "St10shared_ptrIN5jinja11value_int_tEE" value
+                 nl-llm-jinja--test-function-name))
               (/= (% value 2) 0))
              ("even"
               (unless (integerp value)
                 (nl-llm-jinja--typed-argument-error
-                 "St10shared_ptrIN5jinja11value_int_tEE" value))
+                 "St10shared_ptrIN5jinja11value_int_tEE" value
+                 nl-llm-jinja--test-function-name))
               (= (% value 2) 0))
              ("divisibleby"
               (let ((divisor (nl-llm-jinja--eval (nth 3 expression) vars)))
                 (unless (integerp value)
                   (nl-llm-jinja--typed-argument-error
-                   "St10shared_ptrIN5jinja11value_int_tEE" value))
+                   "St10shared_ptrIN5jinja11value_int_tEE" value
+                   nl-llm-jinja--test-function-name))
                 (unless (integerp divisor)
                   (nl-llm-jinja--typed-argument-error
-                   "St10shared_ptrIN5jinja11value_int_tEE" divisor))
+                   "St10shared_ptrIN5jinja11value_int_tEE" divisor
+                   nl-llm-jinja--test-function-name))
                 (when (= divisor 0)
                   (error "divisibleby: division by zero"))
                 (or (= divisor -1) (= (% value divisor) 0))))
