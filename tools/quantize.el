@@ -5381,6 +5381,81 @@ result of `nl-llm-quantize-read-gguf-directory'."
    (plist-put (copy-sequence side-data) :metadata
               (nl-llm-quantize-gguf-model-metadata-bytes directory))))
 
+(defun nl-llm-quantize--target-f32-map (table)
+  "Encode float-vector hash TABLE as model-ID name/raw-byte pairs."
+  (when (and (hash-table-p table) (> (hash-table-count table) 0))
+    (let (items)
+      (maphash
+       (lambda (name values)
+         (unless (and (stringp name) (vectorp values)
+                      (cl-every #'numberp values))
+           (error "Invalid target model-ID vector for %S" name))
+         (push (cons name
+                     (mapconcat
+                      (lambda (value)
+                        (nl-llm-quantize--gguf-pack-value 6 value))
+                      (append values nil) ""))
+               items))
+       table)
+      (nreverse items))))
+
+(defun nl-llm-quantize-gguf-state-model-id
+    (directory &optional imatrix options mapped)
+  "Compute the b13726 composite checkpoint ID for GGUF DIRECTORY.
+IMATRIX is a path or parsed imatrix result; OPTIONS supplies imatrix name
+filters and target scoring mode, and MAPPED is the layer remapping alist.
+Metadata bytes, normalized values/activations, raw statistics, schema and
+active DKL probe rows are assembled in the same form hashed by
+`nl-llm-quantize-model-id'."
+  (let* ((matrix (if (stringp imatrix)
+                     (nl-llm-quantize-read-imatrix-file imatrix) imatrix))
+         (matrix-record (and (listp matrix) (plist-member matrix :entries)))
+         (weights (and matrix
+                       (nl-llm-quantize-filter-imatrix-weights
+                        (nl-llm-quantize-imatrix-weight-table matrix) options)))
+         (activations
+          (and matrix-record
+               (nl-llm-quantize-filter-imatrix-weights
+                (nl-llm-quantize--target-imatrix-activation-table matrix)
+                options)))
+         (statistics (make-hash-table :test 'equal))
+         (state (list :metadata
+                      (nl-llm-quantize-gguf-model-metadata-bytes directory))))
+    (when matrix-record
+      (dolist (entry (plist-get matrix :entries))
+        (let ((values (plist-get (cdr entry) :stats)))
+          (when (and (vectorp values) (> (length values) 0))
+            (puthash (car entry) values statistics))))
+      (setq statistics
+            (nl-llm-quantize-filter-imatrix-weights statistics options)))
+    (let ((values-data (nl-llm-quantize--target-f32-map weights))
+          (activations-data (nl-llm-quantize--target-f32-map activations))
+          (statistics-data (nl-llm-quantize--target-f32-map statistics)))
+      (when values-data
+        (setq state (plist-put state :values-data values-data)))
+      (when activations-data
+        (setq state (plist-put state :activations-data activations-data)))
+      (when statistics-data
+        (setq state (plist-put state :statistics-data statistics-data)
+              state (plist-put state :stats-schema
+                               (plist-get matrix :stats-schema)))))
+    (setq state (plist-put state :mapped mapped))
+    (let* ((prepared (nl-llm-quantize-prepare-probes
+                      (if matrix-record matrix nil) options))
+           (probes
+            (mapcar
+             (lambda (probe)
+               (let* ((type (plist-get probe :type))
+                      (type-id (car (rassq type nl-llm-ggml--enum-names))))
+                 (unless type-id
+                   (error "Invalid target model-ID probe type %S" type))
+                 (list :name (plist-get probe :tensor)
+                       :type-name (symbol-name type)
+                       :type-id type-id :dkl (plist-get probe :dkl))))
+             (plist-get prepared :probes))))
+      (setq state (plist-put state :probe-rows probes)))
+    (nl-llm-quantize-model-id state)))
+
 (defun nl-llm-quantize-model-id (state)
   "Compute b13726's target checkpoint model ID from hash inputs in STATE.
 STATE has raw unibyte :metadata and optional :values-data, :activations-data,

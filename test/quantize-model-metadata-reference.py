@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 
@@ -20,6 +21,34 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
         "-lggml-base", "-o", str(helper),
     ], check=True)
     subprocess.run([str(helper), str(temp)], check=True)
+    hash_helper = temp / "model-id-reference"
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-Wall", "-Werror",
+                    str(ROOT / "test/quantize-model-id-reference.c"), "-o", str(hash_helper)],
+                   check=True)
+    metadata = (temp / "model-00.meta").read_bytes()
+
+    def pack_string(value):
+        raw = value.encode("utf-8")
+        return struct.pack("<I", len(raw)) + raw
+
+    model_id_input = bytearray(struct.pack("<I", 1))
+    model_id_input += struct.pack("<I", len(metadata)) + metadata
+    for name, values in (("tensor", (1.0, 2.0)),
+                         ("tensor", (3.0, 4.0)),
+                         ("tensor", (0.25, 0.5))):
+        raw = b"".join(struct.pack("<f", value) for value in values)
+        model_id_input += struct.pack("<BQ", 1, 1) + pack_string(name)
+        model_id_input += struct.pack("<Q", len(values)) + raw
+    model_id_input += struct.pack("<BQ", 1, 2)
+    model_id_input += pack_string("sum_sq") + pack_string("mean")
+    model_id_input += struct.pack("<Q", 1) + struct.pack("<i", 3)
+    model_id_input += pack_string("1")
+    model_id_input += struct.pack("<Q", 1) + pack_string("tensor")
+    model_id_input += pack_string("q4_0") + struct.pack("<Id", 2, 0.125)
+    model_id_input_path = temp / "model-id-input.bin"
+    model_id_input_path.write_bytes(model_id_input)
+    expected_model_id = subprocess.run([str(hash_helper), str(model_id_input_path)],
+                                       check=True, capture_output=True, text=True).stdout.strip()
     forms = [";;; -*- lexical-binding: t; -*-",
              "(require 'nl-llm-quantize-options)"]
     for index in range(24):
@@ -60,6 +89,22 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
            (error "GGUF model ID composition case {index}: got=%016x expected=%016x"
                   joined direct)))''')
     forms.append('(princ "MODEL METADATA PASS cases=24 reference=gguf_get_meta_data model-id-composition=24\\n")')
+    forms.append(f'''(let* ((directory (nl-llm-quantize-read-gguf-directory
+                     {json.dumps(str(temp / "model-00.gguf"))}))
+              (matrix (list :format 'gguf
+                            :entries (list (cons "tensor"
+                                                 (list :sums [2.0 4.0] :counts [2]
+                                                       :activations [6.0 8.0]
+                                                       :stats [0.25 0.5])))
+                            :stats-schema '("sum_sq" "mean")
+                            :probes (list (list :tensor "tensor" :type "q4_0"
+                                                :dkl 0.125))))
+              (got (nl-llm-quantize-gguf-state-model-id
+                    directory matrix '(:target-bpw 4.0) '((3 . "1")))))
+         (unless (= got #x{expected_model_id})
+           (error "GGUF composite model ID: got=%016x expected=%s"
+                  got "{expected_model_id}")))''')
+    forms.append('(princ "GGUF COMPOSITE MODEL ID PASS cases=1 reference=b13726\\n")')
     script = temp / "metadata.el"
     script.write_text("\n".join(forms) + "\n")
     for label, runtime in (
