@@ -1131,6 +1131,20 @@ signal the recursion failure produced by the source method's self-delegation."
                 (cons v-name (nl-llm-convert-baichuan-reverse-hf-part data 2))))
       (error "RecursionError: maximum recursion depth exceeded"))))
 
+(defun nl-llm-convert-bailingmoe-gguf-operations (hparams)
+  "Return b13726 BailingMoeModel.set_gguf_parameters writer calls."
+  (let ((rope-dim (gethash "head_dim" hparams)))
+    (when (or (null rope-dim) (eq rope-dim :null))
+      (setq rope-dim (/ (gethash "hidden_size" hparams)
+                        (gethash "num_attention_heads" hparams))))
+    (list (list 'add_rope_dimension_count rope-dim)
+          (list 'add_leading_dense_block_count (gethash "first_k_dense_replace" hparams))
+          (list 'add_vocab_size (gethash "vocab_size" hparams))
+          (list 'add_expert_feed_forward_length (gethash "moe_intermediate_size" hparams))
+          (list 'add_expert_weights_scale 1.0)
+          (list 'add_expert_shared_count (gethash "num_shared_experts" hparams))
+          (list 'add_expert_weights_norm (gethash "norm_topk_prob" hparams)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

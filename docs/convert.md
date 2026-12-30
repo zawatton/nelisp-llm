@@ -336,3 +336,8 @@ executions for varied hidden and attention widths. The packed `W_pack` QKV
 export method matches 65 source executions, including different query and KV
 head counts; its non-packed branch follows the source's self-delegation and
 raises `RecursionError` as the reference does.
+
+## BailingMoE
+
+BailingMoe v1's model-specific GGUF parameters match 66 source executions,
+including explicit versus derived rotary dimensions and its expert metadata.
