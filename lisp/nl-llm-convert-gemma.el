@@ -67,6 +67,74 @@ TOKENIZER-MODEL-PRESENT selects the inherited Gemma3 tokenizer branch."
    (lambda (_effective-hparams)
      (nl-llm-convert-gemma3-vocab-operations tokenizer-model-present))))
 
+(defun nl-llm-convert--normal-icdf (probability)
+  "Return the standard normal inverse CDF for float32 PROBABILITY.
+This uses Acklam's rational approximation; PyTorch and this approximation may
+differ by one float32 ULP, as documented for Gemma3n activation sparsity."
+  (let* ((p (nl-llm-convert--float32 probability))
+         (a [-39.6968302866538 220.946098424521 -275.928510446969
+             138.357751867269 -30.6647980661472 2.50662827745924])
+         (b [-54.4760987982241 161.585836858041 -155.698979859887
+             66.8013118877197 -13.2806815528857])
+         (c [-0.00778489400243029 -0.322396458041136 -2.40075827716184
+             -2.54973253934373 4.37466414146497 2.93816398269878])
+         (d [0.00778469570904146 0.32246712907004 2.445134137143
+             3.75440866190742])
+         (low 0.02425) result)
+    (cond
+     ((<= p 0.0) (setq result -1.0e30))
+     ((>= p 1.0) (setq result 1.0e30))
+     ((< p low)
+      (let ((q (sqrt (* -2.0 (log p)))))
+        (setq result
+              (/ (+ (* (+ (* (+ (* (+ (* (+ (* (aref c 0) q) (aref c 1)) q)
+                                      (aref c 2)) q) (aref c 3)) q)
+                           (aref c 4)) q) (aref c 5))
+                 (+ (* (+ (* (+ (* (+ (* (aref d 0) q) (aref d 1)) q)
+                                      (aref d 2)) q) (aref d 3)) q) 1.0)))))
+     ((> p (- 1.0 low))
+      (let ((q (sqrt (* -2.0 (log (- 1.0 p))))))
+        (setq result
+              (- (/ (+ (* (+ (* (+ (* (+ (* (+ (* (aref c 0) q) (aref c 1)) q)
+                                         (aref c 2)) q) (aref c 3)) q)
+                              (aref c 4)) q) (aref c 5))
+                       (+ (* (+ (* (+ (* (+ (* (aref d 0) q) (aref d 1)) q)
+                                         (aref d 2)) q) (aref d 3)) q) 1.0))))))
+     (t
+      (let* ((q (- p 0.5)) (r (* q q)))
+        (setq result
+              (/ (* (+ (* (+ (* (+ (* (+ (* (+ (* (aref a 0) r) (aref a 1)) r)
+                                            (aref a 2)) r) (aref a 3)) r)
+                                 (aref a 4)) r) (aref a 5)) q)
+                 (+ (* (+ (* (+ (* (+ (* (+ (* (aref b 0) r) (aref b 1)) r)
+                                            (aref b 2)) r) (aref b 3)) r)
+                                 (aref b 4)) r) 1.0))))))
+    (nl-llm-convert--float32 result)))
+
+(defun nl-llm-convert-gemma3n-gguf-operations
+    (hparams block-count rope-parameters file-type)
+  "Return Gemma3NModel.set_gguf_parameters calls from b13726."
+  (let ((operations (nl-llm-convert-gemma3-gguf-operations
+                     hparams block-count rope-parameters file-type))
+        (sparsity (nl-llm-convert--gemma-required
+                   hparams "activation_sparsity_pattern"))
+        (layer-types (nl-llm-convert--gemma-required hparams "layer_types")))
+    (append operations
+            (list (list 'add_altup_active_idx
+                        (nl-llm-convert--gemma-required hparams "altup_active_idx"))
+                  (list 'add_altup_num_inputs
+                        (nl-llm-convert--gemma-required hparams "altup_num_inputs"))
+                  (list 'add_embedding_length_per_layer_input
+                        (nl-llm-convert--gemma-required
+                         hparams "hidden_size_per_layer_input"))
+                  (list 'add_shared_kv_layers
+                        (nl-llm-convert--gemma-required hparams "num_kv_shared_layers"))
+                  (list 'add_activation_sparsity_scale
+                        (mapcar #'nl-llm-convert--normal-icdf sparsity))
+                  (list 'add_sliding_window_pattern
+                        (mapcar (lambda (type) (if (equal type "sliding_attention") t :false))
+                                layer-types))))))
+
 (defun nl-llm-convert-gemma3-gguf-operations
     (hparams block-count rope-parameters file-type)
   "Return Gemma3Model.set_gguf_parameters calls from b13726."

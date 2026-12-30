@@ -964,3 +964,10 @@ restores it after success. The parent chooses SentencePiece when
 `tokenizer.model` exists and GPT-2 otherwise. 1,042 hand and seeded cases check
 what the parent sees, operation selection, and hparam restoration on Emacs and
 NeLisp.
+
+Gemma3n GGUF setup composes the inherited Gemma3 parameters with the four
+AltUp, per-layer embedding, shared-KV, activation sparsity, and sliding-window
+fields from b13726. Generated parameter cases also exercise varied activation
+and layer-pattern lengths. PyTorch's inverse normal calculation can differ by
+one float32 ULP, as already documented in `docs/gguf.md`; the conversion port
+uses a float32-rounded Acklam inverse normal approximation.
