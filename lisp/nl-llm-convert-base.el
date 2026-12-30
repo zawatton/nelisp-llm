@@ -1523,6 +1523,27 @@ TENSOR-DTYPES is an ordered list of (NAME . DTYPE-NAME) pairs."
                  (nl-llm-convert--python-repr name)))))
     t))
 
+(defun nl-llm-convert-is-nvfp4-compressed-tensors-p (quant-method quant-format groups)
+  "Apply b13726 `ModelBase._is_nvfp4_compressed_tensors' to its arguments."
+  (cond ((not (equal quant-method "compressed-tensors")) nil)
+        ((equal quant-format "nvfp4-pack-quantized") t)
+        ((or (not (equal quant-format "mixed-precision"))
+             (not (nl-llm-convert--python-truthy-p groups))) nil)
+        (t (let ((found nil))
+             (if (hash-table-p groups)
+                 (maphash (lambda (_key group)
+                            (when (and (hash-table-p group)
+                                       (equal (gethash "format" group)
+                                              "nvfp4-pack-quantized"))
+                              (setq found t)))
+                          groups)
+               (dolist (entry groups)
+                 (let ((group (cdr entry)))
+                   (when (and (hash-table-p group)
+                              (equal (gethash "format" group) "nvfp4-pack-quantized"))
+                     (setq found t)))))
+             found))))
+
 (defun nl-llm-convert--mmproj-find-param (hparams keys optional)
   "Apply b13726 `MmprojModel._find_param' to HPARAMS and KEYS."
   (unless (hash-table-p hparams)

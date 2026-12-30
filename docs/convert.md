@@ -458,3 +458,7 @@ checks the two float8 source dtypes, and raises the exact missing-scale error
 unless one of the four b13726 scale names exists. 520 source-executed cases
 pass on Emacs and NeLisp; the later NVFP4 and quantization-state stages remain
 separate work items.
+The next `ModelBase.prepare_tensors` helper now detects NVFP4 compressed-tensors
+formats from global and mixed-precision group metadata. Its b13726 method
+executes against 5 named cases and 512 seeded configs; all 517 pass on both
+runtimes.
