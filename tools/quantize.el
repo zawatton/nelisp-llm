@@ -5300,6 +5300,17 @@ metadata entries, tensor descriptors, and alignment padding, but no payload."
          (padding (- (plist-get packed :data-start) (length bytes))))
     (concat bytes (encode-coding-string (make-string padding 0) 'binary))))
 
+(defun nl-llm-quantize-gguf-model-id (directory &optional side-data)
+  "Compute the target checkpoint model ID for GGUF DIRECTORY.
+SIDE-DATA is an optional plist of the same inputs accepted by
+`nl-llm-quantize-model-id' except :metadata.  DIRECTORY must be the parsed
+result of `nl-llm-quantize-read-gguf-directory'."
+  (unless (and (listp side-data) (not (plist-member side-data :metadata)))
+    (error "Invalid GGUF model-ID side data"))
+  (nl-llm-quantize-model-id
+   (plist-put (copy-sequence side-data) :metadata
+              (nl-llm-quantize-gguf-model-metadata-bytes directory))))
+
 (defun nl-llm-quantize-model-id (state)
   "Compute b13726's target checkpoint model ID from hash inputs in STATE.
 STATE has raw unibyte :metadata and optional :values-data, :activations-data,
