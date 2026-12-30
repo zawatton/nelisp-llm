@@ -5522,6 +5522,63 @@ mode mismatch. Return the header and ordered tensor candidate records."
     (list :magic magic :model-id model-id :probed (= magic #x444b4c2d5631)
           :records (nreverse records) :bytes-read offset)))
 
+(defun nl-llm-quantize-save-state-file (state path)
+  "Save target checkpoint STATE atomically to PATH using b13726's layout.
+The encoded bytes are first written to PATH with `.tmp' appended, then
+renamed over the destination.  Signal an error if the write or replacement
+fails; return PATH after a successful installation."
+  (unless (and (stringp path) (not (string= path "")))
+    (error "State path must be a nonempty string"))
+  (let* ((temporary (concat path ".tmp"))
+         (bytes (nl-llm-quantize-encode-state state))
+         (coding-system-for-write 'binary))
+    (unwind-protect
+        (progn
+          (with-temp-buffer
+            (set-buffer-multibyte nil)
+            (insert bytes)
+            (write-region (point-min) (point-max) temporary nil 'silent))
+          (rename-file temporary path t)
+          path)
+      (when (file-exists-p temporary)
+        (delete-file temporary)))))
+
+(defun nl-llm-quantize-load-state-file (path expected-model-id probed)
+  "Load b13726 target checkpoint PATH for EXPECTED-MODEL-ID and PROBED mode.
+Return a plist with :status `loaded' and :state when compatible, otherwise
+`:status `ignored' and :reason describing the rescore decision."
+  (unless (and (stringp path) (not (string= path ""))
+               (integerp expected-model-id) (>= expected-model-id 0)
+               (< expected-model-id (ash 1 64)) (memq probed '(nil t)))
+    (error "Invalid state-file load arguments"))
+  (if (not (file-exists-p path))
+      (list :status 'ignored :reason 'missing)
+    (condition-case nil
+        (let ((raw (with-temp-buffer
+                     (set-buffer-multibyte nil)
+                     (insert-file-contents-literally path)
+                     (buffer-string))))
+          (if (< (length raw) 16)
+              (list :status 'ignored :reason 'truncated-header)
+            (let* ((magic (nl-llm-quantize--gguf-u64 raw 0))
+                   (model-id (nl-llm-quantize--gguf-u64 raw 8))
+                   (expected-magic (if probed #x444b4c2d5631 #x4250572d5632))
+                   (other-magic (if probed #x4250572d5632 #x444b4c2d5631)))
+              (cond
+               ((= magic other-magic)
+                (list :status 'ignored :reason 'scoring-mode))
+               ((/= model-id expected-model-id)
+                (list :status 'ignored :reason 'model-id))
+               ((/= magic expected-magic)
+                (list :status 'ignored :reason 'invalid-magic))
+               (t
+                (condition-case nil
+                    (list :status 'loaded
+                          :state (nl-llm-quantize-decode-state raw
+                                                               expected-model-id probed))
+                  (error (list :status 'ignored :reason 'invalid-or-truncated))))))))
+      (file-error (list :status 'ignored :reason 'unreadable)))))
+
 (defun nl-llm-quantize-validate-state-file (path)
   "Validate PATH like b13726's target checkpoint preflight.
 An absent explicit path is created exclusively and removed again; existing

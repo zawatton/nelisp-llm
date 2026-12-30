@@ -835,6 +835,7 @@ checkpoint workflow, which remain under Hooks wanted.
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
+| Target checkpoint file save/load wrapper | byte-identical BPW-V2/DKL-V1 save files plus loaded, missing, model-ID mismatch and scoring-mode mismatch outcomes on Emacs and NeLisp |
 | Target checkpoint default filename | exact b13726 basename, slash, ASCII-space, architecture-fallback, explicit-path and 64-bit hex rules for 64 hand cases on Emacs and NeLisp |
 | Composite target checkpoint model ID | exact b13726 hashes for 288 shared fixtures across 24 seeds, including metadata, optional maps and stats schema, reordered layer mappings, and numeric GGML-type-sorted dKL probes on Emacs and NeLisp |
 | Target-state DJB2 byte primitive | exact b13726 results for 136 raw-byte fixtures with empty, binary, boundary-size and seeded inputs on Emacs and NeLisp |
@@ -889,9 +890,11 @@ behaviors:
   interruption (`checkpoint_file`, `load_state`, `save_state`, and
   `throw_if_aborted`). Lisp matches the explicit path preflight (five path
   cases pass on both runtimes) and now has `nl-llm-quantize-encode-state` /
-  `nl-llm-quantize-decode-state` for the raw BPW-V2 and DKL-V1 layouts. A C
-  fixture copied from b13726's field writes matches both encodings byte for
-  byte and decodes on both runtimes. `nl-llm-quantize-model-id` also matches
+  `nl-llm-quantize-decode-state` for the raw BPW-V2 and DKL-V1 layouts, with
+  file save/load wrappers that write through a `.tmp` path and classify mode,
+  identity, missing, and malformed cache states. A C fixture copied from
+  b13726's field writes matches both encodings byte for byte and decodes on
+  both runtimes. `nl-llm-quantize-model-id` also matches
   the full b13726 metadata/imatrix/schema/layer-map/probe hash for 288 shared
   fixtures on both runtimes. `nl-llm-quantize-state-file-name` also matches
   b13726's derived filename rule for 64 hand cases on both runtimes. Extracting

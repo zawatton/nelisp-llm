@@ -20,6 +20,8 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-state-") as temp:
     cases = []
     for mode in ("bpw", "probed"):
         expected = temp / f"{mode}.state"
+        saved = temp / f"{mode}.saved"
+        missing = temp / f"{mode}.missing"
         subprocess.run([str(helper), str(expected), mode], check=True)
         forms = [
             ";;; -*- lexical-binding: t; -*-",
@@ -45,11 +47,34 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-state-") as temp:
                         (buffer-string)))
                      (decoded (nl-llm-quantize-decode-state
                                expected #x1020304050607080 {'t' if mode == 'probed' else 'nil'}))
+                     (saved-path
+                      (nl-llm-quantize-save-state-file state {json.dumps(str(saved))}))
+                     (saved-bytes
+                      (with-temp-buffer (set-buffer-multibyte nil)
+                        (insert-file-contents-literally saved-path) (buffer-string)))
+                     (loaded (nl-llm-quantize-load-state-file
+                              {json.dumps(str(expected))} #x1020304050607080
+                              {'t' if mode == 'probed' else 'nil'}))
+                     (wrong-mode (nl-llm-quantize-load-state-file
+                                  {json.dumps(str(expected))} #x1020304050607080
+                                  {'nil' if mode == 'probed' else 't'}))
+                     (wrong-id (nl-llm-quantize-load-state-file
+                                {json.dumps(str(expected))} 7
+                                {'t' if mode == 'probed' else 'nil'}))
+                     (missing-state (nl-llm-quantize-load-state-file
+                                     {json.dumps(str(missing))} #x1020304050607080
+                                     {'t' if mode == 'probed' else 'nil'}))
                      (first-record (car (plist-get decoded :records)))
                      (first-candidate (car (plist-get first-record :candidates)))
                      (second-record (cadr (plist-get decoded :records)))
                      (second-candidates (plist-get second-record :candidates)))
                  (unless (and (string= encoded expected)
+                              (string= saved-bytes expected)
+                              (eq (plist-get loaded :status) 'loaded)
+                              (= (length (plist-get (plist-get loaded :state) :records)) 2)
+                              (eq (plist-get wrong-mode :reason) 'scoring-mode)
+                              (eq (plist-get wrong-id :reason) 'model-id)
+                              (eq (plist-get missing-state :reason) 'missing)
                               (= (plist-get decoded :magic)
                                  (if {'t' if mode == 'probed' else 'nil'} #x444b4c2d5631 #x4250572d5632))
                               (= (length (plist-get decoded :records)) 2)
