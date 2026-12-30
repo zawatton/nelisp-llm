@@ -903,6 +903,17 @@ This covers the DSpark method body after inherited DFlash metadata calls."
   (unless (eq suppress-tokens :null)
     (list (cons 'add_suppress_tokens suppress-tokens))))
 
+(defun nl-llm-convert-gemma4-assistant-gguf-operations (hparams block-count)
+  "Return Gemma4AssistantModel.set_gguf_parameters extra writer calls."
+  (list (list 'add_embedding_length_out
+              (nl-llm-convert--gemma-required hparams "backbone_hidden_size"))
+        (list 'add_nextn_predict_layers block-count)))
+
+(defun nl-llm-convert-gemma4-assistant-filter-tensor-name (name)
+  "Apply Gemma4AssistantModel.filter_tensors to NAME."
+  (unless (string-match-p (regexp-quote "masked_embedding") name)
+    (nl-llm-convert-gemma4-filter-tensor-name name)))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

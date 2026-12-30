@@ -184,3 +184,27 @@ These hand inputs are taken from the Gemma3n and Gemma4 method fixtures. Expecte
 | 178 | Gemma4 Unified suppress tokens: random-0-3 | `{"expected":{"null":true},"has_config":false,"label":"random-0-3"}` | `{"null":true}` | match |
 | 179 | Gemma4 Unified suppress tokens: random-0-4 | `{"expected":{"null":true},"has_config":false,"label":"random-0-4"}` | `{"null":true}` | match |
 | 180 | Gemma4 Unified suppress tokens: random-0-5 | `{"config":{"suppress_tokens":[]},"expected":[],"has_config":true,"label":"random-0-5"}` | `[]` | match |
+| 181 | Gemma4 Assistant filter: hand-0 | `"masked_embedding.weight"` | `null` | match |
+| 182 | Gemma4 Assistant filter: hand-1 | `"model.masked_embedding"` | `null` | match |
+| 183 | Gemma4 Assistant filter: hand-2 | `"model.language_model.experts.0.gate_proj"` | `"model.experts.0.gate_proj.weight"` | match |
+| 184 | Gemma4 Assistant filter: hand-3 | `"x.experts.0.weight"` | `"x.experts.0.weight"` | match |
+| 185 | Gemma4 Assistant filter: hand-4 | `"x.experts.1.layer_scalar"` | `"x.experts.1.layer_scalar.weight"` | match |
+| 186 | Gemma4 Assistant filter: hand-5 | `"model.layers.0.attn.per_dim_scale"` | `"model.layers.0.attn.per_dim_scale.weight"` | match |
+| 187 | Gemma4 Assistant filter: hand-6 | `"model.visual.masked_embedding"` | `null` | match |
+| 188 | Gemma4 Assistant filter: hand-7 | `"ordinary.weight"` | `"ordinary.weight"` | match |
+| 189 | Gemma4 Assistant filter: random-0-0 | `"layers.0.experts.0.gate_proj.weight_scale"` | `"layers.0.experts.0.gate_proj.weight_scale"` | match |
+| 190 | Gemma4 Assistant filter: random-0-1 | `"language_model.layers.2.per_dim_scale.weight_scale"` | `"layers.2.per_dim_scale.weight_scale"` | match |
+| 191 | Gemma4 Assistant filter: random-0-2 | `"layers.1.router"` | `"layers.1.router"` | match |
+| 192 | Gemma4 Assistant filter: random-0-3 | `"masked_embedding.weight_scale"` | `null` | match |
+| 193 | Gemma4 Assistant parameters: small | `{"block_count":1,"hparams":{"backbone_hidden_size":64},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 194 | Gemma4 Assistant parameters: large | `{"block_count":32,"hparams":{"backbone_hidden_size":4096},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 195 | Gemma4 Assistant parameters: missing-backbone-size | `{"block_count":8,"hparams":{},"rope":null}` | `error: "KeyError: 'backbone_hidden_size'"` | match |
+| 196 | Gemma4 Assistant parameters: random-0-0 | `{"block_count":40,"hparams":{"backbone_hidden_size":128},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 197 | Gemma4 Assistant parameters: random-0-1 | `{"block_count":86,"hparams":{"backbone_hidden_size":32},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 198 | Gemma4 Assistant parameters: random-0-2 | `{"block_count":39,"hparams":{"backbone_hidden_size":32},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 199 | Gemma4 Assistant parameters: random-0-3 | `{"block_count":54,"hparams":{"backbone_hidden_size":256},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 200 | Gemma4 Assistant parameters: random-0-4 | `{"block_count":87,"hparams":{"backbone_hidden_size":32},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 201 | Gemma4 Assistant parameters: random-0-5 | `{"block_count":35,"hparams":{"backbone_hidden_size":256},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 202 | Gemma4 Assistant parameters: random-0-6 | `{"block_count":37,"hparams":{"backbone_hidden_size":32},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |
+| 203 | Gemma4 Assistant parameters: random-0-7 | `{"block_count":17,"hparams":{},"rope":null}` | `error: "KeyError: 'backbone_hidden_size'"` | match |
+| 204 | Gemma4 Assistant parameters: random-0-8 | `{"block_count":70,"hparams":{"backbone_hidden_size":32},"rope":null}` | `["add_embedding_length_out","add_nextn_predict_layers"]` | match |

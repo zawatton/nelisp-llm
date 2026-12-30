@@ -1062,6 +1062,12 @@ and emits the writer call whenever the field is present, including an empty
 list. Missing file, missing field, and explicit null all skip that call. 1,030
 source-executed file cases pass on Emacs and NeLisp.
 
+Gemma4 Assistant filtering drops masked-embedding tensors before the inherited
+Gemma4 filter rules. 1,032 source-executed names pass on Emacs and NeLisp. Its
+GGUF metadata adds output embedding length and next-token prediction layer
+count; 1,027 source-executed configurations, including a missing required
+backbone size, pass on Emacs and NeLisp.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.
