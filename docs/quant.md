@@ -805,6 +805,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | `--target-exclude` empty selection-pool guard | exact remaining type order and all-excluded error for 523 cases on Emacs and NeLisp |
 | Pre-scored target-size candidate planning | exact Pareto choices, auction results, pin reachability, and total-byte accounting for 500 generated cases on Emacs and NeLisp |
 | Target tensor quality-priority boosts | exact global-BPW gating, probe bypass, dense FFN-down error taper, tied embedding taper, output and attention-value boosts for 508 cases on Emacs and NeLisp |
+| Target DKL probe-to-candidate scaling | exact match, exclusion, unprobed, duplicate, and invalid-score handling for 308 cases on Emacs and NeLisp |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |

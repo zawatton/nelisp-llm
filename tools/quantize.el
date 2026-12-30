@@ -172,6 +172,77 @@ case-sensitively against `ggml_type_name'."
             :reason (and (equal scoring "estimated")
                          (> (length typed) 0) 'explicit-estimated))))))
 
+(defun nl-llm-quantize-target-probe-scales (tensors probes ignored-types)
+  "Scale pre-scored TENSORS from b13726 DKL PROBES.
+Each tensor has :name, :probe-type, and :candidates; each candidate has
+:type and :error.  PROBES have :tensor, :type, and :dkl.  IGNORED-TYPES is
+the set of candidate types excluded by the target planner.  Return :scales,
+:unprobed tensor names, and measured :scores.  Tensor names must already be
+remapped as by b13726 `remap_imatrix'."
+  (unless
+      (and (listp tensors) (listp probes) (listp ignored-types)
+           (cl-every
+            (lambda (tensor)
+              (and (stringp (plist-get tensor :name))
+                   (plist-get tensor :probe-type)
+                   (listp (plist-get tensor :candidates))))
+            tensors)
+           (cl-every
+            (lambda (probe)
+              (and (stringp (plist-get probe :tensor))
+                   (plist-get probe :type)
+                   (numberp (plist-get probe :dkl))))
+            probes))
+    (error "Invalid target probe scale inputs"))
+  (let ((rows (make-hash-table :test 'equal))
+        (ignored (mapcar (lambda (type)
+                           (downcase (plist-get (nl-llm-ggml-type type) :name)))
+                         ignored-types))
+        (scales nil) (unprobed nil) (scores nil))
+    (dolist (probe probes)
+      (let* ((name (plist-get probe :tensor))
+             (type (downcase (plist-get (nl-llm-ggml-type
+                                         (plist-get probe :type)) :name)))
+             (key (cons name type)))
+        (when (gethash key rows)
+          (error "DKL probes repeat %s at %s" name type))
+        (puthash key (plist-get probe :dkl) rows)))
+    (dolist (tensor tensors)
+      (let* ((name (plist-get tensor :name))
+             (type (downcase (plist-get (nl-llm-ggml-type
+                                         (plist-get tensor :probe-type)) :name)))
+             (key (cons name type))
+             (dkl (gethash key rows 'nl-llm-quantize--no-probe)))
+        (if (eq dkl 'nl-llm-quantize--no-probe)
+            (push name unprobed)
+          (if (or (not (numberp dkl)) (not (= dkl dkl))
+                  (not (> dkl 0.0)) (> (abs dkl) 1.7976931348623157e+308))
+              (push name unprobed)
+            (let* ((candidate
+                    (cl-find-if
+                     (lambda (item)
+                       (string= type
+                                (downcase (plist-get (nl-llm-ggml-type
+                                                      (plist-get item :type)) :name))))
+                     (plist-get tensor :candidates)))
+                   (err (and candidate (plist-get candidate :error))))
+              (unless candidate
+                (if (member type ignored)
+                    (push name unprobed)
+                  (error "%s has no %s candidate to scale" name type)))
+              (when candidate
+                (unless (and (numberp err) (= err err) (> err 0.0)
+                             (<= (abs err) 1.7976931348623157e+308))
+                  (error "Invalid target candidate error for %s at %s" name type))
+                (let ((scale (/ dkl err)))
+                  (push (cons name scale) scales)
+                  (push (list :tensor name :type type :dkl dkl
+                              :error err :scale scale) scores))))))))
+    (when (and probes (null scales))
+      (error "No tensor has a measured target score"))
+    (list :scales (nreverse scales) :unprobed (nreverse unprobed)
+          :scores (nreverse scores))))
+
 (defun nl-llm-quantize--parse-c-number-prefix (text)
   "Return a plist for the C-locale floating prefix in TEXT.
 The plist contains :value, :end (the character after the prefix), and :token.
