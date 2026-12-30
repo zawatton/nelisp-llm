@@ -1154,6 +1154,14 @@ signal the recursion failure produced by the source method's self-delegation."
   (nl-llm-convert-baichuan-reverse-hf-permute
    weights (if (and n-head-kv (/= n-head n-head-kv)) n-head-kv n-head) nil))
 
+(defun nl-llm-convert-bailingmoe3-is-full-attention-p (hparams block-id)
+  "Return b13726 BailingMoeV3Model.is_full_attention for BLOCK-ID."
+  (let ((layers (gethash "num_hidden_layers" hparams))
+        (group-size (gethash "layer_group_size" hparams)))
+    (or (>= block-id layers)
+        (zerop (mod (1+ block-id) group-size))
+        (>= block-id (* (/ layers group-size) group-size)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
