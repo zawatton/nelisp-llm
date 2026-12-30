@@ -8,13 +8,14 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = r'''#include <cmath>
+SOURCE = r'''#include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <vector>
 struct Row { std::vector<float> x,y; };
-struct Slice { int64_t nrows; std::vector<Row> rows; };
-int main(){int count;std::cin>>count;while(count--){int ns;std::cin>>ns;std::vector<Slice>s(ns);for(auto&a:s){int nr;std::cin>>a.nrows>>nr;a.rows.resize(nr);for(auto&r:a.rows){int n;std::cin>>n;r.x.resize(n);r.y.resize(n);for(int i=0;i<n;++i)std::cin>>r.x[i];for(int i=0;i<n;++i)std::cin>>r.y[i];}}double total=0.0;for(auto&a:s){double slice=0.0;for(auto&r:a.rows){double norm=0.0,err=0.0;for(size_t i=0;i<r.x.size();++i){norm+=r.x[i]*r.x[i];double d=(double)r.y[i]-(double)r.x[i];err+=d*d;}slice+=norm>1e-12?err/norm:0.0;}if(!a.rows.empty())total+=slice/(double)a.rows.size()*(double)a.nrows;}std::cout<<std::setprecision(17)<<total<<"\n";}}
+struct Slice { int64_t nrows; bool has_values; std::vector<float> values; std::vector<Row> rows; };
+int main(){int count;std::cin>>count;while(count--){int ns;std::cin>>ns;std::vector<Slice>s(ns);for(auto&a:s){int nr;std::cin>>a.nrows>>nr>>a.has_values;a.rows.resize(nr);for(auto&r:a.rows){int n;std::cin>>n;r.x.resize(n);r.y.resize(n);for(int i=0;i<n;++i)std::cin>>r.x[i];for(int i=0;i<n;++i)std::cin>>r.y[i];}if(a.has_values){int n;std::cin>>n;a.values.resize(n);for(float&v:a.values)std::cin>>v;}}double total=0.0;for(auto&a:s){double slice=0.0;for(auto&r:a.rows){double norm=0.0,err=0.0;for(size_t i=0;i<r.x.size();++i){float x=r.x[i];if(a.has_values){float w=std::max(0.0f,a.values[i]);float wx=w*x;norm+=(double)(wx*x);double d=(double)r.y[i]-(double)x;err+=(double)w*d*d;}else{norm+=(double)(x*x);double d=(double)r.y[i]-(double)x;err+=d*d;}}slice+=norm>1e-12?err/norm:0.0;}if(!a.rows.empty())total+=slice/(double)a.rows.size()*(double)a.nrows;}std::cout<<std::setprecision(17)<<total<<"\n";}}
 '''
 
 def f32(x):
@@ -22,19 +23,20 @@ def f32(x):
 
 cases = [
     [],
-    [(1, [])],
-    [(7, [([0.0], [0.0]), ([1.0], [1.0])])],
-    [(3, [([0.0], [1.0]), ([2.0], [1.0])])],
-    [(4, [([1.0], [1.25]), ([0.0], [0.0]), ([-2.0], [-1.0])])],
+    [(1, [], None)],
+    [(7, [([0.0], [0.0]), ([1.0], [1.0])], None)],
+    [(3, [([0.0], [1.0]), ([2.0], [1.0])], [1.0])],
+    [(4, [([1.0], [1.25]), ([0.0], [0.0]), ([-2.0], [-1.0])], [-1.0])],
 ]
 for seed in (11, 29, 7851, 657520, 987654321):
     rng = random.Random(seed)
     for _ in range(40):
         slices = []
         for _ in range(rng.randrange(0, 4)):
+            width = rng.choice((1, 2, 3, 8, 16, 32, rng.randrange(1, 33)))
             rows = []
             for _ in range(rng.randrange(0, 11)):
-                cols = rng.choice((1, 2, 3, 8, 16, 32, rng.randrange(1, 33)))
+                cols = width
                 shape = rng.randrange(7)
                 if shape == 0:
                     source = [0.0] * cols
@@ -49,7 +51,14 @@ for seed in (11, 29, 7851, 657520, 987654321):
                 decoded = [f32(x if shape == 0 or rng.randrange(4) == 0
                                else x + rng.gauss(0.0, 0.05)) for x in source]
                 rows.append((source, decoded))
-            slices.append((rng.randrange(max(1, len(rows)), 40), rows))
+            values = None
+            if rows and rng.randrange(2):
+                pattern = rng.randrange(4)
+                width = len(rows[0][0])
+                values = ([0.0] * width if pattern == 0 else
+                          [-rng.random() for _ in range(width)] if pattern == 1 else
+                          [f32(rng.uniform(0.0, 8.0)) for _ in range(width)])
+            slices.append((rng.randrange(max(1, len(rows)), 40), rows, values))
         cases.append(slices)
 
 with tempfile.TemporaryDirectory(prefix="nl-quant-target-mse-") as temp:
@@ -59,25 +68,30 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-target-mse-") as temp:
     records = [str(len(cases))]
     for slices in cases:
         fields = [str(len(slices))]
-        for nrows, rows in slices:
-            fields.extend((str(nrows), str(len(rows))))
+        for nrows, rows, values in slices:
+            fields.extend((str(nrows), str(len(rows)), str(int(values is not None))))
             for source, decoded in rows:
                 fields.append(str(len(source)))
                 fields.extend(repr(x) for x in source)
                 fields.extend(repr(x) for x in decoded)
+            if values is not None:
+                fields.append(str(len(values)))
+                fields.extend(repr(x) for x in values)
         records.append(" ".join(fields))
     expected = subprocess.run([str(exe)], input="\n".join(records)+"\n", text=True,
                               stdout=subprocess.PIPE, check=True).stdout.splitlines()
     case_forms = []
     for ix, (slices, value) in enumerate(zip(cases, expected)):
         slice_forms = []
-        for nrows, rows in slices:
+        for nrows, rows, values in slices:
             row_forms = []
             for source, decoded in rows:
                 xs = " ".join(f"(nl-llm-quantize--round-f32 {x!r})" for x in source)
                 ys = " ".join(f"(nl-llm-quantize--round-f32 {y!r})" for y in decoded)
                 row_forms.append(f"(list :source (vector {xs}) :dequantized (vector {ys}))")
-            slice_forms.append(f"(list :n-rows {nrows} :rows (list {' '.join(row_forms)}))")
+            value_form = ("nil" if values is None else "(vector " + " ".join(
+                f"(nl-llm-quantize--round-f32 {value!r})" for value in values) + ")")
+            slice_forms.append(f"(list :n-rows {nrows} :values {value_form} :rows (list {' '.join(row_forms)}))")
         want = float(value)
         case_forms.append(
             f"(let ((actual (nl-llm-quantize-target-score-mse-rows (list {' '.join(slice_forms)})))) "

@@ -1037,14 +1037,18 @@ Return :global-bpw and copied :tensors, preserving the caller's entries."
 SLICES is a list of plists with positive :n-rows and :rows. Each row is a
 plist with binary32 :source and :dequantized vectors of equal length. Return
 the weighted sum in :error and :mse. This ports the unweighted branch of
-`compute_quant_error'; importance-weight, activation, WCE, and trimming paths
-are handled separately."
+`compute_quant_error' for the unweighted and values-only paths. Activation,
+WCE, and trimming paths are handled separately."
   (unless (and (listp slices)
                (cl-every
                 (lambda (slice)
                   (and (integerp (plist-get slice :n-rows))
                        (> (plist-get slice :n-rows) 0)
                        (listp (plist-get slice :rows))
+                       (let ((values (plist-get slice :values)))
+                         (or (null values)
+                             (and (vectorp values)
+                                  (cl-every #'numberp values))))
                        (cl-every
                         (lambda (row)
                           (let ((source (plist-get row :source))
@@ -1059,7 +1063,7 @@ are handled separately."
     (error "Invalid target MSE rows"))
   (let ((total 0.0))
     (dolist (slice slices)
-      (let ((sum 0.0) (count 0))
+      (let ((sum 0.0) (count 0) (values (plist-get slice :values)))
         (dolist (row (plist-get slice :rows))
           (let ((source (plist-get row :source))
                 (decoded (plist-get row :dequantized))
@@ -1068,8 +1072,19 @@ are handled separately."
               (let* ((x (nl-llm-quantize--round-f32 (aref source index)))
                      (y (nl-llm-quantize--round-f32 (aref decoded index)))
                      (difference (- (float y) (float x))))
-                (setq norm (+ norm (nl-llm-quantize--round-f32 (* x x)))
-                      error-sum (+ error-sum (* difference difference)))))
+                (when (and values (/= (length values) (length source)))
+                  (error "Target MSE weight length mismatch"))
+                (if values
+                    (let* ((weight (max 0.0
+                                        (nl-llm-quantize--round-f32
+                                         (aref values index))))
+                           (weighted-x (nl-llm-quantize--round-f32 (* weight x))))
+                      (setq norm
+                            (+ norm (nl-llm-quantize--round-f32
+                                     (* weighted-x x)))
+                            error-sum (+ error-sum (* weight difference difference))))
+                  (setq norm (+ norm (nl-llm-quantize--round-f32 (* x x)))
+                        error-sum (+ error-sum (* difference difference))))))
             (setq sum (+ sum (if (> norm 1.0e-12) (/ error-sum norm) 0.0))
                   count (1+ count))))
         (when (> count 0)
