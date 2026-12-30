@@ -2846,7 +2846,13 @@
                                                                   :properties
                                                                   (:counts (:type "array"
                                                                            :minItems 1 :maxItems 2
-                                                                           :items (:type "integer")))))))))
+                                                                           :items (:type "integer"))))))
+                                :nested-enum-array (:type "object"
+                                                       :properties
+                                                       (:details (:type "object"
+                                                                 :properties
+                                                                 (:colors (:type "array"
+                                                                          :items (:enum ("red" "blue"))))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
