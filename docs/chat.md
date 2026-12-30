@@ -291,7 +291,7 @@ tool-cycle outputs, 78 multimodal/reasoning/prefill outputs, and 78 image-block
 outputs byte for byte; all 38 reference errors across these scenarios also
 match the local diagnostic exactly. Expected outputs are stored in a raw
 252,601-byte corpus with explicit offsets so test comparisons remain byte
-exact. Separate direct engine API fixtures also compare a 384-message, 16-seed randomized corpus
+exact. Separate direct engine API fixtures also compare a 768-message, 32-seed randomized corpus
 containing reasoning text, tool calls and results, image placeholders, empty
 and non-string content, missing fields, and assistant prefill against b13726's
 JSON input.
@@ -314,7 +314,7 @@ may be positional or named, `start` is converted through `as_float`, array
 members must be Integer or Float values, and mixed numeric inputs return a
 Float. Coverage includes integer and float starts, record attributes, empty
 arrays, invalid starts, missing attributes, unexpected keywords, and Boolean
-members. The 16-seed shape generator also varies numeric arrays, record arrays,
+members. The 32-seed shape generator also varies numeric arrays, record arrays,
 and integer or float starts; all outputs come from the b13726 reference.
 
 The `sort` filter enforces b13726's receiver and argument-count checks, ignores
@@ -341,7 +341,7 @@ the seeded corpus varies heterogeneous scalar and record arrays.
 `select`, `reject`, `selectattr`, and `rejectattr` now use the b13726 test
 registry, argument positions, attribute types, equality semantics, and error
 paths. Covered tests include type predicates, odd/even, divisibility, comparison,
-membership, `sameas`, and registered-test lookup. A 16-seed corpus varies scalar
+membership, `sameas`, and registered-test lookup. A 32-seed corpus varies scalar
 and record inputs, test names, and both inclusion and rejection paths.
 
 The `map` filter distinguishes a filter name from keyword-driven attribute
