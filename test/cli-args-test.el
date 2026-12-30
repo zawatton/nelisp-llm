@@ -293,7 +293,7 @@ The random parameter oracle checks those defaults against a compiled reference."
                              (and (equal (plist-get parsed :cpuparams_cpumask) "0x")
                                   (plist-get parsed :cpuparams_mask_valid)))
                            (let ((parsed (nl-llm-cli-test--parse
-                                          '("--cpu-mask-batch" "deadbeef"))))
+                                          '("--threads-batch" "2" "--cpu-mask-batch" "deadbeef"))))
                              (and (equal (plist-get parsed :cpuparams_batch_cpumask) "deadbeef")
                                   (plist-get parsed :cpuparams_batch_mask_valid)))
                            (condition-case nil
@@ -354,50 +354,60 @@ The random parameter oracle checks those defaults against a compiled reference."
                                       '("--control-vector-layer-range" "x" "7"))
                                      nil)
                                  (user-error t))))
-  (nl-llm-cli-test--check "numeric boolean hints retain handler conversion"
-                          (and (equal (nl-llm-cli-test--parse '("--poll" "101"))
-                                      '(:cpuparams_poll 101))
-                               (equal (nl-llm-cli-test--parse
-                                       '("--cpu-strict" "2tail"))
-                                      '(:cpuparams_strict_cpu 2))))
-  (nl-llm-cli-test--check "priority handler range follows reference"
+  (nl-llm-cli-test--check "numeric boolean hints follow handler field types"
+                          (let ((poll (nl-llm-cli-test--parse '("--poll" "101")))
+                                (strict (nl-llm-cli-test--parse
+                                         '("--cpu-strict" "2tail"))))
+                            (and (= (plist-get poll :cpuparams_poll) 101)
+                                 (= (plist-get poll :cpuparams_batch_poll) 101)
+                                 (eq (plist-get strict :cpuparams_strict_cpu) t)
+                                 (eq (plist-get strict :cpuparams_batch_strict_cpu) t))))
+  (nl-llm-cli-test--check "priority source range and numeric prefixes"
                           (and (equal (plist-get
-                                       (gethash "--prio" nl-llm-args--option-index)
-                                       :value-range)
-                                      '(-1 . 3))
-                               (equal (nl-llm-cli-test--parse '("--prio" "-1tail"))
-                                      '(:cpuparams_priority -1))
-                               (equal (nl-llm-cli-test--parse '("--prio" "3"))
-                                      '(:cpuparams_priority 3))
+                                      (gethash "--prio" nl-llm-args--option-index)
+                                      :value-range)
+                                     '(-1 . 3))
+                               (= (plist-get
+                                   (nl-llm-cli-test--parse '("--prio" "-1tail"))
+                                   :cpuparams_priority)
+                                  -1)
+                               (= (plist-get
+                                   (nl-llm-cli-test--parse '("--prio" "3"))
+                                   :cpuparams_priority)
+                                  3)
                                (condition-case nil
                                    (progn (nl-llm-cli-test--parse '("--prio" "-2")) nil)
                                  (user-error t))
                                (condition-case nil
                                    (progn (nl-llm-cli-test--parse '("--prio" "4tail")) nil)
-                                 (user-error t))
-                               (equal (plist-get
-                                       (nl-llm-cli-test--parse '("--prio-batch" "3"))
-                                       :cpuparams_batch_priority)
-                                      3)
+                                 (user-error t))))
+  (nl-llm-cli-test--check "batch priority validates and retains its own value"
+                          (and (= (plist-get
+                                   (nl-llm-cli-test--parse
+                                    '("--threads-batch" "2" "--prio-batch" "3"))
+                                   :cpuparams_batch_priority)
+                                  3)
                                (condition-case nil
                                    (progn
-                                     (nl-llm-cli-test--parse '("--prio-batch" "-1"))
+                                     (nl-llm-cli-test--parse
+                                      '("--threads-batch" "2" "--prio-batch" "-1"))
                                      nil)
-                                 (user-error t))
-                               (equal (plist-get
-                                       (nl-llm-cli-test--parse '("--spec-draft-prio" "0"))
-                                       :speculative_draft_cpuparams_priority)
-                                      0)
+                                 (user-error t))))
+  (nl-llm-cli-test--check "draft priority and ngram minimum checks"
+                          (and (= (plist-get
+                                   (nl-llm-args-parse '("--spec-draft-prio" "0"))
+                                   :speculative_draft_cpuparams_priority)
+                                  0)
                                (condition-case nil
                                    (progn
                                      (nl-llm-cli-test--parse '("--repeat-last-n" "-1"))
                                      nil)
                                  (user-error t))
-                               (equal (plist-get
-                                       (nl-llm-cli-test--parse
-                                        '("--spec-ngram-simple-min-hits" "1"))
-                                       :speculative_ngram_simple_min_hits)
-                                      1)
+                               (= (plist-get
+                                   (nl-llm-cli-test--parse
+                                    '("--spec-ngram-simple-min-hits" "1"))
+                                   :speculative_ngram_simple_min_hits)
+                                  1)
                                (condition-case nil
                                    (progn
                                      (nl-llm-cli-test--parse

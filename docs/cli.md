@@ -118,13 +118,17 @@ runtime). Emacs and NeLisp both had zero acceptance differences. This sweep does
 assignments and small transformations into the generated table. The parser
 applies those effects in source order, including CPU-role inheritance,
 conditional context-fit defaults, presets, enum conversions, vector appends,
-and byte-size conversion. `test/random-cli-params.py` compiles a probe against
-the pinned b13726 libraries and compares accepted state plus every extracted
-handler field. Its argv corpus includes individual options, aliases, random
-two-to-four-option combinations, repeats, positionals, and `--name=value`.
-Ten seeds of 1,000 cases had zero handler-field mismatches on Emacs and
-NeLisp (10,000 cases per runtime). Both `make test-cli` and
-`make test-cli-nelisp` run this oracle. The probe omits `--docker-repo` because
+byte-size conversion, numeric-to-boolean fields, uint32 wrapping, reciprocal
+RoPE scaling, and conditional DRY-base updates. `test/random-cli-params.py`
+compiles a probe against the pinned b13726 libraries and compares accepted
+state plus every extracted handler field. Its argv corpus includes individual
+options, aliases, random two-to-four-option combinations, repeats, positionals,
+`--name=value`, whitespace, suffixes, signed values, overflow, and malformed
+values. Ten new seeds (`1047291`, `1047591`, `1047611`, `1047731`, `1047791`,
+`739391`, `999983`, `31415927`, `42424243`, `20260713`) ran 1,000 cases each
+with zero mismatches on Emacs and NeLisp (10,000 cases per runtime). Both
+`make test-cli` and `make test-cli-nelisp` run this oracle.
+The probe omits `--docker-repo` because
 `common_params_parse` resolves it through Docker Hub and its acceptance result
 depends on network state; Lisp still records its source handler parameter.
 Since this C++ probe calls `common_params_parse` rather than the CLI wrapper's
@@ -240,7 +244,8 @@ exponent and hex-float forms, suffixes, and integer bounds. Other per-option
 constraints remain unimplemented. The reference accepts
 `--poll 101 --help` and `--poll -1 --help`
 with exit status 0, so no numeric bound is imposed by the CLI argument parser
-for that hint.
+for that hint. Model URL syntax validation follows the reference's online
+model-handler path; `--offline` bypasses it as in b13726.
 
 The current cross-tool sample has these named acceptance differences:
 

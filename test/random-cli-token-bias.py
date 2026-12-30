@@ -135,7 +135,7 @@ def main():
             "(dolist (case cases) "
             "(let ((actual (condition-case nil "
             "(let* ((parsed (nl-llm-args-parse (list \"--logit-bias\" (car case)))) "
-            "(pair (plist-get parsed :sampling_logit_bias))) "
+            "(pair (car (last (plist-get parsed :sampling_logit_bias))))) "
             "(if (and (vectorp pair) (= (length pair) 2)) "
             "(format \"OK %d %.9g\" (aref pair 0) (aref pair 1)) \"BAD\")) "
             "(error \"ERR\")))) "

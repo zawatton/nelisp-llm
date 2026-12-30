@@ -14,8 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = ROOT / "test/generate-cli-options.py"
-SEEDS = (9384212, 7717, 20260712, 31337, 86753091,
-         1729, 65537, 424242, 9007199, 314159265)
+SEEDS = (1047291, 1047591, 1047611, 1047731, 1047791,
+         739391, 999983, 31415927, 42424243, 20260713)
 
 
 def load_generator():
@@ -147,7 +147,9 @@ def make_cases(rows, seed, count):
         if kind == "void" or kind.startswith("bool "):
             return [name]
         if kind.startswith("int "):
-            return [name, rng.choice(("0", "1", "2", "4", "-1", "17"))]
+            return [name, rng.choice(("0", "1", "2", "4", "-1", "17",
+                                      "2tail", "-1tail", "+3", "4294967296",
+                                      "18446744073709551616", ""))]
         if kind.count("std::string") > 1:
             return [name, "probe", "1"]
         hint = row.get("value_hint") or ""
@@ -161,7 +163,9 @@ def make_cases(rows, seed, count):
         elif any("file" in alias for alias in row["names"]):
             value = "nl-llm-probe-missing"
         else:
-            value = rng.choice(("probe", "1", "", "none"))
+            value = rng.choice(("probe", "1", "", "none", "0", "2tail",
+                                "-1tail", "+2", "4294967296", "18446744073709551616",
+                                " 1", "1 "))
         return [name, value]
 
     cases = []
@@ -221,7 +225,11 @@ def lisp_expression(cases):
                         (cons name
                               (if (and parsed (plist-member parsed key))
                                   (let ((value (plist-get parsed key)))
-                                    (if (null value) :json-false value))
+                                    (if (null value) :json-false
+                                      (if (and (floatp value)
+                                               (or (not (= value value))
+                                                   (> (abs value) 3.0e38)))
+                                          nil value)))
                                 nil))))
                     (cadr case))))
       (push (vector (if parsed t :json-false) fields) rows)))

@@ -184,6 +184,19 @@ def reference_source_options():
             source, re.S):
         aliases[match.group(1)] = re.findall(r"LLAMA_EXAMPLE_[A-Z0-9_]+", match.group(2))
     result = []
+    common_text = COMMON_ARG_SOURCE.with_name("common.h").read_text(encoding="utf-8")
+
+    def fields_for(struct_name):
+        found = re.search(r"struct\s+" + re.escape(struct_name) +
+                          r"\s*\{(.*?)\n\};", common_text, re.S)
+        if not found:
+            return {}
+        return {name: field_type for field_type, name in re.findall(
+            r"\b(bool|u?int(?:8|16|32|64)?_t|float|double|int)\s+"
+            r"([A-Za-z_][A-Za-z0-9_]*)\b", found.group(1))}
+
+    cpu_field_types = fields_for("common_cpu_params")
+    sampling_field_types = fields_for("common_params_sampling")
     for found in re.finditer(r"add_opt\s*\(\s*common_arg\s*\(", source):
         start = found.end() - 1
         end = cpp_matching_delimiter(source, start)
@@ -340,6 +353,21 @@ def reference_source_options():
                             if not (isinstance(effect, str) and effect.startswith("constant:")
                                     and len(callback_constants.get(path, ())) > 1)]
         callback_transform = None
+        bool_fields = {name for name, field_type in cpu_field_types.items()
+                       if field_type == "bool"}
+        callback_paths = re.findall(
+            r"params\.([A-Za-z0-9_.]+)\s*=",
+            cpp_without_comments(callback_body))
+        numeric_bool_target = (
+            argument_kind == "int" or "std::stoul" in callback_body or
+            "std::stoi" in callback_body) and any(
+                len(path.split(".")) >= 2 and
+                path.split(".")[-2] in ("cpuparams", "cpuparams_batch") and
+                path.split(".")[-1] in bool_fields and
+                re.search(r"params\." + re.escape(path) +
+                          r"\s*=\s*(?:value\b|std::sto[ui]l\s*\()",
+                          cpp_without_comments(callback_body))
+                for path in callback_paths)
         if "LLAMA_SPLIT_MODE_" in callback_body:
             callback_transform = "split-mode"
         elif "LLAMA_ROPE_SCALING_TYPE_" in callback_body:
@@ -368,6 +396,22 @@ def reference_source_options():
             callback_transform = "gpu-layers"
         elif "std::vector<double> rates" in callback_body:
             callback_transform = "float-list"
+        elif (re.search(r"params\.rope_freq_scale\s*=\s*1\.0f\s*/\s*"
+                        r"std::stof\(value\)", cpp_without_comments(callback_body))):
+            callback_transform = "reciprocal-float"
+        elif ("potential_base" in callback_body and
+              re.search(r"potential_base\s*>=\s*1\.0f", callback_body) and
+              re.search(r"params\.sampling\.dry_base\s*=\s*potential_base", callback_body)):
+            callback_transform = "conditional-float-min-one"
+        elif ("std::stoul" in callback_body and any(
+                (path.split(".")[-2] in ("cpuparams", "cpuparams_batch") and
+                 cpu_field_types.get(path.split(".")[-1]) == "uint32_t") or
+                (path.split(".")[-2] == "sampling" and
+                 sampling_field_types.get(path.split(".")[-1]) == "uint32_t")
+                for path in callback_paths if len(path.split(".")) >= 2)):
+            callback_transform = "uint32"
+        elif numeric_bool_target:
+            callback_transform = "numeric-bool"
         result.append({
             "names": names,
             "negated": cpp_string_literals(args[1]) if len(args) > 1 and args[1].lstrip().startswith("{") else [],
@@ -2531,7 +2575,9 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         '        (user-error "error: invalid HF repo format, expected <user>/<model>[:quant]\\n"))))',
         "  (dolist (key '(:model_url :mmproj_url))",
         '    (let ((url (plist-get result key)))',
-        '      (when (and url (not (string-empty-p url)))',
+        '      (when (and url (not (string-empty-p url))',
+        '                 (or (not (eq key :model_url))',
+        '                     (not (plist-get result :offline))))',
         '        (unless (string-match "\\\\`\\\\([^:]+\\\\)://\\\\(.*\\\\)" url)',
         '          (user-error "invalid URL: no scheme"))',
         '        (let ((scheme (match-string 1 url)) (authority (match-string 2 url)))',
@@ -2598,6 +2644,21 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                (let ((item (assq char map))) (when item (push (cdr item) out))))))",
         "           ((equal transform \"float-list\")",
         "            (mapcar (lambda (part) (string-to-number (string-trim part))) (split-string validated \",\" t)))",
+        "           ((equal transform \"reciprocal-float\")",
+        "            (let ((number (nl-llm-args--number-value row validated name)))",
+        "              (cond ((not (= number number)) number)",
+        '                    ((= number 0) (string-to-number (if (string-prefix-p "-" validated) "-1.0e+INF" "1.0e+INF")))',
+        "                    (t (let ((reciprocal (/ 1.0 number)))",
+        "                         (if (> (abs reciprocal) 3.4028234663852886e38)",
+        '                             (string-to-number (if (< reciprocal 0) "-1.0e+INF" "1.0e+INF"))',
+        "                           (nl-llm-args--float32-round reciprocal)))))))",
+        "           ((equal transform \"conditional-float-min-one\")",
+        "            (let ((number (nl-llm-args--number-value row validated name)))",
+        "              (if (>= number 1.0) number :skip)))",
+        "           ((equal transform \"uint32\")",
+        "            (logand (nl-llm-args--number-value row validated name) #xffffffff))",
+        "           ((equal transform \"numeric-bool\")",
+        "            (not (zerop (nl-llm-args--number-value row validated name))))",
         "           ((nl-llm-args--numeric-row-p row)",
         "            (nl-llm-args--number-value row validated name))",
         "           (t validated))))",
@@ -2690,6 +2751,13 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                                  (setq result (plist-put result key value)))",
         "                                (plist-get row :parameter-keys) values)",
         "                      (let ((parsed-values (if (= count 1) (car values) values)))",
+        "                        (if (and (eq parsed-values :skip)",
+        '                                 (equal (plist-get row :value-transform) "conditional-float-min-one")',
+        "                                 (not (plist-member result parameter)))",
+        "                            (setq result (plist-put result parameter",
+        "                                                   (nl-llm-args--float32-round",
+        "                                                    (string-to-number (plist-get row :default-text))))))",
+        "                        (unless (eq parsed-values :skip)",
         "                        (if (or (plist-get row :append-values)",
         "                                (member (plist-get row :value-transform)",
         "                                        '(\"spec-types\" \"dry-sequence-breaker\")))",
@@ -2708,7 +2776,7 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
         "                                                     (append (if (listp previous) previous (list previous))",
         "                                                             new-values)",
         "                                                   new-values)))))",
-        "                          (setq result (plist-put result parameter parsed-values))))))",
+        "                          (setq result (plist-put result parameter parsed-values)))))))",
         "                (let ((assignments (plist-get row :constant-assignments)))",
         "                  (if assignments",
         "                      (dolist (assignment assignments)",
