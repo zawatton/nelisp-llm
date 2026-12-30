@@ -2149,6 +2149,18 @@
                       (plist-get (car (plist-get result :tool-calls)) :name))
                (equal '(:x 1)
                       (plist-get (car (plist-get result :tool-calls)) :arguments)))))
+      (let* ((properties
+              (mapconcat (lambda (index) (format "p%04d:%d" index index))
+                         (number-sequence 0 4999) ","))
+             (parser (nl-llm-toolcall-parser
+                      "<|tool_call>call:" '(:format gemma4 :tools ((:name "many")))))
+             (result (nl-llm-toolcall-parse
+                      parser (concat "<|tool_call>call:many{" properties "}<tool_call|>") nil))
+             (arguments (plist-get (car (plist-get result :tool-calls)) :arguments)))
+        (nl-llm-toolcall-test-check "Gemma 4 scales a 5,000-property object"
+          (and (= 10000 (length arguments))
+               (equal :p0000 (nth 0 arguments)) (= 0 (nth 1 arguments))
+               (equal :p4999 (nth 9998 arguments)) (= 4999 (nth 9999 arguments)))))
       (nl-llm-toolcall-test-check "Gemma 4 trigger and call grammar"
         (and (member "<|tool_call>" (nl-llm-toolcall-trigger-words gemma))
              (string-match-p "gemma4-dict" (nl-llm-toolcall-grammar gemma)))))
