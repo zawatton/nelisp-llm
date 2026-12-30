@@ -17,6 +17,19 @@
   (unless (equal name "lm_head.weight")
     (nl-llm-convert-filter-base-tensor-name name)))
 
+(defun nl-llm-convert-gemma-vocab-operations ()
+  "Return GemmaModel.set_vocab operations from b13726."
+  '((set_vocab_sentencepiece)
+    (special_vocab_init :false ("prefix" "suffix" "middle" "fsep" "eot"))
+    (special_token "prefix" 67)
+    (special_token "suffix" 69)
+    (special_token "middle" 68)
+    (special_token "fsep" 70)
+    (special_token "eot" 107)
+    (special_vocab_chat_template :null)
+    (special_vocab_add_to_gguf)
+    (add_add_space_prefix :false)))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))

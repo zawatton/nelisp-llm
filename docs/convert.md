@@ -769,6 +769,11 @@ Gemma filtering now skips exactly `lm_head.weight` and otherwise uses the
 ModelBase name normalization. Its source-AST oracle checks exact and near-match
 names plus 1,280 seeded names on Emacs and NeLisp.
 
+Gemma vocabulary setup now selects SentencePiece, declares the five CodeGemma
+special tokens with their b13726 ids, clears the duplicate chat template, adds
+the special vocabulary, and disables the add-space prefix. Its source-executed
+recording test checks the full ordered call sequence on both runtimes.
+
 The Jamba GGUF parameter writer now follows b13726's Mamba defaults, alias
 lookup order, Python false-value fallbacks, and per-layer KV-head schedule. Its
 source-AST oracle checks missing aliases, zero-period boundary behavior,
