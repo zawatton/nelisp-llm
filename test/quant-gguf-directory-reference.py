@@ -124,7 +124,13 @@ def make_many_fixture(path, count):
 
 
 def make_imatrix_fixture(path, tensor_name, weights):
-    kvs = metadata("general.alignment", 4, u32(32))
+    kv_entries = [
+        metadata("general.alignment", 4, u32(32)),
+        metadata("imatrix.chunk_count", 4, u32(1)),
+        metadata("imatrix.chunk_size", 4, u32(64)),
+        metadata("imatrix.datasets", 9, array(8, [string("calibration-set")])),
+    ]
+    kvs = b"".join(kv_entries)
     definitions = [(tensor_name + ".in_sum2", weights, 0),
                    (tensor_name + ".counts", [1.0], len(weights) * 4)]
     table = b""
@@ -135,7 +141,7 @@ def make_imatrix_fixture(path, tensor_name, weights):
         if len(payload) < offset:
             payload += bytes(offset - len(payload))
         payload += data
-    header = b"GGUF" + u32(3) + u64(len(definitions)) + u64(1) + kvs + table
+    header = b"GGUF" + u32(3) + u64(len(definitions)) + u64(len(kv_entries)) + kvs + table
     data_start = (len(header) + 31) // 32 * 32
     path.write_bytes(header + bytes(data_start - len(header)) + payload)
 
@@ -189,6 +195,18 @@ int main(int argc, char **argv) {
     int64_t file_type_id = gguf_find_key(ctx, "general.file_type");
     if (file_type_id >= 0)
         printf("V general.file_type %u\n", gguf_get_val_u32(ctx, file_type_id));
+    int64_t imatrix_file_id = gguf_find_key(ctx, "quantize.imatrix.file");
+    if (imatrix_file_id >= 0)
+        printf("V quantize.imatrix.file %s\n", gguf_get_val_str(ctx, imatrix_file_id));
+    int64_t imatrix_dataset_id = gguf_find_key(ctx, "quantize.imatrix.dataset");
+    if (imatrix_dataset_id >= 0)
+        printf("V quantize.imatrix.dataset %s\n", gguf_get_val_str(ctx, imatrix_dataset_id));
+    int64_t imatrix_entries_id = gguf_find_key(ctx, "quantize.imatrix.entries_count");
+    if (imatrix_entries_id >= 0)
+        printf("V quantize.imatrix.entries_count %u\n", gguf_get_val_u32(ctx, imatrix_entries_id));
+    int64_t imatrix_chunks_id = gguf_find_key(ctx, "quantize.imatrix.chunks_count");
+    if (imatrix_chunks_id >= 0)
+        printf("V quantize.imatrix.chunks_count %u\n", gguf_get_val_u32(ctx, imatrix_chunks_id));
     int64_t extra_f32_id = gguf_find_key(ctx, "quant.test.extra_f32");
     if (extra_f32_id >= 0)
         printf("V quant.test.extra_f32 %.9g\n", gguf_get_val_f32(ctx, extra_f32_id));
@@ -446,4 +464,13 @@ int main(int argc, char **argv) {
               raise SystemExit(f"{replacement_runtime_label} weighted GGUF replacement mismatch")
           if "V general.file_type 2\n" not in weighted_file:
               raise SystemExit(f"{replacement_runtime_label} GGUF file-level ftype mismatch")
+          for key_value in (
+              "V quantize.imatrix.file weights.imatrix.gguf\n",
+              "V quantize.imatrix.dataset calibration-set\n",
+              "V quantize.imatrix.entries_count 1\n",
+              "V quantize.imatrix.chunks_count 1\n",
+          ):
+              if key_value not in weighted_file:
+                  raise SystemExit(f"{replacement_runtime_label} GGUF imatrix metadata mismatch: "
+                                   f"{key_value!r}")
           print(f"{replacement_runtime_label} file quantization PASS type=q4_0 weighted=true")

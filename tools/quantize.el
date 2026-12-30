@@ -1972,6 +1972,27 @@ table. Parsed entries are normalized using b13726's legacy or modern rules."
      (t (error "Invalid importance matrix collection")))
     weights))
 
+(defun nl-llm-quantize--imatrix-metadata-overrides (imatrix path weights)
+  "Return b13726 quantize.imatrix provenance overrides for IMATRIX and PATH."
+  (let* ((datasets (and imatrix (plist-get imatrix :datasets)))
+         (chunk-count (and imatrix (plist-get imatrix :chunk-count)))
+         (entries (and weights (hash-table-count weights)))
+         (result nil))
+    (when (and path entries (> entries 0))
+      (push (cons "quantize.imatrix.file"
+                  (list :type 8 :value (file-name-nondirectory path))) result))
+    (when (and datasets (stringp (car datasets)))
+      (push (cons "quantize.imatrix.dataset"
+                  (list :type 8
+                        :value (file-name-nondirectory (car datasets)))) result))
+    (when (and entries (> entries 0))
+      (push (cons "quantize.imatrix.entries_count"
+                  (list :type 4 :value entries)) result))
+    (when (and (integerp chunk-count) (> chunk-count 0))
+      (push (cons "quantize.imatrix.chunks_count"
+                  (list :type 4 :value chunk-count)) result))
+    (nreverse result)))
+
 (defun nl-llm-quantize-convert-gguf-file
     (directory output ftype &optional overrides options imatrices)
   "Quantize DIRECTORY into OUTPUT using b13726 FTYPE and resolver options.
@@ -1986,9 +2007,16 @@ directory with :resolved-types attached."
            (if (symbolp ftype) (symbol-name ftype) ftype)))
          (default-type (plist-get ftype-info :base-type))
          (resolved-options (copy-sequence options))
-         (imatrices (and imatrices
-                         (nl-llm-quantize-imatrix-weight-table imatrices)))
-         (context (nl-llm-quantize--gguf-mix-context directory options imatrices))
+         (imatrix-path (and (stringp imatrices) imatrices))
+         (imatrix-info
+          (cond (imatrix-path (nl-llm-quantize-read-imatrix-file imatrix-path))
+                ((and (listp imatrices) (plist-member imatrices :entries)) imatrices)))
+         (imatrix-weights
+          (and imatrices
+               (nl-llm-quantize-imatrix-weight-table
+                (or imatrix-info imatrices))))
+         (context (nl-llm-quantize--gguf-mix-context
+                   directory options imatrix-weights))
          (tensor-list nil) (resolved nil) (replacements nil))
     (unless (and (stringp (plist-get directory :path)) (stringp output)
                  (listp options) (or (null overrides) (listp overrides)))
@@ -2028,7 +2056,7 @@ directory with :resolved-types attached."
              (when (memq target-type '(f8_e4m3 nvfp4))
                (error "Cannot quantize %s to %s without an external scale"
                       name target-type))
-             (let ((weights (nl-llm-quantize--gguf-imatrix-for imatrices name)))
+             (let ((weights (nl-llm-quantize--gguf-imatrix-for imatrix-weights name)))
                (when (and weights
                           (/= (length weights) (plist-get tensor :elements)))
                  (error "Importance matrix length mismatch for %s: %d versus %d"
@@ -2041,10 +2069,16 @@ directory with :resolved-types attached."
                      replacements)))
     (let* ((metadata-overrides
             (cl-remove-if
-             (lambda (entry) (string= (car entry) "general.file_type"))
+             (lambda (entry)
+               (member (car entry)
+                       '("general.file_type" "quantize.imatrix.file"
+                         "quantize.imatrix.dataset" "quantize.imatrix.entries_count"
+                         "quantize.imatrix.chunks_count")))
              (or (plist-get options :metadata-overrides) nil)))
            (metadata-overrides
             (append metadata-overrides
+                    (nl-llm-quantize--imatrix-metadata-overrides
+                     imatrix-info imatrix-path imatrix-weights)
                     (list (cons "general.file_type"
                                 (list :type 4 :value (plist-get ftype-info :id))))))
            (result (nl-llm-quantize-write-gguf

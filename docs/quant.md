@@ -358,8 +358,10 @@ that adapter.
   ordered tensor-list resolver are implemented and compared against b13726.
   A file-level GGUF conversion API now resolves tensor choices and converts
   changed rows with optional importance vectors. It accepts legacy or modern
-  imatrix files and its weighted Q4_0 case passes against b13726 on both
-  runtimes. Full command-line model execution remains open. The legacy imatrix reader
+  imatrix files, preserves the selected dataset and writes b13726
+  `quantize.imatrix.*` provenance metadata. Its weighted Q4_0 case passes
+  against b13726 on both runtimes. Full command-line model execution remains
+  open. The legacy imatrix reader
   and legacy sum normalization are implemented. Legacy and modern entry
   merging plus b13726 vector statistics are
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
@@ -776,6 +778,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | GGUF output type/payload and metadata replacement | Q4_0 bytes match b13726; u32/f32/f64/string-array metadata round-trips through `gguf_init_from_file` on both runtimes |
 | Per-row GGUF tensor conversion with and without an importance matrix | two-row Q4_0 outputs match b13726 encoder bytes and reopen through its GGUF reader on Emacs and NeLisp |
 | File-level GGUF type selection and weighted conversion from modern imatrix files | Q4_0 tensor choices, weighted bytes, and file type match b13726 on Emacs and NeLisp |
+| Quantization imatrix provenance metadata | file basename, selected dataset basename, entry count, and chunk count round-trip through b13726 `gguf_init_from_file` on both runtimes |
 | Legacy and modern imatrix file dispatch and normalized tensor weights | normalized values match the b13726-derived fixtures on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | not implemented yet; file-level API covers tensor selection and encoding |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
@@ -827,8 +830,8 @@ model-planning flow, probe metadata updates, and output/report behavior.
   update metadata, copy unchanged payloads, and replace selected tensor types
   and payloads. A file-level path now combines selection, row conversion, and
   optional imatrix weights; wiring this API into the CLI remains open.
-- Probe metadata still needs integration through that model I/O hook before
-  end-to-end `llama-quantize` behavior can be compared with b13726.
+- DKL probe rows still need to be filtered and passed through target scoring;
+  they are not yet integrated with end-to-end model quantization.
 
 ## Hand-picked type option cases
 
