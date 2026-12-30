@@ -309,6 +309,12 @@ Falcon, Gemma-4, and Nomic BERT-MoE) now pass their focused 120-case reruns on
 both runtimes. Remaining ID mismatches include AFMOE,
 BailingMoe2, and Hunyuan-Dense. No completion claim is made.
 
+Seed 87335's BailingMoe2 mismatches came from the source regex's optional
+single prefix before a letter run. The BailingMoE path now applies that rule
+to any non-CR/LF, non-letter, non-number prefix character. Its focused 120-case
+subset now matches all IDs and detokenized bytes on Emacs and NeLisp; the full
+seed totals above predate this prefix port.
+
 Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
 load branches. With that load rule, seed 87330's Qwen2 120-case subset and
 command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in
