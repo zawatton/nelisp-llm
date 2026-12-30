@@ -609,14 +609,9 @@ message carries it in `:media` entries with `:type`, `:path`, and `:encoded`.
 The deterministic front-end test uses a fake `:encode-image` hook. Real
 encoders and model-specific media serialization remain backend work.
 
-## Hooks wanted
-
-`nl-llm-args-parse` now returns the reference parameter name `:usage` for
-`-h`/`--help`. The existing `nl-llm-cli-main` dispatcher still checks the
-adapter key `:help`, so the `tool dispatch help without a model` front-end
-check errors before writing help. That dispatcher needs a compatibility check
-for `:usage` in the existing `lisp/nl-llm-cli.el`; this task's no-edits rule
-for existing Lisp files prevents that change here.
+Chat and completion wrappers now dispatch the parser's `:usage` and
+`:completion` keys, so help and bash completion work without a backend. Both
+checks pass in the shared front-end suite on Emacs and NeLisp.
 
 ## Quantized KL differential status
 
