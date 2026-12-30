@@ -1499,6 +1499,32 @@ records.  This composes `nl-llm-quantize-target-sample-gguf-tensor',
           :slices (plist-get sampled :slices)
           :candidates scores)))
 
+(defun nl-llm-quantize-target-squash-kappa (kappa)
+  "Map b13726 condition-number KAPPA to its bounded float32 multiplier.
+Finite positive inputs use the `target_bpw_type' mapping
+`1 + 4 * tanh (0.15 * log kappa)'.  Non-finite inputs return 5.0f.  This is a
+quality multiplier for `nl-llm-quantize-target-score-candidates'."
+  (if (or (not (numberp kappa))
+          (not (= kappa kappa))
+          (> (abs kappa) 3.4028234663852886e38))
+      5.0
+    (let* ((f32 #'nl-llm-quantize--round-f32)
+           (value (funcall f32 kappa)))
+      (if (= value 0.0)
+          -3.0
+        (let* ((log-value (funcall f32 (log value)))
+               (scaled (funcall f32
+                                (* (funcall f32 0.15) log-value)))
+               (magnitude (abs scaled))
+               (negative-exp (exp (* -2.0 magnitude)))
+               (tanh-magnitude (/ (- 1.0 negative-exp)
+                                  (+ 1.0 negative-exp)))
+               (tanh-value
+                (funcall f32 (if (< scaled 0.0) (- tanh-magnitude)
+                               tanh-magnitude)))
+               (offset (funcall f32 (* (funcall f32 4.0) tanh-value))))
+          (funcall f32 (+ (funcall f32 1.0) offset)))))))
+
 (defun nl-llm-quantize-target--mt19937 (seed)
   "Return a mutable b13726-compatible MT19937 state for integer SEED."
   (let ((state (make-vector 625 0)))

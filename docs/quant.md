@@ -813,6 +813,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Target model row sampling | exact `sample_count`, DJB2 per-slice seeds, MT19937, libstdc++ uniform offsets, and selected rows for 1,000 shapes across 25 seeds on Emacs and NeLisp |
 | GGUF target candidate scoring path | exact sampled indices against the C++ reference for six tensor shapes; decoded rows, per-slice side-data broadcast, compatibility/IQ gating, and candidate-scoring handoff pass on Emacs and NeLisp |
 | Target candidate compatibility and IQ gating | exact block-size fallback, deduplication, ignore-list application, and no-values IQ exclusion for 1,500 generated candidate sets across 25 seeds on Emacs and NeLisp |
+| Target condition-number score squash | exact float32 `log`/`tanh` scaling for 1,258 raw-f32 inputs across 25 seeds, including subnormal, boundary, and infinite inputs on Emacs and NeLisp |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
