@@ -213,6 +213,23 @@ bytes instead of interpreting backslash escapes before tokenization. The
 compact checked-in fixtures remain below 300 KB; the 1,000-case probe fixture
 was generated under `/tmp` and removed after comparison.
 
+## Current b13726 fuzz status
+
+The coordinator's broader generator is included as
+`test/llm-tokenizer-fuzz-{ref.cpp,gen.py}`. Seed 87329 across 59 vocabularies
+and 120 cases per vocabulary found 276 ID mismatches, 121 unparse decode
+mismatches, and 114 plain decode mismatches on each runtime. Seed 87330 found
+201, 145, and 84 respectively. These results show that the earlier fixture and
+alias sweeps do not establish parity for the broader input shapes.
+
+Ported the `clean_spaces` default selection from the b13726 BPE pre-tokenizer
+load branches. With that load rule, seed 87330's Qwen2 120-case subset and
+command-r subset match exactly on Emacs and NeLisp. Remaining mismatches in
+that seed include deepseek-coder and deepseek-llm IDs, Falcon IDs, and
+nomic-bert-moe IDs; the full sweep also includes failures outside these
+sampled subsets. The tokenizer remains unaccepted pending source-level fixes
+and broader zero-difference sweeps.
+
 ## Test commands
 
 `make test-tokenizer` runs the Emacs parity probe.  The fixture generators

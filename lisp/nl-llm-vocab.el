@@ -537,7 +537,27 @@ IDS maps token spellings to IDs."
        :remove-extra-whitespaces (nl-llm-vocab--bool getter "remove_extra_whitespaces")
        :clean-spaces (nl-llm-vocab--bool-default
                       getter "clean_spaces"
-                      (or (member model '("gpt2" "hybriddna" "whitespace" "bert"))))
+                      (and (member model '("gpt2" "hybriddna" "whitespace" "bert"))
+                           (not (member
+                                 pre
+                                 '("flint" "minicpm5" "lfm2" "deepseek-llm"
+                                   "deepseek-coder" "deepseek-v3" "spark2_5"
+                                   "youtu" "gemma4" "granite-embed-multi-311m"
+                                   "sarvam-moe" "command-r" "qwen2"
+                                   "deepseek-r1-qwen" "kormo" "f2llmv2"
+                                   "domyn-edge" "raon" "bilge" "qwen35"
+                                   "qwen4" "dbrx" "poro-chat" "chatglm-bpe"
+                                   "glm4" "glm5" "viking" "tekken" "pixtral"
+                                   "tekken-num3" "smollm" "exaone4" "exaone-moe"
+                                   "chameleon" "gpt-4o" "llama4" "kanana2"
+                                   "talkie" "inkling2" "granite-embed-multi-97m"
+                                   "tiny_aya" "cohere2moe" "superbpe" "trillion"
+                                   "granite-docling" "bailingmoe" "bailingmoe2"
+                                   "llada-moe" "seed-coder" "hunyuan"
+                                   "hunyuan-dense" "hy_v4" "joyai-llm" "kimi-k2"
+                                   "ufakzeka" "grok-2" "afmoe" "laguna"
+                                   "minimax-m2" "solar-open" "mellum2"
+                                   "k2-horizon" "zonos3")))))
        :ignore-merges (or (member pre '("minicpm5" "youtu" "qwen4"
                                         "nemotron-3.5-embed"))
                           (member pre '("llama3" "llama-v3" "llama-bpe"
