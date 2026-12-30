@@ -1496,7 +1496,9 @@ Each result is a cons whose car is `raw' or `token'."
             (while (and (< i n)
                         (nl-llm-vocab--afmoe-script-p (aref text i)))
               (setq i (1+ i)))
-            (push (substring text end i) out)
+            (setq out (nconc (reverse
+                              (nl-llm-vocab--deepseek3-chunks
+                               (substring text end i))) out))
             (setq start i)))
          (t (setq i (1+ i))))))
     (when (< start n)
