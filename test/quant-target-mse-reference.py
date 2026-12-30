@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Compare the unweighted target MSE path with b13726 source arithmetic."""
+import os
+from pathlib import Path
+import random
+import struct
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = r'''#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <vector>
+struct Row { std::vector<float> x,y; };
+struct Slice { int64_t nrows; std::vector<Row> rows; };
+int main(){int count;std::cin>>count;while(count--){int ns;std::cin>>ns;std::vector<Slice>s(ns);for(auto&a:s){int nr;std::cin>>a.nrows>>nr;a.rows.resize(nr);for(auto&r:a.rows){int n;std::cin>>n;r.x.resize(n);r.y.resize(n);for(int i=0;i<n;++i)std::cin>>r.x[i];for(int i=0;i<n;++i)std::cin>>r.y[i];}}double total=0.0;for(auto&a:s){double slice=0.0;for(auto&r:a.rows){double norm=0.0,err=0.0;for(size_t i=0;i<r.x.size();++i){norm+=r.x[i]*r.x[i];double d=(double)r.y[i]-(double)r.x[i];err+=d*d;}slice+=norm>1e-12?err/norm:0.0;}if(!a.rows.empty())total+=slice/(double)a.rows.size()*(double)a.nrows;}std::cout<<std::setprecision(17)<<total<<"\n";}}
+'''
+
+def f32(x):
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+cases = [
+    [],
+    [(1, [])],
+    [(7, [([0.0], [0.0]), ([1.0], [1.0])])],
+    [(3, [([0.0], [1.0]), ([2.0], [1.0])])],
+    [(4, [([1.0], [1.25]), ([0.0], [0.0]), ([-2.0], [-1.0])])],
+]
+for seed in (11, 29, 7851, 657520, 987654321):
+    rng = random.Random(seed)
+    for _ in range(40):
+        slices = []
+        for _ in range(rng.randrange(0, 4)):
+            rows = []
+            for _ in range(rng.randrange(0, 11)):
+                cols = rng.choice((1, 2, 3, 8, 16, 32, rng.randrange(1, 33)))
+                shape = rng.randrange(7)
+                if shape == 0:
+                    source = [0.0] * cols
+                elif shape == 1:
+                    source = [rng.choice((-2.0, -1.0, 0.0, 1.0, 2.0)) for _ in range(cols)]
+                elif shape == 2:
+                    source = [float(i) / max(1, cols-1) for i in range(cols)]
+                else:
+                    source = [rng.gauss(0.0, rng.choice((0.001, 0.1, 1.0, 20.0)))
+                              for _ in range(cols)]
+                source = [f32(x) for x in source]
+                decoded = [f32(x if shape == 0 or rng.randrange(4) == 0
+                               else x + rng.gauss(0.0, 0.05)) for x in source]
+                rows.append((source, decoded))
+            slices.append((rng.randrange(max(1, len(rows)), 40), rows))
+        cases.append(slices)
+
+with tempfile.TemporaryDirectory(prefix="nl-quant-target-mse-") as temp:
+    temp = Path(temp); cpp = temp / "mse-reference.cpp"; exe = temp / "mse-reference"
+    cpp.write_text(SOURCE)
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2", str(cpp), "-o", str(exe)], check=True)
+    records = [str(len(cases))]
+    for slices in cases:
+        fields = [str(len(slices))]
+        for nrows, rows in slices:
+            fields.extend((str(nrows), str(len(rows))))
+            for source, decoded in rows:
+                fields.append(str(len(source)))
+                fields.extend(repr(x) for x in source)
+                fields.extend(repr(x) for x in decoded)
+        records.append(" ".join(fields))
+    expected = subprocess.run([str(exe)], input="\n".join(records)+"\n", text=True,
+                              stdout=subprocess.PIPE, check=True).stdout.splitlines()
+    case_forms = []
+    for ix, (slices, value) in enumerate(zip(cases, expected)):
+        slice_forms = []
+        for nrows, rows in slices:
+            row_forms = []
+            for source, decoded in rows:
+                xs = " ".join(f"(nl-llm-quantize--round-f32 {x!r})" for x in source)
+                ys = " ".join(f"(nl-llm-quantize--round-f32 {y!r})" for y in decoded)
+                row_forms.append(f"(list :source (vector {xs}) :dequantized (vector {ys}))")
+            slice_forms.append(f"(list :n-rows {nrows} :rows (list {' '.join(row_forms)}))")
+        want = float(value)
+        case_forms.append(
+            f"(let ((actual (nl-llm-quantize-target-score-mse-rows (list {' '.join(slice_forms)})))) "
+            f"(unless (and (= (plist-get actual :error) {want!r}) "
+            f"(= (plist-get actual :mse) {want!r})) "
+            f"(error \"target MSE case {ix}: %S expected={want!r}\" actual)))")
+    chunk_size = 20
+    for runtime in (
+        [os.environ.get("EMACS", "emacs"), "-Q", "--batch", "-L", str(ROOT/"lisp"), "-L", str(ROOT/"tools"), "-l", str(ROOT/"tools/quantize.el")],
+        [os.environ.get("NELISP", str(ROOT.parent/"nelisp/target/nelisp")), "-Q", "--batch", "-L", str(ROOT/"lisp"), "-L", str(ROOT/"tools"), "-l", str(ROOT/"tools/quantize.el")],
+    ):
+        for offset in range(0, len(case_forms), chunk_size):
+            chunk = case_forms[offset:offset+chunk_size]
+            forms = [";;; -*- lexical-binding: t; -*-",
+                     "(require 'nl-llm-quantize-options)"] + chunk
+            forms.append(f'(princ "TARGET MSE PASS chunk={offset//chunk_size+1} cases={len(chunk)}\\n")')
+            script = temp / f"mse-test-{offset//chunk_size}.el"
+            script.write_text("\n".join(forms)+"\n")
+            subprocess.run(runtime+["-l", str(script)], check=True)

@@ -1032,6 +1032,51 @@ Return :global-bpw and copied :tensors, preserving the caller's entries."
         (push copy result)))
     (list :global-bpw global-bpw :tensors (nreverse result))))
 
+(defun nl-llm-quantize-target-score-mse-rows (slices)
+  "Score quantized rows using b13726's unweighted normalized MSE.
+SLICES is a list of plists with positive :n-rows and :rows. Each row is a
+plist with binary32 :source and :dequantized vectors of equal length. Return
+the weighted sum in :error and :mse. This ports the unweighted branch of
+`compute_quant_error'; importance-weight, activation, WCE, and trimming paths
+are handled separately."
+  (unless (and (listp slices)
+               (cl-every
+                (lambda (slice)
+                  (and (integerp (plist-get slice :n-rows))
+                       (> (plist-get slice :n-rows) 0)
+                       (listp (plist-get slice :rows))
+                       (cl-every
+                        (lambda (row)
+                          (let ((source (plist-get row :source))
+                                (decoded (plist-get row :dequantized)))
+                            (and (vectorp source) (vectorp decoded)
+                                 (> (length source) 0)
+                                 (= (length source) (length decoded))
+                                 (cl-every #'numberp source)
+                                 (cl-every #'numberp decoded))))
+                        (plist-get slice :rows))))
+                slices))
+    (error "Invalid target MSE rows"))
+  (let ((total 0.0))
+    (dolist (slice slices)
+      (let ((sum 0.0) (count 0))
+        (dolist (row (plist-get slice :rows))
+          (let ((source (plist-get row :source))
+                (decoded (plist-get row :dequantized))
+                (norm 0.0) (error-sum 0.0))
+            (dotimes (index (length source))
+              (let* ((x (nl-llm-quantize--round-f32 (aref source index)))
+                     (y (nl-llm-quantize--round-f32 (aref decoded index)))
+                     (difference (- (float y) (float x))))
+                (setq norm (+ norm (nl-llm-quantize--round-f32 (* x x)))
+                      error-sum (+ error-sum (* difference difference)))))
+            (setq sum (+ sum (if (> norm 1.0e-12) (/ error-sum norm) 0.0))
+                  count (1+ count))))
+        (when (> count 0)
+          (setq total (+ total (* (/ sum (float count))
+                                  (plist-get slice :n-rows)))))))
+    (list :error total :mse total)))
+
 (defconst nl-llm-quantize--target-bpw-ftypes
   '((1.5625 . "IQ1_S") (1.75 . "IQ1_M") (2.0625 . "IQ2_XXS")
     (2.3125 . "IQ2_XS") (2.5625 . "IQ2_S") (2.625 . "Q2_K")
