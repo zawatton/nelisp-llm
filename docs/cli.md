@@ -381,6 +381,14 @@ non-ASCII input. The option generator marks source handlers that append to a
 vector; repeated `--reverse-prompt` values now accumulate like b13726's
 `antiprompt`, and the CLI adapter applies escape processing to every marker.
 
+`test/cli-source-session-commands.py` extracts the command prefixes from
+`tools/cli/cli-context.cpp` and checks all eight dispatches (`/exit`, `/regen`,
+`/clear`, `/image `, `/audio `, `/video `, `/read `, `/glob `) against the
+front end. The fake-backend front-end suite checks every model/image-encoder
+hook without requiring a model or media runtime. The no-model session command
+surface is covered; model-specific reasoning and media encoding stay behind
+backend hooks.
+
 Item 2 remains partial. The backend may return `:reasoning-content` and
 `:content` in its generation plist for model-specific reasoning formats; the
 front end stores and displays those fields, and a fake-backend test covers

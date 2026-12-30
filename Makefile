@@ -33,6 +33,7 @@ lisp-elc: $(LLM_ELC)
 test-cli:
 	python3 test/generate-cli-options.py
 	python3 test/cli-source-options.py
+	python3 test/cli-source-session-commands.py
 	python3 test/random-cli-option-mapping.py
 	python3 test/random-cli-env.py --runner $(EMACS) --program llama-cli
 	python3 test/random-cli-params.py --runner $(EMACS) --cases 1000
@@ -67,6 +68,7 @@ test-cli:
 test-cli-nelisp:
 	python3 test/generate-cli-bench-json-arrays.py
 	python3 test/cli-source-options.py
+	python3 test/cli-source-session-commands.py
 	python3 test/random-cli-option-mapping.py
 	python3 test/random-cli-env.py --runner $(NELISP) --program llama-cli
 	python3 test/random-cli-params.py --runner $(NELISP) --cases 1000
