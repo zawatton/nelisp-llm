@@ -633,6 +633,12 @@ including its fixed FFN multiplier and linear RoPE parameters. Its source-AST
 oracle checks missing-key errors and 1,280 seeded valid hparam sets; all 1,288
 cases pass on Emacs and NeLisp.
 
+The StableLM parameter writer now follows its b13726 call sequence, including
+partial RoPE width, norm-key priority, key-presence handling for parallel
+residuals, and omission of a null or absent RoPE base. Its source-AST oracle
+checks required-key and zero-head failures plus 1,280 seeded hparam layouts;
+all 1,296 cases pass on Emacs and NeLisp.
+
 The GPTNeoX parameter writer now ports the b13726 metadata sequence, including
 Python-compatible integer conversion for rotary dimensions, the parallel
 residual default, and truthy-only hidden activation metadata. Its source-AST
