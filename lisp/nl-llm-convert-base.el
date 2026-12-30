@@ -1787,6 +1787,15 @@ packed expert projections receive one scale value per leading dimension."
       (car shape)
     1))
 
+(defun nl-llm-convert-fp8-repeat-scale (values repeats)
+  "Apply b13726's `np.repeat' scale expansion to flat VALUES REPEATS times."
+  (unless (and (integerp repeats) (>= repeats 0))
+    (error "ValueError: repeats may not contain negative values"))
+  (let (result)
+    (dolist (value values)
+      (dotimes (_ repeats) (push value result)))
+    (nreverse result)))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 
