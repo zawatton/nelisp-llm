@@ -2785,7 +2785,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (open-empty (and (null (plist-get schema :properties))
                          (eq (plist-get schema :additionalProperties) t)))
         (rules nil) (types nil) (required-keys nil) (optional-keys nil)
-        (kv-rules nil))
+        (kv-rules nil) (additional-key-name nil))
     (cl-loop for (key child) on properties by #'cddr do
              (let* ((key-name (substring (symbol-name key) 1))
                     (child-type (plist-get child :type))
@@ -2852,7 +2852,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                 (nl-llm-peg--grammar-schema-not-strings keys key-name))
               (dolist (entry (reverse nl-llm-peg--grammar-definitions))
                 (push (format "%s ::= %s\n" (car entry) (cddr entry)) rules)))
-          (setq value-name "string"))
+          (setq additional-key-name "string")
+          (push "string" types))
+        (when properties
+          (setq additional-key-name key-name))
         (push (cons "*" value-name) kv-rules)
         (setq optional-keys (append optional-keys (list "*")))
         (when value-schema (push value-schema types))
@@ -2928,7 +2931,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (dolist (entry kv-rules)
         (push (if (equal (car entry) "*")
                   (format "%s ::= %s %s space %s\n"
-                          (kv-name (car entry)) (concat name "-additional-k")
+                          (kv-name (car entry))
+                          (or additional-key-name (concat name "-additional-k"))
                           (funcall quote ":") (cdr entry))
                 (format "%s ::= %s space %s space %s\n"
                         (kv-name (car entry))

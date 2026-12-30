@@ -112,3 +112,7 @@ harmony-xml-parameter-value-38-name-rest ::= ( "," space harmony-xml-parameter-v
 harmony-xml-parameter-value-39 ::= object
 object ::= "{" space ( string ":" space value ("," space string ":" space value)* )? space "}"
 value ::= object | array | string | number | boolean | null
+integer ::= ("-"? integral-part)
+integral-part ::= [0] | [1-9] [0-9]{0,15}
+harmony-xml-parameter-value-40 ::= "{" space  (harmony-xml-parameter-value-40-additional-kv ( "," space harmony-xml-parameter-value-40-additional-kv )* )? space "}"
+harmony-xml-parameter-value-40-additional-kv ::= string ":" space integer
