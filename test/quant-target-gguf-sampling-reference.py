@@ -247,18 +247,21 @@ def main():
             "(list (cons imatrix-name (list :counts [1] :sums "
             "(make-vector 32 1.0)))) "
             " :probes (list (list :tensor imatrix-name :type \"q4_0\" :dkl 0.1)))) "
-            "(model-plan (nl-llm-quantize-target-plan-gguf-model "
-            "auto-directory '(:target-size 8000 "
-            ":target-scoring \"measured\" :mix-context (:architecture \"llama\")) "
-            "imatrix nil '((2 . \"1\"))))) "
+            f"(model-output (nl-llm-quantize-gguf-file auto-directory {json.dumps(str(td / 'target-model.gguf'))} \"q4_0\" nil "
+            "'(:target-size 8000 :target-scoring \"measured\" "
+            ":layer-map ((2 . \"1\")) :mix-context (:architecture \"llama\")) "
+            "imatrix)) "
+            "(model-plan (plist-get model-output :target-plan))) "
             "(unless (and (equal (plist-get model-plan :scoring-mode) \"measured\") "
             "(= (length (plist-get model-plan :target-selections)) 1) "
             "(equal (plist-get (car (plist-get model-plan :target-selections)) :name) "
             "tensor-name) (<= (plist-get model-plan :total-bytes) 8000) "
             "(= (plist-get model-plan :ignored-probe-count) 0) "
             "(= (length (plist-get model-plan :probe-scales)) 1) "
-            "(null (plist-get model-plan :unprobed-tensors))) "
-            "(error \"GGUF model-level target planning\")))")
+            "(null (plist-get model-plan :unprobed-tensors)) "
+            f"(equal (plist-get model-output :path) {json.dumps(str(td / 'target-model.gguf'))}) "
+            "(= (length (plist-get model-output :resolved-types)) 1)) "
+            "(error \"GGUF model-level plan and conversion\")))")
 
         # Compare the layer-name remap with the exact b13726 function. The
         # C++ map is ordered by its integer key; random input order therefore
@@ -337,6 +340,81 @@ int main() {
             ":scores ((:tensor \"blk.1.attn_q.weight\" :type \"q4_0\" "
             ":dkl 0.25 :error 0.5 :scale 0.5)))) "
             "(error \"target probe name remapping\"))")
+        chunk_source = r'''#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+#include <ggml.h>
+int main(int argc, char ** argv) {
+    if (argc != 4) return 2;
+    const int64_t n0 = std::strtoll(argv[1], nullptr, 10);
+    const int64_t n1 = std::strtoll(argv[2], nullptr, 10);
+    const int64_t n2 = std::strtoll(argv[3], nullptr, 10);
+    std::vector<float> input(n0*n1*n2), weights(n0*n2);
+    std::vector<uint8_t> output((n0/32*18)*n1*n2);
+    if (std::fread(input.data(), sizeof(float), input.size(), stdin) != input.size() ||
+        std::fread(weights.data(), sizeof(float), weights.size(), stdin) != weights.size()) return 3;
+    const size_t bytes_per_expert = (size_t)(n0/32*18*n1);
+    for (int64_t expert = 0; expert < n2; ++expert) {
+        const size_t bytes = ggml_quantize_chunk(
+            GGML_TYPE_Q4_0, input.data() + expert*n0*n1,
+            output.data() + expert*bytes_per_expert, 0, n1, n0,
+            weights.data() + expert*n0);
+        if (bytes != bytes_per_expert) return 4;
+    }
+    return std::fwrite(output.data(), 1, output.size(), stdout) == output.size() ? 0 : 5;
+}'''
+        chunk_cpp = td / "target-chunk.cpp"
+        chunk_exe = td / "target-chunk"
+        chunk_cpp.write_text(chunk_source)
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2",
+                        "-I", str(Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref")) /
+                                  "src/ggml/include"), str(chunk_cpp),
+                        "-L", str(Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref")) /
+                                  "build/bin"), "-lggml-base",
+                        f"-Wl,-rpath,{Path(os.environ.get('LLAMA_REF', '/tmp/llama-ref')) / 'build/bin'}",
+                        "-o", str(chunk_exe)], check=True)
+        for case_index in (0, 5):
+            _name, columns, rows, slices, _acts = cases[case_index]
+            if case_index == 0:
+                name = cases[case_index][0]
+                quant_directory = "test-directory"
+            else:
+                name = "chunk.expert.weight"
+                expert_model = td / "target-expert.gguf"
+                fixture(expert_model, [(name, columns, rows, slices, False)])
+                quant_directory = (
+                    f"(nl-llm-quantize-read-gguf-directory "
+                    f"{json.dumps(str(expert_model))})")
+            raw_values = [value_for(0, slice_index, row, column)
+                          for slice_index in range(slices)
+                          for row in range(rows) for column in range(columns)]
+            weights = [f32(0.25 + slice_index * 0.125 + column * 0.003)
+                       for slice_index in range(slices)
+                       for column in range(columns)]
+            expected_path = td / f"target-chunk-{case_index}.reference"
+            subprocess.run(
+                [str(chunk_exe), str(columns), str(rows), str(slices)],
+                input=struct.pack("<" + "f" * len(raw_values), *raw_values) +
+                      struct.pack("<" + "f" * len(weights), *weights),
+                stdout=expected_path.open("wb"), check=True)
+            weight_form = "[" + " ".join(map(elisp_number, weights)) + "]"
+            forms.append(
+                f"(let* ((directory {quant_directory}) "
+                f"(tensor (cl-find {json.dumps(name)} (plist-get directory :tensors) "
+                ":key (lambda (item) (plist-get item :name)) :test #'equal)) "
+                f"(weights {weight_form}) "
+                f"(expected (with-temp-buffer (set-buffer-multibyte nil) "
+                f"(insert-file-contents-literally {json.dumps(str(expected_path))}) (buffer-string))) "
+                f"(got (nl-llm-quantize-convert-gguf-tensor directory tensor 'q4_0 weights))) "
+                f"(unless (string= got expected) "
+                "(let ((index 0)) "
+                "(while (and (< index (min (length got) (length expected))) "
+                "(= (aref got index) (aref expected index))) (setq index (1+ index))) "
+                f"(error \"GGUF imatrix row/expert chunk case {case_index}: at %d got %d want %d, lengths %d/%d\" "
+                "index (and (< index (length got)) (aref got index)) "
+                "(and (< index (length expected)) (aref expected index)) "
+                "(length got) (length expected)))))")
         main = td / "sample.el"
         main.write_text("\n".join(forms) + '\n(princ "GGUF TARGET SAMPLE PASS\\n")\n')
         for label, runtime in (

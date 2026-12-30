@@ -795,7 +795,7 @@ metadata updates remain open.
 | GGUF metadata and tensor-directory reader | exact b13726 results for v2/v3, empty tables, all 37 GGML types, and a 220-tensor table on Emacs and NeLisp |
 | GGUF tensor payload range reads and output copying | exact reference metadata and tensor bytes for v2/v3, all 37 GGML types, and 220 tensors on Emacs and NeLisp |
 | GGUF output type/payload and metadata replacement | Q4_0 bytes match b13726; u32/f32/f64/string-array metadata round-trips through `gguf_init_from_file` on both runtimes |
-| Per-row GGUF tensor conversion with and without an importance matrix | two-row Q4_0 outputs match b13726 encoder bytes and reopen through its GGUF reader on Emacs and NeLisp |
+| Per-row GGUF tensor conversion with and without an importance matrix | two-row Q4_0 output matches b13726 `ggml_quantize_chunk` using one 32-value row-width weight vector reused for both rows; a 3D three-expert tensor matches with distinct expert vectors on Emacs and NeLisp |
 | File-level GGUF type selection and weighted conversion from modern imatrix files | Q4_0 tensor choices, weighted bytes, and file type match b13726 on Emacs and NeLisp |
 | Quantization imatrix provenance metadata | file basename, selected dataset basename, entry count, and chunk count round-trip through b13726 `gguf_init_from_file` on both runtimes |
 | Legacy and modern imatrix file dispatch and normalized tensor weights | normalized values match the b13726-derived fixtures on Emacs and NeLisp |

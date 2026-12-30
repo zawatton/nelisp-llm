@@ -334,13 +334,33 @@ int main(int argc, char **argv) {
         with input_floats.open("rb") as source, expected_quant.open("wb") as target:
             subprocess.run([str(type_adapter), "--encode", "2", "64"],
                            stdin=source, stdout=target, check=True)
-        weights = [0.5 + (i % 7) * 0.25 for i in range(64)]
-        weights_raw = struct.pack("<64f", *weights)
+        weights = [0.5 + (i % 7) * 0.25 for i in range(32)]
+        weights_raw = struct.pack("<32f", *weights)
         weights_path.write_bytes(weights_raw)
         weights_imatrix = directory / "weights.imatrix.gguf"
         make_imatrix_fixture(weights_imatrix, "blk.0.attn_q.weight", weights)
+        chunk_source = r'''#include <cstdint>
+#include <cstdio>
+#include <ggml.h>
+int main() {
+    float values[64];
+    float weights[32];
+    uint8_t output[36];
+    if (std::fread(values, sizeof(float), 64, stdin) != 64 ||
+        std::fread(weights, sizeof(float), 32, stdin) != 32) return 2;
+    const size_t size = ggml_quantize_chunk(GGML_TYPE_Q4_0, values, output,
+                                             0, 2, 32, weights);
+    return std::fwrite(output, 1, size, stdout) == size ? 0 : 3;
+}'''
+        chunk_cpp = directory / "quantize-chunk.cpp"
+        chunk_ref = directory / "quantize-chunk"
+        chunk_cpp.write_text(chunk_source)
+        subprocess.run([os.environ.get("CXX", "c++"), "-O2", "-I",
+                        str(LLAMA / "src/ggml/include"), str(chunk_cpp),
+                        "-L", str(LIB), "-lggml-base", f"-Wl,-rpath,{LIB}",
+                        "-o", str(chunk_ref)], check=True)
         with expected_weighted.open("wb") as target:
-            subprocess.run([str(type_adapter), "--encode-imatrix", "2", "64"],
+            subprocess.run([str(chunk_ref)],
                            input=input_floats.read_bytes() + weights_raw,
                            stdout=target, check=True)
         for replacement_runtime_label, replacement_runtime in (
@@ -364,7 +384,7 @@ int main(int argc, char **argv) {
        (weights-raw (with-temp-buffer (set-buffer-multibyte nil)
                       (insert-file-contents-literally {json.dumps(str(weights_path))})
                       (buffer-string)))
-       (weights (nl-llm-ggml-decode 'f32 weights-raw 64)))
+       (weights (nl-llm-ggml-decode 'f32 weights-raw 32)))
   (unless (string= bytes expected)
     (error "GGUF writer fixture encoder mismatch"))
   (let ((result (nl-llm-quantize-write-gguf

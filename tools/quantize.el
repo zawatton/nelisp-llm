@@ -4052,9 +4052,10 @@ side-data vectors.  Return a plist with :indices and :slices; each slice has
 (defun nl-llm-quantize-convert-gguf-tensor
     (directory tensor target-type &optional imatrix)
   "Convert one GGUF TENSOR in DIRECTORY to TARGET-TYPE and return its bytes.
-Rows are read, decoded, and encoded separately. IMATRIX, when supplied, must
-contain one weight per tensor element and is sliced in the same row order.
-When source and target types match, return the original payload bytes."
+Rows are read, decoded, and encoded separately. IMATRIX, when supplied, has
+one row-width vector per tensor expert (dimensions 2 and 3); that vector is
+reused for every row in the expert, as in b13726 `imatrix_for_row'.  When
+source and target types match, return the original payload bytes."
   (let* ((source-name (plist-get tensor :type))
          (source (nl-llm-ggml-type source-name))
          (target (nl-llm-ggml-type target-type))
@@ -4063,11 +4064,22 @@ When source and target types match, return the original payload bytes."
          (dimensions (plist-get tensor :dimensions))
          (row-elements (car dimensions))
          (elements (plist-get tensor :elements))
+         (rows-per-expert (or (cadr dimensions) 1))
+         (experts (* (or (nth 2 dimensions) 1)
+                     (or (nth 3 dimensions) 1)))
+         (imatrix-size (* row-elements experts))
+         (imatrix
+          (if (and imatrix (not (eq source-symbol target-symbol))
+                   (sequencep imatrix) (/= (length imatrix) imatrix-size)
+                   (member (plist-get tensor :name)
+                           '("token_embd.weight" "per_layer_token_embd.weight")))
+              nil imatrix))
          (rows (/ elements row-elements)))
     (unless (and (integerp elements) (> elements 0)
                  (= (% elements row-elements) 0)
-                 (or (null imatrix)
-                     (and (sequencep imatrix) (= (length imatrix) elements))))
+                 (or (eq source-symbol target-symbol) (null imatrix)
+                     (and (sequencep imatrix)
+                          (= (length imatrix) imatrix-size))))
       (error "Invalid GGUF tensor conversion arguments for %s"
              (plist-get tensor :name)))
     (if (eq source-symbol target-symbol)
@@ -4085,12 +4097,14 @@ When source and target types match, return the original payload bytes."
           (set-buffer-multibyte nil)
           (dotimes (row rows)
             (let* ((input-size (* (/ row-elements source-block) source-bytes))
-                   (start (* row row-elements))
                    (raw (nl-llm-quantize-read-gguf-tensor-range
                          directory tensor (* row input-size) input-size))
                    (values (nl-llm-ggml-decode source-symbol raw row-elements))
-                   (weights (and imatrix (cl-subseq imatrix start
-                                                    (+ start row-elements))))
+                   (weight-offset (and imatrix
+                                       (* (/ row rows-per-expert) row-elements)))
+                   (weights (and weight-offset
+                                 (cl-subseq imatrix weight-offset
+                                            (+ weight-offset row-elements))))
                    (encoded (nl-llm-ggml-encode target-symbol values weights))
                    (expected-size (* (/ row-elements target-block) target-bytes)))
               (unless (= (length encoded) expected-size)
@@ -4521,11 +4535,13 @@ table. Parsed entries are normalized using b13726's legacy or modern rules."
     (nreverse result)))
 
 (defun nl-llm-quantize-convert-gguf-file
-    (directory output ftype &optional overrides options imatrices)
+    (directory output ftype &optional overrides options imatrices mapped)
   "Quantize DIRECTORY into OUTPUT using b13726 FTYPE and resolver options.
 OVERRIDES is the ordered tensor-type override alist. OPTIONS supplies resolver
 flags such as :pure, :only-copy, :quantize-output, :output-tensor-type, and
-:mix-context. IMATRICES maps tensor names to vectors of per-element weights.
+:mix-context. IMATRICES maps tensor names to one row-width weight vector per
+expert (dimensions 2 and 3), reused across that expert's rows as in b13726
+`imatrix_for_row'.
 The function selects a type for each tensor, converts changed tensors row by
 row, writes GGUF output, sets general.file_type, and returns its parsed
 directory with :resolved-types attached."
@@ -4546,6 +4562,10 @@ directory with :resolved-types attached."
           (and imatrix-weights
                (nl-llm-quantize-filter-imatrix-weights
                 imatrix-weights options)))
+         (imatrix-weights
+          (and imatrix-weights
+               (nl-llm-quantize--target-remap-side-data
+                directory imatrix-weights mapped)))
          (context (nl-llm-quantize--gguf-mix-context
                    directory options imatrix-weights))
          (tensor-list nil) (resolved nil) (replacements nil))
@@ -4623,11 +4643,19 @@ directory with :resolved-types attached."
              (when (memq target-type '(f8_e4m3 nvfp4))
                (error "Cannot quantize %s to %s without an external scale"
                       name target-type))
-             (let ((weights (nl-llm-quantize--gguf-imatrix-for imatrix-weights name)))
-               (when (and weights
-                          (/= (length weights) (plist-get tensor :elements)))
-                 (error "Importance matrix length mismatch for %s: %d versus %d"
-                        name (length weights) (plist-get tensor :elements)))
+             (let* ((weights
+                     (nl-llm-quantize--gguf-imatrix-for imatrix-weights name))
+                    (dimensions (plist-get tensor :dimensions))
+                    (expected-imatrix-size
+                     (* (car dimensions) (or (nth 2 dimensions) 1)
+                        (or (nth 3 dimensions) 1))))
+               (when (and weights (/= (length weights) expected-imatrix-size))
+                 (if (member name
+                             '("token_embd.weight"
+                               "per_layer_token_embd.weight"))
+                     (setq weights nil)
+                   (error "Importance matrix length mismatch for %s: %d versus %d"
+                          name (length weights) expected-imatrix-size)))
                (push (cons name
                            (list :type target-type
                                  :bytes
@@ -4651,6 +4679,52 @@ directory with :resolved-types attached."
            (result (nl-llm-quantize-write-gguf
                     directory output (nreverse replacements) metadata-overrides)))
       (plist-put result :resolved-types resolved))))
+
+(defun nl-llm-quantize-gguf-file
+    (input output ftype &optional overrides options imatrices)
+  "Quantize GGUF INPUT into OUTPUT using b13726 FTYPE and OPTIONS.
+INPUT is a GGUF path or an already-read tensor directory. OVERRIDES is an
+ordered regex/type alist or a tensor-type-file path. IMATRICES is a path,
+parsed imatrix, or tensor-name weight map. When target BPW or size is active
+and OPTIONS does not already contain :target-selections, build a model-level
+plan and feed its named choices to the GGUF converter. OPTIONS may contain
+:layer-map for inverse imatrix remapping. Return the output directory with
+:resolved-types and, when planned here, :target-plan attached. This is the
+top-level Lisp GGUF quantization entry point; it does not spawn a process."
+  (unless (and (or (stringp input) (listp input)) (stringp output)
+               (listp options))
+    (error "Invalid GGUF quantization request"))
+  (let* ((directory (if (stringp input)
+                        (nl-llm-quantize-read-gguf-directory input) input))
+         (override-list
+          (if (stringp overrides)
+              (nl-llm-quantize-parse-tensor-type-file overrides)
+            overrides))
+         (bpw (plist-get options :target-bpw))
+         (size (plist-get options :target-size))
+         (target-active
+          (or (and (numberp bpw) (/= bpw -1.0))
+              (and (numberp size) (/= size -1))))
+         (mapped (plist-get options :layer-map))
+         (plan
+          (and target-active (not (plist-get options :target-selections))
+               (nl-llm-quantize-target-plan-gguf-model
+                directory options imatrices
+                (plist-get options :pinned-target-tensors) mapped)))
+         (conversion-options (copy-sequence options)))
+    (unless (or (null override-list) (listp override-list))
+      (error "Invalid GGUF tensor overrides"))
+    (when plan
+      (setq conversion-options
+            (plist-put conversion-options :target-selections
+                       (plist-get plan :target-selections))))
+    (let ((converted
+           (nl-llm-quantize-convert-gguf-file
+            directory output ftype override-list conversion-options
+            imatrices mapped)))
+      (when plan
+        (setq converted (plist-put converted :target-plan plan)))
+      converted)))
 
 (provide 'nl-llm-quantize-options)
 
