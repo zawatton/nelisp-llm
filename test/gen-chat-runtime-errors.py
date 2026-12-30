@@ -107,6 +107,8 @@ for name, message in (("tojson-depth", "value is nested more than 128 levels dee
                       ("escape-unknown", "lexer: unknown escape character \\q"),
                       ("escape-hex-short", "lexer: invalid hexadecimal escape"),
                       ("escape-hex-invalid", "lexer: invalid hexadecimal escape"),
+                      ("escape-hex-incomplete", "lexer: incomplete hexadecimal escape"),
+                      ("escape-end", "lexer: unexpected end of input after escape character"),
                       ("first-none", "Unknown (built-in) filter 'first' for type None"),
                       ("last-number", "Unknown (built-in) filter 'last' for type Integer"),
                       ("length-none", "Unknown (built-in) filter 'length' for type None"),

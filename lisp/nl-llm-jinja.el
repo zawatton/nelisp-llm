@@ -133,6 +133,33 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
               (error "lexer: unknown escape character \\%c" escape)))))))
     (apply #'concat (nreverse parts))))
 
+(defun nl-llm-jinja--hex-character-p (character)
+  "Return non-nil when CHARACTER is one ASCII hexadecimal digit."
+  (or (and (>= character ?0) (<= character ?9))
+      (and (>= character ?a) (<= character ?f))
+      (and (>= character ?A) (<= character ?F))))
+
+(defun nl-llm-jinja--skip-string-escape (template position length)
+  "Validate the escape at TEMPLATE POSITION and return its last byte index."
+  (let ((escape-position (1+ position)))
+    (unless (< escape-position length)
+      (error "lexer: unexpected end of input after escape character"))
+    (let ((escape (aref template escape-position)))
+      (cond
+       ((= escape ?x)
+        (when (>= (+ position 3) length)
+          (error "lexer: incomplete hexadecimal escape"))
+        (unless (and (nl-llm-jinja--hex-character-p
+                      (aref template (+ position 2)))
+                     (nl-llm-jinja--hex-character-p
+                      (aref template (+ position 3))))
+          (error "lexer: invalid hexadecimal escape"))
+        (+ position 3))
+       ((memq escape '(?n ?t ?r ?b ?f ?v 92 39 34))
+        escape-position)
+       (t
+        (error "lexer: unknown escape character \\%c" escape))))))
+
 (defun nl-llm-jinja--fully-parenthesized-p (expression)
   "Return non-nil when one outer pair encloses EXPRESSION entirely."
   (when (and (> (length expression) 1)
@@ -683,9 +710,19 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (let ((character (aref template position)))
         (cond
          (quote-char
-          (cond ((= character 92) (setq position (1+ position)))
+          (cond ((= character 92)
+                 (setq position
+                       (nl-llm-jinja--skip-string-escape
+                        template position length)))
                 ((eq character quote-char) (setq quote-char nil))))
          ((memq character '(39 34)) (setq quote-char character))
+         ((and (string-prefix-p "-" delimiter)
+               (let ((base (substring delimiter 1)))
+                 (and (<= (+ position (length base)) length)
+                      (equal (substring template position
+                                        (+ position (length base)))
+                             base))))
+          (setq position length))
          ((and (<= (+ position (length delimiter)) length)
                (equal (substring template position
                                  (+ position (length delimiter)))
