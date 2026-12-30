@@ -1306,6 +1306,14 @@ Return the rewritten name, or nil when the method drops the tensor."
    ((not (string-prefix-p "visual." name)) nil)
    (t name)))
 
+(defun nl-llm-convert-bailingmoe3-block-count (hparams no-mtp)
+  "Return b13726 BailingMoeV3Model.__init__ block count."
+  (+ (gethash "num_hidden_layers" hparams)
+     (if (nl-llm-convert--python-truthy-p no-mtp)
+         0
+       (let ((nextn (gethash "num_nextn_predict_layers" hparams 0)))
+         (if (or (eq nextn :null) (not (nl-llm-convert--python-truthy-p nextn))) 0 nextn)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
