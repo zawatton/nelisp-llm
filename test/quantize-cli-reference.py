@@ -8,7 +8,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref")) / "src/tools/quantize/quantize.cpp"
+LLAMA = Path(os.environ.get("LLAMA_REF", "/tmp/llama-ref"))
+SOURCE = LLAMA / "src/tools/quantize/quantize.cpp"
 source = SOURCE.read_text()
 reference_options = set(re.findall(r'strcmp\(argv\[arg_idx\], "(--[^"]+)"\)', source))
 implemented_options = {
@@ -20,6 +21,9 @@ implemented_options = {
 }
 assert reference_options == implemented_options, (reference_options - implemented_options,
                                                    implemented_options - reference_options)
+quant_source = (LLAMA / "src/src/llama-quant.cpp").read_text()
+if re.search(r"gguf_set_(?:val|kv).*probe|imatrix\.probe", quant_source):
+    raise SystemExit("unexpected target-probe metadata writer in b13726 llama-quant.cpp")
 
 def q(value):
     return json.dumps(value)

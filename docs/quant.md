@@ -360,13 +360,15 @@ that adapter.
   changed rows with optional importance vectors. It accepts legacy or modern
   imatrix files, preserves the selected dataset and writes b13726
   `quantize.imatrix.*` provenance metadata. Its weighted Q4_0 case passes
-  against b13726 on both runtimes. Full command-line model execution remains
-  open. The legacy imatrix reader
+  against b13726 on both runtimes. The in-process CLI dispatcher now connects
+  this path; multi-file split output, checkpoint resume, and full executable
+  reporting remain open. The legacy imatrix reader
   and legacy sum normalization are implemented. Legacy and modern entry
   merging plus b13726 vector statistics are
   implemented. A pure-Lisp GGUF imatrix reader now matches b13726 for a file
   with tensor sums, activations, counts, stats, datasets, chunk metadata, and
-  probe arrays/scalars. Full quantizer integration remains open.
+  probe arrays/scalars. GGUF model-level planning and conversion are now
+  integrated; checkpoint and executable reporting remain open.
 - DKL probe preparation now follows b13726 `prepare_imatrix`: substring
   include/exclude filtering, exact `ggml_type_name` mapping, target-required
   activation, and auto/estimated/measured behavior are exposed by
@@ -830,7 +832,7 @@ checkpoint workflow, which remain under Hooks wanted.
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Named target-plan selections in GGUF output conversion | planner-selected candidate records preserve tensor names and feed the converter directly; selections are checked for name, quantizability, and block compatibility, and fixture output bytes match Q4_0 on Emacs and NeLisp |
-| Full quantize CLI planning and probe-metadata updates | model-level planner and file converter are connected; the in-process dispatcher covers normal GGUF conversion and dry-run payload planning. Timing/build report parity, checkpoint state, max-buffer slab behavior, thread-count behavior, and target probe metadata updates remain open. |
+| Full quantize CLI planning and probe metadata | model-level planner and file converter are connected; the in-process dispatcher covers normal GGUF conversion and dry-run payload planning. Timing/build report parity, checkpoint state, multi-file split output, max-buffer slab behavior, and thread-count behavior remain open. b13726 does not write probe rows into output metadata; DKL probes are input-only scoring data. |
 | Q4_0, Q4_1, Q5_0, and Q5_1 imatrix encoding, shared raw f32 rows, six seeds / 24 cases each | exact bytes on Emacs and NeLisp |
 | 13 no-weight quantizers with imatrix supplied, 78 varied cases | exact bytes on Emacs and NeLisp |
 | IQ4_NL and IQ4_XS imatrix encoding, six seeds / four shapes / 48 cases | exact bytes on Emacs and NeLisp |
@@ -891,7 +893,11 @@ checkpoint workflow, which remain under Hooks wanted.
   layer pruning, block-count metadata updates, and quantized-source requantize
   gating are implemented. Timing/build report parity, checkpoint state,
   max-buffer slab behavior, thread-count behavior, and target probe metadata
-  updates remain open. Target error scoring has reference-tested
+  updates are input-only in b13726: `llama-quant.cpp` reads the supplied
+  `dkl_probes` pointer for scoring but writes no probe metadata keys to the
+  output GGUF. Timing/build report parity, checkpoint state, multi-file split
+  output, max-buffer slab behavior, and thread-count behavior remain open.
+  Target error scoring has reference-tested
   unweighted, values-only, and activation-aware normalized MSE, plus weighted
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
   200 rows. Sampled rows can now be quantized, dequantized, and scored for each
