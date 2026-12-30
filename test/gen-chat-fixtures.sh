@@ -88,7 +88,7 @@ mkdir -p test/fixtures
   --json test/chat-tools-null.json \
   --output test/fixtures/chat-tools-null.expected \
   test/chat-tools-optional.jinja >/dev/null 2>&1
-for case in array-alias-mutation array-nested-alias-mutation array-vector-alias-mutation array-deep-alias-mutation strftime-extensions strftime-snapshot strftime-boundary default join undefined-filters pipe-literal is-not negative-index generation conditional not-call conditional-member computed-member loop-control for-filter-not-in set-block set-multiline test-bare-args multiline-calls trailing-comma nested-slice delimiter-literal comment-whitespace global-defined python-literals call-block test-tests test-registry for-else-empty for-else-values for-filter for-unpack; do
+for case in array-alias-mutation array-nested-alias-mutation array-vector-alias-mutation array-deep-alias-mutation array-deep-empty-alias-mutation strftime-extensions strftime-snapshot strftime-boundary default join undefined-filters pipe-literal is-not negative-index generation conditional not-call conditional-member computed-member loop-control for-filter-not-in set-block set-multiline test-bare-args multiline-calls trailing-comma nested-slice delimiter-literal comment-whitespace global-defined python-literals call-block test-tests test-registry for-else-empty for-else-values for-filter for-unpack; do
   "$REF/build/bin/test-chat-template" --no-common \
     --json "test/chat-$case.json" \
     --output "test/fixtures/chat-$case.expected" "test/chat-$case.jinja" \

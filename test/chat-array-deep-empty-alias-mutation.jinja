@@ -1,0 +1,1 @@
+{% set tree = {"branch": [{"payload": []}]} %}{{ tree.branch[0].payload.append(4)|tojson }}|{{ tree|tojson }}

@@ -4001,6 +4001,18 @@ When CALLER is non-nil, bind it as the macro's caller function."
           (if pair (setcdr pair updated)
             (push (cons key updated) copy))
           copy))
+       ((and (vectorp object) (not (stringp object))
+             (not (nl-llm-jinja--tuple-p object))
+             (or (integerp key) (eq key t) (eq key :false)))
+        (let* ((index (cond ((eq key t) 1) ((eq key :false) 0) (t key)))
+               (index (if (< index 0) (+ (length object) index) index)))
+          (unless (and (>= index 0) (< index (length object)))
+            (signal 'error
+                    (list (format "Index %d out of bounds for array of size %d"
+                                  index (length object)))))
+          (let ((copy (copy-sequence object)))
+            (aset copy index updated)
+            copy)))
        (t (list (cons key updated)))))))
 
 (defun nl-llm-jinja--hash-keys (table)
@@ -4088,16 +4100,32 @@ When CALLER is non-nil, bind it as the macro's caller function."
               (replace-in-container (cdr pair))))))))
     new))
 
+(defun nl-llm-jinja--object-expression-path (expression vars)
+  "Return the root and keys for assignable object EXPRESSION in VARS."
+  (pcase (car-safe expression)
+    ('var (cdr expression))
+    ('member
+     (let ((path (nl-llm-jinja--object-expression-path
+                  (nth 1 expression) vars)))
+       (and path (append path (list (nth 2 expression))))))
+    ('index
+     (let ((path (nl-llm-jinja--object-expression-path
+                  (nth 1 expression) vars)))
+       (and path
+            (append path
+                    (list (nl-llm-jinja--eval (nth 2 expression) vars))))))
+    (_ nil)))
+
 (defun nl-llm-jinja--store-object-value (vars object-expression value)
-  "Store a method's updated VALUE through variable OBJECT-EXPRESSION."
-  (when (and (consp object-expression) (eq (car object-expression) 'var))
-    (let* ((path (cdr object-expression))
-           (root-name (car path))
-           (root (nl-llm-jinja--lookup root-name vars))
-           (updated (if (cdr path)
-                        (nl-llm-jinja--set-member root (cdr path) value)
-                      value)))
-      (nl-llm-jinja--store-binding vars root-name updated))))
+  "Store updated VALUE through assignable OBJECT-EXPRESSION in VARS."
+  (let ((path (nl-llm-jinja--object-expression-path object-expression vars)))
+    (when path
+      (let* ((root-name (car path))
+             (root (nl-llm-jinja--lookup root-name vars))
+             (updated (if (cdr path)
+                          (nl-llm-jinja--set-member root (cdr path) value)
+                        value)))
+        (nl-llm-jinja--store-binding vars root-name updated)))))
 
 (defun nl-llm-jinja--array-mutation (array object-expression name arguments vars)
   "Apply mutating array method NAME to ARRAY at OBJECT-EXPRESSION."

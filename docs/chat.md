@@ -342,10 +342,17 @@ with an identity visited set. The reference fixture for
 both `append(3)` and `pop(0)` update the nested payload in the root mapping.
 The broad 2,048-case random corpus passes with this traversal. Empty vectors
 need a boundary: Emacs gives separate `[]` literals the same `eq` identity, so
-a deep identity walk would replace unrelated empty arrays. Direct and one-
-container aliases still work for empty arrays; a deeply nested empty payload
-alias remains open until empty arrays have distinct identities in the runtime
-representation.
+a deep identity walk would replace unrelated empty arrays. A targeted nested
+empty payload is stored by its `var`/`member`/`index` path and has a passing
+reference fixture. Independent empty arrays still expose a representation gap.
+This template renders `[1]|[1]|[]` in b13726 and `[1]|[1]|[1]` locally:
+
+```jinja
+{% set left = [] %}{% set right = [] %}{% set alias = left %}{{ alias.append(1)|tojson }}|{{ left|tojson }}|{{ right|tojson }}
+```
+
+The runtime cannot distinguish the separate empty vector identities during
+alias propagation.
 
 The `max` filter now has reference-generated `attribute` and `case_sensitive` fixtures, complementing the corresponding `min` option cases. Both Emacs and NeLisp suites pass these cases.
 
