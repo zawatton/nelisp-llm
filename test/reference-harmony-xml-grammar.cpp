@@ -148,6 +148,18 @@ int main() {
              line.rfind("space ::= ", 0) == 0) && emitted.insert(line).second)
             std::cout << line << '\n';
     }
+    auto bounded_string_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-16",
+                        json{{"type", "string"}, {"minLength", 2}, {"maxLength", 4}});
+    });
+    const auto bounded_string_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        bounded_string_parser.build_grammar(builder);
+    });
+    std::istringstream bounded_string_lines(bounded_string_grammar);
+    for (std::string line; std::getline(bounded_string_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-16", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
     auto bounded_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-14",
                         json{{"type", "array"}, {"items", json{{"type", "integer"}}},

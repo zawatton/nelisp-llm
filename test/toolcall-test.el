@@ -2701,7 +2701,8 @@
                                 :one-or-two-numbers (:type "array" :items (:type "integer")
                                                      :minItems 1 :maxItems 2)
                                 :two-numbers (:type "array" :items (:type "integer")
-                                              :minItems 2 :maxItems 2))))
+                                              :minItems 2 :maxItems 2)
+                                :short-text (:type "string" :minLength 2 :maxLength 4))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
@@ -2732,6 +2733,7 @@
                (string-match-p "harmony-xml-parameter-13.*harmony-xml-parameter-value-13" grammar)
                (string-match-p "harmony-xml-parameter-14.*harmony-xml-parameter-value-14" grammar)
                (string-match-p "harmony-xml-parameter-15.*harmony-xml-parameter-value-15" grammar)
+               (string-match-p "harmony-xml-parameter-16.*harmony-xml-parameter-value-16" grammar)
                (not (string-match-p "harmony-xml-parameter-0.*json-value" grammar)))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser
