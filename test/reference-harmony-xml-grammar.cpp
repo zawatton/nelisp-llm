@@ -1381,7 +1381,8 @@ int main() {
                                        {"properties", json{{"items", json{{"type", "array"},
                                            {"items", json{{"anyOf", json::array({
                                                object_branch,
-                                               json{{"type", "integer"}}})}}}}}}},
+                                               json{{"type", "integer"}, {"minimum", bound + 3},
+                                                    {"maximum", bound + 8}}})}}}}}}},
                                        {"required", json::array({"items"})}}; break;
                 default: schema = json{{"type", "object"},
                                        {"properties", json{{"name", json{{"type", "string"}}}}},

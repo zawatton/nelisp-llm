@@ -3098,40 +3098,16 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
     (when item-union
       (let ((alternatives nil) (branch-rules nil))
         (cl-loop for branch in item-union for index from 0 do
-                 (let* ((type (plist-get branch :type))
-                        (branch-name (format "%s-%d" item-value index))
-                        (properties (plist-get branch :properties))
-                        (items (plist-get branch :items))
-                        (value
-                         (cond ((equal type "integer") "integer")
-                               ((equal type "number") "number")
-                               ((equal type "boolean") "boolean")
-                               ((equal type "null") "null")
-                               ((equal type "string") "string")
-                               ((and (equal type "object") properties)
-                                (let ((nested
-                                       (nl-llm-toolcall--harmony-xml-object-schema-rules
-                                        branch branch-name quote)))
-                                  (setq branch-rules (append branch-rules (car nested))
-                                        types (append (cdr nested) types))
-                                  branch-name))
-                               ((and (equal type "array") items)
-                                (let ((nested
-                                       (nl-llm-toolcall--harmony-xml-nested-array-rules
-                                        branch branch-name quote)))
-                                  (setq branch-rules (append branch-rules (car nested))
-                                        types (append (cdr nested) types))
-                                  branch-name))
-                               ((equal type "object") "object")
-                               ((equal type "array") "array")
-                               (t "json-value"))))
-                   (push value alternatives)))
+                 (let ((result
+                        (nl-llm-toolcall--harmony-xml-union-branch
+                         branch (format "%s-%d" item-value index) quote)))
+                   (push (car result) alternatives)
+                   (setq branch-rules (append branch-rules (cadr result))
+                         types (append (nth 2 result) types))))
         (push (format "%s ::= %s\n" item-value
                       (mapconcat #'identity (nreverse alternatives) " | "))
               rules)
-        (dolist (line branch-rules) (push line rules)))
-      (dolist (branch item-union)
-        (when (plist-get branch :type) (push (plist-get branch :type) types))))
+        (dolist (line branch-rules) (push line rules))))
     (when (and (equal item-type "object") item-properties)
       (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
                      items item-value quote)))
