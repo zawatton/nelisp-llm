@@ -810,6 +810,7 @@ model-planning flow, probe metadata updates, and output/report behavior.
 | Target DKL probe-to-candidate scaling | exact match, exclusion, unprobed, duplicate, and invalid-score handling for 308 cases on Emacs and NeLisp |
 | Target MSE and weighted cosine scoring | exact MSE totals for 1,017 cases (25 random seeds, 99/100/199/200-row trim boundaries, and eight random large-row slices) and exact WCE totals for generated value-weighted cases on Emacs and NeLisp |
 | Sampled target candidate scoring | exact b13726 quantize/dequantize candidate errors, BPW, and byte totals for 250 generated multi-slice tensors / 276,800 shared raw-f32 values on Emacs and NeLisp |
+| Target model row sampling | exact `sample_count`, DJB2 per-slice seeds, MT19937, libstdc++ uniform offsets, and selected rows for 1,000 shapes across 25 seeds on Emacs and NeLisp |
 | Expert FFN-down sibling cap and follow-up auction | exact selected candidate indices for 504 cases on Emacs and NeLisp |
 | Target candidate Pareto and convex-hull pruning | exact candidate lists for 505 cases on Emacs and NeLisp |
 | Full quantize CLI planning and probe-metadata updates | still open; target-size/bpw model planning and end-to-end output remain unimplemented |
@@ -869,8 +870,8 @@ model-planning flow, probe metadata updates, and output/report behavior.
   cosine scoring, with the 1% trimming threshold verified at 99, 100, 199, and
   200 rows. Sampled rows can now be quantized, dequantized, and scored for each
   candidate type, including the source's activation-value winsorization and
-  inner-product multiplier. Model row sampling, candidate orchestration, and
-  complete command-line quantization remain open.
+  inner-product multiplier. Deterministic row sampling is also ported. Model
+  candidate orchestration and complete command-line quantization remain open.
 
 ## Hand-picked type option cases
 

@@ -1436,6 +1436,94 @@ BPW, and score fields accepted by `nl-llm-quantize-plan-target-candidates'."
                     records))))))
     (nreverse records)))
 
+(defun nl-llm-quantize-target--mt19937 (seed)
+  "Return a mutable b13726-compatible MT19937 state for integer SEED."
+  (let ((state (make-vector 625 0)))
+    (aset state 0 (logand seed #xffffffff))
+    (dotimes (index 623)
+      (let ((previous (aref state index)))
+        (aset state (1+ index)
+              (logand (+ (* 1812433253
+                            (logxor previous (ash previous -30)))
+                         (1+ index))
+                      #xffffffff))))
+    (aset state 624 624)
+    state))
+
+(defun nl-llm-quantize-target--mt19937-next (state)
+  "Return the next unsigned 32-bit b13726-compatible value from STATE."
+  (let ((index (aref state 624)))
+    (when (>= index 624)
+      (dotimes (position 624)
+        (let* ((next (if (= position 623) 0 (1+ position)))
+               (mixed (logior (logand (aref state position) #x80000000)
+                              (logand (aref state next) #x7fffffff)))
+               (twisted (logxor (aref state (mod (+ position 397) 624))
+                                (ash mixed -1)
+                                (if (= (logand mixed 1) 1) #x9908b0df 0))))
+          (aset state position (logand twisted #xffffffff))))
+      (setq index 0))
+    (let* ((value (aref state index))
+           (value (logxor value (ash value -11)))
+           (value (logxor value (logand (ash value 7) #x9d2c5680)))
+           (value (logxor value (logand (ash value 15) #xefc60000)))
+           (value (logxor value (ash value -18))))
+      (aset state 624 (1+ index))
+      (logand value #xffffffff))))
+
+(defun nl-llm-quantize-target--uniform-offset (state range)
+  "Return a libstdc++ uniform integer in [0,RANGE) from MT19937 STATE."
+  (unless (> range 0) (error "Invalid target sample offset range"))
+  (let ((threshold (% (ash 1 32) range)) (value nil))
+    (while (or (null value) (< (logand (* value range) #xffffffff) threshold))
+      (setq value (nl-llm-quantize-target--mt19937-next state)))
+    (ash (* value range) -32)))
+
+(defun nl-llm-quantize-target-sample-rows
+    (tensor-name columns rows slices has-activations)
+  "Return b13726 sample count and per-slice source row indices.
+TENSOR-NAME, COLUMNS, ROWS, and SLICES describe a two- or three-dimensional
+tensor. HAS-ACTIVATIONS selects the larger sampling budget used by b13726.
+The result plist contains :rows-per-slice and :indices, one vector per slice.
+Sampling ports `sample_count', its DJB2 seed, and libstdc++'s MT19937-backed
+`uniform_int_distribution' from b13726 `llama-quant.cpp'."
+  (unless (and (stringp tensor-name) (integerp columns) (> columns 0)
+               (integerp rows) (> rows 0) (integerp slices) (> slices 0))
+    (error "Invalid target row sampling shape"))
+  (let* ((scale (min 2.0 (max 0.5 (sqrt (/ (float (max 1 rows)) 4096.0)))))
+         (budget (* (if has-activations 1.0 0.5) 1048576.0))
+         (slice-budget (/ (* budget scale) slices))
+         (minimum (if has-activations 512 256))
+         (sample-count
+          (max minimum
+               (min (floor (+ (/ slice-budget (float columns)) 0.5))
+                    (min rows 4096))))
+         (sample-count (if (<= rows (* minimum 2)) rows sample-count))
+         (hash 5381)
+         (bytes (encode-coding-string tensor-name 'utf-8 t))
+         (indices nil))
+    (dotimes (index (length bytes))
+      (setq hash (logand (+ (* hash 33) (aref bytes index))
+                         #xffffffffffffffff)))
+    (when (= hash 0) (setq hash #xeabada55cafed00d))
+    (dotimes (slice slices)
+      (let* ((seed (logand (logxor hash #xeabada55cafed00d slice) #xffffffff))
+             (state (nl-llm-quantize-target--mt19937 seed))
+             (limit (max 1 (min rows sample-count)))
+             (stride (/ (float rows) limit))
+             (offset (if (> stride 1.0)
+                         (nl-llm-quantize-target--uniform-offset
+                          state (max 1 (truncate stride)))
+                       0))
+             (selected nil))
+        (dotimes (index limit)
+          (let ((row (+ offset (floor (+ (* index stride) 0.5)))))
+            (if (>= row rows)
+                (setq index limit)
+              (push row selected))))
+        (push (vconcat (nreverse selected)) indices)))
+    (list :rows-per-slice sample-count :indices (nreverse indices))))
+
 (defun nl-llm-quantize-target-quality-score (statistics &optional wce)
   "Return b13726's float32 tensor quality score from STATISTICS.
 STATISTICS is a plist with :sum-sq, :h-norm, :l2-dist, :cossim, and :pearson.
