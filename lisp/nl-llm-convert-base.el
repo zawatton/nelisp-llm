@@ -1777,6 +1777,16 @@ candidate, preserved, and dequantized names after the pass."
           :preserved new-preserved
           :dequantized (nreverse dequantized))))
 
+(defun nl-llm-convert-fp8-packed-expert-scale-count (shape mapped-type)
+  "Return b13726's scale repeat count for one non-expert FP8 tensor.
+
+SHAPE is the input tensor shape.  MAPPED-TYPE is a GGUF tensor type name;
+packed expert projections receive one scale value per leading dimension."
+  (if (and (= (length shape) 3)
+           (member mapped-type '("FFN_GATE_EXP" "FFN_UP_EXP" "FFN_DOWN_EXP")))
+      (car shape)
+    1))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 
