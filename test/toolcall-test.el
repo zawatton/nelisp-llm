@@ -2789,6 +2789,20 @@
                       #'nl-llm-toolcall--gbnf-literal)))
         (nl-llm-toolcall-test-check "Harmony XML direct star quantifier matches b13726"
           (equal expected-line (and actual (substring actual 0 (1- (length actual)))))))
+      (let* ((fixture-lines
+              (with-temp-buffer
+                (insert-file-contents
+                 "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
+                (split-string (buffer-string) "\n" t)))
+             (fixture-line
+              (car (cl-remove-if-not
+                    (lambda (line) (string-prefix-p "literal\t" line)) fixture-lines)))
+             (expected-line (and fixture-line (cadr (split-string fixture-line "\t"))))
+             (actual (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                      "^alpha-42$" "harmony-xml-pattern-literal"
+                      #'nl-llm-toolcall--gbnf-literal)))
+        (nl-llm-toolcall-test-check "Harmony XML literal string pattern matches b13726"
+          (equal expected-line (and actual (substring actual 0 (1- (length actual)))))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser
               (nl-llm-toolcall-parser
