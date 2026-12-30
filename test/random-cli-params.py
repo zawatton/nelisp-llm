@@ -47,6 +47,9 @@ def source_parameter_rows(generator, example):
             for path in re.findall(pattern, block):
                 if path not in paths:
                     paths.append(path)
+        for path in re.findall(r"\bparams\.([A-Za-z_][A-Za-z_0-9]*)\s*\[[^]]+\]\s*=", block):
+            if path not in paths:
+                paths.append(path)
         signature = re.search(
             r"\[\]\s*\(\s*common_params\s*&\s*params\s*(?:,\s*([^)]*))?\)",
             block)
@@ -74,6 +77,7 @@ def cxx_probe_source(paths, example):
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <type_traits>
@@ -93,16 +97,29 @@ static std::string quote(const std::string & value) {
 }
 template<class T> struct is_vector : std::false_type {};
 template<class T, class A> struct is_vector<std::vector<T, A>> : std::true_type {};
+template<class T> struct is_map : std::false_type {};
+template<class K, class V, class C, class A>
+struct is_map<std::map<K, V, C, A>> : std::true_type {};
 template<class T> std::string value_json(const T & value) {
     if constexpr (std::is_same_v<T, std::string>) return quote(value);
     else if constexpr (std::is_same_v<T, bool>) return value ? "true" : "false";
     else if constexpr (std::is_enum_v<T>) return std::to_string((long long) value);
+    else if constexpr (std::is_unsigned_v<T>) return std::to_string((unsigned long long) value);
     else if constexpr (std::is_integral_v<T>) return std::to_string((long long) value);
     else if constexpr (std::is_floating_point_v<T>) {
         if (!std::isfinite(value)) return "null";
         std::ostringstream out;
         out << std::setprecision(17) << value;
         return out.str();
+    } else if constexpr (is_map<T>::value) {
+        std::string out = "{";
+        bool first = true;
+        for (const auto & item : value) {
+            if (!first) out += ",";
+            first = false;
+            out += quote(item.first) + ":" + value_json(item.second);
+        }
+        return out + "}";
     } else if constexpr (is_vector<T>::value) {
         std::string out = "[";
         bool first = true;
@@ -144,6 +161,17 @@ def make_cases(rows, seed, count):
     def one(row, alias=False):
         name = row["names"][-1 if alias else 0]
         kind = row["kind"]
+        if "--chat-template-kwargs" in row["names"]:
+            return [name, rng.choice((
+                "{}", '{"x":1}', '{"a":true,"b":null,"c":false}',
+                '{"nested":{"z":1,"a":[true,false,null,"é"]}}',
+                '["x",1,true,null]', '[]', 'false', 'null', '"é"', '17',
+                "", "not-json", '{"x":', '{"preserve_reasoning":false}',
+                '{"preserve_reasoning":"no","enable_thinking":true}'))]
+        if "--reasoning-effort" in row["names"]:
+            return [name, rng.choice(("default", "minimal", "low", "medium",
+                                      "high", "xhigh", "max", "", "1 ",
+                                      "é", "unknown"))]
         if kind == "void" or kind.startswith("bool "):
             return [name]
         if kind.startswith("int "):
@@ -229,7 +257,13 @@ def lisp_expression(cases, program):
                                       (if (and (floatp value)
                                                (or (not (= value value))
                                                    (> (abs value) 3.0e38)))
-                                          nil value)))
+                                          nil
+                                        (if (equal name "default_template_kwargs")
+                                            (let ((object (make-hash-table :test 'equal)))
+                                              (dolist (pair value)
+                                                (puthash (car pair) (cdr pair) object))
+                                              object)
+                                          value))))
                                 nil))))
                     (cadr case))))
       (push (vector (if parsed t :json-false) fields) rows)))
@@ -306,6 +340,13 @@ def main():
                                  actual_run.stdout[:400] + " ...tail... " +
                                  actual_run.stdout[-500:] + " stderr=" +
                                  actual_run.stderr[-500:] + " " + str(error))
+            # common_params_parse_ex adds this default map entry after the
+            # common_params_parse probe used above, unless the handler set it.
+            for reference, (_, fields) in zip(expected, cases):
+                if (reference.get("accepted") and
+                        "default_template_kwargs" in {path.replace(".", "_") for path in fields}):
+                    reference["values"].setdefault("default_template_kwargs", {}).setdefault(
+                        "preserve_reasoning", "true")
             mismatches = []
             for index, (reference, lisp) in enumerate(zip(expected, actual)):
                 if bool(reference.get("accepted")) != bool(lisp[0]):

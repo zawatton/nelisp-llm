@@ -19,12 +19,13 @@
     (buffer-string)))
 
 (defun nl-llm-cli-test--parse (arguments &optional program)
-  "Parse ARGUMENTS and omit the C++ default-only CPU fields in smoke checks.
-The random parameter oracle checks those defaults against a compiled reference."
+  "Parse ARGUMENTS and omit C++ default-only fields in smoke checks.
+Random parameter oracles check those defaults against a compiled reference."
   (let ((parsed (nl-llm-args-parse arguments program)) result)
     (while parsed
       (let ((key (pop parsed)) (value (pop parsed)))
-        (unless (or (and (eq key :fit_params_min_ctx) (= value 4096))
+        (unless (or (eq key :default_template_kwargs)
+                    (and (eq key :fit_params_min_ctx) (= value 4096))
                     (and (memq key '(:cpuparams_batch_strict_cpu
                                      :cpuparams_batch_priority
                                      :speculative_draft_cpuparams_strict_cpu
@@ -641,6 +642,28 @@ The random parameter oracle checks those defaults against a compiled reference."
                                      (nl-llm-cli-test--parse '("--fit-target" "off"))
                                      nil)
                                  (user-error t))))
+  (nl-llm-cli-test--check "template kwargs follow JSON dump and callback maps"
+                          (let* ((parsed (nl-llm-args-parse
+                                          '("-m" "probe.gguf"
+                                            "--chat-template-kwargs" "{\"x\":1,\"s\":\"v\"}"
+                                            "--reasoning" "off"
+                                            "--reasoning-effort" "high"
+                                            "--no-reasoning-preserve") "llama-cli"))
+                                 (kwargs (plist-get parsed :default_template_kwargs)))
+                            (and (equal (cdr (assoc "x" kwargs)) "1")
+                                 (equal (cdr (assoc "s" kwargs)) "\"v\"")
+                                 (equal (cdr (assoc "enable_thinking" kwargs)) "false")
+                                 (equal (cdr (assoc "reasoning_effort" kwargs)) "\"high\"")
+                                 (equal (cdr (assoc "preserve_reasoning" kwargs)) "false"))))
+  (nl-llm-cli-test--check "default reasoning effort erases template override"
+                          (let* ((parsed (nl-llm-args-parse
+                                          '("-m" "probe.gguf"
+                                            "--reasoning-effort" "high"
+                                            "--reasoning-effort" "default") "llama-cli"))
+                                 (kwargs (plist-get parsed :default_template_kwargs)))
+                            (and (= (length kwargs) 1)
+                                 (equal (car kwargs)
+                                        '("preserve_reasoning" . "true")))))
   (nl-llm-cli-test--check "boolean negation"
                           (and (let ((parsed (nl-llm-cli-test--parse '("--perf"))))
                                  (and (null (plist-get parsed :no_perf))

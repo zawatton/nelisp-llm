@@ -25,6 +25,7 @@ PARAMETER_OVERRIDES = {
     "--override-tensor": "tensor_buft_overrides",
     "--spec-draft-override-tensor": "speculative_draft_tensor_buft_overrides",
     "--override-kv": "kv_overrides",
+    "--chat-template-kwargs": "default_template_kwargs",
     "--kv-offload": "no_kv_offload",
     "--no-host": "no_host",
     "--file": "prompt_file",
@@ -282,11 +283,16 @@ def reference_source_options():
             side_effect_groups.setdefault(path, set()).add(value)
         side_effect_assignments = [(path, value) for path, value in side_effect_assignments
                                    if len(side_effect_groups[path]) == 1]
+        if 'params.default_template_kwargs["preserve_reasoning"]' in callback_body:
+            side_effect_assignments.append(("default_template_kwargs", "preserve-reasoning"))
         # Keep the small, common callback transformations that assign a
         # second parameter.  They are source-derived so the Lisp table does
         # not silently omit effects when a C++ handler updates more than one
         # field.
         callback_effects = []
+        if ('params.default_template_kwargs["enable_thinking"] = "true";' in callback_body and
+                'params.default_template_kwargs["enable_thinking"] = "false";' in callback_body):
+            callback_effects.append(("default_template_kwargs", "enable-thinking"))
         cleared_paths = re.findall(
             r"params\.([A-Za-z0-9_.]+)\.clear\s*\(\s*\)",
             cpp_without_comments(callback_body))
@@ -668,6 +674,13 @@ def reference_value_transforms():
         elif "params.system_prompt = read_file(value)" in block:
             for name in names:
                 result[name] = "system-prompt-file"
+        elif 'params.default_template_kwargs[item.key()] = item.value().dump();' in block:
+            for name in names:
+                result[name] = "template-kwargs"
+        elif ('params.default_template_kwargs["reasoning_effort"] = json(value).dump();' in block or
+              'params.default_template_kwargs.erase("reasoning_effort");' in block):
+            for name in names:
+                result[name] = "template-reasoning-effort"
         elif ("params.devices = parse_device_list(value)" in block or
               "params.speculative.draft.devices = parse_device_list(value)" in block):
             for name in names:
@@ -777,10 +790,22 @@ def reference_parameter_names():
         targets.extend(path.replace(".", "_") for path in re.findall(
             r"string_parse_kv_override\s*\(\s*item\.c_str\(\)\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
             block) if path.replace(".", "_") not in targets)
+        targets.extend(path.replace(".", "_") for path in re.findall(
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*)\s*\[[^]]+\]\s*=", block)
+                    if path.replace(".", "_") not in targets)
         if targets:
             for name in names:
                 result[name] = tuple(targets)
     return result
+
+
+def reference_unsigned_parameters():
+    """Read unsigned scalar fields from common_params in the reference header."""
+    source = (Path(os.environ["LLAMA_REF"]) / "common/common.h").read_text(
+        encoding="utf-8")
+    return set(re.findall(
+        r"\b(?:size_t|uint64_t|uint32_t|unsigned\s+int|unsigned\s+long)\s+"
+        r"([A-Za-z_][A-Za-z_0-9]*)\s*(?:=|;)", source))
 
 
 def reference_appending_options(parameter_names):
@@ -810,6 +835,9 @@ def reference_appending_options(parameter_names):
         appended.update(path.replace(".", "_") for path in re.findall(
             r"string_parse_kv_override\s*\(\s*item\.c_str\(\)\s*,\s*params\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)",
             block))
+        appended.update(path for path in re.findall(
+            r"\bparams\.([A-Za-z_][A-Za-z_0-9]*)\s*\[[^]]+\]\s*=", block)
+                        if path == "default_template_kwargs")
         cleared = {path.replace(".", "_") for path in re.findall(
             r"\bparams\.([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)\.clear\s*\(",
             block)}
@@ -1125,6 +1153,7 @@ def main():
     max_devices = reference_max_devices()
     value_transforms = reference_value_transforms()
     parameter_names = reference_parameter_names()
+    unsigned_parameters = reference_unsigned_parameters()
     appending_options = reference_appending_options(parameter_names)
     appending_options.update(name for name, transform in value_transforms.items()
                              if transform in ("tensor-buffer-overrides", "kv-overrides"))
@@ -1316,6 +1345,7 @@ def main():
                      (positive or next((name for name in names
                                         if name.startswith("--no-")), names[0])
                       ).lstrip("-").removeprefix("no-").replace("-", "_"))
+        unsigned_parameter = parameter in unsigned_parameters
         if (numeric_kind and (":" in value_hint or "," in value_hint
                               or " " in value_hint or value_hint.startswith("TOKEN_ID"))
                 and validator != "integer-pair"):
@@ -1390,6 +1420,7 @@ def main():
             f"   (:names ({names_lisp}) :negated ({negated_lisp}) "
             f":source-order {source_order} :argument-kind {lisp_string(argument_kind)} "
             f":parameter :{parameter} :parameter-keys {parameter_keys_lisp} "
+            f":unsigned-parameter {'t' if unsigned_parameter else 'nil'} "
             f"{append_flag}"
             f":constant-assignments ({' '.join(f'(:{key} . {lisp_string(value)})' for key, value in source_option['constant_assignments'])}) "
             f":side-effect-assignments ({side_effects_lisp}) "
@@ -1915,7 +1946,9 @@ def main():
         (user-error "Invalid value for %s: %s" label value))
       (when (eq (plist-get row :parameter) :sampling_temp)
         (setq number (max number 0.0)))
-      number)))
+      (if (and (plist-get row :unsigned-parameter) (integerp number))
+          (mod number 18446744073709551616)
+        number))))
 '''.splitlines()
     value_check_source = r'''(defun nl-llm-args--stod-prefix-p (text)
   "Return non-nil when `std::stod' can consume a numeric prefix of TEXT."
@@ -2376,6 +2409,12 @@ def main():
                   "tensor-buffer-overrides" "kv-overrides"))
         (nl-llm-args--handler-values
          validated label (plist-get row :value-transform)))
+       ((equal (plist-get row :value-transform) "template-kwargs")
+        (cons :template-kwargs (nl-llm-args--template-kwargs validated)))
+       ((equal (plist-get row :value-transform) "template-reasoning-effort")
+        (if (equal validated "default")
+            (cons :template-kwargs (list (cons "reasoning_effort" :delete)))
+          (cons :template-kwargs (list (cons "reasoning_effort" (json-encode validated))))))
        ((equal (plist-get row :value-transform) "system-prompt-file")
         (with-temp-buffer
           (insert-file-contents validated)
@@ -2523,7 +2562,47 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
             (setq key (pop preset) value (pop preset)
                   result (plist-put result key value))))))))
 '''.splitlines()
-    environment_defaults_source = r'''(defun nl-llm-args--apply-side-effects (result side-effects handler-value)
+    environment_defaults_source = r'''(defun nl-llm-args--merge-template-kwargs (result target key value)
+  "Merge KEY and JSON VALUE into the template kwargs alist in RESULT."
+  (let* ((old (plist-get result target))
+         (next (cons (cons key value) (assoc-delete-all key (copy-sequence old)))))
+    (plist-put result target next)))
+
+(defun nl-llm-args--template-kwargs (value)
+  "Convert JSON VALUE to the key/dump-value pairs used by common_params."
+  (let* ((json-object-type 'alist)
+         (json-array-type 'vector)
+         (json-key-type 'string)
+         (parsed (json-read-from-string value)))
+    (cond
+     ((hash-table-p parsed)
+      (let (pairs) (maphash (lambda (key item)
+                              (push (cons key (json-encode item)) pairs)) parsed)
+            (nreverse pairs)))
+     ((and (listp parsed) (or (null parsed) (consp (car parsed))))
+      (mapcar (lambda (item) (cons (car item) (json-encode (cdr item)))) parsed))
+     ((vectorp parsed)
+      (let (pairs) (dotimes (index (length parsed))
+                     (push (cons (number-to-string index)
+                                 (json-encode (aref parsed index))) pairs))
+            (nreverse pairs)))
+     (t (list (cons "" (json-encode parsed)))))))
+
+(defun nl-llm-args--store-handler-value (result parameter value)
+  "Store parsed handler VALUE, merging template-map values when tagged."
+  (if (and (consp value) (eq (car value) :template-kwargs))
+      (let ((next result))
+        (dolist (pair (cdr value))
+          (if (eq (cdr pair) :delete)
+              (setq next (plist-put next parameter
+                                    (assoc-delete-all (car pair)
+                                                      (plist-get next parameter))))
+            (setq next (nl-llm-args--merge-template-kwargs
+                        next parameter (car pair) (cdr pair)))))
+        next)
+    (plist-put result parameter value)))
+
+(defun nl-llm-args--apply-side-effects (result side-effects handler-value)
   "Apply source-derived handler SIDE-EFFECTS to RESULT using HANDLER-VALUE."
   (dolist (assignment side-effects)
     (let* ((target (car assignment)) (effect (cdr assignment))
@@ -2547,6 +2626,20 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
                         ((string-prefix-p "push-constant:" effect)
                          (let ((previous (or (plist-get result target) '(0))))
                            (append previous (list (string-to-number (substring effect 14))))))
+                        ((equal effect "preserve-reasoning")
+                         (plist-get
+                          (nl-llm-args--merge-template-kwargs
+                           result target "preserve_reasoning"
+                           (if handler-value "true" "false"))
+                          target))
+                        ((equal effect "enable-thinking")
+                         (if (= handler-value 1)
+                             (plist-get (nl-llm-args--merge-template-kwargs
+                                         result target "enable_thinking" "true") target)
+                           (if (= handler-value 0)
+                               (plist-get (nl-llm-args--merge-template-kwargs
+                                           result target "enable_thinking" "false") target)
+                             :skip)))
                         (t effect))))
       (unless (eq value :skip) (setq result (plist-put result target value)))))
   result)
@@ -2567,7 +2660,8 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
                         (nl-llm-args--environment-value row value))))
           (unless (eq parsed :nl-llm-args-ignore-environment)
             (setq result
-                  (plist-put result (plist-get row :parameter) parsed))
+                  (nl-llm-args--store-handler-value
+                   result (plist-get row :parameter) parsed))
             (setq result
                   (nl-llm-args--apply-side-effects
                    result (append (plist-get row :side-effect-assignments)
@@ -2792,6 +2886,8 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         '            (user-error "unsupported URL scheme: %s" scheme))',
         '          (when (string-empty-p (car (split-string authority "[/@?]")))',
         '            (user-error "error: invalid URL format"))))))',
+        '  (unless (assoc "preserve_reasoning" (plist-get result :default_template_kwargs))',
+        '    (setq result (nl-llm-args--merge-template-kwargs result :default_template_kwargs "preserve_reasoning" "true")))',
         '  result)',
         '',
         "(defun nl-llm-args--parse-option-value (row value name &optional program)",
@@ -3004,7 +3100,9 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                                                   (nl-llm-args--float32-round",
         "                                                    (string-to-number (plist-get row :default-text))))))",
         "                        (unless (eq parsed-values :skip)",
-        "                        (if (or (plist-get row :append-values)",
+        "                        (if (and (consp parsed-values) (eq (car parsed-values) :template-kwargs))",
+        "                            (setq result (nl-llm-args--store-handler-value result parameter parsed-values))",
+        "                          (if (or (plist-get row :append-values)",
         "                                (member (plist-get row :value-transform)",
         "                                        '(\"spec-types\" \"dry-sequence-breaker\")))",
         "                            (let ((previous (or (plist-get result parameter)",
@@ -3028,7 +3126,7 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                                                     (append (if (listp previous) previous (list previous))",
         "                                                             new-values)",
         "                                                   new-values))))))",
-        "                          (setq result (plist-put result parameter parsed-values)))))))",
+        "                          (setq result (plist-put result parameter parsed-values))))))))",
         "                (let ((assignments (plist-get row :constant-assignments)))",
         "                  (if assignments",
         "                      (dolist (assignment assignments)",

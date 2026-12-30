@@ -144,6 +144,11 @@ Since this C++ probe calls `common_params_parse` rather than the CLI wrapper's
 `common_params_parse_ex`, the oracle compares handler acceptance for common
 options and excludes acceptance mismatches caused by final chat-template
 validation; executable-based CLI tests cover those final checks.
+Template kwargs now follow the b13726 JSON dump, map merge, reasoning toggle,
+reasoning-effort erase, preserve-reasoning override, and default insertion
+paths. The generator derives these callback effects from `common/arg.cpp`;
+the random parameter oracle includes JSON objects, arrays, scalar JSON values,
+malformed JSON, repeated assignments, and all reasoning-effort classes.
 Tool-local handlers and non-CLI program contexts remain outside this common
 handler parameter matrix. The same ten fresh seeds now drive the full seven-tool
 acceptance/diagnostic sweep and the common, llama-bench, batched-bench, and
@@ -152,6 +157,9 @@ acceptance/first-error cases and all 70,000 resulting-parameter cases with no
 differences. This corpus samples every generated option row along with
 multi-option permutations, valid values, boundary values, malformed values,
 duplicates, inline values, missing values, and positional forms.
+For the option-sweep parser timer, 1,000 generated argv parses took about
+0.11–0.31 s in Emacs and 12.0–14.9 s in NeLisp on this runner; the numbers
+exclude the C++ reference subprocesses and measure parsing only.
 
 ## Remaining cases for item 1
 

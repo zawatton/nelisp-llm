@@ -27,6 +27,7 @@ def generated_rows(source):
     for line in table.splitlines():
         match = re.search(r"\(:names \(([^)]*)\).*?:parameter :([A-Za-z0-9_-]+) "
                           r":parameter-keys (nil|\([^)]*\)) "
+                          r"(?::unsigned-parameter (?:t|nil) )?"
                           r"(?::append-values (t) )?"
                           r":constant-assignments \(.*?\) :programs (\([^)]*\))", line)
         if not match:
