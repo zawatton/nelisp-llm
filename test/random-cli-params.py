@@ -232,17 +232,19 @@ def make_cases(rows, seed, count):
     return cases
 
 
-def lisp_expression(cases, program):
+def lisp_expression(cases, program, lisp_directories):
     def elisp_list(values):
         return "(" + " ".join(json.dumps(value, ensure_ascii=True)
                               for value in values) + ")"
     encoded = "(" + " ".join(
         "(" + elisp_list(argv) + " " +
-        elisp_list([path.replace(".", "_") for path in paths]) + ")"
-        for argv, paths in cases) + ")"
+        elisp_list([path.replace(".", "_") for path in paths]) + " " +
+        json.dumps(str(lisp_directory)) + ")"
+        for (argv, paths), lisp_directory in zip(cases, lisp_directories)) + ")"
     return r'''(let ((cases 'CASE-DATA) (rows nil))
   (dolist (case cases)
-    (let* ((arguments (append '("-m" "probe.gguf") (car case)))
+    (let* ((default-directory (nth 2 case))
+           (arguments (append '("-m" "probe.gguf") (car case)))
            (parsed (condition-case nil
                        (let ((standard-output (get-buffer-create " *cli-params-log*")))
                          (nl-llm-args-parse arguments PROGRAM-NAME))
@@ -277,7 +279,8 @@ def main():
     parser.add_argument("--cases", type=int, default=400)
     parser.add_argument("--seeds", default=",".join(map(str, SEEDS)))
     parser.add_argument("--program", choices=("llama-cli", "llama-completion",
-                                               "llama-perplexity", "llama-imatrix"),
+                                               "llama-perplexity", "llama-imatrix",
+                                               "llama-server"),
                         default="llama-cli")
     args = parser.parse_args()
     generator = load_generator()
@@ -286,6 +289,7 @@ def main():
         "llama-completion": "LLAMA_EXAMPLE_COMPLETION",
         "llama-perplexity": "LLAMA_EXAMPLE_PERPLEXITY",
         "llama-imatrix": "LLAMA_EXAMPLE_IMATRIX",
+        "llama-server": "LLAMA_EXAMPLE_SERVER",
     }[args.program]
     rows = source_parameter_rows(generator, example)
     paths = {}
@@ -314,21 +318,28 @@ def main():
         for seed in map(int, args.seeds.split(",")):
             cases = make_cases(rows, seed, args.cases)
             expected = []
-            for argv, fields in cases:
+            lisp_directories = []
+            for index, (argv, fields) in enumerate(cases):
+                reference_cwd = directory / f"reference-{index}"
+                lisp_cwd = directory / f"lisp-{index}"
+                reference_cwd.mkdir()
+                lisp_cwd.mkdir()
+                lisp_directories.append(lisp_cwd)
                 run = subprocess.run([str(binary), "-m", "probe.gguf", *argv],
-                                     cwd=directory, text=True, errors="replace",
+                                     cwd=reference_cwd, text=True, errors="replace",
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 try:
                     expected.append(json.loads(run.stdout))
                 except json.JSONDecodeError:
                     expected.append({"accepted": False, "values": {}})
             lisp_cases = [(argv, fields) for argv, fields in cases]
-            expression = lisp_expression(lisp_cases, args.program)
+            expression = lisp_expression(lisp_cases, args.program, lisp_directories)
             lisp_environment = os.environ.copy()
             lisp_environment = {key: value for key, value in lisp_environment.items()
                                 if not key.startswith("LLAMA_ARG_")}
             lisp_environment["XDG_CONFIG_HOME"] = str(directory / "config")
             command = [args.runner, "-Q", "--batch", "-L", str(ROOT / "lisp"),
+                       "--eval", "(setq load-prefer-newer t)",
                        "--eval", "(require 'nl-llm-args)", "--eval", expression]
             actual_run = subprocess.run(command, env=lisp_environment, text=True,
                                         errors="replace",

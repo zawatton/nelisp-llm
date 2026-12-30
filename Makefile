@@ -2,6 +2,7 @@
 EMACS ?= emacs
 PHOTON ?= ../nelisp-photon/lisp
 NELISP ?= ../nelisp/target/nelisp
+LLAMA_REF ?= /tmp/llama-ref
 
 
 # Byte-compilation.  Nothing here was ever compiled, so every one of these
@@ -31,6 +32,7 @@ lisp-elc: $(LLM_ELC)
 
 # Reference-generated common option names and exact help output.
 test-cli:
+	cmake --build $(LLAMA_REF)/build --target llama-server -j1
 	python3 test/generate-cli-options.py
 	python3 test/cli-source-options.py
 	python3 test/cli-source-session-commands.py
@@ -40,6 +42,7 @@ test-cli:
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-completion --cases 1000
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-perplexity --cases 1000
 	python3 test/random-cli-params.py --runner $(EMACS) --program llama-imatrix --cases 1000
+	python3 test/random-cli-params.py --runner $(EMACS) --program llama-server --cases 1000
 	python3 test/random-cli-bench-params.py --runner $(EMACS) --cases 1000
 	python3 test/generate-cli-bench-json-arrays.py
 	$(EMACS) -Q --batch -L lisp -f batch-byte-compile lisp/nl-llm-args.el
@@ -77,6 +80,7 @@ test-cli:
 	python3 test/cli-hand-option-cases.py --runner $(EMACS)
 
 test-cli-nelisp:
+	cmake --build $(LLAMA_REF)/build --target llama-server -j1
 	python3 test/generate-cli-bench-json-arrays.py
 	python3 test/cli-source-options.py
 	python3 test/cli-source-session-commands.py
@@ -86,6 +90,7 @@ test-cli-nelisp:
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-completion --cases 1000
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-perplexity --cases 1000
 	python3 test/random-cli-params.py --runner $(NELISP) --program llama-imatrix --cases 1000
+	python3 test/random-cli-params.py --runner $(NELISP) --program llama-server --cases 1000
 	python3 test/random-cli-bench-params.py --runner $(NELISP) --cases 1000
 	$(NELISP) --load test/cli-args-test.el
 	$(NELISP) --load test/openai-concurrency-test.el

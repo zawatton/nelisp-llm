@@ -12,7 +12,7 @@ reference option rows, the exact version output, and the bash completion script.
 from `common/arg.cpp` in source order and writes aliases, negations, environment
 names, argument kinds, examples, exclusions, sampling/spec flags, preset-only
 flags, value hints, and constant assignments. The generated parser rows also
-include every option row found in the seven reference tool help outputs.
+include every option row found in the eight reference tool help outputs.
 `test/cli-source-options.py` checks every source row and every help spelling.
 Help example command paths drop only the reference build-directory prefix so
 the fixtures do not retain a machine-specific path; the executable names and
@@ -37,8 +37,8 @@ and parser behavior on GNU Emacs and NeLisp. `test/random-cli-help.py` makes
 every output byte. Seed: `104729`. `test/random-cli-options.py` samples varied
 aliases and values against a selected reference tool. Ten seeds
 (`17`, `1729`, `104743`, `8675309`, `3`, `29`, `65537`, `11`, `9091`,
-`104729`) ran 1,000 cases for every one of the seven tools on Emacs and
-NeLisp with zero acceptance or first-error-line differences (70,000 cases per
+`104729`) ran 1,000 cases for every one of the eight tools on Emacs and
+NeLisp with zero acceptance or first-error-line differences (80,000 cases per
 runtime). The earlier ten-seed acceptance-only matrix also passed on both
 runtimes. The source-handler parameter oracle below checks fields written by
 common handlers; it does not compare a fully defaulted parameter plist. Use
@@ -62,9 +62,11 @@ reference can start a real model download from that environment variable.
 
 `test/random-cli-options.py --diagnostics` compares the first parser error
 line. The ten-seed Emacs matrix and seed `1` on both runtimes had zero
-differences across all seven tools. `test/cli-hand-option-cases.py` also
-compares 76 hand-selected option, header, and test cases against the reference;
-all 76 matched on both runtimes. The common JSON parser formatter handles
+differences across all eight tools. `test/cli-hand-option-cases.py` also
+compares 92 hand-selected option, header, and test cases against the reference;
+all 92 matched on both runtimes, including server address lists, socket suffix,
+parallelism, agent callbacks, tool lists, slot directories, pooling, and
+connect-code length. The common JSON parser formatter handles
 empty input and trailing-number offsets, and the `stod` diagnostics distinguish
 conversion failures from handler checks for synthetic rates and lengths.
 
@@ -89,16 +91,16 @@ raw non-UTF-8 diagnostic bytes in its error payload, and the differential
 harness compares those bytes as hexadecimal. The split tool now ports its
 option-only prefix, positional input/output checks, unknown-option text, and
 size-unit errors. The new `test/random-cli-option-sweep.py` runs every generated option table
-through all seven program parsers on ten independent seeds (1,000 argv
+through all eight program parsers on ten independent seeds (1,000 argv
 cases per tool and seed), comparing acceptance and the exact first parser
-error on both Emacs and NeLisp. The sweep totals 70,000 cases per runtime
+error on both Emacs and NeLisp. The sweep totals 80,000 cases per runtime
 with zero differences. It caught and corrected two source-order details:
 help/completion/server mode bypasses the empty-model check, and
 `--spec-type` reports the first invalid comma-separated type. The harness
 removes only reference logger records and timestamp prefixes before
 comparing diagnostic text.
 The ten-seed diagnostic matrix has zero mismatches across
-all seven tools on both runtimes. The benchmark's custom parser now
+all eight tools on both runtimes. The benchmark's custom parser now
 matches invalid-parameter, integer, float, boolean, device, and range
 diagnostics. Its 1,000-case diagnostic corpus ran on eleven seeds on both
 runtimes with zero differences.
@@ -120,7 +122,7 @@ The option table now carries direct literal handler errors and the exact
 differences on both runtimes. The common error wrapper signals a preformatted
 string to preserve b13726 ASCII quotes. A separate
 acceptance-only sweep for the code in `cfbb086` ran ten seeds of 1,000 argv
-cases for each of the seven tools on each runtime (70,000 cases per
+cases for each of the eight tools on each runtime (80,000 cases per
 runtime). Emacs and NeLisp both had zero acceptance differences. This sweep does not establish exact error-text or fully defaulted parameter parity; the source-handler oracle below covers its extracted handler fields.
 
 `test/generate-cli-options.py` now extracts the common handler callback
@@ -150,10 +152,10 @@ paths. The generator derives these callback effects from `common/arg.cpp`;
 the random parameter oracle includes JSON objects, arrays, scalar JSON values,
 malformed JSON, repeated assignments, and all reasoning-effort classes.
 Tool-local handlers and non-CLI program contexts remain outside this common
-handler parameter matrix. The same ten fresh seeds now drive the full seven-tool
+handler parameter matrix. The same ten fresh seeds drive the full eight-tool
 acceptance/diagnostic sweep and the common, llama-bench, batched-bench, and
-GGUF-split parameter oracles. Emacs and NeLisp each matched all 70,000
-acceptance/first-error cases and all 70,000 resulting-parameter cases with no
+GGUF-split parameter oracles. Emacs and NeLisp each matched all 80,000
+acceptance/first-error cases and all 80,000 resulting-parameter cases with no
 differences. This corpus samples every generated option row along with
 multi-option permutations, valid values, boundary values, malformed values,
 duplicates, inline values, missing values, and positional forms.
@@ -320,6 +322,7 @@ The current cross-tool sample has these named acceptance differences:
 | `llama-bench` | 10,000 | 0 | — |
 | `llama-gguf-split` | 10,000 | 0 | — |
 | `llama-batched-bench` | 10,000 | 0 | — |
+| `llama-server` | 10,000 | 0 | — |
 
 The common source scan now classifies `string_split<int>` handlers and
 extracts vector insert targets, so `-npp`, `-ntg`, and `-npl` map to their
@@ -335,6 +338,17 @@ range parser and `stoi`/`stoul`/`stof` conversions. Ten seeds of 1,000 varied
 benchmark option argv cases each matched reference acceptance on Emacs and
 NeLisp (20,000 cases, zero differences). The generator test checks each
 visible benchmark alias against these source-derived fields and validators.
+
+The generated table now includes `llama-server`'s help inventory and its
+common `arg.cpp` handlers. Its source-derived checks cover socket suffixes,
+existing directories, nonempty host lists, 40-character connect codes,
+integer parallelism, CSV tools, pooling enums, `--agent`'s paired tool-list and
+MCP-proxy callback, and the server-specific final-check bypass. Ten seeds of
+1,000 varied server argv cases matched acceptance and the first diagnostic on
+each runtime (20,000 cases per runtime); ten seeds of 1,000 parameter cases
+also matched the b13726 parser fields on each runtime (20,000 cases per
+runtime). The 92-row hand-case table includes 16 additional server option
+checks and matches the reference on both runtimes.
 
 `--chat-template` is validated after parsing, as it is in
 `common_params_parse_ex`. The generator captures the built-in template names
@@ -401,8 +415,8 @@ the `atoi` tensor-count behavior, M/G units, invalid suffixes, missing values,
 unknown options, and positional tails. Emacs and NeLisp each matched all
 10,000 cases. The parser loop follows the source's `--` prefix rule: a
 single-dash token is positional, and options after the first positional are
-not parsed. The 76-row hand-case table below continues to compare acceptance
-against each reference executable.
+not parsed. The 92-row hand-case table below compares acceptance against each
+reference executable.
 
 The reference's local split parser has undefined C++ behavior when
 `split_str_to_n_bytes` sees an M/G suffix but cannot scan an integer prefix,
@@ -485,11 +499,10 @@ Session output logs now also record successful `/read`, `/glob`, `/image`,
 `/audio`, and `/video` additions using the reference `User: Added ...` lines.
 Tests check those log records and use fake media encoder hooks, so actual model
 and image/audio/video encoders remain backend responsibilities.
-The complete `make test-cli-nelisp` target passed after the session-log
-change, including 1,000 random parser
-cases per tool, the 76 hand reference cases, and all benchmark format and
-batched-row suites. `make test-cli` passed the same Emacs suites, including
-the 74 edge cases and 76 hand option cases.
+The complete `make test-cli-nelisp` and `make test-cli` targets passed before
+the server option inventory was added; those runs included the 76 then-current
+hand cases. The updated 92-case hand suite and CLI argument suite have since
+passed independently on Emacs and NeLisp.
 `tools/llm.el` maps `--prompt`, `--file`, and `--system-prompt` to a single-turn
 chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
 single-turn plain text, positional/file prompts, explicit conversation mode
@@ -1002,3 +1015,19 @@ truncation, odd code payloads, empty rows, and mismatched vocabulary sizes.
 | 74 | `llama-gguf-split` | `["--split-max-tensors", "10"]` | accept | accept | split tensor count |
 | 75 | `llama-gguf-split` | `["--merge"]` | accept | accept | merge mode |
 | 76 | `llama-gguf-split` | `["-h"]` | reject | reject | split parser rejects short help |
+| 77 | `llama-server` | `["--host", "127.0.0.1"]` | accept | accept | server host address |
+| 78 | `llama-server` | `["--host", ","]` | reject | reject | server host list requires an address |
+| 79 | `llama-server` | `["--parallel", "4"]` | accept | accept | server parallelism |
+| 80 | `llama-server` | `["--parallel", "0"]` | reject | reject | server parallelism rejects zero |
+| 81 | `llama-server` | `["--parallel", "bad"]` | reject | reject | server parallelism integer error |
+| 82 | `llama-server` | `["--service-sock", "llama.sock"]` | accept | accept | service socket suffix |
+| 83 | `llama-server` | `["--service-sock", "llama.socket"]` | reject | reject | invalid service socket suffix |
+| 84 | `llama-server` | `["--agent"]` | accept | accept | enable all server tools and MCP proxy |
+| 85 | `llama-server` | `["--no-agent"]` | accept | accept | disable server tools and MCP proxy |
+| 86 | `llama-server` | `["--pooling", "rank"]` | accept | accept | server pooling rank enum |
+| 87 | `llama-server` | `["--tools", "read_file,grep_search"]` | accept | accept | server tool list |
+| 88 | `llama-server` | `["--cache-prompt"]` | accept | accept | server prompt cache flag |
+| 89 | `llama-server` | `["--slot-save-path", "."]` | accept | accept | server slot save directory |
+| 90 | `llama-server` | `["--slot-save-path", "missing-directory"]` | reject | reject | missing server slot directory |
+| 91 | `llama-server` | `["--connect-code", "0123456789abcdef0123456789abcdef01234567"]` | accept | accept | 40-character connect code |
+| 92 | `llama-server` | `["--connect-code", "short"]` | reject | reject | invalid connect code length |

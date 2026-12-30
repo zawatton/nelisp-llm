@@ -90,6 +90,22 @@ CASES = [
     ("llama-gguf-split", ["--split-max-tensors", "10"], "split tensor count"),
     ("llama-gguf-split", ["--merge"], "merge mode"),
     ("llama-gguf-split", ["-h"], "split parser rejects short help"),
+    ("llama-server", ["--host", "127.0.0.1"], "server host address"),
+    ("llama-server", ["--host", ","], "server host list requires an address"),
+    ("llama-server", ["--parallel", "4"], "server parallelism"),
+    ("llama-server", ["--parallel", "0"], "server parallelism rejects zero"),
+    ("llama-server", ["--parallel", "bad"], "server parallelism integer error"),
+    ("llama-server", ["--service-sock", "llama.sock"], "service socket suffix"),
+    ("llama-server", ["--service-sock", "llama.socket"], "invalid service socket suffix"),
+    ("llama-server", ["--agent"], "enable all server tools and MCP proxy"),
+    ("llama-server", ["--no-agent"], "disable server tools and MCP proxy"),
+    ("llama-server", ["--pooling", "rank"], "server pooling rank enum"),
+    ("llama-server", ["--tools", "read_file,grep_search"], "server tool list"),
+    ("llama-server", ["--cache-prompt"], "server prompt cache flag"),
+    ("llama-server", ["--slot-save-path", "."], "server slot save directory"),
+    ("llama-server", ["--slot-save-path", "missing-directory"], "missing server slot directory"),
+    ("llama-server", ["--connect-code", "0123456789abcdef0123456789abcdef01234567"], "40-character connect code"),
+    ("llama-server", ["--connect-code", "short"], "invalid connect code length"),
 ]
 
 

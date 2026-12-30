@@ -51,7 +51,7 @@ Random parameter oracles check those defaults against a compiled reference."
                             (not (eq (aref line 39) ?\s))))
              (field (if overflow line (substring line 0 (min 40 (length line)))))
              (start 0))
-        (while (string-match "\\(?:^\\|[ \t,]\\)\\(-\\{1,2\\}[A-Za-z0-9][A-Za-z0-9-]*\\)" field start)
+        (while (string-match "\\(?:^\\|[ \t,]\\)\\(-\\{1,2\\}[A-Za-z0-9][A-Za-z0-9.-]*\\)" field start)
           (push (match-string 1 field) names)
           (setq start (match-end 0)))))))
 
@@ -146,7 +146,7 @@ Random parameter oracles check those defaults against a compiled reference."
                                        (not (file-exists-p legacy))))
                               (delete-directory base t))))
   (nl-llm-cli-test--check "program option inventories"
-                          (let ((ok (= (length nl-llm-args-program-option-names) 7)))
+                          (let ((ok (= (length nl-llm-args-program-option-names) 8)))
                             (dolist (entry nl-llm-args-program-option-names)
                               (let ((file (expand-file-name
                                            (concat (car entry) "-help.txt")

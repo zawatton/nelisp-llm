@@ -9,7 +9,7 @@ from pathlib import Path
 
 PROGRAMS = (
     "llama-cli", "llama-completion", "llama-perplexity", "llama-imatrix",
-    "llama-bench", "llama-gguf-split", "llama-batched-bench",
+    "llama-bench", "llama-gguf-split", "llama-batched-bench", "llama-server",
 )
 SEEDS = (552743, 655817, 823123, 991073, 1234567,
          2345671, 3456787, 4567891, 5678903, 6789019)

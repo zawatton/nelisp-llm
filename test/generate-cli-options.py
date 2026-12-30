@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REF = Path(os.environ["LLAMA_CLI_REF"])
 COMMON_ARG_SOURCE = Path(os.environ["LLAMA_REF"]) / "common/arg.cpp"
 GGML_HEADER = Path(os.environ["LLAMA_REF"]) / "ggml/include/ggml.h"
-FLAG = re.compile(r"(?<!\S)(--?[A-Za-z0-9][A-Za-z0-9-]*)")
+FLAG = re.compile(r"(?<!\S)(--?[A-Za-z0-9][A-Za-z0-9.-]*)")
 PARAMETER_OVERRIDES = {
     "--threads": "cpuparams_n_threads",
     "--threads-batch": "cpuparams_batch_n_threads",
@@ -264,6 +264,12 @@ def reference_source_options():
             error_text = json.loads(literal)
             if "%" not in error_text:
                 handler_errors.append(error_text)
+        removed_match = re.search(
+            r"\barg_removed\s*\(\s*(\"(?:\\.|[^\"\\])*\")",
+            cpp_without_comments(callback_body))
+        if removed_match:
+            handler_errors.append("the argument has been removed. " +
+                                  json.loads(removed_match.group(1)))
         constant_assignments = []
         for assignment in re.finditer(
                 r"params\.([A-Za-z0-9_.]+)\s*=\s*(\"(?:\\.|[^\"\\])*\")",
@@ -293,6 +299,14 @@ def reference_source_options():
         if ('params.default_template_kwargs["enable_thinking"] = "true";' in callback_body and
                 'params.default_template_kwargs["enable_thinking"] = "false";' in callback_body):
             callback_effects.append(("default_template_kwargs", "enable-thinking"))
+        if ("params.server_tools = {\"all\"}" in callback_body and
+                "params.ui_mcp_proxy = true" in callback_body):
+            callback_effects = [effect for effect in callback_effects
+                                if effect != ("server_tools", "clear")]
+            callback_effects.extend((("server_tools", "agent-tools"),
+                                     ("ui_mcp_proxy", "agent-proxy")))
+        if argument_kind == "void" and "params.pooling_type = LLAMA_POOLING_TYPE_RANK" in callback_body:
+            callback_effects.append(("pooling_type", "constant:4"))
         cleared_paths = re.findall(
             r"params\.([A-Za-z0-9_.]+)\.clear\s*\(\s*\)",
             cpp_without_comments(callback_body))
@@ -300,7 +314,10 @@ def reference_source_options():
             r"params\.([A-Za-z0-9_.]+)\.(?:emplace_back|push_back)\s*\(",
             cpp_without_comments(callback_body)))
         callback_effects.extend((path.replace(".", "_"), "clear")
-                                for path in cleared_paths if path not in appended_paths)
+                                for path in cleared_paths if path not in appended_paths
+                                and not (path == "server_tools" and
+                                         any(effect == ("server_tools", "agent-tools")
+                                             for effect in callback_effects)))
         for assignment in re.finditer(
                 r"params\.([A-Za-z0-9_.]+)\s*=\s*([^;]+);",
                 cpp_without_comments(callback_body)):
@@ -380,6 +397,14 @@ def reference_source_options():
             callback_transform = "rope-scaling"
         elif "GGML_NUMA_STRATEGY_" in callback_body:
             callback_transform = "numa"
+        elif "std::filesystem::absolute(value).string()" in callback_body:
+            callback_transform = "absolute-path"
+        elif argument_kind == "string" and "params.hostnames.clear()" in callback_body:
+            callback_transform = "host-list"
+        elif "params.server_tools = parse_csv_row(value)" in callback_body:
+            callback_transform = "csv-list"
+        elif argument_kind == "string" and "LLAMA_POOLING_TYPE_" in callback_body:
+            callback_transform = "pooling"
         elif "common_reasoning_format_from_name" in callback_body:
             callback_transform = "reasoning-format"
         elif "LLAMA_LOAD_MODE_" in callback_body:
@@ -398,6 +423,10 @@ def reference_source_options():
             callback_transform = "truthy-bool"
         elif "common_speculative_types_from_names" in callback_body:
             callback_transform = "spec-types"
+        elif "string_replace_all(val, \"-\", \"\")" in callback_body:
+            callback_transform = "connect-code"
+        elif "+= DIRECTORY_SEPARATOR" in callback_body:
+            callback_transform = "directory-path"
         elif "params.n_gpu_layers" in callback_body and 'value == "auto"' in callback_body:
             callback_transform = "gpu-layers"
         elif "std::vector<double> rates" in callback_body:
@@ -573,6 +602,17 @@ def reference_custom_validators():
             validator = "csv-enum"
         elif "common_reasoning_format_from_name(value)" in block:
             validator = "reasoning-format"
+        elif 'string_ends_with(value, ".sock")' in block:
+            validator = "service-sock"
+        elif "fs_is_directory(" in block:
+            validator = "directory"
+        elif "val.size() != 40" in block and "connect code" in block:
+            validator = "connect-code"
+        elif (re.search(r"if\s*\(\s*value\s*==\s*0\s*\)", block) and
+              "n_parallel" in block):
+            validator = "server-parallel"
+        elif "params.hostnames.empty()" in block:
+            validator = "host-list"
         elif 'value == ""' in block and "GGML_NUMA_STRATEGY_DISTRIBUTE" in block:
             validator = "empty-enum"
         elif "is_truthy(value)" in block and "is_falsey(value)" in block:
@@ -1159,7 +1199,7 @@ def main():
                              if transform in ("tensor-buffer-overrides", "kv-overrides"))
     value_ranges = reference_value_ranges()
     other_programs = ("llama-completion", "llama-perplexity", "llama-imatrix", "llama-bench",
-                      "llama-gguf-split", "llama-batched-bench")
+                      "llama-gguf-split", "llama-batched-bench", "llama-server")
     program_names = {}
     program_help_rows = {"llama-cli": options}
     program_names["llama-cli"] = list(dict.fromkeys(
@@ -1202,6 +1242,7 @@ def main():
         "llama-bench": "LLAMA_EXAMPLE_BENCH",
         "llama-gguf-split": "LLAMA_EXAMPLE_GGUF_SPLIT",
         "llama-batched-bench": "LLAMA_EXAMPLE_BATCHED_BENCH",
+        "llama-server": "LLAMA_EXAMPLE_SERVER",
     }
     table_options = {}
     tool_option_order = len(source_options)
@@ -1289,6 +1330,8 @@ def main():
         value_transform = value_transform or source_option.get("callback_transform")
         if validator == "int-list":
             value_transform = "int-list"
+        elif validator == "truthy-boolean":
+            value_transform = "truthy-bool"
         if validator == "rpc-capability" and not rpc_supported:
             validator = "unsupported-rpc"
         names_lisp = " ".join(lisp_string(name) for name in names)
@@ -1715,6 +1758,19 @@ def main():
       "error: repeat-penalty must be finite and greater than 0")
      ((equal validator "gguf-size")
       (nl-llm-args--gguf-size-error value))
+     ((equal validator "service-sock") "--service-sock path must end with .sock")
+     ((equal validator "directory")
+      (if (string-empty-p value) "not a directory:"
+        (concat "not a directory: " value)))
+     ((equal validator "server-parallel")
+      (if (condition-case nil
+              (progn (nl-llm-args--number-value row value (car names)) t)
+            (user-error nil))
+          "error: invalid value for n_parallel"
+        (or (plist-get row :numeric-parser) "stoi")))
+     ((equal validator "host-list") "--host requires at least one address")
+     ((equal validator "connect-code")
+      (format "error: invalid connect code '%s', must be 40 characters" value))
      ((string-match "Cannot read file for .*: \\(.*\\)\\'" message)
       (let ((path (match-string 1 message)))
         (setq path (replace-regexp-in-string "\\`[‘’']+\\|[‘’']+\\'" "" path))
@@ -1742,11 +1798,12 @@ def main():
                    (progn (nl-llm-args--number-value row value (car names)) nil)
                  (user-error t)))
           (or (plist-get row :numeric-parser) "stoi")
-        (mapconcat #'identity
-                   (cl-remove-if
-                    (lambda (line) (string-prefix-p "(env:" line))
-                    (split-string (plist-get row :description) "\n" t))
-                   " ")))
+        (or (car (plist-get row :handler-errors))
+            (mapconcat #'identity
+                       (cl-remove-if
+                        (lambda (line) (string-prefix-p "(env:" line))
+                        (split-string (plist-get row :description) "\n" t))
+                       " "))))
      ((member "--spec-type" names)
       (let ((bad (cl-find-if-not (lambda (item) (member item (plist-get row :allowed-values)))
                                  (split-string value "," nil))))
@@ -2204,6 +2261,22 @@ def main():
           (user-error "error: size must be a positive value"))))
     (when (equal validator "unsupported-rpc")
       (user-error "RPC not supported in this build"))
+    (when (and (equal validator "service-sock")
+               (not (string-suffix-p ".sock" value)))
+      (user-error "invalid service socket suffix"))
+    (when (and (equal validator "directory")
+               (or (string-empty-p value) (not (file-directory-p value))))
+      (user-error "not a directory"))
+    (when (and (equal validator "server-parallel")
+               (= (nl-llm-args--number-value row value label) 0))
+      (user-error "invalid parallel count"))
+    (when (and (equal validator "connect-code")
+               (/= (string-bytes (replace-regexp-in-string "[- ]" "" value)) 40))
+      (user-error "invalid connect code length"))
+    (when (and (equal validator "host-list")
+               (cl-every (lambda (host) (string-empty-p (string-trim host)))
+                         (nl-llm-args--csv-fields value)))
+      (user-error "host list is empty"))
     (when (and (equal validator "device-list")
                (not (let ((items (split-string value "," nil)))
                       (and items
@@ -2611,6 +2684,9 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
                         ((equal effect "not-value") (not handler-value))
                         ((equal effect "mib-to-bytes") (* handler-value 1048576))
                         ((equal effect "clear") (if (string-match-p "json_schema\\'" (symbol-name target)) "" []))
+                        ((equal effect "bool-true") t)
+                        ((equal effect "agent-tools") (if handler-value '("all") []))
+                        ((equal effect "agent-proxy") (and handler-value t))
                         ((string-prefix-p "constant:" effect) (string-to-number (substring effect 9)))
                         ((string-prefix-p "constant-string:" effect) (substring effect 16))
                         ((equal effect "zero-only:-1") (if (= handler-value 0) -1 :skip))
@@ -2851,6 +2927,7 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         '  (when (and (plist-member result :model_path)',
         '             (string-empty-p (or (plist-get result :model_path) ""))',
         '             (not (plist-get result :model_hf_repo))',
+        '             (not (equal program "llama-server"))',
         '             (not (or (plist-get result :usage)',
         '                      (plist-get result :completion)',
         '                      (not (string-empty-p (or (plist-get result :server_base) ""))))))',
@@ -2859,6 +2936,7 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         '    (when (and (stringp template) (not (string-empty-p template))',
         '               (not (plist-get result :use_jinja))',
         '               (not (member template nl-llm-args--builtin-chat-templates))',
+        '               (not (equal program "llama-server"))',
         '               (not (and (equal program "llama-cli")',
         '                         (plist-get result :usage))))',
         '      (user-error "error: the supplied chat template is not supported: %s\\n\\nnote: llama.cpp was started without --jinja, we only support commonly used templates" template)))',
@@ -2871,12 +2949,14 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         '    (user-error "error: --ignore-eos is not supported with --grammar or --json-schema\\n"))',
         "  (dolist (key '(:model_hf_repo :speculative_draft_mparams_hf_repo))",
         '    (let ((repo (plist-get result key)))',
-        '      (when (and repo (not (string-empty-p repo))',
+        '      (when (and (not (equal program "llama-server"))',
+        '                 repo (not (string-empty-p repo))',
         '                 (not (string-match-p "\\\\`[^/]+/[^/:]+\\\\(:[^/]+\\\\)?" repo)))',
         '        (user-error "error: invalid HF repo format, expected <user>/<model>[:quant]\\n"))))',
         "  (dolist (key '(:model_url :mmproj_url))",
         '    (let ((url (plist-get result key)))',
-        '      (when (and url (not (string-empty-p url))',
+        '      (when (and (not (equal program "llama-server"))',
+        '                 url (not (string-empty-p url))',
         '                 (or (not (eq key :model_url))',
         '                     (not (plist-get result :offline))))',
         '        (unless (string-match "\\\\`\\\\([^:]+\\\\)://\\\\(.*\\\\)" url)',
@@ -2909,6 +2989,18 @@ PLATFORM defaults to `system-type'; tests may supply a platform symbol."
         "                  (t (nl-llm-args--number-value (plist-put row :numeric-kind \"int\") validated name))))",
         "           ((equal transform \"dry-sequence-breaker\")",
         "            validated)",
+        "           ((equal transform \"absolute-path\") (expand-file-name validated))",
+        "           ((equal transform \"directory-path\") (file-name-as-directory validated))",
+        "           ((equal transform \"connect-code\")",
+        "            (replace-regexp-in-string \"[- ]\" \"\" validated))",
+        "           ((equal transform \"host-list\")",
+        "            (cl-remove-if #'string-empty-p",
+        "                          (mapcar #'string-trim (nl-llm-args--csv-fields validated))))",
+        "           ((equal transform \"csv-list\")",
+        "            (nl-llm-args--csv-fields validated))",
+        "           ((equal transform \"pooling\")",
+        "            (or (cdr (assoc validated '((\"none\" . 0) (\"mean\" . 1) (\"cls\" . 2) (\"last\" . 3) (\"rank\" . 4))))",
+        "                (user-error \"error: invalid value\")))",
         "           ((equal transform \"reasoning-toggle\")",
         "            (cond ((member validated '(\"on\" \"yes\" \"true\" \"1\")) 1)",
         "                  ((member validated '(\"off\" \"no\" \"false\" \"0\")) 0)",
