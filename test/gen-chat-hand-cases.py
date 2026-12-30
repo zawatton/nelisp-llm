@@ -373,6 +373,8 @@ CASES = [
      "{{ dict([[1, 'x']])[1] }}|{{ dict([[true, 't'], [1, 'i']])|tojson }}|{{ dict([[true, 't']])[1] }}|{{ dict([[false, 'f']])[0] }}", {}),
     ("tuple keys preserve tuple identity and representation",
      "{{ dict([[(1, 2), 'tuple']])|tojson }}|{{ dict([[(1, 2), 'tuple']])[(1, 2)] }}|{{ (1, 2)|string }}", {}),
+    ("sum explicit undefined start defaults to zero",
+     "{{ [1, 2]|sum(start=absent) }}", {}),
 ]
 
 

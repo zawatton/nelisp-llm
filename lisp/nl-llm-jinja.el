@@ -2100,7 +2100,8 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                         (list (format "Function 'sum' expected value of type N4jinja11value_arrayE, got %s"
                                                       (nl-llm-jinja--value-type-name value)))))))
              (is-float (floatp start))
-             (total (nl-llm-jinja--as-float-argument start)))
+             (total (if (eq start nl-llm-jinja--missing) 0.0
+                      (nl-llm-jinja--as-float-argument start))))
          (dolist (item sequence)
            (let ((number (if attribute-present
                              (if (and (hash-table-p item)
