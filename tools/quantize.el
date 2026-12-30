@@ -1597,6 +1597,116 @@ sampling indices, decoded slices, and candidate records."
                   result)))))
     (nreverse result)))
 
+(defun nl-llm-quantize-target-plan-gguf-directory
+    (directory options scored-tensors &optional pinned probed-names)
+  "Plan a GGUF target-size/BPW selection from SCORED-TENSORS.
+SCORED-TENSORS are the records returned by
+`nl-llm-quantize-target-score-gguf-directory'.  PINNED is a list of plists
+with :name and :type; those tensor bytes are fixed at that type.  PROBED-NAMES
+are tensors whose measured scores bypass automatic quality-priority boosts.
+The function accounts for non-scored tensor bytes and GGUF metadata, applies
+the reference boosts, and returns the b13726 target-plan plist with named
+selections suitable for `nl-llm-quantize-convert-gguf-file'."
+  (unless (and (listp directory) (listp options) (listp scored-tensors)
+               (or (null pinned) (listp pinned))
+               (or (null probed-names)
+                   (cl-every #'stringp probed-names)))
+    (error "Invalid GGUF target plan inputs"))
+  (let ((score-table (make-hash-table :test 'equal))
+        (pin-table (make-hash-table :test 'equal))
+        (tensor-table (make-hash-table :test 'equal))
+        (scored nil) (n-elements 0) (nonquant-bytes 0)
+        (pinned-bytes 0) (pinned-min-bytes 0))
+    (dolist (tensor (plist-get directory :tensors))
+      (let ((name (plist-get tensor :name)))
+        (unless (stringp name) (error "GGUF tensor has no name"))
+        (when (gethash name tensor-table)
+          (error "GGUF directory repeats tensor %s" name))
+        (puthash name tensor tensor-table)
+        (setq n-elements (+ n-elements (plist-get tensor :elements)))))
+    (dolist (score scored-tensors)
+      (let ((name (plist-get score :name)))
+        (unless (and (stringp name) (gethash name tensor-table)
+                     (listp (plist-get score :candidates))
+                     (plist-get score :candidates))
+          (error "Invalid or unknown GGUF target score record %S" name))
+        (when (gethash name score-table)
+          (error "GGUF target score repeats tensor %s" name))
+        (unless (= (plist-get score :n-elements)
+                   (plist-get (gethash name tensor-table) :elements))
+          (error "GGUF target score element count mismatch for %s" name))
+        (puthash name score score-table)))
+    (dolist (pin pinned)
+      (let ((name (plist-get pin :name))
+            (type (plist-get pin :type)))
+        (unless (and (stringp name) (gethash name tensor-table)
+                     (nl-llm-ggml-type type))
+          (error "Invalid or unknown pinned GGUF target tensor %S" name))
+        (when (or (gethash name pin-table) (gethash name score-table))
+          (error "GGUF target tensor is repeated or both pinned and scored: %s"
+                 name))
+        (puthash name type pin-table)))
+    (maphash
+     (lambda (name tensor)
+       (let ((score (gethash name score-table))
+             (pin-type (gethash name pin-table)))
+         (cond
+          (score
+           (push (list :name name
+                       :n-elements (plist-get score :n-elements)
+                       :candidates (plist-get score :candidates))
+                 scored))
+          (pin-type
+           (let* ((description (nl-llm-ggml-type pin-type))
+                  (block (plist-get description :block))
+                  (elements (plist-get tensor :elements)))
+             (unless (= (% (car (plist-get tensor :dimensions)) block) 0)
+               (error "Pinned type %s is incompatible with tensor %s"
+                      (plist-get description :name) name))
+             (when (memq pin-type '(f8_e4m3 nvfp4))
+               (error "Cannot pin %s to %s without an external scale"
+                      name (plist-get description :name)))
+             (let ((bytes (* (/ elements block)
+                             (plist-get description :bytes))))
+               (setq pinned-bytes (+ pinned-bytes bytes)
+                     pinned-min-bytes (+ pinned-min-bytes bytes)))))
+          (t (setq nonquant-bytes
+                   (+ nonquant-bytes (plist-get tensor :byte-size)))))))
+     tensor-table)
+    (setq scored (nreverse scored))
+    (let* ((candidate-bytes
+            (mapcar (lambda (tensor)
+                      (mapcar (lambda (candidate)
+                                (plist-get candidate :bytes))
+                              (plist-get tensor :candidates)))
+                    scored))
+           (budget-info
+            (nl-llm-quantize-target-budget
+             options n-elements nonquant-bytes (plist-get directory :data-start)
+             candidate-bytes pinned-bytes pinned-min-bytes))
+           (context (nl-llm-quantize--gguf-mix-context directory options nil))
+           (boosted
+            (nl-llm-quantize-target-apply-boosts
+             scored (plist-get budget-info :budget-bytes)
+             (plist-get context :tied-embeddings) probed-names))
+           (plan
+            (nl-llm-quantize-plan-target-candidates
+             options n-elements nonquant-bytes (plist-get directory :data-start)
+             (plist-get boosted :tensors) pinned-bytes pinned-min-bytes)))
+      (setq plan (plist-put plan :global-bpw (plist-get boosted :global-bpw)))
+      (setq plan
+            (plist-put
+             plan :target-selections
+             (mapcar (lambda (candidate)
+                       (list :name (plist-get candidate :name)
+                             :type (plist-get candidate :type)))
+                     (plist-get plan :candidates))))
+      (setq plan (plist-put plan :nonquant-bytes nonquant-bytes))
+      (setq plan (plist-put plan :metadata-bytes
+                            (plist-get directory :data-start)))
+      (setq plan (plist-put plan :pinned-bytes pinned-bytes))
+      plan)))
+
 (defun nl-llm-quantize-target-squash-kappa (kappa)
   "Map b13726 condition-number KAPPA to its bounded float32 multiplier.
 Finite positive inputs use the `target_bpw_type' mapping
