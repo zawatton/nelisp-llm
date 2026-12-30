@@ -1690,6 +1690,12 @@ int main() {
                   {"properties", json{{"value", json{{"type", "string"},
                                                         {"enum", json::array()}}}}}},
              json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", json::array()}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", 5}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", json::array({"string", 5})}}}}}},
+             json{{"type", "object"},
                   {"properties", json{{"value", json{{"oneOf", json::array()},
                                                         {"anyOf", json::array({
                                                             json{{"type", "string"}}})}}}}}},

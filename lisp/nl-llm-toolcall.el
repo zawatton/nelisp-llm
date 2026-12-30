@@ -4463,10 +4463,10 @@ Follow b13726 schema-node precedence so shadowed keywords remain ignored."
        ((and (plist-member schema :type)
              (not (stringp type)) (or (listp type) (vectorp type)))
         (let ((types (if (vectorp type) (append type nil) type)))
+          (unless types
+            (error "JSON schema error at %s: type must not be empty" path))
           (catch 'nl-llm-toolcall-stop-schema-type
             (cl-loop for child-type in types for index from 0 do
-                     (unless (stringp child-type)
-                       (throw 'nl-llm-toolcall-stop-schema-type nil))
                      (nl-llm-toolcall--harmony-xml-validate-enums
                       (plist-put (copy-sequence schema) :type child-type)
                       (format "%s/type/%d" path index)
@@ -4477,7 +4477,9 @@ Follow b13726 schema-node precedence so shadowed keywords remain ignored."
           (unless (or (and (consp enum) (listp enum))
                       (and (vectorp enum) (not (stringp enum)) (> (length enum) 0)))
             (error "JSON schema error at %s: enum must be a non-empty array" path))))
-       ((and type (not (stringp type))) nil)
+       ((and type (not (stringp type)))
+        (error "JSON schema error at %s: type must be a string or an array of strings"
+               path))
        (t
         (let* ((type-name (or type ""))
                (has-properties
