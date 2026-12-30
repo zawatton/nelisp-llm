@@ -242,7 +242,8 @@ CALLBACK, when non-nil, receives each generated token id."
                                                     session)))))))
          (prompt (nl-llm-cli--call backend :render history))
          (prompt-ids (nl-llm-cli--call backend :tokenize prompt))
-         (marker-value (plist-get options :reverse-prompt))
+         (marker-value (or (plist-get options :reverse-prompt)
+                           (plist-get options :antiprompt)))
          (markers (if (stringp marker-value) (list marker-value) marker-value))
          (marker-length (let ((maximum 0))
                           (dolist (candidate markers maximum)
@@ -431,18 +432,46 @@ multi-line input, reasoning visibility, color/terminal state, and session log."
     session))
 
 (defun nl-llm-cli-complete (backend prompt &optional parameters callback)
-  "Run plain completion for PROMPT using BACKEND and return a result plist."
+  "Run plain completion for PROMPT using BACKEND and return a result plist.
+
+Stop at the earliest configured `:reverse-prompt' or `:antiprompt' marker."
   (let* ((prompt-ids (nl-llm-cli--call backend :tokenize prompt))
+         (marker-value (or (plist-get parameters :reverse-prompt)
+                           (plist-get parameters :antiprompt)))
+         (markers (if (stringp marker-value) (list marker-value) marker-value))
+         (marker-length (let ((maximum 0))
+                          (dolist (candidate markers maximum)
+                            (when (stringp candidate)
+                              (setq maximum (max maximum (length candidate)))))))
+         (tail "") reverse-stop
          generated-reversed
          (on-token (lambda (token &rest _metadata)
-                     (if (listp token)
-                         (dolist (id token) (push id generated-reversed))
-                       (push token generated-reversed))
-                     (when callback (funcall callback token))))
-         (generation (nl-llm-cli--call backend :generate prompt-ids
-                                       parameters on-token))
-         (ids (nreverse generated-reversed)))
-    (list :text (nl-llm-cli--call backend :detokenize ids)
+                     (let* ((ids (if (listp token) token (list token)))
+                            (piece (nl-llm-cli--call backend :detokenize ids))
+                            (window (concat tail piece))
+                            (matched nil))
+                       (dolist (id ids) (push id generated-reversed))
+                       (when callback (funcall callback token))
+                       (dolist (candidate markers)
+                         (when (and (stringp candidate)
+                                    (not (string-empty-p candidate))
+                                    (string-match-p (regexp-quote candidate) window))
+                           (setq matched t)))
+                       (when matched
+                         (setq reverse-stop t)
+                         (throw 'nl-llm-cli--complete-reverse-stop nil))
+                       (when (> marker-length 1)
+                         (setq tail (substring window
+                                               (max 0 (- (length window)
+                                                         (1- marker-length)))))))))
+         (generation (catch 'nl-llm-cli--complete-reverse-stop
+                       (nl-llm-cli--call backend :generate prompt-ids
+                                         parameters on-token)))
+         (generation (or generation
+                         (and reverse-stop '(:stop-reason "reverse-prompt"))))
+         (ids (nreverse generated-reversed))
+         (text (nl-llm-cli--call backend :detokenize ids)))
+    (list :text (nl-llm-cli--clip-reverse-prompt text marker-value)
           :token-ids ids :generation generation)))
 
 (defun nl-llm-cli--f32-le-at (bytes offset)

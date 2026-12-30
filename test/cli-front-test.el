@@ -129,6 +129,30 @@
                                 (= calls (length (plist-get result :token-ids))))))
 
 (let* ((backend (nl-llm-cli-front--backend))
+       (calls 0)
+       (result (nl-llm-cli-complete backend "plain prompt"
+                                    '(:antiprompt (" STOP"))
+                                    (lambda (_id) (setq calls (1+ calls))))))
+  (nl-llm-cli-front--check
+   "plain completion stops at split antiprompt"
+   (and (equal (plist-get result :text) "ready<think>secret</think>")
+        (equal (plist-get (plist-get result :generation) :stop-reason)
+               "reverse-prompt")
+        (= calls (length "ready<think>secret</think> STOP")))))
+
+(let* ((backend (nl-llm-cli-front--backend))
+       (output "")
+       (result (nl-llm-completion-main
+                backend (list "-m" "probe.gguf" "-p" "question"
+                              "--reverse-prompt" " STOP")
+                (lambda (text) (setq output (concat output text))))))
+  (nl-llm-cli-front--check
+   "completion parser antiprompt reaches generator"
+   (and (equal output "ready<think>secret</think>")
+        (equal (plist-get (plist-get result :generation) :stop-reason)
+               "reverse-prompt"))))
+
+(let* ((backend (nl-llm-cli-front--backend))
        (session (nl-llm-cli-session-new backend '(:show-reasoning t :color t :isatty t)))
        (shown (nl-llm-cli-session-turn session "question")))
   (nl-llm-cli-front--check "reasoning visible and color on a tty"

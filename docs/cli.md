@@ -408,10 +408,14 @@ the 74 edge cases and 76 hand option cases.
 chat, with deterministic CLI integration tests. `nl-llm-completion-main` handles
 single-turn plain text, positional/file prompts, conversation mode switches,
 and exact captured reference output for `--help`, `--version`, and
-`--completion-bash`. Completion-specific options outside that subset remain
-unparsed; notably prompt cache flags, interactive controls, and grouped
-attention options are present in the generated reference inventory but not yet
-applied by this entry point. Its parser now checks the generated
+`--completion-bash`. Both plain completion and chat now honor the parser's
+source parameter `:antiprompt` (as well as the wrapper's `:reverse-prompt`)
+and stop the token callback at the first marker, including markers split across
+token boundaries. The fake backend confirms exact clipping, stop reason, and
+callback count on both runtimes. Completion-specific options outside that
+subset remain unparsed; notably prompt cache flags, interactive controls, and
+grouped attention options are present in the generated reference inventory but
+not yet applied by this entry point. Its parser now checks the generated
 `llama-completion` option-name inventory and rejects names outside that
 program's reference set.
 
