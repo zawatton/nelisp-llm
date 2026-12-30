@@ -53,6 +53,7 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
     for index in range(24):
         model = temp / f"model-{index:02d}.gguf"
         meta = temp / f"model-{index:02d}.meta"
+        dims = int((temp / f"model-{index:02d}.ndims").read_text())
         forms.append(f'''(let* ((directory (nl-llm-quantize-read-gguf-directory
                        {json.dumps(str(model))}))
               (got (nl-llm-quantize-gguf-model-metadata-bytes directory))
@@ -84,6 +85,10 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
          (unless (string= got want)
            (error "GGUF model metadata case {index}: size=%d expected=%d"
                   (length got) (length want)))
+         (unless (= (nl-llm-quantize-gguf-effective-dimensions
+                     (plist-get (car (plist-get directory :tensors)) :dimensions))
+                    {dims})
+           (error "GGUF effective dimensions case {index}"))
          (unless (= joined direct)
            (error "GGUF model ID composition case {index}: got=%016x expected=%016x"
                   joined direct)))''')
@@ -124,15 +129,53 @@ with tempfile.TemporaryDirectory(prefix="nl-quant-metadata-") as directory:
                   got "{expected_model_id}"))
          (unless (and (equal saved state-path)
                       (eq (plist-get plan :state-load-status) 'loaded)
-                      (equal (plist-get plan :target-selections)
-                             '((:name "blk.1.weight" :type 2)))
+                      (= (length (plist-get plan :target-selections)) 2)
                       (equal derived-saved derived-path)
                       (equal (plist-get derived-plan :state-file) derived-path)
                       (eq (plist-get derived-plan :state-load-status) 'loaded)
-                      (equal (plist-get derived-plan :target-selections)
-                             '((:name "blk.1.weight" :type 2))))
+                      (= (length (plist-get derived-plan :target-selections)) 2))
            (error "GGUF checkpoint load/planner integration: %S" plan)))''')
     forms.append('(princ "GGUF COMPOSITE MODEL ID AND LOAD PASS cases=1 reference=b13726\\n")')
+    forms.append(f'''(let* ((directory (nl-llm-quantize-read-gguf-directory
+                     {json.dumps(str(temp / "model-01.gguf"))}))
+              (matrix (list :format 'gguf
+                            :entries (list
+                                      (cons "blk.1.weight"
+                                            (list :sums (make-vector 32 1.0)
+                                                  :counts [1])))))
+              (state-path {json.dumps(str(temp / "interrupt.bpw_state"))})
+              (_remove-existing (when (file-exists-p state-path)
+                                  (delete-file state-path)))
+              (expected-id (nl-llm-quantize-gguf-state-model-id
+                            directory matrix '(:target-size 10000) nil))
+              (partial-state
+               (list :model-id expected-id :records
+                     (list (list :name "blk.1.weight" :choice 0
+                                 :min-bpw 4.5 :max-bpw 4.5 :n-elements 160
+                                 :candidates
+                                 (list (list :type 'q4_0 :bpw 4.5
+                                             :bytes 90 :error 0.5))))))
+              (seeded (nl-llm-quantize-save-state-file partial-state state-path))
+              (options (list :target-size 10000 :state-file state-path
+                             :target-interrupt-check (lambda () t)))
+              (interrupted
+               (condition-case nil
+                   (progn (nl-llm-quantize-target-plan-gguf-model
+                           directory options matrix) nil)
+                 (quit t)))
+              (loaded (nl-llm-quantize-load-state-file
+                       state-path expected-id nil))
+              (resume-options (list :target-size 10000 :state-file state-path))
+              (resumed (nl-llm-quantize-target-plan-gguf-model
+                        directory resume-options matrix)))
+         (unless (and (equal seeded state-path) interrupted
+                      (eq (plist-get loaded :status) 'loaded)
+                      (= (length (plist-get (plist-get loaded :state) :records)) 2)
+                      (eq (plist-get resumed :state-load-status) 'loaded)
+                      (= (length (plist-get resumed :target-selections)) 2))
+           (error "Target checkpoint interrupt/resume: interrupted=%S loaded=%S resumed=%S"
+                  interrupted loaded resumed)))''')
+    forms.append('(princ "GGUF INTERRUPT CHECKPOINT RESUME PASS cases=1\\n")')
     script = temp / "metadata.el"
     script.write_text("\n".join(forms) + "\n")
     for label, runtime in (

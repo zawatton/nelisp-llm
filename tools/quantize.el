@@ -1594,18 +1594,34 @@ records.  This composes `nl-llm-quantize-target-sample-gguf-tensor',
    ((null table) nil)
    (t (error "Target tensor side data must be a hash table or alist"))))
 
+(defun nl-llm-quantize-gguf-effective-dimensions (dimensions)
+  "Return the GGML dimension count for GGUF DIMENSIONS.
+GGUF records pad dimension vectors with trailing ones; b13726's
+`ggml_n_dims' ignores those dimensions."
+  (unless (and (listp dimensions) (> (length dimensions) 0)
+               (cl-every (lambda (dimension)
+                           (and (integerp dimension) (> dimension 0))) dimensions))
+    (error "Invalid GGUF tensor dimensions"))
+  (let ((count (length dimensions)) (tail (reverse dimensions)))
+    (while (and (> count 1) (= (car tail) 1))
+      (setq tail (cdr tail) count (1- count)))
+    count))
+
 (defun nl-llm-quantize-target-score-gguf-directory
     (directory types &optional values activations ignored-types quality-scales
-               options)
+               options progress-callback skip-names)
   "Sample and score quantizable tensors in GGUF DIRECTORY.
 TYPES is the candidate type list.  VALUES, ACTIVATIONS, and QUALITY-SCALES
 are optional hash tables or alists from tensor names to vectors or numeric
 scales.  IGNORED-TYPES are removed by the per-tensor candidate resolver.
 OPTIONS may supply :only-copy, :quantize-output, :position-embedding-name,
-and :token-types-name.  Return ordered per-tensor score plists, including
-sampling indices, decoded slices, and candidate records."
+and :token-types-name.  PROGRESS-CALLBACK, when non-nil, receives the ordered
+prefix of completed score records after each tensor.  SKIP-NAMES are tensors
+whose scores are supplied by a checkpoint."
   (unless (and (listp directory) (listp types)
-               (or (null options) (listp options)))
+               (or (null options) (listp options))
+               (or (null progress-callback) (functionp progress-callback))
+               (or (null skip-names) (cl-every #'stringp skip-names)))
     (error "Invalid GGUF target directory scoring inputs"))
   (let* ((context (nl-llm-quantize--gguf-mix-context directory options nil))
          (architecture (plist-get context :architecture))
@@ -1616,11 +1632,13 @@ sampling indices, decoded slices, and candidate records."
          (result nil))
     (dolist (tensor (plist-get directory :tensors))
       (let* ((name (plist-get tensor :name))
-             (dimensions (plist-get tensor :dimensions)))
+             (dimensions (nl-llm-quantize-gguf-effective-dimensions
+                          (plist-get tensor :dimensions))))
         (when (and (stringp name)
-                   (memq (length dimensions) '(2 3))
+                   (not (member name skip-names))
+                   (memq dimensions '(2 3))
                    (nl-llm-quantize-tensor-allows-quantization
-                    name (length dimensions) architecture
+                    name dimensions architecture
                     (plist-get options :only-copy)
                     (plist-get options :quantize-output)
                     position-name token-name))
@@ -1637,7 +1655,9 @@ sampling indices, decoded slices, and candidate records."
             (push (append (list :name name
                                 :n-elements (plist-get tensor :elements))
                           scored)
-                  result)))))
+                  result)
+            (when progress-callback
+              (funcall progress-callback (nreverse (copy-sequence result))))))))
     (nreverse result)))
 
 (defun nl-llm-quantize-target-plan-gguf-directory
@@ -1854,6 +1874,32 @@ present names retain their stored byte/error values."
                 result))))
     (nreverse result)))
 
+(defun nl-llm-quantize-target-score-state-records (scores probed)
+  "Convert ordered target SCORES to b13726 checkpoint records.
+PROBED stores the pre-pruning candidate evaluations; ordinary checkpoints
+store the Pareto-simplified candidate list."
+  (mapcar
+   (lambda (score)
+     (let* ((raw (plist-get score :candidates))
+            (pareto (nl-llm-quantize-simplify-pareto-candidates raw)))
+       (unless pareto (error "Target score has no checkpoint candidates"))
+       (list :name (plist-get score :name) :choice 0
+             :min-bpw (plist-get (car pareto) :bpw)
+             :max-bpw (plist-get (car (last pareto)) :bpw)
+             :n-elements (plist-get score :n-elements)
+             :candidates (if probed raw pareto))))
+   scores))
+
+(defun nl-llm-quantize--target-merge-scores (directory cached fresh)
+  "Merge CACHED and freshly scored records in DIRECTORY tensor order."
+  (let ((table (make-hash-table :test 'equal)) (result nil))
+    (dolist (score (append cached fresh))
+      (puthash (plist-get score :name) score table))
+    (dolist (tensor (plist-get directory :tensors))
+      (let ((score (gethash (plist-get tensor :name) table)))
+        (when score (push score result))))
+    (nreverse result)))
+
 (defun nl-llm-quantize-target-plan-gguf-model
     (directory options &optional imatrix pinned mapped cached-state
                original-directory)
@@ -1870,6 +1916,11 @@ pruning.  When :state-file is enabled, a compatible file is loaded and used."
   (nl-llm-quantize-validate-target-options options)
   (unless imatrix
     (error "--target-bpw/--target-size require an imatrix but none was provided"))
+  (unless (and (or (null (plist-get options :target-progress-callback))
+                   (functionp (plist-get options :target-progress-callback)))
+               (or (null (plist-get options :target-interrupt-check))
+                   (functionp (plist-get options :target-interrupt-check))))
+    (error "Target progress and interrupt hooks must be functions"))
   (let* ((matrix (if (stringp imatrix)
                      (nl-llm-quantize-read-imatrix-file imatrix) imatrix))
          (matrix-record (and (listp matrix)
@@ -1895,24 +1946,47 @@ pruning.  When :state-file is enabled, a compatible file is loaded and used."
          (prepared (nl-llm-quantize-prepare-probes
                     (if matrix-record matrix nil) options))
          (state-load
-          (and (not cached-state)
-               (plist-member options :state-file)
+          (and (plist-member options :state-file)
                (nl-llm-quantize-load-gguf-target-state
                 directory matrix options mapped original-directory)))
          (usable-state
           (or cached-state
               (and (eq (plist-get state-load :status) 'loaded)
                    (plist-get state-load :state))))
-         (scores
-          (if (and usable-state
-                   (eq (plist-get usable-state :probed)
-                       (equal (plist-get prepared :scoring) "measured")))
-              (nl-llm-quantize-target-cached-scores
-               directory usable-state ignored
-               (mapcar (lambda (pin) (plist-get pin :name)) pinned))
-            (nl-llm-quantize-target-score-gguf-directory
-             directory nl-llm-quantize-target-candidate-type-pool
-             values activations ignored nil options)))
+         (progress-callback (plist-get options :target-progress-callback))
+         (interrupt-check (plist-get options :target-interrupt-check))
+         (cached-scores
+          (and usable-state
+               (eq (plist-get usable-state :probed)
+                   (equal (plist-get prepared :scoring) "measured"))
+               (nl-llm-quantize-target-cached-scores
+                directory usable-state ignored
+                (mapcar (lambda (pin) (plist-get pin :name)) pinned))))
+         (fresh-scores
+          (nl-llm-quantize-target-score-gguf-directory
+           directory nl-llm-quantize-target-candidate-type-pool
+           values activations ignored nil options
+           (lambda (prefix)
+             (when progress-callback (funcall progress-callback prefix))
+             (when (or (and interrupt-check (funcall interrupt-check))
+                       (and (boundp 'quit-flag)
+                            (symbol-value 'quit-flag)))
+               (when (and state-load (not ignored))
+                 (nl-llm-quantize-save-state-file
+                  (list :model-id (plist-get state-load :model-id)
+                        :probed (plist-get state-load :probed)
+                        :records
+                        (nl-llm-quantize-target-score-state-records
+                         (nl-llm-quantize--target-merge-scores
+                          directory cached-scores prefix)
+                         (plist-get state-load :probed)))
+                  (plist-get state-load :path)))
+               (when (and (boundp 'quit-flag) (symbol-value 'quit-flag))
+                 (set 'quit-flag nil))
+               (signal 'quit nil)))
+           (mapcar (lambda (score) (plist-get score :name)) cached-scores)))
+         (scores (nl-llm-quantize--target-merge-scores
+                  directory cached-scores fresh-scores))
          (mode (plist-get prepared :scoring))
          (probe-result nil)
          (probed-names nil))
