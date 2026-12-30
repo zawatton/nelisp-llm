@@ -74,6 +74,57 @@ Drop attention bias buffers; normalize other names through ModelBase."
                           (t (1+ lower)))))
       (- rounded))))
 
+(defun nl-llm-convert--jais-scale-data (data scale)
+  "Multiply list-like tensor DATA elementwise by SCALE."
+  (cond ((numberp data) (* data scale))
+        ((vectorp data) (mapcar (lambda (x)
+                                  (nl-llm-convert--jais-scale-data x scale))
+                                (append data nil)))
+        ((listp data) (mapcar (lambda (x)
+                                (nl-llm-convert--jais-scale-data x scale)) data))
+        (t (signal 'error (list "TypeError: unsupported tensor data")))))
+
+(defun nl-llm-convert--jais-transpose-data (data)
+  "Swap the first two dimensions of list-like tensor DATA."
+  (unless (and (listp data) (listp (car data)))
+    (signal 'error
+            (list "IndexError: Dimension out of range (expected to be in range of [-1, 0], but got 1)")))
+  (let ((width (length (car data))))
+    (unless (cl-every (lambda (row) (and (listp row) (= (length row) width))) data)
+      (signal 'error (list "ValueError: expected a tensor with rectangular dimensions")))
+    (cl-loop for column from 0 below width
+             collect (mapcar (lambda (row) (nth column row)) data))))
+
+(defun nl-llm-convert-jais-modify-step
+    (name data bid hparams tensor-map embeddings-scale width-scale max-alibi-bias)
+  "Apply one JaisModel.modify_tensors step from b13726.
+Return `(:outputs PAIRS :max-alibi-bias VALUE)'."
+  (ignore bid)
+  (if (string-suffix-p "relative_pe.slopes" name)
+      (list :outputs nil
+            :max-alibi-bias
+            (nl-llm-convert-jais-alibi-bias
+             (nl-llm-convert--jais-required hparams "n_head") data))
+    (let* ((data (if (or (string-suffix-p ".c_attn.weight" name)
+                         (string-suffix-p ".c_proj.weight" name)
+                         (string-suffix-p ".c_fc.weight" name)
+                         (string-suffix-p ".c_fc2.weight" name))
+                     (nl-llm-convert--jais-transpose-data data)
+                   data))
+           (new-name (nl-llm-convert-map-tensor-name tensor-map name))
+           (token-name (cdr (assoc-string "TOKEN_EMBD"
+                                          nl-llm-convert--tensor-names)))
+           (output-name (cdr (assoc-string "OUTPUT"
+                                           nl-llm-convert--tensor-names)))
+           (data (cond ((equal new-name (concat token-name ".weight"))
+                        (nl-llm-convert--jais-scale-data data embeddings-scale))
+                       ((equal new-name (concat output-name ".weight"))
+                        (nl-llm-convert--jais-scale-data data width-scale))
+                       (t data)))
+           (final-name (nl-llm-convert-map-tensor-name tensor-map new-name)))
+      (list :outputs (list (cons final-name data))
+            :max-alibi-bias max-alibi-bias))))
+
 (defun nl-llm-convert-jais-gguf-operations (hparams block-count file-type)
   "Return JaisModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--jais-required hparams "n_positions"))

@@ -852,3 +852,8 @@ Jais's ALiBi slope branch now derives the nearest lower power-of-two head count
 and applies Python ties-to-even rounding to the logarithmic slope. The source
 oracle covers ties, power and non-power-of-two heads, empty tensors, and domain
 errors plus 1,280 seeded variants; all 1,296 cases pass on both runtimes.
+
+Jais tensor modification now executes the source's transpose rules for fused
+attention and MLP weights, scales embeddings and output weights, maps canonical
+names through the JAIS tensor map, and updates ALiBi state. Its source-driven
+oracle compares 1,288 hand and randomized tensors on Emacs and NeLisp.
