@@ -676,3 +676,9 @@ The MPT parameter writer now follows the b13726 source order for context,
 embedding, FFN, block and head metadata, plus optional KV heads, QKV clipping,
 and ALiBi. Its source-AST oracle checks missing nested keys and diverse optional
 attention configurations; all 1,291 cases pass on Emacs and NeLisp.
+
+The Falcon parameter writer and KV-head helper now follow the b13726
+multi-query and decoder-architecture branches, head-key fallback, metadata
+layout, and optional RoPE base. Their source-AST oracle checks missing keys,
+null and false-valued fields, and 1,280 seeded hparam combinations; all 1,290
+cases pass on Emacs and NeLisp.
