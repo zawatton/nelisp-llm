@@ -430,6 +430,20 @@ names through the inherited BERT and TextModel filters."
                                  (if (eq tokenizer-class :null) "None"
                                    tokenizer-class)))))))
 
+(defun nl-llm-convert-modernbert-vocab-operations ()
+  "Return b13726 ModernBertModel.set_vocab writer operations."
+  (list (list 'add_add_bos_token t)
+        (list 'add_add_eos_token t)
+        (list 'add_add_sep_token t)
+        (list 'set_vocab_gpt2)))
+
+(defun nl-llm-convert-modernbert-filter-tensor-name (name)
+  "Apply b13726 ModernBertModel.filter_tensors to NAME."
+  (when (string-prefix-p "model." name)
+    (setq name (substring name 6)))
+  (nl-llm-convert-bert-filter-tensor-name
+   name #'nl-llm-convert-filter-text-tensor-name))
+
 (defun nl-llm-convert-nomicbert-modify-tensor-step (name data shape hparams block-id
                                                         parent-transform)
   "Apply b13726 NomicBertModel expert tensor view and transpose.

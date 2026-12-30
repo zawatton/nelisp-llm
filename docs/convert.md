@@ -249,3 +249,7 @@ XLM-RoBERTa `set_vocab` dispatch now matches the source call to
 JinaBertV2 `set_vocab` now matches 1,287 source-executed cases across
 BertTokenizer delegation, RobertaTokenizer whitespace/GPT-2 dispatch, missing
 and unknown tokenizer classes, and the explicit token-type count of two.
+
+ModernBERT's BERT-style vocabulary setup and filter override match 1,290
+reference cases. The filter strips a leading `model.` prefix before applying
+the inherited BERT/TextModel rules.
