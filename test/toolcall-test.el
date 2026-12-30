@@ -2907,7 +2907,16 @@
                                                                                          :format "uuid"))
                                                                        :tags (:type "array"
                                                                               :items (:type "string"
-                                                                                       :minLength 2 :maxLength 4)))))))))
+                                                                                       :minLength 2 :maxLength 4))))))
+                                :nested-string-shapes (:type "object"
+                                                            :properties
+                                                            (:details (:type "object"
+                                                                      :properties
+                                                                      (:code (:type "string"
+                                                                              :pattern "^[A-Z]{2}$")
+                                                                       :date (:type "string" :format "date")
+                                                                       :tag (:type "string"
+                                                                              :minLength 2 :maxLength 4))))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"

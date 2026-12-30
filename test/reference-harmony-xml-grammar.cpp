@@ -703,6 +703,26 @@ int main() {
             line.rfind("string ::= ", 0) == 0)
             if (emitted.insert(line).second) std::cout << line << '\n';
     }
+    auto nested_string_schema_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-64",
+                        json{{"type", "object"},
+                             {"properties", json{{"details", json{{"type", "object"},
+                                 {"properties", json{
+                                     {"code", json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}}},
+                                     {"date", json{{"type", "string"}, {"format", "date"}}},
+                                     {"tag", json{{"type", "string"},
+                                         {"minLength", 2}, {"maxLength", 4}}}}}}}}}});
+    });
+    const auto nested_string_schema_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        nested_string_schema_parser.build_grammar(builder);
+    });
+    std::istringstream nested_string_schema_lines(nested_string_schema_grammar);
+    for (std::string line; std::getline(nested_string_schema_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-64", 0) == 0 ||
+            line.rfind("date ::= ", 0) == 0 || line.rfind("date-string ::= ", 0) == 0 ||
+            line.rfind("char ::= ", 0) == 0 || line.rfind("string ::= ", 0) == 0)
+            if (emitted.insert(line).second) std::cout << line << '\n';
+    }
     auto const_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-33",
                         json{{"type", "array"}, {"items", json{{"const", "ready"}}}});
