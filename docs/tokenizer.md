@@ -699,8 +699,8 @@ also had zero ID differences on Emacs and NeLisp.
 
 The complete Emacs fixture suite passed with zero differences: core 127, WPM
 46, SPM 127, special 16, models 1,838, and line endings 4; 100 KB encode
-took 0.928 s. NeLisp passed the same groups with zero differences and took
-0.686 s for 100 KB. The explicit Llama SPM `add_space_prefix=false`, Llama
+took 0.749 s. NeLisp passed the same groups with zero differences and took
+0.424 s for 100 KB. The explicit Llama SPM `add_space_prefix=false`, Llama
 BPE and Baichuan `add_bos_token=false`, and Tiny Aya mixed Unicode digit cases
 are covered by the recent metadata/Unicode fixes. A direct reference comparison
 of Tiny Aya's `⅗1234567٠١٢` case on the Llama BPE vocabulary now matches the
@@ -712,8 +712,9 @@ An attempted fresh all-pre matrix (seed 903103, 341 configurations, nine
 cases each) was stopped after 26 configurations in 7m51s because each
 configuration reloads the full vocabulary separately in Emacs and NeLisp. It
 did not produce full-matrix counts, so the exhaustive boolean/pre-tokenizer
-sweep remains unverified. A fresh 59-vocabulary seed is running after these
-changes.
+sweep remains unverified. Completing the 341-configuration matrix at the
+observed rate would take roughly 103 minutes; the smaller random sweep is
+recorded below.
 
 Seed 903104 completed with 8 ID differences per runtime across 7,080 cases,
 all in the Tiny Aya and AFMOE variants; detokenized bytes matched. Tiny Aya's
