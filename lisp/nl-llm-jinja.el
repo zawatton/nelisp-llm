@@ -305,6 +305,13 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
       (setq position (1+ position)))
     (> depth 0)))
 
+(defun nl-llm-jinja--adjacent-atom (expression)
+  "Return the second token in the two adjacent atoms in EXPRESSION."
+  (when (string-match
+         "\\`\\([[:alpha:]_][[:alnum:]_]*\\|[0-9]+\\)[[:space:]]+\\([[:alpha:]_][[:alnum:]_]*\\|[0-9]+\\)\\'"
+         expression)
+    (match-string 2 expression)))
+
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
   (catch 'nl-llm-jinja--comparison-chain
@@ -553,6 +560,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                       (unless (string-empty-p part)
                                         (nl-llm-jinja--parse-expression part)))
                                     parts))))
+                   ((nl-llm-jinja--adjacent-atom base)
+                    (error "parser: Parser Error: Expected }} (Got %s)"
+                           (nl-llm-jinja--adjacent-atom base)))
                    (literal (list 'literal (cdr literal)))
                    (t (cons 'var (nl-llm-jinja--parse-path base))))))
             (if (cdr parts)
