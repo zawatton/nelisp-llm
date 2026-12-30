@@ -336,6 +336,23 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
         (setq position (1+ position))))
     (and quote-char (not escaped))))
 
+(defun nl-llm-jinja--unclosed-mapping-p (expression)
+  "Return non-nil when EXPRESSION has an unclosed mapping brace."
+  (let ((position 0) (depth 0) (quote-char nil) (escaped nil))
+    (while (< position (length expression))
+      (let ((character (aref expression position)))
+        (cond
+         (quote-char
+          (cond (escaped (setq escaped nil))
+                ((eq character ?\\) (setq escaped t))
+                ((eq character quote-char) (setq quote-char nil))))
+         ((memq character '(39 34)) (setq quote-char character))
+         ((eq character ?{) (setq depth (1+ depth)))
+         ((and (eq character ?}) (> depth 0))
+          (setq depth (1- depth)))))
+      (setq position (1+ position)))
+    (> depth 0)))
+
 (defun nl-llm-jinja--adjacent-atom (expression)
   "Return the second token in the two adjacent atoms in EXPRESSION."
   (when (string-match
@@ -389,6 +406,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (when (and (not nl-llm-jinja--expression-at-eof)
                (nl-llm-jinja--unclosed-list-p expression))
       (error "Unexpected token: }} of type 11"))
+    (when (and (not nl-llm-jinja--expression-at-eof)
+               (nl-llm-jinja--unclosed-mapping-p expression))
+      (error "parser: Parser Error: Expected }} (Got })"))
     (let ((operator (nl-llm-jinja--unexpected-operator expression)))
       (when operator
         (error "parser: Parser Error: Expected }} (Got %s)" operator)))
