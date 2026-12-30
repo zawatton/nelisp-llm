@@ -3024,7 +3024,6 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
          (enum (plist-get schema :enum))
          (union (nl-llm-toolcall--harmony-xml-schema-union schema))
          (properties (plist-get schema :properties))
-         (items (plist-get schema :items))
          (pattern (plist-get schema :pattern))
          (format-name (plist-get schema :format))
          (minimum (or (plist-get schema :minLength) 0))
@@ -3106,7 +3105,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
                      schema name quote)))
         (setq value name rules (car nested) types (append (cdr nested) types))))
-     ((and (equal type "array") items)
+     ((and (equal type "array") (plist-member schema :items))
       (let ((nested (nl-llm-toolcall--harmony-xml-nested-array-rules
                      schema name quote)))
         (setq value name rules (car nested) types (append (cdr nested) types))))
@@ -3115,8 +3114,44 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
      (t (setq value "json-value")))
     (list value rules (delete-dups types))))
 
+(defun nl-llm-toolcall--harmony-xml-tuple-items-p (schema)
+  "Return non-nil when SCHEMA has the legacy tuple form of `items'."
+  (let ((items (and (listp schema) (plist-get schema :items))))
+    (and (listp schema) (plist-member schema :items)
+         (or (and (vectorp items) (not (stringp items)))
+             (and (listp items)
+                  (or (null items) (not (keywordp (car items)))))))))
+
 (defun nl-llm-toolcall--harmony-xml-nested-array-rules (schema name quote)
   "Build recursive GBNF rules for array SCHEMA under NAME."
+  (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
+  (if (nl-llm-toolcall--harmony-xml-tuple-items-p schema)
+      (let ((items (append (plist-get schema :items) nil))
+            (names nil) (rules nil) (types nil))
+        (cl-loop for item in items for index from 0 do
+                 (let* ((item-name (format "%s-tuple-%d" name index))
+                        (result (nl-llm-toolcall--harmony-xml-union-branch
+                                 item item-name quote))
+                        (item-rules (cadr result)))
+                   (push item-name names)
+                   (when (and result
+                              (not (cl-some
+                                    (lambda (line)
+                                      (string-prefix-p (concat item-name " ::= ") line))
+                                    item-rules)))
+                     (push (format "%s ::= %s\n" item-name (car result)) item-rules))
+                   (setq rules (append rules item-rules)
+                         types (append (nth 2 result) types))))
+        (let ((rule (format "%s ::= %s space %s space %s\n" name
+                            (funcall quote "[")
+                            (mapconcat #'identity (nreverse names)
+                                       (concat " " (funcall quote ",") " space "))
+                            (funcall quote "]"))))
+          (cons (cons rule (sort rules #'string<)) (delete-dups types))))
+    (nl-llm-toolcall--harmony-xml-nested-array-simple-rules schema name quote)))
+
+(defun nl-llm-toolcall--harmony-xml-nested-array-simple-rules (schema name quote)
+  "Build repeated-item GBNF rules for array SCHEMA under NAME."
   (setq schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
   (let* ((items (nl-llm-toolcall--harmony-xml-unwrapping-allof
                  (plist-get schema :items)))
@@ -3304,7 +3339,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                            (child-union (format "%s-%s" name key-name))
                            ((and (equal child-type "object") child-properties)
                             (format "%s-%s" name key-name))
-                           ((and (equal child-type "array") child-items)
+                           ((and (equal child-type "array") (plist-member child :items))
                             (format "%s-%s" name key-name))
                            ((equal child-type "integer")
                             (if (or (plist-member child :minimum)
@@ -3440,7 +3475,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (push (format "%s ::= %s %s %s\n" child-value
                                  (funcall quote "\"") repeat (funcall quote "\""))
                          rules)))
-               (when (and (equal child-type "array") child-items)
+               (when (and (equal child-type "array") (plist-member child :items))
                  (let* ((item-type (plist-get child-items :type))
                         (item-value (if (or item-const-p item-enum item-union
                                             (and (equal item-type "object")
@@ -4021,6 +4056,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
              (properties (plist-get schema :properties))
              (items (nl-llm-toolcall--harmony-xml-unwrapping-allof
                      (plist-get schema :items)))
+             (tuple-items (nl-llm-toolcall--harmony-xml-tuple-items-p schema))
              (format-type (plist-get schema :format))
              (pattern (plist-get schema :pattern))
              (min-length (or (plist-get schema :minLength) 0))
@@ -4033,7 +4069,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                 (format "harmony-xml-parameter-value-%d" index))
                ((and (equal type "string") (equal format-type "uuid")) "uuid")
                ((or (equal type "object")
-                    (and (equal type "array") items)
+                    (and (equal type "array") (plist-member schema :items))
                     (and (equal type "string")
                          (member format-type '("date" "time" "date-time" "uuid")))
                     (and (equal type "string")
@@ -4151,6 +4187,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                           (mapconcat #'identity (nreverse alternatives) " | "))
                   rules)
             (dolist (line branch-rules) (push line rules))))
+        (when (and (equal type "array") tuple-items)
+          (let ((nested (nl-llm-toolcall--harmony-xml-nested-array-rules
+                         schema value quote)))
+            (dolist (line (car nested)) (push line rules))
+            (setq types (append (cdr nested) types))))
         (when (and (equal type "integer")
                    (or (plist-member schema :minimum) (plist-member schema :maximum)))
           (push (format "%s ::= (%s)\n" value
@@ -4158,7 +4199,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                          (or (plist-get schema :minimum) (- (expt 2 63)))
                          (or (plist-get schema :maximum) (1- (expt 2 63)))))
                 rules))
-        (when (and (equal type "array") items)
+        (when (and (equal type "array") items (not tuple-items))
           (let* ((item-type (plist-get items :type))
                  (item-ref-name (plist-get items :nl-llm-toolcall-ref-name))
                  (item-const-p (plist-member items :const))
