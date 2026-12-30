@@ -1051,6 +1051,61 @@ weight and bias tensors into the contiguous query, key, and value layout."
         (cons name (nreverse group))))
      (t (cons name data)))))
 
+(defun nl-llm-convert--nested-shape (value)
+  "Return the shape of rectangular nested-list VALUE."
+  (if (listp value)
+      (if value
+          (cons (length value) (nl-llm-convert--nested-shape (car value)))
+        '(0))
+    nil))
+
+(defun nl-llm-convert--slice-first-axis (value start end)
+  "Return VALUE's first-axis slice from START to END."
+  (cl-subseq value start end))
+
+(defun nl-llm-convert-baichuan-reverse-hf-permute (weights n-head &optional n-kv-head)
+  "Apply b13726 BaichuanModel._reverse_hf_permute to nested-list WEIGHTS."
+  (when (and n-kv-head (/= n-head n-kv-head))
+    (setq n-head (/ n-head n-kv-head)))
+  (let* ((shape (nl-llm-convert--nested-shape weights))
+         (rows (car shape))
+         (tail-shape (cdr shape))
+         (tail-count (if tail-shape (apply #'* tail-shape) 1))
+         (rows-per-head (/ rows n-head 2))
+         (flat (nl-llm-convert--flatten-list weights))
+         (result nil))
+    (dotimes (head n-head)
+      (dotimes (row rows-per-head)
+        (dotimes (part 2)
+          (let ((offset (* (+ (* (+ (* head 2) part) rows-per-head) row)
+                           tail-count)))
+            (dotimes (index tail-count)
+              (push (nth (+ offset index) flat) result))))))
+    (nl-llm-convert--reshape-list (nreverse result) shape)))
+
+(defun nl-llm-convert-baichuan-reverse-hf-permute-part
+    (weights n-part n-head &optional n-head-kv)
+  "Apply b13726 BaichuanModel._reverse_hf_permute_part to WEIGHTS."
+  (let* ((rows (car (nl-llm-convert--nested-shape weights)))
+         (width (/ rows 3)))
+    (nl-llm-convert-baichuan-reverse-hf-permute
+     (nl-llm-convert--slice-first-axis weights (* width n-part) (* width (1+ n-part)))
+     n-head n-head-kv)))
+
+(defun nl-llm-convert-baichuan-reverse-hf-part (weights n-part)
+  "Apply b13726 BaichuanModel._reverse_hf_part to nested-list WEIGHTS."
+  (let* ((rows (car (nl-llm-convert--nested-shape weights)))
+         (width (/ rows 3)))
+    (nl-llm-convert--slice-first-axis weights (* width n-part) (* width (1+ n-part)))))
+
+(defun nl-llm-convert-baichuan-operations (hparams)
+  "Return BaichuanModel vocabulary and subclass GGUF writer calls."
+  (list (list 'set_vocab_sentencepiece)
+        (list 'add_tensor_data_layout "Meta AI original pth")
+        (list 'add_rope_dimension_count
+              (/ (gethash "hidden_size" hparams)
+                 (gethash "num_attention_heads" hparams)))))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use

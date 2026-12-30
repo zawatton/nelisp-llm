@@ -326,3 +326,10 @@ reordering matches 70 source executions for attention weights and biases,
 including ordinary tensors, name prefix removal, and the source regex's
 trailing-name behavior. The reference body runs against NumPy-backed tensor
 shims because PyTorch is not installed in this environment.
+
+## Baichuan
+
+Baichuan's three reverse-permutation helpers match 69 source executions over
+rank-one through rank-three tensors, part slicing, and KV head ratios. Its
+SentencePiece delegation and model-specific GGUF metadata match 65 source
+executions for varied hidden and attention widths.
