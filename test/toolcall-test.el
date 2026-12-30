@@ -563,7 +563,7 @@
     (setq seeds (nreverse seeds))
     (princ (format "Harmony XML schema differential seeds %s (%d cases)\n"
                    (mapconcat #'identity seeds ",") count))
-    (and (= (length seeds) 7) (= count 280) (= mismatches 0))))
+    (and (= (length seeds) 7) (= count 287) (= mismatches 0))))
 
 (defun nl-llm-toolcall-test-run ()
   "Run the self-contained PEG and tool-call checks."

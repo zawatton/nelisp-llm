@@ -3758,7 +3758,15 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                          additional value-name quote)))
             (dolist (line (car nested)) (push line rules))
             (setq types (append (cdr nested) types))))
-        (when (and (equal value-schema "array") value-items)
+        (when (and (equal value-schema "array")
+                   (nl-llm-toolcall--harmony-xml-tuple-items-p additional))
+          (let ((nested
+                 (nl-llm-toolcall--harmony-xml-nested-array-rules
+                  additional value-name quote)))
+            (dolist (line (car nested)) (push line rules))
+            (setq types (append (cdr nested) types))))
+        (when (and (equal value-schema "array") value-items
+                   (not (nl-llm-toolcall--harmony-xml-tuple-items-p additional)))
           (let* ((item-value
                   (if (or value-item-const-p value-item-enum value-item-union
                           (and (equal value-item-type "integer")
