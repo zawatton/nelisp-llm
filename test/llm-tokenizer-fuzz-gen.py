@@ -90,21 +90,41 @@ def build(raw, kv, overrides):
 source = (root / "src/src/llama-vocab.cpp").read_text()
 pres = sorted(set(re.findall(r'tokenizer_pre == "([^"]*)"', source)))
 bases = sorted(glob.glob(str(root / "src/models/ggml-vocab-*.gguf")))
-jobs = [(base, {}) for base in bases]
-bpe = [base for base in bases if re.search(r"gpt-2|llama-bpe|qwen2", base)]
-if not bpe:
-    raise RuntimeError("no GPT-2, Llama BPE, or Qwen2 vocab files found")
-for i in range(nvar):
-    if i % 4 == 3:
-        base, overrides = rnd.choice(bases), {}
-    else:
-        base = rnd.choice(bpe)
-        overrides = {"tokenizer.ggml.pre": rnd.choice(pres)}
-    for flag in ("add_bos_token", "add_eos_token", "add_sep_token",
-                 "add_space_prefix", "remove_extra_whitespaces"):
-        if rnd.random() < 0.35:
-            overrides["tokenizer.ggml." + flag] = bool(rnd.randrange(2))
-    jobs.append((base, overrides))
+pre_matrix = os.environ.get("LLM_TOKENIZER_PRE_MATRIX") == "1"
+if pre_matrix:
+    by_name = {Path(base).name: base for base in bases}
+    matrix_bases = [by_name.get("ggml-vocab-qwen2.gguf"),
+                    by_name.get("ggml-vocab-llama-bpe.gguf"),
+                    by_name.get("ggml-vocab-gpt-2.gguf")]
+    if any(base is None for base in matrix_bases):
+        raise RuntimeError("pre-matrix needs Qwen2, Llama BPE, and GPT-2 vocabs")
+    jobs = [(base, {"tokenizer.ggml.pre": pre})
+            for base in matrix_bases for pre in pres]
+    flag_names = ("add_bos_token", "add_eos_token", "add_sep_token", "add_space_prefix")
+    for filename in ("ggml-vocab-phi-3.gguf", "ggml-vocab-llama-spm.gguf"):
+        base = by_name.get(filename)
+        if base is None:
+            raise RuntimeError("pre-matrix needs " + filename)
+        for mask in range(1 << len(flag_names)):
+            overrides = {"tokenizer.ggml." + name: bool(mask & (1 << bit))
+                         for bit, name in enumerate(flag_names)}
+            jobs.append((base, overrides))
+else:
+    jobs = [(base, {}) for base in bases]
+    bpe = [base for base in bases if re.search(r"gpt-2|llama-bpe|qwen2", base)]
+    if not bpe:
+        raise RuntimeError("no GPT-2, Llama BPE, or Qwen2 vocab files found")
+    for i in range(nvar):
+        if i % 4 == 3:
+            base, overrides = rnd.choice(bases), {}
+        else:
+            base = rnd.choice(bpe)
+            overrides = {"tokenizer.ggml.pre": rnd.choice(pres)}
+        for flag in ("add_bos_token", "add_eos_token", "add_sep_token",
+                     "add_space_prefix", "remove_extra_whitespaces"):
+            if rnd.random() < 0.35:
+                overrides["tokenizer.ggml." + flag] = bool(rnd.randrange(2))
+        jobs.append((base, overrides))
 
 ranges = [(0x20, 0x7e), (0xa0, 0x24f), (0x300, 0x36f), (0x370, 0x5ff),
           (0x600, 0x6ff), (0x900, 0x97f), (0xe00, 0xe7f), (0x1100, 0x11ff),
