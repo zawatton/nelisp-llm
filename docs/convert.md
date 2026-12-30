@@ -156,3 +156,9 @@ weight shards. These are scope gaps, not unsupported-model determinations.
 The per-registration state and required proof test are listed in
 [`convert-models.md`](convert-models.md). No model registration is marked done
 until its conversion path has a reference-generated parity test.
+
+BERT `set_vocab` now follows the pinned method's phantom-space token mapping
+and writer call order. Its generated comparison runs 1,287 token arrays
+through both Lisp runtimes, including continuation pieces (`##`), control
+pieces, user-defined and unused types, and the reference's mismatched-array
+assertion.

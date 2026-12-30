@@ -670,6 +670,30 @@ values follow Python key ordering, including mixed int/str comparison errors."
               (append operations (list (list 'add_classifier_output_labels values))))))
     operations))
 
+(cl-defun nl-llm-convert-bert-vocab-operations
+    (tokens token-types pre-tokenizer
+            &optional (type-vocab-size nil type-vocab-size-p))
+  "Return b13726 BertModel.set_vocab operations for TOKENS and TOKEN-TYPES.
+TOKENS and TOKEN-TYPES are ordered sequences from `get_vocab_base'.  Apply
+the BERT phantom-space mapping and retain the writer call order."
+  (unless (= (length tokens) (length token-types))
+    (signal 'error (list "")))
+  (let ((phantom
+         (cl-mapcar (lambda (token type)
+                   (cond ((eql type 3) token)
+                         ((and (stringp token) (string-prefix-p "##" token))
+                          (substring token 2))
+                         ((stringp token) (concat "▁" token))
+                         (t (error "BERT vocabulary token must be a string"))))
+                 tokens token-types)))
+    (list (list 'add_token_type_count
+                (if type-vocab-size-p type-vocab-size 1))
+          (list 'add_tokenizer_model "bert")
+          (list 'add_tokenizer_pre pre-tokenizer)
+          (list 'add_token_list phantom)
+          (list 'add_token_types token-types)
+          (list 'add_special_vocab (length tokens)))))
+
 (defun nl-llm-convert-beam-gguf-operations (hparams dense-leading-count)
   "Return b13726 BeamModel.set_gguf_parameters calls after parent calls.
 HPARAMS is the model configuration and DENSE-LEADING-COUNT is the value
