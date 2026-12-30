@@ -775,3 +775,9 @@ then emits the `janus_pro` projector, layer norm epsilon, and GELU or SiLU flags
 only for matching case-folded activation names. Its source-AST oracle checks
 missing processor keys, default and explicit epsilons, activation variants, and
 1,280 seeded vision configurations; all 1,292 cases pass on Emacs and NeLisp.
+
+Janus-Pro text tensor filtering now skips its six vision, aligner, VQ, and
+auxiliary-generation prefixes, then applies the shared ModelBase name rewrites
+while retaining each loader. The source-AST oracle checks the prefixes, near
+misses, name rewrites, and 1,280 seeded names; all 1,295 cases pass on Emacs
+and NeLisp.

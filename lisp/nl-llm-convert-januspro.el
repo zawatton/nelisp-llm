@@ -2,6 +2,7 @@
 ;;; Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml Authors.
 
 (require 'nl-llm-convert-base)
+(require 'cl-lib)
 
 (defun nl-llm-convert-januspro-vision-gguf-operations
     (file-type vision-hparams n-embd-text n-block-keys preprocessor-config)
@@ -24,6 +25,17 @@
               ((equal activation "silu")
                (list (list 'add_vision_use_silu t)))
               (t nil)))))))
+
+(defun nl-llm-convert-januspro-text-filter-tensor (item)
+  "Apply JanusProModel.filter_tensors to (NAME . GENERATOR) ITEM."
+  (let* ((name (car item))
+         (generator (cdr item))
+         (skip-prefixes '("model.vision_model." "model.aligner."
+                          "model.vqmodel." "model.generation_embeddings."
+                          "model.generation_aligner." "model.generation_head.")))
+    (unless (cl-some (lambda (prefix) (string-prefix-p prefix name))
+                     skip-prefixes)
+      (cons (nl-llm-convert-modelbase-filter-tensor-name name) generator))))
 
 (provide 'nl-llm-convert-januspro)
 
