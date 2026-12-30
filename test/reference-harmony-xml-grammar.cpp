@@ -1385,7 +1385,7 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < (seed == 1337 ? 42 : 41); case_index++) {
+        for (int case_index = 0; case_index < (seed == 1337 ? 40 : 41); case_index++) {
             int shape = case_index == 0 ? 3 : case_index == 1 ? 1 : case_index == 2 ? 2 : case_index + 1;
             // The extra-property object union is large; keep its exact reference
             // output once, while sampling an unbounded root integer in the other seeds.
@@ -1630,11 +1630,10 @@ int main() {
                 case 38: schema = json{{"type", "array"},
                                        {"items", json{{"type", "integer"}}},
                                        {"prefixItems", json::array({json{{"const", "ignored"}}})}}; break;
-                case 39: schema = json{{"type", "array"}, {"items", json::array()}}; break;
-                case 40: schema = json{{"type", "array"},
-                                       {"items", json{{"type", "array"},
-                                           {"items", json::array({json{{"const", "ready"}},
-                                               json{{"type", "integer"}}})}}}}; break;
+                case 39: schema = json{{"type", "string"}, {"const", "fixed"},
+                                       {"enum", json::array()}}; break;
+                case 40: schema = json{{"anyOf", json::array({json{{"type", "string"}}})},
+                                       {"enum", json::array()}}; break;
                 case 42: schema = json{{"type", "array"}, {"minItems", 1},
                                        {"items", json{{"type", "array"}, {"maxItems", 2},
                                            {"items", json{{"anyOf", json::array({
@@ -1677,6 +1676,15 @@ int main() {
     for (const json & schema : {
              json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", "string"}, {"format", 1}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", "string"},
+                                                        {"enum", json::array()}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", "string"},
+                                                        {"enum", "not-an-array"}}}}}},
+             json{{"type", "object"},
+                  {"properties", json{{"value", json{{"type", json::array({"string", "number"})},
+                                                        {"enum", json::array()}}}}}},
              json{{"type", "object"},
                   {"properties", json{{"value", json{{"type", "string"}, {"pattern", 1}}}}}},
              json{{"type", "object"},

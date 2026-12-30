@@ -4415,31 +4415,156 @@ Return the grammar rules under NAME, falling back to a string rule."
                  result))))))
     (save-match-data (walk schema root visited))))
 
+(defun nl-llm-toolcall--harmony-xml-validate-enum-array
+    (schemas keyword path depth root references)
+  "Validate schema array SCHEMAS under KEYWORD at JSON pointer PATH."
+  (let ((values (if (and (vectorp schemas) (not (stringp schemas)))
+                    (append schemas nil) schemas)))
+    (when (and (listp values) (not (keywordp (car values)))
+               (consp values))
+      (cl-loop for child in values for index from 0 do
+               (nl-llm-toolcall--harmony-xml-validate-enums
+                child (format "%s/%s/%d" path keyword index)
+                (1+ depth) root references)))))
+
+(defun nl-llm-toolcall--harmony-xml-validate-enums
+    (schema &optional path depth root references)
+  "Reject invalid enum arrays reached while building SCHEMA at PATH.
+Follow b13726 schema-node precedence so shadowed keywords remain ignored."
+  (setq path (or path "#") depth (or depth 0) root (or root schema))
+  (when (and (consp schema) (< depth 64))
+    (when (or (plist-member schema :$defs) (plist-member schema :definitions))
+      (setq root schema))
+    (let ((type (plist-get schema :type))
+          (properties-p (plist-member schema :properties)))
+      (cond
+       ((plist-member schema :$ref)
+        (let ((reference (plist-get schema :$ref)))
+          (when (and (stringp reference) (not (member reference references)))
+            (nl-llm-toolcall--harmony-xml-validate-enums
+             (nl-llm-peg--grammar-schema-ref-target root reference path)
+             reference (1+ depth) root (cons reference references)))))
+       ((and (not properties-p)
+             (or (plist-member schema :oneOf) (plist-member schema :anyOf)))
+        (let* ((key (if (plist-member schema :oneOf) :oneOf :anyOf))
+               (path-key (substring (symbol-name key) 1)))
+          (nl-llm-toolcall--harmony-xml-validate-enum-array
+           (plist-get schema key) path-key path depth root references)))
+       ((and (plist-member schema :type)
+             (not (stringp type)) (or (listp type) (vectorp type)))
+        (let ((types (if (vectorp type) (append type nil) type)))
+          (catch 'nl-llm-toolcall-stop-schema-type
+            (cl-loop for child-type in types for index from 0 do
+                     (unless (stringp child-type)
+                       (throw 'nl-llm-toolcall-stop-schema-type nil))
+                     (nl-llm-toolcall--harmony-xml-validate-enums
+                      (plist-put (copy-sequence schema) :type child-type)
+                      (format "%s/type/%d" path index)
+                      (1+ depth) root references)))))
+       ((plist-member schema :const) nil)
+       ((plist-member schema :enum)
+        (let ((enum (plist-get schema :enum)))
+          (unless (or (and (consp enum) (listp enum))
+                      (and (vectorp enum) (not (stringp enum)) (> (length enum) 0)))
+            (error "JSON schema error at %s: enum must be a non-empty array" path))))
+       ((and type (not (stringp type))) nil)
+       (t
+        (let* ((type-name (or type ""))
+               (has-properties
+                (or properties-p
+                    (and (plist-member schema :additionalProperties)
+                         (not (eq (plist-get schema :additionalProperties) t))))))
+          (cond
+           ((or (equal type-name "") (equal type-name "object"))
+            (if (or has-properties
+                    (and (equal type-name "object")
+                         (plist-member schema :allOf)))
+                (if (and (not has-properties) (plist-member schema :allOf))
+                    (nl-llm-toolcall--harmony-xml-validate-enum-array
+                     (plist-get schema :allOf) "allOf" path depth root references)
+                  (let ((members (plist-get schema :properties))
+                        (additional (plist-get schema :additionalProperties)))
+                    (when (and (consp members) (keywordp (car members)))
+                      (cl-loop for (key child) on members by #'cddr do
+                               (nl-llm-toolcall--harmony-xml-validate-enums
+                                child (concat path "/properties/"
+                                              (replace-regexp-in-string
+                                               "~" "~0"
+                                               (replace-regexp-in-string
+                                                "/" "~1"
+                                                (substring (symbol-name key) 1) t t)
+                                               t t))
+                                (1+ depth) root references)))
+                    (when (consp additional)
+                      (nl-llm-toolcall--harmony-xml-validate-enums
+                       additional (concat path "/additionalProperties")
+                       (1+ depth) root references))))
+              (progn
+                (when (plist-member schema :allOf)
+                  (nl-llm-toolcall--harmony-xml-validate-enum-array
+                   (plist-get schema :allOf) "allOf" path depth root references))
+                (when (or (plist-member schema :items) (plist-member schema :prefixItems))
+                  (let* ((key (if (plist-member schema :items) :items :prefixItems))
+                         (items (plist-get schema key))
+                         (item-path (concat path "/" (substring (symbol-name key) 1))))
+                    (if (and (listp items) (not (keywordp (car items))))
+                        (cl-loop for child in items for index from 0 do
+                                 (nl-llm-toolcall--harmony-xml-validate-enums
+                                  child (format "%s/%d" item-path index)
+                                  (1+ depth) root references))
+                      (when (consp items)
+                        (nl-llm-toolcall--harmony-xml-validate-enums
+                         items item-path (1+ depth) root references))))))))
+           ((equal type-name "string")
+            (when (plist-member schema :allOf)
+              (nl-llm-toolcall--harmony-xml-validate-enum-array
+               (plist-get schema :allOf) "allOf" path depth root references)))
+           ((equal type-name "array")
+            (when (or (plist-member schema :items) (plist-member schema :prefixItems))
+              (let* ((key (if (plist-member schema :items) :items :prefixItems))
+                     (items (plist-get schema key))
+                     (item-path (concat path "/" (substring (symbol-name key) 1))))
+                (if (and (listp items) (not (keywordp (car items))))
+                    (cl-loop for child in items for index from 0 do
+                             (nl-llm-toolcall--harmony-xml-validate-enums
+                              child (format "%s/%d" item-path index)
+                              (1+ depth) root references))
+                  (when (consp items)
+                    (nl-llm-toolcall--harmony-xml-validate-enums
+                     items item-path (1+ depth) root references)))))))))))))
+
 (defun nl-llm-toolcall--harmony-xml-parameter-rules (parser quote)
   "Build typed Harmony XML parameter rules for PARSER with QUOTE."
   (let* ((selected (nl-llm-toolcall--selected-name
                     (nl-llm-toolcall-parser-tool-choice parser)))
          (parameters
-          (cl-loop for tool in (nl-llm-toolcall-parser-tools parser)
-                   when (or (null selected)
-                            (equal selected (nl-llm-toolcall--declared-name tool)))
-                   append (let* ((schema (nl-llm-toolcall--schema-for
-                                          parser (nl-llm-toolcall--declared-name tool)))
-                                 (schema (nl-llm-toolcall--harmony-xml-expand-local-refs
-                                          schema schema))
-                                 (schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
-                                 (properties (and (listp schema)
-                                                  (plist-get schema :properties))))
-                            (cl-loop for (key child) on properties by #'cddr
-                                     collect
-                                     (let* ((key-name (substring (symbol-name key) 1))
-                                            (child
-                                             (nl-llm-toolcall--harmony-xml-unwrapping-allof
-                                              child)))
-                                       (when (eq child :false)
-                                         (error "JSON schema error at #/properties/%s: false schema is not supported"
-                                                key-name))
-                                       (cons key-name child))))))
+          (progn
+            (dolist (tool (nl-llm-toolcall-parser-tools parser))
+              (when (or (null selected)
+                        (equal selected (nl-llm-toolcall--declared-name tool)))
+                (nl-llm-toolcall--harmony-xml-validate-enums
+                 (nl-llm-toolcall--schema-for
+                  parser (nl-llm-toolcall--declared-name tool)))))
+            (cl-loop for tool in (nl-llm-toolcall-parser-tools parser)
+                     when (or (null selected)
+                              (equal selected (nl-llm-toolcall--declared-name tool)))
+                     append (let* ((schema (nl-llm-toolcall--schema-for
+                                            parser (nl-llm-toolcall--declared-name tool)))
+                                   (schema (nl-llm-toolcall--harmony-xml-expand-local-refs
+                                            schema schema))
+                                   (schema (nl-llm-toolcall--harmony-xml-unwrapping-allof schema))
+                                   (properties (and (listp schema)
+                                                    (plist-get schema :properties))))
+                              (cl-loop for (key child) on properties by #'cddr
+                                       collect
+                                       (let* ((key-name (substring (symbol-name key) 1))
+                                              (child
+                                               (nl-llm-toolcall--harmony-xml-unwrapping-allof
+                                                child)))
+                                         (when (eq child :false)
+                                           (error "JSON schema error at #/properties/%s: false schema is not supported"
+                                                  key-name))
+                                         (cons key-name child)))))))
          (rules nil)
          (names nil)
          (types nil)
@@ -4450,6 +4575,8 @@ Return the grammar rules under NAME, falling back to a string rule."
              (schema (nl-llm-toolcall--harmony-xml-unwrapping-allof (cdr parameter)))
              (ref-name (plist-get schema :nl-llm-toolcall-ref-name))
              (type (plist-get schema :type))
+             (const-p (plist-member schema :const))
+             (const-value (plist-get schema :const))
              (enum (plist-get schema :enum))
              (union (or (plist-get schema :anyOf) (plist-get schema :oneOf)))
              (properties (plist-get schema :properties))
@@ -4466,6 +4593,7 @@ Return the grammar rules under NAME, falling back to a string rule."
              (value
               (cond
                (ref-name (format "harmony-xml-parameter-value-%d" index))
+               (const-p (format "harmony-xml-parameter-value-%d" index))
                ((or enum union) (format "harmony-xml-parameter-value-%d" index))
                ((and (equal type "string") pattern)
                 (format "harmony-xml-parameter-value-%d" index))
@@ -4502,7 +4630,12 @@ Return the grammar rules under NAME, falling back to a string rule."
             (dolist (line (cadr reference)) (push line rules))
             (push (format "%s ::= %s\n" value (car reference)) rules)
             (setq types (append (nth 2 reference) types))))
-        (when enum
+        (when const-p
+          (push (format "%s ::= %s\n" value
+                        (funcall quote
+                                 (nl-llm-toolcall--json-serialize-value const-value)))
+                rules))
+        (when (and enum (not const-p))
           (push (format "%s ::= (%s)\n" value
                         (mapconcat (lambda (item)
                                      (funcall quote
