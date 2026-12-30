@@ -2816,6 +2816,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
       (let* ((sub-name (concat name "-additional"))
              (key-name (concat sub-name "-k"))
              (value-schema (and (listp additional) (plist-get additional :type)))
+             (value-properties (and (listp additional)
+                                    (plist-get additional :properties)))
              (value-const-p (and (listp additional)
                                  (plist-member additional :const)))
              (value-const (and (listp additional) (plist-get additional :const)))
@@ -2825,6 +2827,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                    (plist-get additional :oneOf))))
              (value-name
               (cond ((or value-const-p value-enum value-union)
+                     (concat sub-name "-value"))
+                    ((and (equal value-schema "object") value-properties)
                      (concat sub-name "-value"))
                     ((equal value-schema "integer") "integer")
                     ((equal value-schema "number") "number")
@@ -2845,6 +2849,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (push (cons "*" value-name) kv-rules)
         (setq optional-keys (append optional-keys (list "*")))
         (when value-schema (push value-schema types))
+        (when (and (equal value-schema "object") value-properties)
+          (let ((nested (nl-llm-toolcall--harmony-xml-object-schema-rules
+                         additional value-name quote)))
+            (dolist (line (car nested)) (push line rules))
+            (setq types (append (cdr nested) types))))
         (when value-const-p
           (push (format "%s ::= %s\n" value-name
                         (funcall quote

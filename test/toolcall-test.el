@@ -2758,7 +2758,13 @@
                                                     :properties (:name (:type "string"))
                                                     :additionalProperties
                                                     (:anyOf ((:type "string")
-                                                             (:type "integer")))))))
+                                                             (:type "integer"))))
+                                :additional-object (:type "object"
+                                                    :properties (:name (:type "string"))
+                                                    :additionalProperties
+                                                    (:type "object"
+                                                     :properties (:count (:type "integer"))
+                                                     :required ("count"))))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
