@@ -1833,6 +1833,14 @@ replaced, matching Python string replacement semantics."
   (replace-regexp-in-string (regexp-quote ".weight") scale-suffix
                             new-name t t))
 
+(defun nl-llm-convert-fp8-expert-input-scale-value (values)
+  "Return b13726's Python-float value from a flattened FP8 input scale.
+
+VALUES are the float32 tensor values after scalar validation."
+  (unless values
+    (error "IndexError: index 0 is out of bounds for an empty FP8 input scale"))
+  (nl-llm-convert--float32 (car values)))
+
 (defun nl-llm-convert-nvfp4-compressed-name-plan (tensor-names)
   "Return b13726 compressed-tensors NVFP4 renames for TENSOR-NAMES.
 
