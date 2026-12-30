@@ -1665,6 +1665,98 @@ ignores a later suffix, and returns nil when TEXT does not start with a digit."
              index))
     (and matched value)))
 
+(defun nl-llm-cli--eval-record-field (record name)
+  "Return (present . value) for string field NAME in RECORD."
+  (let* ((symbol (intern (concat ":" name)))
+         (missing (make-symbol "missing"))
+         (value missing))
+    (cond
+     ((hash-table-p record)
+      (setq value (gethash name record missing))
+      (when (eq value missing)
+        (setq value (gethash (intern name) record missing))))
+     ((and (listp record) (keywordp (car-safe record)))
+      (if (plist-member record symbol)
+          (setq value (plist-get record symbol))))
+     ((listp record)
+      (let ((pair
+             (catch 'nl-llm-cli--eval-field-found
+               (dolist (entry record)
+                 (when (and (consp entry)
+                            (or (equal (car entry) name)
+                                (eq (car entry) (intern name))))
+                   (throw 'nl-llm-cli--eval-field-found entry)))
+               nil)))
+        (when pair (setq value (cdr pair))))))
+    (if (eq value missing) (cons nil nil) (cons t value))))
+
+(defun nl-llm-cli--eval-python-string (value)
+  "Format common scalar VALUE as Python `str'."
+  (cond ((null value) "None")
+        ((eq value t) "True")
+        ((eq value :false) "False")
+        ((stringp value) value)
+        ((numberp value) (format "%s" value))
+        (t (format "%s" value))))
+
+(defun nl-llm-cli-eval-math-record-fields (dataset-type record)
+  "Return (question-text answer prompt) for a supplied math dataset RECORD.
+DATASET-TYPE is one of `aime', `aime2025', `aime2026', or `gsm8k'. This ports
+the corresponding llama-eval row access and prompt methods; dataset fetching
+is intentionally left to the caller."
+  (let* ((problem (nl-llm-cli--eval-record-field record "problem"))
+         (question (nl-llm-cli--eval-record-field record "question"))
+         (answer-field (nl-llm-cli--eval-record-field record "answer"))
+         (gold-field (nl-llm-cli--eval-record-field record "gold"))
+         (text-value
+          (cond ((equal dataset-type "aime")
+                 (if (car problem) (cdr problem) (cdr question)))
+                ((equal dataset-type "aime2025") (cdr question))
+                ((equal dataset-type "aime2026") (cdr problem))
+                ((equal dataset-type "gsm8k")
+                 (if (car problem) (cdr problem) (cdr question)))
+                (t (error "Unknown math dataset type: %s" dataset-type))))
+         (question-text text-value)
+         (prompt-text (nl-llm-cli--eval-python-string text-value))
+         (answer
+          (if (and (equal dataset-type "gsm8k") (car gold-field))
+              (cdr gold-field)
+            (let ((raw (cdr answer-field)))
+              (if (and (not (equal dataset-type "aime2026")) (stringp raw))
+                  (let ((normalized (nl-llm-cli-eval-normalize-number raw)))
+                    (if normalized (number-to-string normalized) raw))
+                (nl-llm-cli--eval-python-string raw)))))
+         (prompt
+          (if (equal dataset-type "gsm8k")
+              (concat prompt-text
+                      "\nPlease reason step by step, and put your final numeric answer within \\boxed{} without any extra characters.\n")
+            (concat "Solve the following math problem step by step. Put your answer inside \\boxed{}.\n\n"
+                    prompt-text
+                    "\n\nRemember to put your answer inside \\boxed{}.\n"))))
+    (list question-text answer prompt)))
+
+(defun nl-llm-cli-eval-math-dataset (dataset-type records)
+  "Build dataset hook DATASET-TYPE over already loaded math RECORDS.
+RECORDS can be a list or vector. Question indexing follows Python list
+indices, including negative indices."
+  (let ((questions (if (and (vectorp records) (not (stringp records)))
+                       (append records nil)
+                     records)))
+    (unless (listp questions) (error "Math records must be a list or vector."))
+    (list :get-question
+          (lambda (index)
+            (unless (integerp index) (signal 'wrong-type-argument (list 'integerp index)))
+            (let ((index (if (< index 0) (+ (length questions) index) index)))
+              (unless (and (>= index 0) (< index (length questions)))
+                (error "list index out of range"))
+              (nth index questions)))
+          :get-question-text
+          (lambda (record) (car (nl-llm-cli-eval-math-record-fields dataset-type record)))
+          :get-prompt
+          (lambda (record) (nth 2 (nl-llm-cli-eval-math-record-fields dataset-type record)))
+          :get-answer
+          (lambda (record) (nth 1 (nl-llm-cli-eval-math-record-fields dataset-type record))))))
+
 (cl-defstruct (nl-llm-cli--eval-mt (:constructor nl-llm-cli--eval-mt-create))
   words index)
 

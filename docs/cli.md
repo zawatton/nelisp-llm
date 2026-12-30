@@ -717,7 +717,14 @@ strings on each runtime, including every Unicode 15.0 decimal range, non-
 decimal numerals, signs, whitespace, suffixes, and 4,300/4,301/5,000-digit
 boundaries, with zero differences. Real dataset loading stays open because
 the reference's dataset classes require packaged data and external grader
-setups. The OpenAI
+setups. The local row adapters for AIME, AIME2025, AIME2026, and GSM8K port
+the source methods that choose question fields, normalize answer strings,
+preserve GSM8K `gold`, and format the exact prompt templates. The
+source-extracted test generated 10,000 mixed-shape records per runtime across
+10 seeds; it covered missing alternate fields, field precedence, scalar and
+Unicode values, and answer normalization, with zero differences. External
+HuggingFace data fetching and GSM8K loader preprocessing are still hooks; this
+does not load datasets at runtime. The OpenAI
 client accepts `:threads` and dispatches prompt
 requests through a bounded worker pool when the runtime exposes `make-thread`
 and `thread-join`; NeLisp currently lacks those functions and uses serial
