@@ -1307,7 +1307,7 @@ int main() {
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
         for (int case_index = 0; case_index < 41; case_index++) {
-            const int shape = case_index == 0 ? 0 : case_index == 1 ? 36 : case_index < 36 ? case_index : case_index + 1;
+            const int shape = case_index == 0 ? 0 : case_index == 1 ? 1 : case_index + 1;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1317,7 +1317,8 @@ int main() {
             json schema;
             switch (shape) {
                 case 0: schema = json{{"type", "integer"}, {"minimum", bound * 10 + 8}}; break;
-                case 1: schema = json{{"type", "integer"}, {"maximum", bound * 10 + 27}}; break;
+                case 1: schema = json{{"type", "integer"}, {"exclusiveMinimum", 4.1},
+                                      {"exclusiveMaximum", 9.8}}; break;
                 case 2: schema = json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}}; break;
                 case 3: schema = json{{"type", "string"}, {"minLength", bound},
                                       {"maxLength", bound + 2}}; break;

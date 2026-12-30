@@ -2786,14 +2786,39 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                    (or (listp type) (vectorp type)))
           (mapcar (lambda (item) (list :type item)) (append type nil))))))
 
+(defun nl-llm-toolcall--harmony-xml-integer-schema-bounds (schema)
+  "Fold integer SCHEMA exclusive bounds into inclusive b13726 bounds."
+  (if (not (and (listp schema) (equal (plist-get schema :type) "integer")))
+      schema
+    (let ((result (copy-sequence schema)))
+      (when (or (plist-member schema :minimum)
+                (plist-member schema :exclusiveMinimum))
+        (let* ((minimum (if (plist-member schema :minimum)
+                            (plist-get schema :minimum)
+                          (1+ (floor (plist-get schema :exclusiveMinimum)))))
+               (minimum (if (and (plist-member schema :minimum) (numberp minimum))
+                            (ceiling minimum) minimum)))
+          (setq result (plist-put result :minimum minimum))))
+      (when (or (plist-member schema :maximum)
+                (plist-member schema :exclusiveMaximum))
+        (let* ((maximum (if (plist-member schema :maximum)
+                            (plist-get schema :maximum)
+                          (1- (ceiling (plist-get schema :exclusiveMaximum)))))
+               (maximum (if (and (plist-member schema :maximum) (numberp maximum))
+                            (floor maximum) maximum)))
+          (setq result (plist-put result :maximum maximum))))
+      result)))
+
 (defun nl-llm-toolcall--harmony-xml-allof-component (schema)
   "Resolve a reference child before the b13726 allOf merger visits it."
   (let ((target (and (listp schema)
                     (plist-get schema :nl-llm-toolcall-ref-schema))))
-    (nl-llm-toolcall--harmony-xml-unwrapping-allof (or target schema))))
+    (nl-llm-toolcall--harmony-xml-unwrapping-allof
+     (nl-llm-toolcall--harmony-xml-integer-schema-bounds (or target schema)))))
 
 (defun nl-llm-toolcall--harmony-xml-unwrapping-allof (schema)
   "Resolve supported object and single-child allOf schemas like b13726."
+  (setq schema (nl-llm-toolcall--harmony-xml-integer-schema-bounds schema))
   (let* ((all-of (and (listp schema) (plist-get schema :allOf)))
          (children (and all-of (if (vectorp all-of) (append all-of nil) all-of))))
     (cond
