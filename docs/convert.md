@@ -30,6 +30,8 @@ repository. The model registration inventory is generated separately in
   classifier output-label calls;
 * the BERT-local `filter_tensors` prefix, gamma/beta, and drop rules before
   the shared TextModel/ModelBase filter chain;
+* the BERT classifier projection rename in `modify_tensors` before delegating
+  to the shared tensor transform;
 * `TextModel.does_token_look_special` over string and UTF-8 byte inputs;
 * the token assembly loop from `TextModel.get_vocab_base`, including holes,
   added-token normalization, special classification, and token types;
@@ -126,6 +128,8 @@ The BERT `set_gguf_parameters` override matches 1,285 source-extracted label
 maps and pooling-operation combinations, including mixed-key sorting errors.
 The BERT-local tensor filter matches 1,548 source-extracted names across its
 rewrite, skip, and pass-through branches.
+The BERT classifier rename/delegation matches 1,572 source-extracted inputs
+across configured and unconfigured labels and tensor-name families.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.

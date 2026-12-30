@@ -271,6 +271,18 @@ TextModel/ModelBase filter chain; otherwise return the BERT-local result."
         (funcall parent-filter name)
       name)))
 
+(defun nl-llm-convert-bert-modify-tensor-step (name data block-id labels
+                                                    parent-transform)
+  "Apply BertModel.modify_tensors' classifier rename and parent delegation.
+When LABELS is truthy, rewrite direct classifier weight/bias names.  Then call
+PARENT-TRANSFORM with the resulting name, DATA, and BLOCK-ID."
+  (when (nl-llm-convert--python-truthy-p labels)
+    (cond ((equal name "classifier.weight")
+           (setq name "classifier.out_proj.weight"))
+          ((equal name "classifier.bias")
+           (setq name "classifier.out_proj.bias"))))
+  (funcall parent-transform name data block-id))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
