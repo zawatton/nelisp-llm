@@ -2079,6 +2079,7 @@ The first Tiny Aya regex requires the decimal run to end at a word boundary."
         (let* ((start i) (c (aref text i))
                (prefix-end (if (and (/= c ?\r) (/= c ?\n)
                                     (not (letter c))
+                                    (not (upper c))
                                     (not (nl-llm-unicode-digit-p c)))
                                (1+ i) i))
                (j prefix-end) (upper-end nil) (end nil))
