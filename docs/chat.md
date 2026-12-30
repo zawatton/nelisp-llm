@@ -335,6 +335,15 @@ empty vector is an empty array. The named reference errors and local diagnostic
 parity are recorded in `chat-model-sweep-data.el`. The stored sweep corpus is
 281,370 bytes; combinations outside those input shapes remain open.
 
+Array mutation alias propagation currently covers direct bindings and arrays
+held by one mapping or array. A deeper reference case, `tree.branch[0].payload`
+with `tree = {"branch": [{"payload": [1, 2]}]}`, renders
+`[1, 2, 3]|{"branch": [{"payload": [1, 2, 3]}]}` in b13726. The Lisp renderer
+currently leaves the nested payload unchanged. A recursive graph walk makes
+this case pass but fails the random shape corpus with
+`wrong-type-argument (listp "item")` during a later `unique` record case. The
+broader alias update remains open until that random regression is resolved.
+
 The `max` filter now has reference-generated `attribute` and `case_sensitive` fixtures, complementing the corresponding `min` option cases. Both Emacs and NeLisp suites pass these cases.
 
 The `sum` filter follows b13726's argument order and validation: `attribute`
