@@ -148,4 +148,30 @@ int main() {
              line.rfind("space ::= ", 0) == 0) && emitted.insert(line).second)
             std::cout << line << '\n';
     }
+    auto bounded_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-14",
+                        json{{"type", "array"}, {"items", json{{"type", "integer"}}},
+                             {"minItems", 1}, {"maxItems", 2}});
+    });
+    const auto bounded_array_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        bounded_array_parser.build_grammar(builder);
+    });
+    std::istringstream bounded_array_lines(bounded_array_grammar);
+    for (std::string line; std::getline(bounded_array_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-14", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
+    auto exact_array_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-15",
+                        json{{"type", "array"}, {"items", json{{"type", "integer"}}},
+                             {"minItems", 2}, {"maxItems", 2}});
+    });
+    const auto exact_array_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        exact_array_parser.build_grammar(builder);
+    });
+    std::istringstream exact_array_lines(exact_array_grammar);
+    for (std::string line; std::getline(exact_array_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-15", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
+    }
 }

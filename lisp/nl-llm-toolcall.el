@@ -2390,11 +2390,29 @@ markers remain in content until their call can be parsed."
                                    ((equal item-type "boolean") "boolean")
                                    ((equal item-type "null") "null")
                                    ((equal item-type "string") "string")
-                                   (t "json-value"))))
+                                   (t "json-value")))
+                 (min-items (or (plist-get schema :minItems) 0))
+                 (max-items (max min-items (or (plist-get schema :maxItems) 2147483647)))
+                 (has-max (/= max-items 2147483647))
+                 (separator (concat "(" (funcall quote ",") " space " item-value ")"))
+                 (repeat-min (if (= min-items 0) 0 (1- min-items)))
+                 (repeat-max (if (= max-items 0) 0
+                               (if has-max (1- max-items) 2147483647)))
+                 (repeat (cond ((= repeat-max 0) "")
+                               ((and (= repeat-min 0) (= repeat-max 1)) (concat separator "?"))
+                               ((and (= repeat-min 1) (not has-max)) (concat separator "+"))
+                               ((and (= repeat-min 0) (not has-max)) (concat separator "*"))
+                               (t (format "%s{%d,%s}" separator repeat-min
+                                          (if has-max (number-to-string repeat-max) "")))))
+                 (items-rule
+                  (if (= max-items 0) ""
+                    (let ((body (concat item-value
+                                        (if (string-empty-p repeat) ""
+                                          (concat " " repeat)))))
+                      (if (= min-items 0) (concat "(" body ")?") body)))))
             (when item-type (push item-type types))
-            (push (format "%s ::= %s space (%s (%s space %s)*)? space %s\n"
-                          value (funcall quote "[") item-value (funcall quote ",")
-                          item-value (funcall quote "]")) rules)
+            (push (format "%s ::= %s space %s space %s\n"
+                          value (funcall quote "[") items-rule (funcall quote "]")) rules)
             (let ((space-rule "space ::= | \" \" | \"\\n\"{1,2} [ \\t]{0,20}\n"))
               (unless (member space-rule rules) (push space-rule rules)))))
         (when (and (equal type "object") properties)
