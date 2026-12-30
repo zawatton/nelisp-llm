@@ -629,7 +629,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
             (unless close
               (cond
                (comment
-                (error "Unclosed Jinja comment at byte %d" open))
+                (error "lexer: missing end of comment tag"))
                (statement
                 (error "parser: Parser Error: Expected %%} (Got )"))
                ((string-empty-p
