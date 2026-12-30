@@ -2810,14 +2810,15 @@ Return the grammar rules under NAME, falling back to a string rule."
           (setq result (plist-put result :maximum maximum))))
       result)))
 
-(defun nl-llm-toolcall--harmony-xml-schema-count (schema key default)
+(defun nl-llm-toolcall--harmony-xml-schema-count (schema key default &optional path)
   "Read non-negative JSON Schema count KEY from SCHEMA like b13726."
   (if (not (plist-member schema key))
       default
     (let* ((raw (plist-get schema key))
            (value (and (integerp raw) (nl-llm-peg--grammar-schema-int32 raw))))
       (unless (and value (>= value 0))
-        (error "JSON schema error at #: %s must be a non-negative integer"
+        (error "JSON schema error at %s: %s must be a non-negative integer"
+               (or path "#")
                (substring (symbol-name key) 1)))
       value)))
 
@@ -4165,8 +4166,11 @@ Return the grammar rules under NAME, falling back to a string rule."
              (tuple-items (nl-llm-toolcall--harmony-xml-tuple-items-p schema))
              (format-type (plist-get schema :format))
              (pattern (plist-get schema :pattern))
-             (min-length (nl-llm-toolcall--harmony-xml-schema-count schema :minLength 0))
-             (max-length (nl-llm-toolcall--harmony-xml-schema-count schema :maxLength 2147483647))
+             (schema-path (format "#/properties/%s" name))
+             (min-length (nl-llm-toolcall--harmony-xml-schema-count
+                          schema :minLength 0 schema-path))
+             (max-length (nl-llm-toolcall--harmony-xml-schema-count
+                          schema :maxLength 2147483647 schema-path))
              (value
               (cond
                (ref-name (format "harmony-xml-parameter-value-%d" index))
