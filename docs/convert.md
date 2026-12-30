@@ -890,3 +890,10 @@ Jais tensor modification now executes the source's transpose rules for fused
 attention and MLP weights, scales embeddings and output weights, maps canonical
 names through the JAIS tensor map, and updates ALiBi state. Its source-driven
 oracle compares 1,288 hand and randomized tensors on Emacs and NeLisp.
+
+Gemma3 tensor modification follows `Gemma3Model.modify_tensors`: token embedding
+rows are limited to the SentencePiece token count or to the JSON vocabulary plus
+added-token count, norm weights receive the `Gemma3RMSNorm` shift, and names then
+flow through `ModelBase.modify_tensors`. The source-executed oracle covers both
+tokenizer branches, mapping failures, and 1,280 seeded tensor shapes; all 1,285
+cases pass on Emacs and NeLisp.

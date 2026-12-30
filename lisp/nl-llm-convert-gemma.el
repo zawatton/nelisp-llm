@@ -46,6 +46,18 @@
   "Return Gemma3RMSNorm's b13726 shift for tensor NAME."
   (if (string-suffix-p "norm.weight" name) 1.0 0.0))
 
+(defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
+  "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
+  (when (string-match-p "embed_tokens.weight" name)
+    (setq data (cl-subseq data 0 (min vocab-size (length data)))))
+  (let* ((shift (nl-llm-convert-gemma3-norm-shift name))
+         (data (if (/= shift 0.0)
+                   (nl-llm-convert--gemma-shift-data data shift)
+                 data))
+         (new-name (nl-llm-convert-map-tensor-name tensor-map name))
+         (final-name (nl-llm-convert-map-tensor-name tensor-map new-name)))
+    (list :outputs (list (cons final-name data)))))
+
 (defun nl-llm-convert--gemma-shift-data (data offset)
   "Add OFFSET elementwise to list-like tensor DATA."
   (cond ((numberp data) (+ data offset))
