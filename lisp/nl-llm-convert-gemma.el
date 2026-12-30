@@ -135,6 +135,35 @@ differ by one float32 ULP, as documented for Gemma3n activation sparsity."
                         (mapcar (lambda (type) (if (equal type "sliding_attention") t :false))
                                 layer-types))))))
 
+(defun nl-llm-convert-gemma3n-stack-matrices (matrices)
+  "Apply Gemma3NModel._stack_matrices to TENSOR plist MATRICES.
+Each tensor has :shape and :data. Return nil if any tensor has zero elements;
+otherwise return a stacked tensor plist with a new leading dimension."
+  (let ((nonempty
+         (cl-every
+          (lambda (matrix)
+            (> (let ((shape (plist-get matrix :shape)))
+                 (if shape (apply #'* shape) 1))
+               0))
+          matrices)))
+    (when nonempty
+      (unless matrices
+        (error "RuntimeError: stack expects a non-empty TensorList"))
+      (let* ((shape (plist-get (car matrices) :shape))
+             (mismatch
+              (cl-position-if-not
+               (lambda (matrix) (equal (plist-get matrix :shape) shape))
+               matrices)))
+        (when mismatch
+          (let ((other-shape (plist-get (nth mismatch matrices) :shape)))
+            (error "RuntimeError: stack expects each tensor to be equal size, but got %s at entry 0 and %s at entry %d"
+                   (format "[%s]" (mapconcat #'number-to-string shape ", "))
+                   (format "[%s]" (mapconcat #'number-to-string other-shape ", "))
+                   mismatch)))
+        (list :shape (cons (length matrices) shape)
+              :data (mapcar (lambda (matrix) (copy-tree (plist-get matrix :data)))
+                            matrices))))))
+
 (defun nl-llm-convert-gemma3-gguf-operations
     (hparams block-count rope-parameters file-type)
   "Return Gemma3Model.set_gguf_parameters calls from b13726."

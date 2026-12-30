@@ -971,3 +971,8 @@ fields from b13726. Generated parameter cases also exercise varied activation
 and layer-pattern lengths. PyTorch's inverse normal calculation can differ by
 one float32 ULP, as already documented in `docs/gguf.md`; the conversion port
 uses a float32-rounded Acklam inverse normal approximation.
+
+Gemma3n matrix stacking returns no tensor as soon as a matrix has zero
+`numel()`. Otherwise it stacks tensors along a new leading axis, including the
+source error for an empty list or mismatched shapes. 1,029 hand and seeded
+shape cases pass on Emacs and NeLisp.
