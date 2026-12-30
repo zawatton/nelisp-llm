@@ -312,6 +312,38 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
          expression)
     (match-string 2 expression)))
 
+(defun nl-llm-jinja--unexpected-operator (expression)
+  "Return an unsupported top-level operator token in EXPRESSION, if any."
+  (let ((position 0) (length (length expression)) (depth 0)
+        (quote-char nil) (escaped nil) unexpected)
+    (while (and (< position length) (not unexpected))
+      (let ((character (aref expression position)))
+        (cond
+         (quote-char
+          (cond (escaped (setq escaped nil))
+                ((eq character ?\\) (setq escaped t))
+                ((eq character quote-char) (setq quote-char nil)))
+          (setq position (1+ position)))
+         ((memq character '(39 34))
+          (setq quote-char character position (1+ position)))
+         ((memq character '(40 91 123))
+          (setq depth (1+ depth) position (1+ position)))
+         ((memq character '(41 93 125))
+          (setq depth (max 0 (1- depth)) position (1+ position)))
+         ((and (= depth 0)
+               (memq character '(33 37 38 42 43 45 47 60 61 62 94 126)))
+          (let ((start position))
+            (while (and (< position length)
+                        (memq (aref expression position)
+                              '(33 37 38 42 43 45 47 60 61 62 94 126)))
+              (setq position (1+ position)))
+            (let ((operator (substring expression start position)))
+              (unless (member operator '("+" "-" "*" "/" "//" "%" "~"
+                                         "==" "!=" ">" "<" ">=" "<="))
+                (setq unexpected operator)))))
+         (t (setq position (1+ position))))))
+    unexpected))
+
 (defun nl-llm-jinja--parse-expression (expression)
   "Compile one Jinja EXPRESSION into a small expression tree."
   (catch 'nl-llm-jinja--comparison-chain
@@ -323,6 +355,9 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
     (when (and (not nl-llm-jinja--expression-at-eof)
                (nl-llm-jinja--unclosed-parenthesis-p expression))
       (error "parser: Parser Error: Expected ) (Got }})"))
+    (let ((operator (nl-llm-jinja--unexpected-operator expression)))
+      (when operator
+        (error "parser: Parser Error: Expected }} (Got %s)" operator)))
     (when (string-empty-p expression)
       (error (if nl-llm-jinja--expression-at-eof
                  "parser: Parser Error: Unexpected EOF"
