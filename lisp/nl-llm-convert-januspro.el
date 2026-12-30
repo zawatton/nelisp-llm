@@ -52,6 +52,36 @@
                    hparams))))
     hparams))
 
+(defun nl-llm-convert-januspro-map-aligner-tensor (data name)
+  "Apply JanusProVisionModel._map_aligner_tensor to DATA and NAME."
+  (let* ((suffix (if (string-suffix-p ".bias" name) ".bias" ".weight"))
+         (prefix (cond ((string-prefix-p "model.aligner." name) "model.aligner.")
+                       ((string-prefix-p "aligner." name) "aligner.")))
+         (local-name (if prefix (substring name (length prefix)) nil))
+         (mm-index
+          (cond ((and local-name (string-prefix-p "fc1." local-name)) 0)
+                ((and local-name (string-prefix-p "hidden_layers." local-name))
+                 (let* ((start (length "hidden_layers."))
+                        (separator (string-match "\\." local-name start)))
+                   (unless separator
+                     (signal 'error
+                             (list (concat "ValueError: Unexpected Janus aligner tensor name: "
+                                           name))))
+                   (let* ((text (substring local-name start separator))
+                          (digits (nl-llm-convert--python-int-text text)))
+                     (unless digits
+                       (signal 'error
+                               (list (concat "ValueError: invalid literal for int() with base 10: "
+                                             (nl-llm-convert--python-repr text)))))
+                     (1+ (string-to-number digits))))))))
+    (unless prefix
+      (signal 'error (list (concat "ValueError: Unsupported Janus aligner prefix: " name))))
+    (unless mm-index
+      (signal 'error (list (concat "ValueError: Unsupported Janus aligner tensor: " name))))
+    (list (list (nl-llm-convert-format-model-tensor-name
+                 "MMPROJ" "V_MMPROJ" mm-index suffix)
+                data))))
+
 (provide 'nl-llm-convert-januspro)
 
 ;;; nl-llm-convert-januspro.el ends here

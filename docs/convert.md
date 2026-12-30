@@ -787,3 +787,9 @@ and derives it only when both `hidden_size` and `mlp_ratio` are present and
 non-null. The derived value uses Python ties-to-even rounding; the source-AST
 oracle checks the fallback and no-op branches, including explicit null and
 halfway values, and all 1,293 cases pass on Emacs and NeLisp.
+
+Janus-Pro aligner tensor names now map `fc1` to projector slot zero and
+`hidden_layers.N` to slot `N + 1`, preserving bias/weight suffixes and tensor
+objects. Its source-AST oracle checks both supported prefixes, malformed and
+unsupported names, integer parsing, and 1,280 seeded names; all 1,302 cases
+pass on Emacs and NeLisp.
