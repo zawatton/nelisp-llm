@@ -2787,14 +2787,33 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
           (mapcar (lambda (item) (list :type item)) (append type nil))))))
 
 (defun nl-llm-toolcall--harmony-xml-unwrapping-allof (schema)
-  "Resolve single-child SCHEMA allOf wrappers as llama.cpp b13726 does."
-  (let ((all-of (and (listp schema) (plist-get schema :allOf))))
-    (if (and all-of (= (length all-of) 1)
-             (cl-loop for tail on schema by #'cddr
-                      always (memq (car tail) '(:allOf :title :description :$schema :$id))))
-        (nl-llm-toolcall--harmony-xml-unwrapping-allof
-         (if (vectorp all-of) (aref all-of 0) (car all-of)))
-      schema)))
+  "Resolve supported object and single-child allOf schemas like b13726."
+  (let* ((all-of (and (listp schema) (plist-get schema :allOf)))
+         (children (and all-of (if (vectorp all-of) (append all-of nil) all-of))))
+    (cond
+     ((and children (= (length children) 1)
+           (cl-loop for tail on schema by #'cddr
+                    always (memq (car tail) '(:allOf :title :description :$schema :$id))))
+      (nl-llm-toolcall--harmony-xml-unwrapping-allof (car children)))
+     ((and children
+           (cl-every (lambda (child)
+                       (let ((child (nl-llm-toolcall--harmony-xml-unwrapping-allof child)))
+                         (or (equal (plist-get child :type) "object")
+                             (plist-member child :properties))))
+                     children))
+      (let ((properties (plist-get schema :properties))
+            (required (plist-get schema :required))
+            (result (copy-sequence schema)))
+        (dolist (child children)
+          (setq child (nl-llm-toolcall--harmony-xml-unwrapping-allof child)
+                properties (append properties (plist-get child :properties))
+                required (append required (plist-get child :required))))
+        (setq result (plist-put result :allOf nil)
+              result (plist-put result :type "object")
+              result (plist-put result :properties properties)
+              result (plist-put result :required (delete-dups required)))
+        result))
+     (t schema))))
 
 (defun nl-llm-toolcall--harmony-xml-integer-range
     (minimum maximum &optional decimals-left nested)
