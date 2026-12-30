@@ -3994,7 +3994,9 @@
         (and (eq 'translate-gemma (nl-llm-toolcall-parser-format translate))
              (equal "Hello in French" (plist-get result :content))
              (equal "" (plist-get result :reasoning))
-             (null (plist-get result :tool-calls)))))
+             (null (plist-get result :tool-calls))
+             (null (nl-llm-toolcall-trigger-words translate))
+             (equal "" (nl-llm-toolcall-grammar translate)))))
     (let ((translate (nl-llm-toolcall-parser "[source_lang_code] [target_lang_code]" nil))
           (count 0) (mismatches 0))
       (with-temp-buffer
