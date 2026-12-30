@@ -931,3 +931,8 @@ Gemma3 vision filtering now keeps only the four b13726 projector and vision
 prefixes, drops `vision_model.head.` tensors, normalizes `_weight`, and applies
 the inherited mmproj filter. All 2,062 hand and seeded source cases pass on
 Emacs and NeLisp.
+
+Gemma3 vision quantization forces `input_projection` to F16 and `.embeddings.`
+to F32 before falling back to the inherited FP8 rules. The source oracle covers
+both overrides, FP8 preserve/dequantize modes, dimensionality, and norm
+exceptions in 2,058 cases on Emacs and NeLisp.

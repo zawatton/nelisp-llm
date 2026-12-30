@@ -200,6 +200,16 @@ paths to decoded config.json objects. Return `(:module-paths PATHS
       (nl-llm-convert-mmproj-filter-tensor-name
        (replace-regexp-in-string "_weight" ".weight" name t t)))))
 
+(defun nl-llm-convert-gemma3-vision-force-quant
+    (name new-name bid n-dims architecture fp8-preserved fp8-dequantized fp8-as-q8)
+  "Apply Gemma3VisionModel.tensor_force_quant from b13726."
+  (cond ((string-match-p "input_projection" name) "F16")
+        ((string-match-p "\\.embeddings\\." name) "F32")
+        (t (nl-llm-convert-tensor-force-quant
+            architecture name new-name bid n-dims fp8-preserved
+            fp8-dequantized
+            (nl-llm-convert--python-truthy-p fp8-as-q8)))))
+
 (defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
   "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
   (when (string-match-p "embed_tokens.weight" name)
