@@ -119,8 +119,9 @@ def make_cases(seed):
             cases.append(case)
         elif kind == "builtin-alias":
             cases.append({"kind": kind,
-                          "function": rng.choice(["range", "tojson",
-                                                   "test_is_odd", "test_is_lower"]),
+                          "function": rng.choice(["range", "tojson", "dict",
+                                                   "namespace", "test_is_odd",
+                                                   "test_is_lower"]),
                           "number": rng.randint(-25, 25),
                           "text": rng.choice(TEXTS + ["alpha", "ßeta", "É"]),
                           "value": json_value(rng),
@@ -375,7 +376,8 @@ def make_cases(seed):
             cases.append({"kind": kind})
     # Ensure every seed exercises dynamic calls through a saved builtin value.
     cases.append({"kind": "builtin-alias",
-                  "function": rng.choice(["range", "tojson", "test_is_odd",
+                  "function": rng.choice(["range", "tojson", "dict",
+                                           "namespace", "test_is_odd",
                                            "test_is_lower"]),
                   "number": rng.randint(-25, 25),
                   "text": rng.choice(TEXTS + ["alpha", "ßeta", "É"]),
