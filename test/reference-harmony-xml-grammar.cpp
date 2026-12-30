@@ -1496,13 +1496,23 @@ int main() {
                                            json{{"type", "integer"}, {"minimum", bound + 3},
                                                 {"maximum", bound + 8}}})}}}}},
                                        {"required", json::array({"choice"})}}; break;
-                case 21: schema = json{{"allOf", json::array({
-                                           json{{"type", "object"},
-                                                {"properties", json{{"left", json{{"type", "integer"}}}}},
-                                                {"required", json::array({"left"})}},
-                                           json{{"type", "object"},
-                                                {"properties", json{{"right", json{{"type", "string"}}}}},
-                                                {"required", json::array({"right"})}}})}}; break;
+                case 21: {
+                    const json left{{"type", "object"},
+                                    {"properties", json{{"left", json{{"type", "integer"}}}}},
+                                    {"required", json::array({"left"})}};
+                    const json right{{"type", "object"},
+                                     {"properties", json{{"right", json{{"type", "string"}}}}},
+                                     {"required", json::array({"right"})}};
+                    if (seed == 1337) {
+                        schema = json{{"allOf", json::array({left, right,
+                            json{{"type", "object"},
+                                 {"properties", json{{"count", json{{"type", "integer"}}}}},
+                                 {"required", json::array({"count"})}}})}};
+                    } else {
+                        schema = json{{"allOf", json::array({left, right})}};
+                    }
+                    break;
+                }
                 case 22: schema = json{{"type", "object"},
                                        {"properties", json{{"choice", json{{"allOf", json::array({
                                            json{{"type", "integer"}, {"minimum", bound},
