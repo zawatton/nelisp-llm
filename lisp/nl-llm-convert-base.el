@@ -549,6 +549,50 @@ validated and stored by BeamModel.__init__."
            name)))
     (nl-llm-convert-filter-text-tensor-name rewritten)))
 
+(defun nl-llm-convert--python-tuple-repr (items)
+  "Format numeric ITEMS as a Python tuple literal."
+  (concat "(" (mapconcat (lambda (item) (format "%s" item)) items ", ")
+          (if (= (length items) 1) "," "") ")"))
+
+(defun nl-llm-convert-beam-validate-tensor-shape (name shape block-id
+                                                       dense-leading-count hparams)
+  "Run the shape and dense-expert checks at the start of Beam modify_tensors.
+NAME, SHAPE, BLOCK-ID, DENSE-LEADING-COUNT, and HPARAMS follow the source
+method.  Return nil when the checks pass; signal the reference assertion or
+ValueError message when they fail."
+  (let* ((n-heads (gethash "num_attention_heads" hparams))
+         (head-dim (gethash "head_dim" hparams))
+         (hidden-size (gethash "hidden_size" hparams))
+         (n-experts (gethash "num_experts" hparams))
+         (shape-text (nl-llm-convert--python-tuple-repr shape))
+         (expected nil)
+         (message nil))
+    (cond
+     ((string-suffix-p ".self_attn.gate_proj.bias" name)
+      (setq expected (list n-heads))
+      (unless (equal shape expected)
+        (setq message (format "%s: one gate bias per head expected, got %s"
+                              name shape-text))))
+     ((string-suffix-p ".self_attn.gate_proj.weight" name)
+      (setq expected (list (* n-heads head-dim) hidden-size))
+      (unless (equal shape expected)
+        (setq message (format "%s: %s" name shape-text))))
+     ((string-suffix-p ".mlp.gate.e_score_correction.bias" name)
+      (setq expected (list n-experts))
+      (unless (equal shape expected)
+        (setq message (format "%s: %s" name shape-text))))
+     ((or (string-suffix-p ".self_attn.q_norm.weight" name)
+          (string-suffix-p ".self_attn.k_norm.weight" name))
+      (setq expected (list head-dim))
+      (unless (equal shape expected)
+        (setq message (format "%s: per-head q/k norm expected, got %s"
+                              name shape-text)))))
+    (when message (error "%s" message))
+    (when (and block-id (< block-id dense-leading-count)
+               (string-match-p "\\.mlp\\.experts\\." name))
+      (error "Beam: expert tensor %s in a dense layer" name))
+    nil))
+
 (defun nl-llm-convert--object-get (object key &optional default)
   "Read KEY from JSON OBJECT represented by a hash table or association list."
   (if (hash-table-p object)

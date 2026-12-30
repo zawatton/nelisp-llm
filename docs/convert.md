@@ -92,6 +92,9 @@ expert routing fields, truthy top-k normalization, and optional logit softcap.
 The Beam tensor filter now matches the exact Beam/Text/ModelBase filter chain
 on 2,574 generated names, covering gate-bias rewrites, score-bias renames,
 language-model prefix removal, and multimodal tensor drops.
+Beam's shape assertions for attention gate tensors, expert correction bias,
+and per-head Q/K normalization plus its dense-layer expert rejection match
+1,546 reference-generated cases.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.
