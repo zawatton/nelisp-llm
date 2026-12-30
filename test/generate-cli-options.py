@@ -931,7 +931,7 @@ def reference_llama_bench_options(device_names):
             validator, allowed = "bench-truthy-auto", [
                 "on", "enabled", "true", "1", "off", "disabled", "false", "0", "auto", "-1"]
         elif "output_format_from_str" in body:
-            validator, allowed = None, ["none", "csv", "json", "jsonl", "md", "sql"]
+            validator, allowed = "bench-output-format", ["none", "csv", "json", "jsonl", "md", "sql"]
         elif "parse_devices_arg" in body:
             validator, allowed = "device-list", ["auto", "none", *device_names]
         elif "p.size() != 2" in body and "std::stoi" in body:
@@ -959,6 +959,8 @@ def reference_llama_bench_options(device_names):
             value_transform = "bench-enum-csv"
         elif validator == "bench-kv-type" and "string_split<std::string>" in body:
             value_transform = "bench-kv-type-csv"
+        elif validator == "bench-output-format":
+            value_transform = "bench-output-format"
         elif validator == "bench-pg":
             value_transform = "bench-pg-pair"
         elif validator == "bench-stoul" and "string_split<std::string>" in body:

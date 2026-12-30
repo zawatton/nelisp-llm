@@ -36,7 +36,7 @@ def source_rows(generator):
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
                                  "bench-pg-pair", "bench-bool-list",
-                                 "bench-unsigned-csv")
+                                 "bench-unsigned-csv", "bench-output-format")
                 or option["parameter"] == "cpu_mask"):
             rows[option["parameter"]] = option
     return list(rows.values())
@@ -63,6 +63,8 @@ def make_cases(rows, seed, count):
             values = ("0", "1", "0,1", "1,0", "1,1,0")
         elif transform == "bench-unsigned-csv":
             values = ("0", "1", "4096", "10,20", "128,512")
+        elif transform == "bench-output-format":
+            values = tuple(row.get("allowed_values", ()))
         else:
             values = ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9")
         return rng.choice(values)
@@ -176,6 +178,10 @@ int main(int argc, char ** argv) {
     std::cout << ",\"no_op_offload\":"; emit(params.no_op_offload);
     std::cout << ",\"no_host\":"; emit(params.no_host);
     std::cout << ",\"repack\":"; emit(params.repack);
+    std::cout << ",\"output_format\":"
+              << std::quoted(output_format_str(params.output_format));
+    std::cout << ",\"output_format_stderr\":"
+              << std::quoted(output_format_str(params.output_format_stderr));
     std::cout << ",\"fit_params_target\":"; emit(params.fit_params_target);
     std::cout << ",\"fit_params_min_ctx\":[";
     for (size_t i = 0; i < params.fit_params_min_ctx.size(); ++i) {
@@ -266,6 +272,8 @@ def lisp_expression(cases):
                       (or (plist-get parsed :repack) [])
                       (or (plist-get parsed :fit_params_target) [])
                       (or (plist-get parsed :fit_params_min_ctx) [])
+                      (or (plist-get parsed :output_format) [])
+                      (or (plist-get parsed :output_format_stderr) [])
                       (or (plist-get parsed :type_k) [])
                       (or (plist-get parsed :type_v) [])
                       (or (plist-get parsed :split_mode) [])
@@ -322,7 +330,8 @@ def main():
                                "poll", "n_gpu_layers", "n_cpu_moe", "main_gpu",
                                "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
                                "embeddings", "no_op_offload", "no_host", "repack",
-                               "fit_params_target", "fit_params_min_ctx", "type_k",
+                               "fit_params_target", "fit_params_min_ctx",
+                               "output_format", "output_format_stderr", "type_k",
                                "type_v", "split_mode", "load_mode",
                                "lazy_mode")
                 converted = (dict(zip(field_order, got))
