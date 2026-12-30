@@ -24,6 +24,8 @@ repository. The model registration inventory is generated separately in
 * `ModelBase.add_prefix_to_filename` with pathlib stem and suffix behavior;
 * `TextModel._try_set_pooling_type`, including modules.json selection, pooling
   flag precedence, embedding-config fallback, and classifier pooling/activation;
+* `BertModel.__init__` id2label dummy-output cleanup, including its integer-key
+  lookup behavior;
 * `TextModel.does_token_look_special` over string and UTF-8 byte inputs;
 * the token assembly loop from `TextModel.get_vocab_base`, including holes,
   added-token normalization, special classification, and token types;
@@ -114,6 +116,8 @@ negative and non-integer IDs, and a missing tokenizer result.
 Beam's complete `modify_tensors` method, including shape assertions, dense
 layer rejection, expert buffering, duplicate detection, and base transform
 yielding, matches 1,295 source-extracted multi-event streams.
+The BERT initializer label cleanup matches 1,547 source-extracted mappings,
+lists, strings, and absent/false label configurations.
 The Arctic `set_gguf_parameters` override matches 1,541 reference-generated
 cases for vocabulary size and integer RoPE dimension division, including
 uneven hidden-size/head-count ratios.

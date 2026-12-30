@@ -585,6 +585,28 @@ EMBEDDING-CONFIG is the parsed optional `embedding_config.json'."
                 operations))))
     (nreverse operations)))
 
+(defun nl-llm-convert-bert-classifier-labels (labels)
+  "Port the BertModel.__init__ id2label cleanup for LABELS.
+Remove the two-element AutoConfig dummy mapping only when integer key zero
+maps to `LABEL_0'; preserve other falsey label values as in Python."
+  (when (nl-llm-convert--python-truthy-p labels)
+    (let ((length (cond ((hash-table-p labels) (hash-table-count labels))
+                        ((sequencep labels) (length labels))
+                        (t (error "object of type '%s' has no len()"
+                                  (type-of labels))))))
+      (when (= length 2)
+        (let ((first (cond ((hash-table-p labels)
+                            (gethash 0 labels :missing))
+                           ((consp labels) (car labels))
+                           ((and (vectorp labels) (> (length labels) 0))
+                            (aref labels 0))
+                           ((stringp labels) (aref labels 0))
+                           (t :missing))))
+          (when (eq first :missing) (error "0"))
+          (when (equal first "LABEL_0")
+            (setq labels nil))))))
+  labels)
+
 (defun nl-llm-convert-beam-gguf-operations (hparams dense-leading-count)
   "Return b13726 BeamModel.set_gguf_parameters calls after parent calls.
 HPARAMS is the model configuration and DENSE-LEADING-COUNT is the value
