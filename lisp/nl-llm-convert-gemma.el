@@ -126,6 +126,23 @@ metadata lookup."
   "Return EmbeddingGemma._get_dense_prefix for MODULE-PATH."
   (if (equal module-path "2_Dense") "dense_2" "dense_3"))
 
+(defun nl-llm-convert-embedding-gemma-extra-tensors (module-tensors tensor-map)
+  "Return EmbeddingGemma.generate_extra_tensors outputs.
+MODULE-TENSORS is an ordered list of (MODULE-PATH . TENSORS) entries, where
+each TENSORS value is an ordered list of (SOURCE-NAME . DATA) entries."
+  (let (outputs)
+    (dolist (module module-tensors)
+      (let ((prefix (nl-llm-convert-embedding-gemma-dense-prefix (car module))))
+        (dolist (tensor (cdr module))
+          (let ((name (car tensor)) (data (cdr tensor)))
+            (when (string-suffix-p ".weight" name)
+              (let* ((source-name
+                      (replace-regexp-in-string "linear" prefix name t t))
+                     (new-name
+                      (nl-llm-convert-map-tensor-name tensor-map source-name)))
+                (push (cons new-name (copy-tree data)) outputs)))))))
+    (nreverse outputs)))
+
 (defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
   "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
   (when (string-match-p "embed_tokens.weight" name)

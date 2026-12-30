@@ -914,3 +914,9 @@ NeLisp.
 `EmbeddingGemma._get_dense_prefix` returns `dense_2` only for `2_Dense` and
 `dense_3` for every other input; 1,036 source-executed values pass on both
 runtimes.
+
+`EmbeddingGemma.generate_extra_tensors` reads each configured dense module in
+order, skips non-weight entries, replaces every `linear` substring with that
+module's dense prefix, maps the resulting name, and clones the tensor. Its
+source-executed test covers 1,280 seeded module and tensor arrangements; all
+1,287 cases pass on Emacs and NeLisp.
