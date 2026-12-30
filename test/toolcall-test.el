@@ -2641,7 +2641,7 @@
           (forward-line 1)))
       (nl-llm-toolcall-test-check
        (format "Harmony XML b13726 PEG fixture (%d cases)" count)
-       (and (= count 263) (= mismatches 0)))
+       (and (= count 271) (= mismatches 0)))
       (let ((nonparallel
              (nl-llm-toolcall-parser
               "<|constrain|>xml <rfl:parameter name=\"arg1\">"

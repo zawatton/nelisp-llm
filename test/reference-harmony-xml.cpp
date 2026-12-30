@@ -67,7 +67,7 @@ int main(int argc, char ** argv) {
                 p.tool_open(p.literal(" to=") + p.tool_name(p.literal(name)) +
                             p.literal("<|channel|>analysis <|constrain|>xml<|message|>")) +
                 p.tool_args(p.zero_or_more(arg + p.optional(p.literal("\n")))) +
-                p.tool_close(p.optional(eog_parser | p.peek(start))));
+                p.tool_close(p.optional(p.literal("<|end|>") | eog_parser | p.peek(start))));
             tool_choice |= p.rule("tool-" + name, call);
         }
         auto tool_calls = allow_parallel ? tool_choice + p.zero_or_more(start + tool_choice)
@@ -100,6 +100,13 @@ int main(int argc, char ** argv) {
         "<|start|>assistant to=missing<|channel|>analysis <|constrain|>xml<|message|>"
         "<rfl:parameter name=\"x\">\n1\n</rfl:parameter><|call|>",
     };
+    for (const auto & token : std::vector<std::string>{
+             "<|end|>", "<|call|>", "<|return|>", "<|endoftext|>", "<|im_end|>",
+             "<|fim_pad|>", "<|repo_name|>", "<|file_sep|>"}) {
+        inputs.push_back(
+            "<|start|>assistant to=special_function<|channel|>analysis <|constrain|>xml<|message|>"
+            "<rfl:parameter name=\"arg1\">\n7\n" + token);
+    }
     if (nonparallel) {
         inputs = {inputs[3]};
     }

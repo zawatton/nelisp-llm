@@ -1250,7 +1250,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
       (let* ((start (match-beginning 0)) (body (match-end 0))
              (name (match-string 1 text))
              (eog (string-match
-                   "<|\\(?:call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
+                   "<|\\(?:end\\|call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
                    text body))
              (eog-end (and eog (match-end 0)))
              (next (string-match "<|start|>assistant" text body))
@@ -1264,7 +1264,7 @@ Respect JSON quotes when OPEN/CLOSE are braces.  Nil means incomplete."
                  (close (string-match "\n</rfl:parameter>" text value-start))
                  (open (string-match "<rfl:parameter name=\"" text value-start))
                  (end-token (string-match
-                             "<|\\(?:call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
+                             "<|\\(?:end\\|call\\|return\\|endoftext\\|im_end\\|fim_pad\\|repo_name\\|file_sep\\)|>"
                              text value-start))
                  (value-end
                   (let ((ends (delq nil
