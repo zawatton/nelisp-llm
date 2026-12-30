@@ -1790,16 +1790,80 @@ MAPPED is the inverse layer map accepted by
           (when value (puthash name value result))))
       result)))
 
+(defun nl-llm-quantize-target-cached-scores
+    (directory state &optional ignored-types locked-names)
+  "Convert decoded checkpoint STATE records into target score records.
+DIRECTORY is the current parsed GGUF model.  IGNORED-TYPES are GGML names or
+IDs removed by `--target-exclude'.  LOCKED-NAMES lists tensors that may use
+the current GGUF type if exclusion removes every cached candidate.  Missing
+checkpoint tensor names are skipped like b13726's cache lookup; scores for
+present names retain their stored byte/error values."
+  (let ((records (plist-get state :records))
+        (tensor-table (make-hash-table :test 'equal))
+        (seen (make-hash-table :test 'equal))
+        (ignored nil)
+        (locked (or locked-names nil))
+        (result nil))
+    (unless (and (listp directory) (listp state) (listp records)
+                 (listp ignored-types) (listp locked))
+      (error "Invalid cached target score inputs"))
+    (setq ignored
+          (mapcar (lambda (type)
+                    (if (integerp type) type
+                      (let* ((name (downcase
+                                    (if (symbolp type) (symbol-name type) type)))
+                             (entry
+                              (cl-find name nl-llm-ggml--enum-names
+                                       :key (lambda (item)
+                                              (symbol-name (cdr item)))
+                                       :test #'string=)))
+                        (car entry))))
+                  ignored-types))
+    (dolist (tensor (plist-get directory :tensors))
+      (puthash (plist-get tensor :name) tensor tensor-table))
+    (dolist (record records)
+      (let* ((name (plist-get record :name))
+             (tensor (gethash name tensor-table))
+             (candidates
+              (cl-remove-if
+               (lambda (candidate) (memq (plist-get candidate :type) ignored))
+               (mapcar
+                (lambda (candidate)
+                  (let* ((copy (copy-sequence candidate))
+                         (type (plist-get copy :type))
+                         (id (if (integerp type) type
+                               (car (rassq type nl-llm-ggml--enum-names)))))
+                    (unless id (error "Invalid cached candidate type %S" type))
+                    (plist-put copy :type id)))
+                (plist-get record :candidates)))))
+        (when (and tensor (not (gethash name seen)))
+          (puthash name t seen)
+          (when (and (null candidates) (member name locked))
+            (let ((type (plist-get tensor :type)))
+              (setq candidates
+                    (list (list :type type
+                                :bytes (plist-get tensor :byte-size)
+                                :bpw (/ (* 8.0 (plist-get tensor :byte-size))
+                                        (float (plist-get tensor :elements)))
+                                :error 0.0)))))
+          (unless candidates
+            (error "Tensor %s has no checkpoint candidates after exclusion"
+                   name))
+          (push (list :name name :n-elements (plist-get tensor :elements)
+                      :candidates candidates)
+                result))))
+    (nreverse result)))
+
 (defun nl-llm-quantize-target-plan-gguf-model
-    (directory options &optional imatrix pinned mapped)
+    (directory options &optional imatrix pinned mapped cached-state)
   "Build a b13726 target plan for GGUF DIRECTORY using OPTIONS.
 IMATRIX is a path, a parsed imatrix result, or a tensor-name weight map.
 PINNED is an optional list of :name/:type plists.  MAPPED is an optional
 original-layer to replacement-layer map.  The reference candidate pool is
 used; normalized imatrix values and activations feed the scorer, and usable
 DKL rows scale measured candidate errors after inverse layer remapping.
-Return the plan and scoring diagnostics.  This is the model-level Lisp entry
-point behind target sizing."
+Return the plan and scoring diagnostics.  CACHED-STATE may be a compatible
+decoded checkpoint plist; its saved candidates replace tensor rescoring."
   (nl-llm-quantize-validate-target-options options)
   (unless imatrix
     (error "--target-bpw/--target-size require an imatrix but none was provided"))
@@ -1831,9 +1895,15 @@ point behind target sizing."
          (prepared (nl-llm-quantize-prepare-probes
                     (if matrix-record matrix nil) options))
          (scores
-          (nl-llm-quantize-target-score-gguf-directory
-           directory nl-llm-quantize-target-candidate-type-pool
-           values activations ignored nil options))
+          (if (and cached-state
+                   (eq (plist-get cached-state :probed)
+                       (equal (plist-get prepared :scoring) "measured")))
+              (nl-llm-quantize-target-cached-scores
+               directory cached-state ignored
+               (mapcar (lambda (pin) (plist-get pin :name)) pinned))
+            (nl-llm-quantize-target-score-gguf-directory
+             directory nl-llm-quantize-target-candidate-type-pool
+             values activations ignored nil options)))
          (mode (plist-get prepared :scoring))
          (probe-result nil)
          (probed-names nil))
