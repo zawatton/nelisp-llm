@@ -27,6 +27,20 @@
           (list 'add_layer_norm_eps epsilon)
           (list 'add_file_type file-type))))
 
+(defun nl-llm-convert-jais2-gguf-operations (hparams block-count file-type)
+  "Return Jais2Model.set_gguf_parameters calls from b13726."
+  (let ((parent (nl-llm-convert-jais-gguf-operations
+                 hparams block-count file-type)))
+    (let* ((hidden (nl-llm-convert--jais-required hparams "hidden_size"))
+           (heads (nl-llm-convert--jais-required hparams "num_attention_heads"))
+           (default-head-dim
+            (if (zerop heads)
+                (signal 'error
+                        (list "ZeroDivisionError: integer division or modulo by zero"))
+              (floor hidden heads)))
+           (head-dim (gethash "head_dim" hparams default-head-dim)))
+      (append parent (list (list 'add_rope_dimension_count head-dim))))))
+
 (provide 'nl-llm-convert-jais)
 
 ;;; nl-llm-convert-jais.el ends here
