@@ -464,6 +464,7 @@ zero and signed minimum values.
 Jinja methods on Integer, Float, Boolean, `None`, and undefined receivers now
 follow the per-type built-in tables in b13726 `value.cpp`. Numeric `abs`,
 `int`, `float`, `safe`, `string`, and `tojson`, Boolean conversions, `None`'s
-empty `items`, and array/string `default` methods have reference fixtures.
+empty sequence methods (including `items` and `rejectattr`), undefined methods,
+and array/string `default` methods have reference fixtures.
 Unknown method calls on string, numeric, Boolean, `None`, object, array, and
 undefined receivers compare their exact b13726 callee diagnostics.

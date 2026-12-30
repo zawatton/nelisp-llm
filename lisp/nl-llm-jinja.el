@@ -1550,7 +1550,7 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
    ((member name '("length" "sum" "wordcount")) 0)
    ((member name '("first" "last" "max" "min")) nl-llm-jinja--missing)
    ((member name '("items" "list" "map" "reject" "reverse" "select"
-                   "selectattr" "sort" "unique")) [])
+                   "selectattr" "rejectattr" "sort" "unique")) [])
    ((member name '("capitalize" "join" "lower" "replace" "safe" "string"
                    "trim"
                    "strip" "title" "truncate" "upper")) "")
