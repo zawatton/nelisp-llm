@@ -303,3 +303,9 @@ BERT's Sentence-Transformers dense projection extra tensor method matches 69 sou
 
 Bienenelfe1's constructor hparam aliases match 66 b13726 executions, including override of preexisting aliases and list/scalar expert widths.
 Bienenelfe1's GGUF method matches 66 source executions for shared expert width, empty and varied layer-type patterns, and SIGMOID gating metadata.
+# BitNet
+
+BitNet's SentencePiece vocabulary delegation and its model-specific linear
+RoPE scaling metadata (`LINEAR`, factor `1.0`) now match the b13726 methods in
+Emacs and NeLisp tests. The full weight quantization and tensor path remains
+outside this method-level increment.

@@ -891,6 +891,13 @@ branch is not selected. WEIGHT is supplied by the safetensors reader."
                       (gethash "layer_types" hparams)))
         (list 'add_expert_gating_func "SIGMOID")))
 
+(defun nl-llm-convert-bitnet-operations ()
+  "Return BitnetModel-specific b13726 vocabulary and GGUF writer calls.
+The inherited TextModel GGUF calls are emitted by the common writer."
+  (list (list 'set_vocab_sentencepiece)
+        (list 'add_rope_scaling_type "LINEAR")
+        (list 'add_rope_scaling_factor 1.0)))
+
 (defun nl-llm-convert-model-module (architecture &optional mmproj)
   "Return the b13726 conversion module for ARCHITECTURE.
 When MMPROJ is non-nil, consult the MMPROJ_MODEL_MAP; otherwise use
