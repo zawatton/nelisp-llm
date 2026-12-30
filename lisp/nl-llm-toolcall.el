@@ -3974,6 +3974,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (item-format (plist-get items :format))
                  (item-min-length (or (plist-get items :minLength) 0))
                  (item-max-length (or (plist-get items :maxLength) 2147483647))
+                 (item-minimum (plist-get items :minimum))
+                 (item-maximum (plist-get items :maximum))
                  (item-value (cond ((or item-const-p item-enum item-union
                                         (and (equal item-type "object") item-properties)
                                         (and (equal item-type "array") item-items))
@@ -3986,7 +3988,11 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                     (format "%s-item" value))
                                    ((and (equal item-type "string")
                                          (equal item-format "uuid")) "uuid")
-                                   ((equal item-type "integer") "integer")
+                                   ((equal item-type "integer")
+                                    (if (or (plist-member items :minimum)
+                                            (plist-member items :maximum))
+                                        (format "%s-item" value)
+                                      "integer"))
                                    ((equal item-type "number") "number")
                                    ((equal item-type "boolean") "boolean")
                                    ((equal item-type "null") "null")
@@ -4037,6 +4043,13 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                               (mapconcat #'identity (nreverse alternatives) " | "))
                       rules)
                 (dolist (line branch-rules) (push line rules))))
+            (when (and (equal item-type "integer")
+                       (or (plist-member items :minimum) (plist-member items :maximum)))
+              (push (format "%s ::= (%s)\n" item-value
+                            (nl-llm-toolcall--harmony-xml-integer-range
+                             (or item-minimum (- (expt 2 63)))
+                             (or item-maximum (1- (expt 2 63)))))
+                    rules))
             (when (and (equal item-type "object") item-properties)
               (let ((item-rules
                      (nl-llm-toolcall--harmony-xml-object-schema-rules
