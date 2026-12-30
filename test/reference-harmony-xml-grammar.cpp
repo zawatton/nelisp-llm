@@ -2,10 +2,24 @@
 // Emit b13726 scalar-schema PEG rules used by Harmony XML parameters.
 #include "chat-peg-parser.h"
 #include "json-schema-to-grammar.h"
+#include <cstdint>
 #include <iostream>
+#include <random>
 #include <set>
 #include <sstream>
 #include <string>
+#include <vector>
+
+static std::string hex_text(const std::string & text) {
+    static const char digits[] = "0123456789abcdef";
+    std::string result;
+    result.reserve(text.size() * 2);
+    for (unsigned char c : text) {
+        result.push_back(digits[c >> 4]);
+        result.push_back(digits[c & 15]);
+    }
+    return result;
+}
 
 int main() {
     using json = common_json;
@@ -357,5 +371,57 @@ int main() {
     for (std::string line; std::getline(pattern_format_lines, line);) {
         if (line.rfind("harmony-xml-parameter-value-23 ::= ", 0) == 0)
             std::cout << "pattern-format\t" << line << '\n';
+    }
+    const std::vector<uint32_t> pattern_seeds = {
+        1337, 2025, 24301, 19088743, 124076833, 12648430, 2880249322, 3735928559
+    };
+    const std::vector<std::string> atoms = {"[A-Z]", "[0-9]", "[a-z]", "a", "x", "-", "."};
+    const std::vector<std::string> quantifiers = {"", "*", "+", "?", "{2}", "{1,3}", "{2,4}"};
+    size_t case_index = 0;
+    for (const auto seed : pattern_seeds) {
+        std::mt19937 random(seed);
+        for (int iteration = 0; iteration < 48; iteration++) {
+            auto choose = [&](size_t size) { return random() % size; };
+            std::string pattern;
+            if (choose(4) == 0) {
+                const int branch_count = 2 + choose(2);
+                pattern = choose(2) == 0 ? "^(?:" : "^(";
+                for (int branch = 0; branch < branch_count; branch++) {
+                    if (branch) pattern += "|";
+                    const int atom_count = 1 + choose(3);
+                    for (int atom = 0; atom < atom_count; atom++) {
+                        auto value = atoms[choose(atoms.size() - 1)];
+                        pattern += value;
+                        if (value != ".") pattern += quantifiers[choose(4)];
+                    }
+                }
+                pattern += ")$";
+            } else {
+                pattern = "^";
+                const int atom_count = 1 + choose(5);
+                for (int atom = 0; atom < atom_count; atom++) {
+                    pattern += atoms[choose(atoms.size())];
+                    pattern += quantifiers[choose(quantifiers.size())];
+                }
+                pattern += "$";
+            }
+            const std::string name = "harmony-xml-pattern-random-" + std::to_string(case_index++);
+            auto parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+                return p.schema(p.json(), name, json{{"type", "string"}, {"pattern", pattern}});
+            });
+            const auto grammar = build_grammar([&](const common_grammar_builder & builder) {
+                parser.build_grammar(builder);
+            });
+            std::istringstream grammar_lines(grammar);
+            std::string selected;
+            for (std::string line; std::getline(grammar_lines, line);) {
+                if (line.rfind(name + " ::= ", 0) == 0 ||
+                    line.rfind(name + "-", 0) == 0 || line.rfind("dot ::= ", 0) == 0) {
+                    selected += line + '\n';
+                }
+            }
+            std::cout << "random\t" << seed << '\t' << case_index - 1 << '\t'
+                      << hex_text(pattern) << '\t' << hex_text(selected) << '\n';
+        }
     }
 }

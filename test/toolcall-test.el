@@ -2862,6 +2862,32 @@
                       #'nl-llm-toolcall--gbnf-literal)))
         (nl-llm-toolcall-test-check "Harmony XML class alternatives match b13726"
           (equal expected-line (and actual (substring actual 0 (1- (length actual)))))))
+      (let ((count 0) (mismatches 0) seeds)
+        (with-temp-buffer
+          (insert-file-contents
+           "test/fixtures/llama-b13726-harmony-xml-pattern-random.tsv")
+          (goto-char (point-min))
+          (while (not (eobp))
+            (let* ((fields (split-string (buffer-substring-no-properties
+                                          (line-beginning-position) (line-end-position)) "\t"))
+                   (seed (nth 1 fields))
+                   (index (nth 2 fields))
+                   (pattern (nl-llm-toolcall-test-unhex (nth 3 fields)))
+                   (expected (nl-llm-toolcall-test-unhex (nth 4 fields)))
+                   (name (concat "harmony-xml-pattern-random-" index))
+                   (expected-lines (sort (split-string expected "\n" t) #'string<))
+                   (actual (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+                            pattern name #'nl-llm-toolcall--gbnf-literal))
+                   (actual-lines (sort (split-string (or actual "") "\n" t) #'string<)))
+              (cl-pushnew seed seeds :test #'equal)
+              (setq count (1+ count))
+              (unless (equal expected-lines actual-lines)
+                (setq mismatches (1+ mismatches))))
+            (forward-line 1)))
+        (nl-llm-toolcall-test-check
+         (format "Harmony XML seeded pattern grammar differential (%d cases; seeds %s)"
+                 count (mapconcat #'identity (nreverse seeds) ","))
+         (and (= count 384) (= mismatches 0))))
       (let* ((schema '(:type "object" :properties (:count (:type "integer"))))
              (typed-parser
               (nl-llm-toolcall-parser
