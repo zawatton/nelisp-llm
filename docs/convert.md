@@ -1090,6 +1090,9 @@ onto the vision hidden size and the audio embedding dimension onto the audio
 hidden size, then clears the unused transformer dimensions in both configs.
 1,029 source-executed hparam cases pass on Emacs and NeLisp.
 
+Gemma4 Unified multimodal metadata overrides the parent projector identifiers
+with `gemma4uv` and `gemma4ua`, matching the source writer call sequence.
+
 The hand-case sample for these Gemma3n and Gemma4 methods is recorded in
 [convert-hand-cases.md](convert-hand-cases.md), generated from the paired
 b13726 oracle fixture outputs.

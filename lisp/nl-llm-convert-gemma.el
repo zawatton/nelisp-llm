@@ -1068,6 +1068,11 @@ When TENSOR-MAP is non-nil, use it for the final GGUF name mapping."
       (puthash key 0 audio-hparams))
     (list :vision-hparams vision-hparams :audio-hparams audio-hparams)))
 
+(defun nl-llm-convert-gemma4-unified-mmproj-gguf-operations ()
+  "Return Gemma4UnifiedVisionAudioModel projector type writer calls."
+  '((add_clip_vision_projector_type "gemma4uv")
+    (add_clip_audio_projector_type "gemma4ua")))
+
 (defun nl-llm-convert-gemma-gguf-operations (hparams rope-parameters block-count file-type)
   "Return GemmaModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--gemma-required hparams "max_position_embeddings"))
