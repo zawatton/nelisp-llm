@@ -2946,26 +2946,30 @@ separators.  DEPTH tracks recursive containers."
       (pcase (car-safe argument)
         ('unpack
          (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
-           (setq result
-                 (nconc result
-                        (cond ((nl-llm-jinja--array-like-p value)
-                               (nl-llm-jinja--array-values value))
-                              ((listp value) value)
-                              (t (error "Jinja * argument requires a sequence")))))))
+           (if (nl-llm-jinja--array-like-p value)
+               (setq result
+                     (nconc result
+                            (nl-llm-jinja--array-values value)))
+             (error "Argument after * must be an array, got %s"
+                    (nl-llm-jinja--argument-value-type-name value)))))
         ('kw-unpack
          (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
            (cond
             ((hash-table-p value)
              (maphash (lambda (key item)
                         (unless (stringp key)
-                          (error "Jinja ** argument keys must be strings"))
+                          (error "Keyword argument key must be a string, got %s"
+                                 (nl-llm-jinja--argument-value-type-name key)))
                         (setq result (nconc result (list (cons key item))))) value))
-            ((listp value)
+            ((and (consp value) (consp (car value)))
              (dolist (pair value)
                (unless (and (consp pair) (stringp (car pair)))
-                 (error "Jinja ** argument must be a string-keyed mapping"))
+                 (error "Keyword argument key must be a string, got %s"
+                        (nl-llm-jinja--argument-value-type-name
+                         (car-safe pair))))
                (setq result (nconc result (list pair)))))
-            (t (error "Jinja ** argument requires a mapping")))))
+            (t (error "Argument after ** must be an object, got %s"
+                      (nl-llm-jinja--argument-value-type-name value))))))
         (_ (setq result
                  (nconc result (list (nl-llm-jinja--eval argument vars)))))))
     result))
@@ -3124,17 +3128,28 @@ When CALLER is non-nil, bind it as the macro's caller function."
                      (nl-llm-jinja--eval (nth 2 argument) vars)) result))
         ('kw-unpack
          (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
-           (dolist (pair (if (hash-table-p value)
-                             (let (pairs)
-                               (maphash (lambda (key item)
-                                          (push (cons key item) pairs)) value)
-                               (nreverse pairs))
-                           value))
-             (push (list 'kw (car pair) (cdr pair)) result))))
+           (let ((pairs
+                  (cond
+                   ((hash-table-p value)
+                    (let (pairs)
+                      (maphash (lambda (key item)
+                                 (push (cons key item) pairs)) value)
+                      (nreverse pairs)))
+                   ((and (consp value) (consp (car value))) value)
+                   (t (error "Argument after ** must be an object, got %s"
+                             (nl-llm-jinja--argument-value-type-name value))))))
+             (dolist (pair pairs)
+               (unless (stringp (car-safe pair))
+                 (error "Keyword argument key must be a string, got %s"
+                        (nl-llm-jinja--argument-value-type-name
+                         (car-safe pair))))
+               (push (list 'kw (car pair) (cdr pair)) result)))))
         ('unpack
          (let ((value (nl-llm-jinja--eval (cadr argument) vars)))
-           (dolist (item (if (nl-llm-jinja--array-like-p value)
-                             (nl-llm-jinja--array-values value) value))
+           (unless (nl-llm-jinja--array-like-p value)
+             (error "Argument after * must be an array, got %s"
+                    (nl-llm-jinja--argument-value-type-name value)))
+           (dolist (item (nl-llm-jinja--array-values value))
              (push (list 'pos item) result))))
         (_ (push (list 'pos (nl-llm-jinja--eval argument vars)) result))))
     (nreverse result)))
@@ -4264,6 +4279,13 @@ When CALLER is non-nil, bind it as the macro's caller function."
         ((and (consp value) (consp (car value))) "Object")
         ((listp value) "Array")
         (t "Undefined")))
+
+(defun nl-llm-jinja--argument-value-type-name (value)
+  "Return VALUE's type label with its undefined lookup hint when present."
+  (if (and (eq value nl-llm-jinja--missing)
+           nl-llm-jinja--undefined-hint)
+      (format "Undefined (hint: '%s')" nl-llm-jinja--undefined-hint)
+    (nl-llm-jinja--value-type-name value)))
 
 (defun nl-llm-jinja--typed-argument-error (type value &optional function)
   "Signal the reference's type error for expected TYPE and VALUE."

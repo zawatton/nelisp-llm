@@ -1,0 +1,1 @@
+{{ range(*[3])|tojson }}|{{ range(*[1, 7, 2])|tojson }}|{{ tojson({"a": 1}, **{"sort_keys": true}) }}|{% macro combine(a, b=0) %}{{ a }}/{{ b }}{% endmacro %}{{ combine(*[3], **{"b": 4}) }}|{{ "a,b,c".split(*[",", 1])|tojson }}
