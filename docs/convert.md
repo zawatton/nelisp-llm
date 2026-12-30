@@ -903,3 +903,10 @@ its Gemma3 defaults and overrides in source order. The source-executed oracle
 covers missing and explicit fields, removed attention softcapping, final
 softcap truthiness, nested rope parameters, and 1,920 seeded parameter shapes;
 all 1,930 cases pass on Emacs and NeLisp.
+
+The `EmbeddingGemma` parameter override then restores `sliding_window` from the
+original config, emits dense layer feature dimensions in module order, and runs
+the inherited pooling and classifier metadata logic. Its source-executed oracle
+covers missing window data, dense layers, pooling modes, and invalid classifier
+settings across 1,152 seeded configurations; all 1,166 cases pass on Emacs and
+NeLisp.

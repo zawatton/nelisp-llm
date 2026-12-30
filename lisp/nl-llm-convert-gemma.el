@@ -89,6 +89,39 @@
             (list (list 'add_head_count_kv
                         (gethash "num_key_value_heads" hparams 4))))))
 
+(defun nl-llm-convert-embedding-gemma-gguf-operations
+    (hparams block-count rope-parameters file-type original-config
+             dense-enabled dense-dimensions modules pooling-configs embedding-config)
+  "Return EmbeddingGemma.set_gguf_parameters calls from b13726.
+ORIGINAL-CONFIG is its root config.json object.  DENSE-DIMENSIONS is an
+ordered list of (PREFIX INPUT-SIZE OUTPUT-SIZE) rows.  MODULES,
+POOLING-CONFIGS, and EMBEDDING-CONFIG are inputs for the inherited pooling
+metadata lookup."
+  (let* ((operations (nl-llm-convert-gemma3-gguf-operations
+                      hparams block-count rope-parameters file-type))
+         (missing (make-symbol "missing"))
+         (original-window (gethash "sliding_window" original-config missing))
+         (configured-window (gethash "sliding_window" hparams missing)))
+    (when (eq modules :null) (setq modules nil))
+    (when (eq embedding-config :null) (setq embedding-config nil))
+    (when (or (eq original-window missing) (eq original-window :null))
+      (error "sliding_window not found in model config - this is required for the model"))
+    (when (eq configured-window missing)
+      (error "%ssliding_window%s" (string 39) (string 39)))
+    (setq operations
+          (append operations (list (list 'add_sliding_window original-window))))
+    (when (nl-llm-convert--python-truthy-p dense-enabled)
+      (dolist (dimensions dense-dimensions)
+        (setq operations
+              (append operations
+                      (list (list 'add_dense_features_dims
+                                  (nth 0 dimensions)
+                                  (nth 1 dimensions)
+                                  (nth 2 dimensions)))))))
+    (append operations
+            (nl-llm-convert-pooling-operations
+             modules pooling-configs embedding-config hparams))))
+
 (defun nl-llm-convert-gemma3-modify-step (name data tensor-map vocab-size)
   "Apply one Gemma3Model.modify_tensors step with resolved VOCAB-SIZE."
   (when (string-match-p "embed_tokens.weight" name)
