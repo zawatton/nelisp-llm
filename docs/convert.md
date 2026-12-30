@@ -769,3 +769,9 @@ lookup order, Python false-value fallbacks, and per-layer KV-head schedule. Its
 source-AST oracle checks missing aliases, zero-period boundary behavior,
 negative offsets, and 1,280 seeded configurations; all 1,304 cases pass on
 Emacs and NeLisp.
+
+Janus-Pro vision parameter conversion now reuses the MMProj writer sequence,
+then emits the `janus_pro` projector, layer norm epsilon, and GELU or SiLU flags
+only for matching case-folded activation names. Its source-AST oracle checks
+missing processor keys, default and explicit epsilons, activation variants, and
+1,280 seeded vision configurations; all 1,292 cases pass on Emacs and NeLisp.

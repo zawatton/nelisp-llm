@@ -2797,13 +2797,13 @@ that remain and the canonical GGUF scale tensors that should be written."
                                       mistral-image-mean
                                     (let ((value (gethash "image_mean" preprocessor-config :missing)))
                                       (if (eq value :missing)
-                                          (error "KeyError: 'image_mean'") value))))
+                                          (signal 'error (list "KeyError: 'image_mean'")) value))))
                             (list 'add_vision_image_std
                                   (if (nl-llm-convert--python-truthy-p is-mistral)
                                       mistral-image-std
                                     (let ((value (gethash "image_std" preprocessor-config :missing)))
                                       (if (eq value :missing)
-                                          (error "KeyError: 'image_std'") value)))))))))
+                                          (signal 'error (list "KeyError: 'image_std'")) value)))))))))
     (when (nl-llm-convert--python-truthy-p has-audio)
       (unless (hash-table-p audio-hparams) (error "AssertionError"))
       (setq operations
