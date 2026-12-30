@@ -1418,6 +1418,13 @@ Return the rightmost match when RIGHTMOST is non-nil, otherwise the leftmost."
                                             "greaterthan" "lt" "lessthan" "ne"))
                          "Function '' expected between 2 and 2 arguments, got 1"
                        "Function '' expected between 2 and 999 arguments, got 1"))))
+    (when (and has-test
+               (member test-name '("eq" "equalto" "ge" "gt"
+                                   "greaterthan" "lt" "lessthan" "ne"))
+               (> (- (length arguments) test-position) 2))
+      (signal 'error
+              (list (format "Function '' expected between 2 and 2 arguments, got %d"
+                            (- (length arguments) test-position)))))
     (vconcat
      (cl-remove-if-not
       (lambda (item)
