@@ -5245,6 +5245,26 @@ The b13726 target-state hash substitutes its HASH_MAGIC when the result is 0."
             index (1+ index)))
     (if (= hash 0) nl-llm-quantize--state-hash-magic hash)))
 
+(defun nl-llm-quantize-state-file-name (model-id general-name arch-name
+                                             &optional explicit-path)
+  "Resolve b13726's checkpoint path from MODEL-ID, names, and EXPLICIT-PATH.
+GENERAL-NAME is reduced to its slash-delimited basename and ASCII spaces are
+changed to underscores.  Empty general names fall back to ARCH-NAME.  A
+nonempty EXPLICIT-PATH overrides the model-derived name; an empty one does not."
+  (unless (and (integerp model-id) (>= model-id 0) (< model-id (ash 1 64))
+               (or (null general-name) (stringp general-name))
+               (stringp arch-name)
+               (or (null explicit-path) (stringp explicit-path)))
+    (error "Invalid target checkpoint filename arguments"))
+  (if (and explicit-path (not (string= explicit-path "")))
+      explicit-path
+    (let* ((name (or general-name ""))
+           (slash (string-match "/[^/]*\\'" name))
+           (base (if slash (substring name (1+ slash)) name))
+           (base (subst-char-in-string ?\s ?_ base)))
+      (format "%s-%016x.bpw_state" (if (string= base "") arch-name base)
+              model-id))))
+
 (defun nl-llm-quantize--state-map-items (state key)
   "Return sorted map entries for STATE's KEY, or nil when KEY is absent."
   (when (plist-member state key)
