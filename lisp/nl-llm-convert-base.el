@@ -416,6 +416,50 @@ callback receives the final NAME, flat DATA, SHAPE, and BLOCK-ID."
               name (concat name ".weight"))))
     (funcall parent-transform name data shape block-id)))
 
+(defun nl-llm-convert-nomicbert-init (hparams tokenizer-xlmr-p)
+  "Apply b13726 NomicBertModel.__init__ checks to HPARAMS.
+TOKENIZER-XLMR-P controls the inherited XLM-RoBERTa position adjustment.
+Return a plist with the normalized model architecture, position offset, and
+mutated hparams."
+  (let* ((is-moe (nl-llm-convert--python-truthy-p
+                  (gethash "moe_every_n_layers" hparams)))
+         (architecture (if is-moe "NOMIC_BERT_MOE" "NOMIC_BERT"))
+         (position-offset (when (nl-llm-convert--python-truthy-p tokenizer-xlmr-p)
+                            (nl-llm-convert-bert-xlmr-tokenizer-init hparams)))
+         (positions (gethash "n_positions" hparams :missing))
+         (trained (gethash "max_trained_positions" hparams 2048)))
+    (when (eq positions :missing)
+      (signal 'error (list (concat (string 39) "n_positions" (string 39)))))
+    (cond ((and (equal positions 8192) (equal trained 2048))
+           (puthash "n_positions" 2048 hparams))
+          ((and (equal positions 2048) (equal trained 2048))
+           (puthash "n_positions" 512 hparams))
+          (t (signal 'error
+                     (list (format "unrecognized parameters: n_positions=%s, max_trained_positions=%s"
+                                   positions trained)))))
+    (unless (equal (gethash "activation_function" hparams)
+                   (if is-moe "gelu" "swiglu"))
+      (signal 'error (list "")))
+    (unless (eq (gethash "causal" hparams) :false)
+      (signal 'error (list "")))
+    (dolist (key '("qkv_proj_bias" "mlp_fc1_bias" "mlp_fc2_bias"))
+      (unless (eq (gethash key hparams) (if is-moe t :false))
+        (signal 'error (list ""))))
+    (unless (eq (gethash "prenorm" hparams) :false)
+      (signal 'error (list "")))
+    (unless (and (numberp (gethash "rotary_emb_fraction" hparams))
+                 (= (gethash "rotary_emb_fraction" hparams) 1.0))
+      (signal 'error (list "")))
+    (unless (eq (gethash "rotary_emb_interleaved" hparams) :false)
+      (signal 'error (list "")))
+    (unless (or (null (gethash "rotary_emb_scale_base" hparams))
+                (eq (gethash "rotary_emb_scale_base" hparams) :null))
+      (signal 'error (list "")))
+    (list :is-moe (if is-moe t :false)
+          :architecture architecture
+          :position-offset position-offset
+          :hparams hparams)))
+
 (defun nl-llm-convert-distilbert-gguf-operations ()
   "Return b13726 DistilBertModel.set_gguf_parameters writer operations."
   (cons (list 'add_layer_norm_eps 1e-12)

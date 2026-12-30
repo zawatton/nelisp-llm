@@ -229,3 +229,7 @@ filter behavior inherited from TextModel.
 NomicBERT's expert tensor view and transpose now match 1,283 source-executed
 cases for `w1`, `w2`, ordinary tensors, mixed expert-count key precedence,
 and multi-shape value sequences.
+
+NomicBERT initialization now matches 1,294 source-executed configurations
+across dense/MoE mode, RoBERTa pad offsets, trained position limits, and every
+activation, bias, causal, prenorm, and RoPE assertion branch.
