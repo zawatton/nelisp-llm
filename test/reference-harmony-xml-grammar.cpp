@@ -1385,7 +1385,7 @@ int main() {
     };
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
-        for (int case_index = 0; case_index < 45; case_index++) {
+        for (int case_index = 0; case_index < 47; case_index++) {
             int shape = case_index == 0 ? 3 : case_index == 1 ? 1 : case_index == 2 ? 2 : case_index + 1;
             // The extra-property object union is large; keep its exact reference
             // output once, while sampling an unbounded root integer in the other seeds.
@@ -1671,6 +1671,20 @@ int main() {
                                        {"items", json{{"type", "object"},
                                            {"additionalProperties", json{{"type", "integer"},
                                                {"minimum", 1}, {"maximum", 9}}}}}}; break;
+                case 46: schema = json{{"type", "array"},
+                                       {"items", json{{"type", "object"},
+                                           {"properties", json{{"fixed", json{{"type", "string"}}}}},
+                                           {"required", json::array({"fixed"})},
+                                           {"additionalProperties", json{{"type", "integer"},
+                                               {"minimum", bound}, {"maximum", bound + 3}}}}}}; break;
+                case 47: {
+                    const std::vector<std::string> unknown_formats = {
+                        "email", "hostname", "ipv4", "ipv6", "uri", "uri-reference", "json-pointer",
+                    };
+                    schema = json{{"type", "string"},
+                                  {"format", unknown_formats[seed % unknown_formats.size()]}};
+                    break;
+                }
                 default: schema = json{{"type", "object"},
                                        {"properties", json{{"name", json{{"type", "string"}}}}},
                                        {"additionalProperties", json{{"type", "array"},
