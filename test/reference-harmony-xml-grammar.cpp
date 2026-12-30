@@ -1307,7 +1307,10 @@ int main() {
     for (const uint32_t seed : schema_seeds) {
         std::mt19937 rng(seed);
         for (int case_index = 0; case_index < 41; case_index++) {
-            const int shape = case_index == 0 ? 0 : case_index == 1 ? 1 : case_index + 1;
+            int shape = case_index == 0 ? 3 : case_index == 1 ? 1 : case_index == 2 ? 2 : case_index + 1;
+            // The extra-property object union is large; keep its exact reference
+            // output once, while sampling an unbounded root integer in the other seeds.
+            if (case_index == 8 && seed != 1337) shape = 0;
             const int bound = 1 + static_cast<int>(rng() % 4);
             const std::string name = "harmony-xml-parameter-value-random";
             json object_branch{{"type", "object"},
@@ -1319,7 +1322,9 @@ int main() {
                 case 0: schema = json{{"type", "integer"}, {"minimum", bound * 10 + 8}}; break;
                 case 1: schema = json{{"type", "integer"}, {"exclusiveMinimum", 4.1},
                                       {"exclusiveMaximum", 9.8}}; break;
-                case 2: schema = json{{"type", "string"}, {"pattern", "^[A-Z]{2}$"}}; break;
+                case 2: schema = json{{"type", "array"},
+                                      {"items", json{{"type", "string"},
+                                                     {"pattern", "^[A-Z]{2}$"}}}}; break;
                 case 3: schema = json{{"type", "string"}, {"minLength", bound},
                                       {"maxLength", bound + 2}}; break;
                 case 4: schema = json{{"type", "object"},
