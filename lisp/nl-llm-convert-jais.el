@@ -12,6 +12,13 @@
                                      (nl-llm-convert--python-repr key))))
       value)))
 
+(defun nl-llm-convert-jais-filter-tensor-name (name)
+  "Apply b13726 JaisModel.filter_tensors to NAME.
+
+Drop attention bias buffers; normalize other names through ModelBase."
+  (unless (string-suffix-p ".attn.bias" name)
+    (nl-llm-convert-filter-base-tensor-name name)))
+
 (defun nl-llm-convert-jais-gguf-operations (hparams block-count file-type)
   "Return JaisModel.set_gguf_parameters calls from b13726."
   (let* ((context (nl-llm-convert--jais-required hparams "n_positions"))

@@ -830,3 +830,7 @@ parity tests. Janus-Pro is also marked done after its text and vision filters,
 vision initialization, GGUF parameters, aligner mapping, and tensor modification
 passed their source-driven Emacs and NeLisp tests; the other registrations
 remain explicitly not done.
+
+Jais filtering now drops names ending in `.attn.bias` and otherwise applies
+the exact `ModelBase.filter_tensors` rewrites. Its source-AST oracle covers
+1,296 hand and randomized names on Emacs and NeLisp.
