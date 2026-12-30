@@ -271,6 +271,16 @@ TextModel/ModelBase filter chain; otherwise return the BERT-local result."
         (funcall parent-filter name)
       name)))
 
+(defun nl-llm-convert-bert-sequence-classification-filter (name generator)
+  "Apply b13726 BertForSequenceClassification.filter_tensors to NAME.
+GENERATOR is retained in the returned tensor pair.  The class rewrite runs
+before the inherited BertModel and TextModel tensor filters."
+  (setq name (replace-regexp-in-string (regexp-quote "pooler.dense")
+                                       "classifier.dense" name t t))
+  (let ((filtered (nl-llm-convert-bert-filter-tensor-name
+                   name #'nl-llm-convert-filter-text-tensor-name)))
+    (when filtered (list filtered generator))))
+
 (defun nl-llm-convert-bert-modify-tensor-step (name data block-id labels
                                                     parent-transform)
   "Apply BertModel.modify_tensors' classifier rename and parent delegation.

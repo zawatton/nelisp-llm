@@ -166,3 +166,8 @@ assertion.
 BERT's `_xlmroberta_tokenizer_init` position offset now matches 1,288 cases
 executed from the b13726 method, covering absent and null padding IDs, zero
 and nonzero IDs, negative values, boolean IDs, and optional position limits.
+
+The `BertForSequenceClassification.filter_tensors` override now runs through
+its exact b13726 inheritance chain on 1,299 generated names. Coverage includes
+one and repeated `pooler.dense` substitutions, BERT gamma/beta rewrites,
+classifier and MLM names, and TextModel multimodal skip rules.
