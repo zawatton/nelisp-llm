@@ -390,6 +390,18 @@ int main() {
             line.rfind("dot ::= ", 0) == 0)
             std::cout << "group-dot-star\t" << line << '\n';
     }
+    auto nested_pattern_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-pattern-nested",
+                        json{{"type", "string"}, {"pattern", "^(?:ab|(?:cd|ef))$"}});
+    });
+    const auto nested_pattern_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        nested_pattern_parser.build_grammar(builder);
+    });
+    std::istringstream nested_pattern_lines(nested_pattern_grammar);
+    for (std::string line; std::getline(nested_pattern_lines, line);) {
+        if (line.rfind("harmony-xml-pattern-nested ::= ", 0) == 0)
+            std::cout << "nested\t" << line << '\n';
+    }
     auto uuid_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
         return p.schema(p.json(), "harmony-xml-parameter-value-22",
                         json{{"type", "string"}, {"format", "uuid"}});
@@ -441,7 +453,20 @@ int main() {
         for (int iteration = 0; iteration < 48; iteration++) {
             auto choose = [&](size_t size) { return random() % size; };
             std::string pattern;
-            if (choose(4) == 0) {
+            if (choose(8) == 0) {
+                auto nested_atom = [&]() {
+                    auto value = atoms[choose(atoms.size())];
+                    if (value != "." && (value.empty() || value.front() != '\\'))
+                        value += quantifiers[choose(4)];
+                    return value;
+                };
+                pattern = "^(?:" + nested_atom() + "|(?:" + nested_atom() + "|" + nested_atom() + "))";
+                const int ending = choose(5);
+                pattern += ending == 0 ? ".*$" :
+                           ending == 1 ? "+$" :
+                           ending == 2 ? "*$" :
+                           ending == 3 ? "?$" : "$";
+            } else if (choose(4) == 0) {
                 const int branch_count = 2 + choose(2);
                 pattern = choose(2) == 0 ? "^(?:" : "^(";
                 for (int branch = 0; branch < branch_count; branch++) {

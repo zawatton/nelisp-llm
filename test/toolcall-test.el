@@ -2920,6 +2920,21 @@
                 (insert-file-contents
                  "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
                 (split-string (buffer-string) "\n" t)))
+             (fixture-line
+              (car (cl-remove-if-not
+                    (lambda (line) (string-prefix-p "nested\t" line)) fixture-lines)))
+             (expected-line (and fixture-line (cadr (split-string fixture-line "\t"))))
+             (actual
+              (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+               "^(?:ab|(?:cd|ef))$" "harmony-xml-pattern-nested"
+               #'nl-llm-toolcall--gbnf-literal)))
+        (nl-llm-toolcall-test-check "Harmony XML nested alternatives match b13726"
+          (equal expected-line (and actual (substring actual 0 (1- (length actual)))))))
+      (let* ((fixture-lines
+              (with-temp-buffer
+                (insert-file-contents
+                 "test/fixtures/llama-b13726-harmony-xml-pattern-grammar.txt")
+                (split-string (buffer-string) "\n" t)))
              (expected-lines
               (sort (mapcar (lambda (line) (cadr (split-string line "\t")))
                             (cl-remove-if-not

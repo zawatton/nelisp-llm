@@ -2479,6 +2479,125 @@ markers remain in content until their call can be parsed."
          (t (setq position (1+ position))))))
     (and valid closed position)))
 
+(defun nl-llm-toolcall--harmony-xml-pattern-group-bounds (pattern)
+  "Return the first balanced parenthesized group bounds in PATTERN."
+  (let ((position 0) (start nil) (depth 0) (class nil) (escaped nil) (end nil))
+    (while (and (< position (length pattern)) (null end))
+      (let ((char (aref pattern position)))
+        (cond
+         (escaped (setq escaped nil))
+         ((eq char ?\\) (setq escaped t))
+         ((eq char ?\[) (setq class t))
+         ((and class (eq char ?\])) (setq class nil))
+         ((not class)
+          (cond ((eq char ?\()
+                 (unless start (setq start position))
+                 (setq depth (1+ depth)))
+                ((and start (eq char ?\)))
+                 (setq depth (1- depth))
+                 (when (= depth 0) (setq end position))))))
+        (setq position (1+ position))))
+    (and start end (cons start end))))
+
+(defun nl-llm-toolcall--harmony-xml-pattern-split-alternatives (pattern)
+  "Split PATTERN on unescaped top-level regex alternatives."
+  (let ((position 0) (start 0) (depth 0) (class nil) (escaped nil) (parts nil))
+    (while (< position (length pattern))
+      (let ((char (aref pattern position)))
+        (cond
+         (escaped (setq escaped nil))
+         ((eq char ?\\) (setq escaped t))
+         ((eq char ?\[) (setq class t))
+         ((and class (eq char ?\])) (setq class nil))
+         ((not class)
+          (cond ((eq char ?\() (setq depth (1+ depth)))
+                ((eq char ?\)) (setq depth (1- depth)))
+                ((and (= depth 0) (eq char ?|))
+                 (push (substring pattern start position) parts)
+                 (setq start (1+ position))))))
+        (setq position (1+ position))))
+    (nreverse (cons (substring pattern start) parts))))
+
+(defun nl-llm-toolcall--harmony-xml-pattern-rule-expression (rule quote)
+  "Extract the expression and helper definitions from one generated RULE."
+  (when rule
+    (let* ((lines (split-string rule "\n" t))
+           (line (car lines))
+           (prefix (concat " ::= " (funcall quote "\"") " ("))
+           (suffix (concat ") " (funcall quote "\"")))
+           (start (and line (string-match (regexp-quote prefix) line)))
+           (end (and start (string-match (regexp-quote suffix) line
+                                         (+ start (length prefix))))))
+      (when end
+        (cons (substring line (+ start (length prefix)) end)
+              (if (cdr lines) (concat (mapconcat #'identity (cdr lines) "\n") "\n") ""))))))
+
+(defun nl-llm-toolcall--harmony-xml-pattern-fragment (pattern name quote depth)
+  "Compile unanchored PATTERN to an expression and helper rules."
+  (when (and (<= depth 128) (stringp pattern))
+    (let ((bounds (nl-llm-toolcall--harmony-xml-pattern-group-bounds pattern)))
+      (if (null bounds)
+          (nl-llm-toolcall--harmony-xml-pattern-rule-expression
+           (nl-llm-toolcall--harmony-xml-simple-pattern-rule
+            (concat "^" pattern "$") name quote) quote)
+        (let* ((open (car bounds)) (close (cdr bounds))
+               (prefix (substring pattern 0 open))
+               (group-open-end (if (and (< (+ open 2) (length pattern))
+                                        (string= (substring pattern open (+ open 3)) "(?:"))
+                                   (+ open 3) (1+ open)))
+               (inner (substring pattern group-open-end close))
+               (suffix (substring pattern (1+ close)))
+               (quantifier (and (not (string-empty-p suffix))
+                                (memq (aref suffix 0) '(?* ?+ ??))
+                                (char-to-string (aref suffix 0))))
+               (tail (if quantifier (substring suffix 1) suffix))
+               (prefix-part (and (not (string-empty-p prefix))
+                                 (nl-llm-toolcall--harmony-xml-pattern-fragment
+                                  prefix (concat name "-prefix") quote (1+ depth))))
+               (branches (nl-llm-toolcall--harmony-xml-pattern-split-alternatives inner))
+               (branch-parts
+                (cl-loop for branch in branches for index from 0
+                         collect (nl-llm-toolcall--harmony-xml-pattern-fragment
+                                  branch (format "%s-alt-%d" name index) quote (1+ depth))))
+               (tail-part (and (not (string-empty-p tail))
+                               (nl-llm-toolcall--harmony-xml-pattern-fragment
+                                tail (concat name "-tail") quote (1+ depth)))))
+          (when (and (or (string-prefix-p "(?:" (substring pattern open))
+                         (and (eq (aref pattern open) ?\()
+                              (or (= (+ open 1) (length pattern))
+                                  (not (eq (aref pattern (1+ open)) ??)))))
+                     (cl-every #'identity branch-parts)
+                     (or (string-empty-p prefix) prefix-part)
+                     (or (string-empty-p tail) tail-part))
+            (cons
+             (mapconcat #'identity
+                        (delq nil
+                              (list (and prefix-part (car prefix-part))
+                                    (concat "("
+                                            (mapconcat #'car branch-parts " | ") ")"
+                                            (or quantifier ""))
+                                    (and tail-part (car tail-part))))
+                        " ")
+             (concat (or (and prefix-part (cdr prefix-part)) "")
+                     (mapconcat #'cdr branch-parts "")
+                     (or (and tail-part (cdr tail-part)) "")))))))))
+
+(defun nl-llm-toolcall--harmony-xml-nested-pattern-rule (pattern name quote)
+  "Compile anchored PATTERN with nested noncapturing groups and alternatives."
+  (when (and (stringp pattern) (> (length pattern) 2)
+             (eq (aref pattern 0) ?^) (eq (aref pattern (1- (length pattern))) ?$)
+             (nl-llm-toolcall--harmony-xml-pattern-group-bounds
+              (substring pattern 1 -1)))
+    (let* ((compiled
+            (nl-llm-toolcall--harmony-xml-pattern-fragment
+             (substring pattern 1 -1) name quote 0))
+           (rules (and compiled
+                       (delete-dups (split-string (cdr compiled) "\n" t)))))
+      (when compiled
+        (concat name " ::= " (funcall quote "\"") " ("
+                (car compiled) ") " (funcall quote "\"") "\n"
+                (if rules (concat (mapconcat #'identity rules "\n") "\n") ""))))))
+
 (defun nl-llm-toolcall--harmony-xml-simple-pattern-rule (pattern name quote)
   "Compile anchored PATTERN made of literals, classes, dots, and repeats.
 Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
@@ -2486,6 +2605,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
     (or (nl-llm-toolcall--harmony-xml-escaped-pattern-rule pattern name quote)
         (nl-llm-toolcall--harmony-xml-pattern-alternation-dot-star-rule pattern name quote)
         (nl-llm-toolcall--harmony-xml-simple-pattern-alternation-rule pattern name quote)
+        (nl-llm-toolcall--harmony-xml-nested-pattern-rule pattern name quote)
         (when (and (stringp pattern) (> (length pattern) 2)
              (eq (aref pattern 0) ?^)
              (eq (aref pattern (1- (length pattern))) ?$))
