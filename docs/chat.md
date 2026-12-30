@@ -345,7 +345,9 @@ Array mutation alias propagation now walks nested mutable arrays and mappings
 with an identity visited set. The reference fixture for
 `tree.branch[0].payload` (`tree = {"branch": [{"payload": [1, 2]}]}`) verifies
 both `append(3)` and `pop(0)` update the nested payload in the root mapping.
-The broad 2,048-case random corpus passes with this traversal. Empty vectors
+The broad 2,048-case random corpus passes with this traversal and now includes
+computed namespace calls with positional and keyword macro arguments across 64
+printed seeds. Empty vectors
 need a boundary: Emacs gives separate `[]` literals the same `eq` identity, so
 a deep identity walk would replace unrelated empty arrays. A targeted nested
 empty payload is stored by its `var`/`member`/`index` path and has a passing
