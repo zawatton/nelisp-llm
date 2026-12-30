@@ -105,6 +105,45 @@ The random parameter oracle checks those defaults against a compiled reference."
                                    (= (plist-get env-result :n_ctx) 72)
                                    (= (plist-get cli-result :cpuparams_n_threads) 8)
                                    (= (plist-get cli-result :n_ctx) 72)))))
+  (nl-llm-cli-test--check "Windows config precedence and legacy migration"
+                          (let* ((base (make-temp-file "nl-llm-win-config-" t))
+                                 (program-data (expand-file-name "program" base))
+                                 (app-data (expand-file-name "user" base))
+                                 (legacy (expand-file-name "llama.cpp/config.ini"
+                                                           app-data))
+                                 (current (expand-file-name "llama/config.ini"
+                                                            app-data))
+                                 (process-environment
+                                  (copy-sequence process-environment))
+                                 values)
+                            (unwind-protect
+                                (progn
+                                  (make-directory (file-name-directory legacy) t)
+                                  (make-directory
+                                   (expand-file-name "llama.cpp" program-data) t)
+                                  (make-directory
+                                   (expand-file-name "llama" program-data) t)
+                                  (with-temp-file
+                                      (expand-file-name "llama.cpp/config.ini"
+                                                        program-data)
+                                    (insert "[*]\nthreads = 2\n"))
+                                  (with-temp-file
+                                      (expand-file-name "llama/config.ini"
+                                                        program-data)
+                                    (insert "[*]\nthreads = 3\n"))
+                                  (with-temp-file legacy
+                                    (insert "[*]\nthreads = 7\n"))
+                                  (setenv "PROGRAMDATA" program-data)
+                                  (setenv "APPDATA" app-data)
+                                  (setenv "XDG_CONFIG_HOME" nil)
+                                  (setq values
+                                        (nl-llm-args--system-ini-defaults
+                                         'windows-nt))
+                                  (and (= (plist-get values
+                                                     :cpuparams_n_threads) 7)
+                                       (file-exists-p current)
+                                       (not (file-exists-p legacy))))
+                              (delete-directory base t))))
   (nl-llm-cli-test--check "program option inventories"
                           (let ((ok (= (length nl-llm-args-program-option-names) 7)))
                             (dolist (entry nl-llm-args-program-option-names)

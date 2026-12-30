@@ -149,8 +149,11 @@ paths, including nested
 `common_params` assignments, are flattened into plist keys by the generator.
 `test/random-cli-option-mapping.py` checks all 351 spellings against those
 source-derived handler fields and each tool's own help inventory. Remaining cases are full metadata and parser
-behavior for other program-specific options, and Windows config paths and
-legacy config migration. Float option values use
+behavior for other program-specific options. Windows startup config discovery and
+legacy user-config migration now follow `common_params_apply_system_config`:
+PROGRAMDATA's `llama.cpp` then `llama` files, followed by APPDATA user config;
+legacy APPDATA `llama.cpp/config.ini` moves only when the destination is absent.
+Float option values use
 `std::stof`-style prefix parsing, binary32 rounding, signed zero, and range
 checks; three seeds of 1,000 inputs across nine shapes matched a compiled
 b13726 `std::stof` oracle on Emacs and NeLisp. Handler-side postprocessing now
@@ -292,6 +295,18 @@ temporary reference directory before running Lisp, so output files from one
 reference case cannot change a later file check. With those fixes, ten seeds of
 1,000 cases each matched `llama-perplexity` and `llama-imatrix` acceptance on
 Emacs and NeLisp (40,000 cases total, zero differences).
+
+The startup config reader now selects Unix or Windows system paths from the
+runtime platform. Windows checks `%PROGRAMDATA%\llama.cpp\config.ini` then
+`%PROGRAMDATA%\llama\config.ini`, migrates the old APPDATA
+`llama.cpp/config.ini` to APPDATA `llama/config.ini` when the destination
+does not exist, and applies user config after system config. An isolated
+temporary-directory test checks migration and precedence without touching
+host config. `make test-cli` and `make test-cli-nelisp` with `NELISP` set to the built
+NeLisp executable passed; each included the 10,000-case
+parser sweep and 76 reference hand cases with zero mismatches. The NeLisp
+run also compared 13,940 batched-benchmark rows and 4,251 expanded benchmark
+instances with zero differences.
 
 The randomized harness now gives the same `--help` argument to the reference
 and Lisp parser (except for `--docker-repo`, whose supplied value can trigger a

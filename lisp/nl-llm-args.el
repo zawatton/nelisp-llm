@@ -1292,18 +1292,40 @@ Global `*' options are applied first; unknown keys are ignored like config.ini."
   (with-temp-buffer
     (insert-file-contents path)
     (nl-llm-args-parse-ini (buffer-string) preset)))
-(defun nl-llm-args--system-ini-defaults ()
-  "Read reference system and user config.ini files in precedence order."
-  (let* ((home (getenv "HOME"))
-         (config-home (or (getenv "XDG_CONFIG_HOME")
-                          (and home (expand-file-name ".config" home))))
-         (paths (append '("/etc/llama.cpp/config.ini" "/etc/llama/config.ini")
-                        (and config-home
-                             (list (expand-file-name "llama/config.ini"
-                                                     config-home)))))
+(defun nl-llm-args--system-ini-defaults (&optional platform)
+  "Read system and user config.ini files in reference precedence order.
+PLATFORM defaults to `system-type'; tests may supply a platform symbol."
+  (let* ((windows (eq (or platform system-type) 'windows-nt))
+         (home (getenv "HOME"))
+         (config-home (if windows (getenv "APPDATA")
+                        (or (getenv "XDG_CONFIG_HOME")
+                            (and home (expand-file-name ".config" home)))))
+         (program-data (and windows (getenv "PROGRAMDATA")))
+         (paths (if windows
+                    (and program-data
+                         (list (expand-file-name "llama.cpp/config.ini"
+                                                 program-data)
+                               (expand-file-name "llama/config.ini"
+                                                 program-data)))
+                  '("/etc/llama.cpp/config.ini" "/etc/llama/config.ini")))
+         (legacy (and config-home
+                      (expand-file-name "llama.cpp/config.ini" config-home)))
+         (user (and config-home
+                    (expand-file-name "llama/config.ini" config-home)))
          (result nil))
+    ;; common_params_parse_ex moves the old user file once, then reads the
+    ;; current path. If the destination exists, preserve both files.
+    (when (and legacy user (file-exists-p legacy)
+               (not (or (file-exists-p user) (file-symlink-p user))))
+      (condition-case nil
+          (progn
+            (make-directory (file-name-directory user) t)
+            (rename-file legacy user))
+        (file-error nil)))
+    (setq paths (append paths
+                        (and user (list (if (file-readable-p user) user legacy)))))
     (dolist (path paths result)
-      (when (file-readable-p path)
+      (when (and path (file-readable-p path))
         (let ((preset (nl-llm-args-read-ini path)) key value)
           (while preset
             (setq key (pop preset) value (pop preset)
