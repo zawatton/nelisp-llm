@@ -32,11 +32,12 @@ def source_rows(generator):
         transform = option.get("value_transform")
         if ((transform == "bench-string-list"
              and option["parameter"] in ("model", "hf_file"))
-                or option["parameter"] == "reps"
+                or option["parameter"] in ("reps", "prio", "delay", "numa")
                 or transform in ("bench-int-range", "bench-int-range-negative",
                                  "bench-enum-csv", "bench-kv-type-csv",
                                  "bench-pg-pair", "bench-bool-list",
-                                 "bench-unsigned-csv", "bench-output-format")
+                                 "bench-unsigned-csv", "bench-output-format",
+                                 "bench-truthy-auto-csv")
                 or option["parameter"] == "cpu_mask"):
             rows[option["parameter"]] = option
     return list(rows.values())
@@ -49,6 +50,12 @@ def make_cases(rows, seed, count):
         transform = row.get("value_transform")
         if row["parameter"] == "reps":
             values = ("0", "1", "5", "17", "-1", "2tail")
+        elif row["parameter"] == "prio":
+            values = ("-1", "0", "1", "2", "3", "2tail")
+        elif row["parameter"] == "delay":
+            values = ("0", "1", "5", "-1", "2tail")
+        elif row["parameter"] == "numa":
+            values = tuple(row.get("allowed_values", ()))
         elif transform == "bench-int-range-negative":
             values = ("-1", "-2-2+1", "-2-4*2", "-3,0-2")
         elif transform == "bench-int-range":
@@ -65,6 +72,9 @@ def make_cases(rows, seed, count):
             values = ("0", "1", "4096", "10,20", "128,512")
         elif transform == "bench-output-format":
             values = tuple(row.get("allowed_values", ()))
+        elif transform == "bench-truthy-auto-csv":
+            values = ("on", "off", "auto", "enabled", "disabled", "true", "false",
+                      "1", "0", "-1", "on,auto", "off,on")
         else:
             values = ("single", "a,b", "", "a,,b", ",a,b,", "has space", "caf\u00e9")
         return rng.choice(values)
@@ -178,6 +188,13 @@ int main(int argc, char ** argv) {
     std::cout << ",\"no_op_offload\":"; emit(params.no_op_offload);
     std::cout << ",\"no_host\":"; emit(params.no_host);
     std::cout << ",\"repack\":"; emit(params.repack);
+    std::cout << ",\"prio\":" << static_cast<int>(params.prio);
+    std::cout << ",\"delay\":" << params.delay;
+    const char * numa_name = "disabled";
+    if (params.numa == GGML_NUMA_STRATEGY_DISTRIBUTE) numa_name = "distribute";
+    else if (params.numa == GGML_NUMA_STRATEGY_ISOLATE) numa_name = "isolate";
+    else if (params.numa == GGML_NUMA_STRATEGY_NUMACTL) numa_name = "numactl";
+    std::cout << ",\"numa\":" << std::quoted(numa_name);
     std::cout << ",\"output_format\":"
               << std::quoted(output_format_str(params.output_format));
     std::cout << ",\"output_format_stderr\":"
@@ -208,6 +225,11 @@ int main(int argc, char ** argv) {
     for (size_t i = 0; i < params.load_mode.size(); ++i) {
         if (i) std::cout << ',';
         std::cout << std::quoted(llama_load_mode_name(params.load_mode[i]));
+    }
+    std::cout << "],\"flash_attn\":[";
+    for (size_t i = 0; i < params.flash_attn.size(); ++i) {
+        if (i) std::cout << ',';
+        std::cout << std::quoted(llama_flash_attn_type_name(params.flash_attn[i]));
     }
     std::cout << "],\"lazy_mode\":[";
     for (size_t i = 0; i < params.lazy_mode.size(); ++i) {
@@ -274,6 +296,10 @@ def lisp_expression(cases):
                       (or (plist-get parsed :fit_params_min_ctx) [])
                       (or (plist-get parsed :output_format) [])
                       (or (plist-get parsed :output_format_stderr) [])
+                      (or (plist-get parsed :prio) [])
+                      (or (plist-get parsed :delay) [])
+                      (or (plist-get parsed :numa) [])
+                      (or (plist-get parsed :flash_attn) [])
                       (or (plist-get parsed :type_k) [])
                       (or (plist-get parsed :type_v) [])
                       (or (plist-get parsed :split_mode) [])
@@ -331,7 +357,9 @@ def main():
                                "n_pg", "cpu_mask", "cpu_strict", "no_kv_offload",
                                "embeddings", "no_op_offload", "no_host", "repack",
                                "fit_params_target", "fit_params_min_ctx",
-                               "output_format", "output_format_stderr", "type_k",
+                               "output_format", "output_format_stderr", "prio", "delay",
+                               "numa", "flash_attn",
+                               "type_k",
                                "type_v", "split_mode", "load_mode",
                                "lazy_mode")
                 converted = (dict(zip(field_order, got))

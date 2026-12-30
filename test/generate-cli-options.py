@@ -961,6 +961,8 @@ def reference_llama_bench_options(device_names):
             value_transform = "bench-kv-type-csv"
         elif validator == "bench-output-format":
             value_transform = "bench-output-format"
+        elif parameter == "numa" and validator == "bench-enum":
+            value_transform = "bench-numa"
         elif validator == "bench-pg":
             value_transform = "bench-pg-pair"
         elif validator == "bench-stoul" and "string_split<std::string>" in body:
@@ -2222,10 +2224,19 @@ def main():
        ((member (plist-get row :value-transform)
                 '("bench-enum-csv" "bench-kv-type-csv"))
         (split-string validated "," nil))
+       ((equal (plist-get row :value-transform) "bench-truthy-auto-csv")
+        (mapcar (lambda (item)
+                  (cond ((member item '("on" "enabled" "true" "1")) "enabled")
+                        ((member item '("off" "disabled" "false" "0")) "disabled")
+                        ((member item '("auto" "-1")) "auto")
+                        (t (user-error "invalid benchmark flash attention value"))))
+                (split-string validated "," nil)))
        ((equal (plist-get row :value-transform) "bench-bool-list")
         (mapcar (lambda (item)
                   (if (equal (string-trim item) "1") "true" "false"))
                 (split-string validated "," nil)))
+       ((equal (plist-get row :value-transform) "bench-numa")
+        (if (equal validated "") "distribute" validated))
        ((equal (plist-get row :value-transform) "bench-pg-pair")
         (vconcat (mapcar #'string-to-number (split-string validated "," nil))))
        ((equal (plist-get row :value-transform) "bench-unsigned-csv")
