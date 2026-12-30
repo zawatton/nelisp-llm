@@ -1,5 +1,5 @@
 // Ported from llama.cpp, MIT, Copyright (c) 2023-2026 The ggml authors
-// Emit the b13726 integer-schema PEG rules used by Harmony XML parameters.
+// Emit b13726 scalar-schema PEG rules used by Harmony XML parameters.
 #include "chat-peg-parser.h"
 #include "json-schema-to-grammar.h"
 #include <iostream>
@@ -26,5 +26,17 @@ int main() {
                 line.rfind("boolean ::= ", 0) == 0 || line.rfind("null ::= ", 0) == 0)
                 if (emitted.insert(line).second) std::cout << line << '\n';
         }
+    }
+    auto enum_parser = build_chat_peg_parser([&](common_chat_peg_builder & p) {
+        return p.schema(p.json(), "harmony-xml-parameter-value-5",
+                        json{{"enum", json::array({"red", "blue"})}});
+    });
+    const auto enum_grammar = build_grammar([&](const common_grammar_builder & builder) {
+        enum_parser.build_grammar(builder);
+    });
+    std::istringstream enum_lines(enum_grammar);
+    for (std::string line; std::getline(enum_lines, line);) {
+        if (line.rfind("harmony-xml-parameter-value-5 ::= ", 0) == 0 &&
+            emitted.insert(line).second) std::cout << line << '\n';
     }
 }

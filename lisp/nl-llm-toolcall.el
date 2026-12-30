@@ -2337,18 +2337,29 @@ markers remain in content until their call can be parsed."
                                                   (plist-get schema :properties))))
                             (cl-loop for (key child) on properties by #'cddr
                                      collect (cons (substring (symbol-name key) 1)
-                                                   (plist-get child :type))))))
-         (rules nil) (names nil) (index 0))
+                                                   child)))))
+         (rules nil)
+         (names nil)
+         (index 0))
     (dolist (parameter parameters)
-      (let* ((name (car parameter)) (type (cdr parameter))
-             (value (cond ((equal type "integer") "integer")
-                          ((equal type "number") "number")
-                          ((equal type "boolean") "boolean")
-                          ((equal type "null") "null")
-                          ((equal type "string") "string")
-                          ((member type '("object" "array")) "json-value")
-                          (t "( json-value | [^<]+ )"))))
+      (let* ((name (car parameter)) (schema (cdr parameter))
+             (type (plist-get schema :type))
+             (enum (plist-get schema :enum))
+             (value (if enum (format "harmony-xml-parameter-value-%d" index)
+                        (cond ((equal type "integer") "integer")
+                              ((equal type "number") "number")
+                              ((equal type "boolean") "boolean")
+                              ((equal type "null") "null")
+                              ((equal type "string") "string")
+                              ((member type '("object" "array")) "json-value")
+                              (t "( json-value | [^<]+ )")))))
         (push (format "harmony-xml-parameter-%d" index) names)
+        (when enum
+          (push (format "%s ::= (%s)\n" value
+                        (mapconcat (lambda (item)
+                                     (funcall quote
+                                              (nl-llm-toolcall--json-serialize-value item)))
+                                   enum " | ")) rules))
         (push (format "harmony-xml-parameter-%d ::= %s %s %s %s ( %s | %s )\n"
                       index (funcall quote "<rfl:parameter name=\"")
                       (funcall quote name) (funcall quote ">\n")
@@ -2357,21 +2368,27 @@ markers remain in content until their call can be parsed."
     (when parameters
       (concat "harmony-xml-parameter ::= " (mapconcat #'identity (nreverse names) " | ") "\n"
               (apply #'concat (nreverse rules))
-              (if (cl-some (lambda (parameter) (equal "boolean" (cdr parameter))) parameters)
+              (if (cl-some (lambda (parameter)
+                             (equal "boolean" (plist-get (cdr parameter) :type))) parameters)
                   "boolean ::= (\"true\" | \"false\")\n" "")
-              (if (cl-some (lambda (parameter) (equal "null" (cdr parameter))) parameters)
+              (if (cl-some (lambda (parameter)
+                             (equal "null" (plist-get (cdr parameter) :type))) parameters)
                   "null ::= \"null\"\n" "")
-              (if (cl-some (lambda (parameter) (equal "integer" (cdr parameter))) parameters)
+              (if (cl-some (lambda (parameter)
+                             (equal "integer" (plist-get (cdr parameter) :type))) parameters)
                   "integer ::= (\"-\"? integral-part)\nintegral-part ::= [0] | [1-9] [0-9]{0,15}\n"
                 "")
-              (if (cl-some (lambda (parameter) (equal "number" (cdr parameter))) parameters)
+              (if (cl-some (lambda (parameter)
+                             (equal "number" (plist-get (cdr parameter) :type))) parameters)
                   (concat
-                   (unless (cl-some (lambda (parameter) (equal "integer" (cdr parameter))) parameters)
+                   (unless (cl-some (lambda (parameter)
+                                      (equal "integer" (plist-get (cdr parameter) :type))) parameters)
                      "integral-part ::= [0] | [1-9] [0-9]{0,15}\n")
                    "decimal-part ::= [0-9]{1,16}\n"
                    "number ::= (\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?\n")
                 "")
-              (if (cl-some (lambda (parameter) (equal "string" (cdr parameter))) parameters)
+              (if (cl-some (lambda (parameter)
+                             (equal "string" (plist-get (cdr parameter) :type))) parameters)
                   (concat
                    "char ::= [^\"\\\\\\x7F\\x00-\\x1F] | [\\\\] ([\"\\\\bfnrt] | \"u\" [0-9a-fA-F]{4})\n"
                    "string ::= \"\\\"\" char* \"\\\"\"\n")
