@@ -4289,6 +4289,12 @@
     (let ((result (nl-llm-toolcall-parse parser "<think>reason</think>answer" nil)))
       (nl-llm-toolcall-test-check "reasoning extracted" (equal "reason" (plist-get result :reasoning)))
       (nl-llm-toolcall-test-check "content after reasoning" (equal "answer" (plist-get result :content))))
+    (let* ((input (mapconcat (lambda (_) "<think>r</think>")
+                             (number-sequence 0 4999) ""))
+           (result (nl-llm-toolcall--reasoning input)))
+      (nl-llm-toolcall-test-check "reasoning scanner scales repeated tags"
+        (and (equal "" (car result))
+             (equal (make-string 5000 ?r) (cadr result)))))
     (let ((result (nl-llm-toolcall-parse
                    parser "<|START_THINKING|>think<|END_THINKING|><|START_TEXT|>say<|END_TEXT|>" nil)))
       (nl-llm-toolcall-test-check "wrapped thinking marker" (equal "think" (plist-get result :reasoning)))
