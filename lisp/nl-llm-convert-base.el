@@ -1686,6 +1686,15 @@ OVERRIDDEN-MODIFIER indicates that a subclass overrides `modify_tensors'."
        groups)
       (list quant-config (nreverse fp8-configs) (if unsupported t :false)))))
 
+(defun nl-llm-convert-fp8-channel-scale-p (weight-shape scale-shape)
+  "Return whether SCALE-SHAPE is a b13726 per-output-channel FP8 scale.
+
+This is the `is_channel_scale' predicate in ModelBase's FP8 tensor pass."
+  (and (<= 1 (length scale-shape))
+       (<= (length scale-shape) (length weight-shape))
+       (= (car scale-shape) (car weight-shape))
+       (cl-every (lambda (size) (= size 1)) (cdr scale-shape))))
+
 (defun nl-llm-convert-fp8-scale-weight-name (scale-name model-tensor-names)
   "Resolve SCALE-NAME to its b13726 FP8 weight when present in the model."
   (let ((weight-name

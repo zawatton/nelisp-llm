@@ -516,3 +516,8 @@ The next `ModelBase.prepare_tensors` helper now detects NVFP4 compressed-tensors
 formats from global and mixed-precision group metadata. Its b13726 method
 executes against 5 named cases and 512 seeded configs; all 517 pass on both
 runtimes.
+
+The FP8 preparation channel-scale predicate now follows b13726 shape semantics,
+including scalar, empty, matched, mismatched, and singleton-tail shapes. Its
+source-extracted oracle checks 10 named shapes and 512 seeded shape pairs on
+both Emacs and NeLisp.
