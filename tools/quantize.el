@@ -3107,6 +3107,73 @@ caller to process large payloads a piece at a time. Return unibyte bytes."
             (error "Short GGUF tensor range read"))
           bytes)))))
 
+(defun nl-llm-quantize-target-sample-gguf-tensor
+    (directory tensor &optional has-activations values activations)
+  "Read sampled float rows of TENSOR from GGUF DIRECTORY.
+HAS-ACTIVATIONS selects b13726's larger sampling budget.  VALUES and
+ACTIVATIONS are optional float vectors with either one row's width or one row
+per tensor slice.  They are broadcast or split the same way as b13726's
+side-data vectors.  Return a plist with :indices and :slices; each slice has
+:n-rows, :rows, and the optional :values and :activations vectors expected by
+`nl-llm-quantize-target-score-candidates'."
+  (let* ((dimensions (plist-get tensor :dimensions))
+         (columns (car dimensions))
+         (rows (cadr dimensions))
+         (slices (or (nth 2 dimensions) 1))
+         (name (plist-get tensor :name)))
+    (unless (and (stringp name) (integerp columns) (> columns 0)
+                 (integerp rows) (> rows 0) (integerp slices) (> slices 0)
+                 (or (null values)
+                     (and (vectorp values) (cl-every #'numberp values)))
+                 (or (null activations)
+                     (and (vectorp activations)
+                          (cl-every #'numberp activations))))
+      (error "Invalid GGUF target sampling tensor or side data"))
+    (let* ((sampled (nl-llm-quantize-target-sample-rows
+                     name columns rows slices has-activations))
+           (indices (plist-get sampled :indices))
+           (source (nl-llm-ggml-type (plist-get tensor :type)))
+           (row-bytes (* (/ columns (plist-get source :block))
+                         (plist-get source :bytes)))
+           (values-size (and values (length values)))
+           (activations-size (and activations (length activations)))
+           (result nil))
+      (dolist (side (list (cons "values" values-size)
+                          (cons "activations" activations-size)))
+        (let ((size (cdr side)))
+          (when (and size (/= size columns) (/= size (* columns slices)))
+            (error "GGUF target %s side data width mismatch" (car side)))))
+      (cl-loop for slice-index from 0 below slices
+               for slice-indices in indices
+               for decoded =
+               (mapcar
+                (lambda (row-index)
+                  (nl-llm-ggml-decode
+                   (plist-get source :name)
+                   (nl-llm-quantize-read-gguf-tensor-range
+                    directory tensor
+                    (* (+ (* slice-index rows) row-index) row-bytes)
+                    row-bytes)
+                   columns))
+                (append slice-indices nil))
+               for value-offset = (if (and values-size (= values-size (* columns slices)))
+                                      (* slice-index columns) 0)
+               for activation-offset = (if (and activations-size
+                                                (= activations-size (* columns slices)))
+                                           (* slice-index columns) 0)
+               do (push
+                   (append (list :n-rows (length slice-indices) :rows decoded)
+                           (and values
+                                (list :values (cl-subseq values value-offset
+                                                        (+ value-offset columns))))
+                           (and activations
+                                (list :activations
+                                      (cl-subseq activations activation-offset
+                                                 (+ activation-offset columns)))))
+                   result))
+      (list :rows-per-slice (plist-get sampled :rows-per-slice)
+            :indices indices :slices (nreverse result)))))
+
 (defun nl-llm-quantize-convert-gguf-tensor
     (directory tensor target-type &optional imatrix)
   "Convert one GGUF TENSOR in DIRECTORY to TARGET-TYPE and return its bytes.
