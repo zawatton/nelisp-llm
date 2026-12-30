@@ -2923,6 +2923,8 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                    union " | ")) rules))
         (when (and (equal type "array") items)
           (let* ((item-type (plist-get items :type))
+                 (item-const-p (plist-member items :const))
+                 (item-const (plist-get items :const))
                  (item-enum (plist-get items :enum))
                  (item-union (or (plist-get items :anyOf) (plist-get items :oneOf)))
                  (item-properties (plist-get items :properties))
@@ -2930,7 +2932,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                  (item-format (plist-get items :format))
                  (item-min-length (or (plist-get items :minLength) 0))
                  (item-max-length (or (plist-get items :maxLength) 2147483647))
-                 (item-value (cond ((or item-enum item-union
+                 (item-value (cond ((or item-const-p item-enum item-union
                                         (and (equal item-type "object") item-properties))
                                     (format "%s-item" value))
                                    ((and (equal item-type "string")
@@ -2969,6 +2971,10 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                                  (concat " " repeat)))))
                              (if (= min-items 0) (concat "(" body ")?") body))))))
             (when item-type (push item-type types))
+            (when item-const-p
+              (push (format "%s ::= %s\n" item-value
+                            (funcall quote (nl-llm-toolcall--json-serialize-value item-const)))
+                    rules))
             (when item-enum
               (push (format "%s ::= (%s)\n" item-value
                             (mapconcat (lambda (item)

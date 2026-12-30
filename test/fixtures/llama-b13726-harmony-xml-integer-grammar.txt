@@ -73,3 +73,5 @@ harmony-xml-parameter-value-31 ::= "[" space (harmony-xml-parameter-value-31-ite
 harmony-xml-parameter-value-31-item ::= ("\"red\"" | "\"blue\"")
 harmony-xml-parameter-value-32 ::= "[" space (harmony-xml-parameter-value-32-item ("," space harmony-xml-parameter-value-32-item)*)? space "]"
 harmony-xml-parameter-value-32-item ::= string | integer
+harmony-xml-parameter-value-33 ::= "[" space (harmony-xml-parameter-value-33-item ("," space harmony-xml-parameter-value-33-item)*)? space "]"
+harmony-xml-parameter-value-33-item ::= "\"ready\""

@@ -2740,7 +2740,8 @@
                                                    :items (:type "string" :format "uuid"))
                                 :enum-list (:type "array" :items (:enum ("red" "blue")))
                                 :union-list (:type "array"
-                                             :items (:anyOf ((:type "string") (:type "integer")))))))
+                                             :items (:anyOf ((:type "string") (:type "integer"))))
+                                :const-list (:type "array" :items (:const "ready")))))
              (typed-parser
               (nl-llm-toolcall-parser
                "<|constrain|>xml <rfl:parameter name=\"count\">"
