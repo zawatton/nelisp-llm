@@ -1,0 +1,4 @@
+harmony-xml-parameter-value-65 ::= "[" space (harmony-xml-parameter-value-65-item ("," space harmony-xml-parameter-value-65-item)*)? space "]"
+harmony-xml-parameter-value-65-item ::= harmony-xml-parameter-value-65-item-0 | integer
+harmony-xml-parameter-value-65-item-0 ::= "{" space harmony-xml-parameter-value-65-item-0-x-kv space "}"
+harmony-xml-parameter-value-65-item-0-x-kv ::= "\"x\"" space ":" space integer

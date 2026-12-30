@@ -2857,18 +2857,40 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
                                item-enum " | "))
             rules))
     (when item-union
-      (push (format "%s ::= %s\n" item-value
-                    (mapconcat
-                     (lambda (branch)
-                       (let ((type (plist-get branch :type)))
+      (let ((alternatives nil) (branch-rules nil))
+        (cl-loop for branch in item-union for index from 0 do
+                 (let* ((type (plist-get branch :type))
+                        (branch-name (format "%s-%d" item-value index))
+                        (properties (plist-get branch :properties))
+                        (items (plist-get branch :items))
+                        (value
                          (cond ((equal type "integer") "integer")
                                ((equal type "number") "number")
                                ((equal type "boolean") "boolean")
                                ((equal type "null") "null")
                                ((equal type "string") "string")
+                               ((and (equal type "object") properties)
+                                (let ((nested
+                                       (nl-llm-toolcall--harmony-xml-object-schema-rules
+                                        branch branch-name quote)))
+                                  (setq branch-rules (append branch-rules (car nested))
+                                        types (append (cdr nested) types))
+                                  branch-name))
+                               ((and (equal type "array") items)
+                                (let ((nested
+                                       (nl-llm-toolcall--harmony-xml-nested-array-rules
+                                        branch branch-name quote)))
+                                  (setq branch-rules (append branch-rules (car nested))
+                                        types (append (cdr nested) types))
+                                  branch-name))
+                               ((equal type "object") "object")
+                               ((equal type "array") "array")
                                (t "json-value"))))
-                     item-union " | "))
-            rules)
+                   (push value alternatives)))
+        (push (format "%s ::= %s\n" item-value
+                      (mapconcat #'identity (nreverse alternatives) " | "))
+              rules)
+        (dolist (line branch-rules) (push line rules)))
       (dolist (branch item-union)
         (when (plist-get branch :type) (push (plist-get branch :type) types))))
     (when (and (equal item-type "object") item-properties)
@@ -2904,8 +2926,7 @@ Return the grammar rules under NAME, or nil when PATTERN uses other syntax."
         (push (format "%s ::= %s %s %s\n" item-value (funcall quote "\"")
                       repeat (funcall quote "\""))
               rules)))
-    (push rule rules)
-    (cons (nreverse rules) types)))
+    (cons (cons rule (nreverse rules)) types)))
 
 (defun nl-llm-toolcall--harmony-xml-object-schema-rules (schema name quote)
   "Return b13726-style object rules and primitive types from SCHEMA."

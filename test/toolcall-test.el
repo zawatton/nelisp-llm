@@ -2974,6 +2974,22 @@
                           pattern-expected))
                (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-16" "harmony-xml-parameter-value-16" grammar)
                (not (nl-llm-toolcall-test-grammar-line-p "harmony-xml-parameter-0" "json-value" grammar))))
+      (let* ((nested-array
+              '(:type "array" :items
+                (:anyOf ((:type "object" :properties (:x (:type "integer"))
+                          :required ("x"))
+                         (:type "integer")))))
+             (rules (mapcar #'string-trim-right
+                            (car (nl-llm-toolcall--harmony-xml-nested-array-rules
+                                  nested-array "harmony-xml-parameter-value-65"
+                                  #'nl-llm-toolcall--json-serialize-value))))
+             (expected-lines
+              (with-temp-buffer
+                (insert-file-contents
+                 "test/fixtures/llama-b13726-harmony-xml-union-object-array.txt")
+                (split-string (buffer-string) "\n" t))))
+        (nl-llm-toolcall-test-check "Harmony XML union array object branch matches b13726"
+          (equal rules expected-lines)))
       (let* ((repeat-schema '(:type "object" :properties
                               (:serial (:type "string" :pattern "^[A-Z]{2}[0-9]{3}$"))))
              (repeat-parser
