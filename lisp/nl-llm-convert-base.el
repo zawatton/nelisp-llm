@@ -312,6 +312,18 @@ remaining names through the BERT and TextModel filters."
   (cons (list 'add_layer_norm_eps 1e-12)
         (nl-llm-convert-bert-gguf-operations nil nil)))
 
+(cl-defun nl-llm-convert-roberta-vocab-operations (tokenizer-json-present
+                                                    &optional (type-vocab-size nil
+                                                               type-vocab-size-p))
+  "Return b13726 RobertaModel.set_vocab branch operations.
+TOKENIZER-JSON-PRESENT selects the GPT-2 tokenizer path.  TYPE-VOCAB-SIZE is
+passed through exactly when explicitly supplied; otherwise the method uses 1."
+  (if (nl-llm-convert--python-truthy-p tokenizer-json-present)
+      (list (list 'set_vocab_gpt2)
+            (list 'add_token_type_count
+                  (if type-vocab-size-p type-vocab-size 1)))
+    (list (list 'parent_set_vocab))))
+
 (defun nl-llm-convert-bert-modify-tensor-step (name data block-id labels
                                                     parent-transform)
   "Apply BertModel.modify_tensors' classifier rename and parent delegation.

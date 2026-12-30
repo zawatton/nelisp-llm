@@ -184,3 +184,7 @@ normalization, and inherited TextModel multimodal exclusions.
 DistilBERT's `set_gguf_parameters` override matches 128 source-executed
 cases. It emits the fixed `1e-12` layer norm epsilon before the inherited
 BERT causal-attention and pooling metadata calls.
+
+RoBERTa `set_vocab` now matches 1,285 executions of the b13726 method. The
+cases cover tokenizer.json present or absent, default and explicit token type
+counts, and null, boolean, numeric, and string count values.
