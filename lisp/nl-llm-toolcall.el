@@ -3014,13 +3014,16 @@ Return the grammar rules under NAME, falling back to a string rule."
 
 (defun nl-llm-toolcall--harmony-xml-schema-union (schema)
   "Return SCHEMA's anyOf, oneOf, or expanded type-array alternatives."
-  (or (and (not (plist-member schema :properties))
-           (or (plist-get schema :oneOf) (plist-get schema :anyOf)))
-      (let ((type (plist-get schema :type)))
-        (when (and (plist-member schema :type)
-                   (not (stringp type))
-                   (or (listp type) (vectorp type)))
-          (mapcar (lambda (item) (list :type item)) (append type nil))))))
+  (if (and (not (plist-member schema :properties))
+           (or (plist-member schema :oneOf) (plist-member schema :anyOf)))
+      (if (plist-member schema :oneOf)
+          (plist-get schema :oneOf)
+        (plist-get schema :anyOf))
+    (let ((type (plist-get schema :type)))
+      (when (and (plist-member schema :type)
+                 (not (stringp type))
+                 (or (listp type) (vectorp type)))
+        (mapcar (lambda (item) (list :type item)) (append type nil))))))
 
 (defun nl-llm-toolcall--harmony-xml-integer-schema-bounds (schema)
   "Fold integer SCHEMA exclusive bounds into inclusive b13726 bounds."
@@ -4448,6 +4451,13 @@ Follow b13726 schema-node precedence so shadowed keywords remain ignored."
              (or (plist-member schema :oneOf) (plist-member schema :anyOf)))
         (let* ((key (if (plist-member schema :oneOf) :oneOf :anyOf))
                (path-key (substring (symbol-name key) 1)))
+          (let ((children (plist-get schema key)))
+            (unless (or (and (listp children) (not (keywordp (car children))))
+                        (and (vectorp children) (not (stringp children))))
+              (error "JSON schema error at %s/%s: must be an array of schemas"
+                     path path-key))
+            (when (= (length children) 0)
+              (error "JSON schema error at %s/%s: must not be empty" path path-key)))
           (nl-llm-toolcall--harmony-xml-validate-enum-array
            (plist-get schema key) path-key path depth root references)))
        ((and (plist-member schema :type)
