@@ -757,12 +757,13 @@ Its source-AST oracle checks both architecture paths and 1,280 seeded layouts;
 all 1,286 cases pass on Emacs and NeLisp.
 
 
-Jais2 extends the verified Jais writer with the b13726 RoPE dimension rule.
-Its `head_dim` default is eagerly evaluated from `hidden_size //
-num_attention_heads`, so both operands remain required even when an explicit
-`head_dim` exists; zero attention heads raise division by zero. The source-AST
-oracle checks those evaluation details and 1,280 seeded hparam combinations on
-Emacs and NeLisp (1,290 cases total).
+Jais2 inherits the generic `TextModel.set_gguf_parameters` writer, then adds
+the b13726 RoPE dimension rule. Its `head_dim` default is eagerly evaluated
+from `hidden_size // num_attention_heads`, so both operands remain required
+even when an explicit `head_dim` exists; zero attention heads raise division
+by zero. The source-AST oracle executes the actual TextModel/Jais2 inheritance
+chain and checks those details plus 1,280 seeded hparam combinations on Emacs
+and NeLisp (1,290 cases total).
 
 The Jamba GGUF parameter writer now follows b13726's Mamba defaults, alias
 lookup order, Python false-value fallbacks, and per-layer KV-head schedule. Its

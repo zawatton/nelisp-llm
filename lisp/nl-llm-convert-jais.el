@@ -140,10 +140,13 @@ Return `(:outputs PAIRS :max-alibi-bias VALUE)'."
           (list 'add_layer_norm_eps epsilon)
           (list 'add_file_type file-type))))
 
-(defun nl-llm-convert-jais2-gguf-operations (hparams block-count file-type)
+(defun nl-llm-convert-jais2-gguf-operations
+    (hparams block-count file-type &optional rope-parameters)
   "Return Jais2Model.set_gguf_parameters calls from b13726."
-  (let ((parent (nl-llm-convert-jais-gguf-operations
-                 hparams block-count file-type)))
+  (let ((parent (nl-llm-convert-text-gguf-operations
+                 hparams block-count (or rope-parameters
+                                         (make-hash-table :test 'equal))
+                 file-type)))
     (let* ((hidden (nl-llm-convert--jais-required hparams "hidden_size"))
            (heads (nl-llm-convert--jais-required hparams "num_attention_heads"))
            (default-head-dim
