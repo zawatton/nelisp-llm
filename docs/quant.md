@@ -801,10 +801,16 @@ imatrix file handling, and llama-quantize execution are still open.
 
 ## Hooks wanted
 
-- The existing GGUF model read/write path needs a quantize command entry point
-  that can apply these options while choosing tensor types and writing output.
-- Probe metadata and the complete quantizer still need integration with the
-  model read/write path before all weighted flows are available.
+- The approved Lisp sources expose a pure-Lisp GGUF reader for imatrix files,
+  but no full model tensor metadata/payload reader or GGUF writer. The ordered
+  resolver can consume an already loaded tensor list, but the command-line
+  quantizer cannot stream model tensors or emit a converted model without that
+  interface. A model I/O hook must provide ordered tensor names, shapes,
+  source types, raw payloads, model hparams/architecture, metadata copying, and
+  output payload replacement.
+- Probe metadata and weighted quantizer execution still need integration
+  through that model I/O hook before end-to-end `llama-quantize` behavior can
+  be compared with b13726.
 
 ## Hand-picked type option cases
 
