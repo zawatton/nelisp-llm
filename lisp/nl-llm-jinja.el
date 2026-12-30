@@ -2998,6 +2998,44 @@ When CALLER is non-nil, bind it as the macro's caller function."
         (_ (push (list 'pos (nl-llm-jinja--eval argument vars)) result))))
     (nreverse result)))
 
+(defun nl-llm-jinja--strftime-format (format)
+  "Return FORMAT with Emacs-only strftime directives preserved literally."
+  (let ((index 0) (length (length format)) parts)
+    (while (< index length)
+      (if (not (eq (aref format index) ?%))
+          (progn
+            (push (char-to-string (aref format index)) parts)
+            (setq index (1+ index)))
+        (cond
+         ((and (< (1+ index) length)
+               (eq (aref format (1+ index)) ?%))
+          (push "%%" parts)
+          (setq index (+ index 2)))
+         ((or (and (<= (+ index 5) length)
+                   (equal (substring format index (+ index 5)) "%:::z"))
+              (and (<= (+ index 4) length)
+                   (equal (substring format index (+ index 4)) "%::z"))
+              (and (<= (+ index 3) length)
+                   (equal (substring format index (+ index 3)) "%:z"))
+              (and (<= (+ index 2) length)
+                   (equal (substring format index (+ index 2)) "%N")))
+          (let ((end (cond ((and (<= (+ index 5) length)
+                                 (equal (substring format index (+ index 5))
+                                        "%:::z")) (+ index 5))
+                           ((and (<= (+ index 4) length)
+                                 (equal (substring format index (+ index 4))
+                                        "%::z")) (+ index 4))
+                           ((and (<= (+ index 3) length)
+                                 (equal (substring format index (+ index 3))
+                                        "%:z")) (+ index 3))
+                           (t (+ index 2)))))
+            (push (concat "%%" (substring format (1+ index) end)) parts)
+            (setq index end)))
+         (t
+          (push "%" parts)
+          (setq index (1+ index))))))
+    (apply #'concat (nreverse parts))))
+
 (defun nl-llm-jinja--eval (expression vars)
   "Evaluate compiled EXPRESSION in VARS."
   (pcase (car-safe expression)
@@ -3176,7 +3214,8 @@ When CALLER is non-nil, bind it as the macro's caller function."
               (nl-llm-jinja--typed-argument-error
                "St10shared_ptrIN5jinja14value_string_tEE"
                format-argument "strftime_now"))
-            (let ((formatted (format-time-string format-argument)))
+            (let ((formatted (format-time-string
+                              (nl-llm-jinja--strftime-format format-argument))))
               (if (or (string-empty-p formatted)
                       (>= (string-bytes formatted) 100))
                   (error "strftime_now: failed to format time")
